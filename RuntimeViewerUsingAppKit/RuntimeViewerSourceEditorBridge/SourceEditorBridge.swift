@@ -1,7 +1,8 @@
 // Compiled only where the reconstructed SourceEditor frameworks are on the framework search path:
 // official builds after FetchSourceEditorScript.sh, on Apple silicon. Anywhere else the app shows
-// interfaces in the built-in text view and links none of them.
-#if arch(arm64) && canImport(SourceEditor)
+// interfaces in the built-in text view and links none of them. macOS only: it drives the AppKit
+// build of the frameworks; on iOS the bridge is UIKitSourceEditorBridge.
+#if os(macOS) && arch(arm64) && canImport(SourceEditor)
 
 import AppKit
 internal import SourceEditor
@@ -13,6 +14,17 @@ internal import SourceModelSupport
 /// condition at the top).
 @objc(RuntimeViewerSourceEditorBridge)
 final class SourceEditorBridge: NSObject, SourceEditorBridging {
+    /// What the bridge saves for one text in `readingStates`.
+    struct ReadingState {
+        /// `FoldingController.stateDictionaryForSaving`.
+        let foldState: NSDictionary
+
+        /// `SourceEditorView.scrollStateForStateRestoration()`: the line at the top of the visible
+        /// area and how far into it the view is scrolled. Taken while the text's own folds are
+        /// still in place, which is what the line is counted against when it comes back.
+        let scrollPosition: (line: Int, offset: CGFloat)
+    }
+
     private let sourceEditorView = SourceEditorView(frame: .zero)
 
     private let commandClickNavigator = CommandClickNavigator()
@@ -39,11 +51,11 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
     /// What was folded in each interface this view has shown, and how far down it was
     /// scrolled. See `setSource`, which has to unfold before every swap and would otherwise lose
     /// both for good.
-    private var readingStates = ReadingStateCache()
+    private var readingStates = ReadingStateCache<ReadingState>()
 
     /// Identifies the text currently in the view, so its reading state can be filed under the
     /// right key when the next one arrives. Nil until the first `setSource`.
-    private var displayedSourceKey: ReadingStateCache.Key?
+    private var displayedSourceKey: ReadingStateCache<ReadingState>.Key?
 
     /// The theme and line number font `applyTheme` last put into effect, which an inline expansion
     /// shown afterwards starts with. Nil until the first `applyTheme`.
@@ -174,7 +186,7 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
         commentDecorations: SourceEditorBridgingCommentDecorations?,
         restoresScrollPosition: Bool
     ) {
-        let language = Self.language(forIdentifier: languageIdentifier)
+        let language = SourceEditorBridgeLookup.language(forIdentifier: languageIdentifier)
 
         semanticNodeTypeAdjuster.load(
             semanticRanges: semanticRanges.map(\.rangeValue),
@@ -219,7 +231,7 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
         // in place; the new data source would otherwise start at the top.
         if let displayedSourceKey {
             readingStates.store(
-                ReadingStateCache.ReadingState(
+                ReadingState(
                     foldState: sourceEditorView.foldingController.stateDictionaryForSaving,
                     scrollPosition: sourceEditorView.scrollStateForStateRestoration()
                 ),
@@ -247,7 +259,7 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
         // is what makes it *correct*, not just safe.
         //
         // A source shown for the first time starts with its decorated rows collapsed instead.
-        let sourceKey = ReadingStateCache.Key(source: source, isDecorated: commentDecorations != nil)
+        let sourceKey = ReadingStateCache<ReadingState>.Key(source: source, isDecorated: commentDecorations != nil)
         displayedSourceKey = sourceKey
         let savedState = readingStates.state(for: sourceKey)
         if let foldState = savedState?.foldState as? [AnyHashable: Any] {
@@ -619,7 +631,7 @@ extension SourceEditorBridge {
         }
 
         let dataSource = sourceEditorView.dataSource
-        let language = Self.language(forIdentifier: languageIdentifier)
+        let language = SourceEditorBridgeLookup.language(forIdentifier: languageIdentifier)
         for (partIndex, part) in parts.enumerated() {
             // The same conversion `revealCharacterRange(_:)` makes.
             let lowerBound = dataSource.positionFromInternalCharOffset(max(0, part.anchorRange.location), lineHint: 0)
@@ -676,19 +688,6 @@ extension SourceEditorBridge {
 
     func isInlineExpansionShown(identifier: String) -> Bool {
         sourceEditorView.editorGapController.hasGapItemWithIdentifier(InlineExpansionGapIdentifier(identifier: identifier))
-    }
-
-    /// The SourceModel language a `languageIdentifier` of `setSource` names. Nil leaves the text
-    /// uncoloured altogether, semantic runs included: without a language the data source has no
-    /// `SourceModelLanguageService`, the only place the `SemanticNodeTypeAdjuster` goes.
-    static func language(forIdentifier languageIdentifier: String) -> (any SourceEditorLanguage)? {
-        switch languageIdentifier {
-        case "swift": SourceModelEditorLanguage.swift
-        case "objc": SourceModelEditorLanguage.objc
-        // `xcode.lang.cpp`, whose specification (`C++.xclangspec`) SourceModel ships.
-        case "cpp": SourceModelEditorLanguage.cpp
-        default: nil
-        }
     }
 
     /// How far Xcode indents an expanded macro's editor, in columns
@@ -817,7 +816,7 @@ extension SourceEditorBridge: MinimapLandmarkIconProvider {
         guard let minimapLandmarkIconProvider,
               let image = minimapLandmarkIconProvider.sourceEditorBridge(
                   self,
-                  minimapIconForLandmarkOfKind: Self.landmarkKind(for: landmarkType),
+                  minimapIconForLandmarkOfKind: SourceEditorBridgeLookup.landmarkKind(for: landmarkType),
                   pointSize: Self.iconPointSize
               )
         else { return nil }
@@ -854,34 +853,6 @@ extension SourceEditorBridge: MinimapLandmarkIconProvider {
             image.draw(in: NSRect(origin: .zero, size: bitmap.size), from: .zero, operation: .sourceOver, fraction: 1)
         }
         return bitmap.cgImage
-    }
-
-    /// Declaration and definition fold together — Xcode draws them alike, and this pane shows
-    /// interfaces, where everything is a declaration anyway. `@unknown default` is required:
-    /// the enum is resilient, and a case Xcode adds later must not stop the label.
-    private static func landmarkKind(for landmarkType: LandmarkType) -> SourceEditorBridgingLandmarkKind {
-        switch landmarkType {
-        case .mark: .mark
-        case .file: .file
-        case .actorDef: .actor
-        case .classDecl, .classDef: .class
-        case .extensionDecl, .extensionDef: .extension
-        case .protocolDecl, .protocolDef: .protocol
-        case .methodDecl, .methodDef: .method
-        case .functionDecl, .functionDef: .function
-        case .propertyDecl, .propertyDef: .property
-        case .enumDef: .enum
-        case .structDef: .struct
-        case .unionDef: .union
-        case .typeDef: .typeAlias
-        case .include: .include
-        case .define: .define
-        case .macro: .macro
-        case .blockDirective, .rule, .entity, .attribute, .anchorTarget, .anchorLink,
-             .key, .style, .heading, .probe, .process, .thread:
-            .other
-        @unknown default: .other
-        }
     }
 }
 
