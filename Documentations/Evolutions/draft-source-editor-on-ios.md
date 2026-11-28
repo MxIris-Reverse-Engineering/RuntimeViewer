@@ -471,7 +471,7 @@ public enum SourceEditorFrameworks {
    - 行为：`editorSettingsPageAppearsOnIOSOnlyWithEmbeddedFrameworks`
    - 行为：`jailbrokenAndVisionOSBuildsDoNotLinkTheBridge`
    - 验证：iOS 版真机与模拟器编过（有框架、没框架各一次）；越狱版（`BuildJailbrokenIPAScript.sh`，只产出 ipa、不装机）与 visionOS 编过；macOS 包测试与 `RunScript.sh --no-launch` 照旧。
-6. **文档与验收**（已完成，iPad 未验）—— 三份 AGENTS.md、愿景、索引
+6. **文档与验收**（已完成）—— 三份 AGENTS.md、愿景、索引
    - 行为：`readOnlyTapDoesNotShowTheKeyboard`（模拟器）
    - 行为：`findButtonPresentsTheSystemFindNavigator`（模拟器）
    - 验证：在 iPhone 与 iPad 模拟器上看效果——**要用户另外同意才能启动模拟器**；看过后登记结论。
@@ -490,7 +490,6 @@ public enum SourceEditorFrameworks {
 - 不可见字符（自带 SF Mono 的授权问题）。
 - 重建版 27 线有了 UIKit 后合成一个 pin；越狱版要等重建版带 arm64e 切片。
 - 越狱版自 0113 起链接不了：AppKitPlus-Release 的 `UIKitPlus.xcframework` 没有 arm64e 切片（与本提案无关，调研时发现）。
-- iPad 模拟器上的目视验收（唯一的 iPad 模拟器被别处的 RuntimeViewer 占着，没装）。
 
 ## 决策日志
 
@@ -508,4 +507,5 @@ public enum SourceEditorFrameworks {
 | 2026-11-29 | 第 4 步完成；iOS 的阅读位置改存第一可见行 | 读了 26.6.10 的 `iOS/SourceEditorView.swift`：换数据源时 `willReplaceDataSource()` 把 `contentOffset.y` 归零、`didReplaceDataSource()` 把 `contentSize` 清零，内容高度要等布局完成（`layoutManager(_:didFinishLayoutInContentView:)` → `updateContentSizeIfNeeded()` → 委托的 `sourceEditorViewDidFinishLayingOutLines`）才回来，所以 iOS 不存 `contentOffset`，改存 `visibleLineRange.lowerBound`，在换源后的第一次布局完成回调里用 `scrollToLine(_:column:animated:forceFullView:)` 滚回去（它会补足内容高度，代价是把那行放在离顶部十分之一视图高处）。语言与地标映射挪进共用的 `SourceEditorBridgeLookup`。只读不弹键盘靠 `ReadOnlySourceEditorView` 覆写 `inputView` 返回空视图（框架没有覆写它，只覆写了 `inputViewController`），未实测，第 6 步在模拟器上看。桥在 `iphonesimulator`、`iphoneos` 都编过，没有出自桥接代码的警告；macOS 桥接测试 84 条里只有 `SourceEditorScroller` 两条基线红。 |
 | 2026-11-29 | 第 5 步完成 | iOS target 照越狱版的先例在工程文件里加编译条件（`SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*]`）、对 AppKit 工程桥接 target 的跨工程依赖、「Embed SourceEditor Bridge」与「Embed SourceEditor Frameworks」两个阶段和 `ENABLE_USER_SCRIPT_SANDBOXING = NO`；越狱版与 visionOS 不变。iOS target 的平台里还列着 tvOS，所以桥接也声明支持 tvOS（框架不在 tvOS 的搜索路径上，桥接编空），嵌入脚本对没有框架的平台改为放行而不是报错。`ContentCoordinator` 用 `SourceEditorBridgeFactory.isAvailable` 判断而不是 provider：协调器不是主 actor 隔离的，而这只是构建期常量；iOS 的 provider 因此只负责建桥与取内置主题。Editor 设置页在 iOS 上只在 `SourceEditorFrameworks.availability` 可用时注册，只列四项。内容页的阅读位置、主题跟随外观（`registerForTraitChanges`）、设置跟随（`withObservationTracking`，照 `AppearanceController`）都在 iOS 控制器里。验证（都用 `RuntimeViewer-Local.xcworkspace`，理由见第 3 步那行）：iOS 模拟器版（arm64 + x86_64）与真机版都编过，两个产物都嵌了桥接和四个框架，模拟器的桥是两片；visionOS 编过且不碰桥接；macOS App 编过；Tuist check 的设置接线仍一致。**基线问题**：越狱版在这条分支上链接失败，缺的是 `UIKitPlus` 的符号（`NSIconColorGetColor`、`UIPLIcon`……）——AppKitPlus-Release 的 `UIKitPlus.xcframework` 只有 `ios-arm64` 切片，越狱版要 arm64e，而 `RuntimeViewerAppUI` 自提案 0113（对象图标改用 NSIcon，2026-11-28 进 next）起在 iOS 上链接它；越狱版不链接桥接，这条与本提案无关，记为后续项。 |
 | 2026-11-29 | 第 6 步：iPhone 模拟器验收；iOS 阅读位置改为共用缓存 | 用户同意在模拟器上看效果。iPhone 18 Pro（iOS 27.2）模拟器上：AVKit 的 `AVPlayerViewController` 以 SourceEditor 显示，行号、主题配色、语义着色与等宽字体正常（字体不是 Times），长行自动折行；点一下选中单词、出现「拷贝 / 全选」菜单，**不弹键盘**；导航栏放大镜打开系统查找栏，所有匹配高亮；设置里出现 Editor 页、只有四项，打开 Minimap 后内容页右侧出现小地图。**阅读位置第一次验收没恢复**：每个内容页一个桥，弹出页面时桥被释放，而桥只在换下一份文本时才记录位置——iOS 的页面一份桥只显示一份文本，从来走不到那一步。改为所有 iOS 桥共用一份缓存、每次布局完成时记录，并且记「十分之一高处的那一行」而不是第一可见行（`scrollToLine` 把目标行放在那里，记第一可见行会每次重开都往上漂）；重测滚到第 22～23 行离开、重开回到第 22 行附近（长行折成几排，差一两排是行内偏差）。**iPad 没验**：唯一的 iPad 模拟器上正开着别处装的 RuntimeViewer，装上会覆盖它，留给用户决定。macOS Release universal 在同一构建目录连编两次都过，桥是 x86_64 + arm64 两片。没跑会开窗口的 AppUI 全量测试（这台是用户在用的机器），改动到的 AppUI 与 Settings 代码由新增与相关的测试组覆盖。 |
+| 2026-11-29 | iPad 模拟器验收 | iPad 也验过：用户同意装到现有那台 iPad Pro 11-inch（iOS 27.2）模拟器上，横屏分栏里右侧内容区以 SourceEditor 显示，行号与着色正常，点按只选中单词、出「拷贝 / 全选」菜单，不弹键盘。越狱版链接失败用户定为另开一项去查去修，不在这条分支上做。 |
 | 2026-11-29 | 实现完成，待用户看过后收尾 | 文档：SourceEditor 模块、根、iOS 与 Configurations 四份 AGENTS.md 已随代码更新；不另写实现说明，规则都在 AGENTS.md 里。没有新术语。 |
