@@ -653,7 +653,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><strong>两端共用的值下沉到 AppUI 与 Settings</strong>（已完成）。行为：<code>themeDictionaryMatchesTheMacOSConversion</code>、<code>semanticRangesCountUTF16OutsideTheBasicPlane</code>、<code>languageIdentifierIsSwiftForAGeneratedSwiftInterfaceOfAnObjCObject</code>、<code>languageIdentifierIsCppForCPlusPlusObjects</code>、<code>shallowLayoutBinaryURLHasNoVersionsDirectory</code>。验证：AppUI 与 Settings 测试全过；macOS App 编过。</li>
     <li><strong>iOS 的桥</strong>（已完成）。行为：<code>iOSBridgeAppliesSemanticRunsThroughTheSharedNodeTypeAdjuster</code>、<code>iOSBridgeReappliesLineNumbersAfterATheme</code>、<code>iOSBridgeInstallsTheMinimapOnce</code>、<code>iOSBridgeIgnoresTheOptionsUIKitDoesNotHave</code>。验证：只编译（iOS 真机与模拟器，Debug 与 Release）；这些行为在第 6 步的模拟器验证里看。</li>
     <li><strong>iOS App 接入</strong>（已完成）。行为：<code>iOSContentPaneUsesSourceEditorWhenTheBridgeIsAvailable</code>、<code>iOSContentPaneFallsBackToTextViewWithoutFrameworks</code>、<code>iOSContentPaneReportsInterfaceDisplayedAfterSetSource</code>、<code>editorSettingsPageAppearsOnIOSOnlyWithEmbeddedFrameworks</code>、<code>jailbrokenAndVisionOSBuildsDoNotLinkTheBridge</code>。验证：iOS 版真机与模拟器编过（有框架、没框架各一次）；越狱版（<code>BuildJailbrokenIPAScript.sh</code>，只产出 ipa、不装机）与 visionOS 编过；macOS 包测试与 <code>RunScript.sh --no-launch</code> 照旧。</li>
-    <li><strong>文档与验收</strong>（已完成，iPad 未验）。行为：<code>readOnlyTapDoesNotShowTheKeyboard</code>、<code>findButtonPresentsTheSystemFindNavigator</code>（模拟器）。验证：在 iPhone 与 iPad 模拟器上看效果——<strong>要用户另外同意才能启动模拟器</strong>。</li>
+    <li><strong>文档与验收</strong>（已完成）。行为：<code>readOnlyTapDoesNotShowTheKeyboard</code>、<code>findButtonPresentsTheSystemFindNavigator</code>（模拟器）。验证：在 iPhone 与 iPad 模拟器上看效果——<strong>要用户另外同意才能启动模拟器</strong>。</li>
   </ol>
   <div class="callout callout-note">
     <p class="callout-title">收尾时判断</p>
@@ -668,14 +668,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li>不可见字符（自带 SF Mono 的授权问题）。</li>
     <li>重建版 27 线有了 UIKit 后合成一个 pin；越狱版要等重建版带 arm64e 切片。</li>
     <li>越狱版自 0113 起链接不了：AppKitPlus-Release 的 <code>UIKitPlus.xcframework</code> 没有 arm64e 切片（与本提案无关，调研时发现）。</li>
-    <li>iPad 模拟器上的目视验收（唯一的 iPad 模拟器被别处的 RuntimeViewer 占着，没装）。</li>
   </ul>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>13 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>14 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -693,6 +692,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-11-29</td><td>第 4 步完成；iOS 的阅读位置改存第一可见行</td><td>读了 26.6.10 的 <code>iOS/SourceEditorView.swift</code>：换数据源时 <code>willReplaceDataSource()</code> 把 <code>contentOffset.y</code> 归零、<code>didReplaceDataSource()</code> 把 <code>contentSize</code> 清零，内容高度要等布局完成（<code>layoutManager(_:didFinishLayoutInContentView:)</code> → <code>updateContentSizeIfNeeded()</code> → 委托的 <code>sourceEditorViewDidFinishLayingOutLines</code>）才回来，所以 iOS 不存 <code>contentOffset</code>，改存 <code>visibleLineRange.lowerBound</code>，在换源后的第一次布局完成回调里用 <code>scrollToLine(_:column:animated:forceFullView:)</code> 滚回去（它会补足内容高度，代价是把那行放在离顶部十分之一视图高处）。语言与地标映射挪进共用的 <code>SourceEditorBridgeLookup</code>。只读不弹键盘靠 <code>ReadOnlySourceEditorView</code> 覆写 <code>inputView</code> 返回空视图（框架没有覆写它，只覆写了 <code>inputViewController</code>），未实测，第 6 步在模拟器上看。桥在 <code>iphonesimulator</code>、<code>iphoneos</code> 都编过，没有出自桥接代码的警告；macOS 桥接测试 84 条里只有 <code>SourceEditorScroller</code> 两条基线红。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>第 5 步完成</td><td>iOS target 照越狱版的先例在工程文件里加编译条件（<code>SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*]</code>）、对 AppKit 工程桥接 target 的跨工程依赖、「Embed SourceEditor Bridge」与「Embed SourceEditor Frameworks」两个阶段和 <code>ENABLE_USER_SCRIPT_SANDBOXING = NO</code>；越狱版与 visionOS 不变。iOS target 的平台里还列着 tvOS，所以桥接也声明支持 tvOS（框架不在 tvOS 的搜索路径上，桥接编空），嵌入脚本对没有框架的平台改为放行而不是报错。<code>ContentCoordinator</code> 用 <code>SourceEditorBridgeFactory.isAvailable</code> 判断而不是 provider：协调器不是主 actor 隔离的，而这只是构建期常量；iOS 的 provider 因此只负责建桥与取内置主题。Editor 设置页在 iOS 上只在 <code>SourceEditorFrameworks.availability</code> 可用时注册，只列四项。内容页的阅读位置、主题跟随外观（<code>registerForTraitChanges</code>）、设置跟随（<code>withObservationTracking</code>，照 <code>AppearanceController</code>）都在 iOS 控制器里。验证（都用 <code>RuntimeViewer-Local.xcworkspace</code>，理由见第 3 步那行）：iOS 模拟器版（arm64 + x86_64）与真机版都编过，两个产物都嵌了桥接和四个框架，模拟器的桥是两片；visionOS 编过且不碰桥接；macOS App 编过；Tuist check 的设置接线仍一致。<strong>基线问题</strong>：越狱版在这条分支上链接失败，缺的是 <code>UIKitPlus</code> 的符号（<code>NSIconColorGetColor</code>、<code>UIPLIcon</code>……）——AppKitPlus-Release 的 <code>UIKitPlus.xcframework</code> 只有 <code>ios-arm64</code> 切片，越狱版要 arm64e，而 <code>RuntimeViewerAppUI</code> 自提案 0113（对象图标改用 NSIcon，2026-11-28 进 next）起在 iOS 上链接它；越狱版不链接桥接，这条与本提案无关，记为后续项。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>第 6 步：iPhone 模拟器验收；iOS 阅读位置改为共用缓存</td><td>用户同意在模拟器上看效果。iPhone 18 Pro（iOS 27.2）模拟器上：AVKit 的 <code>AVPlayerViewController</code> 以 SourceEditor 显示，行号、主题配色、语义着色与等宽字体正常（字体不是 Times），长行自动折行；点一下选中单词、出现「拷贝 / 全选」菜单，<strong>不弹键盘</strong>；导航栏放大镜打开系统查找栏，所有匹配高亮；设置里出现 Editor 页、只有四项，打开 Minimap 后内容页右侧出现小地图。<strong>阅读位置第一次验收没恢复</strong>：每个内容页一个桥，弹出页面时桥被释放，而桥只在换下一份文本时才记录位置——iOS 的页面一份桥只显示一份文本，从来走不到那一步。改为所有 iOS 桥共用一份缓存、每次布局完成时记录，并且记「十分之一高处的那一行」而不是第一可见行（<code>scrollToLine</code> 把目标行放在那里，记第一可见行会每次重开都往上漂）；重测滚到第 22～23 行离开、重开回到第 22 行附近（长行折成几排，差一两排是行内偏差）。<strong>iPad 没验</strong>：唯一的 iPad 模拟器上正开着别处装的 RuntimeViewer，装上会覆盖它，留给用户决定。macOS Release universal 在同一构建目录连编两次都过，桥是 x86_64 + arm64 两片。没跑会开窗口的 AppUI 全量测试（这台是用户在用的机器），改动到的 AppUI 与 Settings 代码由新增与相关的测试组覆盖。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>iPad 模拟器验收</td><td>iPad 也验过：用户同意装到现有那台 iPad Pro 11-inch（iOS 27.2）模拟器上，横屏分栏里右侧内容区以 SourceEditor 显示，行号与着色正常，点按只选中单词、出「拷贝 / 全选」菜单，不弹键盘。越狱版链接失败用户定为另开一项去查去修，不在这条分支上做。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>实现完成，待用户看过后收尾</td><td>文档：SourceEditor 模块、根、iOS 与 Configurations 四份 AGENTS.md 已随代码更新；不另写实现说明，规则都在 AGENTS.md 里。没有新术语。</td></tr>
         </tbody>
       </table>
