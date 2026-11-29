@@ -434,6 +434,10 @@ public final class RuntimeEngineManager {
                     #log(.info,"Skipping self Bonjour endpoint: \(endpoint.name, privacy: .public), instanceID: \(endpoint.instanceID ?? "nil", privacy: .public)")
                     return
                 }
+                if Self.isAnotherApplicationOnThisMac(deviceID: endpoint.deviceID, deviceMetadata: endpoint.deviceMetadata) {
+                    #log(.info, "Skipping Bonjour endpoint \(endpoint.name, privacy: .public), another RuntimeViewer on this Mac (instanceID: \(endpoint.instanceID ?? "nil", privacy: .public))")
+                    return
+                }
                 #log(.info,"Bonjour endpoint discovered: \(endpoint.name, privacy: .public), instanceID: \(endpoint.instanceID ?? "nil", privacy: .public), attempting connection...")
                 Task { @MainActor in
                     await self.connectToBonjourEndpoint(endpoint)
@@ -451,6 +455,29 @@ public final class RuntimeEngineManager {
                 _ = self
             }
         )
+    }
+
+    /// Whether a Bonjour peer is another RuntimeViewer for Mac on this Mac —
+    /// a release build and a debug build side by side, or a second copy. The
+    /// browser leaves such a peer alone.
+    ///
+    /// Its own-identity check cannot: `localInstanceID` lives in each build's
+    /// own preferences, so two builds are strangers to each other. Yet such a
+    /// peer reaches this Mac's very runtime, so mirroring it only lists this
+    /// Mac a second time, under the same name — and it takes the peer's one
+    /// Bonjour connection, which another Mac's RuntimeViewer then cannot have.
+    ///
+    /// Only a native macOS process is skipped: an iOS app running on this Mac
+    /// publishes the same device ID but serves a runtime of its own, and a
+    /// simulator publishes its own UDID. A peer missing either key predates
+    /// them and is connected to as before.
+    nonisolated static func isAnotherApplicationOnThisMac(
+        deviceID: String?,
+        deviceMetadata: RuntimeDeviceMetadata?,
+        localDeviceID: String = RuntimeNetworkBonjour.localDeviceID
+    ) -> Bool {
+        guard let deviceID, let deviceMetadata else { return false }
+        return deviceID == localDeviceID && deviceMetadata.isMacOS
     }
 
     private func startBonjourServer() {
@@ -1587,11 +1614,11 @@ public final class RuntimeEngineManager {
     ///    peer can play either role in the topology, and we have to cover both:
     ///
     ///    - **Intermediate-node disconnect** — the peer was forwarding other hosts' engines
-    ///      to us. Drop every mirror with `ownership == peer.hostID`, including transitive
-    ///      entries (A → B → C, B disconnects → drop B's forwarded mirror of C). Handled by
-    ///      `clearAllOwnedBy(hostID:)`.
+    ///      to us. Drop every mirror owned by the peer's route (`mirrorUpstream(of:)`),
+    ///      including transitive entries (A → B → C, B disconnects → drop B's forwarded
+    ///      mirror of C). Handled by `clearAllOwnedBy(upstream:)`.
     ///    - **Leaf-node disconnect** — the peer's own engines may have reached us via some
-    ///      other forwarder, so they have `ownership = forwarder ≠ peer.hostID`. Drop every
+    ///      other forwarder, so they are owned by the forwarder's route. Drop every
     ///      mirror whose `engineID` prefix is `peer.hostID/` (A → B → C, C disconnects → drop
     ///      every mirror of C regardless of who forwarded it). Handled by
     ///      `clearAllWithHostID(hostID:)`.
@@ -1610,12 +1637,14 @@ public final class RuntimeEngineManager {
 
         // Case 2: direct peer disconnect — handle both intermediate and leaf topologies.
         //
-        // Both of the peer's identities are handed over: `hostInfo.hostID` is the
+        // What the peer forwarded is filed under its route (`mirrorUpstream(of:)`).
+        // Both of its host identities are handed over too: `hostInfo.hostID` is the
         // device ID for a Bonjour route, while the peer's own engines are
         // namespaced under its instance ID, which `connectToBonjourEndpoint`
         // parked in `originChain[0]` when it opened the connection.
         let disconnectedHostID = runtimeEngine.hostInfo.hostID
         let allRemovals = mirrorRegistry.clearAllForDisconnectedPeer(
+            upstream: Self.mirrorUpstream(of: runtimeEngine),
             hostID: disconnectedHostID,
             originInstanceID: runtimeEngine.originChain.first
         )
@@ -1843,9 +1872,20 @@ public final class RuntimeEngineManager {
     /// can be exercised by unit tests without spinning up the full network stack.
     private let mirrorRegistry = RuntimeEngineMirrorRegistry()
 
+    /// The key the registry files a peer's engine list under: the route it came
+    /// over, never the host behind it. Every RuntimeViewer on one Mac advertises
+    /// that Mac's device ID, which a Bonjour route takes for its
+    /// `hostInfo.hostID`; filed under it, two of them overwrote each other's
+    /// lists, and each push removed and rebuilt the other's mirrors
+    /// (`Documentations/ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md`).
+    /// A Bonjour route's source identifier names the peer's process.
+    static func mirrorUpstream(of engine: RuntimeEngine) -> String {
+        engine.source.identifier
+    }
+
     func handleEngineListChanged(_ descriptors: [RuntimeRemoteEngineDescriptor], from engine: RuntimeEngine) {
-        let sourceHostID = engine.hostInfo.hostID
-        #log(.debug, category: .engineMirroring, "handleEngineListChanged called with \(descriptors.count, privacy: .public) descriptors from source=\(sourceHostID, privacy: .public) (\(engine.source.description, privacy: .public))")
+        let upstream = Self.mirrorUpstream(of: engine)
+        #log(.debug, category: .engineMirroring, "handleEngineListChanged called with \(descriptors.count, privacy: .public) descriptors from upstream=\(upstream, privacy: .public) (\(engine.source.description, privacy: .public))")
 
         for d in descriptors {
             #log(.debug, category: .engineMirroring, "  descriptor: \(d.engineID, privacy: .public) host:\(d.directTCPHost, privacy: .public) port:\(d.directTCPPort, privacy: .public) originChain:\(d.originChain.joined(separator: ","), privacy: .public)")
@@ -1853,7 +1893,7 @@ public final class RuntimeEngineManager {
 
         let outcome = mirrorRegistry.reconcile(
             descriptors: descriptors,
-            fromHostID: sourceHostID,
+            fromUpstream: upstream,
             localInstanceID: RuntimeNetworkBonjour.localInstanceID,
             // The name this host advertises is also an identity of ours: a peer
             // that browsed us before our TXT record arrived recorded it — not
@@ -1894,7 +1934,7 @@ public final class RuntimeEngineManager {
 
         switch outcome {
         case .skippedDuplicate:
-            #log(.debug, category: .engineMirroring, "skipping duplicate descriptor set from \(sourceHostID, privacy: .public)")
+            #log(.debug, category: .engineMirroring, "skipping duplicate descriptor set from \(upstream, privacy: .public)")
             return
 
         case .applied(let removed, let added):

@@ -20,16 +20,24 @@ public final class RuntimeEngineMirrorRegistry {
     /// Mirrored engine instances keyed by descriptor `engineID`.
     public private(set) var engines: OrderedDictionary<String, RuntimeEngine> = [:]
 
-    /// Maps a mirrored engine's `engineID` to the direct upstream host that reported it
-    /// (i.e. the peer we received the descriptor from). Two mirrored engines with the
-    /// same originating host may have different owners if they arrived via different peers.
-    /// First-come-first-served: if two peers report the same engineID, the first one owns
-    /// it and subsequent duplicates are ignored until the owner drops it.
+    /// Maps a mirrored engine's `engineID` to the direct upstream that reported it
+    /// (i.e. the peer we received the descriptor from), by the upstream's key — the
+    /// caller's name for the route the list came over, never the host behind it.
+    /// Two mirrored engines with the same originating host may have different owners
+    /// if they arrived via different peers. First-come-first-served: if two peers
+    /// report the same engineID, the first one owns it and subsequent duplicates are
+    /// ignored until the owner drops it.
+    ///
+    /// One key per route, because several peers can share a host: every
+    /// RuntimeViewer on one Mac advertises that Mac's device ID. Filed under it,
+    /// each one's list read as the other's having shrunk, and the two kept
+    /// removing and rebuilding each other's mirrors.
     public private(set) var ownership: [String: String] = [:]
 
-    /// Last descriptor ID set received from each direct upstream, keyed by upstream host ID.
-    /// Used for per-source dedup: a repeat push from source B that matches B's previous
-    /// payload is skipped, without any interaction with other sources' state.
+    /// Last descriptor ID set received from each direct upstream, keyed by the
+    /// upstream's key (see `ownership`). Used for per-source dedup: a repeat push from
+    /// source B that matches B's previous payload is skipped, without any interaction
+    /// with other sources' state.
     public private(set) var lastDescriptorIDsBySource: [String: Set<String>] = [:]
 
     public init() {}
@@ -57,7 +65,8 @@ public final class RuntimeEngineMirrorRegistry {
         }
     }
 
-    /// Reconcile descriptors from a single direct upstream.
+    /// Reconcile descriptors from a single direct upstream, named by `upstream`
+    /// (see `ownership` for what the key must identify).
     ///
     /// Steps:
     /// 1. Drop descriptors whose `originChain` already names this host (cycle).
@@ -73,7 +82,7 @@ public final class RuntimeEngineMirrorRegistry {
     @discardableResult
     public func reconcile(
         descriptors: [RuntimeRemoteEngineDescriptor],
-        fromHostID sourceHostID: String,
+        fromUpstream upstream: String,
         localInstanceID: String,
         advertisedServiceName: String? = nil,
         engineFactory: EngineFactory
@@ -85,15 +94,15 @@ public final class RuntimeEngineMirrorRegistry {
         }
 
         let newIDSet = Set(filteredDescriptors.map(\.engineID))
-        let previousIDSet = lastDescriptorIDsBySource[sourceHostID] ?? []
+        let previousIDSet = lastDescriptorIDsBySource[upstream] ?? []
         if newIDSet == previousIDSet {
             return .skippedDuplicate
         }
-        lastDescriptorIDsBySource[sourceHostID] = newIDSet
+        lastDescriptorIDsBySource[upstream] = newIDSet
 
         let currentIDsFromThisSource = Set(
-            ownership.compactMap { (id, ownerHostID) in
-                ownerHostID == sourceHostID ? id : nil
+            ownership.compactMap { (id, owner) in
+                owner == upstream ? id : nil
             }
         )
 
@@ -110,7 +119,7 @@ public final class RuntimeEngineMirrorRegistry {
             guard engines[descriptor.engineID] == nil else { continue }
             let engine = engineFactory(descriptor)
             engines[descriptor.engineID] = engine
-            ownership[descriptor.engineID] = sourceHostID
+            ownership[descriptor.engineID] = upstream
             additions.append(.init(descriptor: descriptor, engine: engine))
         }
 
@@ -136,7 +145,7 @@ public final class RuntimeEngineMirrorRegistry {
         return removals
     }
 
-    /// Removes every mirrored engine whose recorded direct upstream is `hostID` —
+    /// Removes every mirrored engine whose recorded direct upstream is `upstream` —
     /// i.e. entries this peer forwarded to us. Also clears the dedup cache for that
     /// source so a later reconnect re-pushes a fresh payload.
     ///
@@ -147,9 +156,9 @@ public final class RuntimeEngineMirrorRegistry {
     /// so they survive this call. Pair with `clearAllWithHostID(hostID:)` for the
     /// leaf half.
     @discardableResult
-    public func clearAllOwnedBy(hostID: String) -> [ReconcileOutcome.Removal] {
-        let affectedIDs = ownership.compactMap { (id, ownerHostID) in
-            ownerHostID == hostID ? id : nil
+    public func clearAllOwnedBy(upstream: String) -> [ReconcileOutcome.Removal] {
+        let affectedIDs = ownership.compactMap { (id, owner) in
+            owner == upstream ? id : nil
         }
         var removals: [ReconcileOutcome.Removal] = []
         for id in affectedIDs {
@@ -158,7 +167,7 @@ public final class RuntimeEngineMirrorRegistry {
             }
             ownership.removeValue(forKey: id)
         }
-        lastDescriptorIDsBySource.removeValue(forKey: hostID)
+        lastDescriptorIDsBySource.removeValue(forKey: upstream)
         return removals
     }
 
@@ -167,7 +176,7 @@ public final class RuntimeEngineMirrorRegistry {
     ///
     /// Three deliberately overlapping matches:
     ///
-    /// - `ownership == hostID` — entries this peer forwarded to us
+    /// - `ownership == upstream` — entries this peer forwarded to us
     ///   (intermediate-node disconnect).
     /// - `engineID` prefixed `"{hostID}/"` — mirrors *of* this peer that reached
     ///   us through some other forwarder (leaf-node disconnect).
@@ -187,10 +196,11 @@ public final class RuntimeEngineMirrorRegistry {
     /// Removing an entry twice is harmless — the later pass no longer sees it.
     @discardableResult
     public func clearAllForDisconnectedPeer(
+        upstream: String,
         hostID: String,
         originInstanceID: String?
     ) -> [ReconcileOutcome.Removal] {
-        var removals = clearAllOwnedBy(hostID: hostID)
+        var removals = clearAllOwnedBy(upstream: upstream)
         removals += clearAllWithHostID(hostID: hostID)
         if let originInstanceID, originInstanceID != hostID {
             removals += clearAllWithHostID(hostID: originInstanceID)

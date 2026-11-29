@@ -36,13 +36,13 @@
 
 `startBonjourBrowser()`（`:234-259`）里的 `browser.start(...)`（每种配置都会执行）：
 
-- 发现新 endpoint：忽略 instanceID 等于自己的，否则调用 `connectToBonjourEndpoint`。
+- 发现新 endpoint：忽略 instanceID 等于自己的；也忽略**同一台 Mac 上的另一个 RuntimeViewer for Mac**（TXT 里的 device ID 等于本机、系统版本是 macOS，`isAnotherApplicationOnThisMac`）——它看到的就是本机同一份运行时，镜像它只会在列表里多出一组同名的 Mac。其余调用 `connectToBonjourEndpoint`。来历见 `ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md`。
 - endpoint 移除：**不**清 `knownBonjourEndpointNames`。NWListener 接受连接后服务会重新注册，会出现 endpoint flap，这里清掉会导致重复连接。真正清除时机由 `terminateRuntimeEngine` 在真正 disconnect 时处理。
 
 ### 2.3 `connectToBonjourEndpoint`（`:285-385`）
 
 1. **重名去重**（`knownBonjourEndpointNames`）：同一个 name 已有 engine 时，把新 endpoint 暂存进 `pendingReconnectEndpoints`。这是为 iOS 后台挂起场景设计的 —— iOS server 恢复后会重新广告，旧的 NWConnection 还没超时。
-2. **创建 client 端 engine**：用 `endpoint.instanceID` 作为 `hostID`，`originChain = [instanceID]`。
+2. **创建 client 端 engine**：用 `endpoint.deviceID`（没有时退回 `instanceID`、再退回服务名）作为 `hostID`，`originChain = [instanceID]`。所以同一台设备上的几个进程，它们的管理通道共用一个 `hostID`。
 3. 连接成功后调用 `requestEngineList()`：
    - **0 个 descriptor**：远端不支持 engine sharing（典型是 iOS、被注入的 App），加入 `directBonjourEngines`，让 `rebuildSections` 直接显示。
    - **>0 个 descriptor**：交给 `handleEngineListChanged` 走 mirror 流程。
@@ -114,8 +114,8 @@ iconData         = proxy.iconData()
 纯状态容器，定义在 `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineMirrorRegistry.swift`，被故意设计成不依赖网络栈以便单测。三块状态：
 
 - `engines: OrderedDictionary<engineID, RuntimeEngine>` —— 当前 mirror 出来的 engine。
-- `ownership: [engineID: 直接上游 hostID]` —— 是从哪个 peer 那转发过来的（注意是**直接**上游，不是 originChain 的最初源头）。
-- `lastDescriptorIDsBySource: [hostID: Set<engineID>]` —— 每个直接上游上次 push 的 ID 集合，用于跨 push 去重。
+- `ownership: [engineID: 直接上游]` —— 是从哪个 peer 那转发过来的（注意是**直接**上游，不是 originChain 的最初源头）。上游用 `mirrorUpstream(of:)` 给的键记，即那条管理通道的 `source.identifier`（Bonjour 管理通道是 `bonjour.{deviceID}-{pid}`，一个进程一个），**不是 `hostInfo.hostID`**：同一台 Mac 上的几个 RuntimeViewer 共用一个 device ID，按它记账时一方的清单会被当成另一方「少报了」，双方轮流删掉、重建对方的镜像（`ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md`）。
+- `lastDescriptorIDsBySource: [上游: Set<engineID>]` —— 每个直接上游上次 push 的 ID 集合，用于跨 push 去重，键同上。
 
 ### 4.3 `reconcile(...)` 规则（`:74-118`）
 
@@ -150,9 +150,9 @@ iconData         = proxy.iconData()
 `cleanupMirroredEnginesOnDisconnect(of:)`（`:902-934`）在 engine 状态变 `.disconnected` 时跑（`handleStateChange`，`:861`）。注释里专门解释过为什么按下面两种情形分：
 
 - **情形 1**：断的 engine 本身就是个 mirrored entry（也就是它跟 proxy 的 directTCP 挂了）→ `clearOwnMirror(matching:)` 只清这一项，不动 dedup cache。
-- **情形 2**：断的是直接 peer（Bonjour client / system engine），它之前向我们 push 过 descriptor → `clearAllOwnedBy(hostID:)` 把所有 ownership = 这个 peer 的 mirror 全清掉。
+- **情形 2**：断的是直接 peer（Bonjour client / system engine），它之前向我们 push 过 descriptor → `clearAllOwnedBy(upstream:)` 把所有 ownership = 这个 peer 那条通道的 mirror 全清掉。
 
-情形 2 的关键点（`:879-901` 注释）：A→B→C 链路里 B 挂了，A 必须把对 C 的 mirror 也清掉，因为没有 B 就到不了 C。但是这里**只能用「直接上游 = B 的 hostID」匹配**，不能用 mirror 自身 `hostInfo.hostID`（那是 C），否则会漏掉。
+情形 2 的关键点（`:879-901` 注释）：A→B→C 链路里 B 挂了，A 必须把对 C 的 mirror 也清掉，因为没有 B 就到不了 C。但是这里**只能用「直接上游 = 通往 B 的那条通道」匹配**，不能用 mirror 自身 `hostInfo.hostID`（那是 C），否则会漏掉。
 
 `clearAllOwnedBy` 还会清掉对应 source 的 dedup cache，让重连后能接受新 push。
 
@@ -183,6 +183,6 @@ iconData         = proxy.iconData()
 
 1. **engineID = `{hostID}/{source.identifier}`** 是跨主机的唯一 key。`source.identifier` 单独是每台主机本地 proxy 表的 key。
 2. **管理通道（Bonjour）和数据通道（directTCP）分开**：Bonjour 只传 control 消息和 descriptor list；runtime 数据走每个 engine 自己的 proxy 端口。
-3. **`mirrorRegistry.ownership` 记录的是直接上游**，不是原始 host。Transitive cleanup 在中介节点断连时正确传播；叶子节点断连需要另一条路径（`engineID` 前缀匹配）。
+3. **`mirrorRegistry.ownership` 记录的是直接上游的那条通道**，不是原始 host，也不是上游的 host ID（一台设备上可以有几个上游）。Transitive cleanup 在中介节点断连时正确传播；叶子节点断连需要另一条路径（`engineID` 前缀匹配）。
 4. **`originChain` 携带环路检测面包屑**：push 时 append，receive 时检查。多跳 loop-back descriptor 直接丢。
 5. **每源增量 reconcile + 先到先得添加**：两个 peer 同时报告同一个 engine 不会互相覆盖；先到的那个拿到所有权。当所有者掉线时另一个 peer 在 `lastDescriptorIDsBySource` 里的旧报告**不会**自动重新创建 entry —— 它必须重新 push 一次。

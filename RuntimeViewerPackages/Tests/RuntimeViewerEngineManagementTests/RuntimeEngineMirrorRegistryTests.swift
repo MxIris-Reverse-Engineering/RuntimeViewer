@@ -58,7 +58,7 @@ struct RuntimeEngineMirrorRegistryTests {
 
         let outcome = registry.reconcile(
             descriptors: descriptors,
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -81,14 +81,14 @@ struct RuntimeEngineMirrorRegistryTests {
 
         _ = registry.reconcile(
             descriptors: descriptors,
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
         let second = registry.reconcile(
             descriptors: descriptors,
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -103,14 +103,14 @@ struct RuntimeEngineMirrorRegistryTests {
 
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "host-A/e1"), descriptor(engineID: "host-A/e2")],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "host-B/e1")],
-            fromHostID: "host-B",
+            fromUpstream: "host-B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -118,7 +118,7 @@ struct RuntimeEngineMirrorRegistryTests {
         // Now host-A drops one of its descriptors.
         let outcome = registry.reconcile(
             descriptors: [descriptor(engineID: "host-A/e1")],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -141,14 +141,14 @@ struct RuntimeEngineMirrorRegistryTests {
 
         _ = registry.reconcile(
             descriptors: [shared],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
         let secondOutcome = registry.reconcile(
             descriptors: [shared],
-            fromHostID: "host-B",
+            fromUpstream: "host-B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -173,7 +173,7 @@ struct RuntimeEngineMirrorRegistryTests {
 
         let outcome = registry.reconcile(
             descriptors: [cyclic, normal],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -204,7 +204,7 @@ struct RuntimeEngineMirrorRegistryTests {
 
         let outcome = registry.reconcile(
             descriptors: [ghost, normal],
-            fromHostID: "peer-instance",
+            fromUpstream: "peer-instance",
             localInstanceID: "local",
             advertisedServiceName: "JH's Mac Studio Ultra (RuntimeViewer)",
             engineFactory: makeEngine
@@ -228,7 +228,7 @@ struct RuntimeEngineMirrorRegistryTests {
                 descriptor(engineID: "e1"),
                 descriptor(engineID: "e2"),
             ],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -249,18 +249,18 @@ struct RuntimeEngineMirrorRegistryTests {
 
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "host-A/e1"), descriptor(engineID: "host-A/e2")],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "host-B/e1")],
-            fromHostID: "host-B",
+            fromUpstream: "host-B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
-        let removed = registry.clearAllOwnedBy(hostID: "host-A")
+        let removed = registry.clearAllOwnedBy(upstream: "host-A")
 
         #expect(Set(removed.map(\.engineID)) == ["host-A/e1", "host-A/e2"])
         #expect(registry.engines.keys.elements == ["host-B/e1"])
@@ -279,18 +279,18 @@ struct RuntimeEngineMirrorRegistryTests {
 
         _ = registry.reconcile(
             descriptors: [shared],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
         _ = registry.reconcile(
             descriptors: [shared],
-            fromHostID: "host-B",
+            fromUpstream: "host-B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
-        _ = registry.clearAllOwnedBy(hostID: "host-B")
+        _ = registry.clearAllOwnedBy(upstream: "host-B")
 
         #expect(registry.engines["X/orphan"] != nil)
         #expect(registry.ownership["X/orphan"] == "host-A")
@@ -308,19 +308,19 @@ struct RuntimeEngineMirrorRegistryTests {
                 descriptor(engineID: "C/e1", originChain: ["C"]),
                 descriptor(engineID: "C/e2", originChain: ["C"]),
             ],
-            fromHostID: "C",
+            fromUpstream: "C",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "C/e3", originChain: ["C", "B"])],
-            fromHostID: "B",
+            fromUpstream: "B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "D/e1", originChain: ["D"])],
-            fromHostID: "D",
+            fromUpstream: "D",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -354,18 +354,18 @@ struct RuntimeEngineMirrorRegistryTests {
         let registry = RuntimeEngineMirrorRegistry()
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "A-instance/local", originChain: ["A-instance", "B-device"])],
-            fromHostID: "B-device",
+            fromUpstream: "B-device",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "D-device/local", originChain: ["D-instance"])],
-            fromHostID: "D-device",
+            fromUpstream: "D-device",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
-        let removed = registry.clearAllForDisconnectedPeer(hostID: "A-device", originInstanceID: "A-instance")
+        let removed = registry.clearAllForDisconnectedPeer(upstream: "bonjour.A-device-100", hostID: "A-device", originInstanceID: "A-instance")
 
         #expect(Set(removed.map(\.engineID)) == ["A-instance/local"])
         #expect(registry.engines.keys.elements == ["D-device/local"])
@@ -379,12 +379,12 @@ struct RuntimeEngineMirrorRegistryTests {
         let registry = RuntimeEngineMirrorRegistry()
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "A-device/local", originChain: ["A-instance", "B-device"])],
-            fromHostID: "B-device",
+            fromUpstream: "B-device",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
-        let removed = registry.clearAllForDisconnectedPeer(hostID: "A-device", originInstanceID: "A-instance")
+        let removed = registry.clearAllForDisconnectedPeer(upstream: "bonjour.A-device-100", hostID: "A-device", originInstanceID: "A-instance")
 
         #expect(Set(removed.map(\.engineID)) == ["A-device/local"])
         #expect(registry.engines.isEmpty)
@@ -395,7 +395,7 @@ struct RuntimeEngineMirrorRegistryTests {
         let registry = RuntimeEngineMirrorRegistry()
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "host-A/e1", originChain: ["host-A"])],
-            fromHostID: "host-A",
+            fromUpstream: "host-A",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -415,7 +415,7 @@ struct RuntimeEngineMirrorRegistryTests {
         // C's own engine, forwarded directly by C.
         _ = registry.reconcile(
             descriptors: [descriptor(engineID: "C/local", originChain: ["C"])],
-            fromHostID: "C",
+            fromUpstream: "C",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
@@ -426,12 +426,12 @@ struct RuntimeEngineMirrorRegistryTests {
                 descriptor(engineID: "C/forwarded", originChain: ["C", "B"]),
                 descriptor(engineID: "B/local", originChain: ["B"]),
             ],
-            fromHostID: "B",
+            fromUpstream: "B",
             localInstanceID: "local",
             engineFactory: makeEngine
         )
 
-        let peer = registry.clearAllOwnedBy(hostID: "C")
+        let peer = registry.clearAllOwnedBy(upstream: "C")
         let origin = registry.clearAllWithHostID(hostID: "C")
         let all = peer + origin
 
@@ -481,7 +481,7 @@ struct RuntimeEngineMirrorRegistryTests {
                         await Task.detached { @MainActor in
                             _ = registry.reconcile(
                                 descriptors: payload,
-                                fromHostID: source,
+                                fromUpstream: source,
                                 localInstanceID: "local",
                                 engineFactory: { descriptor in
                                     RuntimeEngine(
@@ -505,7 +505,7 @@ struct RuntimeEngineMirrorRegistryTests {
                 // Also race a peer-disconnect cleanup against the reconciles.
                 group.addTask {
                     await Task.detached { @MainActor in
-                        _ = registry.clearAllOwnedBy(hostID: source)
+                        _ = registry.clearAllOwnedBy(upstream: source)
                     }.value
                 }
             }

@@ -527,6 +527,7 @@ Manager 把所有引擎按来源分成六组 `@Published`，`runtimeEngines` 计
 
 `init` 里**先起 Bonjour server 再起 browser**（保证本机 TXT 记录里的 `localInstanceID` 在被发现前已注册），browser 回调中：
 - 用 `instanceID == localInstanceID` **过滤自己**。
+- **跳过同一台 Mac 上的另一个 RuntimeViewer for Mac**（`isAnotherApplicationOnThisMac`：TXT 的 device ID 等于本机，系统版本以 `macOS ` 开头）。`localInstanceID` 按 bundle 各存一份，正式版与 Debug 版并排时彼此不是「自己」；而它们看到的是同一台 Mac 的同一份运行时，互相镜像只会多出一组同名的 Mac。同机的 iOS App、模拟器（device ID 是模拟器 UDID）照常连接。来历见 `ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md`。
 - `connectToBonjourEndpoint` 建 `.bonjour(role: .client)` 引擎并连接。
 - **韧性设计**（`Documentations/Plans/2026-03-03-bonjour-reliability.md` 的落地）：
   - `knownBonjourEndpointNames` 去重 + `pendingReconnectEndpoints` 处理"旧引擎还在拆、同名端点又冒出来"（iOS 后台恢复重广播）。
@@ -634,8 +635,8 @@ port = connection.connectionInfo.port
 
 把原先内联在 Manager 里的字典写操作抽出来，三块状态：
 - `engines: [engineID: RuntimeEngine]` —— 镜像实例。
-- `ownership: [engineID: 直接上游 hostID]` —— 记录"这条镜像是从哪个直连对端转发来的"。先到先得：两个对端报同一 engineID，第一个占有。
-- `lastDescriptorIDsBySource: [hostID: Set<engineID>]` —— 每源去重缓存。
+- `ownership: [engineID: 直接上游]` —— 记录"这条镜像是从哪个直连对端转发来的"。先到先得：两个对端报同一 engineID，第一个占有。上游按 `mirrorUpstream(of:)` 记，即那条通道的 `source.identifier`（一个进程一个），**不按 `hostInfo.hostID`**——Bonjour 通道的 host ID 是设备级的，同一台设备上的几个上游共用它。
+- `lastDescriptorIDsBySource: [上游: Set<engineID>]` —— 每源去重缓存，键同上。
 
 `reconcile` 四步：
 1. **环路检测**：丢弃 `originChain` 已含 `localInstanceID` 的描述符（防止 A→B→A 兜圈）。
@@ -646,7 +647,7 @@ port = connection.connectionInfo.port
 ### 10.2 断开清理的两种拓扑（`cleanupMirroredEnginesOnDisconnect`）
 
 镜像可以级联（A → B → C）。断开一个直连对端时要同时覆盖两种角色：
-- **中间节点断开**（B 在转发别人的引擎给我）：`clearAllOwnedBy(hostID:)` —— 删 `ownership == B` 的全部。
+- **中间节点断开**（B 在转发别人的引擎给我）：`clearAllOwnedBy(upstream:)` —— 删 `ownership == 通往 B 的通道` 的全部。
 - **叶子节点断开**（C 自己的引擎可能经别的转发者到我，`ownership ≠ C`）：`clearAllWithHostID(hostID:)` —— 删 `engineID` 前缀为 `C/` 的全部。
 
 两者匹配键不相交，并集覆盖所有拓扑；registry 对重叠是幂等的。
