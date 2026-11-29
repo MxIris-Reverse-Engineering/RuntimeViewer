@@ -17,10 +17,11 @@ import RuntimeViewerSourceEditorBridge
 /// SourceEditor.
 ///
 /// What the UIKit build of the frameworks can show: the text with its semantic runs, the settings'
-/// theme, the Settings › Editor options it has, the system find navigator (the magnifying glass in
-/// the navigation bar, and ⌘F with a keyboard) and the reader's place when an object comes back. Not
-/// the comment tags, inline expansions or jumps of the macOS pane: the frameworks' UIKit build has
-/// no folding or gaps, and nothing on iOS follows a selection route yet.
+/// theme in SF Mono, the Settings › Editor options it has, the system find navigator (the magnifying
+/// glass in the navigation bar, and ⌘F with a keyboard), the reader's place when an object comes back,
+/// and Jump to Definition in the menu a tap on a type's name brings up — the view model resolves it
+/// and `ContentCoordinator` pushes the definition's page. Not the comment tags or inline expansions of
+/// the macOS pane: the frameworks' UIKit build has no folding or gaps.
 final class ContentSourceEditorViewController: UIKitViewController<ContentTextViewModel> {
     @Dependency(\.sourceEditorBridgeProvider) private var sourceEditorBridgeProvider
 
@@ -33,13 +34,31 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
     /// Each interface once its text is in the editor, which ends the view model's loading for it.
     private let interfaceDisplayedRelay = PublishRelay<ContentInterface.ID>()
 
+    /// The object Jump to Definition was chosen for.
+    private let jumpToDefinitionRelay = PublishRelay<RuntimeObject>()
+
+    /// The interface the editor shows, which a selected token is looked up in.
+    private var displayedInterface: ContentInterface?
+
     /// The theme the renderer last delivered, applied again when the appearance changes.
     private var currentTheme: ResolvedTheme?
+
+    /// Turns while the view model loads: the interface, and the definition Jump to Definition goes
+    /// to, which can take a while when its image is not indexed yet — the view model indexes it
+    /// first. Shown in the navigation bar, beside the find button, so the page stays readable.
+    private let loadingIndicator = UIActivityIndicatorView(style: .medium)
+
+    private lazy var loadingItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(customView: loadingIndicator)
+        item.isHidden = true
+        return item
+    }()
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
         guard let bridge else { return }
+        bridge.navigationDelegate = self
 
         hierarchy {
             bridge.editorView
@@ -51,13 +70,14 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
             make.edges.equalTo(view.safeAreaLayoutGuide)
         }
 
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
+        let findItem = UIBarButtonItem(
             image: UIImage(systemName: "magnifyingglass"),
             primaryAction: UIAction { [weak self] _ in
                 guard let self else { return }
                 self.bridge?.showFindInterface(query: "", pattern: .contains, isCaseSensitive: false)
             }
         )
+        navigationItem.rightBarButtonItems = [findItem, loadingItem]
 
         followDisplayOptions()
 
@@ -72,7 +92,7 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         super.setupBindings(for: viewModel)
 
         let input = ContentTextViewModel.Input(
-            runtimeObjectClicked: .empty(),
+            runtimeObjectClicked: jumpToDefinitionRelay.asSignal(),
             runtimeObjectOpenedInNewTab: .empty(),
             interfaceDisplayed: interfaceDisplayedRelay.asSignal()
         )
@@ -103,10 +123,22 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         .disposed(by: rx.disposeBag)
 
         output.runtimeObjectName.drive(navigationItem.rx.title).disposed(by: rx.disposeBag)
+
+        viewModel.delayedLoading.driveOnNext { [weak self] isLoading in
+            guard let self else { return }
+            loadingItem.isHidden = !isLoading
+            if isLoading {
+                loadingIndicator.startAnimating()
+            } else {
+                loadingIndicator.stopAnimating()
+            }
+        }
+        .disposed(by: rx.disposeBag)
     }
 
     private func show(_ interface: ContentInterface, languageIdentifier: String) {
         defer { interfaceDisplayedRelay.accept(interface.id) }
+        displayedInterface = interface
         guard let bridge else { return }
         let (semanticRanges, nodeTypeNames) = SourceEditorSourceConversion.semanticRuns(of: interface.semanticString)
         bridge.setSource(
@@ -147,6 +179,12 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         }
     }
 
+    /// The object a token links to, as the macOS pane resolves a ⌘-click: from the generator's own
+    /// map of the text, not from the framework's guess at what the word is.
+    private func runtimeObject(atCharacterIndex characterIndex: Int) -> RuntimeObject? {
+        displayedInterface?.linkedRuntimeObject(at: characterIndex)
+    }
+
     /// Applies Settings › Editor now and again whenever it changes, as the app's
     /// `AppearanceController` follows the appearance setting.
     private func followDisplayOptions() {
@@ -160,6 +198,21 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
                 followDisplayOptions()
             }
         }
+    }
+}
+
+// MARK: - Navigation
+
+extension ContentSourceEditorViewController: SourceEditorBridgingNavigationDelegate {
+    /// Jump to Definition, for a selected token that names a runtime object; nothing for any other.
+    func sourceEditorBridge(_ bridge: SourceEditorBridging, menuActionsForTokenIn characterRange: NSRange) -> [SourceEditorBridgingMenuAction] {
+        guard let runtimeObject = runtimeObject(atCharacterIndex: characterRange.location) else { return [] }
+        return [
+            SourceEditorBridgingMenuAction(title: "Jump to Definition") { [weak self] in
+                guard let self else { return }
+                jumpToDefinitionRelay.accept(runtimeObject)
+            },
+        ]
     }
 }
 

@@ -495,9 +495,10 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
     func revealCharacterRange(_ characterRange: NSRange) {
         let dataSource = sourceEditorView.dataSource
         // `positionFromInternalCharOffset` is the inverse of the `characterRangeForLineRange`
-        // arithmetic in `characterIndex(of:in:)`: both live in the data source's internal offset
-        // space, which is the UTF-16 offset of the string we supplied. A hint of 0 is safe
-        // (a negative one traps); the lookup falls back to a binary search when the hint misses.
+        // arithmetic in `SourceEditorBridgeLookup.characterIndex(of:in:)`: both live in the data
+        // source's internal offset space, which is the UTF-16 offset of the string we supplied. A
+        // hint of 0 is safe (a negative one traps); the lookup falls back to a binary search when the
+        // hint misses.
         let lowerBound = dataSource.positionFromInternalCharOffset(max(0, characterRange.location), lineHint: 0)
         let upperBound = dataSource.positionFromInternalCharOffset(max(0, NSMaxRange(characterRange)), lineHint: lowerBound.line)
         let range = lowerBound ..< max(lowerBound, upperBound)
@@ -557,18 +558,7 @@ final class SourceEditorBridge: NSObject, SourceEditorBridging {
     /// token. Also asked of an inline expansion's own editor.
     static func characterRange(ofTokenAt position: SourceEditorPosition, in dataSource: SourceEditorDataSource) -> NSRange? {
         guard let (_, tokenRange) = dataSource.tokenRangeAtPosition(position) else { return nil }
-
-        let lowerBound = characterIndex(of: tokenRange.lowerBound, in: dataSource)
-        let upperBound = characterIndex(of: tokenRange.upperBound, in: dataSource)
-        guard upperBound > lowerBound else { return nil }
-        return NSRange(location: lowerBound, length: upperBound - lowerBound)
-    }
-
-    /// A `SourceEditorPosition` is a line/column pair; the app indexes the same text by
-    /// UTF-16 offset, which is what `NSAttributedString` uses.
-    private static func characterIndex(of position: SourceEditorPosition, in dataSource: SourceEditorDataSource) -> Int {
-        let lineRange = dataSource.characterRangeForLineRange(NSRange(location: position.line, length: 1))
-        return lineRange.location + position.col
+        return SourceEditorBridgeLookup.characterRange(of: tokenRange, in: dataSource)
     }
 }
 

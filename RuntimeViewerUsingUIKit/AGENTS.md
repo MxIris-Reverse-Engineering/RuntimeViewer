@@ -122,8 +122,9 @@ Background: `Documentations/Evolutions/0101-settings-screen-on-ios.md`.
 ## The content pane in SourceEditor
 
 - **The iOS app shows interfaces in the UIKit build of the reconstructed SourceEditor** where it carries
-  it — a device, or the simulator on Apple silicon, once `./FetchSourceEditorScript.sh --platform ios`
-  has downloaded `PinnedRelease-iOS.txt`'s release: `ContentCoordinator` makes a
+  it — a device, or the simulator on Apple silicon, once `PinnedRelease-iOS.txt`'s release is downloaded,
+  which the bridge framework's first build phase does by itself (a build that cannot download it warns
+  and goes on without it): `ContentCoordinator` makes a
   `ContentSourceEditorViewController` when `SourceEditorBridgeFactory.isAvailable`, the
   `ContentTextViewController` (`UITextView`) otherwise. Both bind `ContentTextViewModel`.
 - **Only the iOS target links the bridge.** Its code is under `#if RUNTIME_VIEWER_SOURCE_EDITOR`, a
@@ -132,12 +133,18 @@ Background: `Documentations/Evolutions/0101-settings-screen-on-ios.md`.
   `canImport(RuntimeViewerSourceEditorBridge)` instead: the jailbroken variant shares the iOS products
   directory and would import the module, then fail to link it.
 - **What the pane shows:** the text with its semantic runs, the settings' theme (the framework's light or
-  dark default underneath, by appearance), line numbers, the minimap, mark separators and the insertion
+  dark default underneath, by appearance) in SF Mono, line numbers, the minimap, mark separators and the insertion
   point as Settings › Editor says, the highlight of a tapped identifier's other occurrences, the system
   find navigator (the magnifying glass in the navigation bar, ⌘F with a keyboard) and the reader's place
   when an object comes back. Tapping never brings up the keyboard (`ReadOnlySourceEditorView`).
-- **What it does not:** comment tags, folding, inline expansions and jumps. The UIKit build has no
-  folding or gaps; the view model does not fetch the comment structure on iOS; nothing on iOS follows a
-  selection route yet (the vision's fourth step), so the pane passes no clicks.
+- **Jump to Definition** is an item of the menu a tap on a type's name brings up: the pane hands the
+  linked object to the view model as `runtimeObjectClicked`, the view model resolves it — indexing its
+  image first when needed, which can take a minute for UIKitCore — and triggers `SelectionRoute.open`,
+  and `ContentCoordinator`, which follows `documentState.routeSignal` for `.open` only, pushes the
+  definition's page (or replaces the placeholder). A spinner beside the find button shows the view
+  model's `delayedLoading` meanwhile. The `UITextView` page passes no clicks.
+- **What it does not:** comment tags, folding, inline expansions, a long-press menu and every other
+  selection route (the vision's fourth step). The UIKit build has no folding or gaps; the view model does
+  not fetch the comment structure on iOS.
 - The bridge, the pins and the guards: `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`.
   Background: `Documentations/Evolutions/draft-source-editor-on-ios.md`.

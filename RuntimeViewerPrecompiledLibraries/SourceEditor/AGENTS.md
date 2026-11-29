@@ -32,9 +32,13 @@ root `AGENTS.md` repeats the precondition and points here.
   its pinned SHA-256: `--platform macos` puts the macOS slices in `Frameworks/` beside this file,
   `--platform ios` the `ios-arm64` and `ios-arm64-simulator` slices in `Frameworks-iOS/iphoneos/` and
   `Frameworks-iOS/iphonesimulator/` (both ignored by git), and `all`, the default, does both. Each
-  directory carries a copy of its pin as the mark of what was downloaded. `RunScript.sh` runs it for macOS
-  before it builds and `TuistScript.sh` before it generates or builds, both carrying on without the
-  frameworks when it cannot download them; `ArchiveScript.sh` stops instead, and fetches iOS too when it
+  directory carries a copy of its pin as the mark of what was downloaded. The bridge framework's first
+  build phase, Fetch SourceEditor Frameworks (`RuntimeViewerUsingAppKit/BuildPhases/FetchSourceEditorFrameworks.sh`),
+  runs it for the platform being built, so a build from Xcode — the only way the iOS app is built —
+  has them too; it returns at once when they are in place and only warns when it cannot download them
+  (no `gh`, no login, no access). `RunScript.sh` also runs it for macOS before it builds and
+  `TuistScript.sh` before it generates or builds, both carrying on without the frameworks when it cannot
+  download them; `ArchiveScript.sh` stops instead, and fetches iOS too when it
   also builds the iOS Simulator app (`--include-ios-simulator`, which the release workflow always passes).
 - The bridge framework builds for the platform of the app it is built for (`SDKROOT = auto`: macOS, iOS,
   the iOS simulator, and tvOS only because the iOS app's target lists it). It and its tests have the
@@ -78,12 +82,25 @@ root `AGENTS.md` repeats the precondition and points here.
 - The Embed SourceEditor Frameworks phase picks the pin and the download by `PLATFORM_NAME`, copies the
   four frameworks into the app's frameworks directory (`Contents/Frameworks`, or `Frameworks` on iOS)
   and signs them when there is an identity. It fails the build when the download is for another pin: the
-  app would link one release and ship none. For a platform without frameworks (tvOS) it embeds nothing.
+  app would link one release and ship none. With no download at all it embeds nothing and warns (the app
+  then shows the built-in text view); for a platform without frameworks (tvOS) it embeds nothing.
 - **Reading the theme on iOS:** the UIKit build reads the theme's colours as sRGB and finds fonts with
   `UIFont(name:size:)` (`SourceEditorTheme.colorFromString` / `fontFromString`, 26.6.10), where the
   AppKit build reads calibrated RGB. `SourceEditorThemeConversion` writes each platform's form, and the
   monospaced system font, whose dotted name `UIFont(name:size:)` cannot find, as the Menlo face of the
-  same weight and slant.
+  same weight and slant. That face only carries the size and traits: `UIKitSourceEditorBridge` sets a
+  font theme of its own beside the colour theme (`SourceEditorView.fontTheme`), `SystemMonospacedFontTheme`,
+  which draws every font in SF Mono (`UIFont.monospacedSystemFont`, semibold for bold). SF Mono has no
+  name iOS finds a font by, so the theme cannot name it.
+- **Jump to Definition on iOS comes from the edit menu a tap brings up.** The UIKit build asks its
+  `editorDelegate` for `additionalMenuItems(_:for:)` and hands them to `UIMenuController` as
+  `PlaygroundMenuItem`s, whose actions are selectors made up per item; the menu shows an item only when
+  the first responder answers for its action, which takes `PlaygroundMenuItem.installMenuHandler(on:)`.
+  The framework leaves that call to its host, and the bridge makes it once on its view — without it the
+  menu silently drops every added item. The bridge turns the selection, or the token around a bare
+  insertion point, into a UTF-16 range and asks iOS's `SourceEditorBridgingNavigationDelegate` (declared
+  for iOS only, as the macOS one is for macOS only) for `SourceEditorBridgingMenuAction`s; the app answers
+  from its own semantic map, as macOS does for a ⌘-click.
 - **Tests and debug runs must find the reconstruction before Xcode's copies.** Run from Xcode or under
   XCTest, dyld searches `DYLD_FRAMEWORK_PATH` before any rpath, and for tests Xcode puts its own
   `SharedFrameworks` on it — which holds Xcode's SourceEditor, SourceModel and SourceModelSupport.
