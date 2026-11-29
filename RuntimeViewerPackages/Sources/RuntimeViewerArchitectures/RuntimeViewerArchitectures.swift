@@ -9,6 +9,8 @@
 @_exported import RxEnumKit
 @_exported import EnumKit
 @_exported import RxConcurrency
+// `Differentiable` on every platform: RxAppKit re-exports it too, RxUIKit does not.
+@_exported import DifferenceKit
 
 @_exported import SwiftNavigation
 

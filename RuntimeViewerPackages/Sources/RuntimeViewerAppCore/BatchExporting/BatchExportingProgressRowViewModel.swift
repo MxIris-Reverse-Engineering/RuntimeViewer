@@ -109,7 +109,6 @@ public final class BatchExportingProgressRowViewModel: CellViewModel {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension BatchExportingProgressRowViewModel: Differentiable {
     public var differenceIdentifier: String { image.path }
 
@@ -117,6 +116,5 @@ extension BatchExportingProgressRowViewModel: Differentiable {
         true
     }
 }
-#endif
 
 #endif

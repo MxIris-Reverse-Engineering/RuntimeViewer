@@ -387,7 +387,6 @@ public final class InspectorReferenceCellViewModel: NSObject, @unchecked Sendabl
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension InspectorReferenceCellViewModel: Differentiable {
     public var differenceIdentifier: String { identifier }
 
@@ -395,4 +394,3 @@ extension InspectorReferenceCellViewModel: Differentiable {
         row == source.row && unnamedFunctionsGroup == source.unnamedFunctionsGroup
     }
 }
-#endif

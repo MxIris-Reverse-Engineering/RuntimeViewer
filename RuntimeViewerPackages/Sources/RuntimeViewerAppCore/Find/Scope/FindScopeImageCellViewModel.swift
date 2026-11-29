@@ -33,7 +33,6 @@ public final class FindScopeImageCellViewModel: NSObject, @unchecked Sendable {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension FindScopeImageCellViewModel: Differentiable {
     public var differenceIdentifier: String { imagePath }
 
@@ -43,4 +42,3 @@ extension FindScopeImageCellViewModel: Differentiable {
         self === source
     }
 }
-#endif

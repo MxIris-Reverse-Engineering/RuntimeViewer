@@ -156,7 +156,6 @@ public struct ReportNode: Hashable, OutlineNodeType {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension ReportNode: Differentiable {
     public var differenceIdentifier: ReportNodeIdentifier { identifier }
 
@@ -174,4 +173,3 @@ extension ReportNode: Differentiable {
             }
     }
 }
-#endif

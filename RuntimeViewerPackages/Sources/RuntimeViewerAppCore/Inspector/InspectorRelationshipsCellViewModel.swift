@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -19,8 +16,6 @@ public final class InspectorRelationshipsCellViewModel: NSObject, @unchecked Sen
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension InspectorRelationshipsCellViewModel: Differentiable {
     public var differenceIdentifier: RuntimeObjectKey { runtimeObject.key }
 
@@ -32,5 +27,3 @@ extension InspectorRelationshipsCellViewModel: Differentiable {
 extension InspectorRelationshipsCellViewModel: RuntimeObjectCellDisplayable {
     public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
 }
-
-#endif

@@ -323,6 +323,13 @@ let package = Package(
             url: "https://github.com/ReactiveX/RxSwift",
             from: "6.10.2",
         ),
+
+        // `Differentiable`, which the view models' rows conform to on every platform. RxAppKit
+        // re-exports it on macOS; RxUIKit does not depend on it, so the iOS family takes it here.
+        .package(
+            url: "https://github.com/ra1028/DifferenceKit",
+            from: "1.3.0",
+        ),
         
         // 0.4.0 is the first release with `nsuiImage`, which replaced the misspelled `nsuiImgae`.
         .package(
@@ -395,6 +402,7 @@ let package = Package(
                 .product(name: "RxCombine", package: "RxCombine"),
                 .product(name: "RxEnumKit", package: "RxEnumKit"),
                 .product(name: "RxConcurrency", package: "RxConcurrency"),
+                .product(name: "DifferenceKit", package: "DifferenceKit"),
                 .product(name: "XCoordinator", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "XCoordinatorRx", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "CocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
@@ -483,7 +491,7 @@ let package = Package(
                 .target(name: "RuntimeViewerCatalystExtensions", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
-                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),

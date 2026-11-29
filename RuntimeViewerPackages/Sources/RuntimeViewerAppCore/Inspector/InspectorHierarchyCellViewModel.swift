@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -89,8 +86,6 @@ public final class InspectorHierarchyCellViewModel: NSObject, @unchecked Sendabl
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension InspectorHierarchyCellViewModel: OutlineNodeType {}
 
 extension InspectorHierarchyCellViewModel: Differentiable {
@@ -118,5 +113,3 @@ extension InspectorHierarchyCellViewModel: Differentiable {
 extension InspectorHierarchyCellViewModel: RuntimeObjectCellDisplayable {
     public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
 }
-
-#endif

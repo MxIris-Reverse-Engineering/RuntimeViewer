@@ -1,7 +1,5 @@
 import Foundation
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 import DifferenceKit
-#endif
 
 /// Lightweight value wrapper that lifts any `Hashable` model into a row
 /// element suitable for `tableView.rx.items` / `outlineView.rx.nodes`, so
@@ -59,7 +57,6 @@ public struct DifferentiableBox<Model: Hashable>: Hashable {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension DifferentiableBox: Differentiable {
     public var differenceIdentifier: Model { model }
 
@@ -67,4 +64,3 @@ extension DifferentiableBox: Differentiable {
         model == source.model
     }
 }
-#endif
