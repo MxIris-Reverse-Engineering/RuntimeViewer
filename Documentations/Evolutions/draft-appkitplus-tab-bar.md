@@ -277,7 +277,7 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
 1. ✅ **抬 AppKitPlus** —— 改动地图第 1–3 行的版本部分
    - 行为：`packagesResolveAppKitPlusRelease0_25_0`（每份锁文件只有这一条 pin 变化）
    - 行为：包级 `swift build --build-tests` 与 App 编译都通过（0.25.0 的破坏性变更不碰 RV）
-2. **`EditorTabBarAdapter` 与测试** —— 第 4–5 行
+2. ✅ **`EditorTabBarAdapter` 与测试** —— 第 4–5 行
    - 行为：`applyingSnapshotShowsOneItemPerTabInOrder`
    - 行为：`applyingSnapshotSelectsTheActiveTab`
    - 行为：`reapplyingSnapshotKeepsEachTabsItem`（同一 ID 沿用同一个 `NSTabBarItem`，改标题原地生效）
