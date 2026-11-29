@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import MemberwiseInit
 import RuntimeViewerCore
@@ -137,5 +135,3 @@ public final class OpenQuicklyViewModel: ViewModel<MainRoute> {
         }
     }
 }
-
-#endif

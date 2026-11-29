@@ -1,4 +1,3 @@
-#if os(macOS)
 import Combine
 import Foundation
 import FoundationToolbox
@@ -229,7 +228,8 @@ extension RuntimeSource {
         switch self {
         case .local:
             return "Local Runtime"
-        case .macCatalystClient:
+        // `RuntimeSource.macCatalystClient` is declared by the macOS-only Catalyst extensions.
+        case .remote(_, let identifier, _) where identifier == .macCatalyst:
             return "Mac Catalyst Runtime"
         case .bonjour(let name, _, _):
             return "Bonjour: \(name)"
@@ -247,4 +247,3 @@ extension DependencyValues {
     @DependencyEntry(liveValue: MainActor.assumeIsolated { RuntimeConnectionNotificationService.shared })
     public var runtimeConnectionNotificationService: RuntimeConnectionNotificationService
 }
-#endif

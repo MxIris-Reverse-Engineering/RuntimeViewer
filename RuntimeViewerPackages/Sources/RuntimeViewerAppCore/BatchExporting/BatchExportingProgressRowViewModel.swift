@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
@@ -116,5 +114,3 @@ extension BatchExportingProgressRowViewModel: Differentiable {
         true
     }
 }
-
-#endif

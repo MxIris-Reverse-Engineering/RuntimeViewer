@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import RuntimeViewerCore
 
 /// What the toolbar's runtime source picker lists when it opens: the sources a window can move to,
@@ -86,5 +84,3 @@ public struct RuntimeSourcePickerContent: Equatable {
     /// Nothing to list: no engine is known yet.
     public static let empty = RuntimeSourcePickerContent(sections: [])
 }
-
-#endif

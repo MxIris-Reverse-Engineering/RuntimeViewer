@@ -83,10 +83,8 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
                 documentState.selectionRouter.trigger(.closeTab(laterTab.id))
             }
         case .runtimeObjectAction(let action):
-            #if os(macOS)
             guard let runtimeObject = pane.tabs[tabIndex].object else { return }
             perform(action, on: runtimeObject)
-            #endif
         }
     }
 

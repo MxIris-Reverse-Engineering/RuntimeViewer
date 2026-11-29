@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -178,5 +176,3 @@ public final class FrameworkLoadViewModel<Route: Routable>: ViewModel<Route> {
         }
     }
 }
-
-#endif

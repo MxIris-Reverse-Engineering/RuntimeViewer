@@ -19,14 +19,10 @@ extension SettingsAccess {
     /// the content pane sets them.
     public func mergingRequestOptions(into options: RuntimeObjectInterface.GenerationOptions) -> RuntimeObjectInterface.GenerationOptions {
         var mergedOptions = options
-        #if canImport(AppKit) && !targetEnvironment(macCatalyst)
         mergedOptions.transformer = self.transformer
         mergedOptions.marksCommentStructure = self.editor.drawsCommentTags
         mergedOptions.marksAttachedMacros = self.editor.showsMacroExpansionsInline
         mergedOptions.marksCImportedTypeNames = self.editor.showsCImportedTypeNameTags
-        #else
-        mergedOptions.transformer = .init()
-        #endif
         return mergedOptions
     }
 

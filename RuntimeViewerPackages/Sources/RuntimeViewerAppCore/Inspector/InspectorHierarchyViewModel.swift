@@ -128,13 +128,11 @@ public final class InspectorHierarchyViewModel: ViewModel<InspectorRuntimeObject
         }
         .disposed(by: rx.disposeBag)
 
-        #if os(macOS)
         input.runtimeObjectActionRequested.emitOnNext { [weak self] request in
             guard let self else { return }
             perform(request.action, on: request.runtimeObject)
         }
         .disposed(by: rx.disposeBag)
-        #endif
 
         return Output(hierarchyState: $hierarchyState.asDriver())
     }

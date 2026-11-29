@@ -503,7 +503,7 @@ extension Settings.Editor {
      `listMoveMatchesOutlineMoveApplyToRoots`
    - 行为：`outlineMoveAtTheFirstLevelBecomesAListMove`、`outlineMoveInsideAGroupBecomesNil`
    - 行为：`macBookmarkReorderingUnchanged`（现有书签测试照过）
-3. **放开没有阻塞的文件与局部分支** —— 改动地图第 3 步各行
+3. ✅ **放开没有阻塞的文件与局部分支** —— 改动地图第 3 步各行
    - 行为：`requestOptionsTakeTheTransformerFromSettings`（合并结果取自设置；macOS 宿主上跑，iOS 走同一份代码）
    - 行为：`appCoreBuildsOnIOSWithTheFortyFilesOpen`（iOS 三个 scheme 构建通过）
 4. **`MainViewModel` / `MainRoute` 合并** —— 改动地图第 4 步各行
@@ -538,3 +538,4 @@ extension Settings.Editor {
 | 2026-11-29 | 自定：iPad 回到侧栏根页时保留内容区 | 与 Mac 一致（0076 的决定） |
 | 2026-11-29 | Accepted | 用户批准，开始实现 |
 | 2026-11-29 | 第 1、2 步完成 | 验证走本地依赖（`USING_LOCAL_DEPENDENCIES=1`，MachOKitExtensions 还没发 3.3.0 之后的版本，按锁文件解析编不过）：macOS 包级构建与 `ListMove`、两个书签套件通过，iOS 模拟器的 `RuntimeViewerApplication` 编过；只换包级锁文件的 `originHash`，三个 workspace 锁文件不变（更正改动地图） |
+| 2026-11-29 | 第 3 步完成，三处偏离 | `AppRoute`（连同 `UnimplementedRouter` 的 UIKit 空实现，边界测试登记两行例外）与 `MainRoute` 提前到这一步放开：`ImageGenerationOptionsViewModel` 是 `ViewModel<MainRoute>`、用 `appRouter`，`ReportViewModel` 也用 `appRouter`；iOS app 自己的 `MainRoute` 在第四步删之前优先于导入的同名类型。iOS 编译另查出两处只在 Mac 才有的写法：`RuntimeConnectionNotificationService` 匹配 Catalyst 专属模块里的 `RuntimeSource.macCatalystClient`，改按 `.remote(_, .macCatalyst, _)` 匹配；`SpecializationViewModel` 在 `async` 函数里调 `router.trigger`，XCoordinator 有 `async` 重载会被选中，挪进一个同步的 `completeSpecialization(with:)`。`AppCoreBoundaryTests` 与 `CrossPlatformSourceGuardTests` 的自检原先拿 `AppRoute` / `appRouter` 当只在 macOS 的样本，改用 `MCPServerClient` / `mcpServerClient` |

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Combine
 import Foundation
 import FoundationToolbox
@@ -51,4 +50,3 @@ extension DependencyValues {
     @DependencyEntry(liveValue: MainActor.assumeIsolated { RuntimeFrameworkInstanceRetirement.shared })
     public var runtimeFrameworkInstanceRetirement: RuntimeFrameworkInstanceRetirement
 }
-#endif

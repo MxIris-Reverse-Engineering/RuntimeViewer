@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
@@ -101,5 +99,3 @@ public final class SidebarRuntimeObjectScopeViewModel<Route: Routable>: ViewMode
         relay.accept(next)
     }
 }
-
-#endif

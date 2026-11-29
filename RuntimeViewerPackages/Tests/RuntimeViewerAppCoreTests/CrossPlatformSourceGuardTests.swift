@@ -13,7 +13,7 @@ import Testing
 ///   manifest adds under `.when(platforms: appkitPlatforms)`, plus AppKit
 ///   itself — and
 /// - uses of a dependency key these targets declare on macOS only, such as
-///   `appRouter`.
+///   `mcpServerClient`.
 ///
 /// It cannot see every macOS-only symbol: an AppKit type reached through a
 /// re-export, or a member another module declares on macOS only, still takes
@@ -61,7 +61,7 @@ struct CrossPlatformSourceGuardTests {
     func scanKnowsWhatItLooksFor() throws {
         let packageScan = try Self.packageScan.get()
         #expect(packageScan.macOSOnlyModuleNames.isSuperset(of: ["AppKit", "RxAppKit", "CocoaCoordinator", "RuntimeViewerHelperClient"]))
-        #expect(try Self.macOSOnlyDependencyKeyNames.get().contains("appRouter"))
+        #expect(try Self.macOSOnlyDependencyKeyNames.get().contains("mcpServerClient"))
         for targetName in Self.crossPlatformTargetNames {
             #expect(!packageScan.sourceFiles(inTargetNamed: targetName).isEmpty, "no sources read for \(targetName)")
         }

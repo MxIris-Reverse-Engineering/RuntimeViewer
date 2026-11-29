@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import RuntimeViewerArchitectures
 
 /// What the export sheet's frame shows around each step: the step's title and the titles and
@@ -21,5 +19,3 @@ extension ExportingStepViewModel {
         "Next"
     }
 }
-
-#endif

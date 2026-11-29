@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 
@@ -18,5 +16,3 @@ extension BatchExportingCompletionRowViewModel: Differentiable {
         outcome.image == source.outcome.image
     }
 }
-
-#endif

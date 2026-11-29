@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import UserNotifications
 import Dependencies
@@ -62,4 +61,3 @@ extension DependencyValues {
     @DependencyEntry(liveValue: UserNotificationCenterClient.system)
     public var userNotificationCenterClient = UserNotificationCenterClient.unimplemented
 }
-#endif

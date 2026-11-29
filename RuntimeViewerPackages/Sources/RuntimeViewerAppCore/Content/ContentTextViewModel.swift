@@ -1,6 +1,4 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 @preconcurrency import RuntimeViewerSettings
-#endif
 
 import Foundation
 import os
@@ -187,7 +185,6 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         // Merged the way `SettingsAccess.mergingRequestOptions(into:)` merges it, like the comment structure.
         let marksAttachedMacros: Bool
         let marksCImportedTypeNames: Bool
-        #if canImport(AppKit) && !targetEnvironment(macCatalyst)
         marksAttachedMacros = settings.editor.showsMacroExpansionsInline
         marksCImportedTypeNames = settings.editor.showsCImportedTypeNameTags
         // Resolve the dependency once. `Observable.tracking` re-arms on a
@@ -213,12 +210,6 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 }
             }
             .share(replay: 1, scope: .whileConnected)
-        #else
-        transformerObservable = .just(.init())
-        marksCommentStructureObservable = .just(false)
-        marksAttachedMacros = false
-        marksCImportedTypeNames = false
-        #endif
 
         // ── Fetch half ──────────────────────────────────────────────────
         // Only object / generation-option / transformer changes reach the
@@ -372,12 +363,8 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// settings cannot be read, and the pane builds a new ViewModel for every object it shows,
     /// so a changed delay still applies from the next selection on.
     private static func contentLoadingDelay() -> TimeInterval {
-        #if canImport(AppKit) && !targetEnvironment(macCatalyst)
         @Dependency(\.settings) var settings
         return settings.developer.effectiveContentLoadingDelay
-        #else
-        return 0
-        #endif
     }
 
     /// The interface `fetchInterface` gives for `runtimeObject`, or — when it gives none — the one
@@ -728,13 +715,11 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         }
         .disposed(by: rx.disposeBag)
 
-        #if os(macOS)
         input.runtimeObjectActionRequested.emitOnNext { [weak self] request in
             guard let self else { return }
             perform(request.action, on: request.runtimeObject)
         }
         .disposed(by: rx.disposeBag)
-        #endif
 
         // Only a member of the object on screen: a late event from the text of
         // the object before must not stand for this one.

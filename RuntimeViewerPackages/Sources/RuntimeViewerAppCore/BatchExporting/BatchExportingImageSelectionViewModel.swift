@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
@@ -217,5 +215,3 @@ extension BatchExportingImageSelectionViewModel: ExportingStepViewModel {
         exportingState.$selectedImagePaths.asDriver().map { !$0.isEmpty }
     }
 }
-
-#endif

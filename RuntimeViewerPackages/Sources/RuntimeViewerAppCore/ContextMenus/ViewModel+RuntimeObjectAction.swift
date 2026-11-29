@@ -2,7 +2,6 @@ import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
 
-#if os(macOS)
 extension ViewModel {
     /// Carries out `action` on `object`. Every context menu that offers a
     /// `RuntimeObjectAction` — the sidebar's, the Inspector's, the content
@@ -27,4 +26,3 @@ extension ViewModel {
         }
     }
 }
-#endif

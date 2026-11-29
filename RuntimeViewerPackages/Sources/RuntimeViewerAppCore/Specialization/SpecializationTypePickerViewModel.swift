@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import os
 import RuntimeViewerCore
@@ -124,5 +122,3 @@ public final class SpecializationTypePickerViewModel: ViewModel<SpecializationRo
         }
     }
 }
-
-#endif

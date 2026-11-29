@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import FoundationToolbox
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -23,5 +21,3 @@ public enum SpecializationRoute: Routable {
     case didSelectCandidate(parameterPath: [ParameterPathSegment], candidate: RuntimeSpecializationRequest.Candidate)
     case specializeCompleted(RuntimeObject)
 }
-
-#endif
