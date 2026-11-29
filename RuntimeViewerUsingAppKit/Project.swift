@@ -127,6 +127,15 @@ let embedSourceEditorFrameworks: TargetScript = .post(
     basedOnDependencyAnalysis: false
 )
 
+/// Shared with the native project's build phase of the same name, the bridge framework's first. Puts
+/// the platform's pinned release in place before the bridge compiles, so a build from Xcode compiles
+/// it against the frameworks; warns and goes on when they cannot be downloaded.
+let fetchSourceEditorFrameworks: TargetScript = .pre(
+    script: "\"${SRCROOT}/BuildPhases/FetchSourceEditorFrameworks.sh\"",
+    name: "Fetch SourceEditor Frameworks",
+    basedOnDependencyAnalysis: false
+)
+
 /// Shared with the native project's build phase of the same name, on the bridge framework. Puts the
 /// reconstructed frameworks beside the bridge in the products directory, which DYLD_FRAMEWORK_PATH
 /// lists ahead of Xcode's own SharedFrameworks when Xcode runs the tests or the app.
@@ -447,6 +456,7 @@ let project = Project(
                 .folder("RuntimeViewerSourceEditorBridge"),
             ],
             scripts: [
+                fetchSourceEditorFrameworks,
                 copySourceEditorFrameworksToProducts,
             ],
             settings: targetSettings(directory: "RuntimeViewerSourceEditorBridge", configurationsWithOwnFile: ["Debug-arm64e"])

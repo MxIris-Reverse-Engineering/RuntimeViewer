@@ -478,6 +478,14 @@
         { "name": "Release", "file": { "anchor": "Configurations", "relative-path": "RuntimeViewerSourceEditorBridge/Shared.xcconfig" } },
       ],
       "build-phases": [
+        {
+          "kind": "script",
+          "name": "Fetch SourceEditor Frameworks",
+          "log-environment-variables": true,
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "\"${SRCROOT}/BuildPhases/FetchSourceEditorFrameworks.sh\"\n",
+        },
         "compile-sources",
         "frameworks",
         "resources",

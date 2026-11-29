@@ -61,8 +61,8 @@ Xcode 27 解析出 `swift-issue-reporting` 2.1），锁文件就和原生的对�
 
 **`generate`、`warm`、`build`、`check` 都先跑 `FetchSourceEditorScript.sh`**，把钉住的重建版 SourceEditor
 下载到位，和 `RunScript.sh` 编之前做的一样。取不到（没装 `gh`、没登录、没有私有仓库的权限）就提示一句照常往下走，
-App 用内置的文本视图显示接口。App 的 Embed SourceEditor Frameworks 阶段发现下载的不是钉住的那一版会让构建失败，
-所以别人换了版本以后，拉下来先跑一次其中一个命令（或 `./FetchSourceEditorScript.sh`），再在 Xcode 里编。
+App 用内置的文本视图显示接口。在 Xcode 里编也一样：桥接 target 的第一个阶段（`fetchSourceEditorFrameworks`）
+按所编的平台跑同一个脚本，下载的不是钉住的那一版就换掉，下不了只报 warning，所以别人换了版本以后拉下来直接编即可。
 
 缓存按配置分开预热：Debug 是默认；要在命令行编 Debug-arm64e 就先
 `./TuistScript.sh warm --configuration Debug-arm64e`，否则第三方依赖会从源码编。
