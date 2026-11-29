@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 
@@ -137,5 +135,3 @@ public final class NamingCompoundWordsViewModel: ViewModel<NamingWordCloudRoute>
         return preferences.compoundWords.words.map { Row(word: $0, isPreset: presetKeys.contains($0.lowercased())) }
     }
 }
-
-#endif

@@ -48,6 +48,23 @@ struct ViewModelBaseTests {
         #expect(viewModel.mergedGenerationOptions(forImageAt: "/usr/lib/libSystem.B.dylib") == expectedGlobal)
     }
 
+    /// The iOS family's content pane printed with the default transformer whatever Settings ›
+    /// Transformer said, until the merge stopped being macOS only (proposal `app-core-off-macos-gate`).
+    /// One code path for every platform now; this pins that it reads the setting, changed from its
+    /// default, and leaves the SourceEditor marks to the editor's switches.
+    @Test("the request options take the transformer from the settings, changed or not")
+    func requestOptionsTakeTheTransformerFromSettings() {
+        environment.settings.transformer.objc.cType.isEnabled.toggle()
+        let changedTransformer = environment.settings.transformer
+        #expect(changedTransformer != Transformer.Configuration())
+
+        let merged = environment.settings.mergingRequestOptions(into: environment.settings.generationOptions.global)
+        #expect(merged.transformer == changedTransformer)
+        #expect(merged.marksCommentStructure == environment.settings.editor.drawsCommentTags)
+        #expect(merged.marksAttachedMacros == environment.settings.editor.showsMacroExpansionsInline)
+        #expect(merged.marksCImportedTypeNames == environment.settings.editor.showsCImportedTypeNameTags)
+    }
+
     @Test("commonLoading is false until tracked work starts and false again once it ends")
     func commonLoadingFollowsTrackedActivity() async throws {
         let viewModel = makePlaceholder()

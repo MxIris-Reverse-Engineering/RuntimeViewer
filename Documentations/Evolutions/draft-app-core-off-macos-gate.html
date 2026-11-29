@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> AppCore 放开 macOS 限定，iOS 改走 SelectionRoute</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>所属愿景</dt><dd>iOS 版功能对齐（第四步）</dd></div>
@@ -299,7 +299,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
     <tbody>
       <tr><td><code>RuntimeViewerPackages/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 DifferenceKit（<code>from: "1.3.0"</code>）；Architectures 无条件依赖它；AppCore 的 <code>RuntimeViewerInjection</code> 去掉平台条件</td><td><code>Differentiable</code> 与注入可用性跨平台</td><td class="numeric">1</td></tr>
-      <tr><td>三个 workspace 的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>只换 <code>originHash</code>，pin 不动</td><td>清单变了</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>只换 <code>originHash</code>，pin 不动</td><td>清单变了</td><td class="numeric">1</td></tr>
       <tr><td><code>ARC/RuntimeViewerArchitectures.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>无条件 <code>@_exported import DifferenceKit</code></td><td>两端都拿到 <code>Differentiable</code></td><td class="numeric">1</td></tr>
       <tr><td><code>ARC/DifferentiableBox.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉两处 <code>#if canImport(AppKit)</code></td><td>跨平台</td><td class="numeric">1</td></tr>
       <tr><td>AC 里 15 个带 <code>Differentiable</code> / <code>OutlineNodeType</code> 局部 <code>#if</code> 的文件</td><td><span class="tag tag-changed">修改</span></td><td>去掉遵循外的 <code>#if</code> 与只包 <code>import RxAppKit</code> 的 <code>#if</code></td><td>跨平台</td><td class="numeric">1</td></tr>
@@ -325,8 +325,10 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>MAC/EditorArea/EditorAreaCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>改用 <code>ContentRoute(_:)</code></td><td>同上</td><td class="numeric">5</td></tr>
       <tr><td><code>AC/Sidebar/Root/SidebarRootViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点镜像两端都 <code>.switchImage(node)</code></td><td>iOS 走 <code>SelectionRoute</code></td><td class="numeric">5</td></tr>
       <tr><td><code>AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点对象：macOS <code>.open</code>、其余 <code>.selectAtRoot</code>；新标签、下一栏、右键动作两端都编</td><td>iOS 侧栏行为不变</td><td class="numeric">5</td></tr>
-      <tr><td><code>IOS/Content/ContentCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>返回一页触发 <code>.backward</code>；<code>.back</code> 只在栈比历史深时 pop</td><td>状态与画面一致</td><td class="numeric">5</td></tr>
-      <tr><td><code>IOS/Sidebar/SidebarCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>回到根页触发 <code>.switchImage(nil)</code>；<code>.back</code> 只在显示对象列表时 pop</td><td>同上</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/Content/ContentCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>show(_:)</code>（经 <code>ContentRoute(_:)</code> 映射）；内容页离开导航栈时触发 <code>.backward</code></td><td>状态与画面一致</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/Sidebar/SidebarCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>对象列表离开导航栈时触发 <code>.switchImage(nil)</code>；<code>.back</code> 只在栈里还有对象列表时 pop</td><td>同上</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/Base/ViewControllers.swift</code> · <code>leftNavigationStackHandler</code></td><td><span class="tag tag-changed">修改</span></td><td>页面离开导航栈后（下一轮主线程再确认）调用</td><td>按钮、手势、整栈替换走同一处</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/App/FileController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>iPhone 上叠加的文件窗口用 <code>.main(engine)</code> 起步</td><td>合并后的路由</td><td class="numeric">4</td></tr>
       <tr><td><code>AC/App/AppRoute.swift</code> · <code>UnimplementedRouter</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉整文件 <code>#if</code>；UIKit 上补 <code>Presentable</code> 空实现</td><td>iOS 有 <code>appRouter</code></td><td class="numeric">6</td></tr>
       <tr><td><code>AUI/App/AppRouter+UIKit.swift</code> · <code>AppRouter</code></td><td><span class="tag tag-added">新增</span></td><td>在前台窗口上弹出设置（iOS、visionOS）</td><td><code>appRouter</code> 的 iOS 真实值</td><td class="numeric">6</td></tr>
       <tr><td><code>AC/Reports/ReportViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>「打开设置」两端都编</td><td>有了 <code>appRouter</code></td><td class="numeric">6</td></tr>
@@ -346,7 +348,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><strong><code>NavigationHistoryItem</code> 的 <code>RxMenuItemRepresentable</code> 遵循挪进 AppUI。</strong></li>
     <li><strong>放开 40 个整文件与局部限定</strong>：右键动作、转换选项与开发者延时、最近打开的镜像、Report 的「打开设置」；<code>SIPChecker</code> 那一支留 macOS；三个 SourceEditor 能力开关在 iOS 上保持 <code>false</code>。</li>
     <li><strong><code>MainViewModel</code> / <code>MainRoute</code> 合并</strong>：iOS 删掉自己的两个类型，<code>.main(engine)</code> 起步，iOS 暂不处理的 case 返回 <code>.none()</code>；边界测试的例外删掉。</li>
-    <li><strong>iOS 照 Mac 经 <code>SelectionRoute</code> 导航</strong>：侧栏点镜像 <code>.switchImage</code>、点对象 <code>.selectAtRoot</code>（保持今天替换内容页的样子）；<code>MainCoordinator</code> 分发；映射收进 AppCore 两端共用；两处返回各触发 <code>.switchImage(nil)</code> / <code>.backward</code>，分发回来的 <code>.back</code> 只在画面比状态深时 pop；回到侧栏根页不清空内容区，与 Mac 相同。</li>
+    <li><strong>iOS 照 Mac 经 <code>SelectionRoute</code> 导航</strong>：侧栏点镜像 <code>.switchImage</code>、点对象 <code>.selectAtRoot</code>（保持今天替换内容页的样子）；<code>MainCoordinator</code> 分发；映射收进 AppCore 两端共用；对象列表与内容页离开导航栈时各触发 <code>.switchImage(nil)</code> / <code>.backward</code>，分发回来的路由发现画面已经退过；回到侧栏根页不清空内容区，与 Mac 相同。</li>
     <li><strong><code>appRouter</code> 的 iOS 实现</strong>：在前台窗口上以 form sheet 弹出设置，<code>.settingsPage</code> 先打开首页；侧栏齿轮改走它。</li>
     <li><strong>iOS 内容区跟随 Settings › Transformer。</strong></li>
   </ol>
@@ -398,8 +400,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <summary>返回与状态</summary>
     <div class="details-body">
       <ul>
-        <li>内容区：作为导航控制器的 delegate，<code>didShow</code> 时栈变浅就触发 <code>.backward</code>；分发回来的 <code>.back</code> 只在「内容页数 &gt; 焦点标签历史的 <code>currentIndex + 1</code>」时 pop。</li>
-        <li>侧栏：<code>didShow</code> 到根页且 <code>currentImageNode != nil</code> 时触发 <code>.switchImage(nil)</code>；分发回来的 <code>.back</code> 只在栈顶是对象列表时 pop。</li>
+        <li>页面自己报告离开：<code>UIKitViewController.leftNavigationStackHandler</code> 在 <code>didMove(toParent: nil)</code> 后的下一轮主线程再确认没有父控制器才调用；iPhone 折叠与展开时在两列间搬家的页面不算离开。</li>
+        <li>内容页离开时触发 <code>.backward</code>；分发回来的 <code>.backward</code> 窗口不处理（屏幕已经退过）。</li>
+        <li>对象列表离开时触发 <code>.switchImage(nil)</code>；分发回来的 <code>.back</code> 只在栈里还有对象列表时 <code>popToRoot</code>。</li>
         <li>两条合起来：按钮返回、手势返回、状态驱动的返回都只退一层，<code>DocumentState</code> 始终与画面一致。</li>
       </ul>
     </div>

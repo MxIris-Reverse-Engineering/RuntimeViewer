@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -250,5 +248,3 @@ extension SpecializationCellViewModel: Differentiable {
             && loadState == source.loadState
     }
 }
-
-#endif

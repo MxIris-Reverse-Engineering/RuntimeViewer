@@ -1,4 +1,3 @@
-#if os(macOS)
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
 import RuntimeViewerEngineManagement
@@ -26,4 +25,3 @@ extension Reactive where Base == RuntimeEngineManager {
         base.$runtimeEngineSections.asObservable().asDriver(onErrorJustReturn: [])
     }
 }
-#endif

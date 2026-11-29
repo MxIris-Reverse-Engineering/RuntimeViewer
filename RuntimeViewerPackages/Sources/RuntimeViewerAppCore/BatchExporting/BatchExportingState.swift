@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -192,5 +190,3 @@ public final class BatchExportingState {
         availableImages.filter { selectedImagePaths.contains($0.path) }
     }
 }
-
-#endif

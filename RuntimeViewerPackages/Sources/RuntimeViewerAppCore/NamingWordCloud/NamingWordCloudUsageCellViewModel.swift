@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 
 /// A row of the naming word cloud's usage list: a name holding the selected
@@ -13,5 +11,3 @@ public final class NamingWordCloudUsageCellViewModel: CellViewModel, @unchecked 
         super.init()
     }
 }
-
-#endif

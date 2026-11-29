@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import RuntimeViewerArchitectures
 
 public enum ExportingRoute: Routable {
@@ -9,5 +7,3 @@ public enum ExportingRoute: Routable {
     case cancel
     case directoryPicker
 }
-
-#endif

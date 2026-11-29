@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 
 /// A row of the naming word cloud's ranking: the word, preceded by a dot of its
@@ -22,5 +20,3 @@ public final class NamingWordCloudRankingCellViewModel: CellViewModel, @unchecke
         super.init()
     }
 }
-
-#endif

@@ -9,8 +9,21 @@ The apps' application layer is two targets and a facade
   application logic — **every ViewModel of the apps; the macOS app target holds none**
   (`Documentations/Evolutions/0096-view-models-to-app-core.md`), and `AppTargetBoundaryTests` reads the
   app's sources and fails on a type there named as a view model or inheriting `ViewModel<…>`,
-  `CellViewModel` or `ViewModelProtocol`. The macOS window's view models, routes and page states are wrapped
-  in `#if os(macOS)`. **Everything in it can be built and driven in a unit test, and no UI component
+  `CellViewModel` or `ViewModelProtocol`; the iOS family's target is read the same way. **AppCore builds for
+  every platform the apps run on, and a file is wrapped in `#if os(macOS)` only for a platform blocker**, never
+  because only the Mac uses it yet — that gate was what let the iOS front end fall behind
+  (`Documentations/Evolutions/draft-app-core-off-macos-gate.md`). The blockers today: the MCP files (the
+  iOS family has no MCP), the attach sheet's view model (the privileged helper) with `SIPChecker`
+  (`/usr/bin/csrutil`), and the welcome window and What's New (`FeatureRelease`, `Onboarding*`,
+  `WelcomeWindowPolicy`: Mac windows, OnBoardingKit is AppKit only); inside a file, what reaches a
+  macOS-only module (`RuntimeViewerHelperClient`, `RuntimeViewerCatalystExtensions` and their
+  `RuntimeSource.macCatalystClient`) or a route case only the Mac's coordinators have. A new view model
+  goes in without a gate; `CrossPlatformSourceGuardTests` reads every file as an iOS-family build does and
+  reports an import of a macOS-only module, and the iOS builds catch the rest. Two traps the iOS build has
+  found: XCoordinator's `Router` (the iOS family's) has an `async` `trigger`, which overload resolution picks
+  inside an `async` function — trigger from a synchronous helper; and RxAppKit's `OutlineMove` and
+  `RxMenuItemRepresentable` exist on macOS only — take `ListMove`, and conform in RuntimeViewerAppUI.
+  **Everything in it can be built and driven in a unit test, and no UI component
   appears in it**: no subclass or construction of a view, control, cell, menu, popover, window or view
   controller, no delegate, data source or adapter of a control, no coordinator. `Driver` / `Signal`,
   `@RxObserved` and `Router` are fine. **No AppKit or UIKit model either**
@@ -18,12 +31,15 @@ The apps' application layer is two targets and a facade
   UIKit or Cocoa and names no AppKit or UIKit type — not `NSImage`, `NSColor`, `NSFont`,
   `NSAttributedString`, `NSEvent`, `NSPasteboard` — but describes images, colours, row text and the
   content pane's text as values that RuntimeViewerAppUI resolves, so every view model's state is a value.
-  The one exception is the iOS route's `UIViewController`, which XCoordinator's protocols name.
+  The one exception is the `UIViewController` that XCoordinator's protocols name, for the routers that own
+  no view (`DocumentState`'s selection router, `AppRoute`'s `UnimplementedRouter`), allowed line by line in
+  `AppCoreBoundaryTests`.
 - **`RuntimeViewerAppUI/`** holds the UI glue: the adapters that set up AppKit and AppKitPlus controls
   (`NavigatorTextFilterFieldAdapter`, the Find page's and the runtime source picker's), the jump bar's
   path items, the toolbar activity views' state made from RuntimeViewerAppCore's `ToolbarActivity`
   (`ToolbarActivityState.init(_:)`), `FindResultsPresentation.apply(to:)`,
-  the coordinator that opens the app's own windows, the transitions that drive AppKitPlus's navigation
+  the coordinator that opens the app's own windows (on the iOS family a router that presents the settings over
+  the window in front, `App/AppRouter+UIKit.swift`), the transitions that drive AppKitPlus's navigation
   controller (`Base/Transition+Navigation.swift`), the Find query field's content as a `FindQueryTerm` and
   back, and the live implementations of the services RuntimeViewerAppCore declares (below).
   Code whose job is to drive a UI component goes here even when it can be tested; it depends on

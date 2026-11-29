@@ -41,11 +41,9 @@ public final class DocumentSession {
     /// anything, and none after ``close()``.
     public func open() {
         documentState.startBackgroundWork()
-        #if os(macOS)
         if !isClosed, recentRuntimeImagesRecorder == nil {
             recentRuntimeImagesRecorder = RecentRuntimeImagesRecorder(documentState: documentState)
         }
-        #endif
     }
 
     /// Leaves the engine's background work and closes what this document

@@ -142,8 +142,4 @@ public final class BatchExportingImageTreeNode: NSObject, OutlineNodeType, @unch
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension BatchExportingImageTreeNode: Differentiable {}
-
-#endif

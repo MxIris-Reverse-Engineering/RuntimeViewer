@@ -45,7 +45,7 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
         super.setupBindings(for: viewModel)
         
         let input = SidebarRuntimeObjectBookmarkViewModel.Input(
-            moveBookmark: outlineView.rx.nodeMoved().asSignal(),
+            moveBookmark: outlineView.rx.nodeMoved().asSignal().compactMap { ListMove($0) },
             removeBookmark: removeBookmarkRelay.asSignal(),
         )
         

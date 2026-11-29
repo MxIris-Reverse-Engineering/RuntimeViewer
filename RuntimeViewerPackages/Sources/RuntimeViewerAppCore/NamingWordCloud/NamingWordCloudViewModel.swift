@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerCommunication
@@ -532,5 +530,3 @@ public final class NamingWordCloudViewModel: ViewModel<NamingWordCloudRoute> {
         }
     }
 }
-
-#endif

@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -56,8 +54,6 @@ extension RuntimeSpecializationRequest.Candidate.Kind {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 // `Differentiable` conformance intentionally omitted: row identity is
 // owned by `CandidateBox` (= `DifferentiableBox<RuntimeSpecializationRequest.Candidate>`),
 // not by this cellViewModel. The cellViewModel is constructed lazily inside
@@ -67,7 +63,3 @@ extension RuntimeSpecializationRequest.Candidate.Kind {
 extension SpecializationTypePickerCellViewModel: RuntimeObjectCellDisplayable {
     public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
 }
-
-#endif
-
-#endif

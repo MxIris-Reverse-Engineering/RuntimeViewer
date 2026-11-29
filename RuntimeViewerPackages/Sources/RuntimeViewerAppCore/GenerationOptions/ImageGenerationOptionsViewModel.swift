@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import MemberwiseInit
 import RuntimeViewerArchitectures
@@ -121,5 +119,3 @@ public final class ImageGenerationOptionsViewModel: ViewModel<MainRoute> {
         )
     }
 }
-
-#endif

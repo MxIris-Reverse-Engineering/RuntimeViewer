@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 
@@ -13,5 +11,3 @@ public enum NamingWordCloudRoute: Routable {
     /// Close the Compound Words sheet.
     case closeCompoundWords
 }
-
-#endif

@@ -9,7 +9,7 @@ import RuntimeViewerAppTestingSupport
 struct SidebarRootBookmarkViewModelTests {
     private let environment = ViewModelTestEnvironment()
     private let router = MockRouter<SidebarRootRoute>()
-    private let moveBookmarkRelay = PublishRelay<OutlineMove>()
+    private let moveBookmarkRelay = PublishRelay<ListMove>()
     private let removeBookmarkRelay = PublishRelay<SidebarRootCellViewModel>()
     private let searchStringRelay = PublishRelay<String>()
 
@@ -75,7 +75,7 @@ struct SidebarRootBookmarkViewModelTests {
         _ = try await nextValue(from: viewModel.$nodes) { $0.count == 2 }
 
         moveBookmarkRelay.accept(
-            OutlineMove(sourceParentPath: nil, sourceIndexes: [0], destinationParentPath: nil, destinationIndex: 2, isDropOnItem: false)
+            ListMove(sourceOffsets: [0], destinationOffset: 2)
         )
 
         _ = try await nextValue(from: viewModel.$nodes) { $0.map(\.node.name) == ["libobjc.A.dylib", "Foundation"] }

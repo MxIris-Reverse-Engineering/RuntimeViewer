@@ -13,10 +13,8 @@ open class ViewModel<Route: Routable>: NSObject, ViewModelProtocol {
     @Dependency(\.appDefaults)
     public var appDefaults
 
-    #if os(macOS)
     @Dependency(\.appRouter)
     public var appRouter
-    #endif
 
     @Dependency(\.settings)
     public var settings
@@ -59,7 +57,9 @@ open class ViewModel<Route: Routable>: NSObject, ViewModelProtocol {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+// The three are `false` off macOS: the UIKit build of the SourceEditor bridge draws no comment tags,
+// macro expansions or imported-name tags yet (proposal `source-editor-on-ios`), and asking the engine
+// for what it would not draw only costs the fetch.
 extension Settings.Editor {
     /// Whether the content pane draws comments as tags, and so asks the
     /// engine what each comment is: only SourceEditor does, in a build that
@@ -67,27 +67,38 @@ extension Settings.Editor {
     /// editor then fails to load — the text is the same, only the structure
     /// goes unused.
     var drawsCommentTags: Bool {
+        #if os(macOS)
         guard case .available = SourceEditorFrameworks.availability else { return false }
         return showsCommentTags
+        #else
+        return false
+        #endif
     }
 
     /// Whether the content pane can show an attached macro's expansion below its attribute, the way
     /// Xcode shows an expanded macro, and so asks the engine for the expansions: only SourceEditor
     /// can, in a build that can run it.
     var showsMacroExpansionsInline: Bool {
+        #if os(macOS)
         guard case .available = SourceEditorFrameworks.availability else { return false }
         return true
+        #else
+        return false
+        #endif
     }
 
     /// Whether the content pane can show after a C-imported type's declaration a tag with its other
     /// name that switches to it, and so asks the engine for the names: only SourceEditor can, in a
     /// build that can run it.
     var showsCImportedTypeNameTags: Bool {
+        #if os(macOS)
         guard case .available = SourceEditorFrameworks.availability else { return false }
         return true
+        #else
+        return false
+        #endif
     }
 }
-#endif
 
 @MainActor
 open class CellViewModel: NSObject {}

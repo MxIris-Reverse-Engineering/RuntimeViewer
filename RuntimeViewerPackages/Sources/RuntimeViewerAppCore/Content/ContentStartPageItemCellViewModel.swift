@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -112,8 +109,6 @@ public struct ContentStartPageItemOpening {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension ContentStartPageItemCellViewModel: Differentiable {
     public var differenceIdentifier: Item { item }
 
@@ -121,5 +116,3 @@ extension ContentStartPageItemCellViewModel: Differentiable {
         appearance == source.appearance
     }
 }
-
-#endif

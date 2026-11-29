@@ -13,35 +13,31 @@ typealias ContentTransition = NavigationTransition
 class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     let documentState: DocumentState
 
-    private let disposeBag = DisposeBag()
-
     init(documentState: DocumentState) {
         self.documentState = documentState
         super.init(rootViewController: .init(nibName: nil, bundle: nil), initialRoute: .placeholder)
-        followSelectionRoutes()
     }
 
-    /// Pushes the page of an object a content page opens — Jump to Definition, which the view model
-    /// resolves and routes through the document's `SelectionRoute`, as on the Mac. The iPhone and iPad
-    /// have one editor pane and no tabs, so every destination is this navigation stack: the object
-    /// goes on top of the page it was opened from, and Back returns to it; over the placeholder it
-    /// becomes the root instead. The sidebar does not route through here on iOS — it triggers
-    /// `MainRoute.select` — so only a content page's openings arrive. The rest of `SelectionRoute`
-    /// (tabs, panes, history) has nothing to act on here yet.
-    private func followSelectionRoutes() {
-        documentState.routeSignal
-            .emitOnNext { [weak self] route in
-                guard let self else { return }
-                guard case .open(let runtimeObject, _, let highlightRequest, _) = route else { return }
-                let showsPlaceholder = rootViewController.viewControllers.allSatisfy { $0 is ContentPlaceholderViewController }
-                switch (showsPlaceholder, highlightRequest) {
-                case (true, nil): trigger(.root(runtimeObject))
-                case (true, let highlightRequest?): trigger(.rootHighlighting(runtimeObject, highlightRequest))
-                case (false, nil): trigger(.next(runtimeObject))
-                case (false, let highlightRequest?): trigger(.nextHighlighting(runtimeObject, highlightRequest))
-                }
+    /// Shows what `selectionRoute` opens in the window's one editor pane — the routes the window's
+    /// `MainCoordinator` hands on, mapped as the Mac maps them for its focused pane
+    /// (`ContentRoute(_:)`). The iPhone and iPad have one pane and no tabs, so every destination is
+    /// this navigation stack: an object opened from a page goes on top of it, and Back returns to it;
+    /// over the placeholder it becomes the root instead. Returns whether the route showed anything.
+    @discardableResult
+    func show(_ selectionRoute: SelectionRoute) -> Bool {
+        guard var contentRoute = ContentRoute(selectionRoute) else { return false }
+        let showsPlaceholder = rootViewController.viewControllers.allSatisfy { $0 is ContentPlaceholderViewController }
+        if showsPlaceholder {
+            switch contentRoute {
+            case .next(let runtimeObject): contentRoute = .root(runtimeObject)
+            case .nextHighlighting(let runtimeObject, let highlightRequest): contentRoute = .rootHighlighting(runtimeObject, highlightRequest)
+            default: break
             }
-            .disposed(by: disposeBag)
+        }
+        // The image page is the macOS editor pane's jump bar's alone so far.
+        if case .image = contentRoute { return false }
+        trigger(contentRoute)
+        return true
     }
 
     override func prepareTransition(for route: ContentRoute) -> ContentTransition {
@@ -60,7 +56,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
         case .nextHighlighting(let runtimeObjectType, let highlightRequest):
             return .push(makeContentViewController(for: runtimeObjectType, highlightRequest: highlightRequest), animation: .default)
         case .image:
-            // Sent by the macOS editor pane's jump bar alone; this app has none.
+            // `show(_:)` never sends it: the image page comes with a jump bar.
             return .none()
         case .back:
             return .pop(animation: .default)
@@ -72,17 +68,25 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     /// view anywhere else. Both bind the same `ContentTextViewModel`.
     private func makeContentViewController(for runtimeObject: RuntimeObject, highlightRequest: ContentHighlightRequest? = nil) -> UIViewController {
         let contentTextViewModel = ContentTextViewModel(runtimeObject: runtimeObject, highlightRequest: highlightRequest, documentState: documentState, router: self)
+        // A page that leaves the stack — Back, the swipe, or a stack replaced by another object —
+        // takes the tab's history one step back with it, so the document's selected object is the one
+        // on screen. A replaced stack's history is one step already, where going back does nothing.
+        let leftNavigationStackHandler = { [documentState] in
+            documentState.selectionRouter.trigger(.backward)
+        }
         #if RUNTIME_VIEWER_SOURCE_EDITOR
         // The factory rather than the provider: this coordinator is not main-actor isolated, and
         // whether the bridge was compiled with SourceEditor is a constant of the build.
         if SourceEditorBridgeFactory.isAvailable {
             let contentSourceEditorViewController = ContentSourceEditorViewController()
             contentSourceEditorViewController.setupBindings(for: contentTextViewModel)
+            contentSourceEditorViewController.leftNavigationStackHandler = leftNavigationStackHandler
             return contentSourceEditorViewController
         }
         #endif
         let contentTextViewController = ContentTextViewController()
         contentTextViewController.setupBindings(for: contentTextViewModel)
+        contentTextViewController.leftNavigationStackHandler = leftNavigationStackHandler
         return contentTextViewController
     }
 }

@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -104,8 +101,4 @@ public final class SidebarRootCellViewModel: NSObject, OutlineNodeType, @uncheck
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension SidebarRootCellViewModel: Differentiable {}
-
-#endif

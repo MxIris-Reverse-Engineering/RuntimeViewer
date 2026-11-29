@@ -85,9 +85,9 @@ struct AppCoreBoundaryTests {
     func scanReadsTheSources() throws {
         let sourceFiles = try Self.packageScan.get().sourceFiles(inTargetNamed: "RuntimeViewerAppCore")
         #expect(sourceFiles.count > 100, "read \(sourceFiles.count) files")
-        // `AppRoute.swift` is macOS only, inside `#if os(macOS)`.
-        let appRoute = try #require(sourceFiles.first { $0.relativePath == "RuntimeViewerAppCore/App/AppRoute.swift" })
-        #expect(appRoute.lines.contains { $0.code.contains("enum AppRoute") && $0.compilingPlatforms == [.macOS] })
+        // `MCPServerClient.swift` is macOS only, inside `#if os(macOS)`: the iOS family has no MCP.
+        let mcpServerClient = try #require(sourceFiles.first { $0.relativePath == "RuntimeViewerAppCore/MCP/MCPServerClient.swift" })
+        #expect(mcpServerClient.lines.contains { $0.code.contains("struct MCPServerClient") && $0.compilingPlatforms == [.macOS] })
     }
 
     @Test("each rule reports a line that breaks it", arguments: [
@@ -187,6 +187,14 @@ struct AppCoreBoundaryTests {
         (
             "RuntimeViewerAppCore/Document/DocumentState.swift", "func perform(on rootViewController: UIViewController",
             "the empty transition's `TransitionProtocol` requirement; it does nothing"
+        ),
+        (
+            "RuntimeViewerAppCore/App/AppRoute.swift", "import UIKit",
+            "XCoordinator's `Presentable`, which the unimplemented router conforms to on iOS, names `UIViewController`"
+        ),
+        (
+            "RuntimeViewerAppCore/App/AppRoute.swift", "var viewController: UIViewController!",
+            "the unimplemented router's `Presentable` requirement; it owns no view controller and returns nil"
         ),
     ]
 

@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
@@ -306,6 +304,13 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
         }
     }
 
+    /// Ends the sheet with the specialized type. A synchronous function of its own: inside an
+    /// asynchronous one, XCoordinator's `Router` (the iOS family) offers an `async` `trigger`,
+    /// which overload resolution would pick.
+    private func completeSpecialization(with specialized: RuntimeObject) {
+        router.trigger(.specializeCompleted(specialized))
+    }
+
     private func performSpecialize() async {
         var arguments: [String: RuntimeSpecializationSelection.Argument] = [:]
         for row in topLevelRows {
@@ -331,7 +336,7 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
                 with: selection
             )
             try Task.checkCancellation()
-            router.trigger(.specializeCompleted(specialized))
+            completeSpecialization(with: specialized)
         } catch is CancellationError {
             // Sheet was dismissed mid-flight; swallow silently — no UI to update.
         } catch {
@@ -349,5 +354,3 @@ private struct PreflightFailedError: LocalizedError {
         return "Specialization is not valid:\n\(bullets)"
     }
 }
-
-#endif

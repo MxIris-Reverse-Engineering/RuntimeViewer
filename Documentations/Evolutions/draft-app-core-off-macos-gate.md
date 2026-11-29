@@ -1,13 +1,13 @@
 # Draft - AppCore 放开 macOS 限定，iOS 改走 SelectionRoute
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-29
 - **最后更新**: 2026-11-29
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第四步「AppCore 放开平台限定、补齐 AppUI 的 UIKit 一侧」；AppUI 里只为某个 iOS 界面服务的几项挪进第五步对应的篇目，见「非目标」）
 - **关联提案**: [0094-app-core-without-ui-models](0094-app-core-without-ui-models.md)、[0096-view-models-to-app-core](0096-view-models-to-app-core.md)、[0099-engine-management-on-ios](0099-engine-management-on-ios.md)、[0102-window-model-on-ios](0102-window-model-on-ios.md)（`MainViewModel` / `MainRoute` 的合并从它挪来）、[0115-source-editor-on-ios](0115-source-editor-on-ios.md)（「iOS 的 Transformer 设置不作用于内容区」一条后续项在这里收掉）、[0076-editor-panes](0076-editor-panes.md)（`SelectionRoute` 与内容路由的映射）
 - **实现分支 / PR**: `feature/app-core-off-macos-gate`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-AppCoreOffMacOSGate`
-- **配套文档**: 待定 —— 落地时判断
+- **配套文档**: 无单独文档；规则在 `RuntimeViewerUsingUIKit/AGENTS.md` 的「Navigation」「Settings screen and appearance」与 `RuntimeViewerPackages/Sources/AGENTS.md` 的 AppCore 一条
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -136,8 +136,9 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
 
 **测试与构建**：AppCore 的测试只在 macOS 宿主上跑（`swift test`）；iOS 侧靠三个 scheme 的构建
 （`RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS`，`RuntimeViewerUsingUIKit.xcodeproj/xcshareddata/xcschemes/`）
-与模拟器自查（用户已授权）。给 `RuntimeViewerPackages/Package.swift` 加一个依赖会改它的 sha256，三个 workspace 的
-`Package.resolved` 的 `originHash` 要跟着换、pin 不动（`UpdatePackagesScript.sh` 会顺手抬别的 pin，不用它）。
+与模拟器自查（用户已授权）。给 `RuntimeViewerPackages/Package.swift` 加一个依赖会改它的 sha256，锁文件
+`Package.resolved` 的 `originHash` 要跟着换、pin 不动（`UpdatePackagesScript.sh` 会顺手抬别的 pin，不用它）。实现时更正：要换的只有
+包自己的 `RuntimeViewerPackages/Package.resolved`，三个 workspace 锁文件的 `originHash` 不随包级清单变。
 
 ## 提议方案
 
@@ -163,8 +164,8 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
      进入内容的路由在折叠的 iPhone 上顺带显示内容栏。内容协调器不再自己订阅。
    - **把 Mac 的 `contentRoute(for:)` 收进 AppCore**，成为 `ContentRoute(_ selectionRoute:)`（可失败的初始化器），Mac 的
      `EditorAreaCoordinator` 与 iOS 的分发共用；iOS 另把「压在占位页上的 `.next`」换成 `.root`，与今天一致。
-   - 返回不绕开状态：侧栏的系统返回（按钮与手势）回到根页时触发 `.switchImage(nil)`；内容区返回到上一页时触发 `.backward`。
-     分发回来的 `.back` 只在画面与状态不一致时才 pop，避免一次返回 pop 两层。
+   - 返回不绕开状态：对象列表离开导航栈（返回按钮、手势）时触发 `.switchImage(nil)`；内容页离开导航栈时触发 `.backward`。
+     分发回来的路由发现画面已经退过了：侧栏只在栈里还有对象列表时 pop，窗口不处理 `.backward`，一次返回只退一层。
    - 回到侧栏根页不再清空内容区，与 Mac 相同（Mac 的决定见 0076；iOS 今天会换成占位页）。
 7. **`appRouter` 在 iOS 上有真实实现**：AppUI 新增 UIKit 版的 `AppRouter`，`.settings` 与 `.settingsPage(_:)` 都在前台窗口上以
    form sheet 弹出设置（iOS 的设置控制器不能直接打开到某一页，`.settingsPage` 先打开设置首页）；侧栏齿轮改走它，iOS
@@ -194,7 +195,7 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
 | `RuntimeViewerPackages/Package.swift` | 修改 | 加 `.package(url: "https://github.com/ra1028/DifferenceKit", from: "1.3.0")`；`RuntimeViewerArchitectures` 无条件依赖 `DifferenceKit`；`RuntimeViewerAppCore` 的 `RuntimeViewerInjection` 去掉 `condition` | `Differentiable` 与注入可用性跨平台 | 1 |
-| 三个 workspace 的 `Package.resolved` | 修改 | 只换 `originHash`（清单的 sha256），pin 不动 | 清单变了 | 1 |
+| `RuntimeViewerPackages/Package.resolved` | 修改 | 只换 `originHash`（清单的 sha256），pin 不动；DifferenceKit 早已作为 RxAppKit 的依赖钉在 1.3.0 | 清单变了 | 1 |
 | `ARC/RuntimeViewerArchitectures.swift` | 修改 | 无条件 `@_exported import DifferenceKit` | 两端都拿到 `Differentiable` | 1 |
 | `ARC/DifferentiableBox.swift` | 修改 | 去掉两处 `#if canImport(AppKit)` | 跨平台 | 1 |
 | AC 里 15 个带 `Differentiable` / `OutlineNodeType` 局部 `#if` 的文件（前期调研「局部限定」第一类） | 修改 | 去掉遵循外的 `#if` 与只包 `import RxAppKit` 的 `#if` | 跨平台 | 1 |
@@ -221,8 +222,10 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
 | `MAC/EditorArea/EditorAreaCoordinator.swift` | 修改 | 删私有 `contentRoute(for:)`，改用 `ContentRoute(_:)` | 同上 | 5 |
 | `AC/Sidebar/Root/SidebarRootViewModel.swift` | 修改 | 点镜像两端都 `.switchImage(node)`，删 `#else` | iOS 走 `SelectionRoute` | 5 |
 | `AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` | 修改 | 点对象：macOS `.open(…, in: .focusedTab)`、其余 `.selectAtRoot`；新标签 / 下一栏 / 右键动作两端都编 | 同上，iOS 侧栏行为不变 | 5 |
-| `IOS/Content/ContentCoordinator.swift` | 修改 | 删 `followSelectionRoutes()`；返回到上一页时触发 `.backward`；`.back` 只在栈比历史深时 pop | 状态与画面一致 | 5 |
-| `IOS/Sidebar/SidebarCoordinator.swift` | 修改 | 回到根页时触发 `.switchImage(nil)`；`.back` 只在显示对象列表时 pop | 同上 | 5 |
+| `IOS/Content/ContentCoordinator.swift` | 修改 | 删 `followSelectionRoutes()`，新增 `show(_:)`（经 `ContentRoute(_:)` 映射，占位页上的 `.next` 换成 `.root`）；内容页离开导航栈时触发 `.backward` | 状态与画面一致 | 5 |
+| `IOS/Sidebar/SidebarCoordinator.swift` | 修改 | 对象列表离开导航栈时触发 `.switchImage(nil)`；`.back` 只在栈里还有对象列表时 pop；删 `SidebarCoordinatorDelegate` 的 `completeTransition` | 同上 | 5 |
+| `IOS/Base/ViewControllers.swift` · `UIKitViewController.leftNavigationStackHandler` | 修改 | 页面离开导航栈后（下一轮主线程再确认没有父控制器）调用 | 返回按钮、手势与被替换都走这一处；分栏折叠时在两列间搬家的页面不算离开 | 5 |
+| `IOS/App/FileController.swift` | 修改 | iPhone 上叠加的文件窗口用 `.main(engine)` 起步 | 合并后的路由 | 4 |
 | `AC/App/AppRoute.swift` · `UnimplementedRouter` | 修改 | 去掉整文件 `#if`；UIKit 上补 `Presentable` 的空实现 | iOS 有 `appRouter` | 6 |
 | `AUI/App/AppRouter+UIKit.swift` · `AppRouter`、`AppRouterKey: DependencyKey` | 新增（iOS、visionOS） | 在前台窗口上弹出设置 | `appRouter` 的 iOS 真实值 | 6 |
 | `AC/Reports/ReportViewModel.swift` | 修改 | 「打开设置」两端都编 | 有了 `appRouter` | 6 |
@@ -389,12 +392,16 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {   // Runtime
 
 ### 返回与状态
 
-- **内容区**：`ContentCoordinator` 作为内容导航控制器的 delegate，在 `didShow` 里比较栈深与上次：变浅（返回按钮或手势）就
-  `selectionRouter.trigger(.backward)`。分发回来的 `.backward` 映射为 `ContentRoute.back`，`prepareTransition(.back)` 只在
-  「栈里的内容页数 > 焦点标签历史的 `currentIndex + 1`」时 pop。占位页不计入。
-- **侧栏**：`SidebarCoordinator` 作为侧栏导航控制器的 delegate，`didShow` 到根页（且 `documentState.currentImageNode != nil`）时
-  `selectionRouter.trigger(.switchImage(nil))`。分发回来的 `.back` 只在栈顶是对象列表时 pop。
-- 这两条让「手势返回」与「状态驱动的返回」都只 pop 一层，且 `DocumentState` 始终与画面一致。
+实现时定的做法（原设计是比较导航控制器的栈深，见决策日志）：
+
+- **页面自己报告离开**：`UIKitViewController` 加 `leftNavigationStackHandler`，在 `didMove(toParent: nil)` 之后的下一轮主线程
+  再看一次——仍没有父控制器（或已经释放）才调用。返回按钮、边缘手势、整栈被替换都走这一处；iPhone 折叠与展开时页面从一列的
+  导航控制器搬到另一列，搬完已有新的父控制器，不算离开。
+- **内容区**：`ContentCoordinator` 给每个内容页装上 `selectionRouter.trigger(.backward)`。整栈被 `.selectAtRoot` 替换时历史只剩一步，
+  后退什么也不做。分发回来的 `.backward` 经 `ContentRoute(_:)` 映射为 `nil`，窗口不处理——屏幕已经退过了。
+- **侧栏**：对象列表装上 `selectionRouter.trigger(.switchImage(nil))`。分发回来的 `.back` 只在栈里还有对象列表时 `popToRoot`
+  （iPhone 折叠时内容页可能压在同一个栈里，所以按类型找，不看栈顶）。
+- 这两条让「按钮或手势返回」与「状态驱动的返回」都只退一层，且 `DocumentState` 始终与画面一致。
 
 ### `appRouter` 的 iOS 实现
 
@@ -493,30 +500,30 @@ extension Settings.Editor {
 
 ## 落地步骤
 
-1. **DifferenceKit 跨平台** —— 改动地图 Package.swift、锁文件、`RuntimeViewerArchitectures.swift`、`DifferentiableBox.swift`、15 个局部
+1. ✅ **DifferenceKit 跨平台** —— 改动地图 Package.swift、锁文件、`RuntimeViewerArchitectures.swift`、`DifferentiableBox.swift`、15 个局部
    `#if` 的文件、`RuntimeObjectCellDisplayable.swift`
    - 行为：`macAppBuildsUnchanged`（Mac 构建与 AppCore、AppUI 两个测试 target 通过）
    - 行为：`differentiableConformancesCompileOnIOS`（iOS、越狱版、visionOS 三个 scheme 构建通过）
-2. **`ListMove` 与历史菜单项** —— `ListMove`、两个书签 ViewModel、AppUI 的转换与遵循、Mac 两个书签页、两份新测试
+2. ✅ **`ListMove` 与历史菜单项** —— `ListMove`、两个书签 ViewModel、AppUI 的转换与遵循、Mac 两个书签页、两份新测试
    - 行为：`listMoveMovesRowsDownPastTheirOwnOffsets`、`listMoveMovesRowsUp`、`listMoveIgnoresOffsetsOutOfRange`、
      `listMoveMatchesOutlineMoveApplyToRoots`
    - 行为：`outlineMoveAtTheFirstLevelBecomesAListMove`、`outlineMoveInsideAGroupBecomesNil`
    - 行为：`macBookmarkReorderingUnchanged`（现有书签测试照过）
-3. **放开没有阻塞的文件与局部分支** —— 改动地图第 3 步各行
+3. ✅ **放开没有阻塞的文件与局部分支** —— 改动地图第 3 步各行
    - 行为：`requestOptionsTakeTheTransformerFromSettings`（合并结果取自设置；macOS 宿主上跑，iOS 走同一份代码）
    - 行为：`appCoreBuildsOnIOSWithTheFortyFilesOpen`（iOS 三个 scheme 构建通过）
-4. **`MainViewModel` / `MainRoute` 合并** —— 改动地图第 4 步各行
+4. ✅ **`MainViewModel` / `MainRoute` 合并** —— 改动地图第 4 步各行
    - 行为：`iOSTargetDeclaresNoViewModel`（`AppTargetBoundaryTests` 去掉例外后通过）
    - 行为：`iOSWindowStartsWithTheMainRoute`（模拟器自查：iPhone、iPad 打开 App，侧栏与占位页如旧，窗口标题出现在 iPad 多窗口切换器里）
-5. **iOS 经 `SelectionRoute` 导航** —— 改动地图第 5 步各行
+5. ✅ **iOS 经 `SelectionRoute` 导航** —— 改动地图第 5 步各行
    - 行为：`contentRouteMapsEverySelectionRouteAsTheMacDid`（逐条对照旧 `contentRoute(for:)`）
    - 行为：`sidebarImageTapSwitchesTheDocumentsImage`、`sidebarObjectTapMakesTheTabsHistoryThatObject`（AppCore 测试：VM 触发的路由）
    - 行为（模拟器自查，iPhone 与 iPad）：点镜像、点对象、Jump to Definition、返回按钮、返回手势各一次，每次核对
      `currentImageNode` 与焦点标签历史（用调试日志）与画面一致，且一次返回只退一层
-6. **`appRouter` 的 iOS 实现** —— 改动地图第 6 步各行
+6. ✅ **`appRouter` 的 iOS 实现** —— 改动地图第 6 步各行
    - 行为：`settingsGearPresentsSettingsThroughTheAppRouter`（模拟器自查：iPhone 与 iPad 上齿轮弹出设置，iPad 两个窗口各自弹在自己的窗口上）
    - 行为：`transformerSettingChangesTheContentPane`（模拟器自查：改 Transformer 的一项，内容区跟着变）
-7. **文档** —— 两份 `AGENTS.md`、愿景
+7. ✅ **文档** —— 两份 `AGENTS.md`、愿景
    - 行为：`rulesSayWhyAFileMayStayMacOnly`
 
 **收尾时必须判断两件事**：
@@ -536,3 +543,8 @@ extension Settings.Editor {
 | 2026-11-29 | 自定：欢迎窗口与新功能介绍的五个文件留在 macOS | Mac 的产品界面，目录里有 iOS 没有的功能，OnBoardingKit 只有 AppKit |
 | 2026-11-29 | 自定：iPad 回到侧栏根页时保留内容区 | 与 Mac 一致（0076 的决定） |
 | 2026-11-29 | Accepted | 用户批准，开始实现 |
+| 2026-11-29 | 第 1、2 步完成 | 验证走本地依赖（`USING_LOCAL_DEPENDENCIES=1`，MachOKitExtensions 还没发 3.3.0 之后的版本，按锁文件解析编不过）：macOS 包级构建与 `ListMove`、两个书签套件通过，iOS 模拟器的 `RuntimeViewerApplication` 编过；只换包级锁文件的 `originHash`，三个 workspace 锁文件不变（更正改动地图） |
+| 2026-11-29 | 第 3 步完成，三处偏离 | `AppRoute`（连同 `UnimplementedRouter` 的 UIKit 空实现，边界测试登记两行例外）与 `MainRoute` 提前到这一步放开：`ImageGenerationOptionsViewModel` 是 `ViewModel<MainRoute>`、用 `appRouter`，`ReportViewModel` 也用 `appRouter`；iOS app 自己的 `MainRoute` 在第四步删之前优先于导入的同名类型。iOS 编译另查出两处只在 Mac 才有的写法：`RuntimeConnectionNotificationService` 匹配 Catalyst 专属模块里的 `RuntimeSource.macCatalystClient`，改按 `.remote(_, .macCatalyst, _)` 匹配；`SpecializationViewModel` 在 `async` 函数里调 `router.trigger`，XCoordinator 有 `async` 重载会被选中，挪进一个同步的 `completeSpecialization(with:)`。`AppCoreBoundaryTests` 与 `CrossPlatformSourceGuardTests` 的自检原先拿 `AppRoute` / `appRouter` 当只在 macOS 的样本，改用 `MCPServerClient` / `mcpServerClient` |
+| 2026-11-29 | 第 4–7 步完成，三处偏离 | 返回的同步做法与提案不同：不比较栈深，而是由页面在离开导航栈后报告（`UIKitViewController.leftNavigationStackHandler`，下一轮主线程再确认已没有父控制器，避开 iPhone 折叠与展开时页面在两列间搬家），对象列表报 `.switchImage(nil)`、内容页报 `.backward`；窗口不处理分发回来的 `.backward`（屏幕已经退过了），侧栏只在栈里还有对象列表时 pop。iOS `MainCoordinator` 不再持有 `InspectorCoordinator`（`.inspect` 与侧栏的 `.selectedNode` 都没了，Inspector 随 5a 回来，文件保留），`SidebarCoordinatorDelegate` 去掉 `completeTransition`；iPhone 上叠加的文件窗口（`FileController`）同样用 `.main(engine)` 起步。`MainViewModel` 在 iOS 上本机引擎的附加可用性给 `isEnabled: false` 加说明，不探测 |
+| 2026-11-29 | 模拟器自查 | iOS 27.2 的 iPhone 18 Pro 与新建的一台 iPad Pro 11 英寸（M5）模拟器：齿轮经 `appRouter` 弹出设置（iPhone 底部 sheet、iPad 居中卡片）；镜像 → 对象列表 → 对象；Jump to Definition 推入 NSString、返回按钮退回 NSObject，「最近打开」记录里 NSObject 排回 NSString 之前，说明历史确实后退；连按返回回到镜像列表后再点同一镜像能再次进入，说明 `.switchImage(nil)` 已清掉当前镜像；iPhone 上在设置文件里给 C Types 配 `unsigned long long` → `UInt64` 后重启，NSObject 的 `hash` 印成 `UInt64`；iPad 上开着 NSObject 时在设置里选 Foundation 预设，关掉设置内容区立即变成 `NSUInteger`；iPad 回到侧栏根页内容区保留。没验到的：边缘滑动返回（sim-use 合成的边缘滑动不触发系统返回手势，它与返回按钮走同一处代码） |
+| 2026-11-29 | 实现完成，待用户看过后收尾 | 验证：macOS 包级构建，`RuntimeViewerAppCoreTests` / `RuntimeViewerArchitecturesTests` / `RuntimeViewerSettingsTests` 全量 1251 条里 6 条整包并发跑时失败、单独重跑全过，都在既有红灯清单上（Call Hierarchy、语料构建持有活动、Report 跨窗口、`OwnerReportingTask` 两条、书签等对象列表）；AppUI 测试只跑了改到的（开窗口的全量不在用户这台跑）；macOS App、iOS、越狱版、visionOS 四个 scheme 都经 `RuntimeViewer-Local.xcworkspace` 编过（MachOKitExtensions 还没发 3.3.0 之后的版本，按锁文件解析编不过）；Tuist 的 `check` 没跑（同一原因）。文档判断：不另写使用指南或实现说明，规则进了两份 `AGENTS.md`；没有新术语（`ListMove` 是类型名） |

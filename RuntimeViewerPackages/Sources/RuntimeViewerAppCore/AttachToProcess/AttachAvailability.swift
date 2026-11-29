@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import RuntimeViewerInjection
 
 /// Whether Attach to Process can do anything for the engine currently selected, and when
@@ -65,5 +63,3 @@ public struct AttachAvailability: Equatable {
         }
     }
 }
-
-#endif

@@ -1,11 +1,10 @@
-#if os(macOS)
-
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
 
-/// The routes of the macOS document window, which `MainCoordinator` performs.
+/// The routes of a document window, which `MainCoordinator` performs — the Mac's and the iOS family's.
+/// A window that has no counterpart of a route yet does nothing for it.
 @AssociatedValue(.public)
 @CaseCheckable(.public)
 public enum MainRoute: Routable {
@@ -52,5 +51,3 @@ public enum MainRoute: Routable {
     /// shows something: its diagnosis in a sheet.
     case frameworkLoadFailure
 }
-
-#endif

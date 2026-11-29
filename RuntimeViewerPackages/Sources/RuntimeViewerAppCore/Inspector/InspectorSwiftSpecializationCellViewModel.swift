@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -35,8 +32,6 @@ public final class InspectorSwiftSpecializationCellViewModel: NSObject, @uncheck
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension InspectorSwiftSpecializationCellViewModel: Differentiable {
     public var differenceIdentifier: RuntimeObjectKey { runtimeObject.key }
 
@@ -48,5 +43,3 @@ extension InspectorSwiftSpecializationCellViewModel: Differentiable {
 extension InspectorSwiftSpecializationCellViewModel: RuntimeObjectCellDisplayable {
     public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
 }
-
-#endif

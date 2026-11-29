@@ -43,6 +43,33 @@ never call `startBackgroundWork()` or `documentWillClose()` yourself.**
 - iOS and the jailbroken app support multiple scenes (`UIApplicationSupportsMultipleScenes`), as visionOS
   always did; an iPhone still shows one.
 
+## Navigation
+
+The window navigates as the Mac's does: its `MainCoordinator` binds RuntimeViewerAppCore's `MainViewModel`
+and `MainRoute` — there are no others; `AppTargetBoundaryTests` reads this target too — and the sidebar and
+the content pages change what is open only through the document's `SelectionRoute`
+(`documentState.selectionRouter`). **Never push or pop an object page or an image's object list
+yourself**; trigger the route.
+
+- **`MainCoordinator` follows `documentState.routeSignal`** and hands each route to the column it changes,
+  as the Mac's `fanOut`: `.switchImage` to the sidebar (`.clickedNode` / `.back`), everything else to
+  `ContentCoordinator.show(_:)`, which maps it with `ContentRoute(_:)` — the mapping the Mac's editor area
+  uses — and on a collapsed iPhone the content column comes forward. Routes this window has no counterpart
+  of yet (tabs, panes, the image page, switching engines) do nothing.
+- **A sidebar row**: an image switches the document's image (`.switchImage`); an object makes the tab's
+  history that one object (`.selectAtRoot`), so a sidebar tap replaces the content stack, as the app always
+  did. The Mac's sidebar opens it as a step of the history instead (`.open(…, in: .focusedTab)`): how an
+  iPhone shows a history is the navigation step's to decide.
+- **Back follows the screen.** An object list or a content page that leaves its navigation stack — Back,
+  the swipe, or a stack replaced — reports it (`UIKitViewController.leftNavigationStackHandler`, checked on
+  the main queue's next turn so a page a collapsing split view moves between columns is not taken for
+  gone): the object list sends `.switchImage(nil)`, a content page `.backward`. The routes that come back
+  find the screen there already: the sidebar pops only an object list still on its stack, and the window
+  ignores `.backward`.
+- Back to the sidebar's root leaves the content pane as it is, as on the Mac.
+
+Background: `Documentations/Evolutions/draft-app-core-off-macos-gate.md`.
+
 ## Opening files
 
 The apps open Mach-O files, bundles, folders and dyld shared caches from disk through `FileController`
@@ -90,8 +117,12 @@ Background: `Documentations/Evolutions/0100-settings-storage-on-ios.md`.
 ## Settings screen and appearance
 
 - **The gear on the sidebar's root page opens the settings.** `SidebarCoordinator` puts it there and
-  tells `MainCoordinator` through `SidebarCoordinatorDelegate`; `MainRoute.settings` presents
-  `RuntimeViewerSettingsUI`'s `SettingsViewController` as a form sheet, a fresh one each time.
+  tells `MainCoordinator` through `SidebarCoordinatorDelegate`, which asks `appRouter` for `.settings`, as
+  every view model that opens the settings does (the Report's Open Settings). Its live value on the iOS family,
+  RuntimeViewerAppUI's `AppRouter` (`App/AppRouter+UIKit.swift`), presents `RuntimeViewerSettingsUI`'s
+  `SettingsViewController` as a form sheet over the window in front, a fresh one each time and none when
+  one is up already. `.settingsPage` opens the settings at their list: UIFoundation's iOS controller cannot
+  open on a page.
 - **The pages are the macOS ones** — Appearance (the General page's appearance section,
   `AppearanceSettingsSection`), Theme, Generation Options (its global options only: an image's own
   are set from the Mac's Editor menu, which iOS has no counterpart of), Transformer, and Editor where the
@@ -140,11 +171,11 @@ Background: `Documentations/Evolutions/0101-settings-screen-on-ios.md`.
 - **Jump to Definition** is an item of the menu a tap on a type's name brings up: the pane hands the
   linked object to the view model as `runtimeObjectClicked`, the view model resolves it — indexing its
   image first when needed, which can take a minute for UIKitCore — and triggers `SelectionRoute.open`,
-  and `ContentCoordinator`, which follows `documentState.routeSignal` for `.open` only, pushes the
-  definition's page (or replaces the placeholder). A spinner beside the find button shows the view
+  which the window hands to `ContentCoordinator` (*Navigation* above): it pushes the definition's page
+  (or replaces the placeholder). A spinner beside the find button shows the view
   model's `delayedLoading` meanwhile. The `UITextView` page passes no clicks.
-- **What it does not:** comment tags, folding, inline expansions, a long-press menu and every other
-  selection route (the vision's fourth step). The UIKit build has no folding or gaps; the view model does
+- **What it does not:** comment tags, folding, inline expansions, a long-press menu, tabs and history
+  (the vision's navigation step). The UIKit build has no folding or gaps; the view model does
   not fetch the comment structure on iOS.
 - The bridge, the pins and the guards: `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`.
   Background: `Documentations/Evolutions/0115-source-editor-on-ios.md`.

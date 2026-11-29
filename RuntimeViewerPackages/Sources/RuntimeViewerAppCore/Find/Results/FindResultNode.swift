@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -303,7 +300,6 @@ public final class FindResultNode: NSObject, @unchecked Sendable {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension FindResultNode: OutlineNodeType {}
 
 extension FindResultNode: Differentiable {
@@ -327,8 +323,6 @@ extension FindResultNode: Differentiable {
         }
     }
 }
-
-#endif
 
 extension NSRange {
     /// `self` cut down to lie inside `bounds`; an empty range at `bounds.location`

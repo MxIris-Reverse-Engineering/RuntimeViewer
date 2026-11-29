@@ -1,8 +1,6 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import RuntimeViewerCore
+import RuntimeViewerArchitectures
 
 /// A sidebar section that groups runtime objects sharing a single
 /// `RuntimeObjectKind`. This is the "Section model" that turns the previously
@@ -50,8 +48,6 @@ extension SidebarRuntimeObjectSection: Hashable {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension SidebarRuntimeObjectSection: Differentiable {
     public var differenceIdentifier: RuntimeObjectKind { kind }
 
@@ -62,5 +58,3 @@ extension SidebarRuntimeObjectSection: Differentiable {
         kind == source.kind
     }
 }
-
-#endif

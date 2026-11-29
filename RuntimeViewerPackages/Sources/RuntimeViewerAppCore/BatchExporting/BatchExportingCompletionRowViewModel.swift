@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 
@@ -11,7 +9,6 @@ public final class BatchExportingCompletionRowViewModel: CellViewModel {
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension BatchExportingCompletionRowViewModel: Differentiable {
     public var differenceIdentifier: String { outcome.image.path }
 
@@ -19,6 +16,3 @@ extension BatchExportingCompletionRowViewModel: Differentiable {
         outcome.image == source.outcome.image
     }
 }
-#endif
-
-#endif

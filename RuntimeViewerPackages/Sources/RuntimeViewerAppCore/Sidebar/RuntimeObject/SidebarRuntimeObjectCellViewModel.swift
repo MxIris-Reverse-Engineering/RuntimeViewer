@@ -1,6 +1,3 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import RxAppKit
-#endif
 
 import Foundation
 import RuntimeViewerCore
@@ -360,8 +357,6 @@ public final class SidebarRuntimeObjectCellViewModel: NSObject, OutlineNodeType,
     }
 }
 
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-
 extension SidebarRuntimeObjectCellViewModel: Differentiable {
     public var differenceIdentifier: StableID { stableID }
     public func isContentEqual(to source: SidebarRuntimeObjectCellViewModel) -> Bool {
@@ -372,5 +367,3 @@ extension SidebarRuntimeObjectCellViewModel: Differentiable {
 extension SidebarRuntimeObjectCellViewModel: RuntimeObjectCellDisplayable {
     public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
 }
-
-#endif

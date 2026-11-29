@@ -7,7 +7,6 @@ import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
 protocol SidebarCoordinatorDelegate: AnyObject {
-    func sidebarCoordinator(_ sidebarCoordinator: SidebarCoordinator, completeTransition: SidebarRoute)
     /// The settings button on the sidebar's root page was pressed.
     func sidebarCoordinatorDidRequestSettings(_ sidebarCoordinator: SidebarCoordinator)
     /// The open button's document picker was asked for.
@@ -48,20 +47,30 @@ class SidebarCoordinator: NavigationCoordinator<SidebarRoute> {
                 viewController.navigationItem.leftBarButtonItem = makeCloseButton()
             }
             return .set([viewController], animation: nil)
+        // The image list's rows switch the document's image (`SelectionRoute.switchImage`), which
+        // the window's `MainCoordinator` hands on as these two.
         case let .clickedNode(clickedNode):
             let viewController = SidebarRuntimeObjectViewController()
             let viewModel = SidebarRuntimeObjectListViewModel(imageNode: clickedNode, documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
+            // Back, or the swipe, to the image list leaves the image, as the Mac's sidebar Back
+            // does. The state follows the screen here, so the `.back` it sends finds the page gone.
+            viewController.leftNavigationStackHandler = { [documentState] in
+                documentState.selectionRouter.trigger(.switchImage(nil))
+            }
             return .push(viewController, animation: .default)
         case .back:
-            return .pop(animation: .default)
+            guard showsObjectList else { return .none() }
+            return .popToRoot(animation: .default)
         default:
             return .none()
         }
     }
 
-    override func completeTransition(for route: SidebarRoute) {
-        coordinatorDelegate?.sidebarCoordinator(self, completeTransition: route)
+    /// Whether an image's object list is on the stack. On a collapsed iPhone the content pages can
+    /// sit above it in the same stack, so it is looked for rather than taken to be the top.
+    private var showsObjectList: Bool {
+        rootViewController.viewControllers.contains { $0 is SidebarRuntimeObjectViewController<SidebarRuntimeObjectListViewModel> }
     }
 
     /// The gear at the top of the sidebar's root page, where iOS apps keep

@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -60,5 +58,3 @@ public final class ExportingState {
 }
 
 extension ExportingState: Then {}
-
-#endif

@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
@@ -53,5 +51,3 @@ enum RuntimeFileDependencyCaches {
         #log(.info, "Paired \(file.displayName, privacy: .public) with another dependency cache")
     }
 }
-
-#endif

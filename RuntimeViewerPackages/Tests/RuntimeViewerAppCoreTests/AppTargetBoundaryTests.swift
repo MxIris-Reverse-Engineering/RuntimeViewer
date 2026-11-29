@@ -34,9 +34,9 @@ struct AppTargetBoundaryTests {
 
     static let appTargets: [AppTarget] = [
         AppTarget(relativePath: "RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit", minimumSourceFileCount: 50, viewModelsAwaitingTheirMove: []),
-        // The source folder of the iOS, jailbroken iOS and visionOS apps. Its empty MainViewModel merges
-        // into RuntimeViewerAppCore's in step four of the iOS feature parity vision, with MainRoute.
-        AppTarget(relativePath: "RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit", minimumSourceFileCount: 15, viewModelsAwaitingTheirMove: ["MainViewModel"]),
+        // The source folder of the iOS, jailbroken iOS and visionOS apps, which bind RuntimeViewerAppCore's
+        // `MainViewModel` like the Mac's window (proposal `app-core-off-macos-gate`).
+        AppTarget(relativePath: "RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit", minimumSourceFileCount: 15, viewModelsAwaitingTheirMove: []),
     ]
 
     private static let viewModelBaseNames: Set<String> = ["ViewModel", "CellViewModel", "ViewModelProtocol"]

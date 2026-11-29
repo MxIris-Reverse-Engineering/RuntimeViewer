@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
@@ -320,5 +318,3 @@ extension BatchExportingProgressViewModel: ExportingStepViewModel {
         false
     }
 }
-
-#endif
