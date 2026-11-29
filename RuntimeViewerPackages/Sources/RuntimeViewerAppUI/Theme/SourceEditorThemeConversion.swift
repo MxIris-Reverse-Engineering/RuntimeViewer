@@ -179,7 +179,9 @@ public enum SourceEditorThemeConversion {
     /// (`SourceEditorTheme.fontFromString`, reconstruction 26.6.10). The system font's name starts
     /// with a dot and is not one `UIFont(name:size:)` finds — Core Text hands back Times instead —
     /// so the theme's monospaced system font is written as the Menlo face of the same weight and
-    /// slant, at the theme's size (``systemFontStandInName(isBold:isItalic:)``).
+    /// slant, at the theme's size (``systemFontStandInName(isBold:isItalic:)``). The Menlo face only
+    /// carries the size, weight and slant: the iOS bridge draws every font in SF Mono, the system's
+    /// monospaced font, through a font theme of its own (`SystemMonospacedFontTheme`).
     private static func themeString(for font: UIFont) -> String {
         guard font.fontName.hasPrefix(".") else { return "\(font.fontName) - \(font.pointSize)" }
         let traits = font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]

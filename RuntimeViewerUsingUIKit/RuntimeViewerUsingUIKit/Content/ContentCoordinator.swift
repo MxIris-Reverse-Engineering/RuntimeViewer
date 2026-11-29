@@ -13,9 +13,35 @@ typealias ContentTransition = NavigationTransition
 class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     let documentState: DocumentState
 
+    private let disposeBag = DisposeBag()
+
     init(documentState: DocumentState) {
         self.documentState = documentState
         super.init(rootViewController: .init(nibName: nil, bundle: nil), initialRoute: .placeholder)
+        followSelectionRoutes()
+    }
+
+    /// Pushes the page of an object a content page opens — Jump to Definition, which the view model
+    /// resolves and routes through the document's `SelectionRoute`, as on the Mac. The iPhone and iPad
+    /// have one editor pane and no tabs, so every destination is this navigation stack: the object
+    /// goes on top of the page it was opened from, and Back returns to it; over the placeholder it
+    /// becomes the root instead. The sidebar does not route through here on iOS — it triggers
+    /// `MainRoute.select` — so only a content page's openings arrive. The rest of `SelectionRoute`
+    /// (tabs, panes, history) has nothing to act on here yet.
+    private func followSelectionRoutes() {
+        documentState.routeSignal
+            .emitOnNext { [weak self] route in
+                guard let self else { return }
+                guard case .open(let runtimeObject, _, let highlightRequest, _) = route else { return }
+                let showsPlaceholder = rootViewController.viewControllers.allSatisfy { $0 is ContentPlaceholderViewController }
+                switch (showsPlaceholder, highlightRequest) {
+                case (true, nil): trigger(.root(runtimeObject))
+                case (true, let highlightRequest?): trigger(.rootHighlighting(runtimeObject, highlightRequest))
+                case (false, nil): trigger(.next(runtimeObject))
+                case (false, let highlightRequest?): trigger(.nextHighlighting(runtimeObject, highlightRequest))
+                }
+            }
+            .disposed(by: disposeBag)
     }
 
     override func prepareTransition(for route: ContentRoute) -> ContentTransition {

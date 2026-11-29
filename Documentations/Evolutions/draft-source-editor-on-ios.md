@@ -12,7 +12,7 @@
 
 ## 摘要
 
-iOS 版（`RuntimeViewerUsingUIKit`，iPhone 与 iPad）的内容区从 `UITextView` 换成重建版 SourceEditor 的 UIKit 版，和 macOS 一样经 `RuntimeViewerSourceEditorBridge` 驱动。重建版的 UIKit 层只发在 26.6 线上，所以 iOS 单独钉 `26.6.10`（新的 `PinnedRelease-iOS.txt`，框架下载到 `Frameworks-iOS/<平台>/`），macOS 留在 `27.2.0-alpha.2` 不动。桥接框架从只编 macOS 改为 macOS、iOS 真机、iOS 模拟器三处都编：平台无关的逻辑（语义着色、同名高亮、阅读位置）两边共用，视图层 iOS 另写一个 `UIKitSourceEditorBridge`。第一版在 iOS 上提供语法与语义着色、设置里的主题、行号、小地图、MARK 分隔线、插入点、同名高亮、系统查找（导航栏的放大镜按钮与 ⌘F）和回到上次读到的位置；Settings › Editor 页在嵌了框架的 iOS 版上出现，只列这几项。越狱版（arm64e，框架没有这个切片）、visionOS（上游不支持）和没下载到框架的检出照旧用 `UITextView`。点击跳转、注释标签与折叠、行内展开不在这一篇。
+iOS 版（`RuntimeViewerUsingUIKit`，iPhone 与 iPad）的内容区从 `UITextView` 换成重建版 SourceEditor 的 UIKit 版，和 macOS 一样经 `RuntimeViewerSourceEditorBridge` 驱动。重建版的 UIKit 层只发在 26.6 线上，所以 iOS 单独钉 `26.6.10`（新的 `PinnedRelease-iOS.txt`，框架下载到 `Frameworks-iOS/<平台>/`），macOS 留在 `27.2.0-alpha.2` 不动。桥接框架从只编 macOS 改为 macOS、iOS 真机、iOS 模拟器三处都编：平台无关的逻辑（语义着色、同名高亮、阅读位置）两边共用，视图层 iOS 另写一个 `UIKitSourceEditorBridge`。第一版在 iOS 上提供语法与语义着色、设置里的主题、行号、小地图、MARK 分隔线、插入点、同名高亮、系统查找（导航栏的放大镜按钮与 ⌘F）和回到上次读到的位置；Settings › Editor 页在嵌了框架的 iOS 版上出现，只列这几项。越狱版（arm64e，框架没有这个切片）、visionOS（上游不支持）和没下载到框架的检出照旧用 `UITextView`。实现后范围扩了三项（第 7 步）：字体是 SF Mono，与 macOS 一致；桥接 target 在构建时自己下载框架，从 Xcode 编的 iOS 版不再悄悄退回 `UITextView`；点一下类型名弹出的菜单里有「Jump to Definition」，iOS 的内容协调器接住 `SelectionRoute.open`、压入定义页。注释标签与折叠、行内展开、长按菜单不在这一篇。
 
 ## 动机
 
@@ -96,6 +96,7 @@ UIKit 下不编的文件在 `Documentations/Reference/UIKit/UIKitExcludedFiles20
 - **iOS 单独一个 pin**：新增 `RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease-iOS.txt`，格式同 `PinnedRelease.txt`，钉 `26.6.10` 与四个框架（SourceEditor、SourceModel、SourceModelSupport、_CodeCompletionFoundation；桥接不用 SourceEditorRegExSupport）的 SHA-256，取自 26.6.10 的 `Package.swift`。macOS 的 `PinnedRelease.txt` 不动。等 27 线有了 UIKit，再合成一个 pin（后续项）。
 - **iOS 的框架放 `Frameworks-iOS/`**：`Frameworks-iOS/iphoneos/<Name>.framework`（`ios-arm64` 切片）、`Frameworks-iOS/iphonesimulator/<Name>.framework`（`ios-arm64-simulator` 切片），加标记文件 `Frameworks-iOS/PinnedRelease-iOS.txt`。子目录用 `PLATFORM_NAME` 的值命名，嵌入脚本直接拼路径。macOS 的 `Frameworks/` 布局不变，所以 macOS 的搜索路径、测试 rpath、`ArchiveScript.sh` 的核对都不用改。`.gitignore` 加这个目录。
 - **`FetchSourceEditorScript.sh` 加 `--platform macos|ios|all`**，默认 `all`；每个平台独立做「标记相同就跳过」与整体替换，互不影响。`RunScript.sh`、`TuistScript.sh` 只编 macOS，改传 `--platform macos`；`ArchiveScript.sh` 在带 `--include-ios-simulator` 时取 `all`，取不到照旧停下；`release.yml` 的取框架一步取 `all`。
+- **构建时自动下载**（第 7 步）：桥接 target 的第一个阶段「Fetch SourceEditor Frameworks」（`RuntimeViewerUsingAppKit/BuildPhases/FetchSourceEditorFrameworks.sh`，原生工程与 Tuist 的 `Project.swift` 各加一处）按 `PLATFORM_NAME` 跑 `FetchSourceEditorScript.sh --platform macos|ios`。iOS 版只能从 Xcode 编、不经 `RunScript.sh`，没下载过框架的检出会悄悄编空桥接、退回 `UITextView`，用户在常驻检出里就是这样看到的。已就位时脚本立即返回；下不了（没有 `gh`、没登录、没有私有仓库的权限）只报 warning、不让构建失败，`ArchiveScript.sh` 照旧自己检查。嵌入脚本发现没下载时也从 note 改成 warning。
 - **`UpdateSourceEditorScript.sh` 加 `--platform macos|ios`**（默认 `macos`，保持现有用法），按所选 pin 文件的大版本线取最新：iOS 停在 26 线、macOS 停在 27 线。
 - **`EmbedSourceEditorFrameworks.sh` 按 `PLATFORM_NAME` 选 pin 与来源**：`macosx` → `Frameworks/` 与 `PinnedRelease.txt`；`iphoneos` / `iphonesimulator` → `Frameworks-iOS/$PLATFORM_NAME` 与 `PinnedRelease-iOS.txt`。iOS 框架是浅层 bundle，`ditto` 与 `codesign` 照常用；没签名身份（模拟器、`CODE_SIGNING_ALLOWED=NO`）就不签。
 
@@ -105,6 +106,7 @@ UIKit 下不编的文件在 `Documentations/Reference/UIKit/UIKitExcludedFiles20
 - **守卫照旧是 `#if arch(arm64) && canImport(SourceEditor)`**：模拟器的通用构建（`generic/platform=iOS Simulator`）也编 x86_64，与 macOS 的 Intel 切片同样编空，`isAvailable` 为 `false`。只在 macOS 用的文件在这层守卫之外再加 `#if os(macOS)`，只在 iOS 用的加 `#if os(iOS)`。
 - **公开协议 `SourceEditorBridging` 按平台声明**：成员名与参数在两个平台上相同，只有平台类型不同的成员用 `#if os(macOS) … #else … #endif` 各写一份（`editorView`、`applyBackgroundColor(_:)`、`applyTheme(…lineNumberFont:)`、地标图标协议的返回值）；只有 macOS 能做的成员整个包进 `#if os(macOS)`（导航委托、注释标签外观、顶部内边距、`revealCharacterRange(_:)`、行内展开、行尾标签、折叠命令）。不引入新的公开别名，macOS 的调用点一行不改（详细设计）。
 - **iOS 的视图层是新类 `UIKitSourceEditorBridge`**（`#if os(iOS)`，与 macOS 的 `SourceEditorBridge` 同在一个 target；Swift 不允许一个模块里有两个同名源文件，所以类名也不同）。它用 `ReadOnlySourceEditorView`（`SourceEditorView` 的子类，压住软键盘）做编辑器视图，实现 `setSource`、主题、四项显示选项、查找、同名高亮与阅读位置。`SourceEditorBridgeFactory.makeBridge()` 按平台返回两者之一，`builtInThemeDictionary(named:)` 同样。
+- **iOS 的字体是 SF Mono**（第 7 步）：UIKit 版按名字找主题的字体（`UIFont(name:size:)`），系统等宽字体的名字以点开头、找不到，SF Mono 在 iOS 上也没有能按名字找到的字体名。所以主题字典里仍写同字重、同斜体的 Menlo 面，只为带上字号与字形；iOS 的桥另给视图设一个字体主题 `SystemMonospacedFontTheme`（`SourceEditorView.fontTheme` 与颜色主题分开设，框架不会把它转回 `SourceEditorTheme`），把每种字体换成同字号的 `UIFont.monospacedSystemFont`，粗体用 semibold、斜体加斜体特征。
 - **四个逻辑文件两边共用**：`SemanticNodeTypeAdjuster`、`SourceModelDeclarationShortCircuitOverride`、`SymbolOccurrenceProvider` 只换 import；`ReadingStateCache` 改成按存储状态泛型，macOS 存原来的折叠与滚动状态，iOS 存「视图十分之一高处的那一行」，且所有 iOS 桥共用一份、每次布局完成时记录（实现中改的，见决策日志）。
 
 ### App 这边
@@ -112,6 +114,7 @@ UIKit 下不编的文件在 `Documentations/Reference/UIKit/UIKitExcludedFiles20
 - **两端共用的值下沉到 AppUI**：`SourceEditorThemeConversion` 从 macOS App 搬到 `RuntimeViewerAppUI/Theme/`，颜色与字体改用 `NSUIColor` / `NSUIFont`（UIKit 下另写颜色转字符串）；新增 `SourceEditorSourceConversion`（`RuntimeViewerAppUI/Content/`），给出 `setSource` 要的语言标识（`languageIdentifier(for:interfaceLanguage:)`）与 UTF-16 语义区间及节点类型名（`semanticRuns(of:)`，输入是语义字符串，macOS 的宏展开片段也用它）。macOS 的 `ContentSourceEditorViewController` 改用它，删掉自己的两个私有静态方法。
 - **iOS App 只有 iOS target 接入**：`RuntimeViewerUsingUIKit` target 加对桥接 target 的跨工程依赖、「Embed SourceEditor Bridge」copy phase、「Embed SourceEditor Frameworks」脚本 phase（同一个脚本）、`ENABLE_USER_SCRIPT_SANDBOXING = NO` 与编译条件 `RUNTIME_VIEWER_SOURCE_EDITOR`。新文件放在三个 target 共用的 synchronized folder 里，整个包在 `#if RUNTIME_VIEWER_SOURCE_EDITOR` 中：越狱版与 visionOS 没有这个条件，编出来是空文件，不链接桥接。**不用 `canImport(RuntimeViewerSourceEditorBridge)` 判断**：越狱版与 iOS 版同在 `Debug-iphoneos` 产物目录，iOS 版编过之后越狱版也能 import 到桥接模块，链接时才失败。
 - **iOS 的内容页**：新增 `ContentSourceEditorViewController`（`UIKitViewController<ContentTextViewModel>`），`ContentCoordinator` 在桥接可用时用它、否则照旧 `ContentTextViewController`。它订阅 `output.interface` → `SourceEditorSourceConversion` → `bridge.setSource`，之后报 `interfaceDisplayed`；订阅 `ContentTextRenderer.theme` → `SourceEditorThemeConversion.themeDictionary` → `applyTheme` 与 `applyBackgroundColor`（深浅以 `traitCollection.userInterfaceStyle` 选内置的 `Default (Dark)` / `Default (Light)` 作底）；`observe` `settings.editor` → `applyDisplayOptions(from:)`；导航栏标题照旧用 `runtimeObjectName`；导航栏右侧加放大镜按钮，点了 `showFindInterface(query: "", pattern: .contains, isCaseSensitive: false)`。
+- **Jump to Definition**（第 7 步，用户选的触发方式）：点一下单词，框架选中它并弹出编辑菜单（拷贝、全选），菜单向编辑器委托要额外的项（`SourceEditorViewDelegate.additionalMenuItems(_:for:)`）。iOS 的桥把选区换成 UTF-16 区间（选区只是一个插入点时取它所在的 token），问 iOS 版的 `SourceEditorBridgingNavigationDelegate` 要 `SourceEditorBridgingMenuAction`；内容页像 macOS 处理 ⌘-点击那样，用 `ContentInterface.linkedRuntimeObject(at:)` 查这个位置链接的运行时对象，有就给一项「Jump to Definition」，选了交给 `ContentTextViewModel` 的 `runtimeObjectClicked`。框架把菜单项包成动作选择子临时生成的 `PlaygroundMenuItem`，而 `UIMenuController` 只显示第一响应者能响应的动作；让视图响应这些选择子要宿主调一次 `PlaygroundMenuItem.installMenuHandler(on:)`，桥在建视图时调。ViewModel 解析出对象后发 `SelectionRoute.open`；iOS 的 `ContentCoordinator` 开始订阅 `documentState.routeSignal`，只接 `.open`：只有占位页时换根页，否则压入下一页，带高亮请求时用对应的高亮路由。目标所在镜像还没建索引时 ViewModel 要先建（跳进 UIKitCore 在 Debug 模拟器上约一分钟），iOS 的内容页此前没有任何加载指示，所以导航栏放大镜旁加一个，绑 ViewModel 的 `delayedLoading`。
 - iOS 的 `SourceEditorBridgeProvider` 与 `SourceEditorBridging+Settings` 各写一份 iOS 版（`@Dependency` 规则照旧），只做可用性、建桥与取内置主题，不做 macOS 那套为小地图预热的事（小地图默认关）。
 
 ### 设置
@@ -122,12 +125,12 @@ UIKit 下不编的文件在 `Documentations/Reference/UIKit/UIKitExcludedFiles20
 
 ### 非目标
 
-- **点击跳转**：iOS 没有任何代码跟随 `SelectionRoute`（前期调研第 7 条），点中了也不会跳；这属于愿景第四、五步，到时 `UITextView` 与 SourceEditor 两种内容页一起接。
+- **其余 selection route 与 `UITextView` 页的跳转**：内容协调器只接 `.open`（第 7 步），其余路由仍等愿景第四步；越狱版与 visionOS 的 `UITextView` 页不跳。
 - **注释标签与折叠、C 导入类型名的行尾标签**：iOS 的 `ContentTextViewModel` 不取注释结构与宏展开，放开它属于愿景第四步「AppCore 放开平台限定」；折叠在 UIKit 版里没有。
 - **行内展开（宏展开预览）、吸顶标题、缩进参考线、折叠条**：UIKit 版没有。
 - **不可见字符**：要在 App 里自带 SF Mono 三个字重，涉及字体的授权，另议。
 - **越狱版与 visionOS**：框架没有 arm64e 切片，上游不支持 visionOS。
-- **iOS 上的右键与长按菜单、交叉引用**：后续随点击跳转一起做。
+- **iOS 上的长按菜单、在新标签打开、交叉引用**：iOS 只有一栏、没有标签页；另做。
 - **macOS 的任何行为变化**、**合成一个 pin**、**Tuist 覆盖 iOS 工程**、**修 iOS 的 Transformer 设置不生效**（登记为后续项）。
 
 ## 改动地图
@@ -167,7 +170,17 @@ UIKit 下不编的文件在 `Documentations/Reference/UIKit/UIKitExcludedFiles20
 | `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Content/SourceEditorBridging+Settings.swift` | 新增 | `applyDisplayOptions(from:)` | 设置变化时一次传给桥 | 5 |
 | `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Content/ContentCoordinator.swift` | 修改 | 桥接可用时建 SourceEditor 内容页 | 选择显示方式 | 5 |
 | `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`、根 `AGENTS.md`、`RuntimeViewerUsingUIKit/AGENTS.md`、`Configurations/AGENTS.md` | 修改 | 两个 pin、iOS 布局与守卫、编译条件、iOS 内容页、桥接跟随宿主平台 | 规则跟着代码走 | 5 |
-| `Documentations/Visions/IOSFeatureParity.md`、`Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 相关提案表加一行；索引；后续项 | 文档索引 | 6 |
+| `Documentations/Visions/IOSFeatureParity.md`、`Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 相关提案表加一行；索引；后续项 | 文档索引 | 6、7 |
+| `RuntimeViewerUsingAppKit/BuildPhases/FetchSourceEditorFrameworks.sh` | 新增 | 按 `PLATFORM_NAME` 跑 `FetchSourceEditorScript.sh --platform macos\|ios`，其余平台直接返回；失败只报 warning，退出 0 | 从 Xcode 编的 App 也带上框架 | 7 |
+| `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit.xcodeproj/project.xcproj`、`RuntimeViewerUsingAppKit/Project.swift` | 修改 | 桥接 target 的第一个阶段「Fetch SourceEditor Frameworks」（Tuist 里是 `fetchSourceEditorFrameworks`） | 同上；Tuist 描述同批更新 | 7 |
+| `RuntimeViewerUsingAppKit/BuildPhases/EmbedSourceEditorFrameworks.sh` | 修改 | 没下载时从 note 改成 warning | 退回内置文本视图要看得见 | 7 |
+| `RuntimeViewerSourceEditorBridge/SystemMonospacedFontTheme.swift` · `SystemMonospacedFontTheme` | 新增 | iOS 的字体主题：每种字体换成同字号的系统等宽字体 | SF Mono 按名字找不到 | 7 |
+| `RuntimeViewerSourceEditorBridge/SourceEditorBridging.swift` | 修改 | iOS 上也有 `navigationDelegate`；iOS 版 `SourceEditorBridgingNavigationDelegate` 与 `SourceEditorBridgingMenuAction` | 跳转的菜单项由 App 给 | 7 |
+| `RuntimeViewerSourceEditorBridge/SourceEditorBridgeLookup.swift`、`SourceEditorBridge.swift` | 修改 | `characterRange(of:in:)`、`characterIndex(of:in:)` 从 macOS 桥挪进共用的 lookup | 两个桥都要把编辑器位置换成 UTF-16 | 7 |
+| `RuntimeViewerSourceEditorBridge/UIKitSourceEditorBridge.swift` | 修改 | 设 `fontTheme`；`additionalMenuItems(_:for:)`；建视图时 `PlaygroundMenuItem.installMenuHandler(on:)` | 字体与跳转 | 7 |
+| `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Content/ContentSourceEditorViewController.swift` | 修改 | 菜单项「Jump to Definition」接 `runtimeObjectClicked`；导航栏加载指示 | 跳转与等待时的反馈 | 7 |
+| `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Content/ContentCoordinator.swift` | 修改 | 订阅 `documentState.routeSignal`，`.open` 换根页或压入下一页 | ViewModel 解析出的定义要有人打开 | 7 |
+| `Documentations/Guides/TuistDevelopment.md` | 修改 | 在 Xcode 里编也会先下载框架 | 原文说要先手动跑命令 | 7 |
 
 ## 架构图
 
@@ -190,7 +203,9 @@ RuntimeViewerUsingAppKit.xcodeproj
 ~   SemanticNodeTypeAdjuster, SymbolOccurrenceProvider,
 ~   SourceModelDeclarationShortCircuitOverride   shared by both platforms
 ~   ReadingStateCache<ReadingState>              folds + scroll on macOS, contentOffset on iOS
-+   UIKitSourceEditorBridge                      #if os(iOS)
++   phase "Fetch SourceEditor Frameworks"       first phase, FetchSourceEditorScript.sh --platform <built platform>
++   UIKitSourceEditorBridge                      #if os(iOS); fontTheme, edit-menu items
++   SystemMonospacedFontTheme                    #if os(iOS), SF Mono for every font
 +   ReadOnlySourceEditorView                     #if os(iOS), no software keyboard
   RuntimeViewerUsingAppKit (macOS app)
 ~   Content/ContentSourceEditorViewController    uses SourceEditorSourceConversion
@@ -211,7 +226,7 @@ RuntimeViewerUsingUIKit.xcodeproj
 +   Content/ContentSourceEditorViewController
 +   Content/SourceEditorBridgeProvider
 +   Content/SourceEditorBridging+Settings
-~   Content/ContentCoordinator                   picks the pane
+~   Content/ContentCoordinator                   picks the pane; follows SelectionRoute.open
   RuntimeViewerUsingUIKit-JB, RuntimeViewerUsingVision    (unchanged: no flag, UITextView)
 ```
 
@@ -236,6 +251,23 @@ FetchSourceEditorScript.sh --platform ios
     └─► iOS app phase "Embed SourceEditor Frameworks" ─► App/Frameworks (+ codesign)
 ```
 
+Jump to Definition（第 7 步）：
+
+```text
+tap a word ─► SourceEditorView selects it ─► EditingTextMenu.showEditingTextMenu()
+└─► editorDelegate.additionalMenuItems(_:for:)                       UIKitSourceEditorBridge
+    └─► SourceEditorBridgeLookup.characterRange(of: token range)    (insertion point → its token)
+        └─► navigationDelegate.sourceEditorBridge(_:menuActionsForTokenIn:)
+            └─► ContentInterface.linkedRuntimeObject(at:)           ContentSourceEditorViewController
+                └─► [MenuItem "Jump to Definition"] ─► PlaygroundMenuItem (shown once installMenuHandler(on:) ran)
+"Jump to Definition" ─► jumpToDefinitionRelay ─► ContentTextViewModel input.runtimeObjectClicked
+└─► interfaceProvider (indexes the object's image first when needed; delayedLoading → spinner)
+    └─► selectionRouter.trigger(.open(object, in: .focusedTab, …))
+        └─► ContentCoordinator, documentState.routeSignal
+            ├─ only the placeholder → .root / .rootHighlighting
+            └─ otherwise            → .next / .nextHighlighting (push)
+```
+
 ## 详细设计
 
 ### 桥接的公开协议
@@ -258,6 +290,7 @@ public protocol SourceEditorBridging: NSObjectProtocol {
     var navigationDelegate: SourceEditorBridgingNavigationDelegate? { get set }
     #else
     var editorView: UIView { get }
+    var navigationDelegate: SourceEditorBridgingNavigationDelegate? { get set }   // step 7, iOS's own protocol
     #endif
 
     var minimapLandmarkIconProvider: SourceEditorBridgingMinimapLandmarkIconProvider? { get set }
@@ -312,7 +345,25 @@ public protocol SourceEditorBridging: NSObjectProtocol {
 ```
 
 - `SourceEditorBridgingMinimapLandmarkIconProvider` 的返回值同样按平台：macOS `NSImage?`，iOS `UIImage?`（桥接取 `cgImage` 交给框架）。iOS 的 App 第一版不设图标提供者，标签照框架的规则「没有提供者就不建」；后续项。
-- `SourceEditorBridgingNavigationDelegate`、`SourceEditorBridgingCodeFoldingCommands`、`SourceEditorBridgingCommentTagAppearance`、`SourceEditorBridgingLineEndTag`、行内展开的两个类型整个包进 `#if os(macOS)`；`SourceEditorBridgingCommentDecorations`、`SourceEditorBridgingFindPattern`、`SourceEditorBridgingLandmarkKind`、注释的两个样式枚举两边都编（只用 Foundation）。
+- iOS 版的导航委托与菜单项（第 7 步）与 macOS 的导航委托同名、各自只在一个平台声明：
+
+  ```swift
+  #if !os(macOS)
+  @objc(RuntimeViewerSourceEditorBridgingNavigationDelegate)
+  public protocol SourceEditorBridgingNavigationDelegate: NSObjectProtocol {
+      func sourceEditorBridge(_ bridge: SourceEditorBridging, menuActionsForTokenIn characterRange: NSRange) -> [SourceEditorBridgingMenuAction]
+  }
+
+  @objc(RuntimeViewerSourceEditorBridgingMenuAction)
+  public final class SourceEditorBridgingMenuAction: NSObject {
+      public let title: String
+      public let handler: () -> Void
+      public init(title: String, handler: @escaping () -> Void)
+  }
+  #endif
+  ```
+
+- macOS 的 `SourceEditorBridgingNavigationDelegate`、`SourceEditorBridgingCodeFoldingCommands`、`SourceEditorBridgingCommentTagAppearance`、`SourceEditorBridgingLineEndTag`、行内展开的两个类型整个包进 `#if os(macOS)`；`SourceEditorBridgingCommentDecorations`、`SourceEditorBridgingFindPattern`、`SourceEditorBridgingLandmarkKind`、注释的两个样式枚举两边都编（只用 Foundation）。
 - 为什么不加公开的平台别名：桥接不链接 UIFoundation，再声明一组 `NSUIColor` 式的公开别名会让 App 同时看到三家的同名别名；按平台各写一份只多四个成员，且不引入新名字。照 Apple 自己的跨平台 API（同一个名字在 AppKit 与 UIKit 上各自声明）。
 
 ### iOS 的桥
@@ -333,11 +384,14 @@ final class UIKitSourceEditorBridge: NSObject, SourceEditorBridging {
     // the same SemanticNodeTypeAdjuster and declaration short circuit as macOS, then scrolls back to
     // the cached line with scrollToLine once the lines are laid out; every later layout records the
     // line a tenth of the way down, where scrollToLine puts its line.
-    // applyTheme: SourceEditorTheme(name:dictionary:fontSizeModifier:), setTheme(_:), then
+    // applyTheme: SourceEditorTheme(name:dictionary:fontSizeModifier:), colorTheme = theme and
+    // fontTheme = SystemMonospacedFontTheme(base: theme) (step 7; setTheme(_:) before), then
     // gutter.lineNumberFont = lineNumberFont and enableLineNumbers() again (Sample:134, 140–141).
     // applyDisplayOptions: gutter on/off, installMinimap()/uninstallMinimap() guarded by
     // isMinimapShown, show/hideMarkSeparators(), hideCursorWhenEditingDisabled = !showsInsertionPoint.
     // showFindInterface: findInteraction.searchText = query; presentFindNavigator(showingReplace: false).
+    // additionalMenuItems(_:for:): the token's UTF-16 range → navigationDelegate → MenuItem(name:handler:);
+    // init calls PlaygroundMenuItem.installMenuHandler(on: sourceEditorView) once (step 7).
 }
 
 final class ReadOnlySourceEditorView: SourceEditorView {
@@ -398,7 +452,10 @@ public enum SourceEditorFrameworks {
 - **iOS App 直接 import SourceEditor、不经桥接**：否。`UIKitSPI.h` 带进一批 UIKit 私有声明（前期调研第 6 条），和 UIFoundation 钉的版本会不会冲突没验证；经桥接 `internal import` 与 macOS 一致，也让「没下载框架就退回 `UITextView`」只靠一个 `isAvailable`。
 - **用 `canImport(RuntimeViewerSourceEditorBridge)` 区分 iOS 版与越狱版**：否。两者共用 `Debug-iphoneos` 产物目录，iOS 版编过之后越狱版也能 import 到桥接模块，链接才失败——与 AGENTS.md 里 x86_64 那条陷阱同理。
 - **把 iOS 的框架也放进 `Frameworks/` 的子目录**：否。Fetch 整体替换 `Frameworks/`（`FetchSourceEditorScript.sh:111–112`），两个平台会互相删；放在旁边的 `Frameworks-iOS/` 让 macOS 的一切路径不变。
-- **第一版就做点击跳转**：否。iOS 没有跟随 `SelectionRoute` 的代码，点中了不会跳；接上它属于愿景第四步，到时两种内容页一起接。
+- **第一版就做点击跳转**：否。iOS 没有跟随 `SelectionRoute` 的代码，点中了不会跳；接上它属于愿景第四步，到时两种内容页一起接。（后改：用户在实现后要了跳转，第 7 步只让内容协调器接 `.open`，不等第四步。）
+- **跳转用长按、双击或 ⌘-点击触发**：否。点一下本来就弹出编辑菜单，菜单要的额外项框架已经在问委托，加一项最省；用户在几种触发方式中选了它。
+- **App 自带 SF Mono 字体文件、按名字找**：否。涉及字体授权；系统的 `monospacedSystemFont` 本身就是 SF Mono，用字体主题直接给字体对象即可。
+- **构建时下载失败就让构建失败**：否。没有 `gh` 或私有仓库权限的检出（例如外部贡献者）也要能编，照旧退回内置文本视图；发版的 `ArchiveScript.sh` 自己会检查。
 - **第一版就做注释标签（只画不折叠）**：否。iOS 的 `ContentTextViewModel` 不取注释结构，放开它属于第四步；1025 行的 `CommentDecorationController` 还要改坐标、外观与滚动监听。
 
 ## 影响
@@ -410,6 +467,8 @@ public enum SourceEditorFrameworks {
 - 内容页导航栏右侧多一个放大镜按钮，打开系统查找；接了硬件键盘时 ⌘F、⌘G 可用。
 - Settings 多一页「Editor」，列上面四项。
 - 原来 `UITextView` 能选中文字、拷贝；SourceEditor 里点一下会选中单词并弹出「拷贝 / 全选」菜单，不弹键盘（iPhone 模拟器上看过）。
+- 点在类型名上，菜单里多一项「Jump to Definition」，选了压入定义页，返回键回来；目标所在镜像还没建索引时要先建，导航栏放大镜旁转圈等它（跳进 UIKitCore 在 Debug 模拟器上约一分钟，Foundation 的类几秒）。
+- 字体是 SF Mono，与 macOS 一致。
 - 长行在窄屏上自动折行，续行缩进对齐（UIKit 版框架的默认行为）。
 - 越狱版与 visionOS 不变。
 
@@ -432,6 +491,7 @@ public enum SourceEditorFrameworks {
 ### 发布
 
 - 不需要新的权限、entitlement 或隐私清单条目。
+- 在 Xcode 里编 macOS 或 iOS 版，桥接都会先下载钉住的框架（要 `gh` 已登录且有私有仓库的权限）；下不了只报 warning。
 - 发版：`release.yml` 的取框架一步多下 26.6.10 的四个 zip（约 69 MB），每次发版附带的 iOS 模拟器版会带上重建版的四个框架，体积增加。macOS 的公证、Sparkle 不受影响。
 - iOS 真机版的签名：框架由 App 的嵌入脚本签；真机版目前不在发版流程里。
 
@@ -476,6 +536,16 @@ public enum SourceEditorFrameworks {
    - 行为：`findButtonPresentsTheSystemFindNavigator`（模拟器）
    - 验证：在 iPhone 与 iPad 模拟器上看效果——**要用户另外同意才能启动模拟器**；看过后登记结论。
 
+7. **范围扩展：构建时下载、SF Mono、Jump to Definition**（已完成）—— 改动地图里标 7 的各行
+   - 行为：`fetchPhaseRunsFetchForThePlatformBeingBuilt`
+   - 行为：`fetchPhaseWarnsAndSucceedsWhenTheDownloadFails`
+   - 行为：`iOSBridgeDrawsEveryThemeFontInTheSystemMonospacedFont`
+   - 行为：`tapMenuOffersJumpToDefinitionForALinkedToken`
+   - 行为：`tapMenuOnAnInsertionPointUsesTheTokenAroundIt`
+   - 行为：`jumpToDefinitionPushesTheDefinitionAndBackReturns`
+   - 行为：`contentPaneShowsASpinnerWhileItLoads`
+   - 验证：iOS 模拟器版与 macOS App 编过；macOS 桥接测试；`./TuistScript.sh check`；iPhone 模拟器上看字体、菜单、跳转与返回。
+
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
 
 - **要不要配套专题文章**：两个 pin 的布局与守卫写进 `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`，iOS 内容页写进 `RuntimeViewerUsingUIKit/AGENTS.md`；预计不另写实现说明。
@@ -483,13 +553,14 @@ public enum SourceEditorFrameworks {
 
 ### 后续项（不在本篇）
 
-- 点击跳转与长按菜单（愿景第四、五步，两种内容页一起接）。
+- 长按菜单、在新标签打开、交叉引用；`UITextView` 内容页（越狱版、visionOS）的跳转；其余 selection route（愿景第四步）。
+- 第一次跳进还没建索引的大镜像要等很久（UIKitCore 在 Debug 模拟器上约一分钟）：耗时在引擎给镜像建索引，与本篇无关。
 - iOS 的注释标签（先放开 `ContentTextViewModel` 在 iOS 上的取数，再移植 `CommentDecorationController`）。
 - iOS 的 Transformer 设置不作用于内容区（`ContentTextViewModel.swift:190–221` 的 `#else` 分支）。
 - 小地图的地标图标（`SourceEditorLandmarkIcon` 下沉到 AppUI，iOS 用 UIKitPlus 的 `NSIcon`）。
 - 不可见字符（自带 SF Mono 的授权问题）。
 - 重建版 27 线有了 UIKit 后合成一个 pin；越狱版要等重建版带 arm64e 切片。
-- 越狱版自 0113 起链接不了：AppKitPlus-Release 的 `UIKitPlus.xcframework` 没有 arm64e 切片（与本提案无关，调研时发现）。
+- ~~越狱版自 0113 起链接不了：AppKitPlus-Release 的 `UIKitPlus.xcframework` 没有 arm64e 切片（与本提案无关，调研时发现）。~~ 已另行修好：AppKitPlus 0.24.1 的 UIKitPlus 带 arm64e 切片，RuntimeViewer 把下限抬到 0.24.1（分支 `fix/jailbroken-uikitplus-arm64e`）。
 
 ## 决策日志
 
@@ -509,3 +580,6 @@ public enum SourceEditorFrameworks {
 | 2026-11-29 | 第 6 步：iPhone 模拟器验收；iOS 阅读位置改为共用缓存 | 用户同意在模拟器上看效果。iPhone 18 Pro（iOS 27.2）模拟器上：AVKit 的 `AVPlayerViewController` 以 SourceEditor 显示，行号、主题配色、语义着色与等宽字体正常（字体不是 Times），长行自动折行；点一下选中单词、出现「拷贝 / 全选」菜单，**不弹键盘**；导航栏放大镜打开系统查找栏，所有匹配高亮；设置里出现 Editor 页、只有四项，打开 Minimap 后内容页右侧出现小地图。**阅读位置第一次验收没恢复**：每个内容页一个桥，弹出页面时桥被释放，而桥只在换下一份文本时才记录位置——iOS 的页面一份桥只显示一份文本，从来走不到那一步。改为所有 iOS 桥共用一份缓存、每次布局完成时记录，并且记「十分之一高处的那一行」而不是第一可见行（`scrollToLine` 把目标行放在那里，记第一可见行会每次重开都往上漂）；重测滚到第 22～23 行离开、重开回到第 22 行附近（长行折成几排，差一两排是行内偏差）。**iPad 没验**：唯一的 iPad 模拟器上正开着别处装的 RuntimeViewer，装上会覆盖它，留给用户决定。macOS Release universal 在同一构建目录连编两次都过，桥是 x86_64 + arm64 两片。没跑会开窗口的 AppUI 全量测试（这台是用户在用的机器），改动到的 AppUI 与 Settings 代码由新增与相关的测试组覆盖。 |
 | 2026-11-29 | iPad 模拟器验收 | iPad 也验过：用户同意装到现有那台 iPad Pro 11-inch（iOS 27.2）模拟器上，横屏分栏里右侧内容区以 SourceEditor 显示，行号与着色正常，点按只选中单词、出「拷贝 / 全选」菜单，不弹键盘。越狱版链接失败用户定为另开一项去查去修，不在这条分支上做。 |
 | 2026-11-29 | 实现完成，待用户看过后收尾 | 文档：SourceEditor 模块、根、iOS 与 Configurations 四份 AGENTS.md 已随代码更新；不另写实现说明，规则都在 AGENTS.md 里。没有新术语。 |
+| 2026-11-29 | 范围扩展：构建时下载、SF Mono、Jump to Definition | 用户在常驻检出里看到的仍是 `UITextView`：iOS 版只能从 Xcode 编，那个检出从没下载过 iOS 的框架，桥接就悄悄编空。用户批准扩三项：桥接 target 在构建时自己下载（下不了只报 warning，不让构建失败）；字体换成 SF Mono；点一下单词弹出的菜单里加 Jump to Definition（用户在几种触发方式中选了这个），iOS 的内容协调器接住 `SelectionRoute.open`。 |
+| 2026-11-29 | 第 7 步完成 | 字体：读了 26.6.10 的 `iOS/SourceEditorView.swift`，`fontTheme` 与 `colorTheme` 分开设，框架不会把字体主题转回 `SourceEditorTheme`，所以 iOS 的桥设一个包着颜色主题的 `SystemMonospacedFontTheme`；模拟器上字形从 Menlo 换成 SF Mono，粗体是 semibold。跳转：读了 `EditingTextMenu.showEditingTextMenu()`，菜单项来自 `editorDelegate.additionalMenuItems`、以 `PlaygroundMenuItem` 交给 `UIMenuController`。第一次在模拟器上菜单里没有这一项：它的动作是临时生成的选择子，`UIMenuController` 只显示第一响应者能响应的动作，要宿主调 `PlaygroundMenuItem.installMenuHandler(on:)`（`PlaygroundMenuController.m`）让视图响应，框架自己不调；桥在建视图时调一次。在已选中的词上再点一下时菜单对着一个插入点，选区为空，此时取插入点所在的 token。跳到 `UIViewController`（UIKitCore 还没建索引）要等约一分钟，`NSDictionary` 三秒内；慢在 ViewModel 先给目标镜像建索引，macOS 也走同一条路。iOS 的内容页此前没有任何加载指示，用户点了之后一分钟没反应像是坏了，所以导航栏放大镜旁加一个，绑 `delayedLoading`；`UITextView` 页不跳，没加。iOS 的协调器只接 `.open`：只有占位页时换根页，否则压入下一页。验证：iOS 模拟器版与 macOS App（Local workspace）编过，改到的文件没有警告；iPhone 模拟器上菜单出现 Jump to Definition，选了转圈、压入 `UIViewController` 页，返回回到原页；macOS 桥接测试只有 `SourceEditorScroller` 两条基线红；`./TuistScript.sh check` 全过（锁文件这次也一致），两个工程的桥接 target 都有下载阶段，构建日志里看到它跑过；`SRCROOT` 不存在时阶段只报 warning、退出 0。 |
+| 2026-11-29 | 范围扩展完成，待用户看过后收尾 | 文档：SourceEditor 模块、根与 iOS 的 AGENTS.md，`TuistDevelopment.md`，愿景与索引随代码更新；仍不另写实现说明，没有新术语。 |

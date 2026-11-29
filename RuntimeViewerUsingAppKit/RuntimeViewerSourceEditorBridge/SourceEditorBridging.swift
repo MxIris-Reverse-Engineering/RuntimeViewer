@@ -13,9 +13,10 @@ import UIKit
 ///
 /// The framework builds for macOS and iOS. A member whose type is a platform's view, colour or font
 /// is declared once per platform under the same name; a member only the AppKit build of SourceEditor
-/// can carry out — the navigation delegate, comment tags, inline expansions, line-end tags, revealing
-/// a range, the top inset — exists on macOS only, because the UIKit build has no folding, no gaps
-/// and no event consumers that receive a touch. This file compiles everywhere, so the app's content view and the code that prepares
+/// can carry out — comment tags, inline expansions, line-end tags, revealing a range, the top inset —
+/// exists on macOS only, because the UIKit build has no folding, no gaps and no event consumers that
+/// receive a touch. The navigation delegate exists on both, asked what each editor can report: a
+/// ⌘-click and a contextual menu on macOS, the menu over a selected token on iOS. This file compiles everywhere, so the app's content view and the code that prepares
 /// themes, comment decorations and landmark icons build in every checkout. The `@objc` shapes date
 /// from when the bridge was a bundle loaded at run time; nothing is loaded dynamically any more.
 @objc(RuntimeViewerSourceEditorBridging)
@@ -32,6 +33,10 @@ public protocol SourceEditorBridging: NSObjectProtocol {
     /// The editor view, ready to be installed in a view hierarchy. It scrolls itself — the UIKit
     /// build's editor view is a `UIScrollView` — and adjusts its content insets from the safe area.
     var editorView: UIView { get }
+
+    /// Asked what to add to the menu over a selected token — the menu a tap on a word brings up,
+    /// beside Copy and Select All. Held weakly.
+    var navigationDelegate: SourceEditorBridgingNavigationDelegate? { get set }
     #endif
 
     /// Supplies the icon that leads each of the minimap's hover labels. Held weakly.
@@ -341,6 +346,38 @@ public enum SourceEditorBridgingFindPattern: Int {
     /// The query is an ICU regular expression.
     case regularExpression
 }
+
+#if !os(macOS)
+/// Asked, on iOS, what to add to the menu the editor shows over a selected token.
+///
+/// A tap on a word selects it and shows the UIKit build's edit menu — Copy, Select All — which takes
+/// further items from its delegate (`SourceEditorViewDelegate.additionalMenuItems(_:for:)`,
+/// `EditingTextMenu.showEditingTextMenu()`, reconstruction 26.6.10). Resolving the token stays on the
+/// app side, as on macOS: the bridge hands back the range, and the app answers from its semantic map.
+@objc(RuntimeViewerSourceEditorBridgingNavigationDelegate)
+public protocol SourceEditorBridgingNavigationDelegate: NSObjectProtocol {
+    /// - Parameter characterRange: the selected token's UTF-16 range in the source last passed to
+    ///   `setSource`.
+    /// - Returns: the items to add, in order; an empty array for a token that goes nowhere.
+    func sourceEditorBridge(_ bridge: SourceEditorBridging, menuActionsForTokenIn characterRange: NSRange) -> [SourceEditorBridgingMenuAction]
+}
+
+/// An item of the menu over a selected token on iOS: a title and what choosing it does. A class,
+/// because `SourceEditorBridgingNavigationDelegate` is an Objective-C protocol.
+@objc(RuntimeViewerSourceEditorBridgingMenuAction)
+public final class SourceEditorBridgingMenuAction: NSObject {
+    public let title: String
+
+    /// Called on the main thread when the item is chosen.
+    public let handler: () -> Void
+
+    public init(title: String, handler: @escaping () -> Void) {
+        self.title = title
+        self.handler = handler
+        super.init()
+    }
+}
+#endif
 
 #if os(macOS)
 /// The code folding commands the editor view answers, Xcode's Editor ▸ Code Folding menu.

@@ -55,7 +55,7 @@ remove_embedded_copies() {
 # copy an earlier build may have left in the product, which would ship frameworks nothing uses.
 if [ ! -d "${FETCHED_DIRECTORY}" ]; then
     remove_embedded_copies
-    echo "note: SourceEditor ${VERSION} has not been downloaded, so this build shows interfaces in the built-in text view. Run ${FETCH_COMMAND} to include it."
+    echo "warning: SourceEditor ${VERSION} has not been downloaded, so this build shows interfaces in the built-in text view. Run ${FETCH_COMMAND} to include it."
     exit 0
 fi
 

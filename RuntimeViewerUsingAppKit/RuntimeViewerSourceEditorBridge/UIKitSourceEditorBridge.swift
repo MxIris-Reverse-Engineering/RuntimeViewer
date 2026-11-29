@@ -79,6 +79,8 @@ final class UIKitSourceEditorBridge: NSObject, SourceEditorBridging {
 
     weak var minimapLandmarkIconProvider: SourceEditorBridgingMinimapLandmarkIconProvider?
 
+    weak var navigationDelegate: SourceEditorBridgingNavigationDelegate?
+
     var editorView: UIView { sourceEditorView }
 
     /// One of the `.xccolortheme` files the framework ships in its own resources, such as
@@ -104,8 +106,18 @@ final class UIKitSourceEditorBridge: NSObject, SourceEditorBridging {
         gutter.emphasizeActiveLines = true
         sourceEditorView.gutter = gutter
 
-        // Told when the lines are laid out, which is when a reading position can be put back.
+        // Told when the lines are laid out, which is when a reading position can be put back, and
+        // asked what to add to the edit menu.
         sourceEditorView.editorDelegate = self
+
+        // The edit menu's items from `additionalMenuItems(_:for:)` reach UIKit as `PlaygroundMenuItem`s,
+        // whose action is a selector made up per item; `UIMenuController` shows an item only when the
+        // first responder answers `canPerformAction(_:withSender:)` for its action, and only this call
+        // makes the view answer for those selectors. The framework never makes it itself: it is the
+        // host's (`PlaygroundMenuController.m`, reconstruction 26.6.10; Swift Playgrounds makes it on its
+        // editor). It swizzles four methods on `ReadOnlySourceEditorView`, the class of this view and of
+        // no other, once.
+        PlaygroundMenuItem.installMenuHandler(on: sourceEditorView)
 
         // Registered unconditionally, as on macOS: the minimap draws no hover label at all while it
         // has nobody to ask for the icon. Held weakly by the view.
@@ -168,7 +180,10 @@ final class UIKitSourceEditorBridge: NSObject, SourceEditorBridging {
             sourceEditorView.contentViewContentMargins.left = leadingMargin
         }
 
-        sourceEditorView.setTheme(theme)
+        // The colours are the theme's; the fonts are drawn in SF Mono, which the theme cannot name
+        // on iOS (`SystemMonospacedFontTheme`).
+        sourceEditorView.colorTheme = theme
+        sourceEditorView.fontTheme = SystemMonospacedFontTheme(base: theme)
 
         // The theme dictionary has no key for the gutter's font. The setter drops the cached digit
         // sizes without a redisplay, and enabling the numbers again is what redraws them (the
@@ -257,6 +272,25 @@ extension UIKitSourceEditorBridge: SourceEditorViewDelegate {
         }
         guard let displayedSourceKey else { return }
         Self.readingStates.store(currentReadingLine(), for: displayedSourceKey)
+    }
+
+    /// What the app adds to the menu a tap brings up, beside Copy and Select All — the definition to
+    /// jump to, where the token names one (`EditingTextMenu.showEditingTextMenu()`, which asks this
+    /// for the selection's context, reconstruction 26.6.10). The menu also comes up over a bare
+    /// insertion point — a second tap where the first left it — and then the token is the one the
+    /// insertion point is in.
+    func additionalMenuItems(_ editor: SourceEditorView, for context: SelectionContext) -> [MenuItem] {
+        let dataSource = sourceEditorView.dataSource
+        var tokenRange = context.range
+        if tokenRange.isEmpty, let (_, rangeAtInsertionPoint) = dataSource.tokenRangeAtPosition(tokenRange.lowerBound) {
+            tokenRange = rangeAtInsertionPoint
+        }
+        guard let navigationDelegate,
+              let characterRange = SourceEditorBridgeLookup.characterRange(of: tokenRange, in: dataSource)
+        else { return [] }
+        return navigationDelegate.sourceEditorBridge(self, menuActionsForTokenIn: characterRange).map { action in
+            MenuItem(name: action.title) { _ in action.handler() }
+        }
     }
 
     /// The line a tenth of the view's height below the top of its content area — where

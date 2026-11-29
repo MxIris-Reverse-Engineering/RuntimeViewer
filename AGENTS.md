@@ -772,7 +772,8 @@ The macOS app and the iOS app link the bridge framework and call it directly; in
 bridge links the reconstruction released in the private `Mx-Iris/SourceEditor` repository —
 `FetchSourceEditorScript.sh` downloads the releases pinned in
 `RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt` (macOS, the 27 line) and
-`PinnedRelease-iOS.txt` (iOS, the 26.6 line, the only one with the UIKit build) and each app's Embed
+`PinnedRelease-iOS.txt` (iOS, the 26.6 line, the only one with the UIKit build) — the bridge's first
+build phase runs it for the platform being built, warning when it cannot — and each app's Embed
 SourceEditor Frameworks phase copies its platform's in; `UpdateSourceEditorScript.sh` moves a pin to
 another release. Any other build, and the Intel slice of a universal one or of the iOS simulator,
 compiles the bridge without it (`#if arch(arm64) && canImport(SourceEditor)`) and shows interfaces in
