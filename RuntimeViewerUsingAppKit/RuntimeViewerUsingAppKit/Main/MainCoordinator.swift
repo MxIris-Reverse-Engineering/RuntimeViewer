@@ -106,16 +106,21 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
                 .route(on: inspectorCoordinator, to: .placeholder),
             )
         case .imageGenerationOptions(let imagePath):
+            guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
             let viewController = ImageGenerationOptionsViewController()
-            // A sheet taller than its window runs past the window's bottom edge: it stops short of
-            // the window's content area and scrolls its options instead.
-            if let window = rootWindowController.window {
-                viewController.maximumContentHeight = max(240, window.contentLayoutRect.height - 40)
+            // A popover taller than the room below its button is moved off the button: it stops
+            // short of the screen's bottom edge, leaving room for its arrow, and scrolls its options
+            // instead.
+            if let window = anchorView.window, let screen = window.screen {
+                let anchorFrameOnScreen = window.convertToScreen(anchorView.convert(anchorView.bounds, to: nil))
+                viewController.maximumContentHeight = max(240, anchorFrameOnScreen.minY - screen.visibleFrame.minY - 40)
             }
             let viewModel = ImageGenerationOptionsViewModel(imagePath: imagePath, documentState: documentState, router: self)
             viewController.loadViewIfNeeded()
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+        case .closePopover:
+            return .closePopover()
         case .mcpStatus:
             guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.mcpStatusItem) else { return .none() }
             let viewController = MCPStatusPopoverViewController()

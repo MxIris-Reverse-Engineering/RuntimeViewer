@@ -8,14 +8,15 @@ import RuntimeViewerSettings
 
 public typealias GenerationOptionsMutation = (inout RuntimeObjectInterface.GenerationOptions) -> Void
 
-/// One image's Generation Options, in the sheet Editor › Generation Options for “<image>”… opens
-/// (proposal `generation-options-image-overrides`).
+/// One image's Generation Options, in the popover the toolbar's Generation Options button opens
+/// (proposals `generation-options-image-overrides` and `generation-options-toolbar-popover`).
 ///
 /// It shows the options the image prints with — the global ones, with those the image overrides
 /// replaced — and marks the overridden ones. A change is recorded as the image's override, or takes
 /// the override away when it sets the global value again; reverting an option, or every option,
-/// puts it back on the global ones. Global Options… opens Settings › Generation Options. Everything
-/// follows the settings, so a change made there while the sheet is open shows at once.
+/// puts it back on the global ones. Global Options… closes the popover and opens Settings ›
+/// Generation Options. Everything follows the settings, so a change made there while the popover is
+/// open shows at once. The popover closes itself on a click outside it, so it has no Done button.
 public final class ImageGenerationOptionsViewModel: ViewModel<MainRoute> {
     @MemberwiseInit(.public)
     public struct Input {
@@ -23,7 +24,6 @@ public final class ImageGenerationOptionsViewModel: ViewModel<MainRoute> {
         public let revertOption: Signal<Settings.GenerationOption>
         public let revertAll: Signal<Void>
         public let showGlobalOptions: Signal<Void>
-        public let done: Signal<Void>
     }
 
     public struct Output {
@@ -98,17 +98,13 @@ public final class ImageGenerationOptionsViewModel: ViewModel<MainRoute> {
             }
             .disposed(by: rx.disposeBag)
 
+        // The settings window is opened by the app, not by a click outside the popover, so the
+        // popover is closed first rather than left to its transient behaviour.
         input.showGlobalOptions
             .emitOnNext { [weak self] in
                 guard let self else { return }
+                router.trigger(.closePopover)
                 appRouter.trigger(.settingsPage(.generationOptions))
-            }
-            .disposed(by: rx.disposeBag)
-
-        input.done
-            .emitOnNext { [weak self] in
-                guard let self else { return }
-                router.trigger(.dismiss)
             }
             .disposed(by: rx.disposeBag)
 

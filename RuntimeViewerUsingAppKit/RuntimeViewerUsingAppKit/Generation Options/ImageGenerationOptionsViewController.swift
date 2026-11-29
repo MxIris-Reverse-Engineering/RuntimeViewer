@@ -5,10 +5,11 @@ import RuntimeViewerApplication
 import RuntimeViewerCore
 import RuntimeViewerSettings
 
-/// The sheet Editor › Generation Options for “<image>”… opens: one image's Generation Options, the
-/// overridden ones in bold with a button that puts them back on the global options (proposal
-/// `generation-options-image-overrides`). The rows come from `RuntimeViewerSettings.Settings.GenerationOption`, the list
-/// Settings › Generation Options is built from too.
+/// The popover the toolbar's Generation Options button opens: one image's Generation Options, the
+/// overridden ones in bold with a button that puts them back on the global options (proposals
+/// `generation-options-image-overrides` and `generation-options-toolbar-popover`). The rows come
+/// from `RuntimeViewerSettings.Settings.GenerationOption`, the list Settings › Generation Options is
+/// built from too. A click outside closes the popover, so it has no Done button.
 final class ImageGenerationOptionsViewController: BaseViewController<ImageGenerationOptionsViewModel> {
     // MARK: - Rows
 
@@ -113,10 +114,6 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
 
     private let globalOptionsButton = PushButton(title: "Global Options…", titleFont: .systemFont(ofSize: 13))
 
-    private let doneButton = PushButton(title: "Done", titleFont: .systemFont(ofSize: 13)).then {
-        $0.keyEquivalent = "\r"
-    }
-
     private lazy var rows: [OptionRow] = RuntimeViewerSettings.Settings.GenerationOption.allCases.map(OptionRow.init)
 
     private lazy var headerStack = VStackView(alignment: .leading, spacing: 2) {
@@ -126,8 +123,8 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
 
     private let optionsStack = VStackView(alignment: .leading, spacing: 10) {}
 
-    /// The options scroll between the header and the buttons, so the sheet is never taller than
-    /// the window it is on.
+    /// The options scroll between the header and the buttons, so the popover never runs off the
+    /// bottom of the screen.
     private let optionsScrollView = ScrollView().then {
         $0.hasVerticalScroller = true
         $0.hasHorizontalScroller = false
@@ -138,9 +135,8 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
 
     private lazy var buttonBar = HStackView(spacing: 8) {
         revertAllButton
-        globalOptionsButton
         NSView()
-        doneButton
+        globalOptionsButton
     }
 
     /// The scroll view's document: flipped, so the options start at the top.
@@ -150,8 +146,8 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
 
     // MARK: - Layout
 
-    /// The tallest the sheet may be, which the coordinator sets from the window it presents the
-    /// sheet on before the view loads; `nil` for no limit. Options that do not fit scroll.
+    /// The tallest the popover may be, which the coordinator sets from the room below the toolbar
+    /// button before the view loads; `nil` for no limit. Options that do not fit scroll.
     var maximumContentHeight: CGFloat?
 
     private static let margin: CGFloat = 20
@@ -257,8 +253,7 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
             updateOption: updateRelay.asSignal(),
             revertOption: Signal.merge(rows.map { row in row.revertButton.rx.click.asSignal().map { row.option } }),
             revertAll: revertAllButton.rx.click.asSignal(),
-            showGlobalOptions: globalOptionsButton.rx.click.asSignal(),
-            done: doneButton.rx.click.asSignal()
+            showGlobalOptions: globalOptionsButton.rx.click.asSignal()
         )
 
         let output = viewModel.transform(input)

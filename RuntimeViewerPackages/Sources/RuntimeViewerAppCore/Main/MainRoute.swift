@@ -10,10 +10,15 @@ import RuntimeViewerArchitectures
 @CaseCheckable(.public)
 public enum MainRoute: Routable {
     case main(RuntimeEngine)
-    /// Editor ▸ Generation Options for “<image>”…: the Generation Options of
-    /// the image at this path, in a sheet (proposal
-    /// `generation-options-image-overrides`).
+    /// The Generation Options of the image at this path, in a popover under the
+    /// toolbar's Generation Options button (proposals
+    /// `generation-options-image-overrides` and
+    /// `generation-options-toolbar-popover`). Like every route, it carries no
+    /// view: `MainCoordinator` takes the toolbar item's button to anchor it at.
     case imageGenerationOptions(imagePath: String)
+    /// Closes the popover the window shows, such as the Generation Options one.
+    /// A popover is no presented view controller, so `dismiss` does not reach it.
+    case closePopover
     case attachToProcess
     /// The MCP status popover. Like every route, it carries no view:
     /// `MainCoordinator` takes the toolbar item's button to anchor it at.
