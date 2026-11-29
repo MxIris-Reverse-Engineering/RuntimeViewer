@@ -1,8 +1,9 @@
 # 2026-11-29 侧栏浮动分组标题下的细线横穿常显滚动条：滚动边缘的分隔线跟着顶部安全区横跨整个滚动视图
 
 **调查日期：** 2026-11-28 至 2026-11-29
-**修复落地：** UIFoundation 0.53.0 新增 `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`（UIFoundation 提案 0046）；
-本仓库 `RuntimeViewerUI/AppKit/NavigatorScrollViewLayout.swift` 打开它，UIFoundation 下限从 0.51.0 抬到 0.53.0。
+**修复落地：** UIFoundation 0.53.0 新增 `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`（UIFoundation 提案 0046），
+0.53.1 补上页面刚上屏时的时机；本仓库 `RuntimeViewerUI/AppKit/NavigatorScrollViewLayout.swift` 打开它，UIFoundation 下限从
+0.51.0 抬到 0.53.1。
 回归测试：本仓库 `NavigatorScrollViewLayoutTests` 的「the pockets' separators stop at a legacy scroller…」；行为本身由
 UIFoundation 的 `ScrollPocketTests`（钉住 AppKit 行为的 4 条、开关的 11 条）覆盖
 **所属分支：** `next`
@@ -47,6 +48,11 @@ UIFoundation 的 `ScrollPocketTests`（钉住 AppKit 行为的 4 条、开关的
 - 只截落在常显滚动条中段（离两端至少 1 点）的线；没有浮动标题时，线就是栏的下沿，贴着滚动条上端，保持整条——这是用户定的。
 - 滚动条浮动显示时不截：内容本来就延伸到它底下。
 - 滚动边缘的模糊与着色照旧铺满整个滚动视图——用户选了只收短线，而不是收窄整个滚动边缘。
+
+**第一版漏了上屏时机（0.53.1 修复）。** 用户在 0.53.0 下看到：页面刚打开时线还横穿滚动条，滚动一下才截掉。导航页在进窗口前就
+打开开关并设好 clip view 的 inset，滚动视图之后才得到图层、在第一次布局里建 pocket 和分隔线，期间 clip view 与滚动条都不再发
+通知。0.53.1 改为用 KVO 盯滚动视图的 `layer`、它的 `sublayers` 与每个 pocket 的 `v8` 图层的 `sublayers`；UIFoundation 的回归
+测试 `separatorIsMaskedBeforeAnyScrolling` 照导航页的上屏顺序搭，修复前红、修复后绿。
 
 `NavigatorScrollViewLayout` 在 macOS 26 起的分支里打开它，所以每个导航页一起生效。macOS 26 的滚动边缘没有这套图层，开关在那里
 什么都不做；26 上有没有同样的现象没有实测。

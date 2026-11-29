@@ -179,7 +179,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.53.0",
+                from: "0.53.1",
                 traits: uiFoundationTraits,
             ),
         ),

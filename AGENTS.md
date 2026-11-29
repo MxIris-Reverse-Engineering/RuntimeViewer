@@ -233,9 +233,10 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.53.0"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.53.1"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.53.0` is the first with `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`,
+window's `WelcomePanelController`). `0.53.1` is the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
+masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,
 `Documentations/ResolvedIssues/2026-11-29-floating-header-separator-across-scroller.md`); it also crosses `0.52.0`,
