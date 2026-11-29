@@ -30,6 +30,11 @@ import UIFoundation
 /// - **On macOS 26 both pockets get style 2**, as Xcode's navigators do there. On macOS 27 Xcode sets
 ///   the top pocket's style to 2 only under a chooser showing a second level of tabs, which the tab
 ///   switcher never has, and leaves both at 0, the default.
+/// - **The pockets' separators stop at a legacy scroller.** With scroll bars shown always the scroller
+///   takes a column of its own beside the list, and the top pocket spans the whole scroll view, because
+///   it starts from the top safe area; under a floating section header, which AppKit registers with the
+///   top pocket itself, the pocket's hairline ran on across the scroller's track. UIFoundation's
+///   `scrollPocketSeparatorsStopAtScroller` masks it there (UIFoundation's proposal 0046).
 ///
 /// The layout keeps itself up to date: it follows the scroll view's safe area and the frames of the
 /// scroll view and of every overlay view, so nothing has to call it from a layout pass. Before macOS 26
@@ -81,6 +86,7 @@ public final class NavigatorScrollViewLayout: NSObject {
         // registered by the navigators (`-[IDEFindNavigator viewDidLoad]`, 0x1B42C0;
         // `-[IDEExplorableNavigatorView viewDidMoveToWindow]`, 0x76344C).
         scrollView.box.alwaysShownScrollPocketEdges = [.top, .bottom]
+        scrollView.box.scrollPocketSeparatorsStopAtScroller = true
         for bottomOverlayView in bottomOverlayViews {
             scrollView.box.registerScrollPocketContainer(bottomOverlayView, on: .bottom)
         }

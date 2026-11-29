@@ -161,6 +161,15 @@ struct NavigatorScrollViewLayoutTests {
     }
 
     @available(macOS 26.0, *)
+    @Test("the pockets' separators stop at a legacy scroller instead of running across it")
+    func separatorsStopAtTheScroller() {
+        let fixture = Fixture(bottomOverlayHeight: 44)
+        defer { fixture.tearDown() }
+
+        #expect(fixture.scrollView.box.scrollPocketSeparatorsStopAtScroller)
+    }
+
+    @available(macOS 26.0, *)
     @Test("the pocket styles are Xcode's: 2 on both edges on macOS 26, the default 0 from macOS 27")
     func pocketStylesFollowXcode() {
         let fixture = Fixture(bottomOverlayHeight: 44)

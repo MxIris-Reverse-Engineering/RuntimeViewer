@@ -233,9 +233,13 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.51.0"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.53.0"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.51.0` is the first whose `LayerBackedView` keeps a corner radius or a
+window's `WelcomePanelController`). `0.53.0` is the first with `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`,
+which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
+floating section header ran on across the scroller (UIFoundation's proposal 0046,
+`Documentations/ResolvedIssues/2026-11-29-floating-header-separator-across-scroller.md`); it also crosses `0.52.0`,
+which deprecated `QuickActionBar`'s nine-parameter `present` and `rowHeight` that Open Quickly still calls. `0.51.0` was the first whose `LayerBackedView` keeps a corner radius or a
 background colour set on it under the `AppKitPlus` trait with AppKitPlus `0.24.0`, whose `NSLayerBackedView`
 took those names over: with `0.50.1` the welcome window, the Load Frameworks banner, the start page's Open
 Quickly field and every other rounded `LayerBackedView` turned square (UIFoundation's proposal 0044).
