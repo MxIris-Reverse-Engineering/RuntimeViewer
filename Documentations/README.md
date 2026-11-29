@@ -112,6 +112,7 @@
 
 按时间倒序。
 
+- [同一台 Mac 上的几个 RuntimeViewer 互相识别、轮流重建对方的镜像](ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md)（2026-11-29）—— 正式版与 Debug 版的安装 ID 各存一份，彼此不是「自己」，互相镜像，列表里多出一组同名的 Mac。镜像注册表又按管理通道的设备级 host ID 记账，一个观察者连着两个同机实例时，两份清单写进同一格，谁推一次就删光、重建对方的镜像，几个实例轮流全量拉取。注册表改按通道自己的 `source.identifier` 记账，浏览时跳过同一台 Mac 上的另一个 RuntimeViewer for Mac。
 - [侧栏浮动分组标题下的细线横穿常显滚动条：滚动边缘的分隔线跟着顶部安全区横跨整个滚动视图](ResolvedIssues/2026-11-29-floating-header-separator-across-scroller.md)（2026-11-29）—— 滚动条常显时，浮动分组标题下那条 0.5 点细线越过列表、横穿竖滚动条。线是顶部 `NSScrollPocket` 的 `Separator` 图层，不是标题行画的：AppKit 自己把浮动分组行登记成顶部滚动边缘的容器，而顶部滚动边缘以整条顶部安全区为底子、横跨整个滚动视图。提案 0052 第一期让栏高变成列表的安全区之后才出现，与私有 pocket 调用无关（六种布局的对照探针）。UIFoundation 0.53.0 的 `scrollPocketSeparatorsStopAtScroller`（0.53.1 补上页面刚上屏时的时机）给这条线挂 mask、截掉压在滚动条中段的那段，`NavigatorScrollViewLayout` 打开它；栏的下沿与浮动滚动条旁的线保持整条。
 - [macOS 26 上开不了新窗口、开文件后随机闪退：独立 scroll pocket 发了 macOS 27 才有的消息](ResolvedIssues/2026-11-22-macos-26-windows-fail-to-open.md)（2026-11-22）—— UIFoundation 0.50.0 的 `ScrollPocketView` 初始化时直接设 `NSScrollPocket.allowsSeparator`，它和 `backdropGroupName` 都是 macOS 27 才有的，3.0.0-beta.10 在 macOS 26 上每建一个窗口都抛 `unrecognized selector`。开文件时窗口在 Swift 任务里建，异常展开出 `swift_job_run`，主线程留下一份指向失效栈帧的执行器记录，之后的隔离检查随机 SIGSEGV。UIFoundation 0.50.1 先查 `responds(to:)`、头文件标成 macOS 27 起可用，RuntimeViewer 抬到 0.50.1；对发布包与两版 shared cache 的选择器扫描没找到别处。修复没在 macOS 26 上实测。
 

@@ -59,6 +59,15 @@ ID 形式 `SIMID.<N>`。审查基线：分支 `feature/inject-ios-simulator-proc
 - `RuntimeEngine.init` 的默认 `hostInfo.hostID` 从 `localInstanceID` 改成设备级值 ——
   那会让一台 Mac 上的多个注入 engine 也落进同一前缀。
 
+**重审（2026-11-29）：第二条判据已出现，结论维持不修。** 正式版与 Debug 版 RuntimeViewer 并排开在
+一台 Mac 上，就是「同一台设备上多个支持 engine sharing 的 Bonjour server 进程」。同一根因在另一处先
+出了事：`mirrorRegistry` 的归属与去重也按设备级 host ID 记账，一个观察者连着两个同机实例时两份清单
+互相覆盖、轮流重建镜像。那一处已修（改按管理通道的 `source.identifier` 记账，并让同机实例互不镜像），
+见 [ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md](../ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md)。
+本条的前缀清理没有改：同机实例不再互连之后，要走到「一个同机实例下线、多清掉指向同一台设备上其他进程
+的转发镜像」，必须有第三台 Mac 转发一条通往这台设备的通道，局域网里没有第三个 RuntimeViewer 时触发面
+仍为空。正确修法仍是让归属完全不靠 `engineID` 前缀反推，量级照旧。
+
 ## 尚未验证（留待端到端）
 
 ### SIMID.5 — `SIMULATOR_UDID` 的实际存在性

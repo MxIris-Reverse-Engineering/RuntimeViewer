@@ -36,6 +36,14 @@ extension RuntimeDeviceMetadata {
         )
     }()
 
+    /// Whether the process that described itself runs as a native macOS
+    /// process. Read off `osVersion`, which `_formatOSVersion()` starts with
+    /// `"macOS "` there and nowhere else: a Mac Catalyst process writes
+    /// `"macCatalyst "`, and an iOS app on a Mac `"iOS "`.
+    public var isMacOS: Bool {
+        osVersion.hasPrefix("macOS ")
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         modelIdentifier = try container.decode(String.self, forKey: .modelIdentifier)
