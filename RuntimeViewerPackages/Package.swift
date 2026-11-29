@@ -96,7 +96,7 @@ let uikitPlusPlatforms: [Platform] = [.iOS, .visionOS]
 
 var sharedSwiftSettings: [SwiftSetting] = []
 
-let uiFoundationTraits: Set<PackageDescription.Package.Dependency.Trait> = ["AppleInternal", "QuickActionBar", "NSAttributedStringBuilder", "Settings", "TabBar", "SystemHUD", "AppKitPlus", "WelcomePanel"]
+let uiFoundationTraits: Set<PackageDescription.Package.Dependency.Trait> = ["AppleInternal", "QuickActionBar", "NSAttributedStringBuilder", "Settings", "SystemHUD", "AppKitPlus", "WelcomePanel"]
 
 let package = Package(
     name: "RuntimeViewerPackages",
