@@ -1,6 +1,6 @@
 # Draft - 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-29
 - **最后更新**: 2026-11-29
@@ -274,7 +274,7 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
 
 ## 落地步骤
 
-1. **抬 AppKitPlus** —— 改动地图第 1–3 行的版本部分
+1. ✅ **抬 AppKitPlus** —— 改动地图第 1–3 行的版本部分
    - 行为：`packagesResolveAppKitPlusRelease0_25_0`（每份锁文件只有这一条 pin 变化）
    - 行为：包级 `swift build --build-tests` 与 App 编译都通过（0.25.0 的破坏性变更不碰 RV）
 2. **`EditorTabBarAdapter` 与测试** —— 第 4–5 行
