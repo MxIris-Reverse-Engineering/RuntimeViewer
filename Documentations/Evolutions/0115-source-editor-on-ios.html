@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - iOS 版内容区接入重建版 SourceEditor</title>
+<title>0115 - iOS 版内容区接入重建版 SourceEditor</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,14 +160,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> iOS 版内容区接入重建版 SourceEditor</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0115</span></p>
+  <h1><span class="proposal-number">0115</span> iOS 版内容区接入重建版 SourceEditor</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>所属愿景</dt><dd>iOS 功能对齐（第五步）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-source-editor-on-ios.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0115-source-editor-on-ios.md</code></dd></div>
   </dl>
 </header>
 
@@ -703,7 +703,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   </ol>
   <div class="callout callout-note">
     <p class="callout-title">收尾时判断</p>
-    <p>配套文档：两个 pin 的布局与守卫写进 SourceEditor 模块的 AGENTS.md，iOS 内容页写进 iOS 的 AGENTS.md，预计不另写实现说明。新术语：预计没有。</p>
+    <p>配套文档：不另写，两个 pin 的布局与守卫在 SourceEditor 模块的 AGENTS.md，iOS 内容页在 iOS 的 AGENTS.md，根 AGENTS.md 的 SourceEditor 一节也已更新。新术语：没有。</p>
   </div>
   <h3>后续项（不在本篇）</h3>
   <ul>
@@ -744,6 +744,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-11-29</td><td>范围扩展：构建时下载、SF Mono、Jump to Definition</td><td>用户在常驻检出里看到的仍是 <code>UITextView</code>：iOS 版只能从 Xcode 编，那个检出从没下载过 iOS 的框架，桥接就悄悄编空。用户批准扩三项：桥接 target 在构建时自己下载（下不了只报 warning，不让构建失败）；字体换成 SF Mono；点一下单词弹出的菜单里加 Jump to Definition（用户在几种触发方式中选了这个），iOS 的内容协调器接住 <code>SelectionRoute.open</code>。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>第 7 步完成</td><td>字体：26.6.10 的 <code>fontTheme</code> 与 <code>colorTheme</code> 分开设，框架不会把字体主题转回 <code>SourceEditorTheme</code>，所以 iOS 的桥设一个包着颜色主题的 <code>SystemMonospacedFontTheme</code>；模拟器上字形从 Menlo 换成 SF Mono，粗体是 semibold。跳转：菜单项来自 <code>editorDelegate.additionalMenuItems</code>、以 <code>PlaygroundMenuItem</code> 交给 <code>UIMenuController</code>；第一次在模拟器上菜单里没有这一项——动作是临时生成的选择子，<code>UIMenuController</code> 只显示第一响应者能响应的动作，要宿主调 <code>PlaygroundMenuItem.installMenuHandler(on:)</code>，框架自己不调，桥在建视图时调一次。在已选中的词上再点时菜单对着插入点，此时取所在的 token。跳到 <code>UIViewController</code>（UIKitCore 还没建索引）约一分钟、<code>NSDictionary</code> 三秒内，慢在 ViewModel 先给目标镜像建索引（macOS 同一条路）；iOS 内容页此前没有加载指示，所以导航栏加一个绑 <code>delayedLoading</code>，<code>UITextView</code> 页不跳、没加。验证：iOS 模拟器版与 macOS App 编过，改到的文件没有警告；iPhone 模拟器上菜单出现 Jump to Definition，选了转圈、压入 <code>UIViewController</code> 页，返回回到原页；macOS 桥接测试只有 <code>SourceEditorScroller</code> 两条基线红；<code>./TuistScript.sh check</code> 全过；两个工程的桥接 target 都有下载阶段，<code>SRCROOT</code> 不存在时阶段只报 warning、退出 0。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>范围扩展完成，待用户看过后收尾</td><td>文档：SourceEditor 模块、根与 iOS 的 AGENTS.md，<code>TuistDevelopment.md</code>，愿景与索引随代码更新；仍不另写实现说明，没有新术语。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>Implemented，编号 0115</td><td>用户看过后收尾，合进 <code>next</code>。与方案的偏离都记在前面几行，自己加的只有导航栏的加载指示（范围扩展那行）。没做的留在「后续项」，除已划掉的一条外都登记进提案索引的「暂缓的后续项」。配套文档：不另写使用指南或实现说明，规则都在三份 AGENTS.md 里。新术语：没有。</td></tr>
         </tbody>
       </table>
       </div>

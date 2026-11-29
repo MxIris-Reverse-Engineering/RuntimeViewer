@@ -1,13 +1,13 @@
-# Draft - iOS 版内容区接入重建版 SourceEditor
+# 0115 - iOS 版内容区接入重建版 SourceEditor
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-28
 - **最后更新**: 2026-11-29
 - **所属愿景**: [iOS 功能对齐](../Visions/IOSFeatureParity.md)（第五步「iOS 前端逐项补齐」里的一项）
 - **关联提案**: [0009-content-editor-engine-selection](0009-content-editor-engine-selection.md)（macOS 选用 SourceEditor）；[0072-reconstructed-source-editor](0072-reconstructed-source-editor.md)（直接链接重建版、钉版本加 SHA-256）；[0080-source-editor-release-update](0080-source-editor-release-update.md)（`UpdateSourceEditorScript.sh`）；[0074-source-editor-reading-aids](0074-source-editor-reading-aids.md)（回到上次读到的位置、同名高亮）；[0101-settings-screen-on-ios](0101-settings-screen-on-ios.md)（iOS 设置页复用 Mac 的 SwiftUI 页面）；重建版仓库的 0014（UIKit 层）与 0015（UIKit 示例 App）
 - **实现分支 / PR**: `feature/source-editor-on-ios`（从 `next` 切出），worktree `.worktrees/RuntimeViewer-SourceEditorOnIOS`
-- **配套文档**: 待定 —— 落地时判断；至少要改 `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`、`RuntimeViewerUsingUIKit/AGENTS.md` 与根 `AGENTS.md` 的 SourceEditor 一节
+- **配套文档**: 无专题文章 —— 规则写在 `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`、`RuntimeViewerUsingUIKit/AGENTS.md` 与根 `AGENTS.md` 的 SourceEditor 一节
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -583,3 +583,4 @@ public enum SourceEditorFrameworks {
 | 2026-11-29 | 范围扩展：构建时下载、SF Mono、Jump to Definition | 用户在常驻检出里看到的仍是 `UITextView`：iOS 版只能从 Xcode 编，那个检出从没下载过 iOS 的框架，桥接就悄悄编空。用户批准扩三项：桥接 target 在构建时自己下载（下不了只报 warning，不让构建失败）；字体换成 SF Mono；点一下单词弹出的菜单里加 Jump to Definition（用户在几种触发方式中选了这个），iOS 的内容协调器接住 `SelectionRoute.open`。 |
 | 2026-11-29 | 第 7 步完成 | 字体：读了 26.6.10 的 `iOS/SourceEditorView.swift`，`fontTheme` 与 `colorTheme` 分开设，框架不会把字体主题转回 `SourceEditorTheme`，所以 iOS 的桥设一个包着颜色主题的 `SystemMonospacedFontTheme`；模拟器上字形从 Menlo 换成 SF Mono，粗体是 semibold。跳转：读了 `EditingTextMenu.showEditingTextMenu()`，菜单项来自 `editorDelegate.additionalMenuItems`、以 `PlaygroundMenuItem` 交给 `UIMenuController`。第一次在模拟器上菜单里没有这一项：它的动作是临时生成的选择子，`UIMenuController` 只显示第一响应者能响应的动作，要宿主调 `PlaygroundMenuItem.installMenuHandler(on:)`（`PlaygroundMenuController.m`）让视图响应，框架自己不调；桥在建视图时调一次。在已选中的词上再点一下时菜单对着一个插入点，选区为空，此时取插入点所在的 token。跳到 `UIViewController`（UIKitCore 还没建索引）要等约一分钟，`NSDictionary` 三秒内；慢在 ViewModel 先给目标镜像建索引，macOS 也走同一条路。iOS 的内容页此前没有任何加载指示，用户点了之后一分钟没反应像是坏了，所以导航栏放大镜旁加一个，绑 `delayedLoading`；`UITextView` 页不跳，没加。iOS 的协调器只接 `.open`：只有占位页时换根页，否则压入下一页。验证：iOS 模拟器版与 macOS App（Local workspace）编过，改到的文件没有警告；iPhone 模拟器上菜单出现 Jump to Definition，选了转圈、压入 `UIViewController` 页，返回回到原页；macOS 桥接测试只有 `SourceEditorScroller` 两条基线红；`./TuistScript.sh check` 全过（锁文件这次也一致），两个工程的桥接 target 都有下载阶段，构建日志里看到它跑过；`SRCROOT` 不存在时阶段只报 warning、退出 0。 |
 | 2026-11-29 | 范围扩展完成，待用户看过后收尾 | 文档：SourceEditor 模块、根与 iOS 的 AGENTS.md，`TuistDevelopment.md`，愿景与索引随代码更新；仍不另写实现说明，没有新术语。 |
+| 2026-11-29 | Implemented，编号 0115 | 用户看过后收尾，合进 `next`。与方案的偏离都记在前面几行，自己加的只有导航栏的加载指示（范围扩展那行）。没做的留在「后续项」，除已划掉的一条外都登记进提案索引的「暂缓的后续项」。配套文档：不另写使用指南或实现说明，规则都在三份 AGENTS.md 里。新术语：没有。 |

@@ -27,7 +27,7 @@ root `AGENTS.md` repeats the precondition and points here.
 - **Two pins, one per platform.** `PinnedRelease.txt` is the macOS app's release, on the reconstruction's
   27 line; `PinnedRelease-iOS.txt` the iOS app's, on the 26.6 line, the only one whose xcframeworks
   carry the UIKit build (26.6.7 and later; the 27 line has no UIKit layer yet). They become one pin once
-  the 27 line has it. Background: `Documentations/Evolutions/draft-source-editor-on-ios.md`.
+  the 27 line has it. Background: `Documentations/Evolutions/0115-source-editor-on-ios.md`.
 - `FetchSourceEditorScript.sh` downloads each platform's pinned release, after checking every zip against
   its pinned SHA-256: `--platform macos` puts the macOS slices in `Frameworks/` beside this file,
   `--platform ios` the `ios-arm64` and `ios-arm64-simulator` slices in `Frameworks-iOS/iphoneos/` and
