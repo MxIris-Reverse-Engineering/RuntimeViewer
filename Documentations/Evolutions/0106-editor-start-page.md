@@ -3,7 +3,7 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-21
-- **最后更新**: 2026-11-22
+- **最后更新**: 2026-11-29
 - **所属愿景**: 无
 - **关联提案**: [0076 编辑器分栏](0076-editor-panes.md)（空标签与「唯一一栏的关闭按钮清空编辑区」）、[0092 编辑栏的路径栏](0092-editor-jump-bar.md)（镜像页与 `.openImage`）、[0069 文件模式](0069-file-mode.md)（读文件时的占位）、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)（按 Engine 记忆的键）
 - **实现分支 / PR**: `feature/editor-start-page`
@@ -70,6 +70,13 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
 - **行**（`RecentItemView` 0x6FBF8C、`ItemPathView` 0x6F6538）：图标 32 × 32，与文字间 4；名字 13pt、中间截断；下一行路径
   11pt 次要色、中间截断、最多两行：12 × 12 的图标（占 12 × 14），间 2，各段之间是 SF Symbol `chevron.compact.right`，两侧各一个
   空格。行高、内边距、分隔线与选中色是 SwiftUI `List` 在 macOS 上的默认值。[D；行高 R]
+- **列表样式与分隔线**（SwiftUI 27.2，2026-11-29 补读）：macOS 上不指定样式的 `List` 在侧栏与分组表单之外取
+  `InsetListStyle`（`DefaultListStyle.Body.value` 0x19A828344），交给 AppKit 的是 `NSTableView.Style.inset`
+  （`InsetListStyle` 的列表根 0x19AAE8164 传 2），所以选中是两端留空的圆角高亮。分隔线由行视图 `ListTableRowView` 画：
+  在行底、1pt 高，从行里文字的起点（`listRowSeparatorLeading`，没有时取 `leadingText`）画到行的右缘减去
+  `defaultSeparatorInsets.trailing`（初值 0，列表协调器会不会改没读）；颜色是 AppKit 行视图的默认分隔线色，即
+  `NSColor.separatorColor`（`+[NSTableView _defaultGridColor]`）；最后一行不画；本行与下一行恰有一行被选中时不画，所以选中行
+  自己和它上一行都没有线（`drawsSeparator` 0x19B14F2F0、`_separatorRect` 0x19B14F7BC、`drawSeparator(in:)` 0x19B14FDC0）。[D]
 - **打开**：单击只选中；双击或回车打开（`contextAction(forSelectionType:)` 的主动作）；列表取得焦点而没有选中时选中第一行。
   失败时响一声。[D；双击与回车的触发 I]
 - **最近条目从哪来**（`updateRecentItems` 0x6DE468、`-[IDEWorkspaceDocument recentEditorDocumentURLs]` 0x38F140）：按工作区
@@ -528,3 +535,5 @@ public struct OpenQuicklyCatalog: Sendable {
 | 2026-11-22 | 第三轮审查 | 两位审查者确认改后的合并写法与记录器正确、不会给别的 Engine 的路径叠根路径。指出合并时的去重没有测试，补了；一个 Mac 进程与同名模拟器进程共用键时模拟器一侧会反复把 Mac 那一项并过去（有上限），照原判断不修，把 SP.22 的说法改准；旧版 payload 永远不回答根路径时同一镜像的两行会一直留着，写进 SP.17，是全 App 的同一限制。文字上补了「最近列表」一节的接口与两段说明、改了一条测试名。审查关到三轮为止。 |
 | 2026-11-22 | 实现完成（第 8 步），待用户看过后收尾 | 第 8 步完成并推送功能分支，审查关三轮。文档判断：起始页的变化写进本提案、`RuntimeViewerUsingAppKit/AGENTS.md` 与术语表，裁决补 SP.17–SP.23，不另写指南。没做的验证：两种标题、换层级时列表的切换、最近镜像行的样子都没在 App 里目视。 |
 | 2026-11-22 | 落地为 0106 | 四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；状态改 Implemented，随 v3.0.0-beta.10 发布。 |
+| 2026-11-29 | 最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画 | 用户对照 Xcode 指出两处不同：Xcode 的列表是 inset 的，选中时看不到分隔线。逆向 SwiftUI 27.2 确认了前期调研里「列表样式与分隔线」一条，用户批准照做：最近列表从 `.plain` 改为 `.inset`；分隔线不再是每个 cell 底部的一条 `HorizontalSeparatorView`（选中时仍压在高亮上，最后一行也有），改由行视图 `RecentItemTableRowView` 照 `ListTableRowView` 的规则画，`ContentStartPageItemCellView` 去掉 `showsSeparator`、改为给出文字起点 `textLeadingInset`。分隔线右端的缩进与 SwiftUI 在 inset 行里是否另加左右留白没有实测，先按读到的默认值做，由用户对照 Xcode 目视。 |
+| 2026-11-29 | 行视图改由 `rx.items` 交给表格 | 用户目视发现改完后一条分隔线都没有。原因是 RxAppKit 的表格代理只向 `rx.items` 的适配器要行视图，不转给 `rx.setDelegate` 设的 delegate，所以控制器的 `tableView(_:rowViewForRow:)` 从没被调用，每行都是默认的 `NSTableRowView`。两个列表改为把行视图作为 `rx.items` 的行视图参数传入，删掉那个 delegate 方法和两处 `rx.setDelegate`。搜索结果的 `EmphasizedTableRowView`（不拿焦点的列表也用强调色画选中）同因从加上起就没生效，经用户同意一并改正；`RuntimeViewerUsingAppKit/AGENTS.md` 的表格一节补上这个例外。Xcode 的分隔线右端在选中块右缘以内约 5pt，我们画到行尾；用户看过后照此收尾，没再调。文档判断：只改本提案与 `RuntimeViewerUsingAppKit/AGENTS.md`，不另写指南，没有新术语。 |

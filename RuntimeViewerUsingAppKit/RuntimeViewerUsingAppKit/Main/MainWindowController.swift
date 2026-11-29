@@ -654,7 +654,6 @@ extension MainWindowController: QuickActionBarContentSource {
         guard let cellViewModel = item as? ContentStartPageItemCellViewModel else { return nil }
         let cellView: ContentStartPageItemCellView = quickActionBar.dequeueView() ?? ContentStartPageItemCellView()
         cellView.configure(with: cellViewModel)
-        cellView.showsSeparator = false
         cellView.contentHorizontalInset = OpenQuicklyMetrics.rowHorizontalInset
         return cellView
     }

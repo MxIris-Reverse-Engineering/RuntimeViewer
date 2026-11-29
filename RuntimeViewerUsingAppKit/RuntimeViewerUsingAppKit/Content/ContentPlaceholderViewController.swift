@@ -159,10 +159,14 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
             $0.autohidesScrollers = true
         }
 
+        // Xcode's list is SwiftUI's default `List`, which on macOS is `InsetListStyle`, handed to
+        // AppKit as the inset table style (SwiftUI 27.2, `DefaultListStyle.Body.value` 0x19A828344,
+        // `InsetListStyle`'s list root 0x19AAE8164): the rows' rounded selection keeps off the
+        // list's edges. The hairlines are the rows' own (`RecentItemTableRowView`).
         recentItemsTableView.do {
             $0.headerView = nil
             $0.backgroundColor = .clear
-            $0.style = .plain
+            $0.style = .inset
             $0.rowHeight = Metrics.rowHeight
             $0.intercellSpacing = .zero
             $0.gridStyleMask = []
@@ -248,8 +252,6 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
             }
             .disposed(by: rx.disposeBag)
 
-        searchResultsTableView.rx.setDelegate(self).disposed(by: rx.disposeBag)
-
         let input = ContentPlaceholderViewModel.Input(
             pageWillAppear: rx.viewWillAppear.asSignal(),
             showAllClicked: showAllButton.rx.click.asSignal(),
@@ -299,12 +301,18 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
         }
         .disposed(by: rx.disposeBag)
 
-        output.recentItems
-            .drive(recentItemsTableView.rx.items) { (tableView: NSTableView, _: NSTableColumn?, _: Int, cellViewModel: ContentStartPageItemCellViewModel) -> NSView? in
-                let cellView = tableView.box.makeView(ofClass: ContentStartPageItemCellView.self)
-                cellView.configure(with: cellViewModel)
-                return cellView
-            }
+        // Both lists hand their row views to `rx.items`: RxAppKit's delegate proxy takes
+        // `tableView(_:rowViewForRow:)` from the items' adapter alone and never forwards it to a
+        // delegate set with `rx.setDelegate(_:)`.
+        let recentItemCellProvider: Reactive<NSTableView>.TableCellViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _, cellViewModel in
+            let cellView = tableView.box.makeView(ofClass: ContentStartPageItemCellView.self)
+            cellView.configure(with: cellViewModel)
+            return cellView
+        }
+        let recentItemRowProvider: Reactive<NSTableView>.TableRowViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _ in
+            tableView.box.makeView(ofClass: RecentItemTableRowView.self)
+        }
+        recentItemsTableView.rx.items(output.recentItems.asObservable())(recentItemCellProvider, recentItemRowProvider)
             .disposed(by: rx.disposeBag)
 
         output.recentItemsTitle.drive(recentItemsTitleLabel.rx.stringValue).disposed(by: rx.disposeBag)
@@ -314,6 +322,11 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
             shownRecentItems = recentItems
             recentItemsTitleLabel.isHidden = recentItems.isEmpty
             recentItemsScrollView.isHidden = recentItems.isEmpty
+            // Which row is the last, and so has no hairline, changes with the rows Show All and
+            // Show Less add and take away; the rows kept are not drawn again by themselves.
+            recentItemsTableView.enumerateAvailableRowViews { rowView, _ in
+                rowView.needsDisplay = true
+            }
             // The selection follows its object, wherever the new list puts it; an object the list
             // let go of — Show Less hides it — leaves the focused list on its first row, so that
             // Return still has something to open.
@@ -340,19 +353,22 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
         }
         .disposed(by: rx.disposeBag)
 
-        output.search
+        let searchResultRows = output.search
             .map { search -> [ContentStartPageItemCellViewModel] in
                 guard case .results(let rows, _) = search else { return [] }
                 return rows
             }
             .distinctUntilChanged()
-            .drive(searchResultsTableView.rx.items) { (tableView: NSTableView, _: NSTableColumn?, _: Int, cellViewModel: ContentStartPageItemCellViewModel) -> NSView? in
-                let cellView = tableView.box.makeView(ofClass: ContentStartPageItemCellView.self)
-                cellView.configure(with: cellViewModel)
-                cellView.showsSeparator = false
-                cellView.contentHorizontalInset = Metrics.searchResultHorizontalInset
-                return cellView
-            }
+        let searchResultCellProvider: Reactive<NSTableView>.TableCellViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _, cellViewModel in
+            let cellView = tableView.box.makeView(ofClass: ContentStartPageItemCellView.self)
+            cellView.configure(with: cellViewModel)
+            cellView.contentHorizontalInset = Metrics.searchResultHorizontalInset
+            return cellView
+        }
+        let searchResultRowProvider: Reactive<NSTableView>.TableRowViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _ in
+            tableView.box.makeView(ofClass: EmphasizedTableRowView.self)
+        }
+        searchResultsTableView.rx.items(searchResultRows.asObservable())(searchResultCellProvider, searchResultRowProvider)
             .disposed(by: rx.disposeBag)
 
         // After the rows above: the selected index addresses the rows just applied.
@@ -846,10 +862,63 @@ extension ContentPlaceholderViewController {
     }
 }
 
-extension ContentPlaceholderViewController: NSTableViewDelegate {
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        guard tableView === searchResultsTableView else { return nil }
-        return EmphasizedTableRowView()
+// MARK: - Recent Items Row
+
+extension ContentPlaceholderViewController {
+    /// A recent items row, which draws the hairline under its text as the row view of Xcode's list
+    /// does — SwiftUI 27.2's `ListTableRowView` (`drawsSeparator` 0x19B14F2F0, `_separatorRect`
+    /// 0x19B14F7BC, `drawSeparator(in:)` 0x19B14FDC0): one point tall at the bottom of the row,
+    /// from where the row's text starts to the row's trailing edge, filled with the table rows'
+    /// default separator colour (`NSColor.separatorColor`, AppKit's `+[NSTableView
+    /// _defaultGridColor]`). There is none under the last row, and none where exactly one of this
+    /// row and the next is selected, so the selection never has a line along it: neither the
+    /// selected row nor the row above it draws one.
+    ///
+    /// The row draws the line itself rather than through `drawSeparator(in:)`, which AppKit calls
+    /// only while the table's `gridStyleMask` has horizontal lines — and with those the table also
+    /// rules the empty space under the last row.
+    private final class RecentItemTableRowView: NSTableRowView {
+        override var isSelected: Bool {
+            didSet {
+                guard isSelected != oldValue else { return }
+                needsDisplay = true
+            }
+        }
+
+        override var isNextRowSelected: Bool {
+            didSet {
+                guard isNextRowSelected != oldValue else { return }
+                needsDisplay = true
+            }
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            guard let separatorRect, separatorRect.intersects(dirtyRect) else { return }
+            NSColor.separatorColor.setFill()
+            separatorRect.fill(using: .sourceOver)
+        }
+
+        /// Where the hairline goes, or `nil` when the row has none.
+        private var separatorRect: NSRect? {
+            guard isSelected == isNextRowSelected,
+                  let tableView = superview as? NSTableView
+            else { return nil }
+            let row = tableView.row(for: self)
+            guard row >= 0, row < tableView.numberOfRows - 1,
+                  let cellView = view(atColumn: 0) as? ContentStartPageItemCellView
+            else { return nil }
+            let leadingX = cellView.frame.minX + cellView.textLeadingInset
+            let separatorRect = NSRect(
+                x: leadingX,
+                y: isFlipped ? bounds.maxY - Self.separatorThickness : bounds.minY,
+                width: bounds.maxX - leadingX,
+                height: Self.separatorThickness
+            )
+            return separatorRect.isEmpty ? nil : separatorRect
+        }
+
+        private static let separatorThickness: CGFloat = 1
     }
 }
 

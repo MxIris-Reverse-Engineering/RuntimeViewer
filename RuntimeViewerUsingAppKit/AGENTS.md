@@ -363,7 +363,11 @@ cell-reuse code) for data already produced by an Rx pipeline.
    helpers, …) — forward them with
    `tableView.rx.setDelegate(self)` / `outlineView.rx.setDelegate(delegate)` and implement them in an
    extension. The adapter owns the data source and the required-method delegate proxy, and forwards
-   optional methods to the delegate you set.
+   optional methods to the delegate you set — **except the row view**: the proxy answers
+   `tableView(_:rowViewForRow:)` / `outlineView(_:rowViewForItem:)` from the adapter alone, so a delegate's
+   implementation is never called and the rows silently get plain `NSTableRowView`s. Hand a custom row
+   view to the binding as its row view provider instead — `rx.items(source)(cellProvider, rowProvider)`,
+   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do.
 8. **Context menus** — `tableView.installContextMenu(items:)` with `ContextMenuItem` entries. Commands on
    a runtime object come from `RuntimeObjectAction` and run in `ViewModel.perform(_:on:)`, titled only by
    `RuntimeObjectAction+Menu`, so every list offers them alike (`Documentations/Evolutions/0086-context-menus.md`).

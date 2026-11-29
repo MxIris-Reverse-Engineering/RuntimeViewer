@@ -5,8 +5,9 @@ import RuntimeViewerApplication
 /// A row of the start page — a recent object or a match of its Open Quickly field — and of the
 /// File › Open Quickly… bar, as Xcode's initial editor draws a recent file: the item's icon in a
 /// 32-point slot, and beside it its name and, under the name, its path — the first component's
-/// icon, then the components joined with a compact chevron — over a hairline that starts under
-/// the text.
+/// icon, then the components joined with a compact chevron. The hairline under a recent row is
+/// the start page list's row view's (`ContentPlaceholderViewController.RecentItemTableRowView`),
+/// which starts it at `textLeadingInset`.
 final class ContentStartPageItemCellView: TableCellView {
     private let iconView = ImageView().then {
         $0.imageScaling = .scaleNone
@@ -29,26 +30,22 @@ final class ContentStartPageItemCellView: TableCellView {
         $0.maximumNumberOfLines = 1
     }
 
-    private let separatorView = HorizontalSeparatorView()
-
-    /// Whether a hairline runs under the row's text: the recent list's rows have one, the search
-    /// results none.
-    var showsSeparator = true {
-        didSet { separatorView.isHidden = !showsSeparator }
-    }
-
-    /// How far the icon and the hairline keep from the row's ends.
+    /// How far the icon keeps from the row's leading end.
     var contentHorizontalInset: CGFloat = 0 {
         didSet {
             guard contentHorizontalInset != oldValue else { return }
             iconLeadingConstraint?.update(inset: contentHorizontalInset)
-            separatorTrailingConstraint?.update(inset: contentHorizontalInset)
         }
     }
 
-    private var iconLeadingConstraint: Constraint?
+    /// Where the name and the path start, from the cell's leading edge: the icon's slot and the
+    /// space after it. SwiftUI starts a list row's separator there (the row's `leadingText`
+    /// alignment).
+    var textLeadingInset: CGFloat {
+        contentHorizontalInset + Metrics.iconSlotSide + Metrics.iconToTextSpacing
+    }
 
-    private var separatorTrailingConstraint: Constraint?
+    private var iconLeadingConstraint: Constraint?
 
     override func setup() {
         super.setup()
@@ -66,7 +63,6 @@ final class ContentStartPageItemCellView: TableCellView {
         hierarchy {
             iconView
             textStackView
-            separatorView
         }
 
         // The icon's top lines up with the text's, as in Xcode's row, and the two together sit
@@ -87,12 +83,6 @@ final class ContentStartPageItemCellView: TableCellView {
         textStackView.snp.makeConstraints { make in
             make.leading.equalTo(iconView.snp.trailing).offset(Metrics.iconToTextSpacing)
             make.trailing.lessThanOrEqualToSuperview().inset(Metrics.rowTrailingInset)
-        }
-
-        separatorView.snp.makeConstraints { make in
-            make.leading.equalTo(textStackView)
-            separatorTrailingConstraint = make.trailing.equalToSuperview().inset(contentHorizontalInset).constraint
-            make.bottom.equalToSuperview()
         }
     }
 

@@ -164,7 +164,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h1><span class="proposal-number">0106</span> 空编辑栏的起始页：Open Quickly 与最近打开的对象</h1>
   <dl class="meta">
     <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-11-22</dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>0106-editor-start-page.md</code></dd></div>
   </dl>
@@ -398,6 +398,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
         <li>搜索框：高 47、连续圆角 24；未聚焦填 <code>WelcomeListCellBackground</code>（浅色 0.373 灰 α 0.12，深色白 α 0.04）；聚焦且 key 时去底色、画 3pt 强调色描边（0.6，一半在外）；放大镜在 x = 16 起的 32 × 32 框里，文字从 62 起，20pt medium。</li>
         <li>输入：满 3 个字符才写进查询（写死的 3）；结果板框下 5pt、行 56、高 min(行数 × 56, 420) + 20、0.25 秒缓动。</li>
         <li>最近一节：<code>defaultRowCount</code> 8；Show All / Show Less 11pt 强调色；行图标位 32 × 32、名字 13pt、路径 11pt 次要色、路径图标 12 × 14、段间 <code>chevron.compact.right</code>；单击只选中，双击或回车打开；工作区最近文档最多 10 条。</li>
+        <li>列表样式与分隔线（2026-11-29 补读）：不指定样式的 <code>List</code> 在 macOS 上是 <code>InsetListStyle</code>，交给 AppKit 的是 <code>NSTableView.Style.inset</code>；分隔线由行视图画，在行底、1pt，从文字起点画到行右缘，颜色 <code>NSColor.separatorColor</code>；最后一行不画，选中行和它上一行不画。</li>
       </ul>
     </div>
   </details>
@@ -484,6 +485,8 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
           <tr><td class="numeric">2026-11-22</td><td>第 8 步审查后调整</td><td>模拟器进程问到根路径之前记下的镜像会重复（SP.17）；空路径不记（SP.20）；补测试缺口（SP.21）；焦点留在隐藏列表上、换 Engine 时的中间结果不修（SP.18、SP.19）。</td></tr>
           <tr><td class="numeric">2026-11-22</td><td>修复再审后调整</td><td>第一版把整列路径都按当前写法改写，会给共用一个键的另一个模拟器进程叠根路径（SP.22）；改为只合并同一镜像的另一种写法，别的项不动。起始页要到下一次记录才赶上根路径，列入后续项；App 自己的二进制不在根路径下是 Core 规范形式的问题（SP.23）。</td></tr>
           <tr><td class="numeric">2026-11-22</td><td>落地为 0106</td><td>四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；随 v3.0.0-beta.10 发布。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画</td><td>用户对照 Xcode 指出列表是 inset 的、选中时看不到分隔线；改为 <code>.inset</code> 样式，分隔线由行视图照 <code>ListTableRowView</code> 的规则画。分隔线右端与行内留白未实测，由用户目视。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>行视图改由 <code>rx.items</code> 交给表格</td><td>RxAppKit 的表格代理只向 <code>rx.items</code> 的适配器要行视图，控制器的 <code>rowViewForRow</code> 从没被调用，分隔线一条都没画；改为把行视图作为 <code>rx.items</code> 的参数传入。搜索结果的强调色选中同因失效，一并改正。分隔线右端画到行尾（Xcode 在选中块右缘内约 5pt），用户看过后照此收尾。</td></tr>
         </tbody>
       </table>
       </div>
