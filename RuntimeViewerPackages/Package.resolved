@@ -1,13 +1,13 @@
 {
-  "originHash" : "e12698b90b6315c6e204364092bfadcd9e3753a4525353edc1458d5942a4f477",
+  "originHash" : "7b767733ca23e9398b0d6537d72d40ef352116f79acd12186a77d28a922931b9",
   "pins" : [
     {
       "identity" : "appkitplus-release",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
       "state" : {
-        "revision" : "a842850f218d4250f3f8e7f67de54e2c522ca735",
-        "version" : "0.24.0"
+        "revision" : "aecae4dcc81436294ae09679693fcf3f4ba8635d",
+        "version" : "0.24.1"
       }
     },
     {

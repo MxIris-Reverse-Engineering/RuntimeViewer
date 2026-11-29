@@ -260,7 +260,9 @@ The floor is `from: "0.21.0"`, which `RuntimeViewerCommandLine` repeats: `0.21.0
 `@FrameworkToolboxExtension` works out by itself whether the extended protocol is class-bound, and with an older
 one `SwiftDeclaration.Definition`'s generated `box` setter assigns `self`, which crashes the compiler in SILGen.
 SFSymbols is declared `from: "0.4.0"`, the first release with `nsuiImage` (it deprecated the misspelled
-`nsuiImgae`). AppKitPlus-Release is declared `from: "0.24.0"`, the first release with `NSResponderDebugPanel`,
+`nsuiImgae`). AppKitPlus-Release is declared `from: "0.24.1"`, the first whose UIKitPlus iOS device slice carries
+arm64e beside arm64 (`ios-arm64_arm64e`): the jailbroken iOS variant is arm64e, and with `0.24.0`'s arm64-only slice its
+link failed on the UIKitPlus symbols the object icons use. `0.24.0` was the first release with `NSResponderDebugPanel`,
 which a Debug build's Debug ▸ Responder Debugger shows, and the first with UIKitPlus — AppKitPlus built for UIKit
 under the same type names — whose `NSIcon` draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
 there; it has no tvOS slice); it needs Xcode 27.2, the version the release workflow

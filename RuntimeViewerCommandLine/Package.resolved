@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
       "state" : {
-        "revision" : "a842850f218d4250f3f8e7f67de54e2c522ca735",
-        "version" : "0.24.0"
+        "revision" : "aecae4dcc81436294ae09679693fcf3f4ba8635d",
+        "version" : "0.24.1"
       }
     },
     {
