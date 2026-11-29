@@ -1,14 +1,11 @@
-#if os(macOS)
-
 import Foundation
-import RxAppKit
 
 /// One row of a navigation-history menu.
 ///
-/// `RxMenuItemRepresentable` lets `NSMenu.rx.items(source:)` build the
-/// rows: it stores the item in `representedObject`, which
+/// On the Mac, RuntimeViewerAppUI makes it `RxMenuItemRepresentable`, which lets
+/// `NSMenu.rx.items(source:)` build the rows: it stores the item in `representedObject`, which
 /// `rx.itemSelected(_:)` hands back on click.
-public struct NavigationHistoryItem: RxMenuItemRepresentable, Hashable, Sendable {
+public struct NavigationHistoryItem: Hashable, Sendable {
     /// Index into the focused tab's `NavigationHistory.entries`, translated
     /// straight into `SelectionRoute.jump(toIndex:)` on click.
     public let index: Int
@@ -65,5 +62,3 @@ public struct NavigationHistorySnapshot: Hashable, Sendable {
         return Array(items[(currentIndex + 1)...])
     }
 }
-
-#endif

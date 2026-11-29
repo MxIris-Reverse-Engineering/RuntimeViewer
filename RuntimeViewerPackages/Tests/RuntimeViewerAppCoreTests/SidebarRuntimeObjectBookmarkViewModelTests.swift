@@ -8,7 +8,7 @@ import RuntimeViewerAppTestingSupport
 @MainActor
 struct SidebarRuntimeObjectBookmarkViewModelTests {
     private let router = MockRouter<SidebarRuntimeObjectRoute>()
-    private let moveBookmarkRelay = PublishRelay<OutlineMove>()
+    private let moveBookmarkRelay = PublishRelay<ListMove>()
     private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
     private let filterRelay = BehaviorRelay<NavigatorTextFilter>(value: .empty)
 
@@ -68,7 +68,7 @@ struct SidebarRuntimeObjectBookmarkViewModelTests {
         _ = try await nextValue(from: harness.viewModel.$nodes) { $0.count == 2 }
 
         moveBookmarkRelay.accept(
-            OutlineMove(sourceParentPath: nil, sourceIndexes: [0], destinationParentPath: nil, destinationIndex: 2, isDropOnItem: false)
+            ListMove(sourceOffsets: [0], destinationOffset: 2)
         )
 
         _ = try await nextValue(from: harness.viewModel.$nodes) { $0.map(\.runtimeObject) == [nsCopying, nsObject] }

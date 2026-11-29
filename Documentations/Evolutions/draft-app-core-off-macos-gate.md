@@ -1,6 +1,6 @@
 # Draft - AppCore 放开 macOS 限定，iOS 改走 SelectionRoute
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-29
 - **最后更新**: 2026-11-29
@@ -136,8 +136,9 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
 
 **测试与构建**：AppCore 的测试只在 macOS 宿主上跑（`swift test`）；iOS 侧靠三个 scheme 的构建
 （`RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS`，`RuntimeViewerUsingUIKit.xcodeproj/xcshareddata/xcschemes/`）
-与模拟器自查（用户已授权）。给 `RuntimeViewerPackages/Package.swift` 加一个依赖会改它的 sha256，三个 workspace 的
-`Package.resolved` 的 `originHash` 要跟着换、pin 不动（`UpdatePackagesScript.sh` 会顺手抬别的 pin，不用它）。
+与模拟器自查（用户已授权）。给 `RuntimeViewerPackages/Package.swift` 加一个依赖会改它的 sha256，锁文件
+`Package.resolved` 的 `originHash` 要跟着换、pin 不动（`UpdatePackagesScript.sh` 会顺手抬别的 pin，不用它）。实现时更正：要换的只有
+包自己的 `RuntimeViewerPackages/Package.resolved`，三个 workspace 锁文件的 `originHash` 不随包级清单变。
 
 ## 提议方案
 
@@ -194,7 +195,7 @@ Finder）；内容区的链接属性只在 AppKit 上加（`Content/ContentInter
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
 | `RuntimeViewerPackages/Package.swift` | 修改 | 加 `.package(url: "https://github.com/ra1028/DifferenceKit", from: "1.3.0")`；`RuntimeViewerArchitectures` 无条件依赖 `DifferenceKit`；`RuntimeViewerAppCore` 的 `RuntimeViewerInjection` 去掉 `condition` | `Differentiable` 与注入可用性跨平台 | 1 |
-| 三个 workspace 的 `Package.resolved` | 修改 | 只换 `originHash`（清单的 sha256），pin 不动 | 清单变了 | 1 |
+| `RuntimeViewerPackages/Package.resolved` | 修改 | 只换 `originHash`（清单的 sha256），pin 不动；DifferenceKit 早已作为 RxAppKit 的依赖钉在 1.3.0 | 清单变了 | 1 |
 | `ARC/RuntimeViewerArchitectures.swift` | 修改 | 无条件 `@_exported import DifferenceKit` | 两端都拿到 `Differentiable` | 1 |
 | `ARC/DifferentiableBox.swift` | 修改 | 去掉两处 `#if canImport(AppKit)` | 跨平台 | 1 |
 | AC 里 15 个带 `Differentiable` / `OutlineNodeType` 局部 `#if` 的文件（前期调研「局部限定」第一类） | 修改 | 去掉遵循外的 `#if` 与只包 `import RxAppKit` 的 `#if` | 跨平台 | 1 |
@@ -493,11 +494,11 @@ extension Settings.Editor {
 
 ## 落地步骤
 
-1. **DifferenceKit 跨平台** —— 改动地图 Package.swift、锁文件、`RuntimeViewerArchitectures.swift`、`DifferentiableBox.swift`、15 个局部
+1. ✅ **DifferenceKit 跨平台** —— 改动地图 Package.swift、锁文件、`RuntimeViewerArchitectures.swift`、`DifferentiableBox.swift`、15 个局部
    `#if` 的文件、`RuntimeObjectCellDisplayable.swift`
    - 行为：`macAppBuildsUnchanged`（Mac 构建与 AppCore、AppUI 两个测试 target 通过）
    - 行为：`differentiableConformancesCompileOnIOS`（iOS、越狱版、visionOS 三个 scheme 构建通过）
-2. **`ListMove` 与历史菜单项** —— `ListMove`、两个书签 ViewModel、AppUI 的转换与遵循、Mac 两个书签页、两份新测试
+2. ✅ **`ListMove` 与历史菜单项** —— `ListMove`、两个书签 ViewModel、AppUI 的转换与遵循、Mac 两个书签页、两份新测试
    - 行为：`listMoveMovesRowsDownPastTheirOwnOffsets`、`listMoveMovesRowsUp`、`listMoveIgnoresOffsetsOutOfRange`、
      `listMoveMatchesOutlineMoveApplyToRoots`
    - 行为：`outlineMoveAtTheFirstLevelBecomesAListMove`、`outlineMoveInsideAGroupBecomesNil`
@@ -536,3 +537,4 @@ extension Settings.Editor {
 | 2026-11-29 | 自定：欢迎窗口与新功能介绍的五个文件留在 macOS | Mac 的产品界面，目录里有 iOS 没有的功能，OnBoardingKit 只有 AppKit |
 | 2026-11-29 | 自定：iPad 回到侧栏根页时保留内容区 | 与 Mac 一致（0076 的决定） |
 | 2026-11-29 | Accepted | 用户批准，开始实现 |
+| 2026-11-29 | 第 1、2 步完成 | 验证走本地依赖（`USING_LOCAL_DEPENDENCIES=1`，MachOKitExtensions 还没发 3.3.0 之后的版本，按锁文件解析编不过）：macOS 包级构建与 `ListMove`、两个书签套件通过，iOS 模拟器的 `RuntimeViewerApplication` 编过；只换包级锁文件的 `originHash`，三个 workspace 锁文件不变（更正改动地图） |

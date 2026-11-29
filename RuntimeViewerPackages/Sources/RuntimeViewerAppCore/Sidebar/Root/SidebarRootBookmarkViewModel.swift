@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -22,7 +20,7 @@ public final class SidebarRootBookmarkViewModel: SidebarRootViewModel {
 
     @MemberwiseInit(.public)
     public struct Input {
-        public let moveBookmark: Signal<OutlineMove>
+        public let moveBookmark: Signal<ListMove>
         /// The bookmark row to remove. A row, not its position: the rows on
         /// screen are the filtered ones, and a position among them names
         /// another bookmark in the stored list.
@@ -35,12 +33,12 @@ public final class SidebarRootBookmarkViewModel: SidebarRootViewModel {
     }
 
     public func transform(_ input: Input) -> Output {
-        input.moveBookmark.emitOnNext { [weak self] outlineMove in
+        input.moveBookmark.emitOnNext { [weak self] listMove in
             guard let self else { return }
             let bookmarkKey = documentState.runtimeEngine.bookmarkScope.bookmarkKey
             var bookmarks = appDefaults.imageBookmarksByScope
             var scopedBookmarks = bookmarks[bookmarkKey, default: []]
-            outlineMove.applyToRoots(&scopedBookmarks)
+            scopedBookmarks.move(listMove)
             bookmarks[bookmarkKey] = scopedBookmarks
             appDefaults.imageBookmarksByScope = bookmarks
         }
@@ -66,6 +64,3 @@ public final class SidebarRootBookmarkViewModel: SidebarRootViewModel {
 extension RuntimeImageBookmark: @retroactive OutlineNodeType {
     public var children: [RuntimeImageBookmark] { imageNode.children.map { .init(imageNode: $0) } }
 }
-
-
-#endif

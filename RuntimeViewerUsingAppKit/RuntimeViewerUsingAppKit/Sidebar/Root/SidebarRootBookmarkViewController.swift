@@ -36,7 +36,7 @@ final class SidebarRootBookmarkViewController: SidebarRootViewController<Sidebar
         super.setupBindings(for: viewModel)
 
         let input = SidebarRootBookmarkViewModel.Input(
-            moveBookmark: outlineView.rx.nodeMoved().asSignal(),
+            moveBookmark: outlineView.rx.nodeMoved().asSignal().compactMap { ListMove($0) },
             removeBookmark: removeBookmarkRelay.asSignal(),
         )
 
