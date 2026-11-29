@@ -6,15 +6,6 @@ import RuntimeViewerCore
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
-import RuntimeViewerSettingsUI
-
-public enum MainRoute: Routable {
-    case initial
-    case select(RuntimeObject)
-    case inspect(InspectableObject)
-    /// Opens the settings, over the whole split view.
-    case settings
-}
 
 typealias MainTransition = Transition<MainSplitViewController>
 
@@ -24,6 +15,10 @@ protocol MainCoordinatorDelegate: AnyObject {
     func mainCoordinatorDidRequestClose(_ mainCoordinator: MainCoordinator)
 }
 
+/// A window's split view, and where its document's navigation goes: like the Mac's `MainCoordinator`,
+/// it follows the document's `SelectionRoute`s and hands each to the column it changes. The routes
+/// it performs itself are RuntimeViewerAppCore's `MainRoute`, which the Mac's window shares; the
+/// ones this window has no counterpart of yet do nothing.
 class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
     let documentState: DocumentState
 
@@ -33,17 +28,15 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
 
     weak var delegate: MainCoordinatorDelegate?
 
-    let completeTransition: PublishRelay<SidebarRoute> = .init()
-
     @Dependency(\.fileController) private var fileController
+
+    @Dependency(\.appRouter) private var appRouter
 
     lazy var sidebarCoordinator = SidebarCoordinator(documentState: documentState, showsCloseButton: isFileWindow, delegate: self)
 
     lazy var contentCoordinator = ContentCoordinator(documentState: documentState)
 
-    lazy var compactSidebarCoordinator = SidebarCoordinator(documentState: documentState, showsCloseButton: isFileWindow, delegate: self)
-
-    lazy var inspectorCoordinator = InspectorCoordinator(documentState: documentState)
+    private var selectionRouteDisposable: Disposable?
 
     init(documentState: DocumentState, isFileWindow: Bool = false) {
         self.documentState = documentState
@@ -54,23 +47,45 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
 
     override func prepareTransition(for route: MainRoute) -> MainTransition {
         switch route {
-        case .initial:
+        // The window's engine: the one its document session opened on. The window does not move
+        // to another engine yet, so unlike the Mac's this neither switches nor starts over.
+        case .main:
             let viewModel = MainViewModel(documentState: documentState, router: self)
             rootViewController.setupBindings(for: viewModel)
+            followSelectionRoutes()
             return .multiple(.set(sidebarCoordinator, for: .primary), .set(contentCoordinator, for: .secondary))
-        case .select(let runtimeObject):
-            return .multiple(.route(.root(runtimeObject), on: contentCoordinator), .show(column: .secondary))
-        case .inspect(let inspectableType):
-            return .route(.root(inspectableType), on: inspectorCoordinator)
-        case .settings:
-            // A form sheet: a centred card on iPad, a sheet from the bottom on iPhone.
-            let settingsViewController = SettingsViewController()
-            settingsViewController.modalPresentationStyle = .formSheet
-            return .present(settingsViewController)
+        default:
+            return .none()
         }
     }
 
-    override func completeTransition(for route: MainRoute) {}
+    /// Hands every route the document applies to the column it changes, as the Mac's
+    /// `MainCoordinator.fanOut` does: the image to the sidebar, everything else to the content
+    /// stack, brought forward on a collapsed iPhone when it shows something new.
+    private func followSelectionRoutes() {
+        selectionRouteDisposable?.dispose()
+        selectionRouteDisposable = documentState.routeSignal.emitOnNext { [weak self] selectionRoute in
+            guard let self else { return }
+            switch selectionRoute {
+            case .switchImage(let imageNode?):
+                sidebarCoordinator.trigger(.clickedNode(imageNode))
+            case .switchImage(nil):
+                sidebarCoordinator.trigger(.back)
+            case .switchEngine:
+                break
+            default:
+                // History moves (`.backward`) come only from a content page leaving its stack,
+                // which the screen has done already.
+                if contentCoordinator.show(selectionRoute) {
+                    rootViewController.show(.secondary)
+                }
+            }
+        }
+    }
+
+    deinit {
+        selectionRouteDisposable?.dispose()
+    }
 }
 
 extension MainCoordinator: UISplitViewControllerDelegate {
@@ -82,24 +97,8 @@ extension MainCoordinator: UISplitViewControllerDelegate {
 }
 
 extension MainCoordinator: SidebarCoordinatorDelegate {
-    func sidebarCoordinator(_ sidebarCoordinator: SidebarCoordinator, completeTransition route: SidebarRoute) {
-        switch route {
-        case .selectedNode(let runtimeNamedNode):
-            inspectorCoordinator.trigger(.root(.node(runtimeNamedNode)))
-        case .clickedNode /* (let runtimeNamedNode) */:
-            break
-        case .selectedObject(let runtimeObjectType):
-            trigger(.select(runtimeObjectType), with: .init(animated: false))
-        case .back:
-            contentCoordinator.trigger(.placeholder)
-        default:
-            break
-        }
-        completeTransition.accept(route)
-    }
-
     func sidebarCoordinatorDidRequestSettings(_ sidebarCoordinator: SidebarCoordinator) {
-        trigger(.settings)
+        appRouter.trigger(.settings)
     }
 
     func sidebarCoordinatorDidRequestFileChoice(_ sidebarCoordinator: SidebarCoordinator) {

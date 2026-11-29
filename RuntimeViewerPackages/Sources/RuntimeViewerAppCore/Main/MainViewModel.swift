@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import Foundation
 import UniformTypeIdentifiers
 import MemberwiseInit
@@ -419,7 +417,13 @@ public final class MainViewModel: ViewModel<MainRoute> {
             .flatMapLatest { [weak self] runtimeEngine -> Driver<AttachAvailability> in
                 guard let self else { return .empty() }
                 if runtimeEngine.injectionTargetsRunOnThisMachine {
+                    #if os(macOS)
                     return .just(SIPChecker.isDisabled() ? .attachable : .systemIntegrityProtectionEnabled)
+                    #else
+                    // The device attaching to its own processes is a flow of its own, not written yet
+                    // (the iOS feature parity vision's sources step); the iOS window offers no Attach.
+                    return .just(AttachAvailability(isEnabled: false, explanation: "This device cannot attach to its own processes yet."))
+                    #endif
                 }
                 if isMirrored(runtimeEngine) {
                     // Deliberately not probed: the forwarding path has never been
@@ -624,5 +628,3 @@ extension RuntimeObject {
         }
     }
 }
-
-#endif

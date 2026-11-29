@@ -51,7 +51,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISplitViewControllerDe
         window.rootViewController = mainCoordinator.rootViewController
         self.window = window
         self.mainCoordinator = mainCoordinator
-        mainCoordinator.trigger(.initial)
+        mainCoordinator.trigger(.main(documentSession.documentState.runtimeEngine))
         window.makeKeyAndVisible()
 
         // A file another app handed over as it launched this one.

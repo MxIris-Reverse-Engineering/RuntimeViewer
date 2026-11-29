@@ -395,10 +395,13 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         input.runtimeObjectClicked
             .emitOnNextMainActor { [weak self] viewModel in
                 guard let self else { return }
+                // A click is a step of the tab's history on the Mac. The iOS family keeps what it
+                // always did — the object replaces the content stack — until its history has a
+                // presentation of its own (the iOS feature parity vision's navigation step).
                 #if os(macOS)
                 documentState.selectionRouter.trigger(.open(viewModel.runtimeObject, in: .focusedTab))
                 #else
-                self.router.trigger(.selectedObject(viewModel.runtimeObject))
+                documentState.selectionRouter.trigger(.selectAtRoot(viewModel.runtimeObject))
                 #endif
             }
             .disposed(by: rx.disposeBag)
@@ -406,22 +409,17 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         input.runtimeObjectOpenedInNewTab
             .emitOnNextMainActor { [weak self] viewModel in
                 guard let self else { return }
-                #if os(macOS)
                 documentState.selectionRouter.trigger(.open(viewModel.runtimeObject, in: .newTab))
-                #endif
             }
             .disposed(by: rx.disposeBag)
 
         input.runtimeObjectOpenedInNextEditorPane
             .emitOnNextMainActor { [weak self] viewModel in
                 guard let self else { return }
-                #if os(macOS)
                 documentState.selectionRouter.trigger(.open(viewModel.runtimeObject, in: .nextEditorPane))
-                #endif
             }
             .disposed(by: rx.disposeBag)
 
-        #if os(macOS)
         input.runtimeObjectActionRequested
             .emitOnNextMainActor { [weak self] request in
                 guard let self else { return }
@@ -458,6 +456,10 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
             }
             .disposed(by: rx.disposeBag)
 
+        // The tag's popover and the Filter Scope popover are routes of the Mac's sidebar levels,
+        // which the iOS family's sidebar does not have yet (the iOS feature parity vision's sidebar
+        // step).
+        #if os(macOS)
         input.runtimeObjectTagClicked
             .emitOnNextMainActor { [weak self] tagClick in
                 guard let self else { return }

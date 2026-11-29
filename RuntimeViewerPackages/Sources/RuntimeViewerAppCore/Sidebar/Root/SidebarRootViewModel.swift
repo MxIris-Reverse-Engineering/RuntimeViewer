@@ -280,11 +280,7 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
             guard let self else { return }
 
             if viewModel.node.isLeaf {
-                #if os(macOS)
                 documentState.selectionRouter.trigger(.switchImage(viewModel.node))
-                #else
-                self.router.trigger(.clickedNode(viewModel.node))
-                #endif
             }
         }
         .disposed(by: rx.disposeBag)

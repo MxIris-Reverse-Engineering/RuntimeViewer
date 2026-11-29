@@ -67,7 +67,7 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
 
         rootViewController.apply(layout: editorArea.layout, panes: panes.mapValues(\.viewController))
 
-        let targetedRoute = selectionRoute.flatMap(Self.contentRoute(for:))
+        let targetedRoute = selectionRoute.flatMap(ContentRoute.init)
         for (paneID, pane) in panes {
             if let targetedRoute, paneID == editorArea.focusedPaneID {
                 pane.contentCoordinator.contextTrigger(targetedRoute)
@@ -84,27 +84,6 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
         default: false
         }
         rootViewController.focus(editorArea.focusedPaneID, movingKeyboardFocus: movesKeyboardFocus)
-    }
-
-    /// How the pane a route went to shows its object, for the routes that say more than "show the
-    /// active tab": `nil` for the others.
-    private static func contentRoute(for selectionRoute: SelectionRoute) -> ContentRoute? {
-        switch selectionRoute {
-        case .open(let object, .newTab, nil, _):
-            .root(object)
-        case .open(let object, .newTab, let highlightRequest?, _):
-            .rootHighlighting(object, highlightRequest)
-        case .open(let object, _, nil, _):
-            .next(object)
-        case .open(let object, _, let highlightRequest?, _):
-            .nextHighlighting(object, highlightRequest)
-        case .openImage(let imagePath, _):
-            .image(imagePath)
-        case .selectAtRoot(let object):
-            .root(object)
-        default:
-            nil
-        }
     }
 
     private func makePane(_ paneID: EditorPane.ID) -> Pane {

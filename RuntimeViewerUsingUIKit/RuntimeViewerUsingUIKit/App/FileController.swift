@@ -138,7 +138,7 @@ final class FileController: NSObject {
             coordinator.delegate = self
             stackedFileWindowsByCoordinator[ObjectIdentifier(coordinator)] = StackedFileWindow(coordinator: coordinator, session: session)
             coordinator.rootViewController.modalPresentationStyle = .fullScreen
-            coordinator.trigger(.initial)
+            coordinator.trigger(.main(engine))
             Self.topmostViewController(from: viewController).present(coordinator.rootViewController, animated: true)
         }
     }
