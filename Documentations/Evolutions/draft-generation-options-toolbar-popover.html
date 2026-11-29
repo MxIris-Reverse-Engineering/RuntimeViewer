@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">草案</span></p>
   <h1>镜像的 Generation Options 回到工具栏弹窗</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-generation-options-toolbar-popover.md</code></dd></div>
@@ -396,7 +396,7 @@ case .closePopover:
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>3 条，最近一条：Accepted</summary>
+    <summary>7 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -405,6 +405,10 @@ case .closePopover:
           <tr><td class="numeric">2026-11-29</td><td>Created as Draft</td><td>用户用过 0111 的 Editor 菜单入口后认为不方便，要求回到工具栏弹窗，设置页的全局选项不动。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>agent 自定的假设</td><td>弹窗内容沿用 sheet 的按镜像覆盖编辑；Editor 菜单项删除而不是两处都留；去掉 Done；Global Options… 先关弹窗；最大高度按屏幕算。均在简报里列出。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>Accepted</td><td>用户批准，开始实现；确认 Editor 菜单项删掉、只留工具栏按钮，其余假设照提案执行。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>In Progress</td><td>在 <code>feature/generation-options-toolbar-popover</code> 上开始实现。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>第 1、2 步同一个提交</td><td>第 1 步给 <code>MainRoute</code> 加了 case、给 <code>MainViewModel.Input</code> 加了字段，App 要到第 2 步才跟上，单独提交编不过 App。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>AGENTS 多写一句</td><td><em>Routes carry no views</em> 还写明 popover 要用 <code>MainRoute.closePopover</code> 关、不能用 <code>.dismiss</code>。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>实现完成，待用户看过后收尾</td><td>Ultra 上：按锁文件编包与 App 都撞上与本提案无关的已知上游版本问题，包改用本地依赖模式，三个套件 24 条全过；App 用本地依赖 workspace 编过。没有启动 App，界面目视交给用户。不需要配套文章，没有新术语。</td></tr>
         </tbody>
       </table>
       </div>

@@ -6,8 +6,9 @@ import UIFoundationSettingsUI
 /// Settings › Generation Options (proposal `generation-options-image-overrides`): the global options
 /// every image prints with, and on the Mac the images that override some of them.
 ///
-/// An override is made and changed from the image's own sheet in a document window (Editor ›
-/// Generation Options for “<image>”…), the one place that knows which image is meant; this page
+/// An override is made and changed from the image's own popover in a document window (the toolbar's
+/// Generation Options button, proposal `generation-options-toolbar-popover`), the one place that
+/// knows which image is meant; this page
 /// lists what the overrides hold and puts an option, or a whole image, back on the global options.
 struct GenerationOptionsSettingsView: View {
     @AppSettings(\.generationOptions)
@@ -124,7 +125,7 @@ private struct ImageOverridesSection: View {
         } header: {
             Text("Image Overrides")
         } footer: {
-            Text("Set an image's own options from Editor › Generation Options for This Image… in a window showing it. Options it does not override follow the global ones.")
+            Text("Set an image's own options from the Generation Options button in the toolbar of a window showing it. Options it does not override follow the global ones.")
         }
     }
 }
