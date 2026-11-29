@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>草案 - 镜像的 Generation Options 回到工具栏弹窗</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">草案</span></p>
+  <h1>镜像的 Generation Options 回到工具栏弹窗</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-generation-options-toolbar-popover.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>工具栏重新放回 Generation Options 按钮（三种工具栏样式都有，位置与 0111 之前相同：Load Frameworks 之后、Save 之前）。点它在按钮下方弹出 popover，内容就是现在 Editor › Generation Options for “&lt;镜像名&gt;”… 那个 sheet 的内容：屏上镜像生效的选项，改一项记成这个镜像的覆盖，被覆盖的行加粗并带还原按钮，底部 Revert All 与 Global Options…。popover 是 transient 的，点外面或按 Esc 就关，所以去掉 Done 按钮；Global Options… 先关 popover 再打开 Settings › Generation Options。屏上没有镜像时按钮灰掉。Editor 菜单里的入口删掉。Settings › Generation Options 的全局选项与 Image Overrides 组不动，只改页脚里指向入口的那句话。存储、解析规则、各消费者都不变。</p>
+  <p>关联提案：<a href="0111-generation-options-image-overrides.html">0111</a>（把 Generation Options 搬进设置、加按镜像覆盖，并把窗口入口改成 Editor 菜单的 sheet；本提案只改回其中的窗口入口）。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">已确认的假设</p>
+    <ol>
+      <li>Editor 菜单里的 Generation Options for “&lt;镜像名&gt;”… 删掉，只留工具栏按钮（也可以两处都留）。</li>
+      <li>弹窗内容沿用 sheet 的按镜像覆盖编辑；去掉 Done；Global Options… 先关弹窗；最大高度按按钮下方的屏幕空间算。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 390" role="img" aria-label="Generation Options entry: toolbar popover instead of the Editor menu sheet">
+    <rect class="group" x="10" y="10" width="980" height="370" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerUsingAppKit + RuntimeViewerAppCore</text>
+
+    <rect class="box-added" x="30" y="42" width="440" height="46" rx="6"/><text x="42" y="61">MainToolbarController.generationOptionsItem</text><text class="caption" x="42" y="79">ellipsis.curlybraces, between Load Frameworks and Save</text>
+    <rect class="box-removed" x="530" y="42" width="440" height="46" rx="6"/><text class="strike" x="542" y="61">Editor ▸ Generation Options for “X”…</text><text class="caption" x="542" y="79">MainMenuController.imageGenerationOptionsItem()</text>
+
+    <rect class="box-changed" x="30" y="108" width="440" height="46" rx="6"/><text x="42" y="127">MainViewModel</text><text class="caption" x="42" y="145">+ generationOptionsClick, + isGenerationOptionsEnabled</text>
+    <rect class="box-removed" x="530" y="108" width="440" height="46" rx="6"/><text class="strike" x="542" y="127">MainWindowController.showImageGenerationOptions(_:)</text><text class="caption" x="542" y="145">and its validateMenuItem branch</text>
+
+    <rect class="box-kept" x="30" y="174" width="440" height="46" rx="6"/><text x="42" y="193">MainRoute.imageGenerationOptions(imagePath:)</text><text class="caption" x="42" y="211">image = DocumentState.imagePathForGenerationOptions</text>
+    <rect class="box-added" x="530" y="174" width="440" height="46" rx="6"/><text x="542" y="193">MainRoute.closePopover</text><text class="caption" x="542" y="211">MainCoordinator ─▶ .closePopover()</text>
+
+    <rect class="box-changed" x="30" y="240" width="440" height="46" rx="6"/><text x="42" y="259">MainCoordinator</text><text class="caption" x="42" y="277">.popover(of: button, .maxY, .transient) instead of .asSheet</text>
+    <rect class="box-changed" x="530" y="240" width="440" height="46" rx="6"/><text x="542" y="259">ImageGenerationOptionsViewModel</text><text class="caption" x="542" y="277">− done; showGlobalOptions closes the popover first</text>
+
+    <rect class="box-changed" x="30" y="306" width="440" height="46" rx="6"/><text x="42" y="325">ImageGenerationOptionsViewController</text><text class="caption" x="42" y="343">[Revert All] … [Global Options…], no Done</text>
+    <rect class="box-kept" x="530" y="306" width="440" height="46" rx="6"/><text x="542" y="325">Settings ▸ Generation Options</text><text class="caption" x="542" y="343">global + Image Overrides; footer text only</text>
+
+    <path class="arrow" d="M 250 88 L 250 108"/>
+    <path class="arrow" d="M 250 154 L 250 174"/>
+    <path class="arrow" d="M 250 220 L 250 240"/>
+    <path class="arrow" d="M 250 286 L 250 306"/>
+    <path class="arrow" d="M 470 322 L 530 272"/>
+    <path class="arrow" d="M 750 240 L 750 220"/>
+    <path class="arrow" d="M 750 286 L 750 306"/>
+    <path class="arrow arrow-weak" d="M 750 88 L 750 108"/>
+    <path class="arrow arrow-weak" d="M 530 140 L 470 190"/>
+  </svg>
+  </div>
+  <p class="figure-caption">左列是新的入口链：工具栏按钮 → MainViewModel → 路由 → coordinator 弹出 popover → 弹窗内容。右列上两格是删掉的菜单入口；设置页、存储、解析规则、Find、导出、CLI 都不变。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerAppCore/Main/MainRoute.swift</code> · <code>MainRoute</code></td><td><span class="tag tag-changed">修改</span></td><td><code>imageGenerationOptions</code> 的注释改为工具栏弹窗；加 <code>closePopover</code></td><td>弹窗要能被 Global Options… 关掉</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/Main/MainViewModel.swift</code> · <code>MainViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>Input.generationOptionsClick</code>；<code>Output.isGenerationOptionsEnabled</code>；点击时按 <code>imagePathForGenerationOptions</code> 触发路由</td><td>工具栏按钮的点击与启用</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/GenerationOptions/ImageGenerationOptionsViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 <code>Input.done</code>；<code>showGlobalOptions</code> 先关弹窗；注释改为弹窗</td><td>弹窗没有 Done</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/GenerationOptions/DocumentState+ImageGenerationOptions.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>注释改为工具栏按钮</td><td>入口换了</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppCoreTests/MainViewModelTests.swift</code>、<code>MainViewModelLoadFrameworksTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>空 Input 加 <code>generationOptionsClick</code>；新增点击与启用的测试</td><td>守住第 1 步的行为</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppCoreTests/ImageGenerationOptionsViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉 <code>done</code>；三条「菜单项」测试改说工具栏按钮；Global Options… 的测试改为先关弹窗再开设置页</td><td>同上</td><td class="numeric">1</td></tr>
+      <tr><td><code>Main/MainToolbarController.swift</code> · <code>MainToolbarController</code></td><td><span class="tag tag-changed">修改</span></td><td>加回 <code>generationOptionsItem</code>、<code>.Main.generationOptions</code> 及它在三处列表里的位置</td><td>按钮回来</td><td class="numeric">2</td></tr>
+      <tr><td><code>Main/MainWindowController.swift</code> · <code>MainWindowController</code></td><td><span class="tag tag-changed">修改</span></td><td>绑点击与启用；删 <code>showImageGenerationOptions(_:)</code> 与 <code>validateMenuItem</code> 分支</td><td>按钮接上；菜单入口删掉</td><td class="numeric">2</td></tr>
+      <tr><td><code>Main/MainCoordinator.swift</code> · <code>MainCoordinator</code></td><td><span class="tag tag-changed">修改</span></td><td>锚在按钮上的 transient popover，按屏幕算最大高度；<code>.closePopover</code> 返回 <code>.closePopover()</code></td><td>弹窗</td><td class="numeric">2</td></tr>
+      <tr><td><code>Generation Options/ImageGenerationOptionsViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 Done；底部两个按钮；注释改为弹窗</td><td>弹窗不用 Done</td><td class="numeric">2</td></tr>
+      <tr><td><code>App/MainMenuController.swift</code> · <code>MainMenuController</code></td><td><span class="tag tag-changed">修改</span></td><td>删 <code>imageGenerationOptionsItem()</code> 与分隔线</td><td>菜单入口删掉</td><td class="numeric">2</td></tr>
+      <tr><td><code>Content/ContentTextViewModel.swift</code> · <code>generationOptionsLocation</code></td><td><span class="tag tag-changed">修改</span></td><td>macOS 上改为 “Settings › Generation Options, or for this image in the toolbar's Generation Options,”</td><td>指向新入口</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerSettingsUI/Components/GenerationOptionsSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>页脚与类型注释改指工具栏按钮</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td><code>Documentations/Glossary.md</code>、<code>Guides/CommandLineInterface.md</code>、<code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「镜像覆盖」与 <code>--options app</code> 里的入口；<em>Routes carry no views</em> 的例子加上 Generation Options 弹窗</td><td>文档与代码同批</td><td class="numeric">3</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>MainViewModel：点击与启用</summary>
+    <div class="details-body">
+<pre><code>input.generationOptionsClick
+    .emitOnNext { [weak self] in
+        guard let self, let imagePath = documentState.imagePathForGenerationOptions else { return }
+        router.trigger(.imageGenerationOptions(imagePath: imagePath))
+    }
+    .disposed(by: rx.disposeBag)
+
+let isGenerationOptionsEnabled = Driver.combineLatest(
+    documentState.$editorArea.asDriver(),
+    documentState.$currentImageNode.asDriver()
+)
+.map { [documentState] _, _ in documentState.imagePathForGenerationOptions != nil }
+.distinctUntilChanged()</code></pre>
+      <p>先映射成 <code>Bool</code> 再去重，不对 <code>EditorArea</code> 本身去重（它的相等按对象身份比较）。</p>
+    </div>
+  </details>
+  <details>
+    <summary>MainRoute 与 MainCoordinator：popover 与关闭</summary>
+    <div class="details-body">
+<pre><code>case .imageGenerationOptions(let imagePath):
+    guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
+    let viewController = ImageGenerationOptionsViewController()
+    if let window = anchorView.window, let screen = window.screen {
+        let anchorFrameOnScreen = window.convertToScreen(anchorView.convert(anchorView.bounds, to: nil))
+        viewController.maximumContentHeight = max(240, anchorFrameOnScreen.minY - screen.visibleFrame.minY - 40)
+    }
+    let viewModel = ImageGenerationOptionsViewModel(imagePath: imagePath, documentState: documentState, router: self)
+    viewController.loadViewIfNeeded()
+    viewController.setupBindings(for: viewModel)
+    return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+case .closePopover:
+    return .closePopover()</code></pre>
+      <p>CocoaCoordinator 的 <code>.popover</code> 用的是全局 <code>NSPopover</code>，<code>.dismiss()</code> 关不掉它，所以要单独的 <code>closePopover</code> 路由。40pt 留给箭头与离屏幕底边的空隙，240pt 下限沿用 sheet 的。</p>
+    </div>
+  </details>
+  <details>
+    <summary>弹窗与工具栏</summary>
+    <div class="details-body">
+      <ul>
+        <li>弹窗底部改为 Revert All、弹性空白、Global Options…；删 Done 与它的回车键。其余（标题、副标题、行、加粗、还原按钮、滚动）不变；勾选框照旧只在点击时发改动。</li>
+        <li><code>ImageGenerationOptionsViewModel.Input</code> 只剩 <code>updateOption</code>、<code>revertOption</code>、<code>revertAll</code>、<code>showGlobalOptions</code>。</li>
+        <li>工具栏顺序：<code>.Main.attach, .Main.loadFrameworks, .Main.generationOptions, .Main.save, .Main.share, .Main.mcpStatus, .Main.addEditor</code>；<code>toolbarAllowedItemIdentifiers</code> 也加回。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>现状代码与 0111 之前的按钮</summary>
+    <div class="details-body">
+      <ul>
+        <li>菜单入口：<code>MainMenuController.swift:388-410</code>，动作 <code>MainWindowController.showImageGenerationOptions(_:)</code>（<code>:532-538</code>），<code>validateMenuItem</code> 设标题与启用（<code>:685-690</code>）。</li>
+        <li>选哪个镜像：<code>DocumentState.imagePathForGenerationOptions</code>；它读的 <code>editorArea</code>、<code>currentImageNode</code> 都是 <code>@RxObserved</code>（<code>DocumentState.swift:217</code>、<code>:268</code>）。</li>
+        <li>sheet：<code>MainCoordinator.swift:108-118</code>，按窗口高度减 40pt 设最大高度，<code>.presentOnRoot(…, mode: .asSheet)</code>。</li>
+        <li>0111 之前（<code>git show c5d047eb^</code>）：<code>generationOptionsItem</code> 在 Load Frameworks 与 Save 之间，点击经 <code>MainRoute.generationOptions</code> 弹出锚在按钮上的 transient popover。工具栏不可自定义。</li>
+        <li>按钮启用的先例：Save 的 <code>isSavable</code>、Load Frameworks 的 <code>isLoadFrameworksEnabled</code> 绑到 <code>button.rx.isEnabled</code>。</li>
+        <li>popover 关闭：CocoaCoordinator 的 <code>GlobalPopover</code> 不是 presented view controller，要用 <code>.closePopover()</code>；先例是 <code>SpecializationCoordinator.swift:57</code>。</li>
+        <li>指向 Editor 菜单入口的文字：<code>ContentTextViewModel.generationOptionsLocation</code>（无测试钉住）、设置页页脚、术语表、CLI 指南；0111 原文与提案索引那一行是快照，不改。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>5 条被否的方案</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>菜单项与工具栏按钮都留</strong>：多一处要维护的动态标题与校验；用户的反馈是菜单入口不方便。agent 自定，用户可推翻。</li>
+        <li><strong>工具栏按钮打开现在的 sheet</strong>：sheet 盖住内容区、要点 Done，用户要的是弹窗。</li>
+        <li><strong>弹窗编辑全局（0111 之前的行为）</strong>：全局留在设置里不动。</li>
+        <li><strong>弹窗高度照 sheet 按窗口算</strong>：限制 popover 的是屏幕，按窗口算会在小窗口里无谓地滚动。</li>
+        <li><strong>Global Options… 靠 transient 自己关</strong>：设置窗口是程序打开的，弹窗会不会跟着关取决于 AppKit 细节，显式关更确定。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>工具栏重新出现 Generation Options 按钮（三种样式都有）；屏上没有镜像时灰掉。</li>
+    <li>点按钮弹出当前镜像的 Generation Options，内容与原 sheet 相同，没有 Done，点外面或按 Esc 关闭。</li>
+    <li>Editor 菜单不再有这一项，替代路径是工具栏按钮。</li>
+    <li>设置页页脚与内容区「只打印导出的声明」注释里的入口说明改为工具栏。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>按钮常驻工具栏，与 0111 之前同一个位置、同一个图标；弹窗标题写明镜像与 engine。</p>
+  <h3>数据与配置兼容</h3>
+  <p>无变化：存储、覆盖与迁移都不动；工具栏不可自定义，没有存下来的配置。</p>
+  <h3>平台与最低版本</h3>
+  <p>只改 macOS App；最低版本不变。</p>
+  <h3>发布</h3>
+  <p>无新权限、entitlement 或隐私清单条目；不影响公证与 Sparkle。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>ViewModel 与路由</strong>（AppCore 四行与三个测试文件）
+      <ul>
+        <li><code>generationOptionsButtonOpensTheFocusedPanesImage</code></li>
+        <li><code>generationOptionsButtonIsDisabledWithoutAnImage</code></li>
+        <li><code>toolbarButtonTargetsTheFocusedPanesImage</code>、<code>toolbarButtonFallsBackToTheSidebarsImageOnAnEmptyTab</code>、<code>toolbarButtonHasNothingToActOnWithoutAnImage</code></li>
+        <li><code>globalOptionsClosesThePopoverAndOpensTheSettingsPage</code></li>
+      </ul>
+    </li>
+    <li><strong>工具栏、弹窗与菜单</strong>（App 五行）：编译核实三种样式都有按钮、Editor 菜单只剩 Code Folding；弹窗的位置、高度、按钮与灰掉交给用户目视。</li>
+    <li><strong>文字与文档</strong>（最后三行）：仓库里不再有指向 Editor › Generation Options 的说明（0111 原文与提案索引除外）。</li>
+  </ol>
+  <p>本机是 Ultra，本机构建与测试：Packages 跑受影响的 AppCore 套件，App 用 Tuist workspace 编一次；原生工程不变，不用改 Tuist 描述。不启动 App。收尾时判断：预计不需要配套文章，没有新术语。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>3 条，最近一条：Accepted</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-11-29</td><td>Created as Draft</td><td>用户用过 0111 的 Editor 菜单入口后认为不方便，要求回到工具栏弹窗，设置页的全局选项不动。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>agent 自定的假设</td><td>弹窗内容沿用 sheet 的按镜像覆盖编辑；Editor 菜单项删除而不是两处都留；去掉 Done；Global Options… 先关弹窗；最大高度按屏幕算。均在简报里列出。</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>Accepted</td><td>用户批准，开始实现；确认 Editor 菜单项删掉、只留工具栏按钮，其余假设照提案执行。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
