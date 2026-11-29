@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - AppCore 放开 macOS 限定，iOS 改走 SelectionRoute</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> AppCore 放开 macOS 限定，iOS 改走 SelectionRoute</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>所属愿景</dt><dd>iOS 版功能对齐（第四步）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-app-core-off-macos-gate.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">方案与非目标</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>愿景第四步，打地基，Mac 的行为不变。<code>RuntimeViewerAppCore</code> 里有 51 个文件整个只在 macOS 上编，这一篇放开其中没有硬阻塞的 40 个：导出与批量导出、泛型特化、按镜像的生成选项、命名词云、Open Quickly、书签、Filter Scope、来源选择器的内容、<code>AppRoute</code>、<code>MainViewModel</code> / <code>MainRoute</code> 等；散在其它文件里、只因为「只有 Mac 用」才加的局部 <code>#if</code> 也一并去掉。卡住这些文件的是三个 RxAppKit 类型，各自换成跨平台的写法：<code>Differentiable</code> 改从直接依赖的 DifferenceKit 取；书签列表的 <code>OutlineMove</code> 换成 AppCore 自己的 <code>ListMove</code>；历史菜单的 <code>RxMenuItemRepresentable</code> 遵循挪进 AppUI。</p>
+  <p>iOS 删掉自己的 <code>MainViewModel</code> 和 <code>MainRoute</code>，改用 AppCore 的同名类型。侧栏与内容区照 Mac 的做法经 <code>DocumentState.selectionRouter</code> 导航，由 iOS 的 <code>MainCoordinator</code> 分发路由；把 <code>SelectionRoute</code> 换成内容路由的映射收进 AppCore，两端共用。<code>appRouter</code> 在 iOS 上有了真实实现，用来打开设置；iOS 的内容区开始跟随 Settings › Transformer。</p>
+  <p>继续只在 macOS 上编的有 11 个文件：MCP 四个，附加进程的 ViewModel 与 SIP 检查两个，欢迎窗口与新功能介绍五个。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">批准这份提案就可以开工</p>
+    <ol>
+      <li>路线、先做哪块、怎么推进、能不能用模拟器自查，这四件事已在 2026-11-29 定下（见决策日志），这里没有别的未决问题。</li>
+      <li>「我自己定的」几条见决策日志里标「自定」的行，你都可以推翻。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-moved"></i>移动</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <h3>改了什么：模块与类型</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Modules and types changed">
+    <rect class="group" x="10" y="10" width="310" height="120" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerArchitectures</text>
+    <rect class="box-changed" x="22" y="42" width="286" height="36" rx="6"/><text x="32" y="58">@_exported import DifferenceKit</text><text class="caption" x="32" y="72">all platforms (was: via RxAppKit, macOS)</text>
+    <rect class="box-changed" x="22" y="86" width="286" height="32" rx="6"/><text x="32" y="106">DifferentiableBox: no #if</text>
+
+    <rect class="group" x="340" y="10" width="650" height="250" rx="10"/>
+    <text class="group-label" x="352" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-added" x="352" y="42" width="300" height="40" rx="6"/><text x="362" y="59">ListMove, Array.move(_:)</text><text class="caption" x="362" y="74">replaces RxAppKit's OutlineMove</text>
+    <rect class="box-moved" x="672" y="42" width="306" height="40" rx="6"/><text x="682" y="59">ContentRoute.init?(_ selectionRoute:)</text><text class="caption" x="682" y="74">from the Mac's EditorAreaCoordinator</text>
+    <rect class="box-changed" x="352" y="92" width="626" height="56" rx="6"/><text x="362" y="110">40 files lose #if os(macOS)</text><text class="caption" x="362" y="126">Exporting  BatchExporting  Specialization  NamingWordCloud  OpenQuickly  ImageGenerationOptions</text><text class="caption" x="362" y="140">FrameworkLoad  SourcePickerContent  Bookmarks  Scope  AttachAvailability  Engine/*  AppRoute</text>
+    <rect class="box-changed" x="352" y="158" width="300" height="40" rx="6"/><text x="362" y="175">MainViewModel, MainRoute</text><text class="caption" x="362" y="190">shared by both apps</text>
+    <rect class="box-changed" x="672" y="158" width="306" height="40" rx="6"/><text x="682" y="175">perform(_:on:), Transformer</text><text class="caption" x="682" y="190">context actions; settings read on iOS</text>
+    <rect class="box-kept" x="352" y="208" width="626" height="40" rx="6"/><text x="362" y="225">still macOS only (11)</text><text class="caption" x="362" y="240">MCP/* x4  AttachToProcessViewModel  SIPChecker  FeatureRelease  Onboarding* x3  WelcomeWindowPolicy</text>
+
+    <rect class="group" x="10" y="150" width="310" height="160" rx="10"/>
+    <text class="group-label" x="22" y="170">RuntimeViewerAppUI</text>
+    <rect class="box-added" x="22" y="182" width="286" height="36" rx="6"/><text x="32" y="198">ListMove.init?(_ outlineMove:)</text><text class="caption" x="32" y="212">AppKit</text>
+    <rect class="box-moved" x="22" y="224" width="286" height="36" rx="6"/><text x="32" y="240">NavigationHistoryItem:</text><text class="caption" x="32" y="254">RxMenuItemRepresentable (AppKit)</text>
+    <rect class="box-added" x="22" y="266" width="286" height="36" rx="6"/><text x="32" y="282">AppRouter, AppRouterKey.liveValue</text><text class="caption" x="32" y="296">UIKit: presents settings</text>
+
+    <rect class="group" x="340" y="280" width="650" height="180" rx="10"/>
+    <text class="group-label" x="352" y="300">RuntimeViewerUsingUIKit (iOS, jailbroken, visionOS)</text>
+    <rect class="box-removed" x="352" y="312" width="300" height="32" rx="6"/><text class="strike" x="362" y="332">MainViewModel (app target)</text>
+    <rect class="box-removed" x="672" y="312" width="306" height="32" rx="6"/><text class="strike" x="682" y="332">enum MainRoute {initial,select,inspect,settings}</text>
+    <rect class="box-changed" x="352" y="354" width="626" height="40" rx="6"/><text x="362" y="371">MainCoordinator: BaseCoordinator&lt;AppCore.MainRoute&gt;, fanOut(routeSignal)</text><text class="caption" x="362" y="386">settings through appRouter</text>
+    <rect class="box-changed" x="352" y="404" width="300" height="44" rx="6"/><text x="362" y="421">ContentCoordinator</text><text class="caption" x="362" y="437">pop -> .backward; no own subscription</text>
+    <rect class="box-changed" x="672" y="404" width="306" height="44" rx="6"/><text x="682" y="421">SidebarCoordinator</text><text class="caption" x="682" y="437">root reached -> .switchImage(nil)</text>
+
+    <rect class="group" x="10" y="330" width="310" height="130" rx="10"/>
+    <text class="group-label" x="22" y="350">RuntimeViewerUsingAppKit (Mac)</text>
+    <rect class="box-changed" x="22" y="362" width="286" height="40" rx="6"/><text x="32" y="379">EditorAreaCoordinator</text><text class="caption" x="32" y="394">uses ContentRoute(_:)</text>
+    <rect class="box-changed" x="22" y="410" width="286" height="40" rx="6"/><text x="32" y="427">Bookmark view controllers x2</text><text class="caption" x="32" y="442">nodeMoved().compactMap(ListMove.init)</text>
+
+    <path class="arrow" d="M 308 382 L 672 70"/>
+    <path class="arrow" d="M 660 374 L 760 82"/>
+    <path class="arrow arrow-weak" d="M 660 360 L 520 198"/>
+    <path class="arrow arrow-weak" d="M 308 200 L 352 62"/>
+  </svg>
+  </div>
+  <p class="figure-caption">实线：调用共用的内容路由映射；虚线：iOS 的主协调器用 AppCore 的 MainViewModel / MainRoute，AppUI 的转换产出 ListMove。</p>
+
+  <h3>iOS 的导航数据流（改后）</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="iOS navigation data flow">
+    <rect class="box-changed" x="20" y="20" width="290" height="50" rx="6"/><text x="30" y="40">Sidebar: tap an image</text><text class="caption" x="30" y="58">trigger(.switchImage(node))</text>
+    <rect class="box-changed" x="355" y="20" width="290" height="50" rx="6"/><text x="365" y="40">Sidebar: tap an object</text><text class="caption" x="365" y="58">trigger(.selectAtRoot(object))</text>
+    <rect class="box-kept" x="690" y="20" width="290" height="50" rx="6"/><text x="700" y="40">Content: Jump to Definition</text><text class="caption" x="700" y="58">trigger(.open(object, in: .focusedTab))</text>
+
+    <rect class="box-kept" x="300" y="110" width="400" height="50" rx="6"/><text x="310" y="130">DocumentState.selectionRouter</text><text class="caption" x="310" y="148">applies to currentImageNode, editorArea history; emits routeSignal</text>
+    <path class="arrow" d="M 165 70 L 360 110"/>
+    <path class="arrow" d="M 500 70 L 500 110"/>
+    <path class="arrow" d="M 835 70 L 640 110"/>
+
+    <rect class="box-added" x="300" y="200" width="400" height="44" rx="6"/><text x="310" y="219">iOS MainCoordinator.fanOut</text><text class="caption" x="310" y="235">like the Mac's</text>
+    <path class="arrow" d="M 500 160 L 500 200"/>
+
+    <rect class="box-kept" x="40" y="290" width="300" height="50" rx="6"/><text x="50" y="310">SidebarCoordinator</text><text class="caption" x="50" y="328">.switchImage -> .clickedNode / .back</text>
+    <rect class="box-moved" x="380" y="290" width="260" height="50" rx="6"/><text x="390" y="310">ContentRoute(selectionRoute)</text><text class="caption" x="390" y="328">shared; .next over placeholder -> .root</text>
+    <rect class="box-kept" x="680" y="290" width="300" height="50" rx="6"/><text x="690" y="310">ContentCoordinator</text><text class="caption" x="690" y="328">+ show secondary column when collapsed</text>
+    <path class="arrow" d="M 400 244 L 220 290"/>
+    <path class="arrow" d="M 510 244 L 510 290"/>
+    <path class="arrow" d="M 640 315 L 680 315"/>
+
+    <path class="arrow arrow-weak" d="M 120 290 C 60 220, 60 160, 300 140"/>
+    <text class="caption" x="20" y="200">back to root: .switchImage(nil)</text>
+    <path class="arrow arrow-weak" d="M 900 290 C 960 220, 960 160, 700 140"/>
+    <text class="caption" x="790" y="200">page popped: .backward</text>
+    <text class="caption" x="300" y="380">A fanned-out .back pops only when the screen is deeper than the state, so one Back pops one level.</text>
+  </svg>
+  </div>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <p><code>AC</code> = <code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/</code>，<code>AUI</code> = <code>…/RuntimeViewerAppUI/</code>，<code>ARC</code> = <code>…/RuntimeViewerArchitectures/</code>，<code>MAC</code> = <code>RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/</code>，<code>IOS</code> = <code>RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/</code>，<code>T</code> = <code>RuntimeViewerPackages/Tests/</code>。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerPackages/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 DifferenceKit（<code>from: "1.3.0"</code>）；Architectures 无条件依赖它；AppCore 的 <code>RuntimeViewerInjection</code> 去掉平台条件</td><td><code>Differentiable</code> 与注入可用性跨平台</td><td class="numeric">1</td></tr>
+      <tr><td>三个 workspace 的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>只换 <code>originHash</code>，pin 不动</td><td>清单变了</td><td class="numeric">1</td></tr>
+      <tr><td><code>ARC/RuntimeViewerArchitectures.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>无条件 <code>@_exported import DifferenceKit</code></td><td>两端都拿到 <code>Differentiable</code></td><td class="numeric">1</td></tr>
+      <tr><td><code>ARC/DifferentiableBox.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉两处 <code>#if canImport(AppKit)</code></td><td>跨平台</td><td class="numeric">1</td></tr>
+      <tr><td>AC 里 15 个带 <code>Differentiable</code> / <code>OutlineNodeType</code> 局部 <code>#if</code> 的文件</td><td><span class="tag tag-changed">修改</span></td><td>去掉遵循外的 <code>#if</code> 与只包 <code>import RxAppKit</code> 的 <code>#if</code></td><td>跨平台</td><td class="numeric">1</td></tr>
+      <tr><td><code>AC/RuntimeObject/RuntimeObjectCellDisplayable.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉整文件 <code>#if</code></td><td>只用 RxCocoa 的 <code>Driver</code></td><td class="numeric">1</td></tr>
+      <tr><td><code>AC/Sidebar/ListMove.swift</code> · <code>ListMove</code>、<code>Array.move(_:)</code></td><td><span class="tag tag-added">新增</span></td><td>平铺列表的一次移动与它的应用</td><td>取代 <code>OutlineMove</code></td><td class="numeric">2</td></tr>
+      <tr><td>两个书签 ViewModel</td><td><span class="tag tag-changed">修改</span></td><td><code>Input.moveBookmark: Signal&lt;ListMove&gt;</code>；去掉整文件 <code>#if</code></td><td>跨平台</td><td class="numeric">2</td></tr>
+      <tr><td><code>AUI/Sidebar/ListMove+OutlineMove.swift</code></td><td><span class="tag tag-added">新增</span></td><td>根层的移动转成 <code>ListMove</code>，嵌套的给 <code>nil</code>（AppKit）</td><td>Mac 书签页的转换</td><td class="numeric">2</td></tr>
+      <tr><td>Mac 两个书签页</td><td><span class="tag tag-changed">修改</span></td><td><code>nodeMoved().compactMap(ListMove.init)</code></td><td>新输入类型</td><td class="numeric">2</td></tr>
+      <tr><td><code>AC/Main/NavigationHistorySnapshot.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉 <code>RxMenuItemRepresentable</code>、<code>import RxAppKit</code> 与整文件 <code>#if</code></td><td>跨平台</td><td class="numeric">2</td></tr>
+      <tr><td><code>AUI/Main/NavigationHistoryItem+RxMenuItemRepresentable.swift</code></td><td><span class="tag tag-moved">移动</span></td><td><code>@retroactive RxMenuItemRepresentable</code>（AppKit）</td><td>Mac 历史菜单照旧</td><td class="numeric">2</td></tr>
+      <tr><td>AC 的导出 6、批量导出 7、特化 5、命名词云 5、Open Quickly、按镜像生成选项、FrameworkLoad、来源选择器内容、Scope、AttachAvailability、<code>Engine/*</code> 五个</td><td><span class="tag tag-changed">修改</span></td><td>去掉整文件 <code>#if os(macOS)</code></td><td>没有平台阻塞</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/ContextMenus/ViewModel+RuntimeObjectAction.swift</code> 及五个调用点</td><td><span class="tag tag-changed">修改</span></td><td>去掉 <code>#if os(macOS)</code></td><td>右键动作两端共用</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/Content/ContentTextViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>转换配置与开发者延时两端都读设置；三个 SourceEditor 标记取自 <code>Settings.Editor</code></td><td>iOS 跟随 Transformer</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/Base/ViewModel.swift</code> · <code>Settings.Editor</code> 三个开关</td><td><span class="tag tag-changed">修改</span></td><td>两端都编；非 macOS 返回 <code>false</code></td><td>UIKit 版的桥不画它们</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/GenerationOptions/SettingsAccess+GenerationOptions.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>转换配置两端都合并</td><td>与内容区一致，缓存键对得上</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/Document/DocumentSession.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>最近打开的镜像在所有平台上记</td><td>起始页（5c）要用</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/Main/MainViewModel.swift</code>、<code>MainRoute.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉整文件 <code>#if</code>；<code>SIPChecker</code> 那一支留 macOS，其余平台本机附加为 <code>.unsupported</code></td><td>两端共用</td><td class="numeric">4</td></tr>
+      <tr><td><code>IOS/Main/MainViewModel.swift</code></td><td><span class="tag tag-removed">删除</span></td><td>—</td><td>并进 AppCore</td><td class="numeric">4</td></tr>
+      <tr><td><code>IOS/Main/MainCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 iOS 的 <code>MainRoute</code>；<code>.main(engine)</code> 起步；<code>fanOut</code>；设置走 <code>appRouter</code></td><td>照 Mac 的结构</td><td class="numeric">4、5</td></tr>
+      <tr><td><code>IOS/Main/MainSplitViewController.swift</code>、<code>IOS/App/SceneDelegate.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>绑定窗口标题；起步路由 <code>.main(engine)</code></td><td>合并后的类型</td><td class="numeric">4</td></tr>
+      <tr><td><code>T/RuntimeViewerAppCoreTests/AppTargetBoundaryTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 iOS target 的例外</td><td>不再需要</td><td class="numeric">4</td></tr>
+      <tr><td><code>AC/Content/ContentRoute.swift</code> · <code>ContentRoute.init?(_:)</code></td><td><span class="tag tag-moved">移动</span></td><td>Mac <code>contentRoute(for:)</code> 的映射</td><td>两端共用</td><td class="numeric">5</td></tr>
+      <tr><td><code>MAC/EditorArea/EditorAreaCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>改用 <code>ContentRoute(_:)</code></td><td>同上</td><td class="numeric">5</td></tr>
+      <tr><td><code>AC/Sidebar/Root/SidebarRootViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点镜像两端都 <code>.switchImage(node)</code></td><td>iOS 走 <code>SelectionRoute</code></td><td class="numeric">5</td></tr>
+      <tr><td><code>AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点对象：macOS <code>.open</code>、其余 <code>.selectAtRoot</code>；新标签、下一栏、右键动作两端都编</td><td>iOS 侧栏行为不变</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/Content/ContentCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>返回一页触发 <code>.backward</code>；<code>.back</code> 只在栈比历史深时 pop</td><td>状态与画面一致</td><td class="numeric">5</td></tr>
+      <tr><td><code>IOS/Sidebar/SidebarCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>回到根页触发 <code>.switchImage(nil)</code>；<code>.back</code> 只在显示对象列表时 pop</td><td>同上</td><td class="numeric">5</td></tr>
+      <tr><td><code>AC/App/AppRoute.swift</code> · <code>UnimplementedRouter</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉整文件 <code>#if</code>；UIKit 上补 <code>Presentable</code> 空实现</td><td>iOS 有 <code>appRouter</code></td><td class="numeric">6</td></tr>
+      <tr><td><code>AUI/App/AppRouter+UIKit.swift</code> · <code>AppRouter</code></td><td><span class="tag tag-added">新增</span></td><td>在前台窗口上弹出设置（iOS、visionOS）</td><td><code>appRouter</code> 的 iOS 真实值</td><td class="numeric">6</td></tr>
+      <tr><td><code>AC/Reports/ReportViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>「打开设置」两端都编</td><td>有了 <code>appRouter</code></td><td class="numeric">6</td></tr>
+      <tr><td><code>T/…/ListMoveTests.swift</code>、<code>ListMoveOutlineMoveTests.swift</code>、<code>ContentRouteSelectionRouteTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>新类型与映射的测试</td><td>第 2、5 步</td><td class="numeric">2、5</td></tr>
+      <tr><td>现有的转换选项合并测试（实现时定位）</td><td><span class="tag tag-changed">修改</span></td><td>合并结果取自设置</td><td>第 3 步</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code>、<code>RuntimeViewerPackages/Sources/AGENTS.md</code>、愿景</td><td><span class="tag tag-changed">修改</span></td><td>iOS 的导航规则；AppCore 只在有平台阻塞时才限定 macOS；愿景第四、五步改写</td><td>规则要在目录里</td><td class="numeric">7</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>方案与非目标</h2>
+  <ol>
+    <li><strong>DifferenceKit 成为 <code>RuntimeViewerArchitectures</code> 在所有平台上的直接依赖</strong>，<code>DifferentiableBox</code> 与所有 <code>Differentiable</code> 遵循去掉平台条件。</li>
+    <li><strong><code>OutlineMove</code> 换成 AppCore 的 <code>ListMove</code></strong>，语义照 SwiftUI 的 <code>onMove(perform:)</code> 与 <code>move(fromOffsets:toOffset:)</code>；AppUI 补 Mac 一侧的转换。</li>
+    <li><strong><code>NavigationHistoryItem</code> 的 <code>RxMenuItemRepresentable</code> 遵循挪进 AppUI。</strong></li>
+    <li><strong>放开 40 个整文件与局部限定</strong>：右键动作、转换选项与开发者延时、最近打开的镜像、Report 的「打开设置」；<code>SIPChecker</code> 那一支留 macOS；三个 SourceEditor 能力开关在 iOS 上保持 <code>false</code>。</li>
+    <li><strong><code>MainViewModel</code> / <code>MainRoute</code> 合并</strong>：iOS 删掉自己的两个类型，<code>.main(engine)</code> 起步，iOS 暂不处理的 case 返回 <code>.none()</code>；边界测试的例外删掉。</li>
+    <li><strong>iOS 照 Mac 经 <code>SelectionRoute</code> 导航</strong>：侧栏点镜像 <code>.switchImage</code>、点对象 <code>.selectAtRoot</code>（保持今天替换内容页的样子）；<code>MainCoordinator</code> 分发；映射收进 AppCore 两端共用；两处返回各触发 <code>.switchImage(nil)</code> / <code>.backward</code>，分发回来的 <code>.back</code> 只在画面比状态深时 pop；回到侧栏根页不清空内容区，与 Mac 相同。</li>
+    <li><strong><code>appRouter</code> 的 iOS 实现</strong>：在前台窗口上以 form sheet 弹出设置，<code>.settingsPage</code> 先打开首页；侧栏齿轮改走它。</li>
+    <li><strong>iOS 内容区跟随 Settings › Transformer。</strong></li>
+  </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">非目标</p>
+    <ul>
+      <li>任何新的 iOS 界面：Inspector、标签页与历史菜单、Find、Report、书签页、Filter Scope、导出、特化、来源选择器、iPad 多栏，都在第五步各篇（导航 5a、侧栏 5b、工具 5c、来源 5d、iPad 5e）。</li>
+      <li>只为某个 iOS 界面服务的 AppUI 项挪到用它的篇目：UIKit 链接属性与 <code>UITextView</code> 点击跳转（5a）、iOS 引擎图标（Report，5b）、跳转栏 / Find / 过滤框 / 来源选择器的 UIKit 适配。</li>
+      <li>侧栏两级路由枚举在 iOS 上的放开，以及镜像右键动作：要 iOS 的侧栏标签协调器，随 5b。</li>
+      <li><code>finderClient</code> 的 iOS 实现：iOS 没有 Finder，到有入口的篇目再定。</li>
+      <li>iOS 上启动连接断开通知、Find 语料派生数据、设备给自己的进程注入（5d、5b、5d）。</li>
+      <li>欢迎窗口、新功能介绍、MCP、helper 的附加界面留在 macOS；Mac 行为不变。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary><code>ListMove</code></summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">/// One move of rows in a flat list, as SwiftUI's `onMove(perform:)` reports it.</span>
+<span class="token-keyword">public struct</span> <span class="token-type">ListMove</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public var</span> sourceOffsets: <span class="token-type">IndexSet</span>
+    <span class="token-keyword">public var</span> destinationOffset: <span class="token-type">Int</span>
+    <span class="token-keyword">public init</span>(sourceOffsets: <span class="token-type">IndexSet</span>, destinationOffset: <span class="token-type">Int</span>)
+}
+<span class="token-keyword">extension</span> <span class="token-type">Array</span> {
+    <span class="token-keyword">public mutating func</span> move(<span class="token-keyword">_</span> listMove: <span class="token-type">ListMove</span>)
+}
+<span class="token-comment">// AppUI, AppKit only</span>
+<span class="token-keyword">extension</span> <span class="token-type">ListMove</span> {
+    <span class="token-keyword">public init</span>?(<span class="token-keyword">_</span> outlineMove: <span class="token-type">OutlineMove</span>)   <span class="token-comment">// nil for a move inside a group</span>
+}</code></pre>
+      <p>先例：SwiftUI 的 <code>DynamicViewContent.onMove(perform:)</code> 与 <code>MutableCollection.move(fromOffsets:toOffset:)</code>。<code>move(_:)</code> 的语义与 RxAppKit 的 <code>OutlineMove.applyToRoots(_:)</code> 相同，测试逐条对照。</p>
+    </div>
+  </details>
+  <details>
+    <summary><code>ContentRoute(_:)</code> 与 iOS 的分发</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">ContentRoute</span> {
+    <span class="token-keyword">public init</span>?(<span class="token-keyword">_</span> selectionRoute: <span class="token-type">SelectionRoute</span>)
+}</code></pre>
+      <p>逐条照搬 Mac 的 <code>contentRoute(for:)</code>：<code>.open</code> 到新标签为 <code>.root</code>，其余 <code>.open</code> 为 <code>.next</code>，<code>.openImage</code> 为 <code>.image</code>，<code>.selectAtRoot</code> 为 <code>.root</code>，带高亮的用 <code>…Highlighting</code>。iOS 再改写一次：内容栈只有占位页时 <code>.next</code> 换成 <code>.root</code>；<code>.image</code> 仍不处理（跳转栏在 5a）。</p>
+      <p>iOS <code>MainCoordinator</code> 用 <code>.main(engine)</code> 起步，绑定 <code>MainViewModel</code> 的窗口标题，其余输入给空信号；<code>fanOut</code> 把 <code>.switchImage</code> 交给侧栏、其余交给内容区，进入内容的路由在折叠的 iPhone 上显示内容栏；不处理 <code>.switchEngine</code>（来源切换在 5d）与 Inspector（5a）。</p>
+    </div>
+  </details>
+  <details>
+    <summary>返回与状态</summary>
+    <div class="details-body">
+      <ul>
+        <li>内容区：作为导航控制器的 delegate，<code>didShow</code> 时栈变浅就触发 <code>.backward</code>；分发回来的 <code>.back</code> 只在「内容页数 &gt; 焦点标签历史的 <code>currentIndex + 1</code>」时 pop。</li>
+        <li>侧栏：<code>didShow</code> 到根页且 <code>currentImageNode != nil</code> 时触发 <code>.switchImage(nil)</code>；分发回来的 <code>.back</code> 只在栈顶是对象列表时 pop。</li>
+        <li>两条合起来：按钮返回、手势返回、状态驱动的返回都只退一层，<code>DocumentState</code> 始终与画面一致。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary><code>appRouter</code> 的 iOS 实现与 SourceEditor 能力开关</summary>
+    <div class="details-body">
+      <p>AppUI 新增 UIKit 版 <code>AppRouter</code>（<code>fileprivate static let shared</code>，经 <code>AppRouterKey</code> 取）：<code>.settings</code> 与 <code>.settingsPage</code> 都在前台活跃 scene 的 key window 最上层的控制器上以 form sheet 弹出新的 <code>SettingsViewController</code>，已经在显示时不重复弹；补 XCoordinator 要的 <code>viewController</code> / <code>router(for:)</code> 空实现。UIFoundation 的 iOS 设置控制器没有选页接口，<code>.settingsPage</code> 先打开首页。</p>
+      <p><code>Settings.Editor</code> 的注释标签、宏展开、C 导入名标签三个开关两端都编，非 macOS 返回 <code>false</code>（UIKit 版的桥不画它们）；<code>ContentTextViewModel</code> 与 <code>SettingsAccess.mergingRequestOptions(into:)</code> 都读这三个开关和 <code>settings.transformer</code>。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>AppCore 的平台限定（51 个整文件，按阻塞原因）</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>原因</th><th>文件</th><th>结论</th></tr></thead>
+        <tbody>
+          <tr><td>没有平台阻塞</td><td>导出、批量导出、特化、命名词云、Open Quickly、按镜像生成选项、FrameworkLoad、来源选择器内容、<code>AppRoute</code>、两个书签、Scope、<code>MainRoute</code>、<code>MainViewModel</code>、<code>NavigationHistorySnapshot</code></td><td>放开</td></tr>
+          <tr><td>要引擎管理器</td><td><code>RuntimeEngineManager+Reactive</code>、<code>RuntimeFileDependencyCaches</code>、<code>RuntimeFrameworkInstanceRetirement</code></td><td>放开（0099 之后引擎管理在 iOS 上也编）</td></tr>
+          <tr><td>用户通知</td><td><code>UserNotificationCenterClient</code>、<code>RuntimeConnectionNotificationService</code></td><td>放开，iOS 这一篇不启动</td></tr>
+          <tr><td>注入可用性</td><td><code>AttachAvailability</code></td><td>放开，只差 manifest 条件</td></tr>
+          <tr><td>helper 与 <code>csrutil</code></td><td><code>AttachToProcessViewModel</code>、<code>SIPChecker</code></td><td>留在 macOS</td></tr>
+          <tr><td>MCP</td><td><code>MCP/*</code> 四个</td><td>留在 macOS</td></tr>
+          <tr><td>Mac 独有的窗口</td><td><code>FeatureRelease</code>、<code>Onboarding*</code> 三个、<code>WelcomeWindowPolicy</code></td><td>留在 macOS</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>三个 RxAppKit 类型</summary>
+    <div class="details-body">
+      <ul>
+        <li><code>OutlineNodeType</code>：不是阻塞，RxUIKit 也声明了同名协议（<code>UICollectionView+Rx.swift:7</code>）。</li>
+        <li><code>Differentiable</code>：来自 DifferenceKit，RxAppKit 导出它而 RxUIKit 不依赖它；DifferenceKit 本身支持 iOS、macOS、tvOS、watchOS，锁文件里已有 pin。</li>
+        <li><code>OutlineMove</code>：RxAppKit 独有，AppCore 只在书签里用 <code>applyToRoots(_:)</code>，书签是平铺列表。</li>
+        <li><code>RxMenuItemRepresentable</code>：RxAppKit 独有，只有 <code>NavigationHistoryItem</code> 遵循。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>两端的路由分发与 <code>appRouter</code></summary>
+    <div class="details-body">
+      <ul>
+        <li>Mac 的 <code>MainCoordinator.fanOut</code> 把 <code>.switchImage</code> 交给侧栏，其余交给 <code>EditorAreaCoordinator</code>，由私有的 <code>contentRoute(for:)</code> 映射。</li>
+        <li>iOS 的内容协调器自己订阅 <code>routeSignal</code>、只认 <code>.open</code>；侧栏点对象走 iOS 的 <code>MainRoute.select</code>、点镜像走 <code>SidebarRoute.clickedNode</code>；两处返回都直接 pop，不更新 <code>DocumentState</code>。</li>
+        <li><code>.selectAtRoot</code> 的含义是「焦点标签的历史变成这一个对象」，与 iOS 今天侧栏点对象替换内容页相同。</li>
+        <li><code>appRouter</code> 的接口与真实实现都只在 macOS；AppCore 里用它的是 Report 的「打开设置」与按镜像生成选项页。</li>
+        <li><code>@AssociatedValue</code> 宏只读枚举体的直接成员，<code>#if</code> 里的 case 拿不到访问器，所以 <code>MainRoute</code> 不给单个 case 加平台条件。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>7 条，都已否</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>不单做这一篇，拆进第五步各篇按需放开</strong>：用户选了先做这一篇，否则几篇反复改同一批文件。</li>
+        <li><strong>AppCore 自己声明 <code>OutlineNode</code> 协议</strong>：不必，RxUIKit 已有同名协议。</li>
+        <li><strong>照搬 <code>OutlineMove</code> 进 AppCore</strong>：它是 outline 的移动，书签只用到根层。</li>
+        <li><strong>iOS 侧栏点对象也走 <code>.open(…, in: .focusedTab)</code></strong>：每点一次都叠一层、进历史，iPhone 上回侧栏要连按几次返回；iPhone 的历史怎么呈现留给 5a 的原型。</li>
+        <li><strong>给 <code>MainRoute</code> 的 Mac 专属 case 加 <code>#if</code></strong>：宏不处理；case 只带 Foundation 与 Core 的类型。</li>
+        <li><strong>iOS 保留自己的 <code>MainRoute.settings</code>、不做 <code>appRouter</code></strong>：Report 与按镜像生成选项页在 iOS 上就会撞上测试值。</li>
+        <li><strong>链接属性、引擎图标也放进这一篇</strong>：没有界面就验不了，挪到用它们的篇目。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>Mac</strong>：无变化。</li>
+    <li><strong>iOS 三个 App</strong>：Settings › Transformer 开始作用于内容区；iPad 上回到侧栏根页时内容区保留原对象（与 Mac 相同）；其余照旧。</li>
+    <li><strong>数据</strong>：iOS 开始记录最近打开的镜像（<code>AppDefaults</code> 已有的键），起始页在 5c 才读；设置文件不变。</li>
+    <li><strong>平台</strong>：最低版本不变；AppCore 在 tvOS 上多编 40 个文件（没有 tvOS App）。</li>
+    <li><strong>发布</strong>：无新权限与 entitlement；iOS App 多链接 DifferenceKit。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>DifferenceKit 跨平台</strong> —— 行为：<code>macAppBuildsUnchanged</code>、<code>differentiableConformancesCompileOnIOS</code></li>
+    <li><strong><code>ListMove</code> 与历史菜单项</strong> —— 行为：<code>listMoveMovesRowsDownPastTheirOwnOffsets</code>、<code>listMoveMovesRowsUp</code>、<code>listMoveIgnoresOffsetsOutOfRange</code>、<code>listMoveMatchesOutlineMoveApplyToRoots</code>、<code>outlineMoveAtTheFirstLevelBecomesAListMove</code>、<code>outlineMoveInsideAGroupBecomesNil</code>、<code>macBookmarkReorderingUnchanged</code></li>
+    <li><strong>放开没有阻塞的文件与局部分支</strong> —— 行为：<code>requestOptionsTakeTheTransformerFromSettings</code>、<code>appCoreBuildsOnIOSWithTheFortyFilesOpen</code></li>
+    <li><strong><code>MainViewModel</code> / <code>MainRoute</code> 合并</strong> —— 行为：<code>iOSTargetDeclaresNoViewModel</code>、<code>iOSWindowStartsWithTheMainRoute</code>（模拟器自查）</li>
+    <li><strong>iOS 经 <code>SelectionRoute</code> 导航</strong> —— 行为：<code>contentRouteMapsEverySelectionRouteAsTheMacDid</code>、<code>sidebarImageTapSwitchesTheDocumentsImage</code>、<code>sidebarObjectTapMakesTheTabsHistoryThatObject</code>；模拟器自查 iPhone 与 iPad：点镜像、点对象、跳转、按钮返回、手势返回，每次状态与画面一致、一次返回只退一层</li>
+    <li><strong><code>appRouter</code> 的 iOS 实现</strong> —— 行为：<code>settingsGearPresentsSettingsThroughTheAppRouter</code>、<code>transformerSettingChangesTheContentPane</code>（模拟器自查）</li>
+    <li><strong>文档</strong> —— 两份 <code>AGENTS.md</code> 与愿景；行为：<code>rulesSayWhyAFileMayStayMacOnly</code></li>
+  </ol>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>7 条，最近一条：自定 iPad 回到侧栏根页时保留内容区</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-11-29</td><td>Created as Draft</td><td>用户要求继续 iOS 适配、把 Mac 的功能都搬过去；按愿景先做第四步，调研了 AppCore 的平台限定、两端的路由分发与 AppUI 的 UIKit 缺口</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>用户选定：先单独做第四步，再把第五步拆成五篇</td><td>导航、侧栏、工具、来源、iPad 多栏编辑区；第五步先做导航</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>用户选定：每篇批准后再动手；agent 先在 iPhone 与 iPad 模拟器上自查，再交用户验收</td><td>模拟器授权覆盖这一系列提案</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>自定：AppUI 的链接属性、iOS 引擎图标与各 UIKit 适配挪到用它们的篇目</td><td>没有界面就验不了；愿景随之改写</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>自定：iOS 侧栏点对象用 <code>.selectAtRoot</code></td><td>保持今天的样子；iPhone 的历史呈现留给 5a</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>自定：欢迎窗口与新功能介绍的五个文件留在 macOS</td><td>Mac 的产品界面；OnBoardingKit 只有 AppKit</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>自定：iPad 回到侧栏根页时保留内容区</td><td>与 Mac 一致（0076 的决定）</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
