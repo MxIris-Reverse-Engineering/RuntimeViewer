@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 /// One reference as the command line's `--json` and the MCP tools report it:
 /// flat, every address a hexadecimal string — a client reading JSON numbers as
