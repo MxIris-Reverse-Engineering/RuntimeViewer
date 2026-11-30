@@ -77,6 +77,11 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
   `defaultSeparatorInsets.trailing`（初值 0，列表协调器会不会改没读）；颜色是 AppKit 行视图的默认分隔线色，即
   `NSColor.separatorColor`（`+[NSTableView _defaultGridColor]`）；最后一行不画；本行与下一行恰有一行被选中时不画，所以选中行
   自己和它上一行都没有线（`drawsSeparator` 0x19B14F2F0、`_separatorRect` 0x19B14F7BC、`drawSeparator(in:)` 0x19B14FDC0）。[D]
+  我们的行视图把线的右端收在 cell 的右缘，而不是行的右缘（AppKit 27.2，2026-11-30 补读）：inset 样式下选中块离行两端各
+  `rowBackgroundInset`（10pt，`-[NSTableRowView _selectionViewRect]` 0x18AF5A6E8）；AppKit 自己画的分隔线右端在行的右缘减去
+  `rowContentInset` 与 `rowContentPadding`（10 + 6pt，`-[NSTableRowView _separatorRect]` 0x18A5D9B84），正是表格放单列
+  cell 的位置（`tableColumnInsetsWithIntercellSpacingWidth:…` 0x18A789024，取值见 `-[NSTableViewStyleData _updateProperties]`
+  0x18A788934），比选中块右缘再往里 6pt，与 Xcode 截图里的线一致。[D]
 - **打开**：单击只选中；双击或回车打开（`contextAction(forSelectionType:)` 的主动作）；列表取得焦点而没有选中时选中第一行。
   失败时响一声。[D；双击与回车的触发 I]
 - **最近条目从哪来**（`updateRecentItems` 0x6DE468、`-[IDEWorkspaceDocument recentEditorDocumentURLs]` 0x38F140）：按工作区
@@ -539,4 +544,5 @@ public struct OpenQuicklyCatalog: Sendable {
 | 2026-11-22 | 落地为 0106 | 四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；状态改 Implemented，随 v3.0.0-beta.10 发布。 |
 | 2026-11-29 | 最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画 | 用户对照 Xcode 指出两处不同：Xcode 的列表是 inset 的，选中时看不到分隔线。逆向 SwiftUI 27.2 确认了前期调研里「列表样式与分隔线」一条，用户批准照做：最近列表从 `.plain` 改为 `.inset`；分隔线不再是每个 cell 底部的一条 `HorizontalSeparatorView`（选中时仍压在高亮上，最后一行也有），改由行视图 `RecentItemTableRowView` 照 `ListTableRowView` 的规则画，`ContentStartPageItemCellView` 去掉 `showsSeparator`、改为给出文字起点 `textLeadingInset`。分隔线右端的缩进与 SwiftUI 在 inset 行里是否另加左右留白没有实测，先按读到的默认值做，由用户对照 Xcode 目视。 |
 | 2026-11-29 | 行视图改由 `rx.items` 交给表格 | 用户目视发现改完后一条分隔线都没有。原因是 RxAppKit 的表格代理只向 `rx.items` 的适配器要行视图，不转给 `rx.setDelegate` 设的 delegate，所以控制器的 `tableView(_:rowViewForRow:)` 从没被调用，每行都是默认的 `NSTableRowView`。两个列表改为把行视图作为 `rx.items` 的行视图参数传入，删掉那个 delegate 方法和两处 `rx.setDelegate`。搜索结果的 `EmphasizedTableRowView`（不拿焦点的列表也用强调色画选中）同因从加上起就没生效，经用户同意一并改正；`RuntimeViewerUsingAppKit/AGENTS.md` 的表格一节补上这个例外。Xcode 的分隔线右端在选中块右缘以内约 5pt，我们画到行尾；用户看过后照此收尾，没再调。文档判断：只改本提案与 `RuntimeViewerUsingAppKit/AGENTS.md`，不另写指南，没有新术语。 |
+| 2026-11-30 | 分隔线右端收到 cell 的右缘 | 用户指出最近列表的分隔线比选中背景长：线画到了行尾，而 inset 样式的选中块离行两端各缩进 10pt。逆向 AppKit 27.2 后用户批准：线的右端改为 cell 的右缘，即 AppKit 自己画 inset 分隔线的位置，比选中块右缘再往里 6pt，与 Xcode 一致；取 cell 的 frame 而不写死数字。行视图在 App target 里，没有测试 bundle 可放测试，靠编译与用户目视验证。文档判断：只改本提案「列表样式与分隔线」一条与本行，不另写指南，没有新术语。 |
 | 2026-11-30 | 打开镜像时侧栏也进到这个镜像 | 用户反馈：在起始页点开一个镜像后侧栏留在镜像列表，镜像页本身不能选对象，于是没法接着选对象。推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准，范围定为起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）：两处共用 `DocumentState.open(_:in:)`，镜像先 `.openImage`、再按路径在 `engine.imageNodes` 里找到侧栏那一行的节点（`RuntimeEngine.listedImageNode(forImagePath:)`，原样或按规范形式比对，因为最近镜像按规范形式记）发 `.switchImage`；Engine 没列出这个镜像时只开镜像页。路径栏选镜像仍不动侧栏。侧栏原在别的镜像里时，原来的 `.push` 会把新镜像页压在旧的上面，返回会回到旧镜像而文档已回到镜像列表，所以改用 `Transition.pushAboveRoot(_:animated:)`：根之上已有一页就整栈替换成「根 + 新页」，动画仍是 push。打开对象不移动侧栏，没有改。iOS 的起始页还没有可点的列表，不受影响。文档判断：改本提案这几条行为与本行、根 `AGENTS.md` 的编辑栏一节、`RuntimeViewerUsingAppKit/AGENTS.md` 的起始页一条，不另写指南，没有新术语。 |

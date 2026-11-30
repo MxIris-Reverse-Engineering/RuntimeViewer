@@ -868,11 +868,21 @@ extension ContentPlaceholderViewController {
     /// A recent items row, which draws the hairline under its text as the row view of Xcode's list
     /// does — SwiftUI 27.2's `ListTableRowView` (`drawsSeparator` 0x19B14F2F0, `_separatorRect`
     /// 0x19B14F7BC, `drawSeparator(in:)` 0x19B14FDC0): one point tall at the bottom of the row,
-    /// from where the row's text starts to the row's trailing edge, filled with the table rows'
+    /// from where the row's text starts to the cell's trailing edge, filled with the table rows'
     /// default separator colour (`NSColor.separatorColor`, AppKit's `+[NSTableView
     /// _defaultGridColor]`). There is none under the last row, and none where exactly one of this
     /// row and the next is selected, so the selection never has a line along it: neither the
     /// selected row nor the row above it draws one.
+    ///
+    /// The line stops at the cell's trailing edge, not the row's, so it never runs past the
+    /// selection. In the inset style the selection keeps `rowBackgroundInset` (10 points) off each
+    /// end of the row (`-[NSTableRowView _selectionViewRect]` 0x18AF5A6E8), and AppKit's own
+    /// separator ends `rowContentInset` plus `rowContentPadding` (10 + 6 points) before the row's
+    /// trailing edge (`-[NSTableRowView _separatorRect]` 0x18A5D9B84) — exactly where the table
+    /// puts a single column's cell (`-[NSTableViewStyleData
+    /// tableColumnInsetsWithIntercellSpacingWidth:isFullWidthColumn:isFirstColumn:isLastColumn:]`
+    /// 0x18A789024; the values in `-[NSTableViewStyleData _updateProperties]` 0x18A788934; AppKit,
+    /// macOS 27.2). Xcode's line ends the same way, a few points inside the selection.
     ///
     /// The row draws the line itself rather than through `drawSeparator(in:)`, which AppKit calls
     /// only while the table's `gridStyleMask` has horizontal lines — and with those the table also
@@ -912,7 +922,7 @@ extension ContentPlaceholderViewController {
             let separatorRect = NSRect(
                 x: leadingX,
                 y: isFlipped ? bounds.maxY - Self.separatorThickness : bounds.minY,
-                width: bounds.maxX - leadingX,
+                width: cellView.frame.maxX - leadingX,
                 height: Self.separatorThickness
             )
             return separatorRect.isEmpty ? nil : separatorRect

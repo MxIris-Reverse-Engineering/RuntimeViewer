@@ -398,7 +398,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
         <li>搜索框：高 47、连续圆角 24；未聚焦填 <code>WelcomeListCellBackground</code>（浅色 0.373 灰 α 0.12，深色白 α 0.04）；聚焦且 key 时去底色、画 3pt 强调色描边（0.6，一半在外）；放大镜在 x = 16 起的 32 × 32 框里，文字从 62 起，20pt medium。</li>
         <li>输入：满 3 个字符才写进查询（写死的 3）；结果板框下 5pt、行 56、高 min(行数 × 56, 420) + 20、0.25 秒缓动。</li>
         <li>最近一节：<code>defaultRowCount</code> 8；Show All / Show Less 11pt 强调色；行图标位 32 × 32、名字 13pt、路径 11pt 次要色、路径图标 12 × 14、段间 <code>chevron.compact.right</code>；单击只选中，双击或回车打开；工作区最近文档最多 10 条。</li>
-        <li>列表样式与分隔线（2026-11-29 补读）：不指定样式的 <code>List</code> 在 macOS 上是 <code>InsetListStyle</code>，交给 AppKit 的是 <code>NSTableView.Style.inset</code>；分隔线由行视图画，在行底、1pt，从文字起点画到行右缘，颜色 <code>NSColor.separatorColor</code>；最后一行不画，选中行和它上一行不画。</li>
+        <li>列表样式与分隔线（2026-11-29 补读）：不指定样式的 <code>List</code> 在 macOS 上是 <code>InsetListStyle</code>，交给 AppKit 的是 <code>NSTableView.Style.inset</code>；分隔线由行视图画，在行底、1pt，从文字起点画到行右缘，颜色 <code>NSColor.separatorColor</code>；最后一行不画，选中行和它上一行不画。我们的行视图把右端收在 cell 的右缘（2026-11-30 补读 AppKit 27.2）：inset 样式的选中块离行两端各 10pt，AppKit 自己的分隔线止于行右缘往里 16pt，正是单列 cell 的右缘，比选中块再往里 6pt，与 Xcode 一致。</li>
       </ul>
     </div>
   </details>
@@ -487,6 +487,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
           <tr><td class="numeric">2026-11-22</td><td>落地为 0106</td><td>四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；随 v3.0.0-beta.10 发布。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画</td><td>用户对照 Xcode 指出列表是 inset 的、选中时看不到分隔线；改为 <code>.inset</code> 样式，分隔线由行视图照 <code>ListTableRowView</code> 的规则画。分隔线右端与行内留白未实测，由用户目视。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>行视图改由 <code>rx.items</code> 交给表格</td><td>RxAppKit 的表格代理只向 <code>rx.items</code> 的适配器要行视图，控制器的 <code>rowViewForRow</code> 从没被调用，分隔线一条都没画；改为把行视图作为 <code>rx.items</code> 的参数传入。搜索结果的强调色选中同因失效，一并改正。分隔线右端画到行尾（Xcode 在选中块右缘内约 5pt），用户看过后照此收尾。</td></tr>
+          <tr><td class="numeric">2026-11-30</td><td>分隔线右端收到 cell 的右缘</td><td>用户指出分隔线比选中背景长：线画到了行尾，而 inset 样式的选中块离行两端各缩进 10pt。逆向 AppKit 27.2 后改为收在 cell 的右缘，即 AppKit 自己画 inset 分隔线的位置，比选中块右缘再往里 6pt，与 Xcode 一致；取 cell 的 frame，不写死数字。</td></tr>
           <tr><td class="numeric">2026-11-30</td><td>打开镜像时侧栏也进到这个镜像</td><td>镜像页不能选对象，从起始页点开镜像后没法接着选对象；推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准。起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）共用 <code>DocumentState.open(_:in:)</code>：先 <code>.openImage</code>，再按路径（原样或规范形式）找到侧栏那一行的节点发 <code>.switchImage</code>，Engine 没列出这个镜像时只开镜像页。侧栏原在别的镜像时用 <code>Transition.pushAboveRoot(_:animated:)</code> 换掉那一页，返回回到镜像列表。路径栏选镜像、打开对象都不动侧栏。</td></tr>
         </tbody>
       </table>
