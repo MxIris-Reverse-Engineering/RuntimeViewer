@@ -700,6 +700,16 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   `EditorArea.canClosePane(_:)`. The sidebar going back to the image list leaves the editor area as it
   is, so this is how the user clears it; ⌘W on the only tab of the only pane still closes the window. The
   content's safe area makes room for the bars on show.
+- **A pane's tab bar is AppKitPlus's `NSTabBar`** (proposal `appkitplus-tab-bar`), the system's window tab
+  bar ported, never UIFoundation's `TabBar`, whose trait is off. `EditorTabBarAdapter` (RuntimeViewerAppUI)
+  puts the pane's `TabBarSnapshot` on it — one `NSTabBarItem` per tab for as long as the tab lives, which
+  the bar matches by identity — and reports the user's selection, close and new order; the bar tells its
+  delegate only about what the user does, so applying a snapshot reports nothing. **The bar closes a tab
+  itself**, which is what keeps the other tabs' widths under the pointer, and selects the neighbour by
+  `EditorArea.closeTab(_:)`'s rule: the adapter does not report that selection, and puts back a close the
+  router turns down. A click on the selected tab reports nothing, and on macOS 27 the bar's gesture
+  recognizers hold the mouse events back, so the pane takes the focus from a press recognizer on
+  `EditorPaneTabBarView`, never from `mouseDown(with:)`.
 - **A pane without the focus draws its interface dimmed** (proposal `dim-unfocused-editor-panes`), as
   Xcode 27.2's "Dim unfocused editor panes" does: not an overlay or an alpha, but every theme colour
   recomputed in OKLCH (`UnfocusedEditorPaneDimming`, RuntimeViewerAppUI). Which pane is dimmed is

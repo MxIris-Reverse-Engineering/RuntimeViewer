@@ -1,6 +1,6 @@
 # Draft - 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-29
 - **最后更新**: 2026-11-29
@@ -274,10 +274,10 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
 
 ## 落地步骤
 
-1. **抬 AppKitPlus** —— 改动地图第 1–3 行的版本部分
+1. ✅ **抬 AppKitPlus** —— 改动地图第 1–3 行的版本部分
    - 行为：`packagesResolveAppKitPlusRelease0_25_0`（每份锁文件只有这一条 pin 变化）
    - 行为：包级 `swift build --build-tests` 与 App 编译都通过（0.25.0 的破坏性变更不碰 RV）
-2. **`EditorTabBarAdapter` 与测试** —— 第 4–5 行
+2. ✅ **`EditorTabBarAdapter` 与测试** —— 第 4–5 行
    - 行为：`applyingSnapshotShowsOneItemPerTabInOrder`
    - 行为：`applyingSnapshotSelectsTheActiveTab`
    - 行为：`reapplyingSnapshotKeepsEachTabsItem`（同一 ID 沿用同一个 `NSTabBarItem`，改标题原地生效）
@@ -290,11 +290,11 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
    - 行为：`rightClickAsksTheMenuProviderForThatTab`、`rightClickOffTheTabsShowsNoMenu`
    - 行为：`objectAndImageTabsShowTheirIcons`、`emptyTabShowsNoIcon`
    - 测试按 `EditorJumpBarTests` 的做法直接调委托方法模拟用户操作；关闭照 `NSTabBar` 的顺序先 `removeItem`、再 `didCloseItem`、再 `didSelectItem`。
-3. **`EditorPaneTabBarView` 换上 `NSTabBar`，关掉 UIFoundation 的 `TabBar` trait** —— 第 6–7 行与第 1–2 行的 trait 部分
+3. ✅ **`EditorPaneTabBarView` 换上 `NSTabBar`，关掉 UIFoundation 的 `TabBar` trait** —— 第 6–7 行与第 1–2 行的 trait 部分
    - 行为：App 编译通过（`RuntimeViewer macOS`，Debug-arm64e），全仓不再引用 UIFoundation 的 `TabBar`
    - 行为（手工）：点标签切换、关闭按钮关标签并保持宽度、拖动排序、右键菜单四类命令、关栏按钮、非焦点栏变淡、macOS 26 起栏背后的模糊、
      点未聚焦栏的当前标签让它取得焦点、在未聚焦栏里关标签不夺焦点
-4. **文档** —— 第 8–10 行
+4. ✅ **文档** —— 第 8–10 行
    - 行为：根 `AGENTS.md` 与 `RuntimeViewerUsingAppKit/AGENTS.md` 写明新的约定；提案落地时取号
 
 验证：包级 `swift build --build-tests` 与 `swift test --filter EditorTabBarAdapterTests`、`EditorPaneViewModelTests`；App 走 Tuist workspace 或
@@ -316,4 +316,9 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
 | 2026-11-29 | 关闭交给 `NSTabBar` 自己做，委托拒绝不走 | 只有栏自己关闭时才保持其余标签的宽度；关闭规则与 `EditorArea.closeTab` 相同，被路由拒绝的关闭在下一轮 run loop 套回快照 |
 | 2026-11-29 | 胶水抽成 AppUI 的 `EditorTabBarAdapter`，ViewModel 输入不变 | 可以对真实控件写测试，与 `EditorJumpBarAdapter` 同形；改输入与换控件无关，列为非目标 |
 | 2026-11-29 | 加按下即聚焦的手势识别器 | `NSTabBar` 点已选中的标签不回调、macOS 27 上还延迟鼠标事件，不补的话点未聚焦栏的当前标签不再让它取得焦点 |
-| 2026-11-29 | Accepted | 用户批准，开始实现；功能分支 `feature/appkitplus-tab-bar`，从 `next` 切出 |
+| 2026-11-29 | Accepted | 用户批准，开始实现；功能分支 `feature/appkitplus-tab-bar` |
+| 2026-11-29 | 功能分支从提案提交切出，不从 `next` 的最新头切 | 提交提案后，另一个会话在本地 `next` 上叠了一个未推送的提交；从提案提交切出，推送功能分支时不会把它一起推出去 |
+| 2026-11-29 | 包级构建与测试用本地依赖模式，App 用 `RuntimeViewer-Local.xcworkspace` | `next` 钉的 MachOSwiftSection 需要比锁文件更新的 MachOKitExtensions，按锁文件编不过（与本提案无关）；包级本地模式改写的锁文件每次都还原 |
+| 2026-11-29 | 适配器测试做了变异检查 | 去掉「忽略关闭后的邻居选中」与「被拒时套回快照」后，对应的两个测试变红，还原后全部通过 |
+| 2026-11-29 | 文档判断 | 不写使用指南与实现说明：调用约定（关闭由栏自己做、按下即聚焦）写进了 `RuntimeViewerUsingAppKit/AGENTS.md` 与两个类型的文档注释；没有新术语；`Documentations/README.md` 的提案总数落地取号时再改 |
+| 2026-11-29 | 实现完成，待用户看过后收尾 | 包级：适配器、编辑栏 ViewModel、路由与三项边界检查共 76 个测试通过；App（Debug，Local workspace）编译通过。第 3 步的手工核对（点击、关闭保持宽度、拖动、右键菜单、点当前标签聚焦）由用户在 App 里做 |

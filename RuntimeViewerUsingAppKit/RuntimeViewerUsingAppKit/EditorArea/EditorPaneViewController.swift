@@ -222,8 +222,7 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
     override func setupBindings(for viewModel: EditorPaneViewModel) {
         super.setupBindings(for: viewModel)
 
-        // Asked as the bar builds each tab's menu, which it does on every reload: the commands
-        // depend on the tabs around it.
+        // Asked as the user right-clicks a tab: the commands depend on the tabs around it.
         tabBarView.commandsProvider = { [weak viewModel] tabID in
             viewModel?.commands(forTab: tabID) ?? []
         }
@@ -234,12 +233,15 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
         }
 
         let input = EditorPaneViewModel.Input(
-            tabSelected: tabBarView.tabSelectedRelay.asSignal(),
-            tabClosed: tabBarView.tabClosedRelay.asSignal(),
+            tabSelected: tabBarView.tabSelected,
+            tabClosed: tabBarView.tabClosed,
             closeButtonClicked: Signal.merge(tabBarView.closeButton.rx.click.asSignal(), jumpBarView.closeButton.rx.click.asSignal()),
-            backgroundClicked: backgroundClickedRelay.asSignal(),
+            // A press on the tab bar never reaches `mouseDown(with:)`: the bar's gesture
+            // recognizers hold the mouse events back, and a click on the selected tab reports
+            // nothing. The bar reports every press itself.
+            backgroundClicked: Signal.merge(backgroundClickedRelay.asSignal(), tabBarView.pressed),
             tabCommandChosen: tabBarView.tabCommandChosenRelay.asSignal(),
-            tabsReordered: tabBarView.tabsReorderedRelay.asSignal(),
+            tabsReordered: tabBarView.tabsReordered,
             jumpBarChoiceSelected: jumpBarAdapter?.choiceSelected ?? .empty(),
             jumpBarPathCopied: jumpBarAdapter?.pathCopied ?? .empty()
         )
@@ -293,9 +295,11 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
 /// the content under the bar blurred under a near-opaque replay of the background. Before macOS 26 it
 /// is opaque.
 ///
-/// A dumb view: the tabs come in as a `TabBarSnapshot`, and a selection or a close goes out as the
-/// tab's `DocumentTab.ID`, which the view model turns into a route.
-private final class EditorPaneTabBarView: LayerBackedView, TabBar.DataSource, TabBar.Delegate {
+/// The tabs are AppKitPlus's `NSTabBar`, the system's window tab bar, set up by an
+/// `EditorTabBarAdapter` (proposal `appkitplus-tab-bar`): the tabs come in as a `TabBarSnapshot`,
+/// and a selection, a close or a new order goes out as `DocumentTab.ID`s, which the view model
+/// turns into routes. The bar closes a tab itself, as the system's does.
+private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDelegate {
     /// Xcode's close-pane button: `xmark`, 23 points wide in the row (`-[IDEEditorSplittingController
     /// initWithEditorContext:]`, IDEKit 27.2 0x1416F0), with Xcode's tooltip and accessibility label.
     let closeButton = NSButton().then {
@@ -321,17 +325,30 @@ private final class EditorPaneTabBarView: LayerBackedView, TabBar.DataSource, Ta
 
     private static let closeButtonWidth: CGFloat = 23
 
-    let tabSelectedRelay = PublishRelay<DocumentTab.ID>()
+    /// A tab the user selected.
+    var tabSelected: Signal<DocumentTab.ID> {
+        tabBarAdapter.tabSelected
+    }
 
-    let tabClosedRelay = PublishRelay<DocumentTab.ID>()
+    /// A tab the user closed.
+    var tabClosed: Signal<DocumentTab.ID> {
+        tabBarAdapter.tabClosed
+    }
+
+    /// The tabs in the order a drag left them.
+    var tabsReordered: Signal<[DocumentTab.ID]> {
+        tabBarAdapter.tabsReordered
+    }
+
+    /// A press anywhere on the bar, the selected tab and the close button included.
+    var pressed: Signal<Void> {
+        pressedRelay.asSignal()
+    }
 
     /// A command chosen in a tab's context menu.
     let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
 
-    /// The tabs in the order a drag left them.
-    let tabsReorderedRelay = PublishRelay<[DocumentTab.ID]>()
-
-    /// What a tab's context menu offers, asked as the bar builds the menu (`EditorPaneViewModel.commands(forTab:)`).
+    /// What a tab's context menu offers, asked as the user right-clicks the tab (`EditorPaneViewModel.commands(forTab:)`).
     var commandsProvider: ((DocumentTab.ID) -> [EditorTabCommand])?
 
     /// Whether the pane has the focus. A pane without it draws its tabs dimmed.
@@ -344,27 +361,23 @@ private final class EditorPaneTabBarView: LayerBackedView, TabBar.DataSource, Ta
 
     private static let unfocusedTabAlpha: CGFloat = 0.55
 
-    private let tabBar = TabBar().then {
-        $0.style = TabBar.SystemStyle.init()
+    private let tabBar = NSTabBar()
+
+    private lazy var tabBarAdapter = EditorTabBarAdapter(tabBar: tabBar)
+
+    private let pressedRelay = PublishRelay<Void>()
+
+    /// Reports every press on the bar. The pane takes the focus on a click on a tab, and
+    /// `NSTabBar` reports nothing for a click on the selected tab; on macOS 27 its gesture
+    /// recognizers also hold the mouse events back from the responder chain. A recognizer here, on
+    /// an ancestor of the bar, sees every press with the bar's own: it recognizes with them and
+    /// holds nothing back.
+    private lazy var pressGestureRecognizer = NSPressGestureRecognizer(target: self, action: #selector(barPressed(_:))).then {
+        $0.minimumPressDuration = 0
+        $0.buttonMask = 0x1
+        $0.delaysPrimaryMouseButtonEvents = false
+        $0.delegate = self
     }
-
-    private let closeIcon = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")?
-        .withSymbolConfiguration(.init(pointSize: 9, weight: .medium))
-
-    /// The rows the data source reads. The `representedObject` handed to `TabBar` is the row
-    /// itself, which carries its tab's `DocumentTab.id` and so survives a reload that renumbers
-    /// every tab behind a closed one.
-    private var items: [TabBarItem] = []
-
-    /// Guards the selection feedback loop: `selectItemAtIndex(_:)` announces a selection, which must
-    /// be ignored while a snapshot is being applied.
-    private var isApplyingSnapshot = false
-
-    /// Guards against a neighbour selection the bar announces itself after a close. Set on close,
-    /// cleared on the next pass of the run loop — the snapshot is delivered synchronously, RxSwift's
-    /// `MainScheduler` running inline on the main thread. Not cleared in `applySnapshot(_:)`: a
-    /// close the router turns down sends no snapshot back, and the user's next click must count.
-    private var isHandlingClose = false
 
     /// A stack, so that the tabs start at the leading edge while the close button is hidden: a
     /// stack view detaches a hidden arranged view, where a hidden view under constraints keeps its place.
@@ -426,71 +439,37 @@ private final class EditorPaneTabBarView: LayerBackedView, TabBar.DataSource, Ta
         closeButton.setContentHuggingPriority(.required, for: .horizontal)
         tabBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        tabBar.dataSource = self
-        tabBar.delegate = self
+        addGestureRecognizer(pressGestureRecognizer)
+
+        tabBarAdapter.menuProvider = { [weak self] tabID in
+            guard let self else { return nil }
+            return menu(forTab: tabID)
+        }
     }
 
     func applySnapshot(_ snapshot: TabBarSnapshot) {
-        items = snapshot.items
-        isApplyingSnapshot = true
-        tabBar.reloadTabs(animated: true)
-        if snapshot.activeIndex >= 0, snapshot.activeIndex < items.count {
-            tabBar.selectItemAtIndex(snapshot.activeIndex)
-        }
-        isApplyingSnapshot = false
+        tabBarAdapter.apply(snapshot)
     }
 
-    private func item(from representedObject: Any) -> TabBarItem? {
-        guard let item = representedObject as? TabBarItem, items.contains(where: { $0.id == item.id }) else { return nil }
-        return item
+    @objc private func barPressed(_ recognizer: NSPressGestureRecognizer) {
+        guard recognizer.state == .began else { return }
+        pressedRelay.accept(())
     }
 
-    // MARK: TabBar.DataSource
-
-    func tabBarNumberOfTabs(_ tabBar: TabBar) -> Int {
-        items.count
+    /// Lets the bar's own recognizers and the close button's track the same press.
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: NSGestureRecognizer) -> Bool {
+        true
     }
 
-    func tabBar(_ tabBar: TabBar, itemAtIndex index: Int) -> Any {
-        items[index]
-    }
-
-    // Read straight off the represented object: a button still showing a tab that has already left
-    // `items` keeps its title until the reload retires it.
-    func tabBar(_ tabBar: TabBar, titleForItem item: Any) -> String {
-        (item as? TabBarItem)?.title ?? ""
-    }
-
-    func tabBar(_ tabBar: TabBar, iconForItem item: Any) -> NSImage? {
-        switch (item as? TabBarItem)?.icon {
-        case .object(let kind)?:
-            RuntimeObjectIcon.icon(for: kind, size: 16)
-        case .image(let kind)?:
-            // Drawn as it is, in the kind's colour, as the jump bar draws it.
-            kind.coloredIcon
-        case nil:
-            nil
-        }
-    }
-
-    func tabBar(_ tabBar: TabBar, closeIconForItem item: Any) -> NSImage? {
-        closeIcon
-    }
-
-    func tabBar(_ tabBar: TabBar, closePositionForItem item: Any) -> TabBar.ClosePosition {
-        .left
-    }
-
-    /// The tab's right-click menu. The bar builds it as it reloads, so it is rebuilt with every
-    /// snapshot, which is when the tabs around it can change.
-    func tabBar(_ tabBar: TabBar, menuForItem item: Any) -> NSMenu? {
-        guard let tabItem = self.item(from: item), let commands = commandsProvider?(tabItem.id), !commands.isEmpty else { return nil }
+    /// The tab's right-click menu, built as the user right-clicks it.
+    private func menu(forTab tabID: DocumentTab.ID) -> NSMenu? {
+        guard let commands = commandsProvider?(tabID), !commands.isEmpty else { return nil }
         let menu = NSMenu()
         for command in commands {
             let menuItem = NSMenuItem(title: command.menuTitle, action: #selector(tabCommandMenuItemChosen(_:)), keyEquivalent: "")
             menuItem.target = self
             menuItem.image = command.menuImage
-            menuItem.representedObject = EditorTabCommandMenuItemPayload(command: command, tabID: tabItem.id)
+            menuItem.representedObject = EditorTabCommandMenuItemPayload(command: command, tabID: tabID)
             menu.addItem(menuItem)
         }
         return menu
@@ -499,48 +478,6 @@ private final class EditorPaneTabBarView: LayerBackedView, TabBar.DataSource, Ta
     @objc private func tabCommandMenuItemChosen(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? EditorTabCommandMenuItemPayload else { return }
         tabCommandChosenRelay.accept((payload.command, payload.tabID))
-    }
-
-    // MARK: TabBar.Delegate
-
-    func tabBar(_ tabBar: TabBar, canSelectItem item: Any) -> Bool {
-        true
-    }
-
-    func tabBar(_ tabBar: TabBar, canCloseItem item: Any) -> Bool {
-        true
-    }
-
-    func tabBar(_ tabBar: TabBar, canReorderItem item: Any) -> Bool {
-        true
-    }
-
-    /// A drag left the tabs in a new order. The rows follow at once, so a reload before the
-    /// snapshot comes back does not put the tab back where it was; the view model works out which
-    /// tab moved.
-    func tabBar(_ tabBar: TabBar, didReorderItems reorderedItems: [Any]) {
-        let reorderedTabItems = reorderedItems.compactMap { $0 as? TabBarItem }
-        guard reorderedTabItems.count == items.count else { return }
-        items = reorderedTabItems
-        tabsReorderedRelay.accept(reorderedTabItems.map(\.id))
-    }
-
-    func tabBar(_ tabBar: TabBar, canEditTitleOfItem item: Any) -> Bool {
-        false
-    }
-
-    func tabBarDidChangeSelection(_ tabBar: TabBar, item: Any?) {
-        guard !isApplyingSnapshot, !isHandlingClose, let item, let tabItem = self.item(from: item) else { return }
-        tabSelectedRelay.accept(tabItem.id)
-    }
-
-    func tabBar(_ tabBar: TabBar, didCloseItem item: Any) {
-        guard let tabItem = self.item(from: item) else { return }
-        isHandlingClose = true
-        tabClosedRelay.accept(tabItem.id)
-        DispatchQueue.main.async { [weak self] in
-            self?.isHandlingClose = false
-        }
     }
 }
 
