@@ -7,7 +7,9 @@ import MemberwiseInit
 /// (proposal `editor-jump-bar`): the image indexed first when it is not — loaded first when the
 /// engine's process has not loaded it — with the progress in the pane, then a page naming the image
 /// and how many objects of each kind it has. Its objects are chosen from the jump bar, whose last
-/// component lists them once they are read. The sidebar does not move.
+/// component lists them once they are read. Chosen in the jump bar, the image leaves the sidebar
+/// where it is; opened from Open Quickly or the start page, it takes the sidebar into it too
+/// (`DocumentState.open(_:in:)`).
 ///
 /// The work is the same the sidebar does to open an image, and runs as a foreground load: the
 /// engine's background indexing waits for it. A pane that moves on does not stop it — the engine

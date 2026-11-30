@@ -110,7 +110,7 @@ public final class OpenQuicklyViewModel: ViewModel<MainRoute> {
         input.itemOpened.emitOnNext { [weak self] opening in
             guard let self else { return }
             searchResetRelay.accept(())
-            open(opening.item.item, in: opening.destination)
+            documentState.open(opening.item.item, in: opening.destination)
         }
         .disposed(by: rx.disposeBag)
 
@@ -121,17 +121,5 @@ public final class OpenQuicklyViewModel: ViewModel<MainRoute> {
         .disposed(by: rx.disposeBag)
 
         return Output(matches: matchesRelay.asSignal())
-    }
-
-    /// Opens `item` in the focused pane: an object in the form a tab shows it already, when one
-    /// does (`EditorArea.shownForm(of:)`), an image as its image page.
-    private func open(_ item: ContentStartPageItemCellViewModel.Item, in destination: SelectionRoute.Destination) {
-        let selectionRouter = documentState.selectionRouter
-        switch item {
-        case .object(let object):
-            selectionRouter.trigger(.open(documentState.editorArea.shownForm(of: object) ?? object, in: destination))
-        case .image(let path):
-            selectionRouter.trigger(.openImage(path, in: destination))
-        }
     }
 }

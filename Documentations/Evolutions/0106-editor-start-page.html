@@ -164,7 +164,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h1><span class="proposal-number">0106</span> 空编辑栏的起始页：Open Quickly 与最近打开的对象</h1>
   <dl class="meta">
     <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-30</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>0106-editor-start-page.md</code></dd></div>
   </dl>
@@ -200,7 +200,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <p class="callout-title">没有询问就采用的假设（看效果时可以推翻）</p>
     <ul>
       <li>最近列表跟着侧栏分层（用户定的）：侧栏的镜像列表相当于 Xcode 欢迎窗口那一层，进到一个镜像相当于打开一个项目；标题因此是「Recent Images」与「Recent Objects」，而不是 Xcode 的「Recent Files」。搜索框不分层。重开对象时按它自己的语言显示。</li>
-      <li>「用过一个镜像」算三种：侧栏进到它、在镜像页看它、看它的一个对象。打开最近镜像显示镜像页，侧栏不动。</li>
+      <li>「用过一个镜像」算三种：侧栏进到它、在镜像页看它、看它的一个对象。打开最近镜像显示镜像页；起初侧栏不动，2026-11-30 起侧栏也进到这个镜像。</li>
       <li>最近列表按 Engine 记，镜像与每个镜像的对象各以 10 为上限，镜像被挤出时连同对象一起丢；没有清空按钮；跟着存储实时刷新。镜像路径按 Engine 的规范写法记，模拟器进程也对得上。</li>
       <li>路径行写「Engine 名 〉 镜像名」，图标是 Engine 的图标。</li>
       <li>存下来的对象不带 <code>children</code>；已有标签显示同一对象时用那个标签里的形态打开。</li>
@@ -340,7 +340,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
     <div class="details-body">
       <ol>
         <li><strong>Open Quickly 搜索框</strong>：页面顶部居中的大号圆角框，尺寸、底色与光环照 Xcode。满 3 个字符后，框下 5pt 浮出圆角结果板（Liquid Glass，macOS 26 之前半透明材质），只在搜索框聚焦且窗口为 key 时显示。搜这个 Engine 的全部镜像（按文件名）与已索引镜像里的对象（含嵌套的），不为搜索触发索引；第一次满 3 个字符时读目录、同一次搜索复用、结束即丢。少于 3 个字符时不更新查询、上一次查询照常完成；框清空时结果清掉。↑ / ↓ 移动选中，回车打开（最新结果还没到时等它到），Esc 清空；⌥ 下一栏、⇧⌥ 新标签。</li>
-        <li><strong>最近列表</strong>（第 8 步起跟着侧栏分层）：侧栏在镜像列表时标题「Recent Images」，列最近用过的镜像（打开是镜像页）；侧栏进到一个镜像后标题「Recent Objects」，只列这个镜像的最近对象。<code>.title</code> 字体的标题，多于 8 行时右侧有 11pt 强调色的「Show All」/「Show Less」，侧栏换层级或换镜像时关掉；对象行是图标、名字与「Engine 名 〉 镜像名」路径；单击只选中，双击或回车打开；列表从键盘取得焦点且没有选中时选中第一行。</li>
+        <li><strong>最近列表</strong>（第 8 步起跟着侧栏分层）：侧栏在镜像列表时标题「Recent Images」，列最近用过的镜像（打开是镜像页，侧栏也进到这个镜像）；侧栏进到一个镜像后标题「Recent Objects」，只列这个镜像的最近对象。<code>.title</code> 字体的标题，多于 8 行时右侧有 11pt 强调色的「Show All」/「Show Less」，侧栏换层级或换镜像时关掉；对象行是图标、名字与「Engine 名 〉 镜像名」路径；单击只选中，双击或回车打开；列表从键盘取得焦点且没有选中时选中第一行。</li>
         <li><strong>读文件时</strong>：照旧转圈加「Reading “…”…」，读完回到起始页。</li>
       </ol>
       <p>每个文档在 <code>DocumentSession.open()</code> 里起一个记录器。侧栏进到一个镜像、焦点栏显示它的镜像页或它的一个对象，都把这个镜像移到 Engine 的镜像列表最前；显示的对象还移到它所在镜像的对象列表最前（按身份去重、换形态不算再看一次）。镜像与每个镜像的对象各最多 10 个，镜像路径按 Engine 的规范写法记（之前按另一种写法记下的同一镜像，在下一次记录它时合并进来，别的项不改写），写进 <code>AppDefaults.recentRuntimeImagesByEngine</code>。一栏只有一个起始页，所以换到另一个标签或页面重新放进栏里时都从头开始。只在 macOS 记。</p>
@@ -487,6 +487,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
           <tr><td class="numeric">2026-11-22</td><td>落地为 0106</td><td>四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；随 v3.0.0-beta.10 发布。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画</td><td>用户对照 Xcode 指出列表是 inset 的、选中时看不到分隔线；改为 <code>.inset</code> 样式，分隔线由行视图照 <code>ListTableRowView</code> 的规则画。分隔线右端与行内留白未实测，由用户目视。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>行视图改由 <code>rx.items</code> 交给表格</td><td>RxAppKit 的表格代理只向 <code>rx.items</code> 的适配器要行视图，控制器的 <code>rowViewForRow</code> 从没被调用，分隔线一条都没画；改为把行视图作为 <code>rx.items</code> 的参数传入。搜索结果的强调色选中同因失效，一并改正。分隔线右端画到行尾（Xcode 在选中块右缘内约 5pt），用户看过后照此收尾。</td></tr>
+          <tr><td class="numeric">2026-11-30</td><td>打开镜像时侧栏也进到这个镜像</td><td>镜像页不能选对象，从起始页点开镜像后没法接着选对象；推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准。起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）共用 <code>DocumentState.open(_:in:)</code>：先 <code>.openImage</code>，再按路径（原样或规范形式）找到侧栏那一行的节点发 <code>.switchImage</code>，Engine 没列出这个镜像时只开镜像页。侧栏原在别的镜像时用 <code>Transition.pushAboveRoot(_:animated:)</code> 换掉那一页，返回回到镜像列表。路径栏选镜像、打开对象都不动侧栏。</td></tr>
         </tbody>
       </table>
       </div>

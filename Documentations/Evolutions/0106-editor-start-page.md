@@ -3,7 +3,7 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-21
-- **最后更新**: 2026-11-29
+- **最后更新**: 2026-11-30
 - **所属愿景**: 无
 - **关联提案**: [0076 编辑器分栏](0076-editor-panes.md)（空标签与「唯一一栏的关闭按钮清空编辑区」）、[0092 编辑栏的路径栏](0092-editor-jump-bar.md)（镜像页与 `.openImage`）、[0069 文件模式](0069-file-mode.md)（读文件时的占位）、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)（按 Engine 记忆的键）
 - **实现分支 / PR**: `feature/editor-start-page`
@@ -92,7 +92,7 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
    - **何时读**：第一次满 3 个字符时读一次（`imageNodes` 与 `indexedImagePathList()`，再对已索引的镜像并发 `objects(in:)`，同时最多 8 个），读完之前显示进度、读完后匹配；同一次输入期间复用，框清空或打开了结果就丢掉，不常驻内存。少于 3 个字符时照 Xcode 不更新查询、留着上一次的结果；框被清空时结果一并清掉。
    - **怎么排**：与现有 Open Quickly 相同的模糊匹配与排序（排序抽成共用的函数，侧栏的 Open Quickly 改用它、行为不变），截到前若干条。
    - **键盘**：↑ / ↓ 在结果里移动选中，回车打开选中的一项（默认第一项），Esc 清空输入；点击一项打开。修饰键同列表点击：⌥ 下一栏、⇧⌥ 新标签。打开对象走 `.open`，打开镜像走 `.openImage`（镜像页，会先索引）。打开之后清空输入：Xcode 用新页面替换这一页，RV 的这一页留在栏里给下一个空标签用。
-2. **最近列表**（第 8 步起跟着侧栏分层）：侧栏停在镜像列表时标题是「Recent Images」，列这个 Engine 最近用过的镜像（行同搜索结果里的镜像行，打开是镜像页）；侧栏进到某个镜像后标题是「Recent Objects」，只列这个镜像的最近对象。标题行左边是标题（Xcode 的 `.title` 字体）、右边 11pt 强调色的「Show All」，展开后变「Show Less」，多于 8 行时才有；侧栏换层级或换镜像时 Show All 关掉。对象行：对象的图标、`displayName`，下面一行小字是 Engine 的图标加「Engine 名 〉 镜像名」，照 Xcode 的「SDK 〉 框架」。默认显示前 8 行（Xcode 的 `defaultRowCount`）。照 Xcode 单击只选中，双击或回车打开；修饰键同上。列表取得焦点而没有选中时选中第一行。
+2. **最近列表**（第 8 步起跟着侧栏分层）：侧栏停在镜像列表时标题是「Recent Images」，列这个 Engine 最近用过的镜像（行同搜索结果里的镜像行，打开是镜像页，侧栏也进到这个镜像）；侧栏进到某个镜像后标题是「Recent Objects」，只列这个镜像的最近对象。标题行左边是标题（Xcode 的 `.title` 字体）、右边 11pt 强调色的「Show All」，展开后变「Show Less」，多于 8 行时才有；侧栏换层级或换镜像时 Show All 关掉。对象行：对象的图标、`displayName`，下面一行小字是 Engine 的图标加「Engine 名 〉 镜像名」，照 Xcode 的「SDK 〉 框架」。默认显示前 8 行（Xcode 的 `defaultRowCount`）。照 Xcode 单击只选中，双击或回车打开；修饰键同上。列表取得焦点而没有选中时选中第一行。
 3. **读文件时**：仍是转圈加「Reading “…”…」，与现在相同；读完回到起始页。
 
 **最近列表怎么记**（第 8 步改为按镜像分组）：每个文档在 `DocumentSession.open()` 里起一个记录器。用到一个镜像——侧栏进到它（`DocumentState.$currentImageNode`）、焦点栏显示它的镜像页、或焦点栏显示它的一个对象——就把它移到这个 Engine 的镜像列表最前；焦点栏每出现一个非空对象（`$selectedRuntimeObject`），还把这个对象移到它所在镜像的对象列表最前（按身份去重）。镜像最多 10 个、每个镜像的对象最多 10 个（都照 Xcode 的默认），镜像被挤出时连同它的对象一起丢；镜像路径一律按 `canonicalImagePath(_:)` 的形式记，与对象的 `imagePath` 一致；Engine 连上后才知道这个形式，之前按另一种写法记下的同一镜像，在下一次记录它时合并进来，别的项不改写。写进 `AppDefaults.recentRuntimeImagesByEngine`（键为 `Settings.Indexing.EngineReference.key(for:)`）。同一 Engine 上的几个窗口共用一份，起始页跟着这份存储与侧栏所在层级实时刷新。只在 macOS 记，iOS 不变。
@@ -100,7 +100,7 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
 **没有询问就采用的假设**（用户看效果时可以推翻）：
 
 - **列表跟着侧栏分层**（第 8 步，用户定的）：侧栏的镜像列表相当于 Xcode 欢迎窗口那一层（最近的项目），进到一个镜像相当于打开一个项目（它的最近文件）。标题因此是「Recent Images」与「Recent Objects」，而不是 Xcode 的「Recent Files」。重开对象时按对象自己的语言显示（看过的 Generated Interface 不单独记）。
-- **什么算「用过一个镜像」**（第 8 步，agent 定的）：侧栏进到它、在镜像页看它、看它的一个对象，三种都算。打开最近镜像显示镜像页（与搜索结果里的镜像行一致），不移动侧栏。
+- **什么算「用过一个镜像」**（第 8 步，agent 定的）：侧栏进到它、在镜像页看它、看它的一个对象，三种都算。打开最近镜像显示镜像页（与搜索结果里的镜像行一致）；起初不移动侧栏，2026-11-30 起侧栏也进到这个镜像（见决策日志）。
 - **最近列表按 Engine 记**；切到别的 Engine 的窗口看到的是那个 Engine 的列表。镜像与每个镜像的对象各以 10 个为上限，没有清空按钮。Xcode 的页面只在出现时读一次，RV 的跟着存储实时刷新（另一窗口刚看的对象立刻出现）。
 - **路径行写「Engine 名 〉 镜像名」**，图标是 Engine 的图标，照 Xcode 路径行「第一段的图标 + 各段名字」的形状。
 - **存下来的对象不带 `children`**：列表只按身份列出与打开对象，子树可能有成千上万个节点，而存储每次变化都整文件重写。打开时内容区按身份重新取接口，不受影响；Inspector 的 Specialization 页对这样打开的泛型类型不列出本次会话里做过的特化，直到从侧栏重新选中它。
@@ -436,7 +436,7 @@ public struct OpenQuicklyCatalog: Sendable {
    - 行为：读取条目期间搜索框尾部转圈，读完显示结果（转圈要读得慢的目录才出现，没有测试，目视）
    - 行为：回车打开第一项；↓ / ↑ 移动选中后回车打开选中项
    - 行为：最新查询的结果还没到时按回车（包括第一次读目录期间），等结果到了打开其中选中的一项，不打开旧查询的结果
-   - 行为：打开镜像结果显示该镜像的镜像页
+   - 行为：打开镜像结果显示该镜像的镜像页，侧栏也进到这个镜像（2026-11-30 起）
    - 行为：打开结果或按 Esc 后输入框清空、结果消失，回到最近列表
    - 行为：起始页所在的栏取得焦点（⌘T 新标签、切到这一栏）时，键盘焦点落进搜索框（`EditorPaneContent.focusableView`，照 Xcode 的 `shouldFocusSearchField`；目视）
    - 行为：点页面空白处让搜索框失去焦点，焦点留在这一栏、这一栏成为焦点栏（目视）
@@ -451,7 +451,7 @@ public struct OpenQuicklyCatalog: Sendable {
    - 行为：浮动条搜这个 Engine 的镜像名与已索引镜像里的对象，与起始页相同，不为搜索触发索引
    - 行为：一个字符起就搜（Xcode 只给起始页写死了 3 个字符）；空输入不列任何东西
    - 行为：浮动条只收下与当前输入对应的结果，不用旧输入的结果顶替
-   - 行为：选中一项在焦点栏的当前标签打开（⌥ 下一栏、⇧⌥ 新标签），镜像打开镜像页
+   - 行为：选中一项在焦点栏的当前标签打开（⌥ 下一栏、⇧⌥ 新标签），镜像打开镜像页，侧栏也进到这个镜像（2026-11-30 起）；侧栏原在别的镜像时换过去
    - 行为：浮动条关掉、打开了一项或窗口换到别的 Engine 时结束这次搜索：还在作答的那个词一并丢掉，目录不会被重新读起来
    - 行为：从别的 Engine 读来的结果不会标成当前 Engine 的
    - 行为：Engine 还没列出任何镜像时什么也不读、没有匹配，之后的输入再读
@@ -471,7 +471,9 @@ public struct OpenQuicklyCatalog: Sendable {
    - 行为：侧栏进到一个镜像时，起始页只列这个镜像的最近对象，标题「Recent Objects」
    - 行为：侧栏换到另一个镜像或回到镜像列表时，列表与标题随之换掉，Show All 关掉（从镜像 A 换到镜像 B 也关）
    - 行为：窗口在一个镜像里换到别的 Engine 后，列那个 Engine 的最近镜像、标题回到 Recent Images（换 Engine 时侧栏回到镜像列表）
-   - 行为：打开一个最近镜像显示它的镜像页，侧栏不动
+   - 行为：打开一个最近镜像显示它的镜像页，侧栏也进到这个镜像（2026-11-30 起；原为侧栏不动）
+   - 行为：最近镜像按规范形式记下、与镜像树的写法不同时，侧栏照样找到它的那一行
+   - 行为：Engine 没列出这个镜像时只显示镜像页，侧栏不动
    - 行为：镜像路径按规范形式记与比较：模拟器进程的侧栏路径与对象的 `imagePath` 写法不同时也记成同一个镜像、列出它的对象
    - 行为：Engine 连上后才知道路径写法，之前按另一种写法记下的同一镜像，在下一次记录它时合并进来；别的项一概不改写（共用一个键、根路径不同的两个 Engine 互不改坏对方的记录）
    - 行为：侧栏在问到写法之前进的镜像，起始页在下一次记录之后列出它的对象（没有「问到了」的通知，赶不上更早）
@@ -537,3 +539,4 @@ public struct OpenQuicklyCatalog: Sendable {
 | 2026-11-22 | 落地为 0106 | 四份草案随 `next` 的同一次推送按进入 `next` 的先后取号：0104 长类型拆行、0105 欢迎窗口、0106 起始页、0107 导出 C++ 对象；状态改 Implemented，随 v3.0.0-beta.10 发布。 |
 | 2026-11-29 | 最近列表改成 inset 样式、分隔线照 SwiftUI 的行视图画 | 用户对照 Xcode 指出两处不同：Xcode 的列表是 inset 的，选中时看不到分隔线。逆向 SwiftUI 27.2 确认了前期调研里「列表样式与分隔线」一条，用户批准照做：最近列表从 `.plain` 改为 `.inset`；分隔线不再是每个 cell 底部的一条 `HorizontalSeparatorView`（选中时仍压在高亮上，最后一行也有），改由行视图 `RecentItemTableRowView` 照 `ListTableRowView` 的规则画，`ContentStartPageItemCellView` 去掉 `showsSeparator`、改为给出文字起点 `textLeadingInset`。分隔线右端的缩进与 SwiftUI 在 inset 行里是否另加左右留白没有实测，先按读到的默认值做，由用户对照 Xcode 目视。 |
 | 2026-11-29 | 行视图改由 `rx.items` 交给表格 | 用户目视发现改完后一条分隔线都没有。原因是 RxAppKit 的表格代理只向 `rx.items` 的适配器要行视图，不转给 `rx.setDelegate` 设的 delegate，所以控制器的 `tableView(_:rowViewForRow:)` 从没被调用，每行都是默认的 `NSTableRowView`。两个列表改为把行视图作为 `rx.items` 的行视图参数传入，删掉那个 delegate 方法和两处 `rx.setDelegate`。搜索结果的 `EmphasizedTableRowView`（不拿焦点的列表也用强调色画选中）同因从加上起就没生效，经用户同意一并改正；`RuntimeViewerUsingAppKit/AGENTS.md` 的表格一节补上这个例外。Xcode 的分隔线右端在选中块右缘以内约 5pt，我们画到行尾；用户看过后照此收尾，没再调。文档判断：只改本提案与 `RuntimeViewerUsingAppKit/AGENTS.md`，不另写指南，没有新术语。 |
+| 2026-11-30 | 打开镜像时侧栏也进到这个镜像 | 用户反馈：在起始页点开一个镜像后侧栏留在镜像列表，镜像页本身不能选对象，于是没法接着选对象。推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准，范围定为起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）：两处共用 `DocumentState.open(_:in:)`，镜像先 `.openImage`、再按路径在 `engine.imageNodes` 里找到侧栏那一行的节点（`RuntimeEngine.listedImageNode(forImagePath:)`，原样或按规范形式比对，因为最近镜像按规范形式记）发 `.switchImage`；Engine 没列出这个镜像时只开镜像页。路径栏选镜像仍不动侧栏。侧栏原在别的镜像里时，原来的 `.push` 会把新镜像页压在旧的上面，返回会回到旧镜像而文档已回到镜像列表，所以改用 `Transition.pushAboveRoot(_:animated:)`：根之上已有一页就整栈替换成「根 + 新页」，动画仍是 push。打开对象不移动侧栏，没有改。iOS 的起始页还没有可点的列表，不受影响。文档判断：改本提案这几条行为与本行、根 `AGENTS.md` 的编辑栏一节、`RuntimeViewerUsingAppKit/AGENTS.md` 的起始页一条，不另写指南，没有新术语。 |

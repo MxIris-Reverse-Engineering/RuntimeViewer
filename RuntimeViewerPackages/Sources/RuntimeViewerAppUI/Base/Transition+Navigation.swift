@@ -30,6 +30,22 @@ extension Transition where ViewController: NSNavigationController {
         }
     }
 
+    /// Pushes `presentable` as the one page above the stack's root: over the root alone this is a
+    /// push, and over a page above the root the new page takes that page's place, with the same push
+    /// transition, so Back still leads to the root. The sidebar goes into an image this way: Open
+    /// Quickly and the start page can take it into an image while it shows another's.
+    public static func pushAboveRoot(_ presentable: ViewPresentable, animated: Bool) -> Self {
+        Self(presentables: [presentable]) { _, navigationController, _, completion in
+            if let navigationController, navigationController.viewControllers.count > 1, let rootViewController = navigationController.viewControllers.first {
+                navigationController.setViewControllers([rootViewController, presentable.viewController], animated: animated)
+            } else {
+                navigationController?.pushViewController(presentable.viewController, animated: animated)
+            }
+            presentable.presented(from: navigationController)
+            completion?()
+        }
+    }
+
     public static func pop(animated: Bool) -> Self {
         Self(presentables: []) { _, navigationController, _, completion in
             navigationController?.popViewController(animated: animated)

@@ -558,8 +558,10 @@ The project uses three Swift Package Manager packages:
   controller would hand the focus on every `set`. **A step of a tab's history is an object in a language
   or an image** (`NavigationEntry.Content`): an image chosen in a pane's jump bar (`.openImage`) shows the
   image page, which indexes it first; `selectedRuntimeObject` is `nil` on it, so read an entry's `object`
-  as optional and switch over `content` where both matter. The jump bar never moves the sidebar
-  (`.switchImage` is the sidebar's alone). Background: `Documentations/Evolutions/0076-editor-panes.md`,
+  as optional and switch over `content` where both matter. The jump bar never moves the sidebar; an
+  image opened from Open Quickly or the start page does (`DocumentState.open(_:in:)` sends
+  `.switchImage` after `.openImage`), and the sidebar's page of another image gives way to it.
+  Background: `Documentations/Evolutions/0076-editor-panes.md`,
   `Documentations/Evolutions/0092-editor-jump-bar.md`
 - **MVVM-C (MVVM + Coordinator)**: Navigation via CocoaCoordinator (macOS) / XCoordinator (iOS)
 - **Reactive Streams**: Heavy RxSwift usage for UI state and data flow

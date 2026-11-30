@@ -165,7 +165,7 @@ struct OpenQuicklyViewModelTests {
         #expect(bar.documentState.selectedRuntimeObject?.displayName == "NSObject")
     }
 
-    @Test("opening an image shows its image page")
+    @Test("opening an image shows its image page and takes the sidebar into it")
     func openingAnImageShowsItsPage() async throws {
         let bar = try await makeBar(engineID: "OpenQuicklyViewModelTests.openImage")
         bar.searchText.accept("libobjc")
@@ -178,6 +178,25 @@ struct OpenQuicklyViewModelTests {
         bar.itemOpenings.accept(.init(item: row, destination: .focusedTab))
 
         #expect(bar.documentState.editorArea.focusedPane.activeTab.imagePath == imagePath)
+        #expect(bar.documentState.currentImageNode?.path == imagePath)
+    }
+
+    @Test("opening an image while the sidebar is in another takes the sidebar to the one opened")
+    func openingAnImageMovesTheSidebarFromAnotherImage() async throws {
+        let bar = try await makeBar(engineID: "OpenQuicklyViewModelTests.openImageFromAnother")
+        let engine = bar.documentState.runtimeEngine
+        let foundationNode = try #require(engine.imageNodes.lazy.compactMap { $0.leaf(named: "Foundation") }.first)
+        bar.documentState.selectionRouter.trigger(.switchImage(foundationNode))
+        bar.searchText.accept("libobjc")
+        let row = try #require(try await bar.matches(for: "libobjc").items.first { row in
+            if case .image = row.item { return true }
+            return false
+        })
+        guard case .image(let imagePath) = row.item else { return }
+
+        bar.itemOpenings.accept(.init(item: row, destination: .focusedTab))
+
+        #expect(bar.documentState.currentImageNode?.path == imagePath)
     }
 
     @Test("an object a tab shows already opens in that tab's form")

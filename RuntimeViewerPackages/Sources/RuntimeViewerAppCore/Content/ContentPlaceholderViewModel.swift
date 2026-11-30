@@ -458,19 +458,14 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
 
     // MARK: - Opening
 
-    /// Opens `item` from this page: the page's pane takes the focus first, so the focused tab, a
-    /// new tab and the next pane are all reckoned from here, whichever pane had it before.
+    /// Opens `item` from this page, as Open Quickly opens it (`DocumentState.open(_:in:)`): an
+    /// image takes the sidebar into it too. The page's pane takes the focus first, so the focused
+    /// tab, a new tab and the next pane are all reckoned from here, whichever pane had it before.
     private func open(_ item: ContentStartPageItemCellViewModel.Item, in destination: SelectionRoute.Destination) {
-        let selectionRouter = documentState.selectionRouter
         if let editorPaneID {
-            selectionRouter.trigger(.focusEditorPane(editorPaneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneID))
         }
-        switch item {
-        case .object(let object):
-            selectionRouter.trigger(.open(documentState.editorArea.shownForm(of: object) ?? object, in: destination))
-        case .image(let path):
-            selectionRouter.trigger(.openImage(path, in: destination))
-        }
+        documentState.open(item, in: destination)
     }
 
 

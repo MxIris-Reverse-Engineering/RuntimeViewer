@@ -731,6 +731,12 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   engine learns that form only after it connects, so a record folds into its image the entries filed
   under the image's other spelling before then (`foldingOtherSpellings(of:in:canonicalImagePath:)`)
   and never respells any other entry: engines sharing a key spell each other's paths differently.
+  **An image opened from the page or from File › Open Quickly… takes the sidebar into it as well as
+  showing its image page** (`DocumentState.open(_:in:)`, which both share), since the image's objects
+  are chosen in the sidebar; the jump bar's images leave the sidebar alone. The sidebar's node is
+  found by path in either spelling (`RuntimeEngine.listedImageNode(forImagePath:)`), an image the
+  engine does not list opens its page alone, and the sidebar's page of another image is replaced, not
+  stacked (`Transition.pushAboveRoot(_:animated:)`), so Back still leads to the image list.
   A pane keeps one page for all its empty tabs, so the page starts over
   whenever another tab comes forward in its pane or it comes back into the pane (`startOver()`): state a
   new page would not have — Show All, a selection, a search — is reset there. Its measurements are

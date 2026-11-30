@@ -32,7 +32,9 @@ final class SidebarCoordinator: ViewCoordinator<SidebarRoute, SidebarTransition>
                 imageNode: imageNode
             )
             self.runtimeObjectCoordinator = runtimeObjectCoordinator
-            return .push(runtimeObjectCoordinator, animated: true)
+            // Open Quickly and the start page can switch the image while another image's page is
+            // on screen: the new page takes its place, so Back leads to the image list.
+            return .pushAboveRoot(runtimeObjectCoordinator, animated: true)
         case .back:
             runtimeObjectCoordinator?.removeFromParent()
             runtimeObjectCoordinator = nil

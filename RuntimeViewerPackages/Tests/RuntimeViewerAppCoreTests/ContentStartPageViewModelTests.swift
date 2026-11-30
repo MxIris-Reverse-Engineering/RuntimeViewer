@@ -221,8 +221,8 @@ struct ContentStartPageViewModelTests {
         #expect(recentItems.map(\.appearance.title) == ["Filed"])
     }
 
-    @Test("opening a recent image shows its image page")
-    func openingARecentImageShowsItsPage() async throws {
+    @Test("opening a recent image the engine does not list shows its image page alone")
+    func openingAnUnlistedRecentImageShowsItsPageAlone() async throws {
         let environment = ViewModelTestEnvironment()
         environment.appDefaults.recentRuntimeImagesByEngine = [engineKey(of: environment): [RecentRuntimeImage(imagePath: otherImagePath)]]
         let startPage = makeStartPage(in: environment)
@@ -233,6 +233,38 @@ struct ContentStartPageViewModelTests {
 
         #expect(environment.documentState.editorArea.focusedPane.activeTab.imagePath == otherImagePath)
         #expect(environment.documentState.currentImageNode == nil)
+    }
+
+    @Test("opening a recent image the engine lists takes the sidebar into it as well")
+    func openingAListedRecentImageTakesTheSidebarIntoIt() async throws {
+        let engine = try await TestRuntimeEngine.makeConnectedWithItsFirstReloadOver(engineID: "ContentStartPageViewModelTests.openListedImage")
+        let environment = ViewModelTestEnvironment(runtimeEngine: engine)
+        _ = try #require(engine.imageNodes.lazy.compactMap { $0.leaf(forImagePath: TestImages.libobjc) }.first)
+        environment.appDefaults.recentRuntimeImagesByEngine = [engineKey(of: environment): [RecentRuntimeImage(imagePath: TestImages.libobjc)]]
+        let startPage = makeStartPage(in: environment)
+        defer { withExtendedLifetime(startPage) {} }
+        let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
+
+        startPage.recentItemOpenings.accept(.init(item: recentItem, destination: .focusedTab))
+
+        #expect(environment.documentState.editorArea.focusedPane.activeTab.imagePath == TestImages.libobjc)
+        #expect(environment.documentState.currentImageNode?.path == TestImages.libobjc)
+    }
+
+    @Test("a recent image filed in the engine's canonical spelling takes the sidebar to the row the engine lists it under")
+    func recentImageInCanonicalSpellingFindsItsRow() async throws {
+        let engine = try await TestRuntimeEngine.makeConnectedWithItsFirstReloadOver(engineID: "ContentStartPageViewModelTests.openCanonicalImage")
+        engine.setDyldRootPathForTesting("/sim_root")
+        let environment = ViewModelTestEnvironment(runtimeEngine: engine)
+        let canonicalImagePath = "/sim_root" + TestImages.libobjc
+        environment.appDefaults.recentRuntimeImagesByEngine = [engineKey(of: environment): [RecentRuntimeImage(imagePath: canonicalImagePath)]]
+        let startPage = makeStartPage(in: environment)
+        defer { withExtendedLifetime(startPage) {} }
+        let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
+
+        startPage.recentItemOpenings.accept(.init(item: recentItem, destination: .focusedTab))
+
+        #expect(environment.documentState.currentImageNode?.path == TestImages.libobjc)
     }
 
     // MARK: - Objects of an image
