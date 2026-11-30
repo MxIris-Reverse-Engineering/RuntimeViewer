@@ -1,7 +1,7 @@
 # 使用指南：Tuist 开发 workspace
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
-- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)
+- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/draft-tuist-watch.md)
 - **最后更新**: 2026-11-30
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
@@ -50,8 +50,8 @@ Xcode 27 解析出 `swift-issue-reporting` 2.1），锁文件就和原生的对�
 | 编辑、构建、运行 | Xcode 里 scheme `RuntimeViewer macOS`，配置 Debug |
 | 跑测试 | scheme `RuntimeViewer Tests`：四个本地包的全部测试 target 加 `RuntimeViewerSourceEditorBridgeTests` |
 | 命令行构建（同 `RunScript.sh` 的参数） | `./TuistScript.sh build [--configuration Debug-arm64e] [--launch]` |
-| 本地包里增删了源文件 | `./TuistScript.sh generate`（Tuist 转换包时按 glob 展开文件；只改已有文件不用） |
-| 改了某个 `Package.swift`（依赖、target、设置） | `./TuistScript.sh generate`：清单变了，它先自己重新 `install` |
+| 本地包里增删了源文件 | 开着 `./TuistScript.sh watch` 就不用管；没开就 `./TuistScript.sh generate`（Tuist 转换包时按 glob 展开文件；只改已有文件不用）。见下文「增删文件后自动重新生成」 |
+| 改了某个 `Package.swift`（依赖、target、设置） | 同上，watch 会替你跑，没开就 `./TuistScript.sh generate`；清单变了，它先自己重新 `install` |
 | 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那四个从源码编的包时，`generate` 就够了 |
 | 让另一个第三方包也从源码编 | 它的库与宏 target 加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，它的 checkout 目录名加进 `TuistScript.sh` 的 `SOURCE_DEPENDENCIES`，再 `generate`。先确认没有留在缓存里的第三方包依赖它：那种情况 Tuist 怎么处理没有实测 |
 | 换了 Xcode 版本 | `./TuistScript.sh warm` |
@@ -98,6 +98,35 @@ Xcode 可能打开的是这个工程而不是 `Package.swift`；双击 `Package.
 脚本写回之前会核对：除了导航栏、target 顺序和 xcconfig 的引用方式，工程里别的内容都没动，每个文件仍指向原处；
 有一条不成立就保留 Tuist 原样的工程并给出警告。实测改写前后三套配置下 11 个 target 的 `-showBuildSettings` 逐项相同。
 包的四个工程没有改写，仍是 Tuist 的样子（`Project` 组下分 `Sources`、`Tests`、`Derived`）。
+
+## 增删文件后自动重新生成
+
+四个本地包的工程里，源文件是 Tuist 按 glob 一个个写进去的普通 group，不会跟着磁盘变：在 Xcode 之外新建、删除、
+改名的文件（agent 写的、切分支或合并带来的），不重新生成就编不进去，删掉的还会报 `Build input file cannot be found`。
+在一个终端里开着 watch，就不用再记着跑 `generate`：
+
+```bash
+./TuistScript.sh watch        # Ctrl-C 停；每个检出只能开一个
+./TuistScript.sh watch --dry-run   # 只打印它盯哪些目录和文件
+```
+
+- **盯什么**：四个本地包 `Sources/`、`Tests/` 下有哪些文件（本地依赖模式下换成四个包的 `Sources/` 加上游库检出的
+  `Sources/`，那个模式没有包的测试），以及各 `Package.swift`、`Tuist.swift`、`Workspace.swift`、`Tuist/Package.swift`、
+  `Tuist/ProjectDescriptionHelpers/`、App 的 `Project.swift` 的内容。只改已有文件的内容不算；隐藏文件和 `~` 结尾的备份
+  不算；`.xcassets` 这类 Tuist 当成一个文件的目录，里面的增删也不算。App 工程的 target 是同步文件夹，Xcode 自己跟着
+  目录变，不用盯。
+- **什么时候生成**：每 2 秒看一次，和上次生成时记下的不一样、并且又过了 2 秒没再变，才跑 `generate`，所以切一次分支
+  只生成一次。实测一次 7～9 秒，要先重新解析依赖时（清单变了、头一回）要半分钟到一分钟；完了 Xcode 会重新载入 workspace。
+  Xcode 正在编的时候撞上生成，这次构建可能失败，再编一次即可。
+- **按什么生成**：按上次生成用的配置（`build` / `check` 收尾后是 Debug，`generate --configuration` 之后是那个配置）和
+  记录的依赖模式。watch 不接受这两类参数，要换就照常用 `generate`，watch 跟着走。
+- **已是最新就不动**：每次生成（不管是谁跑的）都在 `Tuist/.generated-workspace` 记下配置和当时的文件摘要，watch 拿它
+  比较，所以你自己跑过 `generate` 或 `build`，watch 不会再生成一遍。另一个命令正在跑时它先等，跑完再比较。
+- **失败**：终端打出最后 20 行并弹一条系统通知，完整输出在 `Products/Logs/Tuist/watch-generate.log`；同样的文件不再
+  重试，改一下再试，或者手动 `generate`。
+- **命令排队**：同一个检出里一次只跑一个 `TuistScript.sh` 命令，后启动的先说一句
+  `waiting for the other ./TuistScript.sh command in this checkout to finish` 再等；不同的 worktree 互不影响。锁文件
+  `Tuist/.command.lock` 按检出算，所以用自己 `TUIST_SCRIPT_ROOT` 的 agent 也会和你排队。
 
 ## 用本地检出的上游库
 
@@ -233,7 +262,11 @@ Xcode 可能打开的是这个工程而不是 `Package.swift`；双击 `Package.
 `<checkout>` 是 checkout 目录名加路径的短 hash，同名的两个 worktree 不会混用。想从头来：删掉
 `Dependencies/<checkout>/` 后 `install`，删掉 `Cache/` 后 `warm`。
 
-脚本的日志在仓库内的 `Products/Logs/Tuist/`（已忽略）。Tuist 命令（`install`、`generate`、`cache warm`）的输出
+检出里的 `Tuist/` 下另有几个本机文件，都已忽略：`.local-dependencies`（本地依赖模式的目录）、`.claimed-checkouts`
+（本地模式占用的上游库检出）、`.command.lock` 与 `.watch.lock`（命令排队与 watch 的锁）、`.generated-workspace`
+（上次生成用的配置与文件摘要）。后三个删掉没有坏处：锁会重建，没有记录时 watch 再生成一次。
+
+脚本的日志在仓库内的 `Products/Logs/Tuist/`（已忽略），watch 每次生成的完整输出在其中的 `watch-generate.log`。Tuist 命令（`install`、`generate`、`cache warm`）的输出
 原样显示在终端，同时记进日志——在终端里经 `script` 运行，颜色与直接跑 Tuist 一样；`xcodebuild` 的输出只记进日志，
 失败时终端只显示错误摘要。
 

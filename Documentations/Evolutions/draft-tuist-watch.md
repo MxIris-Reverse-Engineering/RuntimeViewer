@@ -1,6 +1,6 @@
 # Draft - Tuist workspace 随本地包的文件增删自动重新生成
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-30
 - **最后更新**: 2026-11-30
@@ -68,9 +68,11 @@ RuntimeViewer 的 App 代码大多在四个本地包里（`RuntimeViewerCore`、
 1. **新命令 `./TuistScript.sh watch`**：前台运行，Ctrl-C 停止。每 2 秒算一次「监视输入」的清单（见详细设计）：四个本地包 `Sources/`、
    `Tests/` 下的文件路径（本地依赖模式下改为四个包的 `Sources/` 加六个上游库检出的 `Sources/`），不透明目录只算一项，隐藏文件与 `~`
    结尾的备份文件不算；再加上清单文件的内容摘要。清单与上次成功生成时记下的摘要不同、且与上一次轮询相同（已安静一个间隔）时，
-   调用 `./TuistScript.sh generate --configuration <上次生成用的配置>`。
-2. **生成记录**：每次成功生成后，在 `Tuist/.generated-workspace` 写下所用配置与生成前算出的输入摘要；开始生成前先删掉旧记录，生成失败就
-   没有记录。watch 以它判断工作区是否最新：用户自己跑的 `generate`、`build`、`check`、`warm` 也会更新它，所以 watch 不会重复生成。
+   调用 `./TuistScript.sh generate --configuration <上次生成用的配置>`。这个检出里正有别的命令在跑时先不生成，等它跑完再比较：它多半
+   会生成出同一个状态（`check`、`warm` 跑到一半时工作区还可能暂时是另一种模式或配置）。
+2. **生成记录**：每次成功生成后，在 `Tuist/.generated-workspace` 写下所用配置与生成前算出的输入摘要；Tuist 开始生成之前先删掉旧记录，
+   这一步失败就没有记录。在那之前就失败的（例如清单改坏、解析依赖失败），工作区没被动过，旧记录照旧有效。watch 以它判断工作区是否最新：
+   用户自己跑的 `generate`、`build`、`check`、`warm` 也会更新它，所以 watch 不会重复生成。
 3. **每个检出一次只跑一个命令**：`install`、`generate`、`warm`、`build`、`check` 开头在 `lockf -k` 下重新执行自己，锁文件是
    `Tuist/.command.lock`。锁被占时打印一行「在等这个检出里的另一个 `./TuistScript.sh` 命令跑完」再等；`--dry-run` 不加锁。watch 本身不持有
    这把锁，只有它发起的那次 `generate` 持有。
@@ -97,7 +99,7 @@ RuntimeViewer 的 App 代码大多在四个本地包里（`RuntimeViewerCore`、
 | `TuistScript.sh` · 参数解析（`:169` 起） | 修改 | 解析前存下 `ORIGINAL_ARGUMENTS`；命令表加 `watch`；记下是否给了 `--configuration`；watch 带配置或模式参数时报错 | 加锁要用原参数重新执行；watch 只跟随记录 | 1、3 |
 | `TuistScript.sh` · `run_again_under_lock`（新） | 新增 | 在 `lockf -k` 下用原参数重新执行本脚本，已在该锁下时直接返回 | 每个检出一次一个命令；watch 单例 | 1、3 |
 | `TuistScript.sh` · 加锁调用（`LOG_DIR` 设好之后、`:224` 之前） | 新增 | 非 dry-run 时：watch 取 `Tuist/.watch.lock`（占用即报错），其余命令取 `Tuist/.command.lock`（占用即等待） | 放在任何改动状态的步骤（模式切换 `:463`）之前 | 1、3 |
-| `TuistScript.sh` · `collect_watched_inputs`、`watched_inputs_listing`、`watched_inputs_digest`（新） | 新增 | 按模式算出监视的目录与清单文件，打印排序后的清单，算摘要 | 生成记录与 watch 共用同一份算法，摘要才对得上 | 2 |
+| `TuistScript.sh` · `collect_watched_inputs`、`watched_inputs_listing`、`current_watched_inputs_digest`（新） | 新增 | 按模式算出监视的目录与清单文件，打印排序后的清单，按当前模式算摘要 | 生成记录与 watch 共用同一份算法，摘要才对得上 | 2 |
 | `TuistScript.sh` · `record_generated_workspace`（新） | 新增 | 写 `Tuist/.generated-workspace`（配置、输入摘要） | watch 判断工作区是否最新 | 2 |
 | `TuistScript.sh` · `generate_workspace`（`:609`） | 修改 | 生成前算摘要、删旧记录，成功后写记录 | 两个生成调用点之一 | 2 |
 | `TuistScript.sh` · `restore_resting_generation`（`:624`） | 修改 | 同上，配置为 `RESTING_CONFIGURATION` | 两个生成调用点之二（`build` / `check` 的收尾） | 2 |
@@ -126,7 +128,7 @@ TuistScript.sh
   tuist version check, mode switch (no switch for watch: it takes no mode flag)
   dispatch
     generate ─► generate_workspace
-+                 ├─ digest = watched_inputs_digest(mode); rm Tuist/.generated-workspace
++                 ├─ digest = current_watched_inputs_digest(); rm Tuist/.generated-workspace
                   ├─ tuist generate ─► arrange_workspace_like_native ─► arrange_project_like_native
 +                 └─ record_generated_workspace(configuration, digest)
     build|check ─► generate_workspace … ─► EXIT trap: restore_resting_generation
@@ -150,6 +152,7 @@ poll
  ├─ digest == recorded inputs ──────────────► up to date: baseline = listing ─► sleep 2 s
  ├─ digest != previous poll's digest ───────► still changing: remember it ───► sleep 2 s
  ├─ digest == digest that failed last time ─► wait for the next change ──────► sleep 2 s
+ ├─ Tuist/.command.lock is held ────────────► wait for that command, compare again ─► sleep 2 s
  └─ otherwise ─► log "<time> 2 added, 1 removed (Foo.swift, …): generating for Debug (remote dependencies)"
                ─► TuistScript.sh generate --configuration <recorded or Debug>  > Products/Logs/Tuist/watch-generate.log
                     ├─ exit 0  ─► log "generated in 34 s"   (the child wrote the new record)
@@ -159,27 +162,40 @@ poll
 
 ## 详细设计
 
-以下是要加进 `TuistScript.sh` 的代码，bash 3.2 可用（脚本以 `#!/usr/bin/env bash` 运行，`set -euo pipefail`）。实现时措辞与细节可以调，
-行为以这里为准。
+以下就是 `TuistScript.sh` 里新增与改动的代码（bash 3.2 可用：脚本以 `#!/usr/bin/env bash` 运行，系统默认的 bash 就是 3.2；
+`set -euo pipefail`）。
 
-**解析前存参数、解析 `watch`**：
+**用法注释**（`--help` 打印的就是开头这段）：
 
 ```bash
+#   ./TuistScript.sh watch                        # generate again whenever a file is added to,
+#                                                 # removed from or renamed in a local package, or a
+#                                                 # manifest changes: for the configuration and in
+#                                                 # the mode the workspace was last generated in
+```
+
+```bash
+# One command runs at a time in a checkout: one started meanwhile says so and waits for the first to
+# finish (Tuist/.command.lock). `watch` runs until Ctrl-C, one per checkout. Every two seconds it
+# lists the files Tuist expands into the local packages' projects and hashes the manifests, and once
+# they differ from what Tuist/.generated-workspace says the workspace was generated from, and have
+# stayed so for one look, it runs `generate`. Every generation writes that record, so a workspace
+# already generated from the files is left alone; editing a file's contents changes nothing there.
+```
+
+**解析前存参数、解析 `watch`**（命令表的那一行改为 `install|generate|warm|build|check|watch)`，`--configuration` 那一行另外置
+`CONFIGURATION_GIVEN=true`）：
+
+```bash
+# The arguments as given, for running this command again under its lock (run_again_under_lock).
 ORIGINAL_ARGUMENTS=("$@")
 CONFIGURATION_GIVEN=false
+```
 
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        install|generate|warm|build|check|watch)
-            [[ -z "$COMMAND" ]] || fail "one command at a time: $COMMAND, $1"
-            COMMAND="$1"; shift;;
-        --configuration)
-            [[ $# -ge 2 ]] || fail "--configuration needs a name (Debug, Debug-arm64e or Release)"
-            CONFIGURATION="$2"; CONFIGURATION_GIVEN=true; shift 2;;
-        # … the other cases stay as they are
-    esac
-done
-# … the existing checks
+```bash
+# watch follows the workspace rather than choosing for it: it generates for the configuration the
+# workspace was last generated for and in the recorded mode, so that it never undoes what `build`,
+# `check` or `generate --configuration` left in place.
 if [[ "$COMMAND" == watch ]]; then
     ! $CONFIGURATION_GIVEN \
         || fail "watch generates for the configuration the workspace was last generated for; run ./TuistScript.sh generate --configuration $CONFIGURATION first"
@@ -188,20 +204,22 @@ if [[ "$COMMAND" == watch ]]; then
 fi
 ```
 
-**锁**（放在 `LOG_DIR` 设好之后、查 Tuist 版本之前，也就是任何改动状态的步骤之前）：
+**锁**（放在 `INSTALLED_DEPENDENCIES_STAMP` 之后、查 Tuist 版本之前，也就是任何改动状态的步骤之前）：
 
 ```bash
 # One command at a time in a checkout: `build` and `check` generate the workspace for the
 # configuration they build and again for Debug on the way out, `warm` generates at the end and
 # `watch` whenever files come or go, and two generations at once would leave the projects half
 # written. The lock files live in the checkout, not under WORK_ROOT: an agent with a
-# TUIST_SCRIPT_ROOT of its own generates into the same checkout. lockf holds the lock for as long as
-# the command runs, however it ends.
+# TUIST_SCRIPT_ROOT of its own generates into the same checkout. lockf(1) holds the lock for as long
+# as the command runs and lets go however the command ends.
 COMMAND_LOCK="$PROJECT_DIR/Tuist/.command.lock"
 WATCH_LOCK="$PROJECT_DIR/Tuist/.watch.lock"
 
 # Runs this command again under the lock at $1 and never returns, unless this process already holds
 # that lock. $2 is "wait" to wait for another holder, after printing $3, or "refuse" to fail with $3.
+# TUIST_SCRIPT_LOCK names the one lock the process holds: the `generate` a watch starts inherits the
+# watch lock's path, and so still takes the command lock.
 run_again_under_lock() {
     local lock_path="$1" when_held="$2" message="$3" timeout_arguments=()
     [[ "${TUIST_SCRIPT_LOCK:-}" == "$lock_path" ]] && return 0
@@ -212,7 +230,7 @@ run_again_under_lock() {
     [[ "$when_held" == wait ]] || timeout_arguments=(-t 0)
     export TUIST_SCRIPT_LOCK="$lock_path"
     exec lockf -k -s ${timeout_arguments[@]+"${timeout_arguments[@]}"} "$lock_path" \
-        "$PROJECT_DIR/TuistScript.sh" "${ORIGINAL_ARGUMENTS[@]}"
+        "$PROJECT_DIR/$(basename "$0")" "${ORIGINAL_ARGUMENTS[@]}"
 }
 
 if ! $DRY_RUN; then
@@ -225,26 +243,33 @@ if ! $DRY_RUN; then
 fi
 ```
 
-`TUIST_SCRIPT_LOCK` 只记一把锁：watch 发起的 `generate` 继承到的是 watch 锁的路径，与 `COMMAND_LOCK` 不同，所以它照样去取命令锁。
-
 **监视输入与生成记录**：
 
 ```bash
+# What the workspace was last generated from, for `watch` to compare the files with: the
+# configuration, and the digest of the watched inputs taken before Tuist ran. A generation removes it
+# just before Tuist generates and writes it once the workspace is complete: one that fails from there
+# leaves none, while one that fails earlier (resolving the dependencies, say) leaves the workspace and
+# its record as they were.
 GENERATED_WORKSPACE_RECORD="Tuist/.generated-workspace"
-# The directories Tuist treats as one file (isOpaqueDirectory in Tuist 4.210): what changes inside them
-# leaves the generated projects as they are.
+# The directories Tuist treats as one file (isOpaqueDirectory in Tuist 4.210): what changes inside
+# them leaves the generated projects as they are.
 OPAQUE_DIRECTORY_EXTENSIONS=(xcassets scnassets xcdatamodel xcdatamodeld docc playground bundle mlmodelc xcmappingmodel icon nib)
 WATCHED_ROOTS=()
 WATCHED_MANIFESTS=()
 
 # Sets WATCHED_ROOTS and WATCHED_MANIFESTS for one dependency mode ($1: local or remote; $2: the
-# directory the local mode takes the upstream libraries from). The local mode maps no tests, and maps
-# the upstream libraries' sources from their checkouts.
+# directory the local mode takes the upstream libraries from, empty in the remote mode): the
+# directories whose files Tuist lists in the projects it generates, and the manifests it reads. The
+# app project needs neither, its targets being synchronized folders Xcode follows by itself. The
+# local mode maps no tests, and maps the upstream libraries' sources from their checkouts.
 collect_watched_inputs() {
     local mode="$1" local_directory="$2" package_name root candidate_roots=()
     for package_name in "${LOCAL_PACKAGES[@]}"; do
         candidate_roots+=("$package_name/Sources")
-        [[ "$mode" == local ]] || candidate_roots+=("$package_name/Tests")
+        if [[ "$mode" != local ]]; then
+            candidate_roots+=("$package_name/Tests")
+        fi
     done
     if [[ "$mode" == local ]]; then
         for package_name in "${LOCAL_UPSTREAM_PACKAGES[@]}"; do
@@ -269,11 +294,12 @@ collect_watched_inputs() {
     fi
 }
 
-# Prints, sorted, what a generation in that mode takes from the file system: the mode, one line per
-# file below the watched roots (an opaque directory as one line; hidden files and `~` backups left
-# out) and one "<sha256>  <path>" line per manifest. Only the paths of source files count, so editing
-# a file changes nothing here, while adding, removing or renaming one does. A directory that vanishes
-# during the walk (a branch switch) only makes find complain; the next poll sees the settled tree.
+# Prints, sorted, what a generation in that mode ($1, $2 as above) takes from the file system: the
+# mode, one line per file below the watched roots (an opaque directory as one line; hidden files and
+# `~` backups left out) and one "<sha256>  <path>" line per manifest. Only the paths of the source
+# files count, so editing a file changes nothing here, while adding, removing or renaming one does. A
+# directory that vanishes during the walk (a branch switch) only makes find complain; the next poll
+# sees the settled tree.
 watched_inputs_listing() {
     collect_watched_inputs "$1" "$2"
     local extension opaque_tests=()
@@ -291,8 +317,13 @@ watched_inputs_listing() {
     } | LC_ALL=C sort
 }
 
-watched_inputs_digest() {
-    watched_inputs_listing "$1" "$2" | shasum -a 256 | cut -d ' ' -f 1
+# The digest of what a generation in the current mode takes from the file system.
+current_watched_inputs_digest() {
+    local local_directory=""
+    if [[ "$CURRENT_DEPENDENCY_MODE" == local ]]; then
+        local_directory="$LOCAL_DEPENDENCIES_DIRECTORY"
+    fi
+    watched_inputs_listing "$CURRENT_DEPENDENCY_MODE" "$local_directory" | shasum -a 256 | cut -d ' ' -f 1
 }
 
 # Records that the workspace was generated for configuration $1 from the inputs whose digest, taken
@@ -303,32 +334,76 @@ record_generated_workspace() {
 }
 ```
 
-`generate_workspace` 与 `restore_resting_generation` 在调用 `tuist generate` 之前：
+**两个生成调用点**：
 
 ```bash
-    local inputs_digest
-    inputs_digest="$(watched_inputs_digest "$CURRENT_DEPENDENCY_MODE" "$LOCAL_DEPENDENCIES_DIRECTORY")"
+# Generates the workspace against the binary cache of one configuration ($1, $CONFIGURATION by
+# default). Building another configuration with it mixes the two: Debug's binaries have no arm64e
+# slice, for one, and a Debug-arm64e build against them fails to compile.
+generate_workspace() {
+    local configuration="${1:-$CONFIGURATION}" inputs_digest
+    ensure_dependencies
+    if [[ "$CURRENT_DEPENDENCY_MODE" == local ]]; then
+        claim_local_checkouts
+    fi
+    log "Generating $WORKSPACE ($configuration, $CURRENT_DEPENDENCY_MODE dependencies)"
+    inputs_digest="$(current_watched_inputs_digest)"
     $DRY_RUN || rm -f "$GENERATED_WORKSPACE_RECORD"
-```
+    run_tuist "generate-$configuration" "${TUIST[@]}" generate --no-open --configuration "$configuration" \
+        || fail "tuist generate failed"
+    arrange_workspace_like_native
+    arrange_project_like_native
+    record_generated_workspace "$configuration" "$inputs_digest"
+}
 
-两处在 `arrange_project_like_native` 成功之后各加一行 `record_generated_workspace "<所生成的配置>" "$inputs_digest"`。
+# Generates the workspace Xcode opens again on the way out of `build`, `check` and `warm`: for Debug
+# and in the recorded dependency mode, whatever this command built or compared.
+restore_resting_generation() {
+    local inputs_digest
+    use_dependency_mode "$DEPENDENCY_MODE"
+    log "Generating $WORKSPACE for $RESTING_CONFIGURATION again ($DEPENDENCY_MODE dependencies)"
+    inputs_digest="$(current_watched_inputs_digest)"
+    $DRY_RUN || rm -f "$GENERATED_WORKSPACE_RECORD"
+    if (ensure_dependencies && { [[ "$CURRENT_DEPENDENCY_MODE" != local ]] || claim_local_checkouts; }) \
+        && run_tuist "generate-$RESTING_CONFIGURATION" "${TUIST[@]}" generate --no-open --configuration "$RESTING_CONFIGURATION"; then
+        arrange_workspace_like_native
+        arrange_project_like_native
+        record_generated_workspace "$RESTING_CONFIGURATION" "$inputs_digest"
+    else
+        warn "generating $WORKSPACE for $RESTING_CONFIGURATION failed; run ./TuistScript.sh generate"
+    fi
+}
+```
 
 **watch 本体**：
 
 ```bash
+# How often `watch` looks at the files. Listing the four packages takes a few hundredths of a second;
+# a generation takes several seconds, and half a minute or more when it resolves the dependencies first.
 WATCH_POLL_SECONDS=2
 
+# Generates the workspace again whenever what it is generated from changes: a file added to, removed
+# from or renamed in a local package (or, in the local mode, an upstream library), or an edited
+# manifest. It runs `generate` as a child for the configuration $GENERATED_WORKSPACE_RECORD names
+# and in the mode $LOCAL_DEPENDENCIES_MARKER records, both read on every poll, once the files have
+# stayed the same for one poll, so that a branch switch or a burst of edits generates once. A
+# workspace already generated from these files is left alone, whoever generated it; while another
+# command runs here, which may generate this very state, it waits to compare again. A generation
+# that fails is not retried until the files change again.
 watch_command() {
     local mode local_directory listing digest recorded_configuration recorded_inputs configuration
-    local previous_digest="" failed_digest="" baseline_listing="" started message
+    local previous_digest="" failed_digest="" baseline_listing="" started message waiting_for_command=false
     local watch_log="$LOG_DIR/watch-generate.log"
-    mkdir -p "$LOG_DIR"
     if $DRY_RUN; then
-        collect_watched_inputs "$DEPENDENCY_MODE" "$LOCAL_DEPENDENCIES_DIRECTORY"
-        log "would watch, every $WATCH_POLL_SECONDS s, the files below: ${WATCHED_ROOTS[*]}"
-        log "and the contents of: ${WATCHED_MANIFESTS[*]}"
+        local_directory=""
+        [[ "$DEPENDENCY_MODE" != local ]] || local_directory="$LOCAL_DEPENDENCIES_DIRECTORY"
+        collect_watched_inputs "$DEPENDENCY_MODE" "$local_directory"
+        log "would look every $WATCH_POLL_SECONDS s at the files below: ${WATCHED_ROOTS[*]-}"
+        log "and at the contents of: ${WATCHED_MANIFESTS[*]-}"
+        log "and run ./TuistScript.sh generate --configuration <the recorded one> when they change"
         return 0
     fi
+    mkdir -p "$LOG_DIR"
     log "Watching the local packages for files added, removed or renamed, and the manifests for edits; Ctrl-C stops"
     while true; do
         local_directory="$(cat "$LOCAL_DEPENDENCIES_MARKER" 2>/dev/null || true)"
@@ -340,19 +415,28 @@ watch_command() {
         if [[ "$digest" == "$recorded_inputs" ]]; then
             baseline_listing="$listing"
             failed_digest=""
+            waiting_for_command=false
         elif [[ "$digest" == "$previous_digest" && "$digest" != "$failed_digest" ]]; then
-            configuration="${recorded_configuration:-$RESTING_CONFIGURATION}"
-            log "$(date +%H:%M:%S) $(describe_input_changes "$baseline_listing" "$listing"): generating for $configuration ($mode dependencies)"
-            started=$SECONDS
-            if "$PROJECT_DIR/TuistScript.sh" generate --configuration "$configuration" > "$watch_log" 2>&1; then
-                log "$(date +%H:%M:%S) generated in $((SECONDS - started)) s"
-                failed_digest=""
+            if ! lockf -k -s -t 0 "$COMMAND_LOCK" true; then
+                if ! $waiting_for_command; then
+                    log "$(date +%H:%M:%S) the workspace is out of date; waiting for the other ./TuistScript.sh command here to finish"
+                    waiting_for_command=true
+                fi
             else
-                tail -n 20 "$watch_log" >&2
-                message="generating $WORKSPACE failed; the next change tries again (full output: $watch_log)"
-                warn "$message"
-                notify_watch_failure "$message"
-                failed_digest="$digest"
+                waiting_for_command=false
+                configuration="${recorded_configuration:-$RESTING_CONFIGURATION}"
+                log "$(date +%H:%M:%S) $(describe_input_changes "$baseline_listing" "$listing"): generating for $configuration ($mode dependencies)"
+                started=$SECONDS
+                if "$PROJECT_DIR/$(basename "$0")" generate --configuration "$configuration" > "$watch_log" 2>&1; then
+                    log "$(date +%H:%M:%S) generated in $((SECONDS - started)) s"
+                    failed_digest=""
+                else
+                    tail -n 20 "$watch_log" >&2
+                    message="generating $WORKSPACE failed; the next change tries again (full output: $watch_log)"
+                    warn "$message"
+                    notify_watch_failure "$message"
+                    failed_digest="$digest"
+                fi
             fi
         fi
         previous_digest="$digest"
@@ -360,18 +444,22 @@ watch_command() {
     done
 }
 
-# Says what changed between two listings, e.g. "2 added, 1 removed (Foo.swift, Bar.swift, …)". An
-# edited manifest counts as one removed and one added line.
+# Says what changed between two listings ($1 the one last generated from, $2 the current one), such
+# as "2 added, 1 removed (Foo.swift, Bar.swift)". An edited manifest counts as one line removed and
+# one added. The same files with no record mean a generation started from them and did not finish.
 describe_input_changes() {
     [[ -n "$1" ]] || { echo "the workspace was generated from other files, or not at all"; return 0; }
     local added removed names
-    added="$(comm -13 <(printf '%s\n' "$1") <(printf '%s\n' "$2"))"
-    removed="$(comm -23 <(printf '%s\n' "$1") <(printf '%s\n' "$2"))"
-    names="$(printf '%s\n%s\n' "$added" "$removed" | sed '/^$/d; s/.* //; s|.*/||' | sort -u | head -3 | paste -sd ',' - | sed 's/,/, /g')"
+    added="$(LC_ALL=C comm -13 <(printf '%s\n' "$1") <(printf '%s\n' "$2"))"
+    removed="$(LC_ALL=C comm -23 <(printf '%s\n' "$1") <(printf '%s\n' "$2"))"
+    [[ -n "$added$removed" ]] || { echo "the last generation did not finish"; return 0; }
+    names="$(printf '%s\n%s\n' "$added" "$removed" | sed -e 's/.* //' -e 's|.*/||' -e '/^$/d' \
+        | sort -u | head -3 | paste -s -d ',' - | sed 's/,/, /g')"
     printf '%s added, %s removed (%s)' \
         "$(printf '%s' "$added" | grep -c . || true)" "$(printf '%s' "$removed" | grep -c . || true)" "$names"
 }
 
+# Shows $1 as a notification: `watch` runs in a terminal nobody may be looking at.
 notify_watch_failure() {
     osascript -e 'on run arguments' \
         -e 'display notification (item 1 of arguments) with title "TuistScript.sh watch"' \
@@ -379,19 +467,7 @@ notify_watch_failure() {
 }
 ```
 
-分发处：`watch) watch_command;;`。
-
-**用法注释**（`--help` 打印的就是开头这段）加：
-
-```text
-#   ./TuistScript.sh watch                        # generate again whenever a file is added to,
-#                                                 # removed from or renamed in a local package, or a
-#                                                 # manifest changes, for the configuration and in the
-#                                                 # mode the workspace was last generated in
-```
-
-并加一段说明：同一检出里的命令一次一个、后到的等待，锁在 `Tuist/.command.lock`；watch 只开一个；watch 判断最新的依据是
-`Tuist/.generated-workspace`。
+分发处加 `watch) watch_command;;`，不先跑 `fetch_source_editor`：watch 每次调用的 `generate` 自己会跑。
 
 ## 替代方案考量
 
@@ -422,7 +498,7 @@ App 本身没有变化。开发者这边：
 - 新命令 `./TuistScript.sh watch`。
 - 同一个检出里同时跑两个 `TuistScript.sh` 命令时，后一个会先打印「在等另一个命令跑完」再等待，不再和前一个交替改写生成的工程。以前能同时跑
   的组合（例如一边 `build` 一边 `generate`）现在会排队。不同检出（各个 worktree）之间互不影响。
-- 开着 watch 时，增删文件后约 2～4 秒开始生成、约 35 秒后 Xcode 重新载入 workspace；在 Xcode 里正构建时撞上一次生成，这次构建可能失败，
+- 开着 watch 时，增删文件后约 2～4 秒开始生成，实测 7～9 秒后 Xcode 重新载入 workspace（要先重新解析依赖时半分钟到一分钟）；在 Xcode 里正构建时撞上一次生成，这次构建可能失败，
   再编一次即可。
 
 ### 可发现性
@@ -445,36 +521,41 @@ App 本身没有变化。开发者这边：
 
 ## 落地步骤
 
-1. **每个检出一次一个命令** —— 改动地图：参数解析（`ORIGINAL_ARGUMENTS`）、`run_again_under_lock`、加锁调用、`.gitignore` 的
+四步都已实现（2026-11-30）。行为后标「未实测」的，是这次验证没有覆盖、只靠代码保证的，见文末「验证结果」。
+
+1. **每个检出一次一个命令**（已完成） —— 改动地图：参数解析（`ORIGINAL_ARGUMENTS`）、`run_again_under_lock`、加锁调用、`.gitignore` 的
    `.command.lock`
    - 行为：`secondCommandInSameCheckoutWaitsAndSaysSo`
-   - 行为：`commandsInDifferentCheckoutsDoNotWait`
-   - 行为：`agentWithOwnScriptRootWaitsForUserCommandInSameCheckout`
+   - 行为：`commandsInDifferentCheckoutsDoNotWait`（未实测）
+   - 行为：`agentWithOwnScriptRootWaitsForUserCommandInSameCheckout`（未实测）
    - 行为：`lockIsReleasedWhenCommandFailsOrIsInterrupted`
    - 行为：`dryRunTakesNoLock`
-2. **生成记录** —— 改动地图：`collect_watched_inputs` / `watched_inputs_listing` / `watched_inputs_digest`、`record_generated_workspace`、
+2. **生成记录**（已完成） —— 改动地图：`collect_watched_inputs` / `watched_inputs_listing` / `current_watched_inputs_digest`、`record_generated_workspace`、
    `generate_workspace`、`restore_resting_generation`、`.gitignore` 的 `.generated-workspace`
    - 行为：`generateRecordsConfigurationAndInputsDigest`
-   - 行为：`buildAndCheckRecordDebugAfterRestoringRestingGeneration`
+   - 行为：`buildAndCheckRecordDebugAfterRestoringRestingGeneration`（未实测）
    - 行为：`failedGenerationLeavesNoRecord`
+   - 行为：`failureBeforeTuistGeneratesKeepsRecord`
    - 行为：`editingExistingSourceFileKeepsDigest`
    - 行为：`addingRemovingOrRenamingSourceFileChangesDigest`
    - 行为：`hiddenFilesBackupsAndOpaqueDirectoryContentsKeepDigest`
    - 行为：`editingManifestChangesDigest`
-   - 行为：`localModeWatchesUpstreamSourcesInsteadOfTests`
-3. **watch 命令** —— 改动地图：参数解析（`watch`、`CONFIGURATION_GIVEN`）、`watch_command` / `describe_input_changes` / `notify_watch_failure`、
+   - 行为：`localModeWatchesUpstreamSourcesInsteadOfTests`（未实测）
+3. **watch 命令**（已完成） —— 改动地图：参数解析（`watch`、`CONFIGURATION_GIVEN`）、`watch_command` / `describe_input_changes` / `notify_watch_failure`、
    分发、用法注释、`.gitignore` 的 `.watch.lock`
    - 行为：`upToDateWorkspaceIsNotGeneratedAtStart`
    - 行为：`addedFileGeneratesAfterOneQuietPoll`
    - 行为：`burstOfChangesGeneratesOnce`
-   - 行为：`generatesForRecordedConfiguration`
-   - 行为：`followsDependencyModeSwitchedByAnotherCommand`
+   - 行为：`generatesForRecordedConfiguration`（只实测了 Debug）
+   - 行为：`followsDependencyModeSwitchedByAnotherCommand`（未实测）
    - 行为：`generationByAnotherCommandIsNotRepeated`
-   - 行为：`failedGenerationPrintsTailNotifiesAndWaitsForNextChange`
+   - 行为：`waitsWhileAnotherCommandRunsThenComparesAgain`
+   - 行为：`failedGenerationPrintsTailNotifiesAndWaitsForNextChange`（通知只确认了调用，没有看到画面）
+   - 行为：`unfinishedGenerationIsReportedAsSuch`
    - 行为：`secondWatchInSameCheckoutRefuses`
    - 行为：`watchRejectsConfigurationAndModeArguments`
    - 行为：`watchDryRunPrintsWatchedInputsAndExits`
-4. **文档** —— 改动地图：`TuistDevelopment.md`、`Documentations/README.md`、`Evolutions/README.md`
+4. **文档**（已完成） —— 改动地图：`TuistDevelopment.md`、`Documentations/README.md`、`Evolutions/README.md`
    - 行为：`guideDailyUsageTablePointsToWatch`
    - 行为：`guideExplainsWhatWatchWatchesAndItsLimits`
    - 行为：`guideStorageSectionListsNewFiles`
@@ -484,10 +565,26 @@ App 本身没有变化。开发者这边：
 建 `.DS_Store`、往 `.xcassets` 里加文件，确认不触发；watch 生成时另开终端跑 `generate`，确认打印等待并在之后执行；再开第二个 watch 确认报错；
 把一个 `Package.swift` 改坏确认失败通知、改回后重新生成。agent 运行时照使用指南设 `TUIST_SCRIPT_ROOT` 并经 `queued-build`。
 
+**验证结果**（2026-11-30，公司那台 Mac Studio，Xcode 27.2，Tuist 4.210.0，feature worktree，agent 自己的 `TUIST_SCRIPT_ROOT`）：
+
+- `bash -n` 在系统默认的 bash 3.2 下通过；`watch --dry-run` 列出四个包的 `Sources/`、`Tests/` 与 11 个清单，不创建锁文件。
+- 首次 `generate`（含解析依赖）53 秒，写下生成记录；之后每次生成 7～9 秒（Tuist 的清单缓存已热），比调研时估的 35 秒快得多。
+- 已是最新时启动 watch，不生成。新建一个源文件：2 秒内开始生成，工程里出现该文件。改名并连续新建两个文件：只生成一次
+  （「3 added, 1 removed」），旧名从工程里消失。删除全部探针：生成一次，工程里不再有它们。
+- 改已有文件的内容、新建 `.DS_Store`、往 `.xcassets` 里加文件：10 秒内都不生成。
+- watch 生成期间手动 `generate`：先打印等待，watch 那次一结束就开始；watch 看到记录被手动那次删掉、锁被占，打印「the workspace is out of
+  date; waiting…」后不生成，手动那次结束后也不再重复生成。watch 空闲时手动 `generate`：同样只等待、不重复。
+- 第二个 watch、`watch --configuration Release`、`watch --local-dependencies` 都报错退出。停掉 watch（进程被杀）后两把锁都可再取。
+- 改坏 `RuntimeViewerMCP/Package.swift`：解析依赖时失败，终端打出最后 20 行；之后不重试；改回去后文件与旧记录一致，不生成（工作区没被动过）。
+- 改坏 `RuntimeViewerUsingAppKit/Project.swift`：`tuist generate` 失败，记录被删；改回去后打印「the last generation did not finish」并生成成功，
+  记录与最初那次相同。
+- 没有覆盖的：不同检出、不同 `TUIST_SCRIPT_ROOT` 之间的锁（按锁文件放在检出里的写法保证）；`build` / `check` 收尾时写记录（不跑完整构建）；
+  本地依赖模式（会占用上游库的检出）；Debug 以外的配置；系统通知的画面。
+
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
 
-- **要不要配套专题文章** —— 预计不单独成文，在既有的使用指南里加一节；落地时确认。
-- **有没有引入新术语** —— 预计没有；落地时确认。
+- **要不要配套专题文章** —— 不单独成文：没有维护者会踩的隐蔽决策需要实现说明，用法与局限已写进既有的使用指南「增删文件后自动重新生成」一节。
+- **有没有引入新术语** —— 没有：「生成记录」「命令锁」都在指南里就地解释，不进术语表。
 
 ## 决策日志
 
@@ -496,3 +593,10 @@ App 本身没有变化。开发者这边：
 | 2026-11-30 | Created as Draft | 本地包增删文件后要手动重新生成 Tuist workspace；评估过让 Tuist 把本地包映射成同步文件夹（要改 Tuist 并升级，留作以后），用户选择先给 `TuistScript.sh` 加自动重新生成。 |
 | 2026-11-30 | 锁与生成记录放进检出 | 使用指南要求 agent 用自己的 `TUIST_SCRIPT_ROOT`，存储目录各不相同，但生成的是同一个检出里的工程，所以按检出加锁。 |
 | 2026-11-30 | Accepted | 用户批准，开始实现。 |
+| 2026-11-30 | In Progress | 实现开始，分支 `feature/tuist-watch` 从本地 `next` 切出（`next` 上另有别的会话本地合并、未推送的提交，提案提交随它们留在本地）。 |
+| 2026-11-30 | watch 在别的命令运行时先不生成 | 提案外的补充：`check`、`warm` 跑到一半时工作区可能暂时是远程模式或别的配置，watch 若此时决定生成，会在那个命令收尾生成之后再多生成一遍；改为生成前试一下命令锁，被占就等它跑完再比较。 |
+| 2026-11-30 | 摘要按当前模式取目录 | `warm`、`check` 在远程模式下生成时，`LOCAL_DEPENDENCIES_DIRECTORY` 仍是本地模式的目录；生成记录改由 `current_watched_inputs_digest` 按当前模式决定是否带上它，才与 watch 从模式标记算出的摘要一致。 |
+| 2026-11-30 | 失败在 Tuist 生成之前时保留记录 | 验证时看到：清单改坏会在解析依赖阶段失败，旧记录这时还没删，工作区也没被动过，所以保留它是对的；提议方案第 2 条按此改写。 |
+| 2026-11-30 | 两句提示语改写 | 验证时发现 watch 在等别的命令时说「files changed」，而那时文件不一定变了，改成「the workspace is out of date」；上次生成没跑完、文件未变时原来打「0 added, 0 removed ()」，改成「the last generation did not finish」。两句都已复测。 |
+| 2026-11-30 | 不单独写配套文档、不加术语 | 理由见落地步骤末尾的两项判断。 |
+| 2026-11-30 | 实现完成，待用户看过后收尾 | 已在本地合进 `.worktrees/RuntimeViewer` 的 `next`，未推送；功能分支也未推送，因为它带着 `next` 上别的会话尚未推送的提交。 |
