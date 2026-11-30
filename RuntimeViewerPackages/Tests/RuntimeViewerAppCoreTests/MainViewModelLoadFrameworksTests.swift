@@ -65,6 +65,7 @@ struct MainViewModelLoadFrameworksTests {
             navigationHistorySelected: .empty(),
             saveClick: .empty(),
             switchSource: .empty(),
+            generationOptionsClick: .empty(),
             increaseFontSize: .empty(),
             decreaseFontSize: .empty(),
             resetFontSize: .empty(),

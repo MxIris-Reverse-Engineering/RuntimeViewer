@@ -45,6 +45,8 @@ public final class MainViewModel: ViewModel<MainRoute> {
         public let saveClick: Signal<Void>
         /// The engine identifier of a source chosen in the runtime source picker's list.
         public let switchSource: Signal<String>
+        /// The toolbar's Generation Options button: the options of the image on screen.
+        public let generationOptionsClick: Signal<Void>
         public let increaseFontSize: Signal<Void>
         public let decreaseFontSize: Signal<Void>
         public let resetFontSize: Signal<Void>
@@ -87,6 +89,9 @@ public final class MainViewModel: ViewModel<MainRoute> {
         public let isLoadFrameworksEnabled: Driver<Bool>
         /// Where Load Frameworks loads, for its tooltip.
         public let loadFrameworksToolTip: Driver<String>
+        /// Whether the window has an image the Generation Options button can act on
+        /// (`DocumentState.imagePathForGenerationOptions`).
+        public let isGenerationOptionsEnabled: Driver<Bool>
         public let requestFrameworkSelection: Signal<Void>
         public let requestSaveLocation: Signal<(name: String, type: UTType)>
         public let requestRestartConfirmation: Signal<Void>
@@ -278,6 +283,11 @@ public final class MainViewModel: ViewModel<MainRoute> {
         }
         .disposed(by: rx.disposeBag)
 
+        input.generationOptionsClick.emitOnNext { [weak self] in
+            guard let self, let imagePath = documentState.imagePathForGenerationOptions else { return }
+            router.trigger(.imageGenerationOptions(imagePath: imagePath))
+        }
+        .disposed(by: rx.disposeBag)
 
         input.mcpStatusClick.emit(with: self) { owner, _ in owner.router.trigger(.mcpStatus) }.disposed(by: rx.disposeBag)
 
@@ -595,6 +605,13 @@ public final class MainViewModel: ViewModel<MainRoute> {
             attachAvailability: attachAvailability,
             isLoadFrameworksEnabled: isLoadFrameworksEnabled,
             loadFrameworksToolTip: loadFrameworksToolTip,
+            // Mapped to a Bool before it is compared: `EditorArea` compares objects by identity.
+            isGenerationOptionsEnabled: Driver.combineLatest(
+                documentState.$editorArea.asDriver(),
+                documentState.$currentImageNode.asDriver()
+            )
+            .map { [documentState] _, _ in documentState.imagePathForGenerationOptions != nil }
+            .distinctUntilChanged(),
             requestFrameworkSelection: requestFrameworkSelection,
             requestSaveLocation: requestSaveLocation,
             requestRestartConfirmation: requestRestartConfirmationRelay.asSignal(),

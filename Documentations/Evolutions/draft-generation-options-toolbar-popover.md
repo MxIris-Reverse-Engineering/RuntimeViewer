@@ -1,6 +1,6 @@
 # NNNN - 镜像的 Generation Options 回到工具栏弹窗
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-11-29
 - **最后更新**: 2026-11-29
@@ -239,15 +239,15 @@ let generationOptionsItem = IconButtonToolbarItem(itemIdentifier: .Main.generati
 
 ## 落地步骤
 
-1. **ViewModel 与路由** —— 改动地图里 AppCore 的四行与三个测试文件
+1. **ViewModel 与路由**（已完成） —— 改动地图里 AppCore 的四行与三个测试文件
    - 行为：`generationOptionsButtonOpensTheFocusedPanesImage`
    - 行为：`generationOptionsButtonIsDisabledWithoutAnImage`（侧栏打开镜像后变为可点）
    - 行为：`toolbarButtonTargetsTheFocusedPanesImage`、`toolbarButtonFallsBackToTheSidebarsImageOnAnEmptyTab`、`toolbarButtonHasNothingToActOnWithoutAnImage`（原三条菜单项测试改名）
    - 行为：`globalOptionsClosesThePopoverAndOpensTheSettingsPage`
-2. **工具栏、弹窗与菜单** —— App 的五行
+2. **工具栏、弹窗与菜单**（已完成） —— App 的五行
    - 行为（编译核实）：三种工具栏样式都有 Generation Options 项；Editor 菜单只剩 Code Folding
    - 行为（目视，交给用户）：弹窗位置、最大高度与滚动、没有 Done、Global Options… 关弹窗并打开设置页、无镜像时按钮灰掉
-3. **文字与文档** —— 改动地图最后三行
+3. **文字与文档**（已完成） —— 改动地图最后三行
    - 行为（读代码核实）：仓库里不再有指向 Editor › Generation Options 的说明（0111 原文与提案索引那一行除外）
 
 - 本机是 Ultra，按项目规矩本机构建与测试：`RuntimeViewerPackages` 跑 `RuntimeViewerAppCoreTests` 里受影响的套件，App 用 Tuist workspace 编一次。原生工程的 target、依赖与设置不变（改的文件都在同步文件夹里），不用改 Tuist 描述。
@@ -265,3 +265,7 @@ let generationOptionsItem = IconButtonToolbarItem(itemIdentifier: .Main.generati
 | 2026-11-29 | Created as Draft | 用户用过 0111 的 Editor 菜单入口后认为不方便，要求回到工具栏弹窗，设置页的全局选项不动。 |
 | 2026-11-29 | agent 自定的假设 | 弹窗内容沿用 sheet 的按镜像覆盖编辑；Editor 菜单项删除而不是两处都留；去掉 Done；Global Options… 先关弹窗；最大高度按屏幕算。均在简报里列出。 |
 | 2026-11-29 | Accepted | 用户批准，开始实现；确认 Editor 菜单项删掉、只留工具栏按钮，其余假设照提案执行。 |
+| 2026-11-29 | In Progress | 在 `feature/generation-options-toolbar-popover` 上开始实现。 |
+| 2026-11-29 | 第 1、2 步同一个提交 | 第 1 步给 `MainRoute` 加了 case、给 `MainViewModel.Input` 加了字段，App 里 `MainCoordinator` 的穷尽 switch 与 `MainWindowController` 的 `Input` 要到第 2 步才跟上，单独提交编不过 App。 |
+| 2026-11-29 | AGENTS 多写一句 | `RuntimeViewerUsingAppKit/AGENTS.md` 的 *Routes carry no views* 除了加上 Generation Options 弹窗，还写明 popover 不是 presented view controller，要用 `MainRoute.closePopover` 关、不能用 `.dismiss`，免得下一个弹窗踩同一个坑。 |
+| 2026-11-29 | 实现完成，待用户看过后收尾 | 在 Ultra 上验证：next 的锁文件钉的 MachOSwiftSection 要比钉住的 MachOKitExtensions 更新的版本，按锁文件编包与 App 都报 `extra argument 'recordsFunctionAddressReferences'`（与本提案无关的已知问题），所以包用 `USING_LOCAL_DEPENDENCIES=1` 编，`ImageGenerationOptionsViewModelTests`、`MainViewModelTests`、`MainViewModelLoadFrameworksTests` 24 条全过；macOS App 用 `RuntimeViewer-Local.xcworkspace` 编过。没有启动 App，界面目视交给用户。文档判断：不需要配套文章，没有新术语；术语表「镜像覆盖」、CLI 指南与 AGENTS 已同步。 |

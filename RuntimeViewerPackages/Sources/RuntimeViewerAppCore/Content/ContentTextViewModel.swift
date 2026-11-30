@@ -394,10 +394,11 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     }
 
     /// Where the note sends the user to turn Print Exported Declarations Only off: the global
-    /// options, and on the Mac the image's own sheet (proposal `generation-options-image-overrides`).
+    /// options, and on the Mac the image's own popover under the toolbar's Generation Options button
+    /// (proposals `generation-options-image-overrides` and `generation-options-toolbar-popover`).
     nonisolated static var generationOptionsLocation: String {
         #if os(macOS)
-        "Settings › Generation Options, or for this image under Editor › Generation Options,"
+        "Settings › Generation Options, or for this image in the toolbar's Generation Options,"
         #else
         "Settings › Generation Options"
         #endif

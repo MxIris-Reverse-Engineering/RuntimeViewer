@@ -103,7 +103,12 @@ struct MainViewModelTests {
         #expect(disconnectedSource.isEnabled == false)
     }
 
-    private static var emptyInput: MainViewModel.Input {
+    static var emptyInput: MainViewModel.Input {
+        input()
+    }
+
+    /// An input that sends nothing but what is passed in.
+    static func input(generationOptionsClick: Signal<Void> = .empty()) -> MainViewModel.Input {
         MainViewModel.Input(
             sidebarBackClick: .empty(),
             navigationPreviousClick: .empty(),
@@ -111,6 +116,7 @@ struct MainViewModelTests {
             navigationHistorySelected: .empty(),
             saveClick: .empty(),
             switchSource: .empty(),
+            generationOptionsClick: generationOptionsClick,
             increaseFontSize: .empty(),
             decreaseFontSize: .empty(),
             resetFontSize: .empty(),
