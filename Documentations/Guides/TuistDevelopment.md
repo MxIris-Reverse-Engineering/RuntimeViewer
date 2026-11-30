@@ -2,7 +2,7 @@
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
 - **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)
-- **最后更新**: 2026-11-24
+- **最后更新**: 2026-11-30
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -124,6 +124,14 @@ Xcode 可能打开的是这个工程而不是 `Package.swift`；双击 `Package.
   Debug workspace 的锁文件，本地模式下再加本地取的是哪几个库和它们各自的 `Package.swift`。之后的命令发现模式或摘要
   不同，就先重新 `install`。所以切换模式、库的清单加了依赖或 target、本地 workspace 加了库，都不用手动 `install`；
   增删源文件只要 `generate`。本地模式下锁文件比对跳过这几个库。
+- **切换模式后构建目录里可能留下空壳产物**：有的包在一种模式下取自二进制缓存，在另一种模式下从源码编，两边的产物
+  写进同一个构建目录——Xcode 给这个 workspace 的 DerivedData，以及 `build` 用的 `Work/<checkout>/DerivedData/`
+  （见「存放位置」）。切换后的第一次构建会把旧模式的产物当过期文件删掉，却不一定重新生成：2026-11-30 从远程模式切到
+  本地模式后，模拟器那份 `Ccapstone.framework` 只剩头文件，模拟器载荷链接时报 `ld: framework 'Ccapstone' not found`，
+  构建日志里有 `Removed stale file …/Ccapstone.framework`。切换后报某个 framework `not found`，就在 Xcode 里
+  Product › Clean Build Folder（`build` 则删掉它的 DerivedData）；只涉及一两个包时，删掉构建目录里那个包的
+  `Build/Intermediates.noindex/<工程名>.build/` 和 `Build/Products/` 各平台目录下它的 framework 也行，不必全量重编。
+  脚本切换模式时会打印这条提醒。
 - **`warm` 与 `check` 总在远程模式下做**，做完按记住的模式重新生成：其余第三方依赖的二进制两种模式通用，`check`
   对照的原生工程用的也是钉住的版本。在本地模式下跑它们，前后各要重新解析一次依赖。
 - **没有包的测试**：这个模式下不映射四个本地包的测试 target，也没有 `RuntimeViewer Tests` scheme。Tuist 的

@@ -464,6 +464,11 @@ fi
 # mode; ensure_dependencies resolves again before Tuist next runs.
 if [[ "$LOCAL_DEPENDENCIES_DIRECTORY" != "$RECORDED_LOCAL_DEPENDENCIES_DIRECTORY" ]]; then
     log "switching to the $DEPENDENCY_MODE dependencies"
+    # A package that comes from the binary cache in one mode and is built from source in the other
+    # writes the same products into the build folder either way. The first build after a switch can
+    # delete the old mode's copy as stale without building the new one: the iOS Simulator payload
+    # then fails with `ld: framework 'Ccapstone' not found`, its framework holding headers only.
+    warn "the build folders still hold what the other mode built. If the next build fails with \"ld: framework '…' not found\", choose Product › Clean Build Folder in Xcode, or delete $WORK_ROOT/DerivedData for ./TuistScript.sh build."
     if [[ -n "$RECORDED_LOCAL_DEPENDENCIES_DIRECTORY" ]]; then
         release_local_checkouts "$RECORDED_LOCAL_DEPENDENCIES_DIRECTORY"
     fi
