@@ -17,8 +17,8 @@ class MainSplitViewController: UISplitViewController {
 
     /// Binds the window to RuntimeViewerAppCore's `MainViewModel`, the Mac window's view model. This
     /// window has none of the Mac toolbar's controls yet — back and forward, the source picker,
-    /// Save, Load Frameworks, Attach — so it sends none of their inputs and shows only the title,
-    /// which names the window in the iPad's window switcher.
+    /// Save, Generation Options, Load Frameworks, Attach — so it sends none of their inputs and
+    /// shows only the title, which names the window in the iPad's window switcher.
     func setupBindings(for viewModel: MainViewModel) {
         self.viewModel = viewModel
         let input = MainViewModel.Input(
@@ -28,6 +28,7 @@ class MainSplitViewController: UISplitViewController {
             navigationHistorySelected: .empty(),
             saveClick: .empty(),
             switchSource: .empty(),
+            generationOptionsClick: .empty(),
             increaseFontSize: .empty(),
             decreaseFontSize: .empty(),
             resetFontSize: .empty(),
