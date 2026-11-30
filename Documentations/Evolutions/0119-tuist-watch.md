@@ -1,13 +1,13 @@
-# Draft - Tuist workspace 随本地包的文件增删自动重新生成
+# 0119 - Tuist workspace 随本地包的文件增删自动重新生成
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-30
 - **最后更新**: 2026-11-30
 - **所属愿景**: 无
 - **关联提案**: [0053](0053-tuist-coexistence.md)（Tuist 与原生工程共存，`TuistScript.sh` 的来处）、[0082](0082-tuist-local-dependencies.md)（本地依赖模式，watch 要跟着它换监视范围）
 - **实现分支 / PR**: `feature/tuist-watch`（worktree `.worktrees/RuntimeViewer-TuistWatch`），从 `next` 切出
-- **配套文档**: 待定 —— 落地时更新 [使用指南：Tuist 开发 workspace](../Guides/TuistDevelopment.md)
+- **配套文档**: [使用指南：Tuist 开发 workspace](../Guides/TuistDevelopment.md)「增删文件后自动重新生成」一节
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -110,7 +110,7 @@ RuntimeViewer 的 App 代码大多在四个本地包里（`RuntimeViewerCore`、
 | `Documentations/Guides/TuistDevelopment.md` | 修改 | 「日常用法」表前两行指向 watch；新增一节「增删文件后自动重新生成」；「存放位置」登记新文件与日志；更新「最后更新」与「对应提案」 | 文档与代码同批落地 | 4 |
 | `Documentations/README.md`（`:43`） | 修改 | TuistDevelopment 一行提到 watch；落地时提案计数与列表加一项 | 索引同步 | 4 |
 | `Documentations/Evolutions/README.md` | 修改 | 现在登记 draft 一行；落地时改编号与状态 | 提案索引 | 4 |
-| `Documentations/Evolutions/draft-tuist-watch.md` / `.html` | 新增 | 本提案与网页版 | — | — |
+| `Documentations/Evolutions/0119-tuist-watch.md` / `.html` | 新增 | 本提案与网页版 | — | — |
 
 ## 架构图
 
@@ -600,3 +600,4 @@ App 本身没有变化。开发者这边：
 | 2026-11-30 | 两句提示语改写 | 验证时发现 watch 在等别的命令时说「files changed」，而那时文件不一定变了，改成「the workspace is out of date」；上次生成没跑完、文件未变时原来打「0 added, 0 removed ()」，改成「the last generation did not finish」。两句都已复测。 |
 | 2026-11-30 | 不单独写配套文档、不加术语 | 理由见落地步骤末尾的两项判断。 |
 | 2026-11-30 | 实现完成，待用户看过后收尾 | 已在本地合进 `.worktrees/RuntimeViewer` 的 `next`，未推送；功能分支也未推送，因为它带着 `next` 上别的会话尚未推送的提交。 |
+| 2026-11-30 | Implemented，编号 0119 | 用户要求收尾，与同一批收尾的 0116–0118 一起推进 `next`，功能分支与 worktree 随后删除。配套文档：使用指南《Tuist 开发 workspace》的「增删文件后自动重新生成」一节，不另写实现说明；新术语：没有（见落地步骤末尾的两项判断）。 |

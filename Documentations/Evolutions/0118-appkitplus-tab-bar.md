@@ -1,13 +1,13 @@
-# Draft - 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar
+# 0118 - 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-29
-- **最后更新**: 2026-11-29
+- **最后更新**: 2026-11-30
 - **所属愿景**: 无
 - **关联提案**: [0076 编辑器分栏](0076-editor-panes.md)（每栏一条标签栏，`EditorPaneTabBarView` 的来历）、[0089 编辑区内容从工具栏与标签栏下滚过并透出模糊](0089-editor-content-under-toolbar-scroll-pocket.md)（标签栏背后的 scroll pocket）、[0114 非焦点编辑栏变暗](0114-dim-unfocused-editor-panes.md)（标签栏保留自己的非焦点外观）、[0032 接入 AppKitPlus 的过滤框、过滤栏与弹出式路径控件](0032-appkitplus-filter-and-path-controls.md)（同样把 UIFoundation 的控件换成 AppKitPlus 的移植版）
 - **实现分支 / PR**: `feature/appkitplus-tab-bar`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: 无专题文章 —— 调用约定写在 `RuntimeViewerUsingAppKit/AGENTS.md` 与 `EditorTabBarAdapter`、`EditorPaneTabBarView` 的文档注释
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -322,3 +322,4 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
 | 2026-11-29 | 适配器测试做了变异检查 | 去掉「忽略关闭后的邻居选中」与「被拒时套回快照」后，对应的两个测试变红，还原后全部通过 |
 | 2026-11-29 | 文档判断 | 不写使用指南与实现说明：调用约定（关闭由栏自己做、按下即聚焦）写进了 `RuntimeViewerUsingAppKit/AGENTS.md` 与两个类型的文档注释；没有新术语；`Documentations/README.md` 的提案总数落地取号时再改 |
 | 2026-11-29 | 实现完成，待用户看过后收尾 | 包级：适配器、编辑栏 ViewModel、路由与三项边界检查共 76 个测试通过；App（Debug，Local workspace）编译通过。第 3 步的手工核对（点击、关闭保持宽度、拖动、右键菜单、点当前标签聚焦）由用户在 App 里做 |
+| 2026-11-30 | Implemented，编号 0118 | 用户要求收尾，与同一批收尾的 0116、0117、0119 一起推进 `next`。第 3 步的手工核对（点击、关闭保持宽度、拖动、右键菜单、点当前标签聚焦）交给用户在 App 里做。配套文档与术语的判断见「文档判断」一行：不写使用指南与实现说明，没有新术语；提案总数已在 `Documentations/README.md` 更新。 |

@@ -1,8 +1,8 @@
 # 愿景：iOS 版功能对齐
 
 - **状态**: Active
-- **最后更新**: 2026-11-29
-- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[draft-app-core-off-macos-gate](../Evolutions/draft-app-core-off-macos-gate.md)（第四步，已批准）
+- **最后更新**: 2026-11-30
+- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md)（第四步，已落地）
 
 愿景**不做具体决定**，它划定一个方向的边界与取舍原则，让后续每个提案不必重新论证一遍。
 
@@ -203,7 +203,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 4. **AppCore 放开平台限定**——AppCore 里没有硬阻塞的文件全部放开（2026-11-29 是 51 个里的 40 个），RxAppKit 的类型
    换成跨平台的写法；iOS 的 `MainViewModel` 与 `MainRoute` 并进 AppCore（从第三步挪来），iOS 照 Mac 走 `SelectionRoute`；
    `appRouter` 有 iOS 实现。主题跟随已由 0101 做完；AppUI 里只服务某个 iOS 界面的几项（链接属性、引擎图标、各控件的
-   UIKit 适配）挪进第五步用它们的那一篇，没有界面就验不了。见 [draft-app-core-off-macos-gate](../Evolutions/draft-app-core-off-macos-gate.md)。
+   UIKit 适配）挪进第五步用它们的那一篇，没有界面就验不了。由 [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) 做完。
 5. **iOS 前端逐项补齐**——2026-11-29 定为五篇，按顺序做，每篇批准后再动手：
    - **5a 导航**：标签页与历史（返回、前进、历史菜单）、内容区的全部跳转与长按菜单（含 `UITextView` 内容页的链接）、
      Inspector、跳转栏；iPhone 上历史怎么呈现先拿原型给用户看。
@@ -247,7 +247,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 | [0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md) | Implemented | 第五步里的设置页，提前做：外观、主题、转换选项三页，复用 Mac 版页面；外观一节照 iOS「显示与亮度」画 |
 | [0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md) | Implemented | 第三步：每个窗口一份共用的文档会话、iPad 多窗口，iOS 能打开磁盘上的文件；`MainViewModel` / `MainRoute` 的合并挪到第四步 |
 | [0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md) | Implemented | 第五步里的一项：iOS 普通版的内容区换成重建版 SourceEditor（iOS 单钉 26.6 线）；SourceEditor 页的点击跳转（点一下弹出的菜单里的 Jump to Definition）提前做了，内容协调器只接 `.open`；注释标签与其余路由仍等第四步 |
-| [draft-app-core-off-macos-gate](../Evolutions/draft-app-core-off-macos-gate.md) | Accepted | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
+| [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) | Implemented | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
 
 ---
 

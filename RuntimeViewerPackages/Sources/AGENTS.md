@@ -12,7 +12,7 @@ The apps' application layer is two targets and a facade
   `CellViewModel` or `ViewModelProtocol`; the iOS family's target is read the same way. **AppCore builds for
   every platform the apps run on, and a file is wrapped in `#if os(macOS)` only for a platform blocker**, never
   because only the Mac uses it yet — that gate was what let the iOS front end fall behind
-  (`Documentations/Evolutions/draft-app-core-off-macos-gate.md`). The blockers today: the MCP files (the
+  (`Documentations/Evolutions/0116-app-core-off-macos-gate.md`). The blockers today: the MCP files (the
   iOS family has no MCP), the attach sheet's view model (the privileged helper) with `SIPChecker`
   (`/usr/bin/csrutil`), and the welcome window and What's New (`FeatureRelease`, `Onboarding*`,
   `WelcomeWindowPolicy`: Mac windows, OnBoardingKit is AppKit only); inside a file, what reaches a

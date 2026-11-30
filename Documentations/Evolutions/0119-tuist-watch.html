@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - Tuist workspace 随本地包的文件增删自动重新生成</title>
+<title>0119 - Tuist workspace 随本地包的文件增删自动重新生成</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> Tuist workspace 随本地包的文件增删自动重新生成</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0119</span></p>
+  <h1><span class="proposal-number">0119</span> Tuist workspace 随本地包的文件增删自动重新生成</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-11-30</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-tuist-watch.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0119-tuist-watch.md</code></dd></div>
   </dl>
 </header>
 
@@ -325,7 +325,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Documentations/Guides/TuistDevelopment.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「日常用法」表前两行指向 watch；新增一节「增删文件后自动重新生成」；「存放位置」登记新文件与日志；更新「最后更新」与「对应提案」</td><td>文档与代码同批落地</td><td class="numeric">4</td></tr>
       <tr><td><code>Documentations/README.md</code>（<code>:43</code>）</td><td><span class="tag tag-changed">修改</span></td><td>TuistDevelopment 一行提到 watch；落地时提案计数与列表加一项</td><td>索引同步</td><td class="numeric">4</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>现在登记 draft 一行；落地时改编号与状态</td><td>提案索引</td><td class="numeric">4</td></tr>
-      <tr><td><code>Documentations/Evolutions/draft-tuist-watch.md</code> / <code>.html</code></td><td><span class="tag tag-added">新增</span></td><td>本提案与网页版</td><td>—</td><td class="numeric">—</td></tr>
+      <tr><td><code>Documentations/Evolutions/0119-tuist-watch.md</code> / <code>.html</code></td><td><span class="tag tag-added">新增</span></td><td>本提案与网页版</td><td>—</td><td class="numeric">—</td></tr>
     </tbody>
   </table>
   </div>
@@ -786,6 +786,7 @@ notify_watch_failure() {
           <tr><td class="numeric">2026-11-30</td><td>两句提示语改写</td><td>验证时发现 watch 在等别的命令时说「files changed」，而那时文件不一定变了，改成「the workspace is out of date」；上次生成没跑完、文件未变时原来打「0 added, 0 removed ()」，改成「the last generation did not finish」。两句都已复测。</td></tr>
           <tr><td class="numeric">2026-11-30</td><td>不单独写配套文档、不加术语</td><td>理由见落地步骤末尾的两项判断。</td></tr>
           <tr><td class="numeric">2026-11-30</td><td>实现完成，待用户看过后收尾</td><td>已在本地合进 <code>.worktrees/RuntimeViewer</code> 的 <code>next</code>，未推送；功能分支也未推送，因为它带着 <code>next</code> 上别的会话尚未推送的提交。</td></tr>
+          <tr><td class="numeric">2026-11-30</td><td>Implemented，编号 0119</td><td>用户要求收尾，与同一批收尾的 0116–0118 一起推进 <code>next</code>，功能分支与 worktree 随后删除。配套文档：使用指南《Tuist 开发 workspace》的「增删文件后自动重新生成」一节，不另写实现说明；新术语：没有。</td></tr>
         </tbody>
       </table>
       </div>

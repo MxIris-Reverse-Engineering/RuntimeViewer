@@ -1,9 +1,9 @@
-# Draft - AppCore 放开 macOS 限定，iOS 改走 SelectionRoute
+# 0116 - AppCore 放开 macOS 限定，iOS 改走 SelectionRoute
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-29
-- **最后更新**: 2026-11-29
+- **最后更新**: 2026-11-30
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第四步「AppCore 放开平台限定、补齐 AppUI 的 UIKit 一侧」；AppUI 里只为某个 iOS 界面服务的几项挪进第五步对应的篇目，见「非目标」）
 - **关联提案**: [0094-app-core-without-ui-models](0094-app-core-without-ui-models.md)、[0096-view-models-to-app-core](0096-view-models-to-app-core.md)、[0099-engine-management-on-ios](0099-engine-management-on-ios.md)、[0102-window-model-on-ios](0102-window-model-on-ios.md)（`MainViewModel` / `MainRoute` 的合并从它挪来）、[0115-source-editor-on-ios](0115-source-editor-on-ios.md)（「iOS 的 Transformer 设置不作用于内容区」一条后续项在这里收掉）、[0076-editor-panes](0076-editor-panes.md)（`SelectionRoute` 与内容路由的映射）
 - **实现分支 / PR**: `feature/app-core-off-macos-gate`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-AppCoreOffMacOSGate`
@@ -548,3 +548,4 @@ extension Settings.Editor {
 | 2026-11-29 | 第 4–7 步完成，三处偏离 | 返回的同步做法与提案不同：不比较栈深，而是由页面在离开导航栈后报告（`UIKitViewController.leftNavigationStackHandler`，下一轮主线程再确认已没有父控制器，避开 iPhone 折叠与展开时页面在两列间搬家），对象列表报 `.switchImage(nil)`、内容页报 `.backward`；窗口不处理分发回来的 `.backward`（屏幕已经退过了），侧栏只在栈里还有对象列表时 pop。iOS `MainCoordinator` 不再持有 `InspectorCoordinator`（`.inspect` 与侧栏的 `.selectedNode` 都没了，Inspector 随 5a 回来，文件保留），`SidebarCoordinatorDelegate` 去掉 `completeTransition`；iPhone 上叠加的文件窗口（`FileController`）同样用 `.main(engine)` 起步。`MainViewModel` 在 iOS 上本机引擎的附加可用性给 `isEnabled: false` 加说明，不探测 |
 | 2026-11-29 | 模拟器自查 | iOS 27.2 的 iPhone 18 Pro 与新建的一台 iPad Pro 11 英寸（M5）模拟器：齿轮经 `appRouter` 弹出设置（iPhone 底部 sheet、iPad 居中卡片）；镜像 → 对象列表 → 对象；Jump to Definition 推入 NSString、返回按钮退回 NSObject，「最近打开」记录里 NSObject 排回 NSString 之前，说明历史确实后退；连按返回回到镜像列表后再点同一镜像能再次进入，说明 `.switchImage(nil)` 已清掉当前镜像；iPhone 上在设置文件里给 C Types 配 `unsigned long long` → `UInt64` 后重启，NSObject 的 `hash` 印成 `UInt64`；iPad 上开着 NSObject 时在设置里选 Foundation 预设，关掉设置内容区立即变成 `NSUInteger`；iPad 回到侧栏根页内容区保留。没验到的：边缘滑动返回（sim-use 合成的边缘滑动不触发系统返回手势，它与返回按钮走同一处代码） |
 | 2026-11-29 | 实现完成，待用户看过后收尾 | 验证：macOS 包级构建，`RuntimeViewerAppCoreTests` / `RuntimeViewerArchitecturesTests` / `RuntimeViewerSettingsTests` 全量 1251 条里 6 条整包并发跑时失败、单独重跑全过，都在既有红灯清单上（Call Hierarchy、语料构建持有活动、Report 跨窗口、`OwnerReportingTask` 两条、书签等对象列表）；AppUI 测试只跑了改到的（开窗口的全量不在用户这台跑）；macOS App、iOS、越狱版、visionOS 四个 scheme 都经 `RuntimeViewer-Local.xcworkspace` 编过（MachOKitExtensions 还没发 3.3.0 之后的版本，按锁文件解析编不过）；Tuist 的 `check` 没跑（同一原因）。文档判断：不另写使用指南或实现说明，规则进了两份 `AGENTS.md`；没有新术语（`ListMove` 是类型名） |
+| 2026-11-30 | Implemented，编号 0116 | 用户要求收尾。实现 11-30 已随 `next` 推送，这次取号、改状态，与同一批收尾的 0117–0119 一起推送。与方案的偏离都记在前面几行。配套文档：不另写使用指南或实现说明，规则在 `RuntimeViewerUsingUIKit/AGENTS.md` 的「Navigation」「Settings screen and appearance」与 `RuntimeViewerPackages/Sources/AGENTS.md` 的 AppCore 一条，愿景也已改写。新术语：没有（`ListMove` 是类型名）。第五步的五篇（5a 导航起）按愿景另起提案。 |

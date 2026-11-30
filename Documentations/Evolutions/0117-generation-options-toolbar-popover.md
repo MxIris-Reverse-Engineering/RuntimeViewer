@@ -1,9 +1,9 @@
-# NNNN - 镜像的 Generation Options 回到工具栏弹窗
+# 0117 - 镜像的 Generation Options 回到工具栏弹窗
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-29
-- **最后更新**: 2026-11-29
+- **最后更新**: 2026-11-30
 - **所属愿景**: 无
 - **关联提案**: [0111](0111-generation-options-image-overrides.md)（把 Generation Options 搬进设置、加按镜像覆盖，并把窗口入口从工具栏弹窗改成 Editor 菜单的 sheet；本提案只改回其中的窗口入口）
 - **实现分支 / PR**: `feature/generation-options-toolbar-popover`
@@ -269,3 +269,4 @@ let generationOptionsItem = IconButtonToolbarItem(itemIdentifier: .Main.generati
 | 2026-11-29 | 第 1、2 步同一个提交 | 第 1 步给 `MainRoute` 加了 case、给 `MainViewModel.Input` 加了字段，App 里 `MainCoordinator` 的穷尽 switch 与 `MainWindowController` 的 `Input` 要到第 2 步才跟上，单独提交编不过 App。 |
 | 2026-11-29 | AGENTS 多写一句 | `RuntimeViewerUsingAppKit/AGENTS.md` 的 *Routes carry no views* 除了加上 Generation Options 弹窗，还写明 popover 不是 presented view controller，要用 `MainRoute.closePopover` 关、不能用 `.dismiss`，免得下一个弹窗踩同一个坑。 |
 | 2026-11-29 | 实现完成，待用户看过后收尾 | 在 Ultra 上验证：next 的锁文件钉的 MachOSwiftSection 要比钉住的 MachOKitExtensions 更新的版本，按锁文件编包与 App 都报 `extra argument 'recordsFunctionAddressReferences'`（与本提案无关的已知问题），所以包用 `USING_LOCAL_DEPENDENCIES=1` 编，`ImageGenerationOptionsViewModelTests`、`MainViewModelTests`、`MainViewModelLoadFrameworksTests` 24 条全过；macOS App 用 `RuntimeViewer-Local.xcworkspace` 编过。没有启动 App，界面目视交给用户。文档判断：不需要配套文章，没有新术语；术语表「镜像覆盖」、CLI 指南与 AGENTS 已同步。 |
+| 2026-11-30 | Implemented，编号 0117 | 用户要求收尾，与同一批收尾的 0116、0118、0119 一起推进 `next`。合进 `next` 后，iOS 的 `MainSplitViewController` 没跟上 `MainViewModel.Input` 新加的 Generation Options 输入，由一个 iOS 修复补上（iOS 与 macOS 共用 AppCore 的 `MainViewModel` 来自 0116）。配套文档：不需要，只换入口，规则与存储不变。新术语：没有，术语表「镜像覆盖」一条只改了入口位置。 |

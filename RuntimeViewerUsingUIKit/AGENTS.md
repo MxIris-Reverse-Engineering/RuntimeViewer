@@ -68,7 +68,7 @@ yourself**; trigger the route.
   ignores `.backward`.
 - Back to the sidebar's root leaves the content pane as it is, as on the Mac.
 
-Background: `Documentations/Evolutions/draft-app-core-off-macos-gate.md`.
+Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`.
 
 ## Opening files
 

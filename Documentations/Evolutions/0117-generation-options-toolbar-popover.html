@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>草案 - 镜像的 Generation Options 回到工具栏弹窗</title>
+<title>0117 - 镜像的 Generation Options 回到工具栏弹窗</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">草案</span></p>
-  <h1>镜像的 Generation Options 回到工具栏弹窗</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0117</span></p>
+  <h1><span class="proposal-number">0117</span> 镜像的 Generation Options 回到工具栏弹窗</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-30</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-generation-options-toolbar-popover.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0117-generation-options-toolbar-popover.md</code></dd></div>
   </dl>
 </header>
 
@@ -409,6 +409,7 @@ case .closePopover:
           <tr><td class="numeric">2026-11-29</td><td>第 1、2 步同一个提交</td><td>第 1 步给 <code>MainRoute</code> 加了 case、给 <code>MainViewModel.Input</code> 加了字段，App 要到第 2 步才跟上，单独提交编不过 App。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>AGENTS 多写一句</td><td><em>Routes carry no views</em> 还写明 popover 要用 <code>MainRoute.closePopover</code> 关、不能用 <code>.dismiss</code>。</td></tr>
           <tr><td class="numeric">2026-11-29</td><td>实现完成，待用户看过后收尾</td><td>Ultra 上：按锁文件编包与 App 都撞上与本提案无关的已知上游版本问题，包改用本地依赖模式，三个套件 24 条全过；App 用本地依赖 workspace 编过。没有启动 App，界面目视交给用户。不需要配套文章，没有新术语。</td></tr>
+          <tr><td class="numeric">2026-11-30</td><td>Implemented，编号 0117</td><td>用户要求收尾，与同一批收尾的 0116、0118、0119 一起推进 <code>next</code>。合进 <code>next</code> 后，iOS 的 <code>MainSplitViewController</code> 没跟上 <code>MainViewModel.Input</code> 新加的 Generation Options 输入，由一个 iOS 修复补上。配套文档：不需要，只换入口，规则与存储不变。新术语：没有，术语表「镜像覆盖」一条只改了入口位置。</td></tr>
         </tbody>
       </table>
       </div>

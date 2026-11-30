@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft · 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar</title>
+<title>0118 - 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,20 +160,21 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0118</span></p>
+  <h1><span class="proposal-number">0118</span> 编辑栏的标签栏改用 AppKitPlus 的 NSTabBar</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-11-29</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-11-30</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-appkitplus-tab-bar.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0118-appkitplus-tab-bar.md</code></dd></div>
+    <div><dt>实现分支</dt><dd><code>feature/appkitplus-tab-bar</code></dd></div>
+    <div><dt>配套文档</dt><dd>无专题文章 —— 调用约定写在 <code>RuntimeViewerUsingAppKit/AGENTS.md</code> 与 <code>EditorTabBarAdapter</code>、<code>EditorPaneTabBarView</code> 的文档注释</dd></div>
   </dl>
 </header>
 
 <nav class="toc" aria-label="目录">
   <ol>
     <li><a href="#summary">摘要</a></li>
-    <li><a href="#decide">要你定</a></li>
     <li><a href="#architecture">架构图</a></li>
     <li><a href="#map">改动地图</a></li>
     <li><a href="#design">详细设计</a></li>
@@ -192,25 +193,6 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p>每个编辑栏顶部的标签栏现在是 UIFoundation 的 <code>TabBar</code>（<code>SystemStyle</code>，自己仿画的系统窗口标签栏）。AppKitPlus 0.25.0 发布了 <code>NSTabBar</code> 与 <code>NSTabBarItem</code>：macOS 27.2 私有 <code>NSTabBar</code>（窗口标签栏）的移植版，在每个系统上的外观与行为都照系统自己的。</p>
   <p>本提案把 <code>EditorPaneTabBarView</code> 里的 <code>TabBar</code> 换成 <code>NSTabBar</code>，把「快照 → 标签项、标签栏委托 → 路由输入」这层胶水抽成 RuntimeViewerAppUI 里可测试的 <code>EditorTabBarAdapter</code>（与路径栏的 <code>EditorJumpBarAdapter</code> 同形），AppKitPlus-Release 的下限抬到 <code>0.25.0</code>，并关掉 UIFoundation 的 <code>TabBar</code> trait。<code>EditorPaneViewModel</code> 与路由不变。</p>
   <p>用户看到的是系统原生的标签栏行为：关掉一个标签后其余标签保持宽度直到指针离开、标签可用键盘与 VoiceOver 操作、macOS 27 上松开鼠标才选中等。</p>
-</section>
-
-<section id="decide">
-  <h2>要你定</h2>
-  <div class="callout">
-    <p class="callout-title">批准后按 accept-proposal 的默认流程开工</p>
-    <ol>
-      <li>是否批准本提案并开始实现？</li>
-    </ol>
-  </div>
-  <div class="callout callout-note">
-    <p class="callout-title">没问就采用的假设</p>
-    <ul>
-      <li>关闭交给 <code>NSTabBar</code> 自己做（保持宽度、选邻居）；被路由拒绝的关闭在下一轮 run loop 套回快照。</li>
-      <li>ViewModel 输入不变，<code>tabsReordered</code> 的反推留到以后。</li>
-      <li>补一个按下即聚焦的手势识别器，保住「点未聚焦栏的当前标签让它取得焦点」。</li>
-      <li>界面的手工核对由用户来做。</li>
-    </ul>
-  </div>
 </section>
 
 <section id="architecture">
@@ -407,30 +389,45 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="steps">
   <h2>落地步骤</h2>
   <ol>
-    <li><strong>抬 AppKitPlus</strong>：每份锁文件只变这一条 pin；包级构建与 App 编译通过。</li>
-    <li><strong><code>EditorTabBarAdapter</code> 与测试</strong>：<code>applyingSnapshotShowsOneItemPerTabInOrder</code>、<code>applyingSnapshotSelectsTheActiveTab</code>、<code>reapplyingSnapshotKeepsEachTabsItem</code>、<code>tabLeavingTheSnapshotLosesItsItem</code>、<code>applyingSnapshotReportsNoSelection</code>、<code>userSelectionReportsTheTab</code>、<code>userCloseReportsTheTabAndNotTheNeighbourSelection</code>、<code>closeTheRouterTurnsDownPutsTheTabBack</code>、<code>dragReportsTheNewOrder</code>、<code>rightClickAsksTheMenuProviderForThatTab</code>、<code>rightClickOffTheTabsShowsNoMenu</code>、<code>objectAndImageTabsShowTheirIcons</code>、<code>emptyTabShowsNoIcon</code>。</li>
-    <li><strong>换上 <code>NSTabBar</code>、关掉 trait</strong>：App 编译通过；手工核对点击、关闭并保持宽度、拖动、右键菜单、关栏按钮、非焦点变淡、模糊背景、点当前标签取得焦点、在未聚焦栏关标签不夺焦点。</li>
-    <li><strong>文档</strong>：两份 <code>AGENTS.md</code> 写明新约定；落地时取号。</li>
+    <li><strong>抬 AppKitPlus</strong>（已完成） —— 改动地图第 1–3 行的版本部分：每份锁文件只变这一条 pin（<code>packagesResolveAppKitPlusRelease0_25_0</code>）；包级 <code>swift build --build-tests</code> 与 App 编译都通过（0.25.0 的破坏性变更不碰 RV）。</li>
+    <li><strong><code>EditorTabBarAdapter</code> 与测试</strong>（已完成） —— 第 4–5 行：<code>applyingSnapshotShowsOneItemPerTabInOrder</code>、<code>applyingSnapshotSelectsTheActiveTab</code>、<code>reapplyingSnapshotKeepsEachTabsItem</code>、<code>tabLeavingTheSnapshotLosesItsItem</code>、<code>applyingSnapshotReportsNoSelection</code>、<code>userSelectionReportsTheTab</code>、<code>userCloseReportsTheTabAndNotTheNeighbourSelection</code>、<code>closeTheRouterTurnsDownPutsTheTabBack</code>、<code>dragReportsTheNewOrder</code>、<code>rightClickAsksTheMenuProviderForThatTab</code>、<code>rightClickOffTheTabsShowsNoMenu</code>、<code>objectAndImageTabsShowTheirIcons</code>、<code>emptyTabShowsNoIcon</code>。测试照 <code>EditorJumpBarTests</code> 的做法直接调委托方法模拟用户操作，关闭照 <code>NSTabBar</code> 的顺序先 <code>removeItem</code>、再 <code>didCloseItem</code>、再 <code>didSelectItem</code>。</li>
+    <li><strong>换上 <code>NSTabBar</code>、关掉 trait</strong>（已完成） —— 第 6–7 行与第 1–2 行的 trait 部分：App 编译通过（<code>RuntimeViewer macOS</code>，Debug-arm64e），全仓不再引用 UIFoundation 的 <code>TabBar</code>；手工核对点击、关闭并保持宽度、拖动、右键菜单四类命令、关栏按钮、非焦点变淡、macOS 26 起栏背后的模糊、点未聚焦栏的当前标签取得焦点、在未聚焦栏关标签不夺焦点。</li>
+    <li><strong>文档</strong>（已完成） —— 第 8–10 行：根 <code>AGENTS.md</code> 与 <code>RuntimeViewerUsingAppKit/AGENTS.md</code> 写明新约定；落地时取号 0118。</li>
   </ol>
+  <p>验证：包级 <code>swift build --build-tests</code> 与 <code>swift test --filter EditorTabBarAdapterTests</code>、<code>EditorPaneViewModelTests</code>；App 走 Tuist workspace 或 <code>RunScript.sh --no-launch</code> 编译。</p>
   <div class="callout callout-warning">
-    <p class="callout-title">手工核对由用户来做</p>
-    <p>界面核对要启动 App 点击；用户的 RuntimeViewer 开着时不另起一个。</p>
+    <p class="callout-title">手工核对交给用户</p>
+    <p>第 3 步的界面核对（点击、关闭保持宽度、拖动、右键菜单、点当前标签聚焦）要启动 App 点击，由用户在 App 里做；用户的 RuntimeViewer 开着时不另起一个。</p>
+  </div>
+  <div class="callout callout-note">
+    <p class="callout-title">收尾判断</p>
+    <ul>
+      <li>配套专题文章：不写使用指南与实现说明，调用约定（关闭由栏自己做、按下即聚焦）写进了 <code>RuntimeViewerUsingAppKit/AGENTS.md</code> 与两个类型的文档注释。</li>
+      <li>新术语：没有。</li>
+    </ul>
   </div>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>4 条，最近一条：加按下即聚焦的手势识别器</summary>
+    <summary>11 条，最近一条：Implemented，编号 0118</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
         <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
         <tbody>
           <tr><td class="numeric">2026-11-29</td><td>Created as Draft</td><td>用户要求编辑栏的标签栏改用 AppKitPlus 新发布的 <code>NSTabBar</code>，不再用 UIFoundation 的 <code>TabBar</code>。按轻量档写提案</td></tr>
-          <tr><td class="numeric">2026-11-29</td><td>关闭交给 <code>NSTabBar</code> 自己做</td><td>只有栏自己关闭时才保持其余标签的宽度；规则与 <code>EditorArea.closeTab</code> 相同，被拒的关闭套回快照</td></tr>
-          <tr><td class="numeric">2026-11-29</td><td>胶水抽成 <code>EditorTabBarAdapter</code>，ViewModel 输入不变</td><td>能对真实控件写测试；改输入与换控件无关</td></tr>
-          <tr><td class="numeric">2026-11-29</td><td>加按下即聚焦的手势识别器</td><td><code>NSTabBar</code> 点已选中标签不回调、macOS 27 上延迟鼠标事件，不补会丢掉点当前标签聚焦这一行为</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>关闭交给 <code>NSTabBar</code> 自己做，委托拒绝不走</td><td>只有栏自己关闭时才保持其余标签的宽度；关闭规则与 <code>EditorArea.closeTab</code> 相同，被路由拒绝的关闭在下一轮 run loop 套回快照</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>胶水抽成 AppUI 的 <code>EditorTabBarAdapter</code>，ViewModel 输入不变</td><td>可以对真实控件写测试，与 <code>EditorJumpBarAdapter</code> 同形；改输入与换控件无关，列为非目标</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>加按下即聚焦的手势识别器</td><td><code>NSTabBar</code> 点已选中的标签不回调、macOS 27 上还延迟鼠标事件，不补的话点未聚焦栏的当前标签不再让它取得焦点</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>Accepted</td><td>用户批准，开始实现；功能分支 <code>feature/appkitplus-tab-bar</code></td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>功能分支从提案提交切出，不从 <code>next</code> 的最新头切</td><td>提交提案后另一个会话在本地 <code>next</code> 上叠了一个未推送的提交；从提案提交切出，推送功能分支时不会把它一起推出去</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>包级构建与测试用本地依赖模式，App 用 <code>RuntimeViewer-Local.xcworkspace</code></td><td><code>next</code> 钉的 MachOSwiftSection 需要比锁文件更新的 MachOKitExtensions，按锁文件编不过（与本提案无关）；包级本地模式改写的锁文件每次都还原</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>适配器测试做了变异检查</td><td>去掉「忽略关闭后的邻居选中」与「被拒时套回快照」后，对应的两个测试变红，还原后全部通过</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>文档判断</td><td>不写使用指南与实现说明：调用约定写进了 <code>RuntimeViewerUsingAppKit/AGENTS.md</code> 与两个类型的文档注释；没有新术语；<code>Documentations/README.md</code> 的提案总数落地取号时再改</td></tr>
+          <tr><td class="numeric">2026-11-29</td><td>实现完成，待用户看过后收尾</td><td>包级：适配器、编辑栏 ViewModel、路由与三项边界检查共 76 个测试通过；App（Debug，Local workspace）编译通过。第 3 步的手工核对由用户在 App 里做</td></tr>
+          <tr><td class="numeric">2026-11-30</td><td>Implemented，编号 0118</td><td>用户要求收尾，与同一批收尾的 0116、0117、0119 一起推进 <code>next</code>。第 3 步的手工核对交给用户在 App 里做；不写使用指南与实现说明，没有新术语；提案总数已在 <code>Documentations/README.md</code> 更新</td></tr>
         </tbody>
       </table>
       </div>
