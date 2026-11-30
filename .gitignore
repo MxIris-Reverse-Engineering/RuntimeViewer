@@ -66,6 +66,11 @@ RuntimeViewer-iOS-Simulator.zip
 /Tuist/.local-dependencies
 # The checkouts this one claimed for its Tuist workspace (TuistScript.sh, shared claim record).
 /Tuist/.claimed-checkouts
+# TuistScript.sh's lock files (one command at a time in a checkout, one watch), and the record of what
+# the workspace was last generated from, which `./TuistScript.sh watch` compares the files with.
+/Tuist/.command.lock
+/Tuist/.watch.lock
+/Tuist/.generated-workspace
 # `./TuistScript.sh install` starts it from RuntimeViewer-Debug.xcworkspace's lock file every time;
 # the native lock files are the ones to commit.
 /Tuist/Package.resolved
