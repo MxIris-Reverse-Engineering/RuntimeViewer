@@ -117,9 +117,14 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.3.0 is the first release that says where a C++
-        // signature spells each named type (`parameterTypeReferences`), which
-        // the C++ interface prints as class names, and that files an
+        // taken by version. 3.4.0 is the first release that records the
+        // functions whose address is taken (`recordsFunctionAddressReferences`)
+        // and reads a reference slot whose address is built as that slot, which
+        // MachOSwiftSection 0.28.0's cross references need; MachOObjCSection
+        // 0.10.102 misses selector references on anything earlier. 3.3.0 was
+        // the first release that says where a C++ signature spells each named
+        // type (`parameterTypeReferences`), which the C++ interface prints as
+        // class names, and that files an
         // Objective-C method's locals under a function scope — before it
         // QuartzCore listed `-[CAMetalDrawable texture]` as a namespace.
         // 3.2.1 left indirect symbol-table entries (`N_INDR`) out of the
@@ -133,7 +138,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.3.0"
+                from: "3.4.0"
             ),
         ),
         .package(
@@ -159,8 +164,11 @@ let package = Package(
         // Resolves `__C` types to their module and Swift name, and gives the Objective-C
         // headers the SDK's NS_SWIFT_NAME / NS_REFINED_FOR_SWIFT, from the SDK of the
         // active developer directory (proposal swift-type-indexing-package). Its sources
-        // are all macOS-only. 0.1.1 closes each generated interface once it is read and
-        // generates two at a time; with 0.1.0 each service's SourceKitService grew to tens of GB.
+        // are all macOS-only. 0.2.0 is the release MachOSwiftSection 0.28.0 requires: it
+        // holds the whole `TypeIndexing` product and answers which module declares a Swift
+        // type the SDK moved (`@_originallyDefinedIn`). 0.1.1 closes each generated
+        // interface once it is read and generates two at a time; with 0.1.0 each service's
+        // SourceKitService grew to tens of GB.
         .package(
             local: .package(
                 path: "../../swift-type-indexing",
@@ -168,7 +176,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/swift-type-indexing",
-                from: "0.1.1"
+                from: "0.2.0"
             ),
         ),
         .package(
