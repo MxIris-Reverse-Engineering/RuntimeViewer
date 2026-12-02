@@ -1,0 +1,9 @@
+// Read by the XcodeOverridingBuildSettings Xcode plug-in (MxIris-Reverse-Engineering/XcodePlugins):
+// a build of this workspace started in the Xcode GUI puts this file above every target's settings,
+// SwiftPM package targets included, as XCODE_XCCONFIG_FILE does for xcodebuild. It brings those
+// builds what RunScript.sh passes with -xcconfig: the third-party packages optimized and
+// whole-module in the Debug configurations, our own targets as the Debug configurations make them.
+// Without the plug-in Xcode ignores this file. To build the third-party packages unoptimized again
+// (to step through one in lldb), rename it; the next build goes without it.
+// Background: Configurations/AGENTS.md, "Optimized third-party packages in the Debug configurations".
+#include "../../Configurations/OptimizedDependencies.xcconfig"

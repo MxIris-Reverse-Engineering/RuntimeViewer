@@ -5,7 +5,10 @@
 // it is run with --unoptimized-dependencies (against local dependency checkouts it hands over a file
 // it generates, which includes this one and compiles the libraries of
 // IncrementalLocalDependencies.txt incrementally), and so does TuistScript.sh when it builds the
-// native workspace. A command-line xcconfig is the one settings layer that reaches the SwiftPM
+// native workspace. Builds started in the Xcode GUI read it through the OverridingBuildSettings.xcconfig
+// in the xcshareddata of RuntimeViewer-Debug.xcworkspace and RuntimeViewer-Local.xcworkspace, which
+// only include it, when the XcodeOverridingBuildSettings plug-in (XcodePlugins repository) is
+// installed. A command-line xcconfig is the one settings layer that reaches the SwiftPM
 // package targets and can still tell targets apart. In a configuration whose name contains "debug",
 // Swift Build builds every package with the package's own Debug configuration (-Onone, incremental),
 // and the project's xcconfig files never reach a package target; Configurations/AGENTS.md has the
