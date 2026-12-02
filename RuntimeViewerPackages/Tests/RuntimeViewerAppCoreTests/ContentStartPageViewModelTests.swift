@@ -10,7 +10,8 @@ import RuntimeViewerSettings
 
 /// The start page an empty editor pane shows (proposal `editor-start-page`), driven through
 /// `ContentPlaceholderViewModel`: the engine's recent images while the sidebar is at its image list,
-/// and the recent objects of the image the sidebar is in.
+/// and the recent objects of the image the sidebar is in; on an image page (proposal
+/// `image-page-start-page`), the recent objects of its image.
 @Suite("Start page", .serialized)
 @MainActor
 struct ContentStartPageViewModelTests {
@@ -24,10 +25,14 @@ struct ContentStartPageViewModelTests {
         let pageAppearances: PublishRelay<Void>
     }
 
-    private func makeStartPage(in environment: ViewModelTestEnvironment, editorPaneID: EditorPane.ID? = nil) -> StartPage {
+    private func makeStartPage(
+        in environment: ViewModelTestEnvironment,
+        editorPaneID: EditorPane.ID? = nil,
+        recentItemsSource: ContentPlaceholderViewModel.RecentItemsSource = .sidebar
+    ) -> StartPage {
         let router = MockRouter<ContentRoute>()
         let viewModel = environment.make {
-            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneID: editorPaneID)
+            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneID: editorPaneID, recentItemsSource: recentItemsSource)
         }
         let showAllClicks = PublishRelay<Void>()
         let recentItemOpenings = PublishRelay<ContentStartPageItemOpening>()
@@ -218,6 +223,85 @@ struct ContentStartPageViewModelTests {
         environment.appDefaults.recentRuntimeImagesByEngine = [engineKey(of: environment): filedImages + [RecentRuntimeImage(imagePath: otherImagePath)]]
 
         let recentItems = try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }
+        #expect(recentItems.map(\.appearance.title) == ["Filed"])
+    }
+
+    // MARK: - Image Pages
+
+    /// The recent objects of the sample image and of the other image, on the engine of
+    /// `environment`; `sampleObjects` are the sample image's, most recent first.
+    private func recordRecentObjectsOfBothImages(sampleObjects: [String] = ["InSample"], in environment: ViewModelTestEnvironment) {
+        environment.appDefaults.recentRuntimeImagesByEngine = [
+            engineKey(of: environment): [
+                RecentRuntimeImage(imagePath: otherImagePath, objects: [Fixtures.runtimeObject(name: "InOther", imagePath: otherImagePath)]),
+                RecentRuntimeImage(imagePath: Fixtures.sampleImagePath, objects: sampleObjects.map { Fixtures.runtimeObject(name: $0) }),
+            ],
+        ]
+    }
+
+    @Test("an image page's start page lists that image's recent objects under Recent Objects with the sidebar at its image list")
+    func imagePageListsItsImagesRecentObjects() async throws {
+        let environment = ViewModelTestEnvironment()
+        recordRecentObjectsOfBothImages(in: environment)
+        let startPage = makeStartPage(in: environment, recentItemsSource: .objects(ofImageAt: Fixtures.sampleImagePath))
+        defer { withExtendedLifetime(startPage) {} }
+        #expect(startPage.viewModel.recentItemsTitle == ContentPlaceholderViewModel.recentObjectsTitle)
+
+        let recentItems = try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }
+
+        #expect(recentItems.map(\.appearance.title) == ["InSample"])
+        #expect(startPage.viewModel.recentItemsTitle == ContentPlaceholderViewModel.recentObjectsTitle)
+    }
+
+    @Test("an image page's start page keeps listing its own image when the sidebar goes into another image")
+    func imagePageIgnoresTheSidebar() async throws {
+        let environment = ViewModelTestEnvironment()
+        recordRecentObjectsOfBothImages(in: environment)
+        let startPage = makeStartPage(in: environment, recentItemsSource: .objects(ofImageAt: Fixtures.sampleImagePath))
+        defer { withExtendedLifetime(startPage) {} }
+        _ = try await nextValue(from: startPage.output.recentItems) { $0.first?.appearance.title == "InSample" }
+
+        try enterImage(at: otherImagePath, in: environment)
+        // A record after the move: a page that followed the sidebar would list the other image now.
+        recordRecentObjectsOfBothImages(sampleObjects: ["InSampleNew", "InSample"], in: environment)
+
+        let recentItems = try await nextValue(from: startPage.output.recentItems) { $0.first?.appearance.title == "InSampleNew" }
+        #expect(recentItems.map(\.appearance.title) == ["InSampleNew", "InSample"])
+        #expect(startPage.viewModel.recentItemsTitle == ContentPlaceholderViewModel.recentObjectsTitle)
+    }
+
+    @Test("an image page's start page lists its objects without waiting for the sidebar's object list")
+    func imagePageDoesNotWaitForTheSidebarsList() async throws {
+        let environment = ViewModelTestEnvironment()
+        recordRecentObjectsOfBothImages(in: environment)
+        // The sidebar goes into the same image, its object list still loading: an empty tab's page
+        // would wait for it.
+        environment.documentState.selectionRouter.trigger(.switchImage(try #require(imageTree.leaf(forImagePath: Fixtures.sampleImagePath))))
+        let startPage = makeStartPage(in: environment, recentItemsSource: .objects(ofImageAt: Fixtures.sampleImagePath))
+        defer { withExtendedLifetime(startPage) {} }
+
+        let recentItems = try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }
+
+        #expect(recentItems.map(\.appearance.title) == ["InSample"])
+        #expect(startPage.viewModel.placeholder == .noSelection)
+    }
+
+    @Test("an image page's start page finds objects filed under the image's canonical spelling")
+    func imagePageListsObjectsFiledUnderTheCanonicalSpelling() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "ContentStartPageViewModelTests.imagePageSimulator")
+        engine.setDyldRootPathForTesting("/sim_root")
+        let environment = ViewModelTestEnvironment(runtimeEngine: engine)
+        let rootedSamplePath = "/sim_root" + Fixtures.sampleImagePath
+        environment.appDefaults.recentRuntimeImagesByEngine = [
+            engineKey(of: environment): [
+                RecentRuntimeImage(imagePath: rootedSamplePath, objects: [Fixtures.runtimeObject(name: "Filed", imagePath: rootedSamplePath)]),
+            ],
+        ]
+        let startPage = makeStartPage(in: environment, recentItemsSource: .objects(ofImageAt: Fixtures.sampleImagePath))
+        defer { withExtendedLifetime(startPage) {} }
+
+        let recentItems = try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }
+
         #expect(recentItems.map(\.appearance.title) == ["Filed"])
     }
 

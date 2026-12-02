@@ -12,7 +12,23 @@ import MemberwiseInit
 /// while; without this the window would sit empty with no sign that anything
 /// is happening. While the sidebar's object list of the image it is in is
 /// still loading it, the page waits for the list instead.
+///
+/// An image page shows the start page too once its image is indexed, listing the recent objects of
+/// that image wherever the sidebar is (`RecentItemsSource.objects(ofImageAt:)`, proposal
+/// `image-page-start-page`).
 public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
+    /// Where the start page's recent list comes from.
+    public enum RecentItemsSource: Equatable, Sendable {
+        /// What the sidebar picks: the engine's recent images while it is at its image list, the
+        /// recent objects of the image it is in once its object list has loaded. An empty tab's page.
+        case sidebar
+
+        /// The recent objects of the image at `imagePath`, wherever the sidebar is: the page an
+        /// image page shows once the image is indexed. The image page has waited for the image's
+        /// indexing, so this page waits for nothing.
+        case objects(ofImageAt: String)
+    }
+
     public enum Placeholder: Equatable {
         /// Nothing is selected: the start page.
         case noSelection
@@ -100,10 +116,11 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// The recent list's title while the sidebar is in an image.
     public nonisolated static let recentObjectsTitle = "Recent Objects"
 
-    /// What the start page lists, most recent first, following the sidebar: the engine's recent
-    /// images while the sidebar is at its image list, the recent objects of the image the sidebar is
-    /// in once it is in one — none while the page waits for the sidebar's object list of that image
-    /// (`.waitingForImageList`). The first `defaultRecentRowCount` until Show All.
+    /// What the start page lists, most recent first, from its `RecentItemsSource`: following the
+    /// sidebar, the engine's recent images while the sidebar is at its image list, the recent objects
+    /// of the image the sidebar is in once it is in one — none while the page waits for the
+    /// sidebar's object list of that image (`.waitingForImageList`); on an image page, the recent
+    /// objects of its image. The first `defaultRecentRowCount` until Show All.
     @RxObserved public private(set) var recentItems: [ContentStartPageItemCellViewModel] = []
 
     /// How far the sidebar's object list of its image got, which the page shows while it waits for
@@ -115,7 +132,7 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
 
     @RxObserved public private(set) var showAllButton: ShowAllButton = .hidden
 
-    /// Every recent item of the list the sidebar picks, most recent first.
+    /// Every recent item of the list the page's source picks, most recent first.
     private var allRecentItems: [ContentStartPageItemCellViewModel] = []
 
     /// Whether the page waits for the sidebar's object list of the image the sidebar is in.
@@ -125,8 +142,8 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// goes off whenever the page starts over (`startOver()`) or the sidebar picks another list.
     private var isShowingAllRecentItems = false
 
-    /// The list the sidebar picks, as last listed: the engine, and the canonical path of the image
-    /// the sidebar is in, `nil` at its image list.
+    /// The list the page's source picks, as last listed: the engine, and the canonical path of the image
+    /// listed, `nil` at the sidebar's image list.
     private var recentListSource: (engine: ObjectIdentifier, imagePath: String?)?
 
     private let startedOverRelay = PublishRelay<Void>()
@@ -135,12 +152,25 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// from here: the pane takes the focus first.
     private let editorPaneID: EditorPane.ID?
 
+    private let recentItemsSource: RecentItemsSource
+
     /// - Parameters:
     ///   - editorPaneID: the editor pane showing the page; the focused pane when `nil`, which is
     ///     what a test that has a single pane passes.
-    public init(documentState: DocumentState, router: any Router<ContentRoute>, editorPaneID: EditorPane.ID? = nil) {
+    ///   - recentItemsSource: what the recent list lists: what the sidebar picks for an empty tab,
+    ///     an image's recent objects for an image page.
+    public init(
+        documentState: DocumentState,
+        router: any Router<ContentRoute>,
+        editorPaneID: EditorPane.ID? = nil,
+        recentItemsSource: RecentItemsSource = .sidebar
+    ) {
         self.editorPaneID = editorPaneID
+        self.recentItemsSource = recentItemsSource
         super.init(documentState: documentState, router: router)
+        if case .objects = recentItemsSource {
+            recentItemsTitle = Self.recentObjectsTitle
+        }
         documentState.$runtimeEngineSession.asObservable()
             .map(\.engine)
             .flatMapLatest { engine in
@@ -218,29 +248,43 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// it connects, and nothing announces when it has, so the list catches up at the next record.
     /// In an image, the recent objects wait for the sidebar's object list of the image
     /// (`waitsForImageList(ofImageAt:in:)`).
+    ///
+    /// An image page's list (`RecentItemsSource.objects(ofImageAt:)`) is the recent objects of its
+    /// image, compared and kept up to date the same way, with no regard for the sidebar and no wait.
     private func followRecentItems() {
         let recentImagesByEngine = appDefaults.$recentRuntimeImagesByEngine
+        let listedImagePath: Observable<String?> = switch recentItemsSource {
+        case .sidebar:
+            documentState.$currentImageNode.asObservable()
+                .map { $0?.path }
+                .distinctUntilChanged()
+        case .objects(let imagePath):
+            .just(imagePath)
+        }
+        let waitsForSidebarImageList = recentItemsSource == .sidebar
         Observable.combineLatest(
             documentState.$runtimeEngineSession.asObservable()
                 .map(\.engine)
                 .distinctUntilChanged { $0 === $1 },
-            documentState.$currentImageNode.asObservable()
-                .map { $0?.path }
-                .distinctUntilChanged()
+            listedImagePath
         )
-        .flatMapLatest { [documentState] engine, sidebarImagePath in
+        .flatMapLatest { [documentState] engine, listedImagePath in
             let recentImages = RecentRuntimeImages(engine: engine)
             let recentLists: Observable<(String?, RecentList)>
-            if let sidebarImagePath {
+            if let listedImagePath {
                 let recentObjects = recentImagesByEngine
                     .map { imagesByEngine -> (String?, RecentList) in
-                        let canonicalImagePath = engine.canonicalImagePath(sidebarImagePath)
+                        let canonicalImagePath = engine.canonicalImagePath(listedImagePath)
                         return (canonicalImagePath, .objects(recentImages.objects(ofImageAt: canonicalImagePath, in: imagesByEngine)))
                     }
-                recentLists = Observable.combineLatest(recentObjects, Self.waitsForImageList(ofImageAt: sidebarImagePath, in: documentState))
-                    .map { recentObjects, waitsForImageList in
-                        waitsForImageList ? (recentObjects.0, .waitingForImageList) : recentObjects
-                    }
+                if waitsForSidebarImageList {
+                    recentLists = Observable.combineLatest(recentObjects, Self.waitsForImageList(ofImageAt: listedImagePath, in: documentState))
+                        .map { recentObjects, waitsForImageList in
+                            waitsForImageList ? (recentObjects.0, .waitingForImageList) : recentObjects
+                        }
+                } else {
+                    recentLists = recentObjects
+                }
             } else {
                 recentLists = recentImagesByEngine
                     .map { imagesByEngine -> (String?, RecentList) in
