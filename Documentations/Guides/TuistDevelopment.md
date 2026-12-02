@@ -19,10 +19,11 @@
 包要多编一个 arm64e 切片，见「已知的坑」）。这些数字是上面四个包还在缓存里时测的；现在从空的 DerivedData 构建要多编
 它们（MachOSwiftSection 约占全部编译任务的 13%），没有重新实测。
 
-**Debug 与 Debug-arm64e 下第三方包按 `-O` 编，四个本地包的 target 按 `-Onone` 编**，与 `RunScript.sh` 一致：
+**Debug 与 Debug-arm64e 下第三方包按 `-O` 整模块编译，四个本地包的 target 按 `-Onone` 编**，与 `RunScript.sh` 一致：
 索引、建语料、准备交叉引用的时间几乎都花在第三方的 MachO 库里，不优化要慢一个数量级。设置写在 `Tuist/Package.swift`
 （`baseSettings` 的 Debug 两项开优化，`localPackageTargetSettings` 给本地包写回 Debug 的设置，写法的来由见「已知的坑」）；原生构建那一份是
-`Configurations/OptimizedDependencies.xcconfig`，两边要一起改。在本地依赖模式下，从本地检出编的上游库也算第三方包。
+`Configurations/OptimizedDependencies.xcconfig`，两边要一起改。在本地依赖模式下，从本地检出编的上游库也算第三方包，
+但按文件增量编译（`localUpstreamTargetSettings`），改一个库不用把整个库按 `-O` 重编。
 要在 lldb 里单步进第三方包，每条命令前加 `TUIST_UNOPTIMIZED_DEPENDENCIES=1`；二进制缓存把两种设置的产物分开存，
 第一次切换时先带着变量 `warm` 一次，切回来不带变量再 `warm`（缓存里已有就只是生成）。
 
@@ -308,12 +309,12 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
 
 都是为了绕开 Tuist 4.210 的行为，改之前先看这里。
 
-- **三方包的 `SWIFT_OPTIMIZATION_LEVEL` 写在工程层，target 层不写**（`Tuist/Package.swift` 的
-  `thirdPartyDefaultSettings`）：Tuist 给每个包 target 套 recommended 默认设置，在 target 层写 Debug `-Onone`、
-  Release `-O`，盖过工程层的值；只在 `baseSettings` 里写 `-O`，GCC 优化级别生效、Swift 的却还是 `-Onone`。所以
-  三方包的默认设置排除这一项，工程层把三套配置的值都写明。`targetSettings` 里有条目的 target 用条目自己的默认设置、
-  不用 `baseSettings` 的，所以给三方 target 加条目要经 `thirdPartyTargetSettings(base:)`（Capstone、Ccapstone、
-  本地依赖模式下的上游库都是这样）；本地包的 target 照常用 recommended，再由 `localPackageTargetSettings` 写回 Debug 的设置。
+- **三方包的 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE` 写在工程层，target 层不写**（`Tuist/Package.swift` 的
+  `thirdPartyDefaultSettings`）：Tuist 给每个包 target 套 recommended 默认设置，在 target 层写 Debug `-Onone`、增量编译，
+  Release `-O`、整模块，盖过工程层的值；只在 `baseSettings` 里写 `-O`，GCC 优化级别生效、Swift 的却还是 `-Onone`。所以
+  三方包的默认设置排除这两项，工程层把三套配置的值都写明。`targetSettings` 里有条目的 target 用条目自己的默认设置、
+  不用 `baseSettings` 的，所以给三方 target 加条目要经 `thirdPartyTargetSettings(base:)`（Capstone、Ccapstone 是这样；
+  本地依赖模式下的上游库经 `localUpstreamTargetSettings(base:)`，同样排除这两项，另在 Debug 下写回增量编译）；本地包的 target 照常用 recommended，再由 `localPackageTargetSettings` 写回 Debug 的设置。
   唯一保持 `-Onone` 的三方 target 是 IssueReporting（`unoptimizedDependencyTargets`），Swift 6.4.2 在 `-O` 下编它会崩溃，
   原因见 `Configurations/AGENTS.md`。
 - **`${inherited}` 而不是 `$(inherited)`**（`Project.swift`）：Tuist 会把含 `$(inherited)` 的值和它

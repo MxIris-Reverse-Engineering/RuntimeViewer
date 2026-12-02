@@ -35,29 +35,44 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     let localUpstreamTargetNames = (processEnvironment["TUIST_LOCAL_UPSTREAM_TARGETS"] ?? "")
         .split(separator: ",").map(String.init)
 
-    // In the Debug configurations the third-party packages build optimized, as RunScript.sh builds
-    // them through Configurations/OptimizedDependencies.xcconfig, while the local packages' targets
-    // and their tests keep what the Debug configurations give them, so that they can be debugged.
-    // In the local dependency mode the upstream libraries count as third-party packages, as they do
-    // for RunScript.sh. TUIST_UNOPTIMIZED_DEPENDENCIES=1 builds the third-party packages unoptimized
-    // too, to step into them in lldb (proposal optimized-debug-dependencies).
+    // In the Debug configurations the third-party packages build optimized and whole-module, as
+    // RunScript.sh builds them through Configurations/OptimizedDependencies.xcconfig, while the local
+    // packages' targets and their tests keep what the Debug configurations give them, so that they can
+    // be debugged. In the local dependency mode the upstream libraries count as third-party packages
+    // too, but compile incrementally, as OptimizedDependenciesIncremental.xcconfig has them for
+    // RunScript.sh, so that an edit to one does not recompile the whole library with -O.
+    // TUIST_UNOPTIMIZED_DEPENDENCIES=1 builds the third-party packages unoptimized and incrementally,
+    // to step into them in lldb (proposal optimized-debug-dependencies).
     //
     // The packages' optimization is set on their projects (`baseSettings` below). Tuist's recommended
-    // default settings also put SWIFT_OPTIMIZATION_LEVEL on every package target, -Onone in Debug and
-    // -O in Release, which would outrank the project's; so a third-party target leaves it out
-    // (`thirdPartyDefaultSettings`) and the projects state it for all three configurations. A target
-    // with an entry in `targetSettings` takes that entry's default settings instead of the base ones,
-    // so a third-party target given an entry goes through `thirdPartyTargetSettings(base:)`.
+    // default settings also put SWIFT_OPTIMIZATION_LEVEL and SWIFT_COMPILATION_MODE on every package
+    // target, -Onone and incremental in Debug, which would outrank the project's; so a third-party
+    // target leaves both out (`thirdPartyDefaultSettings`) and the projects state them for all three
+    // configurations. A target with an entry in `targetSettings` takes that entry's default settings
+    // instead of the base ones, so a third-party target given an entry goes through
+    // `thirdPartyTargetSettings(base:)`.
     let optimizesDependencies = processEnvironment["TUIST_UNOPTIMIZED_DEPENDENCIES"] != "1"
-    let thirdPartyDefaultSettings: DefaultSettings = .recommended(excluding: ["SWIFT_OPTIMIZATION_LEVEL"])
+    let thirdPartyDefaultSettings: DefaultSettings = .recommended(excluding: ["SWIFT_OPTIMIZATION_LEVEL", "SWIFT_COMPILATION_MODE"])
     func thirdPartyTargetSettings(base: SettingsDictionary) -> Settings {
         .settings(base: base, defaultSettings: thirdPartyDefaultSettings)
     }
     let pointerAuthenticationSettings: SettingsDictionary = ["ENABLE_POINTER_AUTHENTICATION": "YES"]
     let dependencyDebugSettings: SettingsDictionary = optimizesDependencies
-        ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
-        : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone"]
-    let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O"]
+        ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
+        : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "SWIFT_COMPILATION_MODE": "singlefile"]
+    let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule"]
+    // An upstream library in the local dependency mode: a third-party target compiled incrementally.
+    func localUpstreamTargetSettings(base: SettingsDictionary) -> Settings {
+        .settings(
+            base: base,
+            configurations: [
+                .debug(name: "Debug", settings: ["SWIFT_COMPILATION_MODE": "singlefile"]),
+                .debug(name: "Debug-arm64e", settings: ["SWIFT_COMPILATION_MODE": "singlefile"]),
+                .release(name: "Release"),
+            ],
+            defaultSettings: thirdPartyDefaultSettings
+        )
+    }
     let debuggableSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
     // A local package target's settings: `base`, and in the Debug configurations what makes it
     // debuggable again. Each configuration also repeats the arm64e setting of `baseSettings` below.
@@ -89,7 +104,7 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     let warningSettings: SettingsDictionary = ["SWIFT_SUPPRESS_WARNINGS": "NO", "GCC_WARN_INHIBIT_ALL_WARNINGS": "NO"]
     let localPackageWarnings: [String: Settings] = Dictionary(
         LocalPackages.sourceTargetNames.map { targetName in (targetName, localPackageTargetSettings(base: warningSettings)) }
-            + localUpstreamTargetNames.map { targetName in (targetName, thirdPartyTargetSettings(base: warningSettings)) },
+            + localUpstreamTargetNames.map { targetName in (targetName, localUpstreamTargetSettings(base: warningSettings)) },
         uniquingKeysWith: { first, _ in first }
     )
 

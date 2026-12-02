@@ -25,8 +25,10 @@ workspace 里的本地包会顶替依赖图里所有同名的包，不论哪个�
 
   这个 workspace 已经用本地检出，不要再加 `--local-deps`。
 - `RunScript.sh` 在 Debug 配置下把第三方包按 `-O` 编、自家 target 按 `-Onone` 编（[Debug 构建给三方包开优化](../Evolutions/draft-optimized-debug-dependencies.md)），
-  这七个库在这里也算第三方包，照样开优化。要在 lldb 里单步进它们，加 `--unoptimized-dependencies`。在 Xcode 里
-  直接编这个 workspace 不经过 `RunScript.sh`，所有 target 都不优化。
+  这七个库在这里也算第三方包，照样开优化。平时第三方包按整模块编译；用这个 workspace 或 `--local-deps` 时改用
+  `OptimizedDependenciesIncremental.xcconfig`，所有包都按文件增量编译，改一个库只重编改到的文件，不用把整个库按 `-O`
+  重编一遍，代价是运行比整模块慢一些（三个系统镜像实测是 Release 的 1.7 倍，整模块是 1.1 倍）。要在 lldb 里单步进
+  它们，加 `--unoptimized-dependencies`。在 Xcode 里直接编这个 workspace 不经过 `RunScript.sh`，所有 target 都不优化。
 
 - 想让其余第三方依赖走 Tuist 的二进制缓存：Tuist workspace 有同样的模式，`./TuistScript.sh generate --local-dependencies`
   打开，经同一组链接取这七个库，见 [Tuist 开发 workspace](TuistDevelopment.md)「用本地检出的上游库」。那个模式下

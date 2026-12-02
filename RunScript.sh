@@ -20,10 +20,13 @@
 #   ./RunScript.sh --help
 #
 # In the Debug configurations the third-party packages build optimized (-O)
-# and our own targets unoptimized: xcodebuild gets
+# and whole-module, our own targets unoptimized: xcodebuild gets
 # Configurations/OptimizedDependencies.xcconfig through -xcconfig, which says
-# why it has to be a command-line xcconfig. --unoptimized-dependencies leaves
-# it out.
+# why it has to be a command-line xcconfig. Against local dependency
+# checkouts (--local-deps, RuntimeViewer-Local.xcworkspace) it gets
+# OptimizedDependenciesIncremental.xcconfig instead, so that an edit to a
+# checked-out library recompiles incrementally. --unoptimized-dependencies
+# passes neither.
 #
 # Before building it runs FetchSourceEditorScript.sh, which downloads the
 # reconstructed SourceEditor frameworks official builds carry. A machine that
@@ -111,7 +114,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run) DRY_RUN=true; shift;;
         --local-deps) LOCAL_DEPENDENCIES=true; shift;;
         --unoptimized-dependencies) OPTIMIZE_DEPENDENCIES=false; shift;;
-        -h|--help) sed -n '2,34p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,37p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -231,12 +234,19 @@ if ! run "$PROJECT_DIR/FetchSourceEditorScript.sh" --platform macos; then
 fi
 
 # The third-party packages build optimized in the Debug configurations, our
-# own targets as the configuration makes them; the file has no line for
-# Release, so passing it there changes nothing.
+# own targets as the configuration makes them; the files have no line for
+# Release, so passing one there changes nothing. Local dependency checkouts
+# get the incremental variant, so that editing one does not recompile the
+# whole library with -O.
 DEPENDENCY_OPTIMIZATION_ARGUMENTS=()
 if $OPTIMIZE_DEPENDENCIES; then
-    DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
-    log "Third-party packages build optimized in the Debug configurations (--unoptimized-dependencies to step into them in lldb)"
+    if $LOCAL_DEPENDENCIES || [[ "$(basename "$WORKSPACE")" == "RuntimeViewer-Local.xcworkspace" ]]; then
+        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependenciesIncremental.xcconfig")
+        log "Third-party packages build optimized, incrementally for the local dependency checkouts (--unoptimized-dependencies to step into them in lldb)"
+    else
+        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
+        log "Third-party packages build optimized and whole-module in the Debug configurations (--unoptimized-dependencies to step into them in lldb)"
+    fi
 else
     log "Third-party packages build unoptimized (--unoptimized-dependencies)"
 fi

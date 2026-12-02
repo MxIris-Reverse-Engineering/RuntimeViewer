@@ -1,0 +1,13 @@
+// OptimizedDependencies.xcconfig with every package compiled incrementally again: the third-party
+// packages stay optimized, but file by file, so that an edit to a locally checked-out library
+// recompiles the files it touches rather than the whole library with -O (proposal
+// optimized-debug-dependencies).
+//
+// RunScript.sh hands this file to xcodebuild instead of OptimizedDependencies.xcconfig when it builds
+// against local dependency checkouts: with --local-deps, or with RuntimeViewer-Local.xcworkspace.
+// The libraries that are not checked out locally compile incrementally too, which costs little: the
+// work outside the seven MachO libraries is mostly Capstone's disassembler, which is C, and the
+// compilation mode applies to Swift only.
+#include "OptimizedDependencies.xcconfig"
+
+SWIFT_COMPILATION_MODE[config=Debug*] = singlefile

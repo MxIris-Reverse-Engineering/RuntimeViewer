@@ -51,8 +51,9 @@
 # out, failed or not, so the workspace Xcode has open stays a Debug one; `warm` ends with a Debug
 # generation too. Only `generate --configuration` leaves another configuration in place.
 #
-# In the Debug configurations the third-party packages build optimized and the local packages'
-# targets unoptimized, as RunScript.sh builds them: Tuist/Package.swift writes that into the
+# In the Debug configurations the third-party packages build optimized and whole-module and the
+# local packages' targets unoptimized, as RunScript.sh builds them (the upstream libraries of the
+# local dependency mode compile incrementally): Tuist/Package.swift writes that into the
 # packages' settings, and `check --build` hands the native build Configurations/OptimizedDependencies.xcconfig
 # as RunScript.sh does. With TUIST_UNOPTIMIZED_DEPENDENCIES=1 in the environment of a command, it
 # generates and builds the third-party packages unoptimized, to step into them in lldb; the binary

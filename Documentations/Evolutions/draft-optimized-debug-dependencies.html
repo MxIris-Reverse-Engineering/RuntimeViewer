@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">draft</span></p>
   <h1><span class="proposal-number">Draft</span> Debug 构建里三方包开优化</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-02</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-optimized-debug-dependencies.md</code></dd></div>
@@ -179,7 +179,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><a href="#proposal">方案</a></li>
     <li><a href="#design">详细设计</a></li>
     <li><a href="#motivation">动机</a></li>
-    <li><a href="#research">调研</a></li>
+    <li><a href="#research">调研与实测</a></li>
     <li><a href="#alternatives">替代方案</a></li>
     <li><a href="#impact">影响</a></li>
     <li><a href="#steps">落地步骤</a></li>
@@ -190,349 +190,404 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <main class="content">
 
 <section id="summary">
-  <h2>摘要</h2>
-  <p>Debug 与 Debug-arm64e 下，经 <code>RunScript.sh</code> 和 Tuist workspace 构建的 App，把<strong>三方 Swift 包</strong>（MachOKit、MachOSwiftSection、swift-demangling、Capstone、RxSwift……）按 <code>-O</code> 编译，<strong>自家的 target</strong>（名字以 <code>RuntimeViewer</code> 开头的原生 target 与本地包 target，加上 <code>runtime-viewer-cli</code> 和两个 daemon target）照旧 <code>-Onone</code>，单步调试不受影响。</p>
-  <p>原生 workspace 靠一份命令行覆盖文件 <code>Configurations/OptimizedDependencies.xcconfig</code>（<code>xcodebuild -xcconfig</code>，按 <code>[config=Debug*]</code> 与 <code>[target=…]</code> 条件求值），Tuist workspace 靠 <code>Tuist/Package.swift</code> 里按配置写的包设置。默认开；要在三方库里看局部变量时，<code>RunScript.sh --unoptimized-dependencies</code> 或 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 关掉。Release、Distribution 与发版流程不变。</p>
+<h2>摘要</h2>
+<p>Debug 与 Debug-arm64e 下，经 <code>RunScript.sh</code> 和 Tuist workspace 构建的 App，把<strong>三方 Swift 包</strong>（MachO 系列、swift-demangling、Capstone、RxSwift……）按 <code>-O</code> 整模块编译，<strong>自家的 target</strong>（名字以 <code>RuntimeViewer</code> 开头的原生 target 与本地包 target，加上 <code>runtime-viewer-cli</code> 和两个 daemon target）照旧 <code>-Onone</code>，单步调试不受影响。原生 workspace 靠一份命令行覆盖文件 <code>Configurations/OptimizedDependencies.xcconfig</code>（<code>xcodebuild -xcconfig</code>，按 <code>[config=Debug*]</code> 与 <code>[target=…]</code> 条件求值），Tuist workspace 靠 <code>Tuist/Package.swift</code> 里按配置写的包设置。用本地检出的上游库构建时（<code>--local-deps</code>、Local workspace）改用 <code>OptimizedDependenciesIncremental.xcconfig</code>，三方包照样 <code>-O</code>、但按文件增量编译，改库时不必整库重编。默认开；要在三方库里看局部变量时，<code>RunScript.sh --unoptimized-dependencies</code> 或 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 关掉。Release、Distribution 与发版流程不变。</p>
 </section>
 
 <section id="decide">
-  <h2>要你定</h2>
-  <div class="callout">
-    <p class="callout-title">批准后即可开工（轻量档）</p>
-    <ol>
-      <li>第 1 步先在 Ultra 上用基准测试比较 Debug、Debug 加覆盖文件、Release 三种构建；收益不够（仍差三倍以上）就停下，把各项耗时拿给你。</li>
-    </ol>
-  </div>
+<h2>要你定</h2>
+<div class="callout">
+<p class="callout-title">实现已完成，等你看过后收尾</p>
+<ol>
+<li>在自己的 Mac 上用 <code>./RunScript.sh</code> 编一次 Debug App，看索引、语料与交叉引用的体感。</li>
+<li>看过没问题，用 <code>finish-feature</code> 收尾（编号、改 Implemented、推送 next）。</li>
+</ol>
+</div>
 </section>
 
 <section id="architecture">
-  <h2>架构图</h2>
-  <ul class="legend">
-    <li><i class="swatch swatch-added"></i>新增</li>
-    <li><i class="swatch swatch-changed"></i>修改</li>
-    <li><i class="swatch swatch-kept"></i>不变</li>
-  </ul>
-  <div class="figure">
-  <svg viewBox="0 0 1000 340" role="img" aria-label="Settings stack and effective optimization level per target">
-    <rect class="group" x="10" y="10" width="480" height="320" rx="10"/>
-    <text class="group-label" x="22" y="30">Settings stack per target (highest first)</text>
-    <rect class="box-added" x="25" y="42" width="450" height="50" rx="6"/><text x="35" y="62">command-line xcconfig (-xcconfig)</text><text class="caption" x="35" y="80">OptimizedDependencies.xcconfig: -O, own targets -Onone</text>
-    <rect class="box-kept" x="25" y="100" width="450" height="50" rx="6"/><text x="35" y="120">command-line settings</text><text class="caption" x="35" y="138">EXCLUDED_ARCHS=x86_64, build stamps</text>
-    <rect class="box-kept" x="25" y="158" width="450" height="50" rx="6"/><text x="35" y="178">target xcconfig</text><text class="caption" x="35" y="196">Configurations/&lt;target&gt;/ (native targets only)</text>
-    <rect class="box-kept" x="25" y="216" width="450" height="50" rx="6"/><text x="35" y="236">project xcconfig</text><text class="caption" x="35" y="254">RuntimeViewerUsingAppKitProject/Debug*.xcconfig (native only)</text>
-    <rect class="box-kept" x="25" y="274" width="450" height="46" rx="6"/><text x="35" y="294">package configuration</text><text class="caption" x="35" y="311">"Debug" (configuration name contains "debug") -&gt; -Onone</text>
+<h2>架构图</h2>
+<ul class="legend">
+  <li><i class="swatch swatch-added"></i>新增</li>
+  <li><i class="swatch swatch-changed"></i>修改</li>
+  <li><i class="swatch swatch-kept"></i>不变</li>
+</ul>
+<div class="figure">
+<svg viewBox="0 0 1000 362" role="img" aria-label="Settings stack and effective optimization per target">
+  <rect class="group" x="10" y="10" width="480" height="342" rx="10"/>
+  <text class="group-label" x="22" y="30">Settings stack per target (highest first)</text>
+  <rect class="box-added" x="25" y="42" width="450" height="66" rx="6"/><text x="35" y="62">command-line xcconfig (-xcconfig)</text><text class="caption" x="35" y="81">default: OptimizedDependencies.xcconfig</text><text class="caption" x="35" y="98">local checkouts: OptimizedDependenciesIncremental.xcconfig</text>
+  <rect class="box-kept" x="25" y="118" width="450" height="50" rx="6"/><text x="35" y="138">command-line settings</text><text class="caption" x="35" y="156">EXCLUDED_ARCHS=x86_64, build stamps</text>
+  <rect class="box-kept" x="25" y="176" width="450" height="50" rx="6"/><text x="35" y="196">target xcconfig</text><text class="caption" x="35" y="214">Configurations/&lt;target&gt;/ (native targets only)</text>
+  <rect class="box-kept" x="25" y="234" width="450" height="50" rx="6"/><text x="35" y="254">project xcconfig</text><text class="caption" x="35" y="272">RuntimeViewerUsingAppKitProject/Debug*.xcconfig (native only)</text>
+  <rect class="box-kept" x="25" y="292" width="450" height="50" rx="6"/><text x="35" y="312">package configuration</text><text class="caption" x="35" y="330">"Debug" (name contains "debug") -&gt; -Onone, incremental</text>
 
-    <rect class="group" x="520" y="10" width="470" height="320" rx="10"/>
-    <text class="group-label" x="532" y="30">Debug-arm64e build, SWIFT_OPTIMIZATION_LEVEL</text>
-    <rect class="box-kept" x="535" y="42" width="440" height="62" rx="6"/><text x="545" y="62">Native targets</text><text class="caption" x="545" y="80">RuntimeViewerUsingAppKit, RuntimeViewerServicePlugin, ...</text><text class="caption" x="545" y="96">-Onone (unchanged)</text>
-    <rect class="box-kept" x="535" y="116" width="440" height="62" rx="6"/><text x="545" y="136">Local package targets</text><text class="caption" x="545" y="154">RuntimeViewerCore, RuntimeViewerAppCore, ...</text><text class="caption" x="545" y="170">-Onone (unchanged)</text>
-    <rect class="box-changed" x="535" y="190" width="440" height="62" rx="6"/><text x="545" y="210">Third-party package targets</text><text class="caption" x="545" y="228">MachOKit, MachOSwiftSection, Demangling, Capstone, RxSwift, ...</text><text class="caption" x="545" y="244">-Onone -&gt; -O</text>
-    <text class="caption" x="545" y="280">runtime-viewer-cli and the two daemon targets: -Onone (unchanged)</text>
-    <text class="caption" x="545" y="298">Release / Distribution: no line of the override matches</text>
+  <rect class="group" x="520" y="10" width="470" height="342" rx="10"/>
+  <text class="group-label" x="532" y="30">Debug-arm64e build, effective Swift settings</text>
+  <rect class="box-kept" x="535" y="42" width="440" height="62" rx="6"/><text x="545" y="62">Native targets</text><text class="caption" x="545" y="80">RuntimeViewerUsingAppKit, RuntimeViewerServicePlugin, ...</text><text class="caption" x="545" y="96">-Onone, incremental (unchanged)</text>
+  <rect class="box-kept" x="535" y="114" width="440" height="62" rx="6"/><text x="545" y="134">Local package targets</text><text class="caption" x="545" y="152">RuntimeViewerCore, RuntimeViewerAppCore, ...</text><text class="caption" x="545" y="168">-Onone, incremental (unchanged)</text>
+  <rect class="box-changed" x="535" y="186" width="440" height="80" rx="6"/><text x="545" y="206">Third-party package targets</text><text class="caption" x="545" y="224">MachO libraries, Demangling, Capstone, RxSwift, ...</text><text class="caption" x="545" y="241">-Onone -&gt; -O, whole-module</text><text class="caption" x="545" y="257">(-O, incremental against local checkouts)</text>
+  <text class="caption" x="545" y="290">IssueReporting: -Onone (Swift 6.4.2 crashes under -O with DEBUG)</text>
+  <text class="caption" x="545" y="310">runtime-viewer-cli and the two daemon targets: -Onone (unchanged)</text>
+  <text class="caption" x="545" y="330">Release / Distribution: no line of either file matches</text>
 
-    <path class="arrow" d="M 475 67 L 535 221"/>
-    <path class="arrow arrow-weak" d="M 475 62 L 535 73"/>
-    <path class="arrow arrow-weak" d="M 475 72 L 535 147"/>
-  </svg>
-  </div>
-  <p class="figure-caption">原生 workspace：<code>RunScript.sh</code>（以及 <code>TuistScript.sh</code> 的 <code>build_app_in</code> 编原生 workspace 时）多传一层命令行 xcconfig。它对每个 target 都生效，后写的 <code>[target=…]</code> 例外胜出，于是只有三方包的优化级别变了。<code>--unoptimized-dependencies</code> 时不传这一层。</p>
+  <path class="arrow" d="M 475 75 L 535 226"/>
+  <path class="arrow arrow-weak" d="M 475 66 L 535 73"/>
+  <path class="arrow arrow-weak" d="M 475 84 L 535 145"/>
+</svg>
+</div>
+<p class="figure-caption">原生 workspace：<code>RunScript.sh</code>（以及 <code>TuistScript.sh</code> 的 <code>build_app_in</code> 编原生 workspace 时）多传一层命令行 xcconfig。它对每个 target 都生效，后写的 <code>[target=…]</code> 例外胜出，于是只有三方包变了。用本地检出的上游库时换成增量那份；<code>--unoptimized-dependencies</code> 时两份都不传。</p>
 
-  <div class="figure">
-  <svg viewBox="0 0 1000 220" role="img" aria-label="Tuist package settings">
-    <rect class="group" x="10" y="10" width="980" height="200" rx="10"/>
-    <text class="group-label" x="22" y="30">Tuist/Package.swift  PackageSettings</text>
-    <rect class="box-changed" x="25" y="42" width="460" height="72" rx="6"/><text x="35" y="62">baseSettings.configurations</text><text class="caption" x="35" y="82">Debug, Debug-arm64e: + SWIFT_OPTIMIZATION_LEVEL=-O, GCC s, TESTABILITY=NO</text><text class="caption" x="35" y="100">Release: unchanged (ENABLE_POINTER_AUTHENTICATION=YES)</text>
-    <rect class="box-added" x="515" y="42" width="460" height="72" rx="6"/><text x="525" y="62">targetSettings: localPackageDebuggability</text><text class="caption" x="525" y="82">local package targets (tests too), Debug configs:</text><text class="caption" x="525" y="100">-Onone, GCC 0, ENABLE_TESTABILITY=YES</text>
-    <rect class="box-kept" x="25" y="136" width="460" height="60" rx="6"/><text x="35" y="158">Tuist binary cache</text><text class="caption" x="35" y="178">key includes the settings -&gt; ./TuistScript.sh warm once per configuration</text>
-    <rect class="box-added" x="515" y="136" width="460" height="60" rx="6"/><text x="525" y="158">TUIST_UNOPTIMIZED_DEPENDENCIES=1</text><text class="caption" x="525" y="178">none of the added settings</text>
-    <path class="arrow" d="M 255 114 L 255 136"/>
-    <path class="arrow arrow-weak" d="M 745 136 L 745 114"/>
-    <path class="arrow arrow-weak" d="M 515 160 L 485 100"/>
-  </svg>
-  </div>
-  <p class="figure-caption">Tuist workspace：同样的结果写进清单，所以在 Xcode 里打开 Tuist workspace 也生效。</p>
+<div class="figure">
+<svg viewBox="0 0 1000 300" role="img" aria-label="Tuist package settings">
+  <rect class="group" x="10" y="10" width="980" height="280" rx="10"/>
+  <text class="group-label" x="22" y="30">Tuist/Package.swift  PackageSettings</text>
+  <rect class="box-changed" x="25" y="42" width="460" height="90" rx="6"/><text x="35" y="62">baseSettings (each package's project)</text><text class="caption" x="35" y="82">Debug, Debug-arm64e: -O, whole-module, GCC s, TESTABILITY=NO</text><text class="caption" x="35" y="100">Release: -O, whole-module (same effective values)</text><text class="caption" x="35" y="118">defaultSettings: recommended minus both Swift settings</text>
+  <rect class="box-added" x="515" y="42" width="460" height="90" rx="6"/><text x="525" y="62">localPackageTargetSettings(base:)</text><text class="caption" x="525" y="82">local package targets and their tests, Debug configs:</text><text class="caption" x="525" y="100">-Onone, GCC 0, ENABLE_TESTABILITY=YES</text><text class="caption" x="525" y="118">(incremental from the recommended settings)</text>
+  <rect class="box-added" x="25" y="148" width="460" height="90" rx="6"/><text x="35" y="168">third-party targets with an entry</text><text class="caption" x="35" y="188">Capstone, Ccapstone: thirdPartyTargetSettings(base:)</text><text class="caption" x="35" y="206">IssueReporting: -Onone in Debug</text><text class="caption" x="35" y="224">upstream libraries (local mode): incremental in Debug</text>
+  <rect class="box-added" x="515" y="148" width="460" height="56" rx="6"/><text x="525" y="168">TUIST_UNOPTIMIZED_DEPENDENCIES=1</text><text class="caption" x="525" y="188">projects Debug -Onone, incremental; no write-back</text>
+  <rect class="box-kept" x="515" y="214" width="460" height="62" rx="6"/><text x="525" y="234">Tuist binary cache</text><text class="caption" x="525" y="254">key includes the settings -&gt;</text><text class="caption" x="525" y="270">./TuistScript.sh warm once per configuration</text>
+  <path class="arrow arrow-weak" d="M 515 170 L 485 100"/>
+  <path class="arrow arrow-weak" d="M 745 148 L 745 132"/>
+</svg>
+</div>
+<p class="figure-caption">Tuist workspace：同样的结果写进清单，所以在 Xcode 里打开 Tuist workspace 也生效。Tuist 在每个包 target 层套的默认设置会盖过工程层，三方包因此排除了两个 Swift 设置。</p>
 </section>
 
 <section id="map">
-  <h2>改动地图</h2>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
-    <tbody>
-      <tr><td>临时基准测试（不提交，放在 Ultra 的验证分支）</td><td><span class="tag tag-added">新增</span></td><td>用本地 engine 对一组固定的系统镜像索引、建 Find 语料、准备交叉引用，分别计时，照 <code>RuntimeInterfaceCorpusStoreTests</code>、<code>CrossReferencePreparedByteCountTests</code> 的写法</td><td>拿数字决定值不值得做、做完收益多少</td><td class="numeric">1</td></tr>
-      <tr><td><code>Configurations/OptimizedDependencies.xcconfig</code></td><td><span class="tag tag-added">新增</span></td><td>先给所有 target 写 <code>-O</code>、<code>GCC s</code>、<code>ENABLE_TESTABILITY = NO</code>，再给自家 target 写回原值；带注释说明为什么是命令行覆盖、为什么要写回</td><td>唯一能同时到达包 target 又能按 target 区分的设置层</td><td class="numeric">2</td></tr>
-      <tr><td><code>RunScript.sh</code></td><td><span class="tag tag-changed">修改</span></td><td>新变量 <code>OPTIMIZE_DEPENDENCIES=true</code>；解析 <code>--unoptimized-dependencies</code>；构建命令加 <code>-xcconfig</code>；日志一行；文件头用法注释加一行（<code>--help</code> 打印的行号范围随之调整）</td><td>默认开、可关</td><td class="numeric">2</td></tr>
-      <tr><td><code>Configurations/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新增一节「Optimized third-party packages in the Debug configurations」：机制、写回自家 target 的名单、新 target 不以 <code>RuntimeViewer</code> 开头时要加进覆盖文件、开关</td><td>改构建设置的 agent 先读这里</td><td class="numeric">2</td></tr>
-      <tr><td><code>AGENTS.md</code>（根）</td><td><span class="tag tag-changed">修改</span></td><td>Build Commands 代码块加 <code>./RunScript.sh --unoptimized-dependencies</code> 一行，正文一句指向 <code>Configurations/AGENTS.md</code></td><td>用法一眼可见</td><td class="numeric">2</td></tr>
-      <tr><td><code>Documentations/Guides/LocalDependencies.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明本地上游库在 Debug 下同样开优化，要单步进去时加 <code>--unoptimized-dependencies</code></td><td>本地模式正是常在上游库里调试的场景</td><td class="numeric">2</td></tr>
-      <tr><td><code>Documentations/ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md</code></td><td><span class="tag tag-changed">修改</span></td><td>第 ④ 条末尾补一句后记：结论只对 SwiftPM 命令行成立，<code>xcodebuild</code> 构建已由本提案开优化，附链接</td><td>旧结论会误导后来的人</td><td class="numeric">2</td></tr>
-      <tr><td><code>Tuist/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>读 <code>TUIST_UNOPTIMIZED_DEPENDENCIES</code>；<code>baseSettings</code> 的 <code>Debug</code>、<code>Debug-arm64e</code> 加三项；新 <code>localPackageDebuggability</code> 字典按配置写回本地包 target（含测试 target）的原值，并入 <code>targetSettings</code></td><td>Tuist workspace 与原生构建一致，在 Xcode 里打开也生效</td><td class="numeric">3</td></tr>
-      <tr><td><code>TuistScript.sh</code> · <code>build_app_in</code></td><td><span class="tag tag-changed">修改</span></td><td>编原生 workspace 时传 <code>-xcconfig</code>（环境变量设了就不传）；用法注释提一句环境变量</td><td><code>check --build</code> 两边比较同一种构建</td><td class="numeric">3</td></tr>
-      <tr><td><code>Documentations/Guides/TuistDevelopment.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「日常用法」加开关与「改完要重新 warm」；「与原生构建的已知差异」核对后不需要新条目则不加</td><td>使用指南跟上</td><td class="numeric">3</td></tr>
-      <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>草案一行；落地时改编号与状态</td><td>索引</td><td class="numeric">2、4</td></tr>
-    </tbody>
-  </table>
-  </div>
+<h2>改动地图</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+<tbody>
+<tr><td>临时基准测试（不提交，放在验证分支，在 Ultra 上跑）</td><td>新增</td><td>用本地 engine 对一组固定的系统镜像索引、建 Find 语料、准备交叉引用，分别计时，照 <code>RuntimeInterfaceCorpusStoreTests</code>、<code>CrossReferencePreparedByteCountTests</code> 的写法</td><td>拿数字决定值不值得做、做完收益多少</td><td class="numeric">1</td></tr>
+<tr><td><code>Configurations/OptimizedDependencies.xcconfig</code></td><td>新增</td><td>上面第 1 条的全部内容，带注释说明为什么是命令行覆盖、为什么要写回自家 target</td><td>唯一能同时到达包 target 又能按 target 区分的设置层</td><td class="numeric">2</td></tr>
+<tr><td><code>Configurations/OptimizedDependenciesIncremental.xcconfig</code></td><td>新增</td><td><code>#include</code> 主文件，再写 <code>SWIFT_COMPILATION_MODE[config=Debug*] = singlefile</code></td><td>本地检出的上游库改一处不必整库按 <code>-O</code> 重编</td><td class="numeric">2</td></tr>
+<tr><td><code>RunScript.sh</code></td><td>修改</td><td>新变量 <code>OPTIMIZE_DEPENDENCIES=true</code>；解析 <code>--unoptimized-dependencies</code>；构建命令加 <code>-xcconfig</code>，本地依赖模式下换成增量那份；日志一行；文件头用法注释加一行（<code>--help</code> 打印的行号范围随之调整）</td><td>默认开、可关</td><td class="numeric">2</td></tr>
+<tr><td><code>Configurations/AGENTS.md</code></td><td>修改</td><td>新增一节「Optimized third-party packages in the Debug configurations」：机制、实测收益、本地检出用增量那份、写回自家 target 的名单、新 target 不以 <code>RuntimeViewer</code> 开头时要加进覆盖文件、IssueReporting 例外、开关</td><td>改构建设置的 agent 先读这里</td><td class="numeric">2</td></tr>
+<tr><td><code>AGENTS.md</code>（根）</td><td>修改</td><td>Build Commands 代码块加 <code>./RunScript.sh --unoptimized-dependencies</code> 一行，正文一句指向 <code>Configurations/AGENTS.md</code></td><td>用法一眼可见</td><td class="numeric">2</td></tr>
+<tr><td><code>Documentations/Guides/LocalDependencies.md</code></td><td>修改</td><td>说明本地上游库在 Debug 下同样开优化、但按文件增量编译，要单步进去时加 <code>--unoptimized-dependencies</code></td><td>本地模式正是常在上游库里调试的场景</td><td class="numeric">2</td></tr>
+<tr><td><code>Documentations/ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md</code></td><td>修改</td><td>第 ④ 条末尾补一句后记：结论只对 SwiftPM 命令行成立，<code>xcodebuild</code> 构建已由本提案开优化，附链接</td><td>旧结论会误导后来的人</td><td class="numeric">2</td></tr>
+<tr><td><code>Tuist/Package.swift</code></td><td>修改</td><td>读 <code>TUIST_UNOPTIMIZED_DEPENDENCIES</code>；<code>baseSettings</code> 三套配置写明 Swift 优化级别与编译模式、Debug 两项另加 GCC 与 testability，默认设置用 <code>thirdPartyDefaultSettings</code>（排除这两项）；<code>localPackageTargetSettings(base:)</code> 给本地包 target（含测试 target）按配置写回原值；Capstone、Ccapstone 的条目改走 <code>thirdPartyTargetSettings(base:)</code>，本地依赖模式的上游库走 <code>localUpstreamTargetSettings(base:)</code>（Debug 下增量编译）；IssueReporting 经 <code>unoptimizedDependencyTargets</code> 保持 <code>-Onone</code></td><td>Tuist workspace 与原生构建一致，在 Xcode 里打开也生效</td><td class="numeric">3</td></tr>
+<tr><td><code>TuistScript.sh</code> · <code>build_app_in</code></td><td>修改</td><td>编原生 workspace 时传 <code>-xcconfig</code>（环境变量设了就不传）；用法注释提一句环境变量</td><td><code>check --build</code> 两边比较同一种构建</td><td class="numeric">3</td></tr>
+<tr><td><code>Documentations/Guides/TuistDevelopment.md</code></td><td>修改</td><td>开头说明 Debug 下三方包开优化与开关；「日常用法」加一行；「已知的坑」加两条：为什么三方包的 <code>SWIFT_OPTIMIZATION_LEVEL</code> 与 <code>SWIFT_COMPILATION_MODE</code> 只写在工程层，IssueReporting 为什么例外</td><td>使用指南跟上</td><td class="numeric">3</td></tr>
+<tr><td><code>Documentations/Evolutions/README.md</code></td><td>修改</td><td>草案一行；落地时改编号与状态</td><td>索引</td><td class="numeric">2、4</td></tr>
+</tbody>
+</table>
+</div>
 </section>
 
 <section id="proposal">
-  <h2>方案</h2>
-  <ol>
-    <li><strong>新增 <code>Configurations/OptimizedDependencies.xcconfig</code></strong>：只在 <code>[config=Debug*]</code> 下生效，先给所有 target 写 <code>SWIFT_OPTIMIZATION_LEVEL = -O</code>、<code>GCC_OPTIMIZATION_LEVEL = s</code>、<code>ENABLE_TESTABILITY = NO</code>，再对 <code>RuntimeViewer*</code>、<code>runtime-viewer-cli</code>、<code>com.JH.RuntimeViewerService</code>、<code>com.mxiris.runtimeviewer.service</code> 写回 <code>-Onone</code>、<code>0</code>、<code>YES</code>。Release 与 Distribution 下没有一行匹配，传了也不起作用。</li>
-    <li><strong><code>RunScript.sh</code> 默认传 <code>-xcconfig Configurations/OptimizedDependencies.xcconfig</code></strong>；新开关 <code>--unoptimized-dependencies</code> 不传。启动时打一行日志说明三方包是否优化、怎么关。<code>--local-deps</code> 与本地 workspace 下的上游库同样算三方包。</li>
-    <li><strong>Tuist 同步</strong>：<code>Tuist/Package.swift</code> 在 <code>baseSettings</code> 的 <code>Debug</code>、<code>Debug-arm64e</code> 两个配置里加同样三项，在 <code>targetSettings</code> 里给本地包的 target 在这两个配置下写回原值；环境变量 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 时两处都不加。<code>TuistScript.sh</code> 的 <code>build_app_in</code> 编原生 workspace 时也传覆盖文件（环境变量设了就不传），<code>check --build</code> 两边保持同一种构建。</li>
-    <li><strong>文档同批更新</strong>，并更正那份「没有办法」的旧结论。</li>
-  </ol>
-  <h3>非目标</h3>
-  <ul>
-    <li><strong>直接在 Xcode 里打开 Debug / Local workspace 编译</strong>：Xcode 界面传不了 <code>-xcconfig</code>，这条路照旧全部 <code>-Onone</code>。要覆盖它只能另建一个名字不含 <code>debug</code> 的配置，代价见替代方案 1。用户确认平时走 <code>RunScript.sh</code> 与 Tuist；在 Xcode 里打开 Tuist workspace 也享受得到。</li>
-    <li><strong>SwiftPM 命令行的包测试</strong>（<code>swift build</code> / <code>swift test</code>）：没有按包开优化的办法，保持 <code>-Onone</code>，断言照常生效。</li>
-    <li><strong>自家代码</strong>：RuntimeViewerCore 等自家 target 保持 <code>-Onone</code>（用户决定）。</li>
-    <li><strong>编译模式</strong>：三方包保持 Debug 的增量编译，不改整模块编译（<code>wholemodule</code>）；第 1 步顺带测一次整模块，差距大就记成后续项，不在本提案做。</li>
-    <li><strong>Release、Distribution、<code>ArchiveScript.sh</code>、发版工作流</strong>：不碰。</li>
-    <li><strong>iOS 端</strong>（<code>RuntimeViewerUsingUIKit</code>、<code>BuildJailbrokenIPAScript.sh</code>）：不走 <code>RunScript.sh</code>，不在本次范围。</li>
-  </ul>
+<h2>方案</h2>
+<ol>
+<li>**新增 <code>Configurations/OptimizedDependencies.xcconfig</code>**：只在 <code>[config=Debug*]</code> 下生效，先给所有 target 写 <code>SWIFT_OPTIMIZATION_LEVEL = -O</code>、<code>SWIFT_COMPILATION_MODE = wholemodule</code>、<code>GCC_OPTIMIZATION_LEVEL = s</code>、<code>ENABLE_TESTABILITY = NO</code>，IssueReporting 写回 <code>-Onone</code>（编译器崩溃，见决策日志），再对 <code>RuntimeViewer*</code>、<code>runtime-viewer-cli</code>、<code>com.JH.RuntimeViewerService</code>、<code>com.mxiris.runtimeviewer.service</code> 写回 <code>-Onone</code>、<code>singlefile</code>、<code>0</code>、<code>YES</code>。另有 <code>OptimizedDependenciesIncremental.xcconfig</code>：引入前者，再把所有包的编译模式改回 <code>singlefile</code>，供本地检出的上游库用。Release 与 Distribution 下没有一行匹配，传了也不起作用。</li>
+<li>**<code>RunScript.sh</code> 默认传 <code>-xcconfig Configurations/OptimizedDependencies.xcconfig</code>**；<code>--local-deps</code> 或 <code>--workspace RuntimeViewer-Local.xcworkspace</code> 时传 <code>OptimizedDependenciesIncremental.xcconfig</code>（上游库同样算三方包，只是增量编译）；新开关 <code>--unoptimized-dependencies</code> 两份都不传。启动时打一行日志说明三方包怎么编、怎么关。</li>
+<li><strong>Tuist 同步</strong>：<code>Tuist/Package.swift</code> 在 <code>baseSettings</code> 的 <code>Debug</code>、<code>Debug-arm64e</code> 两个配置里加同样四项，在 <code>targetSettings</code> 里给本地包的 target 在这两个配置下写回原值；Tuist 的 recommended 默认设置会在每个包 target 层写 <code>SWIFT_OPTIMIZATION_LEVEL</code> 与 <code>SWIFT_COMPILATION_MODE</code>，所以三方包的默认设置排除这两项，三套配置的值都写在工程层；本地依赖模式下的上游库在 target 层写回增量编译。环境变量 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 时 Debug 两项回到 <code>-Onone</code>、增量编译，本地包不再写回。<code>TuistScript.sh</code> 的 <code>build_app_in</code> 编原生 workspace 时也传覆盖文件（环境变量设了就不传），<code>check --build</code> 两边保持同一种构建。</li>
+<li><strong>文档同批更新</strong>，并更正那份「没有办法」的旧结论。</li>
+</ol>
+<h3>非目标</h3>
+<ul>
+<li><strong>直接在 Xcode 里打开 Debug / Local workspace 编译</strong>：Xcode 界面传不了 <code>-xcconfig</code>，这条路照旧全部 <code>-Onone</code>。要覆盖它只能另建一个名字不含 <code>debug</code> 的配置，代价见替代方案 1。用户确认平时走 <code>RunScript.sh</code> 与 Tuist；在 Xcode 里打开 Tuist workspace 也享受得到。</li>
+<li><strong>SwiftPM 命令行的包测试</strong>（<code>swift build</code> / <code>swift test</code>）：没有按包开优化的办法，保持 <code>-Onone</code>，断言照常生效。</li>
+<li><strong>自家代码</strong>：RuntimeViewerCore 等自家 target 保持 <code>-Onone</code>（用户决定）。</li>
+<li><del><strong>编译模式</strong>：三方包保持 Debug 的增量编译</del> —— 第 1 步实测整模块编译能把差距从 1.7 倍再降到 1.1 倍，用户决定纳入本提案（决策日志 2026-12-02）。</li>
+<li>**Release、Distribution、<code>ArchiveScript.sh</code>、发版工作流**：不碰。</li>
+<li><strong>iOS 端</strong>（<code>RuntimeViewerUsingUIKit</code>、<code>BuildJailbrokenIPAScript.sh</code>）：不走 <code>RunScript.sh</code>，不在本次范围。</li>
+</ul>
 </section>
 
 <section id="design">
-  <h2>详细设计</h2>
-  <details>
-    <summary>覆盖文件 <code>Configurations/OptimizedDependencies.xcconfig</code></summary>
-    <div class="details-body">
-<pre><code><span class="token-comment">// Passed to xcodebuild with -xcconfig by RunScript.sh (and by TuistScript.sh for the native
-// workspace), unless --unoptimized-dependencies. A command-line xcconfig is the one settings layer
-// that reaches SwiftPM package targets and can still tell targets apart: in a configuration whose
-// name contains "debug", Swift Build builds every package with the package's own Debug
-// configuration (-Onone), and the project's xcconfig files never reach package targets.
-//
-// [config=Debug*] matches Debug and Debug-arm64e for native targets and the packages' own "Debug";
-// nothing here applies to Release or Distribution.
-
-// Third-party packages: optimized, as in Release.</span>
+<h2>详细设计</h2>
+<details>
+<summary>覆盖文件</summary>
+<div class="details-body">
+<p>全文见 <code>Configurations/OptimizedDependencies.xcconfig</code>，要点：</p>
+<pre><code><span class="token-comment">// Third-party packages: optimized and whole-module, as in Release.</span>
 SWIFT_OPTIMIZATION_LEVEL[config=Debug*] = -O
+SWIFT_COMPILATION_MODE[config=Debug*] = wholemodule
 GCC_OPTIMIZATION_LEVEL[config=Debug*] = s
 ENABLE_TESTABILITY[config=Debug*] = NO
 
-<span class="token-comment">// Our own targets keep what the Debug configurations give them. Later assignments win, so these
-// come after the lines above. A new target whose name does not start with RuntimeViewer gets a
-// block of its own here.</span>
+<span class="token-comment">// Except IssueReporting, whose DEBUG-only Swift Testing bridge crashes Swift 6.4.2 under -O.</span>
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=IssueReporting] = -Onone
+
+<span class="token-comment">// Our own targets keep what the Debug configurations give them. Later assignments win, so these</span>
+<span class="token-comment">// come after the lines above.</span>
 SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=RuntimeViewer*] = -Onone
+SWIFT_COMPILATION_MODE[config=Debug*][target=RuntimeViewer*] = singlefile
 GCC_OPTIMIZATION_LEVEL[config=Debug*][target=RuntimeViewer*] = 0
 ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
+<span class="token-comment">// (the same four lines for runtime-viewer-cli, com.mxiris.runtimeviewer.service and</span>
+<span class="token-comment">// com.JH.RuntimeViewerService)</span></code></pre>
+<p><code>Configurations/OptimizedDependenciesIncremental.xcconfig</code> 是本地检出用的变体：</p>
+<pre><code>#include "OptimizedDependencies.xcconfig"
 
-SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = -Onone
-GCC_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = 0
-ENABLE_TESTABILITY[config=Debug*][target=runtime-viewer-cli] = YES
-
-SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=com.*.service] = -Onone
-SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=com.JH.RuntimeViewerService] = -Onone
-<span class="token-comment">// (GCC_OPTIMIZATION_LEVEL and ENABLE_TESTABILITY likewise for both daemon targets)</span></code></pre>
-      <p>实现时 daemon 的两个名字写成精确匹配还是 <code>com.*</code> 通配，以 <code>-showBuildSettings</code> 核对结果为准；三方包里不能有 target 被通配误伤。</p>
-    </div>
-  </details>
-  <details>
-    <summary><code>RunScript.sh</code></summary>
-    <div class="details-body">
+SWIFT_COMPILATION_MODE[config=Debug*] = singlefile</code></pre>
+<p>它把所有包都改回增量，不只是本地检出的那七个库：xcconfig 分不出一个包来自本地还是远端，逐个列七个库的 target 名又会随上游增删 target 失效。其余三方包增量编译的代价很小，热点之外剩下的主要是 Capstone 的 C 代码，编译模式只影响 Swift。</p>
+<p>daemon 的两个名字写成精确匹配：读三个原生工程的 target 表，不以 <code>RuntimeViewer</code> 开头的正好是这两个加 <code>runtime-viewer-cli</code>；四个本地包里只有命令插件 <code>UpdatePackages</code> 不以它开头，插件不进 App。</p>
+</div>
+</details>
+<details>
+<summary><code>RunScript.sh</code></summary>
+<div class="details-body">
 <pre><code>OPTIMIZE_DEPENDENCIES=true
 <span class="token-comment"># ...</span>
         --unoptimized-dependencies) OPTIMIZE_DEPENDENCIES=false; shift;;
 <span class="token-comment"># ...</span>
-OPTIMIZED_DEPENDENCIES_XCCONFIG="$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig"
 DEPENDENCY_OPTIMIZATION_ARGUMENTS=()
 if $OPTIMIZE_DEPENDENCIES; then
-    DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$OPTIMIZED_DEPENDENCIES_XCCONFIG")
-    log "Third-party packages build optimized in Debug configurations (--unoptimized-dependencies to step into them in lldb)"
+    if $LOCAL_DEPENDENCIES || [[ "$(basename "$WORKSPACE")" == "RuntimeViewer-Local.xcworkspace" ]]; then
+        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependenciesIncremental.xcconfig")
+        log "Third-party packages build optimized, incrementally for the local dependency checkouts (...)"
+    else
+        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
+        log "Third-party packages build optimized and whole-module in the Debug configurations (...)"
+    fi
 else
-    log "Third-party packages build unoptimized (-Onone)"
+    log "Third-party packages build unoptimized (--unoptimized-dependencies)"
 fi
 <span class="token-comment"># ... xcodebuild build ... "${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]}" "${COMMON_XCODEBUILD_SETTINGS[@]}"</span></code></pre>
-      <p><code>set -u</code> 下空数组展开在 macOS 自带的 bash 3.2 里会报 unbound variable，实现时用 <code>${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]+"${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]}"}</code> 写法并用 <code>--dry-run</code> 核对两种开关。</p>
-    </div>
-  </details>
-  <details>
-    <summary><code>Tuist/Package.swift</code></summary>
-    <div class="details-body">
-<pre><code><span class="token-keyword">let</span> optimizesDependencies = processEnvironment[<span class="token-string">"TUIST_UNOPTIMIZED_DEPENDENCIES"</span>] != <span class="token-string">"1"</span>
-
-<span class="token-macro">#if TUIST</span>
-    <span class="token-comment">// Third-party packages build optimized in the Debug configurations, as RunScript.sh builds them
-    // through Configurations/OptimizedDependencies.xcconfig; the local packages' targets keep -Onone.</span>
-    <span class="token-keyword">let</span> optimizedDependencySettings: <span class="token-type">SettingsDictionary</span> = optimizesDependencies
-        ? [<span class="token-string">"SWIFT_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"-O"</span>, <span class="token-string">"GCC_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"s"</span>, <span class="token-string">"ENABLE_TESTABILITY"</span>: <span class="token-string">"NO"</span>]
-        : [:]
-    <span class="token-keyword">let</span> debuggableSettings: <span class="token-type">SettingsDictionary</span> =
-        [<span class="token-string">"SWIFT_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"-Onone"</span>, <span class="token-string">"GCC_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"0"</span>, <span class="token-string">"ENABLE_TESTABILITY"</span>: <span class="token-string">"YES"</span>]
-    <span class="token-keyword">let</span> localPackageDebuggability: [<span class="token-type">String</span>: <span class="token-type">Settings</span>] = optimizesDependencies
-        ? <span class="token-type">Dictionary</span>(
-            (<span class="token-type">LocalPackages</span>.sourceTargetNames + <span class="token-type">LocalPackages</span>.testTargetNames.flatMap(\.targets)).map { targetName <span class="token-keyword">in</span>
-                (targetName, <span class="token-type">Settings</span>.settings(configurations: [
-                    .debug(name: <span class="token-string">"Debug"</span>, settings: debuggableSettings),
-                    .debug(name: <span class="token-string">"Debug-arm64e"</span>, settings: debuggableSettings),
-                    .release(name: <span class="token-string">"Release"</span>),
-                ]))
-            },
-            uniquingKeysWith: { first, _ <span class="token-keyword">in</span> first }
-        )
-        : [:]
-    <span class="token-comment">// baseSettings: .debug(name: "Debug", settings: optimizedDependencySettings),
-    //               .debug(name: "Debug-arm64e", settings: ["ENABLE_POINTER_AUTHENTICATION": "YES"].merging(optimizedDependencySettings) { $1 }),
-    // targetSettings: ... .merging(localPackageDebuggability, uniquingKeysWith: merge both Settings)</span>
-<span class="token-macro">#endif</span></code></pre>
-      <p><code>targetSettings</code> 里同一 target 已有 <code>localPackageWarnings</code> 或 <code>localTestTargetSettings</code> 的 <code>Settings</code>，字典的 <code>merging { $1 }</code> 会把前者整个换掉。实现时把三者按 target 合成一个 <code>Settings</code>（<code>base</code> 取并、<code>configurations</code> 取写回的那份），不能直接 <code>merging</code>。</p>
-    </div>
-  </details>
+<p><code>set -u</code> 下空数组展开在 macOS 自带的 bash 3.2 里会报 unbound variable，实现时用 <code>${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]+&quot;${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]}&quot;}</code> 写法，并用 <code>--dry-run</code> 核对默认、本地依赖（<code>--local-deps</code> 与 Local workspace）和 <code>--unoptimized-dependencies</code> 几种情况。</p>
+</div>
+</details>
+<details>
+<summary><code>Tuist/Package.swift</code></summary>
+<div class="details-body">
+<pre><code>#if TUIST
+    let optimizesDependencies = processEnvironment["TUIST_UNOPTIMIZED_DEPENDENCIES"] != "1"
+<span class="token-comment">    // Tuist's recommended settings put SWIFT_OPTIMIZATION_LEVEL and SWIFT_COMPILATION_MODE on every</span>
+<span class="token-comment">    // package target, which would outrank the project's values; third-party targets leave both out</span>
+<span class="token-comment">    // and the projects state them.</span>
+    let thirdPartyDefaultSettings: DefaultSettings = .recommended(excluding: ["SWIFT_OPTIMIZATION_LEVEL", "SWIFT_COMPILATION_MODE"])
+    func thirdPartyTargetSettings(base: SettingsDictionary) -&gt; Settings {
+        .settings(base: base, defaultSettings: thirdPartyDefaultSettings)
+    }
+    let dependencyDebugSettings: SettingsDictionary = optimizesDependencies
+        ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
+        : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "SWIFT_COMPILATION_MODE": "singlefile"]
+    let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule"]
+<span class="token-comment">    // localUpstreamTargetSettings(base:): thirdPartyDefaultSettings, and SWIFT_COMPILATION_MODE =</span>
+<span class="token-comment">    // singlefile in Debug and Debug-arm64e, for the upstream libraries of the local dependency mode.</span>
+<span class="token-comment">    // unoptimizedDependencyTargets: IssueReporting at -Onone in Debug and Debug-arm64e.</span>
+    let debuggableSettings: SettingsDictionary =
+        ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
+<span class="token-comment">    // A local package target: `base`, and in the Debug configurations what makes it debuggable again.</span>
+    func localPackageTargetSettings(base: SettingsDictionary) -&gt; Settings {
+        guard optimizesDependencies else { return .settings(base: base) }
+        return .settings(base: base, configurations: [
+            .debug(name: "Debug", settings: debuggableSettings),
+            .debug(name: "Debug-arm64e", settings: debuggableSettings.merging(pointerAuthenticationSettings) { $1 }),
+            .release(name: "Release", settings: pointerAuthenticationSettings),
+        ])
+    }
+<span class="token-comment">    // localPackageWarnings and localTestTargetSettings build their entries with</span>
+<span class="token-comment">    // localPackageTargetSettings(base:), Capstone and Ccapstone with thirdPartyTargetSettings(base:),</span>
+<span class="token-comment">    // the upstream libraries with localUpstreamTargetSettings(base:); baseSettings takes dependencyDebugSettings and</span>
+<span class="token-comment">    // dependencyReleaseSettings per configuration and defaultSettings: thirdPartyDefaultSettings.</span>
+#endif</code></pre>
+<p>两个 Tuist 4.210 的行为决定了这个形状（读的是 <code>PackageInfoMapper.swift</code> 4.210.0 的源码，生成后读工程文件核对过）：</p>
+<ul>
+<li>**<code>baseSettings</code> 的按配置部分只写到包的工程层**，target 层的值来自 Tuist 套的默认设置。recommended 在 target 层写 Debug <code>-Onone</code>、增量，Release <code>-O</code>、整模块，所以只在工程层写 <code>-O</code> 时，GCC 优化级别与 testability 生效、Swift 的却仍是 <code>-Onone</code>。排除这两项后 target 层不写，三方 target 继承工程层的值；Release 原来由 target 层给的值改由工程层给，实际值不变。</li>
+<li>**target 的默认设置取它在 <code>targetSettings</code> 里那一项的，没有那一项才取 <code>baseSettings</code> 的**（<code>targetSettings?.defaultSettings ?? baseSettings.defaultSettings</code>）。所以有条目的三方 target（Capstone、Ccapstone、IssueReporting、本地依赖模式的上游库）要在自己的条目里也排除；本地包的条目照常用 recommended，再按配置写回 GCC 与 testability。</li>
+</ul>
+<p>同一 target 在 <code>localPackageWarnings</code> 与 <code>localTestTargetSettings</code> 里不会同时出现（一个只收源码 target，一个只收测试 target），所以各自在构造时就调 <code>localPackageTargetSettings(base:)</code>，不需要事后合并两个 <code>Settings</code>。</p>
+</div>
+</details>
 </section>
 
 <section id="motivation">
-  <h2>动机</h2>
-  <details>
-    <summary>Debug 版索引、建语料、准备交叉引用远慢于 Release</summary>
-    <div class="details-body">
-      <p>Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等很久，而 Release 版几乎立即完成。开发时要验证改动只能用 Debug 构建，于是每次试功能都在等这几项后台工作；要判断真实体感又只能另编 Release，Release 没有 Debug 菜单和 Settings › Developer，也编得更慢。</p>
-      <ul>
-        <li><code>ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md</code> 第 ④ 条：Debug 构建的测试只扫 Foundation 一个镜像的类型引用要 3.4 秒，库在 Release 下六个大镜像单线程合计 1.15 秒——同样的工作量差一个数量级以上。那份记录的结论是「没有按目标单独打开优化的办法，不修」；调研表明，这个结论只对 SwiftPM 命令行（<code>swift build</code> / <code>swift test</code>）成立，对 <code>xcodebuild</code> 不成立。</li>
-        <li>这三项工作的热点代码——解析 Mach-O、读 Swift / ObjC 元数据、demangle、打印接口、反汇编——几乎都在三方包里（MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-semantic-string、swift-capstone）。它们大量使用泛型，<code>-Onone</code> 下泛型不特化、不内联，每次调用都经元数据间接分派，这是 Debug 与 Release 差距的主要来源（推测，第 1 步实测确认）。</li>
-      </ul>
-      <p>谁被卡住：开发 RuntimeViewer 的人（用户本人与 agent）用 <code>RunScript.sh</code> 或 Tuist workspace 编出的 Debug App 试改动时。</p>
-    </div>
-  </details>
+<h2>动机</h2>
+<details>
+<summary>Debug 版索引、建语料、准备交叉引用远慢于 Release</summary>
+<div class="details-body">
+<p>Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等很久，而 Release 版几乎立即完成。开发时要验证改动只能用 Debug 构建，于是每次试功能都在等这几项后台工作；要判断真实体感又只能另编 Release，Release 没有 Debug 菜单和 Settings › Developer，也编得更慢。</p>
+<p>证据：</p>
+<ul>
+<li><a href="../ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md"><code>ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md</code></a> 第 ④ 条：Debug 构建的测试只扫 Foundation 一个镜像的类型引用要 3.4 秒，库在 Release 下六个大镜像单线程合计 1.15 秒——同样的工作量差一个数量级以上。那份记录的结论是「没有按目标单独打开优化的办法，不修」；下面的调研表明，这个结论只对 SwiftPM 命令行（<code>swift build</code> / <code>swift test</code>）成立，对 <code>xcodebuild</code> 不成立。</li>
+<li>这三项工作的热点代码——解析 Mach-O、读 Swift / ObjC 元数据、demangle、打印接口、反汇编——几乎都在三方包里（MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-semantic-string、swift-capstone）。它们大量使用泛型，<code>-Onone</code> 下泛型不特化、不内联，每次调用都经元数据间接分派，这是 Debug 与 Release 差距的主要来源（第 1 步实测已确认，见「前期调研」）。</li>
+</ul>
+<p>谁被卡住：开发 RuntimeViewer 的人（用户本人与 agent）用 <code>RunScript.sh</code> 或 Tuist workspace 编出的 Debug App 试改动时。</p>
+</div>
+</details>
 </section>
 
 <section id="research">
-  <h2>调研</h2>
-  <details>
-    <summary>包在 Debug 配置下用哪套设置、哪些设置层能到达包 target</summary>
-    <div class="details-body">
-      <p>Swift Build 本地检出 <code>/Volumes/SwiftProjects/swift-project/swift-build</code> @ <code>807b9cd2</code>：</p>
-      <ul>
-        <li><code>Sources/SWBCore/BuildParameters.swift:127-131</code>：构建配置名小写后含 <code>debug</code> 或 <code>development</code>，包就用它自己的 <code>Debug</code> 配置，否则用 <code>Release</code>。<code>Debug</code> 与 <code>Debug-arm64e</code> 都落在包的 <code>Debug</code> 上，即 SwiftPM 给的 <code>-Onone</code>、<code>ENABLE_TESTABILITY = YES</code>、<code>DEBUG</code> 条件。</li>
-        <li>工程级 xcconfig（<code>Configurations/RuntimeViewerUsingAppKitProject/Debug*.xcconfig</code>）与 target 级 xcconfig 只作用于原生工程的 target，到不了包 target。</li>
-        <li><code>Sources/SWBCore/Settings/Settings.swift:3374-3410</code>：命令行设置、命令行 xcconfig（<code>xcodebuild -xcconfig</code>）、环境变量 <code>XCODE_XCCONFIG_FILE</code> 三层，对<strong>每个</strong> target（包括包 target）都压在工程与 target 设置之上。<code>RunScript.sh</code> 的 <code>EXCLUDED_ARCHS=x86_64</code> 就是靠命令行设置到达包 target 的。</li>
-        <li><code>Sources/SWBCore/Settings/BuiltinMacros.swift:21-30</code> 声明了条件参数 <code>config</code>、<code>target</code> 等；<code>Settings.swift:2000-2006</code> 把 <code>config</code> 绑定为 target 实际使用的配置名（包 target 是包自己的 <code>Debug</code>），把 <code>target</code> 绑定为 target 名。条件值按 <code>fnmatch()</code> 匹配（<code>Sources/SWBMacro/MacroCondition.swift:42-48</code>）。</li>
-        <li>同一张表里，后写的赋值插在前面（<code>Sources/SWBMacro/MacroValueAssignmentTable.swift:96-101</code>），求值取第一条条件匹配的（<code>Sources/SWBMacro/MacroEvaluationScope.swift:377</code>）。所以「先写通用值、后写带 <code>[target=…]</code> 的例外」，例外胜出。</li>
-      </ul>
-    </div>
-  </details>
-  <details>
-    <summary>自家 target 的名字与它们在 Debug 下的原值</summary>
-    <div class="details-body">
-      <ul>
-        <li>原生：<code>RuntimeViewerUsingAppKit.xcodeproj</code> 有 <code>RuntimeViewerUsingAppKit</code>、<code>RuntimeViewerCatalystHelper</code>、<code>RuntimeViewerServicePlugin</code>、<code>com.JH.RuntimeViewerService</code>、<code>com.mxiris.runtimeviewer.service</code>、<code>RuntimeViewerSourceEditorBridge</code>、<code>RuntimeViewerSourceEditorBridgeTests</code>、<code>runtime-viewer-cli</code>、<code>RuntimeViewerLocalService</code>、<code>RuntimeViewerCatalystService</code>、<code>RuntimeViewerFileService</code>、<code>RuntimeViewerFrameworkService</code>；<code>RuntimeViewerServer.xcodeproj</code> 有 <code>RuntimeViewerServer</code>、<code>RuntimeViewerMobileServer</code>、<code>RuntimeViewerSimulatorServer</code>。不以 <code>RuntimeViewer</code> 开头的只有 <code>runtime-viewer-cli</code> 与两个 daemon target。</li>
-        <li>四个本地包的 target 全部以 <code>RuntimeViewer</code> 开头（<code>Tuist/ProjectDescriptionHelpers/LocalPackages.swift</code> 的名单）。三方包里没有以 <code>RuntimeViewer</code> 开头的 target。</li>
-        <li>这些 target 在 Debug 两套配置下的值本来就是 <code>-Onone</code>、<code>GCC_OPTIMIZATION_LEVEL = 0</code>、<code>ENABLE_TESTABILITY = YES</code>：AppKit 工程级 xcconfig，<code>RuntimeViewerServer.xcodeproj</code> 工程文件第 259–297 行，本地包由 SwiftPM 的 Debug 配置给出。覆盖文件给它们写回同样的值，等于不变。</li>
-      </ul>
-    </div>
-  </details>
-  <details>
-    <summary>Tuist workspace</summary>
-    <div class="details-body">
-      <ul>
-        <li>Tuist 把每个包变成普通 Xcode target，设置来自 <code>Tuist/Package.swift</code> 的 <code>PackageSettings</code>；<code>baseSettings</code> 已经按配置写了 <code>ENABLE_POINTER_AUTHENTICATION</code>，这是给全部包按配置加设置的现成位置。</li>
-        <li>Tuist 4.210 的 <code>PackageSettings.targetSettings</code> 类型是 <code>[String: Settings]</code>，<code>Settings</code> 带 <code>configurations</code>。Tuist 对包 target 是否照搬按配置的部分<strong>尚未实测</strong>，第 3 步用生成工程的 <code>-showBuildSettings</code> 核对。</li>
-        <li>三方包大多来自 Tuist 的二进制缓存。缓存键含构建设置，改设置后要重跑一次 <code>./TuistScript.sh warm</code>（每种用到的配置各一次）；没预热时 Tuist 从源码编这些包，结果正确、只是慢。</li>
-        <li><code>Tuist/Package.swift</code> 已经用 <code>TUIST_LOCAL_UPSTREAM_*</code> 环境变量切换清单内容，新开关照同一写法。</li>
-        <li><code>TuistScript.sh</code> 的 <code>build_app_in</code>（第 1302–1319 行）照 <code>RunScript.sh</code> 的参数编 App，<code>build</code> 与 <code>check --build</code> 都用它。</li>
-      </ul>
-    </div>
-  </details>
-  <details>
-    <summary>代价的参照与尚未验证的部分</summary>
-    <div class="details-body">
-      <ul>
-        <li><code>Guides/TuistDevelopment.md</code>：按 <code>RunScript.sh</code> 的参数从空 DerivedData 编 Debug 全量 App 要 504 秒。三方包开 <code>-O</code> 后全量编译会更慢，增量编译基本不受影响；增加多少第 1 步实测。</li>
-        <li><code>-O</code> 去掉三方包里的 <code>assert</code>。包测试经 <code>swift test</code> 编，仍是 <code>-Onone</code>，断言照样在测试里生效；只有 Debug App 不再因三方包的断言停下。</li>
-        <li><strong>尚未验证</strong>：开优化后 Debug App 与 Release 的差距还剩多少。如果热点有相当一部分在 RuntimeViewerCore 自己的代码里，只优化三方包的收益有限——第 1 步先测，测出来收益不够就停下汇报。</li>
-      </ul>
-    </div>
-  </details>
+<h2>调研与实测</h2>
+<details>
+<summary>包在 Debug 配置下用哪套设置</summary>
+<div class="details-body">
+<p>（Swift Build，本地检出 <code>/Volumes/SwiftProjects/swift-project/swift-build</code> @ <code>807b9cd2</code>）：</p>
+<ul>
+<li><code>Sources/SWBCore/BuildParameters.swift:127-131</code>：构建配置名小写后含 <code>debug</code> 或 <code>development</code>，包就用它自己的 <code>Debug</code> 配置，否则用 <code>Release</code>。<code>Debug</code> 与 <code>Debug-arm64e</code> 都落在包的 <code>Debug</code> 上，即 SwiftPM 给的 <code>-Onone</code>、<code>ENABLE_TESTABILITY = YES</code>、<code>DEBUG</code> 条件。</li>
+<li>工程级 xcconfig（<code>Configurations/RuntimeViewerUsingAppKitProject/Debug*.xcconfig</code>）与 target 级 xcconfig 只作用于原生工程的 target，到不了包 target。</li>
+</ul>
+</div>
+</details>
+<details>
+<summary>哪些设置层能到达包 target</summary>
+<div class="details-body">
+<ul>
+<li><code>Sources/SWBCore/Settings/Settings.swift:3374-3410</code>：命令行设置（<code>NAME=value</code>）、命令行 xcconfig（<code>xcodebuild -xcconfig</code>，即 <code>commandLineConfigOverridesPath</code>）、环境变量 <code>XCODE_XCCONFIG_FILE</code> 三层，对<strong>每个</strong> target（包括包 target）都压在工程与 target 设置之上。<code>RunScript.sh</code> 的 <code>EXCLUDED_ARCHS=x86_64</code> 就是靠命令行设置到达包 target 的（见该脚本 <code>COMMON_XCODEBUILD_SETTINGS</code> 的注释）。</li>
+<li><code>Sources/SWBCore/Settings/BuiltinMacros.swift:21-30</code> 声明了条件参数 <code>config</code>、<code>target</code>、<code>sdk</code>、<code>arch</code> 等；<code>Settings.swift:2000-2006</code> 在求值时把 <code>config</code> 绑定为 target 实际使用的配置名（包 target 是包自己的 <code>Debug</code>，原生 target 是 <code>Debug</code> / <code>Debug-arm64e</code>），把 <code>target</code> 绑定为 target 名。条件值按 <code>fnmatch()</code> 匹配（<code>Sources/SWBMacro/MacroCondition.swift:42-48</code>），所以 <code>[target=RuntimeViewer*]</code>、<code>[config=Debug*]</code> 可用。</li>
+<li>同一张表里，后写的赋值插在前面（<code>Sources/SWBMacro/MacroValueAssignmentTable.swift:96-101</code>），求值取第一条条件匹配的（<code>Sources/SWBMacro/MacroEvaluationScope.swift:377</code> 的 <code>firstMatchingCondition</code>）。所以覆盖文件里「先写通用值、后写带 <code>[target=…]</code> 的例外」，例外胜出。</li>
+</ul>
+</div>
+</details>
+<details>
+<summary>自家 target 的名字</summary>
+<div class="details-body">
+<ul>
+<li>原生：<code>RuntimeViewerUsingAppKit.xcodeproj</code> 有 <code>RuntimeViewerUsingAppKit</code>、<code>RuntimeViewerCatalystHelper</code>、<code>RuntimeViewerServicePlugin</code>、<code>com.JH.RuntimeViewerService</code>、<code>com.mxiris.runtimeviewer.service</code>、<code>RuntimeViewerSourceEditorBridge</code>、<code>RuntimeViewerSourceEditorBridgeTests</code>、<code>runtime-viewer-cli</code>、<code>RuntimeViewerLocalService</code>、<code>RuntimeViewerCatalystService</code>、<code>RuntimeViewerFileService</code>、<code>RuntimeViewerFrameworkService</code>；<code>RuntimeViewerServer.xcodeproj</code> 有 <code>RuntimeViewerServer</code>、<code>RuntimeViewerMobileServer</code>、<code>RuntimeViewerSimulatorServer</code>。不以 <code>RuntimeViewer</code> 开头的只有 <code>runtime-viewer-cli</code> 与两个 daemon target。</li>
+<li>四个本地包的 target 全部以 <code>RuntimeViewer</code> 开头（<code>Tuist/ProjectDescriptionHelpers/LocalPackages.swift</code> 的名单，含 <code>RuntimeViewerCoreObjC</code> 这类 C / ObjC target）。三方包里没有以 <code>RuntimeViewer</code> 开头的 target。</li>
+<li>这些 target 在 Debug 两套配置下的值本来就是 <code>SWIFT_OPTIMIZATION_LEVEL = -Onone</code>、<code>GCC_OPTIMIZATION_LEVEL = 0</code>、<code>ENABLE_TESTABILITY = YES</code>：AppKit 工程级 <code>Configurations/RuntimeViewerUsingAppKitProject/Debug*.xcconfig</code>，<code>RuntimeViewerServer.xcodeproj</code> 工程文件第 259–297 行，本地包由 SwiftPM 的 Debug 配置给出。覆盖文件给它们写回同样的值，等于不变。</li>
+</ul>
+</div>
+</details>
+<details>
+<summary>Tuist workspace</summary>
+<div class="details-body">
+<ul>
+<li>Tuist 把每个包变成普通 Xcode target，设置来自 <code>Tuist/Package.swift</code> 的 <code>PackageSettings</code>；<code>baseSettings</code> 已经按配置写了 <code>ENABLE_POINTER_AUTHENTICATION</code>（<code>.debug(name: &quot;Debug-arm64e&quot;, settings: …)</code>），这是给全部包按配置加设置的现成位置。</li>
+<li>Tuist 4.210 的 <code>PackageSettings.targetSettings</code> 类型是 <code>[String: Settings]</code>（<code>ProjectDescription.swiftinterface</code>），<code>Settings</code> 带 <code>configurations</code>，可以只在 Debug 两套配置下给本地包 target 写回 <code>-Onone</code>。Tuist 对包 target 照搬 <code>targetSettings</code> 的按配置部分，第 3 步读生成的工程文件核对过；<code>baseSettings</code> 的按配置部分却只到工程层，见详细设计。</li>
+<li>三方包大多来自 Tuist 的二进制缓存。缓存键含构建设置，改设置后旧缓存不再命中，要重跑一次 <code>./TuistScript.sh warm</code>（每种用到的配置各一次）；没预热时 Tuist 从源码编这些包，结果正确、只是慢。</li>
+<li><code>Tuist/Package.swift</code> 已经用 <code>TUIST_LOCAL_UPSTREAM_*</code> 环境变量（<code>ProcessInfo</code> 读取）切换清单内容，新开关照同一写法。</li>
+<li><code>TuistScript.sh</code> 的 <code>build_app_in</code>（第 1302–1319 行）照 <code>RunScript.sh</code> 的参数编 App，<code>build</code> 与 <code>check --build</code> 都用它；<code>check --build</code> 用它编原生 workspace 作对照，两边要同样开优化才算比较同一种 App。</li>
+</ul>
+</div>
+</details>
+<details>
+<summary>代价的参照</summary>
+<div class="details-body">
+<ul>
+<li><a href="../Guides/TuistDevelopment.md"><code>Guides/TuistDevelopment.md</code></a>：按 <code>RunScript.sh</code> 的参数从空 DerivedData 编 Debug 全量 App 要 504 秒（不用 Tuist 缓存）。三方包开 <code>-O</code> 后全量编译会更慢，增量编译基本不受影响（三方包很少变）；App 从空构建目录编要多多少，见落地步骤第 4 步的实测。</li>
+<li><code>-O</code> 去掉三方包里的 <code>assert</code>。包测试经 <code>swift test</code> 编，仍是 <code>-Onone</code>，断言照样在测试里生效；只有 Debug App 不再因三方包的断言停下。</li>
+</ul>
+</div>
+</details>
+<details open>
+<summary>实测（第 1 步，2026-12-02）</summary>
+<div class="details-body">
+<p>临时基准测试放在 <code>RuntimeViewerCrossReferencesTests</code> 里，用本进程的 <code>RuntimeEngine</code> 依次对 Foundation、AppKit、SwiftUICore 索引（<code>loadImage(at:)</code>）、建 Find 语料（<code>buildInterfaceCorpus(for:transformer:)</code>）、准备交叉引用（<code>CrossReferenceQuery.prepare</code>），在 Ultra 上用 <code>xcodebuild test</code> 编 RuntimeViewerCore 包，每种构建都用全新的构建目录。期间别的会话在编译，负载 9–18，数字有噪声，但差距是倍数级的。三个镜像合计（秒）：</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>构建</th><th>索引</th><th>建语料</th><th>交叉引用</th><th>合计</th><th>对 Release</th></tr></thead>
+<tbody>
+<tr><td>Debug（现状）</td><td class="numeric">69.0</td><td class="numeric">91.7</td><td class="numeric">16.3</td><td class="numeric">177.0</td><td class="numeric">3.4×</td></tr>
+<tr><td>Debug + 覆盖文件</td><td class="numeric">30.4</td><td class="numeric">54.7</td><td class="numeric">1.9</td><td class="numeric">87.0</td><td class="numeric">1.7×</td></tr>
+<tr><td>Debug + 覆盖文件，三方包整模块编译</td><td class="numeric">18.6</td><td class="numeric">38.1</td><td class="numeric">1.4</td><td class="numeric">58.1</td><td class="numeric">1.1×</td></tr>
+<tr><td>Release（自家 target 加 <code>ENABLE_TESTABILITY</code>）</td><td class="numeric">18.8</td><td class="numeric">31.8</td><td class="numeric">1.4</td><td class="numeric">52.0</td><td class="numeric">1×</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>交叉引用几乎全花在三方包里（Capstone 反汇编与 MachOSwiftSection 的扫描），开优化后就与 Release 持平。</li>
+<li>索引与建语料剩下的差距一半来自三方包的增量编译：同样是 <code>-O</code>，逐文件编译做不了跨文件内联与特化；改成整模块编译后差距只剩一成多，余下的才是 RuntimeViewerCore 自己的 <code>-Onone</code>。</li>
+<li>从空构建目录编这个包加跑测试：Debug 260 秒，加覆盖文件 179 秒，再加整模块 347 秒，Release 439 秒（负载不同，只作量级参考）。</li>
+<li>构建日志核对：MachOKit、MachOSwiftSection、MachOObjCSection、Demangling、Semantic 的编译命令带 <code>-O</code>，RuntimeViewerCore 带 <code>-Onone</code>。</li>
+</ul>
+</div>
+</details>
 </section>
 
 <section id="alternatives">
-  <h2>替代方案</h2>
-  <details>
-    <summary>六条，全部放弃</summary>
-    <div class="details-body">
-      <ol>
-        <li><strong>另建一个名字不含 <code>debug</code> 的配置</strong>（比如 <code>Develop</code>），让包按 Release 编。好处是 Xcode 界面里也生效。否：本地包也会按 Release 编——自家代码一起被优化、<code>DEBUG</code> 条件消失（<code>#if DEBUG</code> 注册的 Settings › Developer 页会不见）；新配置还要一套 <code>ServiceName/&lt;configuration&gt;.xcconfig</code>、各 service 的 bundle identifier、Tuist 的配置与缓存，改动面大得多。</li>
-        <li><strong>在清单里用 <code>unsafeFlags(["-O"])</code></strong>。否：远程包的 <code>unsafeFlags</code> 不被允许，自家清单里写只影响自家 target，正好与要的相反。</li>
-        <li><strong><code>XCODE_XCCONFIG_FILE</code> 环境变量</strong>，让 Xcode 界面也读覆盖文件。否：对这台 Mac 上 Xcode 编的每个工程都生效，没法限定到本仓库。</li>
-        <li><strong>命令行直接传 <code>SWIFT_OPTIMIZATION_LEVEL=-O</code>、不加条件</strong>。否：自家 target 也被优化，用户要求自家代码保持可调试。</li>
-        <li><strong>自家 RuntimeViewerCore 也开优化</strong>。否：用户决定保持 <code>-Onone</code>；第 1 步的数据若显示热点主要在 Core，再拿数据重新讨论。</li>
-        <li><strong>维持现状，要看体感就编 Release</strong>。否：这正是现在的痛点。</li>
-      </ol>
-    </div>
-  </details>
+<h2>替代方案</h2>
+<details>
+<summary>六条，全部放弃</summary>
+<div class="details-body">
+<ol>
+<li>**另建一个名字不含 <code>debug</code> 的配置**（比如 <code>Develop</code>），让包按 Release 编。好处是 Xcode 界面里也生效。否：本地包也会按 Release 编——自家代码一起被优化、<code>DEBUG</code> 条件消失（<code>#if DEBUG</code> 注册的 Settings › Developer 页会不见）；新配置还要一套 <code>ServiceName/&lt;configuration&gt;.xcconfig</code>、各 service 的 bundle identifier、Tuist 的配置与缓存，改动面大得多。</li>
+<li>**在清单里用 <code>unsafeFlags([&quot;-O&quot;])</code>**。否：远程包的 <code>unsafeFlags</code> 不被允许，自家清单里写只影响自家 target，正好与要的相反。</li>
+<li>**<code>XCODE_XCCONFIG_FILE</code> 环境变量**，让 Xcode 界面也读覆盖文件。否：Xcode 从自己的进程环境读它，对这台 Mac 上 Xcode 编的每个工程都生效，没法限定到本仓库。</li>
+<li>**命令行直接传 <code>SWIFT_OPTIMIZATION_LEVEL=-O</code>、不加条件**。否：自家 target 也被优化，用户要求自家代码保持可调试。</li>
+<li><strong>自家 RuntimeViewerCore 也开优化</strong>。否：用户决定保持 <code>-Onone</code>，Core 正是日常调试最多的地方；第 1 步的数据若显示热点主要在 Core，再拿数据重新讨论。</li>
+<li><strong>维持现状，要看体感就编 Release</strong>。否：这正是现在的痛点。</li>
+</ol>
+</div>
+</details>
 </section>
 
 <section id="impact">
-  <h2>影响</h2>
-  <h3>用户可见变化</h3>
-  <p>App 的最终用户看不到任何变化：Release 与发版构建不受影响。</p>
-  <p>对开发者：经 <code>RunScript.sh</code> 或 Tuist workspace 编出的 Debug / Debug-arm64e App，索引、建语料、准备交叉引用变快（幅度第 1 步实测后写入）。代价是在 lldb 里停在三方库的帧上时，局部变量多半显示为已优化掉、单步会跳行。需要在三方库里调试时：<code>./RunScript.sh --unoptimized-dependencies</code>，或 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh generate</code>（<code>watch</code> 只在它自己的环境里带着这个变量时才保持关闭）。</p>
-  <h3>可发现性</h3>
-  <p>默认开。<code>RunScript.sh</code> 每次构建开头打一行日志，说明三方包是否优化、怎么关；<code>--help</code> 列出开关。根 <code>AGENTS.md</code> 的 Build Commands、<code>Configurations/AGENTS.md</code>、<code>Guides/TuistDevelopment.md</code>、<code>Guides/LocalDependencies.md</code> 都写明。</p>
-  <h3>数据与配置兼容</h3>
-  <p>不改任何用户数据、偏好或缓存格式。构建一侧：第一次带覆盖文件构建时，三方包全部重编一次；之后每次切换开关都会重编三方包。Tuist 的二进制缓存键随设置变化，落地后每种用到的配置要重跑一次 <code>./TuistScript.sh warm</code>，开关关闭时用的是另一组缓存。派生数据（Find 语料）按 RuntimeViewerCore 所在映像及其依赖的 <code>LC_UUID</code> 归档，重编出新映像后语料重建一次，这与以前每次改代码重编时一样。</p>
-  <h3>平台与最低版本</h3>
-  <p>只涉及 macOS App 的开发构建。<code>RunScript.sh</code> 一并构建的 Catalyst service、Catalyst helper 与模拟器载荷所链的包同样开优化，条件按 target 名与配置名求值，与平台无关。最低系统版本不变。</p>
-  <h3>发布</h3>
-  <p>不涉及：<code>ArchiveScript.sh</code> 不传覆盖文件，Release 与 Distribution 下覆盖文件也没有一行匹配；权限、entitlement、隐私清单、公证与 Sparkle 都不受影响。</p>
+<h2>影响</h2>
+<h3>用户可见变化</h3>
+<p>App 的最终用户看不到任何变化：Release 与发版构建不受影响。</p>
+<p>对开发者：经 <code>RunScript.sh</code> 或 Tuist workspace 编出的 Debug / Debug-arm64e App，索引、建语料、准备交叉引用变快：三个系统镜像合计从 Release 的 3.4 倍降到约 1.1 倍；用本地检出的上游库时是增量编译，约 1.7 倍（见「前期调研」的实测）。代价是在 lldb 里停在三方库的帧上时，局部变量多半显示为已优化掉、单步会跳行。需要在三方库里调试时：<code>./RunScript.sh --unoptimized-dependencies</code>，或 <code>TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh generate</code>（<code>watch</code> 只在它自己的环境里带着这个变量时才保持关闭）。</p>
+<h3>可发现性</h3>
+<p>默认开。<code>RunScript.sh</code> 每次构建开头打一行日志，说明三方包怎么编（整模块、增量还是不优化）、怎么关；<code>--help</code> 列出开关。根 <code>AGENTS.md</code> 的 Build Commands、<code>Configurations/AGENTS.md</code>、<code>Guides/TuistDevelopment.md</code>、<code>Guides/LocalDependencies.md</code> 都写明。</p>
+<h3>数据与配置兼容</h3>
+<p>不改任何用户数据、偏好或缓存格式。构建一侧：第一次带覆盖文件构建时，三方包全部重编一次，整模块 <code>-O</code> 比原来的增量 <code>-Onone</code> 冷编更久（实测见落地步骤第 4 步）；之后每次切换开关、或在默认与本地依赖模式之间切换，都会重编三方包。Tuist 的二进制缓存键随设置变化，落地后每种用到的配置要重跑一次 <code>./TuistScript.sh warm</code>，开关关闭时用的是另一组缓存。派生数据（Find 语料）按 RuntimeViewerCore 所在映像及其依赖的 <code>LC_UUID</code> 归档，重编出新映像后语料重建一次，这与以前每次改代码重编时一样。</p>
+<h3>平台与最低版本</h3>
+<p>只涉及 macOS App 的开发构建。<code>RunScript.sh</code> 一并构建的 Catalyst service、Catalyst helper 与模拟器载荷所链的包同样开优化，条件按 target 名与配置名求值，与平台无关。最低系统版本不变。</p>
+<h3>发布</h3>
+<p>不涉及：<code>ArchiveScript.sh</code> 不传覆盖文件，Release 与 Distribution 下覆盖文件也没有一行匹配；权限、entitlement、隐私清单、公证与 Sparkle 都不受影响。</p>
 </section>
 
 <section id="steps">
-  <h2>落地步骤</h2>
-  <ol>
-    <li><strong>先测值不值得做</strong> —— 改动地图第 1 行，在 Ultra 上跑，不提交
-      <ul>
-        <li><code>benchmarkIndexingCorpusAndCrossReferences</code> 在三种构建下各跑一次并记下耗时：Debug、Debug 加覆盖文件、Release（加 <code>ENABLE_TESTABILITY=YES</code> 以便 <code>@testable import</code>）</li>
-        <li><code>debugWithOptimizedDependenciesClosesMostOfTheGap</code>——Debug 加覆盖文件的耗时接近 Release 才继续；差距仍在三倍以上就停下，把各项耗时拿给用户</li>
-        <li>同时测一次三方包整模块编译，结果写进「非目标」后面的后续项</li>
-      </ul>
-    </li>
-    <li><strong>覆盖文件、<code>RunScript.sh</code> 与文档</strong> —— 改动地图第 2–7、11 行
-      <ul>
-        <li><code>runScriptPassesTheOverrideByDefault</code>——<code>./RunScript.sh --dry-run</code> 的 <code>xcodebuild</code> 命令带 <code>-xcconfig …/OptimizedDependencies.xcconfig</code></li>
-        <li><code>runScriptOmitsTheOverrideWhenAsked</code>——加 <code>--unoptimized-dependencies</code> 后不带，且不因空数组报错</li>
-        <li><code>thirdPartyTargetsCompileOptimized</code>——构建日志里 MachOSwiftSection、MachOKit、Capstone 的编译命令带 <code>-O</code> / <code>-Os</code></li>
-        <li><code>ownTargetsStayUnoptimized</code>——同一份日志里 RuntimeViewerCore、RuntimeViewerUsingAppKit、<code>runtime-viewer-cli</code> 与 daemon 的编译命令带 <code>-Onone</code> / <code>-O0</code></li>
-        <li><code>releaseBuildIsUnaffected</code>——<code>-configuration Release</code> 加覆盖文件时 <code>-showBuildSettings</code> 与不加时逐项相同</li>
-      </ul>
-    </li>
-    <li><strong>Tuist 同步</strong> —— 改动地图第 8–10 行
-      <ul>
-        <li><code>tuistPackageTargetsMatchTheNativeBuild</code>——生成工程里三方包 target 在 Debug 两套配置下是 <code>-O</code>，本地包 target（含测试）是 <code>-Onone</code>，Release 不变</li>
-        <li><code>tuistSwitchRestoresUnoptimizedPackages</code>——<code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 生成后三方包回到 <code>-Onone</code></li>
-        <li><code>tuistCheckPasses</code>——<code>./TuistScript.sh check</code> 通过；<code>check --build</code> 两边都带优化</li>
-      </ul>
-    </li>
-    <li><strong>收尾</strong> —— 全量 <code>RunScript.sh</code> 构建一次（Ultra），记下从空 DerivedData 的构建耗时与不带覆盖文件时的对比；用户在自己的 Mac 上编一次 Debug App 看体感；按 <code>finish-feature</code> 落地编号</li>
-  </ol>
-  <div class="callout callout-note">
-    <p class="callout-title">收尾时必须判断两件事</p>
-    <ul>
-      <li>要不要配套专题文章：机制写在 <code>Configurations/AGENTS.md</code>（维护者）与两份指南（用法）里，预计不需要单独的实现说明，落地时再确认。</li>
-      <li>有没有引入新术语：预计没有。</li>
-    </ul>
-  </div>
+<h2>落地步骤</h2>
+<ol>
+<li>✅ <strong>先测值不值得做</strong> —— 改动地图第 1 行，在 Ultra 上跑，不提交（结果见「前期调研」的实测）
+<ul>
+<li>行为：<code>benchmarkIndexingCorpusAndCrossReferences</code> 在三种构建下各跑一次并记下耗时：Debug、Debug 加覆盖文件、Release（加 <code>ENABLE_TESTABILITY=YES</code> 以便 <code>@testable import</code>）</li>
+<li>行为：<code>debugWithOptimizedDependenciesClosesMostOfTheGap</code>——Debug 加覆盖文件的耗时接近 Release 才继续；差距仍在三倍以上就停下，把各项耗时拿给用户</li>
+<li>行为：同时测一次三方包整模块编译，结果交用户决定（已纳入本提案，见决策日志）</li>
+</ul></li>
+<li>✅ **覆盖文件、<code>RunScript.sh</code> 与文档** —— 改动地图第 2–7、11 行
+<ul>
+<li>行为：<code>runScriptPassesTheOverrideByDefault</code>——<code>./RunScript.sh --dry-run</code> 的 <code>xcodebuild</code> 命令带 <code>-xcconfig …/OptimizedDependencies.xcconfig</code></li>
+<li>行为：<code>runScriptOmitsTheOverrideWhenAsked</code>——加 <code>--unoptimized-dependencies</code> 后不带，且不因空数组报错</li>
+<li>行为：<code>runScriptUsesTheIncrementalOverrideForLocalCheckouts</code>——<code>--local-deps</code> 或 <code>--workspace RuntimeViewer-Local.xcworkspace</code> 时带 <code>OptimizedDependenciesIncremental.xcconfig</code></li>
+<li>行为：<code>thirdPartyTargetsCompileOptimized</code>——构建日志里 MachOSwiftSection、MachOKit、Capstone 的编译命令带 <code>-O</code>，默认时带 <code>-whole-module-optimization</code></li>
+<li>行为：<code>ownTargetsStayUnoptimized</code>——同一份日志里 RuntimeViewerCore、RuntimeViewerUsingAppKit、<code>runtime-viewer-cli</code> 与 daemon 的编译命令带 <code>-Onone</code> / <code>-O0</code></li>
+<li>行为：<code>releaseBuildIsUnaffected</code>——<code>-configuration Release</code> 加覆盖文件时 <code>-showBuildSettings</code> 与不加时逐项相同</li>
+</ul></li>
+<li>✅ <strong>Tuist 同步</strong> —— 改动地图第 8–10 行
+<ul>
+<li>行为：<code>tuistPackageTargetsMatchTheNativeBuild</code>——生成工程里三方包 target 在 Debug 两套配置下是 <code>-O</code> 整模块，本地包 target（含测试）是 <code>-Onone</code> 增量，Release 不变</li>
+<li>行为：<code>tuistSwitchRestoresUnoptimizedPackages</code>——<code>TUIST_UNOPTIMIZED_DEPENDENCIES=1</code> 生成后三方包回到 <code>-Onone</code></li>
+<li>行为：<code>tuistCheckPasses</code>——<code>./TuistScript.sh check</code> 通过；<code>check --build</code> 两边都带优化</li>
+<li>未核对：本地依赖模式下上游库的增量编译（<code>localUpstreamTargetSettings</code>）。常驻检出的 Tuist workspace 正用着本地检出，<code>TuistScript.sh</code> 拒绝在功能 worktree 里再按本地模式生成，以免替换那个 workspace 的工程；写法与已核对的 Capstone 条目、本地包的按配置写回相同</li>
+</ul></li>
+<li><strong>收尾</strong> —— 全量 <code>RunScript.sh</code> 构建一次（Ultra），记下从空 DerivedData 的构建耗时与不带覆盖文件时的对比；用户在自己的 Mac 上编一次 Debug App 看体感；按 <code>finish-feature</code> 落地编号
+<ul>
+<li>✅ App 构建（2026-12-02，Ultra）：按 <code>RunScript.sh</code> 的参数直接调 <code>xcodebuild</code> 编 Debug-arm64e 的 <code>RuntimeViewer macOS</code>（只多了关签名、去 x86_64），每次都用全新的构建目录，四种都通过、没有编译器崩溃。从空目录起的耗时：不带覆盖文件 183 秒；增量那份（本地检出时的效果）263 秒；整模块那份 227 秒，换新的 package PIF builder 230 秒。期间别的会话在编，负载 5–43，数字只能看量级：整模块冷编比现状多约四分之一；增量 <code>-O</code> 反而比整模块慢，因为每个文件都要把跨文件的工作重做一遍</li>
+<li>✅ 编译命令核对（整模块，新旧两种 builder 一样）：240 个 Swift 模块里 208 个是 <code>-O -whole-module-optimization</code>；32 个 <code>-Onone</code> 正好是所有 <code>RuntimeViewer*</code> 模块、<code>runtime_viewer_cli</code>、daemon 和 IssueReporting</li>
+<li>✅ <code>releaseBuildIsUnaffected</code>：Release 下 App target 加不加覆盖文件，生效设置逐项相同。加了以后多打印 <code>GCC_OPTIMIZATION_LEVEL = s</code> 与 <code>SWIFT_OPTIMIZATION_LEVEL = -O</code> 两行，它们本来就是 Xcode 的默认值，只因文件里声明了这两项才列出来</li>
+<li>✅ 增量那份的 <code>#include</code> 在 <code>xcodebuild</code> 里能解析：它只声明编译模式，却列出了主文件里的四个设置</li>
+<li>未做：用户在自己的 Mac 上看体感；落地编号</li>
+</ul></li>
+</ol>
+<p><strong>收尾时必须判断两件事</strong>（判断结果写进决策日志，不允许沉默跳过）：</p>
+<ul>
+<li><strong>要不要配套专题文章</strong> —— 机制写在 <code>Configurations/AGENTS.md</code>（维护者）与两份指南（用法）里，预计不需要单独的实现说明，落地时再确认。</li>
+<li><strong>有没有引入新术语</strong> —— 预计没有。</li>
+</ul>
 </section>
 
 <section id="log">
-  <h2>决策日志</h2>
-  <details>
-    <summary>3 条，最近一条：用户批准，开始实现</summary>
-    <div class="details-body">
-      <div class="table-wrap">
-      <table>
-        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
-        <tbody>
-          <tr><td class="numeric">2026-12-02</td><td>Created as Draft</td><td>Debug 版索引、建语料、准备交叉引用远慢于 Release；查明原因是 Debug 配置下所有包都按 <code>-Onone</code> 编，而 <code>xcodebuild -xcconfig</code> 能按 target 名只给三方包开优化</td></tr>
-          <tr><td class="numeric">2026-12-02</td><td>定下三个前提</td><td>用户决定：自家 target（含 RuntimeViewerCore）保持 <code>-Onone</code>；只覆盖 <code>RunScript.sh</code> 与 Tuist workspace，Xcode 界面直接编 Debug workspace 不在范围；默认开，用开关关掉</td></tr>
-          <tr><td class="numeric">2026-12-02</td><td>Accepted</td><td>用户批准，开始实现</td></tr>
-        </tbody>
-      </table>
-      </div>
-    </div>
-  </details>
+<h2>决策日志</h2>
+<details>
+<summary>12 条，最近一条：实现完成，待用户看过后收尾</summary>
+<div class="details-body">
+<div class="table-wrap">
+<table>
+<thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td class="numeric">2026-12-02</td><td>Created as Draft</td><td>Debug 版索引、建语料、准备交叉引用远慢于 Release；查明原因是 Debug 配置下所有包都按 <code>-Onone</code> 编，而 <code>xcodebuild -xcconfig</code> 能按 target 名只给三方包开优化</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>定下三个前提</td><td>用户决定：自家 target（含 RuntimeViewerCore）保持 <code>-Onone</code>；只覆盖 <code>RunScript.sh</code> 与 Tuist workspace，Xcode 界面直接编 Debug workspace 不在范围；默认开，用开关关掉</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>Accepted</td><td>用户批准，开始实现</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>In Progress</td><td>功能分支 <code>feature/optimized-debug-dependencies</code> 开始实现</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>基准测试改在 MacBook 上跑</td><td>Ultra 当时有别的会话的构建，负载 15–24，测出的耗时不可比；MacBook 空闲，系统与 Xcode 版本和 Ultra 相同</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>Tuist 侧三方包的默认设置排除 <code>SWIFT_OPTIMIZATION_LEVEL</code></td><td>生成后读工程文件发现 Tuist 在每个包 target 层写 recommended 的 <code>-Onone</code>，只改工程层时 Swift 不生效；有 <code>targetSettings</code> 条目的 Capstone、Ccapstone 与上游库也要一并排除。依据见详细设计</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>IssueReporting 在 Debug 下保持 <code>-Onone</code></td><td>第 1 步加覆盖文件的构建里，Swift 6.4.2 为 swift-issue-reporting 只在 <code>DEBUG</code> 下编译的 Swift Testing 对接代码生成 IR 时崩溃，增量与整模块编译都崩；Release 不定义 <code>DEBUG</code>，不受影响。它不在热点路径上，覆盖文件与 Tuist 各加一行例外</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>第 1 步完成，继续</td><td>加覆盖文件后合计耗时从 Release 的 3.4 倍降到 1.7 倍，低于三倍的停止线；整模块编译能再降到 1.1 倍，但超出本提案范围，交用户决定</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>三方包改整模块编译，本地检出的上游库除外</td><td>用户决定：整模块把差距降到 1.1 倍，值得冷编慢一些；但用 Local workspace 或 <code>--local-deps</code> 改 MachO 库时，整库按 <code>-O</code> 重编会拖慢改库的循环，所以那时所有包按增量编译（<code>OptimizedDependenciesIncremental.xcconfig</code>，Tuist 本地依赖模式的 <code>localUpstreamTargetSettings</code>）。MachO 系列始终按三方包处理、开优化，用户特别强调过</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>基准测试最终仍在 Ultra 上跑</td><td>更正上面「改在 MacBook 上跑」那一行：MacBook 上 <code>git fetch</code> 与 SwiftPM 拉取断线后挂起，拿不到新的 pin，只好回到 Ultra。负载 9–18，绝对耗时有噪声，但每轮在同一台机器上跑，倍数之间可以比较</td></tr>
+<tr><td class="numeric">2026-12-02</td><td>第 2、3 步完成</td><td>覆盖文件、增量变体、<code>RunScript.sh</code>、Tuist 与文档按整模块方案改完；Tuist 一侧的默认设置也排除了 <code>SWIFT_COMPILATION_MODE</code>。<code>./TuistScript.sh check</code> 通过；Ultra 上新旧两种 package PIF builder 编 App 都通过，编译命令里三方包是 <code>-O</code> 整模块，自家 target 是 <code>-Onone</code></td></tr>
+<tr><td class="numeric">2026-12-02</td><td>实现完成，待用户看过后收尾</td><td>配套文档：不需要单独的实现说明，机制写在 <code>Configurations/AGENTS.md</code>，用法写在 <code>Guides/LocalDependencies.md</code> 与 <code>Guides/TuistDevelopment.md</code>，落地时再确认。新术语：没有。没做的：用户在自己的 Mac 上看体感</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</details>
 </section>
 
 </main>
