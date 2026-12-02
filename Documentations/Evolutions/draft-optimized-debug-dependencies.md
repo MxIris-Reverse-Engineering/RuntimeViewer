@@ -12,7 +12,7 @@
 
 ## 摘要
 
-Debug 与 Debug-arm64e 下，经 `RunScript.sh` 和 Tuist workspace 构建的 App，把**三方 Swift 包**（MachO 系列、swift-demangling、Capstone、RxSwift……）按 `-O` 整模块编译，**自家的 target**（名字以 `RuntimeViewer` 开头的原生 target 与本地包 target，加上 `runtime-viewer-cli` 和两个 daemon target）照旧 `-Onone`，单步调试不受影响。原生 workspace 靠一份命令行覆盖文件 `Configurations/OptimizedDependencies.xcconfig`（`xcodebuild -xcconfig`，按 `[config=Debug*]` 与 `[target=…]` 条件求值），Tuist workspace 靠 `Tuist/Package.swift` 里按配置写的包设置。用本地检出的上游库构建时（`--local-deps`、Local workspace）改用 `OptimizedDependenciesIncremental.xcconfig`，三方包照样 `-O`、但按文件增量编译，改库时不必整库重编。默认开；要在三方库里看局部变量时，`RunScript.sh --unoptimized-dependencies` 或 `TUIST_UNOPTIMIZED_DEPENDENCIES=1` 关掉。Release、Distribution 与发版流程不变。
+Debug 与 Debug-arm64e 下，经 `RunScript.sh` 和 Tuist workspace 构建的 App，把**三方 Swift 包**（MachO 系列、swift-demangling、Capstone、RxSwift……）按 `-O` 整模块编译，**自家的 target**（名字以 `RuntimeViewer` 开头的原生 target 与本地包 target，加上 `runtime-viewer-cli` 和两个 daemon target）照旧 `-Onone`，单步调试不受影响。原生 workspace 靠一份命令行覆盖文件 `Configurations/OptimizedDependencies.xcconfig`（`xcodebuild -xcconfig`，按 `[config=Debug*]` 与 `[target=…]` 条件求值），Tuist workspace 靠 `Tuist/Package.swift` 里按配置写的包设置。用本地检出的上游库构建时（`--local-deps`、Local workspace、Tuist 的本地依赖模式），常改的库（`Configurations/IncrementalLocalDependencies.txt`，现在只有 MachOSwiftSection）按文件增量编译，改库时不必整库重编，其余照样 `-O` 整模块。默认开；要在三方库里看局部变量时，`RunScript.sh --unoptimized-dependencies` 或 `TUIST_UNOPTIMIZED_DEPENDENCIES=1` 关掉。Release、Distribution 与发版流程不变。
 
 ## 动机
 
@@ -73,9 +73,9 @@ Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等
 
 ## 提议方案
 
-1. **新增 `Configurations/OptimizedDependencies.xcconfig`**：只在 `[config=Debug*]` 下生效，先给所有 target 写 `SWIFT_OPTIMIZATION_LEVEL = -O`、`SWIFT_COMPILATION_MODE = wholemodule`、`GCC_OPTIMIZATION_LEVEL = s`、`ENABLE_TESTABILITY = NO`，IssueReporting 写回 `-Onone`（编译器崩溃，见决策日志），再对 `RuntimeViewer*`、`runtime-viewer-cli`、`com.JH.RuntimeViewerService`、`com.mxiris.runtimeviewer.service` 写回 `-Onone`、`singlefile`、`0`、`YES`。另有 `OptimizedDependenciesIncremental.xcconfig`：引入前者，再把所有包的编译模式改回 `singlefile`，供本地检出的上游库用。Release 与 Distribution 下没有一行匹配，传了也不起作用。
-2. **`RunScript.sh` 默认传 `-xcconfig Configurations/OptimizedDependencies.xcconfig`**；`--local-deps` 或 `--workspace RuntimeViewer-Local.xcworkspace` 时传 `OptimizedDependenciesIncremental.xcconfig`（上游库同样算三方包，只是增量编译）；新开关 `--unoptimized-dependencies` 两份都不传。启动时打一行日志说明三方包怎么编、怎么关。
-3. **Tuist 同步**：`Tuist/Package.swift` 在 `baseSettings` 的 `Debug`、`Debug-arm64e` 两个配置里加同样四项，在 `targetSettings` 里给本地包的 target 在这两个配置下写回原值；Tuist 的 recommended 默认设置会在每个包 target 层写 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE`，所以三方包的默认设置排除这两项，三套配置的值都写在工程层；本地依赖模式下的上游库在 target 层写回增量编译。环境变量 `TUIST_UNOPTIMIZED_DEPENDENCIES=1` 时 Debug 两项回到 `-Onone`、增量编译，本地包不再写回。`TuistScript.sh` 的 `build_app_in` 编原生 workspace 时也传覆盖文件（环境变量设了就不传），`check --build` 两边保持同一种构建。
+1. **新增 `Configurations/OptimizedDependencies.xcconfig`**：只在 `[config=Debug*]` 下生效，先给所有 target 写 `SWIFT_OPTIMIZATION_LEVEL = -O`、`SWIFT_COMPILATION_MODE = wholemodule`、`GCC_OPTIMIZATION_LEVEL = s`、`ENABLE_TESTABILITY = NO`，IssueReporting 写回 `-Onone`（编译器崩溃，见决策日志），再对 `RuntimeViewer*`、`runtime-viewer-cli`、`com.JH.RuntimeViewerService`、`com.mxiris.runtimeviewer.service` 写回 `-Onone`、`singlefile`、`0`、`YES`。另有 `Configurations/IncrementalLocalDependencies.txt`，列出常改的上游库（MachOSwiftSection）：用本地检出构建时，只有它们的 target 改回 `singlefile`。Release 与 Distribution 下没有一行匹配，传了也不起作用。
+2. **`RunScript.sh` 默认传 `-xcconfig Configurations/OptimizedDependencies.xcconfig`**；`--local-deps` 或 `--workspace RuntimeViewer-Local.xcworkspace` 时在构建目录下生成 `OptimizedDependencies/LocalDependencies.xcconfig` 并传它：`#include` 主文件，再给名单里各库的每个 target 写回 `singlefile`，target 名用 `swift package dump-package` 从检出的清单读；`--incremental-dependencies <names>` 只这一次换名单（逗号分隔，空字符串表示一个都不增量）；新开关 `--unoptimized-dependencies` 两份都不传。启动时打一行日志说明三方包怎么编、怎么关。
+3. **Tuist 同步**：`Tuist/Package.swift` 在 `baseSettings` 的 `Debug`、`Debug-arm64e` 两个配置里加同样四项，在 `targetSettings` 里给本地包的 target 在这两个配置下写回原值；Tuist 的 recommended 默认设置会在每个包 target 层写 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE`，所以三方包的默认设置排除这两项，三套配置的值都写在工程层；本地依赖模式下名单里的上游库在 target 层写回增量编译：`TuistScript.sh` 从同一份名单、从各库的清单读出 target 名，经 `TUIST_INCREMENTAL_UPSTREAM_TARGETS` 交给清单，`TUIST_INCREMENTAL_DEPENDENCIES` 只这一条命令换名单。环境变量 `TUIST_UNOPTIMIZED_DEPENDENCIES=1` 时 Debug 两项回到 `-Onone`、增量编译，本地包不再写回。`TuistScript.sh` 的 `build_app_in` 编原生 workspace 时也传覆盖文件（环境变量设了就不传），`check --build` 两边保持同一种构建。
 4. **文档同批更新**，并更正那份「没有办法」的旧结论。
 
 ### 非目标
@@ -93,15 +93,15 @@ Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等
 |---|---|---|---|---|
 | 临时基准测试（不提交，放在验证分支，在 Ultra 上跑） | 新增 | 用本地 engine 对一组固定的系统镜像索引、建 Find 语料、准备交叉引用，分别计时，照 `RuntimeInterfaceCorpusStoreTests`、`CrossReferencePreparedByteCountTests` 的写法 | 拿数字决定值不值得做、做完收益多少 | 1 |
 | `Configurations/OptimizedDependencies.xcconfig` | 新增 | 上面第 1 条的全部内容，带注释说明为什么是命令行覆盖、为什么要写回自家 target | 唯一能同时到达包 target 又能按 target 区分的设置层 | 2 |
-| `Configurations/OptimizedDependenciesIncremental.xcconfig` | 新增 | `#include` 主文件，再写 `SWIFT_COMPILATION_MODE[config=Debug*] = singlefile` | 本地检出的上游库改一处不必整库按 `-O` 重编 | 2 |
-| `RunScript.sh` | 修改 | 新变量 `OPTIMIZE_DEPENDENCIES=true`；解析 `--unoptimized-dependencies`；构建命令加 `-xcconfig`，本地依赖模式下换成增量那份；日志一行；文件头用法注释加一行（`--help` 打印的行号范围随之调整） | 默认开、可关 | 2 |
-| `Configurations/AGENTS.md` | 修改 | 新增一节「Optimized third-party packages in the Debug configurations」：机制、实测收益、本地检出用增量那份、写回自家 target 的名单、新 target 不以 `RuntimeViewer` 开头时要加进覆盖文件、IssueReporting 例外、开关 | 改构建设置的 agent 先读这里 | 2 |
+| `Configurations/IncrementalLocalDependencies.txt` | 新增 | 常改的上游库名单，一行一个（`MachOSwiftSection`），`RunScript.sh` 与 `TuistScript.sh` 共用 | 用本地检出时只有它们按增量编，改它们不必整库按 `-O` 重编；不常改的 MachOKit、MachOKitExtensions 照样整模块 | 5 |
+| `RunScript.sh` | 修改 | 新变量 `OPTIMIZE_DEPENDENCIES=true`；解析 `--unoptimized-dependencies`；构建命令加 `-xcconfig`；本地依赖模式下按名单生成覆盖文件、传生成的那份，解析 `--incremental-dependencies`；日志一行；文件头用法注释加一行（`--help` 打印的行号范围随之调整） | 默认开、可关 | 2 |
+| `Configurations/AGENTS.md` | 修改 | 新增一节「Optimized third-party packages in the Debug configurations」：机制、实测收益、本地检出时按名单增量、写回自家 target 的名单、新 target 不以 `RuntimeViewer` 开头时要加进覆盖文件、IssueReporting 例外、开关 | 改构建设置的 agent 先读这里 | 2 |
 | `AGENTS.md`（根） | 修改 | Build Commands 代码块加 `./RunScript.sh --unoptimized-dependencies` 一行，正文一句指向 `Configurations/AGENTS.md` | 用法一眼可见 | 2 |
-| `Documentations/Guides/LocalDependencies.md` | 修改 | 说明本地上游库在 Debug 下同样开优化、但按文件增量编译，要单步进去时加 `--unoptimized-dependencies` | 本地模式正是常在上游库里调试的场景 | 2 |
+| `Documentations/Guides/LocalDependencies.md` | 修改 | 说明本地上游库在 Debug 下同样开优化、整模块编译，名单里常改的库按文件增量编译、怎么临时换名单，要单步进去时加 `--unoptimized-dependencies` | 本地模式正是常在上游库里调试的场景 | 2 |
 | `Documentations/ResolvedIssues/2026-10-17-cross-reference-queries-slow-and-cpu-bound.md` | 修改 | 第 ④ 条末尾补一句后记：结论只对 SwiftPM 命令行成立，`xcodebuild` 构建已由本提案开优化，附链接 | 旧结论会误导后来的人 | 2 |
-| `Tuist/Package.swift` | 修改 | 读 `TUIST_UNOPTIMIZED_DEPENDENCIES`；`baseSettings` 三套配置写明 Swift 优化级别与编译模式、Debug 两项另加 GCC 与 testability，默认设置用 `thirdPartyDefaultSettings`（排除这两项）；`localPackageTargetSettings(base:)` 给本地包 target（含测试 target）按配置写回原值；Capstone、Ccapstone 的条目改走 `thirdPartyTargetSettings(base:)`，本地依赖模式的上游库走 `localUpstreamTargetSettings(base:)`（Debug 下增量编译）；IssueReporting 经 `unoptimizedDependencyTargets` 保持 `-Onone` | Tuist workspace 与原生构建一致，在 Xcode 里打开也生效 | 3 |
-| `TuistScript.sh` · `build_app_in` | 修改 | 编原生 workspace 时传 `-xcconfig`（环境变量设了就不传）；用法注释提一句环境变量 | `check --build` 两边比较同一种构建 | 3 |
-| `Documentations/Guides/TuistDevelopment.md` | 修改 | 开头说明 Debug 下三方包开优化与开关；「日常用法」加一行；「已知的坑」加两条：为什么三方包的 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE` 只写在工程层，IssueReporting 为什么例外 | 使用指南跟上 | 3 |
+| `Tuist/Package.swift` | 修改 | 读 `TUIST_UNOPTIMIZED_DEPENDENCIES`；`baseSettings` 三套配置写明 Swift 优化级别与编译模式、Debug 两项另加 GCC 与 testability，默认设置用 `thirdPartyDefaultSettings`（排除这两项）；`localPackageTargetSettings(base:)` 给本地包 target（含测试 target）按配置写回原值；Capstone、Ccapstone 的条目改走 `thirdPartyTargetSettings(base:)`；本地依赖模式下名单里上游库的 target（`TUIST_INCREMENTAL_UPSTREAM_TARGETS`）走 `incrementalUpstreamTargetSettings(base:)`（Debug 下增量编译），其余上游库走 `thirdPartyTargetSettings(base:)`；IssueReporting 经 `unoptimizedDependencyTargets` 保持 `-Onone` | Tuist workspace 与原生构建一致，在 Xcode 里打开也生效 | 3 |
+| `TuistScript.sh` · `build_app_in`、`read_incremental_upstream_target_names` | 修改 | 编原生 workspace 时传 `-xcconfig`（环境变量设了就不传）；本地依赖模式下读名单（或 `TUIST_INCREMENTAL_DEPENDENCIES`），从已导出的清单取出这些库的 target 名，导出 `TUIST_INCREMENTAL_UPSTREAM_TARGETS`；用法注释提一句环境变量 | `check --build` 两边比较同一种构建 | 3 |
+| `Documentations/Guides/TuistDevelopment.md` | 修改 | 开头说明 Debug 下三方包开优化与开关；「日常用法」加两行（关优化、临时换增量名单）；「已知的坑」加两条：为什么三方包的 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE` 只写在工程层，IssueReporting 为什么例外 | 使用指南跟上 | 3 |
 | `Documentations/Evolutions/README.md` | 修改 | 草案一行；落地时改编号与状态 | 索引 | 2、4 |
 
 ## 架构图
@@ -111,9 +111,12 @@ Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等
 ```text
 xcodebuild (RunScript.sh; TuistScript.sh build_app_in for the native workspace)
 + -xcconfig Configurations/OptimizedDependencies.xcconfig      (default)
-+ -xcconfig Configurations/OptimizedDependenciesIncremental.xcconfig
-+                                       (--local-deps, RuntimeViewer-Local.xcworkspace: includes the
-+                                        above, then SWIFT_COMPILATION_MODE[config=Debug*] = singlefile)
++ -xcconfig <DerivedData>/OptimizedDependencies/LocalDependencies.xcconfig
++                                       (--local-deps, RuntimeViewer-Local.xcworkspace; generated per
++                                        build: #include the above, then SWIFT_COMPILATION_MODE =
++                                        singlefile for every target of the libraries listed in
++                                        Configurations/IncrementalLocalDependencies.txt, read with
++                                        swift package dump-package; --incremental-dependencies overrides)
   neither with --unoptimized-dependencies
 
 Settings stack per target, highest precedence first (Swift Build):
@@ -132,7 +135,7 @@ Debug-arm64e build, effective SWIFT_OPTIMIZATION_LEVEL:
   runtime-viewer-cli, com.mxiris.runtimeviewer.service, ...             -Onone        (unchanged)
   RuntimeViewerCore, RuntimeViewerAppCore, ... (local packages)          -Onone        (unchanged)
 ~ MachOKit, MachOSwiftSection, Demangling, Capstone, RxSwift, ...        -Onone -> -O, whole-module
-                                                   (incremental against local checkouts)
+                                                   (MachOSwiftSection incremental against its checkout)
   IssueReporting                                                         -Onone        (compiler crash)
 ```
 
@@ -151,8 +154,14 @@ Tuist/Package.swift  PackageSettings
 ~   Capstone, Ccapstone: thirdPartyTargetSettings(base:)
 +     defaultSettings: thirdPartyDefaultSettings
 +   IssueReporting: unoptimizedDependencyTargets   Debug, Debug-arm64e: SWIFT_OPTIMIZATION_LEVEL=-Onone
-~   upstream libraries (local mode): localUpstreamTargetSettings(base:)
+~   upstream libraries (local mode) listed in IncrementalLocalDependencies.txt:
++     incrementalUpstreamTargetSettings(base:)
 +     Debug, Debug-arm64e: SWIFT_COMPILATION_MODE=singlefile; defaultSettings: thirdPartyDefaultSettings
+~   other upstream libraries (local mode): thirdPartyTargetSettings(base:)   -> whole-module
+
+TuistScript.sh (local mode)
++ read_incremental_upstream_target_names: list (or TUIST_INCREMENTAL_DEPENDENCIES) x dumped manifests
++   -> TUIST_INCREMENTAL_UPSTREAM_TARGETS=Utilities,SwiftDump,MachOSwiftSection,...
 
 Effective in Debug:  third-party target (no target-level value) -> project -O, whole-module
                      local package target -> target -Onone
@@ -186,15 +195,23 @@ ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
 // com.JH.RuntimeViewerService)
 ```
 
-`Configurations/OptimizedDependenciesIncremental.xcconfig` 是本地检出用的变体：
+用本地检出构建时，`RunScript.sh` 在构建目录下生成 `OptimizedDependencies/LocalDependencies.xcconfig`，例如名单只有 MachOSwiftSection 时：
 
 ```xcconfig
-#include "OptimizedDependencies.xcconfig"
+// Generated by RunScript.sh for a build against local dependency checkouts; do not edit.
+#include "<checkout>/Configurations/OptimizedDependencies.xcconfig"
 
-SWIFT_COMPILATION_MODE[config=Debug*] = singlefile
+// MachOSwiftSection
+SWIFT_COMPILATION_MODE[config=Debug*][target=Utilities] = singlefile
+SWIFT_COMPILATION_MODE[config=Debug*][target=MachOSwiftSection] = singlefile
+SWIFT_COMPILATION_MODE[config=Debug*][target=SwiftDump] = singlefile
+// ... one line for each of the library's 28 regular and macro targets
 ```
 
-它把所有包都改回增量，不只是本地检出的那七个库：xcconfig 分不出一个包来自本地还是远端，逐个列七个库的 target 名又会随上游增删 target 失效。其余三方包增量编译的代价很小，热点之外剩下的主要是 Capstone 的 C 代码，编译模式只影响 Swift。
+- **为什么按 target 名列**：xcconfig 的条件只认 target 名，分不出一个 target 属于哪个包。名单按包写，每次构建从检出的清单（`swift package dump-package`，约 2 秒）展开成 target 名，上游增删 target 不必改任何地方。
+- **为什么生成、不提交**：清单里的 target 随上游变；提交一份展开后的列表会悄悄过时，漏掉的 target 就按整模块编，改它时整库重编。
+- **名字撞车**：别的包若恰好有同名 target（MachOSwiftSection 有个 `Utilities`），它也会改成增量。只是运行慢一点，结果不受影响。
+- **名单里的库没有本地检出**：打一行警告后跳过，那个库照样整模块。
 
 daemon 的两个名字写成精确匹配：读三个原生工程的 target 表，不以 `RuntimeViewer` 开头的正好是这两个加 `runtime-viewer-cli`；四个本地包里只有命令插件 `UpdatePackages` 不以它开头，插件不进 App。
 
@@ -204,12 +221,19 @@ daemon 的两个名字写成精确匹配：读三个原生工程的 target 表�
 OPTIMIZE_DEPENDENCIES=true
 # ...
         --unoptimized-dependencies) OPTIMIZE_DEPENDENCIES=false; shift;;
+        --incremental-dependencies) INCREMENTAL_DEPENDENCIES_OVERRIDDEN=true; INCREMENTAL_DEPENDENCIES_OVERRIDE="$2"; shift 2;;
 # ...
 DEPENDENCY_OPTIMIZATION_ARGUMENTS=()
 if $OPTIMIZE_DEPENDENCIES; then
     if $LOCAL_DEPENDENCIES || [[ "$(basename "$WORKSPACE")" == "RuntimeViewer-Local.xcworkspace" ]]; then
-        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependenciesIncremental.xcconfig")
-        log "Third-party packages build optimized, incrementally for the local dependency checkouts (...)"
+        local_dependency_optimization_file="$DERIVED_DATA/OptimizedDependencies/LocalDependencies.xcconfig"
+        # incremental_dependency_names: --incremental-dependencies, else IncrementalLocalDependencies.txt.
+        # write_local_dependency_optimization_file: #include the main file, then for each listed
+        # library with a checkout beside this one, swift package dump-package | its regular and
+        # macro targets -> SWIFT_COMPILATION_MODE[config=Debug*][target=<name>] = singlefile.
+        $DRY_RUN || write_local_dependency_optimization_file "$local_dependency_optimization_file"
+        DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$local_dependency_optimization_file")
+        log "Third-party packages build optimized and whole-module, the local checkouts of <list> incrementally (...)"
     else
         DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
         log "Third-party packages build optimized and whole-module in the Debug configurations (...)"
@@ -238,8 +262,8 @@ fi
         ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
         : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "SWIFT_COMPILATION_MODE": "singlefile"]
     let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule"]
-    // localUpstreamTargetSettings(base:): thirdPartyDefaultSettings, and SWIFT_COMPILATION_MODE =
-    // singlefile in Debug and Debug-arm64e, for the upstream libraries of the local dependency mode.
+    // incrementalUpstreamTargetSettings(base:): thirdPartyDefaultSettings, and SWIFT_COMPILATION_MODE =
+    // singlefile in Debug and Debug-arm64e, for the targets of TUIST_INCREMENTAL_UPSTREAM_TARGETS.
     // unoptimizedDependencyTargets: IssueReporting at -Onone in Debug and Debug-arm64e.
     let debuggableSettings: SettingsDictionary =
         ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
@@ -254,7 +278,8 @@ fi
     }
     // localPackageWarnings and localTestTargetSettings build their entries with
     // localPackageTargetSettings(base:), Capstone and Ccapstone with thirdPartyTargetSettings(base:),
-    // the upstream libraries with localUpstreamTargetSettings(base:); baseSettings takes dependencyDebugSettings and
+    // the listed upstream libraries' targets with incrementalUpstreamTargetSettings(base:) and the other
+    // upstream libraries' with thirdPartyTargetSettings(base:); baseSettings takes dependencyDebugSettings and
     // dependencyReleaseSettings per configuration and defaultSettings: thirdPartyDefaultSettings.
 #endif
 ```
@@ -281,11 +306,11 @@ fi
 
 App 的最终用户看不到任何变化：Release 与发版构建不受影响。
 
-对开发者：经 `RunScript.sh` 或 Tuist workspace 编出的 Debug / Debug-arm64e App，索引、建语料、准备交叉引用变快：三个系统镜像合计从 Release 的 3.4 倍降到约 1.1 倍；用本地检出的上游库时是增量编译，约 1.7 倍（见「前期调研」的实测）。代价是在 lldb 里停在三方库的帧上时，局部变量多半显示为已优化掉、单步会跳行。需要在三方库里调试时：`./RunScript.sh --unoptimized-dependencies`，或 `TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh generate`（`watch` 只在它自己的环境里带着这个变量时才保持关闭）。
+对开发者：经 `RunScript.sh` 或 Tuist workspace 编出的 Debug / Debug-arm64e App，索引、建语料、准备交叉引用变快：三个系统镜像合计从 Release 的 3.4 倍降到约 1.1 倍；用本地检出的上游库时，名单里的 MachOSwiftSection 按增量编译，约 1.2 倍，改它一个文件的重编比整模块少四五秒（Ultra 实测，见落地步骤第 5 步）。代价是在 lldb 里停在三方库的帧上时，局部变量多半显示为已优化掉、单步会跳行。需要在三方库里调试时：`./RunScript.sh --unoptimized-dependencies`，或 `TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh generate`（`watch` 只在它自己的环境里带着这个变量时才保持关闭）。
 
 ### 可发现性
 
-默认开。`RunScript.sh` 每次构建开头打一行日志，说明三方包怎么编（整模块、增量还是不优化）、怎么关；`--help` 列出开关。根 `AGENTS.md` 的 Build Commands、`Configurations/AGENTS.md`、`Guides/TuistDevelopment.md`、`Guides/LocalDependencies.md` 都写明。
+默认开。`RunScript.sh` 每次构建开头打一行日志，说明三方包怎么编（整模块、哪些本地库增量、还是不优化）、怎么关、怎么换增量名单；`--help` 列出开关。根 `AGENTS.md` 的 Build Commands、`Configurations/AGENTS.md`、`Guides/TuistDevelopment.md`、`Guides/LocalDependencies.md` 都写明。
 
 ### 数据与配置兼容
 
@@ -308,7 +333,7 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
 2. ✅ **覆盖文件、`RunScript.sh` 与文档** —— 改动地图第 2–7、11 行
    - 行为：`runScriptPassesTheOverrideByDefault`——`./RunScript.sh --dry-run` 的 `xcodebuild` 命令带 `-xcconfig …/OptimizedDependencies.xcconfig`
    - 行为：`runScriptOmitsTheOverrideWhenAsked`——加 `--unoptimized-dependencies` 后不带，且不因空数组报错
-   - 行为：`runScriptUsesTheIncrementalOverrideForLocalCheckouts`——`--local-deps` 或 `--workspace RuntimeViewer-Local.xcworkspace` 时带 `OptimizedDependenciesIncremental.xcconfig`
+   - 行为：`runScriptUsesTheGeneratedOverrideForLocalCheckouts`——`--local-deps` 或 `--workspace RuntimeViewer-Local.xcworkspace` 时带生成的 `LocalDependencies.xcconfig`（第 5 步改成按名单生成；最初是一份让所有包增量的固定文件）
    - 行为：`thirdPartyTargetsCompileOptimized`——构建日志里 MachOSwiftSection、MachOKit、Capstone 的编译命令带 `-O`，默认时带 `-whole-module-optimization`
    - 行为：`ownTargetsStayUnoptimized`——同一份日志里 RuntimeViewerCore、RuntimeViewerUsingAppKit、`runtime-viewer-cli` 与 daemon 的编译命令带 `-Onone` / `-O0`
    - 行为：`releaseBuildIsUnaffected`——`-configuration Release` 加覆盖文件时 `-showBuildSettings` 与不加时逐项相同
@@ -316,13 +341,22 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
    - 行为：`tuistPackageTargetsMatchTheNativeBuild`——生成工程里三方包 target 在 Debug 两套配置下是 `-O` 整模块，本地包 target（含测试）是 `-Onone` 增量，Release 不变
    - 行为：`tuistSwitchRestoresUnoptimizedPackages`——`TUIST_UNOPTIMIZED_DEPENDENCIES=1` 生成后三方包回到 `-Onone`
    - 行为：`tuistCheckPasses`——`./TuistScript.sh check` 通过；`check --build` 两边都带优化
-   - 未核对：本地依赖模式下上游库的增量编译（`localUpstreamTargetSettings`）。常驻检出的 Tuist workspace 正用着本地检出，`TuistScript.sh` 拒绝在功能 worktree 里再按本地模式生成，以免替换那个 workspace 的工程；写法与已核对的 Capstone 条目、本地包的按配置写回相同
+   - 本地依赖模式没生成核对：常驻检出的 Tuist workspace 正用着本地检出，`TuistScript.sh` 拒绝在功能 worktree 里再按本地模式生成，以免替换那个 workspace 的工程。第 5 步改用 `tuist dump package` 核对了清单求值的结果
 4. **收尾** —— 全量 `RunScript.sh` 构建一次（Ultra），记下从空 DerivedData 的构建耗时与不带覆盖文件时的对比；用户在自己的 Mac 上编一次 Debug App 看体感；按 `finish-feature` 落地编号
    - ✅ App 构建（2026-12-02，Ultra）：按 `RunScript.sh` 的参数直接调 `xcodebuild` 编 Debug-arm64e 的 `RuntimeViewer macOS`（只多了关签名、去 x86_64），每次都用全新的构建目录，四种都通过、没有编译器崩溃。从空目录起的耗时：不带覆盖文件 183 秒；增量那份（本地检出时的效果）263 秒；整模块那份 227 秒，换新的 package PIF builder 230 秒。期间别的会话在编，负载 5–43，数字只能看量级：整模块冷编比现状多约四分之一；增量 `-O` 反而比整模块慢，因为每个文件都要把跨文件的工作重做一遍
    - ✅ 编译命令核对（整模块，新旧两种 builder 一样）：240 个 Swift 模块里 208 个是 `-O -whole-module-optimization`；32 个 `-Onone` 正好是所有 `RuntimeViewer*` 模块、`runtime_viewer_cli`、daemon 和 IssueReporting
    - ✅ `releaseBuildIsUnaffected`：Release 下 App target 加不加覆盖文件，生效设置逐项相同。加了以后多打印 `GCC_OPTIMIZATION_LEVEL = s` 与 `SWIFT_OPTIMIZATION_LEVEL = -O` 两行，它们本来就是 Xcode 的默认值，只因文件里声明了这两项才列出来
    - ✅ 增量那份的 `#include` 在 `xcodebuild` 里能解析：它只声明编译模式，却列出了主文件里的四个设置
    - 未做：用户在自己的 Mac 上看体感；落地编号
+5. **本地依赖模式只让常改的库增量** —— 改动地图里 `IncrementalLocalDependencies.txt`、`RunScript.sh`、`TuistScript.sh`、`Tuist/Package.swift` 与各文档的相应部分（决策日志 2026-12-02）
+   - 行为：`onlyListedLibrariesCompileIncrementally`——生成的 `LocalDependencies.xcconfig` 先 `#include` 主文件，只给名单里的库（默认 MachOSwiftSection 的 28 个 target）写 `singlefile`，MachOKit、MachOKitExtensions 等其余本地库照样整模块
+   - 行为：`runScriptGeneratesTheLocalOverride`——每次构建都重新生成（约 2 秒），`--dry-run` 只打印路径不写文件；名单里的库没有本地检出时打警告并跳过
+   - 行为：`incrementalListCanBeOverriddenForOneBuild`——`--incremental-dependencies a,b` 换名单，空字符串表示一个都不增量
+   - 行为：`tuistReadsTheSameList`——`TuistScript.sh` 本地依赖模式下从同一份名单（或 `TUIST_INCREMENTAL_DEPENDENCIES`）读出 target 名，`Tuist/Package.swift` 只给这些 target 写回增量，其余上游库整模块；不认识的库名打警告
+   - ✅ RunScript 的生成逻辑单独跑过：默认名单得到 MachOSwiftSection 的 28 个 target；六种模式的 `--dry-run` 命令都对
+   - ✅ Tuist：名单读取在默认、空值、带一个不存在的库名三种情况下都对；`tuist dump package` 带本地模式的环境变量求值，MachOSwiftSection 与 SwiftDump 在两个 Debug 配置下是 `singlefile`，MachOKit 是整模块，IssueReporting 与 RuntimeViewerCore 仍是 `-Onone`；`./TuistScript.sh check` 通过
+   - ✅ 实测运行速度（2026-12-02，Ultra，RuntimeViewerCore 包的基准测试，与第 1 步同一套：三个系统镜像的索引、语料与交叉引用，全新构建目录，负载 4–9）：只让 MachOSwiftSection 增量的覆盖文件合计 61.8 秒，全部整模块 56.5 秒；对照第 1 步的 Release 52 秒，分别约 1.2 倍与 1.1 倍（原来全部增量是 1.7 倍）。多出的时间主要在 SwiftUICore 的语料（20.6 对 17.0 秒）
+   - ✅ 实测改库的代价（同一台，负载 7–24）：临时 workspace 里放一份钉住版本的 MachOSwiftSection 检出顶替远程包（与 Local workspace 同一机制），编 `RuntimeViewerCore` 产品。改 MachOSwiftSection 一个文件后重编：增量 11–12 秒（只重编改到的文件），整模块 16–17 秒（整个模块按 `-O` 重编），下游模块都没重编；从空构建目录编，增量 215 秒，整模块 263 秒。远程包的检出测不了这一项：`xcodebuild` 每次构建前都把它重置回钉住的版本
 
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
 
@@ -345,3 +379,5 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
 | 2026-12-02 | 基准测试最终仍在 Ultra 上跑 | 更正上面「改在 MacBook 上跑」那一行：MacBook 上 `git fetch` 与 SwiftPM 拉取断线后挂起，拿不到新的 pin，只好回到 Ultra。负载 9–18，绝对耗时有噪声，但每轮在同一台机器上跑，倍数之间可以比较 |
 | 2026-12-02 | 第 2、3 步完成 | 覆盖文件、增量变体、`RunScript.sh`、Tuist 与文档按整模块方案改完；Tuist 一侧的默认设置也排除了 `SWIFT_COMPILATION_MODE`。`./TuistScript.sh check` 通过；Ultra 上新旧两种 package PIF builder 编 App 都通过，编译命令里三方包是 `-O` 整模块，自家 target 是 `-Onone` |
 | 2026-12-02 | 实现完成，待用户看过后收尾 | 配套文档：不需要单独的实现说明，机制写在 `Configurations/AGENTS.md`，用法写在 `Guides/LocalDependencies.md` 与 `Guides/TuistDevelopment.md`，落地时再确认。新术语：没有。没做的：用户在自己的 Mac 上看体感 |
+| 2026-12-02 | 本地依赖模式下只有常改的库按增量编译 | 用户决定：MachOKit、MachOKitExtensions 很少改，又最吃优化（以前换成预编译的二进制就快了很多），整模块编更划算；常改的是 MachOSwiftSection。名单写在 `Configurations/IncrementalLocalDependencies.txt`，`RunScript.sh` 与 `TuistScript.sh` 共用，可用参数或环境变量临时覆盖；`RunScript.sh` 每次构建按名单生成覆盖文件，取代原来让所有包增量的 `OptimizedDependenciesIncremental.xcconfig` |
+| 2026-12-02 | 第 5 步完成，待用户看过后收尾 | Ultra 实测：只让 MachOSwiftSection 增量时运行约是 Release 的 1.2 倍（全部整模块 1.1 倍，原来全部增量 1.7 倍），改它一个文件的重编比整模块少四五秒。名单、生成逻辑与 Tuist 读名单都核对过，`./TuistScript.sh check` 通过；Tuist 本地依赖模式仍没真正生成核对，原因同第 3 步 |

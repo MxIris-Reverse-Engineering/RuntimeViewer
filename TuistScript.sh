@@ -52,8 +52,10 @@
 # generation too. Only `generate --configuration` leaves another configuration in place.
 #
 # In the Debug configurations the third-party packages build optimized and whole-module and the
-# local packages' targets unoptimized, as RunScript.sh builds them (the upstream libraries of the
-# local dependency mode compile incrementally): Tuist/Package.swift writes that into the
+# local packages' targets unoptimized, as RunScript.sh builds them (in the local dependency mode
+# the upstream libraries Configurations/IncrementalLocalDependencies.txt lists, or
+# TUIST_INCREMENTAL_DEPENDENCIES names for one command, comma separated, compile incrementally):
+# Tuist/Package.swift writes that into the
 # packages' settings, and `check --build` hands the native build Configurations/OptimizedDependencies.xcconfig
 # as RunScript.sh does. With TUIST_UNOPTIMIZED_DEPENDENCIES=1 in the environment of a command, it
 # generates and builds the third-party packages unoptimized, to step into them in lldb; the binary
@@ -346,6 +348,34 @@ print(",".join(target_names))
 PYTHON
 }
 
+# The targets of the local upstream libraries that compile incrementally: those of
+# TUIST_INCREMENTAL_DEPENDENCIES (comma separated, empty for none) when it is set, else those of
+# Configurations/IncrementalLocalDependencies.txt. Reads the manifests read_local_upstream_target_names
+# dumped, so it runs after that.
+read_incremental_upstream_target_names() {
+    local requested_names
+    if [[ -n "${TUIST_INCREMENTAL_DEPENDENCIES+set}" ]]; then
+        requested_names="$(printf '%s' "$TUIST_INCREMENTAL_DEPENDENCIES" | tr ',' ' ')"
+    else
+        requested_names="$(sed -e 's/#.*//' "$PROJECT_DIR/Configurations/IncrementalLocalDependencies.txt" | tr '\n' ' ')"
+    fi
+    python3 - "$WORK_ROOT/LocalDependencies" "$requested_names" "${LOCAL_UPSTREAM_PACKAGES[@]}" <<'PYTHON'
+import json
+import os
+import sys
+
+directory, requested_names, local_package_names = sys.argv[1], sys.argv[2].split(), sys.argv[3:]
+target_names = []
+for package_name in requested_names:
+    if package_name not in local_package_names:
+        print(f"warning: {package_name} is not a local dependency, so nothing of it compiles incrementally", file=sys.stderr)
+        continue
+    with open(os.path.join(directory, f"{package_name}.json")) as handle:
+        target_names += [target["name"] for target in json.load(handle)["targets"] if target["type"] in ("regular", "macro")]
+print(",".join(target_names))
+PYTHON
+}
+
 # Tuist writes a project of its own into every package declared by path — <name>.xcodeproj and
 # Derived/ beside its Package.swift — which the libraries' repositories do not ignore, and which
 # belongs to the one checkout that generated it. MachOSwiftSection's TuistScript.sh generates into
@@ -471,6 +501,8 @@ release_local_checkouts() {
 # a directory of its own, so switching back and forth keeps both sets of checkouts. Tuist/Package.swift
 # and Workspace.swift learn the mode from the TUIST_LOCAL_UPSTREAM_* variables.
 LOCAL_UPSTREAM_TARGET_NAMES=""
+INCREMENTAL_UPSTREAM_TARGET_NAMES=""
+INCREMENTAL_UPSTREAM_TARGET_NAMES_READ=false
 use_dependency_mode() {
     CURRENT_DEPENDENCY_MODE="$1"
     local directory_suffix=""
@@ -479,13 +511,18 @@ use_dependency_mode() {
         if [[ -z "$LOCAL_UPSTREAM_TARGET_NAMES" ]] && ! $DRY_RUN; then
             LOCAL_UPSTREAM_TARGET_NAMES="$(read_local_upstream_target_names)" || fail "cannot read the targets of the local dependencies"
         fi
+        if ! $INCREMENTAL_UPSTREAM_TARGET_NAMES_READ && ! $DRY_RUN; then
+            INCREMENTAL_UPSTREAM_TARGET_NAMES="$(read_incremental_upstream_target_names)" || fail "cannot read which local dependencies compile incrementally"
+            INCREMENTAL_UPSTREAM_TARGET_NAMES_READ=true
+        fi
         export TUIST_LOCAL_UPSTREAM_CHECKOUTS="$LOCAL_DEPENDENCIES_DIRECTORY"
         export TUIST_LOCAL_UPSTREAM_PACKAGES
         TUIST_LOCAL_UPSTREAM_PACKAGES="$(IFS=,; printf '%s' "${LOCAL_UPSTREAM_PACKAGES[*]}")"
         export TUIST_LOCAL_UPSTREAM_TARGETS="$LOCAL_UPSTREAM_TARGET_NAMES"
+        export TUIST_INCREMENTAL_UPSTREAM_TARGETS="$INCREMENTAL_UPSTREAM_TARGET_NAMES"
         LAYOUT_WORKSPACE="$LOCAL_WORKSPACE"
     else
-        unset TUIST_LOCAL_UPSTREAM_CHECKOUTS TUIST_LOCAL_UPSTREAM_PACKAGES TUIST_LOCAL_UPSTREAM_TARGETS
+        unset TUIST_LOCAL_UPSTREAM_CHECKOUTS TUIST_LOCAL_UPSTREAM_PACKAGES TUIST_LOCAL_UPSTREAM_TARGETS TUIST_INCREMENTAL_UPSTREAM_TARGETS
         LAYOUT_WORKSPACE="$NATIVE_WORKSPACE"
     fi
     if [[ -n "$STORAGE_ROOT" ]]; then

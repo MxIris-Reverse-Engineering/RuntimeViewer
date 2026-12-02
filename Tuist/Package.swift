@@ -39,8 +39,9 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     // RunScript.sh builds them through Configurations/OptimizedDependencies.xcconfig, while the local
     // packages' targets and their tests keep what the Debug configurations give them, so that they can
     // be debugged. In the local dependency mode the upstream libraries count as third-party packages
-    // too, but compile incrementally, as OptimizedDependenciesIncremental.xcconfig has them for
-    // RunScript.sh, so that an edit to one does not recompile the whole library with -O.
+    // too, and those edited often compile incrementally, as RunScript.sh has them, so that an edit to
+    // one does not recompile the whole library with -O: Configurations/IncrementalLocalDependencies.txt
+    // lists them, and the script hands their targets' names over in TUIST_INCREMENTAL_UPSTREAM_TARGETS.
     // TUIST_UNOPTIMIZED_DEPENDENCIES=1 builds the third-party packages unoptimized and incrementally,
     // to step into them in lldb (proposal optimized-debug-dependencies).
     //
@@ -61,8 +62,12 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
         ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
         : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "SWIFT_COMPILATION_MODE": "singlefile"]
     let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule"]
-    // An upstream library in the local dependency mode: a third-party target compiled incrementally.
-    func localUpstreamTargetSettings(base: SettingsDictionary) -> Settings {
+    let incrementalUpstreamTargetNames = Set(
+        (processEnvironment["TUIST_INCREMENTAL_UPSTREAM_TARGETS"] ?? "").split(separator: ",").map(String.init)
+    )
+    // A target of an upstream library edited often, in the local dependency mode: a third-party target
+    // compiled incrementally.
+    func incrementalUpstreamTargetSettings(base: SettingsDictionary) -> Settings {
         .settings(
             base: base,
             configurations: [
@@ -104,7 +109,14 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     let warningSettings: SettingsDictionary = ["SWIFT_SUPPRESS_WARNINGS": "NO", "GCC_WARN_INHIBIT_ALL_WARNINGS": "NO"]
     let localPackageWarnings: [String: Settings] = Dictionary(
         LocalPackages.sourceTargetNames.map { targetName in (targetName, localPackageTargetSettings(base: warningSettings)) }
-            + localUpstreamTargetNames.map { targetName in (targetName, localUpstreamTargetSettings(base: warningSettings)) },
+            + localUpstreamTargetNames.map { targetName in
+                (
+                    targetName,
+                    incrementalUpstreamTargetNames.contains(targetName)
+                        ? incrementalUpstreamTargetSettings(base: warningSettings)
+                        : thirdPartyTargetSettings(base: warningSettings)
+                )
+            },
         uniquingKeysWith: { first, _ in first }
     )
 

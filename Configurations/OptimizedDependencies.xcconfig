@@ -2,9 +2,10 @@
 // our own targets as the Debug configurations make them (proposal optimized-debug-dependencies).
 //
 // Not a target's configuration: RunScript.sh hands this file to xcodebuild with -xcconfig, unless
-// it is run with --unoptimized-dependencies or builds against local dependency checkouts (then it
-// hands over OptimizedDependenciesIncremental.xcconfig), and so does TuistScript.sh when it builds
-// the native workspace. A command-line xcconfig is the one settings layer that reaches the SwiftPM
+// it is run with --unoptimized-dependencies (against local dependency checkouts it hands over a file
+// it generates, which includes this one and compiles the libraries of
+// IncrementalLocalDependencies.txt incrementally), and so does TuistScript.sh when it builds the
+// native workspace. A command-line xcconfig is the one settings layer that reaches the SwiftPM
 // package targets and can still tell targets apart. In a configuration whose name contains "debug",
 // Swift Build builds every package with the package's own Debug configuration (-Onone, incremental),
 // and the project's xcconfig files never reach a package target; Configurations/AGENTS.md has the

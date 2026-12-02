@@ -1,0 +1,11 @@
+# The upstream libraries that compile incrementally in the Debug configurations when RuntimeViewer
+# builds against their local checkouts (RunScript.sh --local-deps, RuntimeViewer-Local.xcworkspace
+# through RunScript.sh, ./TuistScript.sh --local-dependencies): the libraries edited often, so that
+# an edit recompiles the files it touches rather than the whole library with -O. Every other
+# third-party package, checked out locally or not, compiles optimized and whole-module
+# (OptimizedDependencies.xcconfig), which runs nearly as fast as Release.
+#
+# One library per line, named as its checkout beside this one is. For a single build, override the
+# list with `RunScript.sh --incremental-dependencies <names>` or TUIST_INCREMENTAL_DEPENDENCIES=<names>
+# (comma separated; an empty value for none). Proposal optimized-debug-dependencies.
+MachOSwiftSection
