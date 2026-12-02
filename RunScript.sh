@@ -13,7 +13,17 @@
 #   ./RunScript.sh --update-packages        # refresh SPM pins first
 #   ./RunScript.sh --dry-run                # print commands without running
 #   ./RunScript.sh --local-deps             # build against local dependency checkouts
+#   ./RunScript.sh --unoptimized-dependencies
+#                                           # build the third-party packages
+#                                           # unoptimized too, to step into them
+#                                           # in lldb
 #   ./RunScript.sh --help
+#
+# In the Debug configurations the third-party packages build optimized (-O)
+# and our own targets unoptimized: xcodebuild gets
+# Configurations/OptimizedDependencies.xcconfig through -xcconfig, which says
+# why it has to be a command-line xcconfig. --unoptimized-dependencies leaves
+# it out.
 #
 # Before building it runs FetchSourceEditorScript.sh, which downloads the
 # reconstructed SourceEditor frameworks official builds carry. A machine that
@@ -48,6 +58,7 @@ UPDATE_PACKAGES=false
 LAUNCH=true
 DRY_RUN=false
 LOCAL_DEPENDENCIES=false
+OPTIMIZE_DEPENDENCIES=true
 
 fail() { echo "error: $*" >&2; exit 1; }
 log()  { echo "[RunScript] $*"; }
@@ -99,7 +110,8 @@ while [[ $# -gt 0 ]]; do
         --no-launch) LAUNCH=false; shift;;
         --dry-run) DRY_RUN=true; shift;;
         --local-deps) LOCAL_DEPENDENCIES=true; shift;;
-        -h|--help) sed -n '2,24p' "$0" | sed 's/^# *//'; exit 0;;
+        --unoptimized-dependencies) OPTIMIZE_DEPENDENCIES=false; shift;;
+        -h|--help) sed -n '2,34p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -107,7 +119,7 @@ done
 [[ -d "$WORKSPACE" ]] || fail "workspace not found: $WORKSPACE"
 
 log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER"
-log "derived_data=$DERIVED_DATA update_packages=$UPDATE_PACKAGES launch=$LAUNCH"
+log "derived_data=$DERIVED_DATA update_packages=$UPDATE_PACKAGES launch=$LAUNCH optimize_dependencies=$OPTIMIZE_DEPENDENCIES"
 
 # Build against the local sibling checkouts of the dependency repos rather
 # than the pinned remote versions. Needed whenever a change under test lives
@@ -218,7 +230,20 @@ if ! run "$PROJECT_DIR/FetchSourceEditorScript.sh" --platform macos; then
     log "Building without SourceEditor: the app will show interfaces in the built-in text view"
 fi
 
+# The third-party packages build optimized in the Debug configurations, our
+# own targets as the configuration makes them; the file has no line for
+# Release, so passing it there changes nothing.
+DEPENDENCY_OPTIMIZATION_ARGUMENTS=()
+if $OPTIMIZE_DEPENDENCIES; then
+    DEPENDENCY_OPTIMIZATION_ARGUMENTS=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
+    log "Third-party packages build optimized in the Debug configurations (--unoptimized-dependencies to step into them in lldb)"
+else
+    log "Third-party packages build unoptimized (--unoptimized-dependencies)"
+fi
+
 log "Building main app"
+# The ${array[@]+...} form keeps an empty array from tripping `set -u` in the
+# bash 3.2 macOS ships.
 XCODEBUILD_LOG_NAME="build-main" run_piped xcodebuild build \
     -workspace "$WORKSPACE" \
     -scheme "$SCHEME" \
@@ -226,6 +251,7 @@ XCODEBUILD_LOG_NAME="build-main" run_piped xcodebuild build \
     -destination 'generic/platform=macOS' \
     -derivedDataPath "$DERIVED_DATA" \
     -skipPackagePluginValidation -skipMacroValidation \
+    ${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]+"${DEPENDENCY_OPTIMIZATION_ARGUMENTS[@]}"} \
     "${COMMON_XCODEBUILD_SETTINGS[@]}"
 
 PRODUCTS_DIR="$DERIVED_DATA/Build/Products/$CONFIGURATION"
