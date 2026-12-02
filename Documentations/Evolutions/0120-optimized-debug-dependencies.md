@@ -1,13 +1,13 @@
-# Draft - Debug 构建里三方包开优化
+# 0120 - Debug 构建里三方包开优化
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-02
 - **最后更新**: 2026-12-02
 - **所属愿景**: 无
 - **关联提案**: [0053](0053-tuist-coexistence.md)（Tuist 与原生工程共存，`TuistScript.sh` 与 `Tuist/Package.swift` 的来处）、[0078](0078-local-dependencies-workspace.md)（本地依赖 workspace，`--local-deps` 下上游库同样按本提案开优化）
-- **实现分支 / PR**: `feature/optimized-debug-dependencies`（worktree `.worktrees/RuntimeViewer-OptimizedDebugDependencies`），从 `next` 切出
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **实现分支 / PR**: `feature/optimized-debug-dependencies`（worktree `.worktrees/RuntimeViewer-OptimizedDebugDependencies`），从 `next` 切出；2026-12-02 合入 `next`，分支与 worktree 已删
+- **配套文档**: 无单独的实现说明或指南：机制写在 `Configurations/AGENTS.md`，用法写在 [`Guides/LocalDependencies.md`](../Guides/LocalDependencies.md) 与 [`Guides/TuistDevelopment.md`](../Guides/TuistDevelopment.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -342,13 +342,13 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
    - 行为：`tuistSwitchRestoresUnoptimizedPackages`——`TUIST_UNOPTIMIZED_DEPENDENCIES=1` 生成后三方包回到 `-Onone`
    - 行为：`tuistCheckPasses`——`./TuistScript.sh check` 通过；`check --build` 两边都带优化
    - 本地依赖模式没生成核对：常驻检出的 Tuist workspace 正用着本地检出，`TuistScript.sh` 拒绝在功能 worktree 里再按本地模式生成，以免替换那个 workspace 的工程。第 5 步改用 `tuist dump package` 核对了清单求值的结果
-4. **收尾** —— 全量 `RunScript.sh` 构建一次（Ultra），记下从空 DerivedData 的构建耗时与不带覆盖文件时的对比；用户在自己的 Mac 上编一次 Debug App 看体感；按 `finish-feature` 落地编号
+4. ✅ **收尾** —— 全量 `RunScript.sh` 构建一次（Ultra），记下从空 DerivedData 的构建耗时与不带覆盖文件时的对比；用户在自己的 Mac 上编一次 Debug App 看体感；按 `finish-feature` 落地编号
    - ✅ App 构建（2026-12-02，Ultra）：按 `RunScript.sh` 的参数直接调 `xcodebuild` 编 Debug-arm64e 的 `RuntimeViewer macOS`（只多了关签名、去 x86_64），每次都用全新的构建目录，四种都通过、没有编译器崩溃。从空目录起的耗时：不带覆盖文件 183 秒；增量那份（本地检出时的效果）263 秒；整模块那份 227 秒，换新的 package PIF builder 230 秒。期间别的会话在编，负载 5–43，数字只能看量级：整模块冷编比现状多约四分之一；增量 `-O` 反而比整模块慢，因为每个文件都要把跨文件的工作重做一遍
    - ✅ 编译命令核对（整模块，新旧两种 builder 一样）：240 个 Swift 模块里 208 个是 `-O -whole-module-optimization`；32 个 `-Onone` 正好是所有 `RuntimeViewer*` 模块、`runtime_viewer_cli`、daemon 和 IssueReporting
    - ✅ `releaseBuildIsUnaffected`：Release 下 App target 加不加覆盖文件，生效设置逐项相同。加了以后多打印 `GCC_OPTIMIZATION_LEVEL = s` 与 `SWIFT_OPTIMIZATION_LEVEL = -O` 两行，它们本来就是 Xcode 的默认值，只因文件里声明了这两项才列出来
    - ✅ 增量那份的 `#include` 在 `xcodebuild` 里能解析：它只声明编译模式，却列出了主文件里的四个设置
-   - 未做：用户在自己的 Mac 上看体感；落地编号
-5. **本地依赖模式只让常改的库增量** —— 改动地图里 `IncrementalLocalDependencies.txt`、`RunScript.sh`、`TuistScript.sh`、`Tuist/Package.swift` 与各文档的相应部分（决策日志 2026-12-02）
+   - ✅ 用户看过后收尾（2026-12-02），落地为 0120
+5. ✅ **本地依赖模式只让常改的库增量** —— 改动地图里 `IncrementalLocalDependencies.txt`、`RunScript.sh`、`TuistScript.sh`、`Tuist/Package.swift` 与各文档的相应部分（决策日志 2026-12-02）
    - 行为：`onlyListedLibrariesCompileIncrementally`——生成的 `LocalDependencies.xcconfig` 先 `#include` 主文件，只给名单里的库（默认 MachOSwiftSection 的 28 个 target）写 `singlefile`，MachOKit、MachOKitExtensions 等其余本地库照样整模块
    - 行为：`runScriptGeneratesTheLocalOverride`——每次构建都重新生成（约 2 秒），`--dry-run` 只打印路径不写文件；名单里的库没有本地检出时打警告并跳过
    - 行为：`incrementalListCanBeOverriddenForOneBuild`——`--incremental-dependencies a,b` 换名单，空字符串表示一个都不增量
@@ -360,8 +360,13 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
 
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
 
-- **要不要配套专题文章** —— 机制写在 `Configurations/AGENTS.md`（维护者）与两份指南（用法）里，预计不需要单独的实现说明，落地时再确认。
-- **有没有引入新术语** —— 预计没有。
+- **要不要配套专题文章** —— 不需要：机制写在 `Configurations/AGENTS.md`（维护者）与两份指南（用法）里。
+- **有没有引入新术语** —— 没有。
+
+**后续项**（已登记到提案索引的「暂缓的后续项」）：
+
+- Tuist 本地依赖模式下按名单增量的真正生成核对：只用 `tuist dump package` 核对过清单求值，常驻检出下次按本地模式 `generate` 时看一眼生成工程里 MachOSwiftSection 的 target 是不是 `singlefile`、MachOKit 是不是整模块。
+- IssueReporting 的 `-Onone` 例外：换了 Swift 工具链后试着去掉，Swift 6.4.2 在 `-O` 加 `DEBUG` 下编它会崩。
 
 ## 决策日志
 
@@ -381,3 +386,4 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
 | 2026-12-02 | 实现完成，待用户看过后收尾 | 配套文档：不需要单独的实现说明，机制写在 `Configurations/AGENTS.md`，用法写在 `Guides/LocalDependencies.md` 与 `Guides/TuistDevelopment.md`，落地时再确认。新术语：没有。没做的：用户在自己的 Mac 上看体感 |
 | 2026-12-02 | 本地依赖模式下只有常改的库按增量编译 | 用户决定：MachOKit、MachOKitExtensions 很少改，又最吃优化（以前换成预编译的二进制就快了很多），整模块编更划算；常改的是 MachOSwiftSection。名单写在 `Configurations/IncrementalLocalDependencies.txt`，`RunScript.sh` 与 `TuistScript.sh` 共用，可用参数或环境变量临时覆盖；`RunScript.sh` 每次构建按名单生成覆盖文件，取代原来让所有包增量的 `OptimizedDependenciesIncremental.xcconfig` |
 | 2026-12-02 | 第 5 步完成，待用户看过后收尾 | Ultra 实测：只让 MachOSwiftSection 增量时运行约是 Release 的 1.2 倍（全部整模块 1.1 倍，原来全部增量 1.7 倍），改它一个文件的重编比整模块少四五秒。名单、生成逻辑与 Tuist 读名单都核对过，`./TuistScript.sh check` 通过；Tuist 本地依赖模式仍没真正生成核对，原因同第 3 步 |
+| 2026-12-02 | 落地为 0120，状态 Implemented | 用户看过后收尾。配套文档：不需要单独的实现说明或指南，机制与用法已写在 `Configurations/AGENTS.md` 与两份指南里；新术语：没有。Tuist 本地依赖模式的真正生成核对与 IssueReporting 例外的复查登记为暂缓的后续项 |

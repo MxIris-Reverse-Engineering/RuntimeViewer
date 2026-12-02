@@ -42,7 +42,7 @@ Inspector 让每个标签都跟着当前对象更新（`InspectorRuntimeObjectCo
 
 测试也是 Debug 构建：只扫 Foundation 一个镜像的类型引用测试要 3.4 秒，而库在 Release 下实测六个大镜像单线程合计 1.15 秒。SwiftPM 的远程依赖在 Debug 配置里按 `-Onone` 编译，没有按目标单独打开优化的办法（`unsafeFlags` 对依赖包不可用）。不修；要判断 Release 的体感用 Release 构建。
 
-> **后记（2026-12-02）**：「没有办法按目标单独打开优化」只对 SwiftPM 命令行成立。`xcodebuild` 的命令行 xcconfig 能按 target 名区分，[Debug 构建给三方包开优化](../Evolutions/draft-optimized-debug-dependencies.md) 让 `RunScript.sh` 与 Tuist workspace 在 Debug 下把三方包按 `-O` 编，自家 target 仍是 `-Onone`。Ultra 实测三个镜像的交叉引用准备从 16.3 秒降到 1.9 秒，Release 是 1.4 秒。
+> **后记（2026-12-02）**：「没有办法按目标单独打开优化」只对 SwiftPM 命令行成立。`xcodebuild` 的命令行 xcconfig 能按 target 名区分，[Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md) 让 `RunScript.sh` 与 Tuist workspace 在 Debug 下把三方包按 `-O` 编，自家 target 仍是 `-Onone`。Ultra 实测三个镜像的交叉引用准备从 16.3 秒降到 1.9 秒，Release 是 1.4 秒。
 
 ### Rx 的「Reentrancy anomaly」
 

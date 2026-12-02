@@ -24,7 +24,7 @@ workspace 里的本地包会顶替依赖图里所有同名的包，不论哪个�
   ```
 
   这个 workspace 已经用本地检出，不要再加 `--local-deps`。
-- `RunScript.sh` 在 Debug 配置下把第三方包按 `-O` 编、自家 target 按 `-Onone` 编（[Debug 构建给三方包开优化](../Evolutions/draft-optimized-debug-dependencies.md)），
+- `RunScript.sh` 在 Debug 配置下把第三方包按 `-O` 编、自家 target 按 `-Onone` 编（[Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)），
   这七个库在这里也算第三方包，照样开优化，按整模块编译。常改的库例外：`Configurations/IncrementalLocalDependencies.txt`
   列出的库（现在只有 MachOSwiftSection）按文件增量编译，改一个文件只重编这个文件，不用把整个库按 `-O` 重编一遍；
   MachOKit、MachOKitExtensions 这些不常改的库按整模块编，运行接近 Release。只想这一次换名单，加
