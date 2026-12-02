@@ -26,9 +26,15 @@ Release's time, 1.7 times with the packages at `-O` compiled file by file, and 1
 Background: proposal `optimized-debug-dependencies`.
 
 - **Against local dependency checkouts** (`--local-deps`, `RuntimeViewer-Local.xcworkspace`)
-  `RunScript.sh` hands over `OptimizedDependenciesIncremental.xcconfig` instead: the same file with
-  every package compiled incrementally, so that an edit to a checked-out library recompiles the files
-  it touches rather than the whole library with `-O`.
+  the libraries edited often compile incrementally, so that an edit to one recompiles the files it
+  touches rather than the whole library with `-O`; every other library stays whole-module.
+  `IncrementalLocalDependencies.txt` lists them (MachOSwiftSection; MachOKit and MachOKitExtensions
+  rarely change and gain the most from whole-module). `RunScript.sh` then hands over a file it
+  generates under the DerivedData directory, `OptimizedDependencies/LocalDependencies.xcconfig`: an
+  `#include` of this one, then `SWIFT_COMPILATION_MODE = singlefile` for each target of those
+  libraries, read from the checkout's manifest with `swift package dump-package`, so a target a
+  library adds needs no edit here. `--incremental-dependencies <names>` overrides the list for one
+  build.
 
 - **Why a command-line xcconfig.** In a configuration whose name contains `debug` (or
   `development`), Swift Build builds every package with the package's own Debug configuration, and
@@ -52,8 +58,9 @@ Background: proposal `optimized-debug-dependencies`.
 - **The Tuist workspace** gets the same result from `Tuist/Package.swift` (the entries of
   `baseSettings`, `thirdPartyDefaultSettings`, which keeps Tuist from putting `-Onone` and
   incremental compilation on every package target, `localPackageTargetSettings` for the local
-  packages' targets and `localUpstreamTargetSettings` for the upstream libraries in its local
-  dependency mode); keep the two in step. Why it takes three pieces: `Documentations/Guides/TuistDevelopment.md`, *已知的坑*.
+  packages' targets and `incrementalUpstreamTargetSettings` for the targets of the listed upstream
+  libraries in its local dependency mode, whose names `TuistScript.sh` reads from the same list);
+  keep the two in step. Why it takes three pieces: `Documentations/Guides/TuistDevelopment.md`, *已知的坑*.
 - **Turning it off**, to step through a third-party library in lldb:
   `./RunScript.sh --unoptimized-dependencies`, or `TUIST_UNOPTIMIZED_DEPENDENCIES=1` in the
   environment of a `TuistScript.sh` command. A build started from Xcode in the Debug or Local
