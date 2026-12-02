@@ -7,8 +7,8 @@ import RuntimeViewerArchitectures
 import RuntimeViewerAppTestingSupport
 
 /// What an editor pane shows for an image chosen in its jump bar (proposal `editor-jump-bar`): the
-/// image indexed first, its progress in the pane, then the page naming it; or why it failed, with
-/// Try Again. The indexing is scripted, except where the real engine's own path is the subject.
+/// image indexed first, its progress in the pane, then the start page (proposal
+/// `image-page-start-page`); or why it failed, with Try Again. The indexing is scripted, except where the real engine's own path is the subject.
 @Suite("ContentImageViewModel")
 @MainActor
 struct ContentImageViewModelTests {
@@ -44,8 +44,7 @@ struct ContentImageViewModelTests {
 
         let shownState = try await nextValue(from: output.state) { if case .indexed = $0 { true } else { false } }
 
-        #expect(shownState == .indexed(ContentImageViewModel.Summary(objects: Self.objects)))
-        #expect(viewModel.imageName == "Sample")
+        #expect(shownState == .indexed)
         // The progress view only comes up once the work has taken `appearsAfter`; a run slowed down
         // past that by a loaded machine may show it, which says nothing about the page.
         if ContinuousClock.now - startedAt < .milliseconds(Int(LoadingPlaceholderTiming.appearsAfter * 1000)) {
@@ -67,7 +66,7 @@ struct ContentImageViewModelTests {
         #expect(try await nextValue(from: output.state) { $0 == .indexing } == .indexing)
         let shownProgress = try await nextValue(from: output.indexingProgress) { $0.itemCount == "3/10" }
         #expect(shownProgress.description == progress.phase.displayDescription)
-        #expect(try await nextValue(from: output.state) { $0 != .indexing && $0 != .starting } == .indexed(ContentImageViewModel.Summary(objects: Self.objects)))
+        #expect(try await nextValue(from: output.state) { $0 != .indexing && $0 != .starting } == .indexed)
     }
 
     @Test("an image that fails says why, and Try Again tries again")
@@ -88,16 +87,7 @@ struct ContentImageViewModelTests {
 
         retryRelay.accept(())
 
-        #expect(try await nextValue(from: output.state) { if case .indexed = $0 { true } else { false } } == .indexed(ContentImageViewModel.Summary(objects: Self.objects)))
-    }
-
-    @Test("the page counts the image's objects by kind, in the order of the sidebar's sections")
-    func summaryCountsByKind() {
-        let summary = ContentImageViewModel.Summary(objects: Self.objects)
-
-        #expect(summary.objectCounts.map(\.count) == [2, 1])
-        #expect(summary.objectCounts.map(\.kindTitle) == [RuntimeObjectKind.objc(.type(.class)).description, RuntimeObjectKind.objc(.type(.protocol)).description])
-        #expect(summary.objectCount == 3)
+        #expect(try await nextValue(from: output.state) { if case .indexed = $0 { true } else { false } } == .indexed)
     }
 
     @Test("the real indexing builds the objects of an image that is loaded but not indexed, reporting progress")

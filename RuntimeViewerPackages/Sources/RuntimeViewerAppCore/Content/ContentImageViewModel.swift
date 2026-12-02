@@ -5,10 +5,11 @@ import MemberwiseInit
 
 /// What an editor pane shows for an image chosen in its jump bar, before any of its objects
 /// (proposal `editor-jump-bar`): the image indexed first when it is not — loaded first when the
-/// engine's process has not loaded it — with the progress in the pane, then a page naming the image
-/// and how many objects of each kind it has. Its objects are chosen from the jump bar, whose last
-/// component lists them once they are read. Chosen in the jump bar, the image leaves the sidebar
-/// where it is; opened from Open Quickly or the start page, it takes the sidebar into it too
+/// engine's process has not loaded it — with the progress in the pane, then the start page with the
+/// image's recent objects (proposal `image-page-start-page`; the view shows it, bound to a
+/// `ContentPlaceholderViewModel` of its own). Its objects are chosen there, or from the jump bar,
+/// whose last component lists them once they are read. Chosen in the jump bar, the image leaves the
+/// sidebar where it is; opened from Open Quickly or the start page, it takes the sidebar into it too
 /// (`DocumentState.open(_:in:)`).
 ///
 /// The work is the same the sidebar does to open an image, and runs as a foreground load: the
@@ -23,39 +24,13 @@ public final class ContentImageViewModel: ViewModel<ContentRoute> {
         /// The image is being indexed; `indexingProgress` says how far.
         case indexing
 
-        case indexed(Summary)
+        /// The image is indexed: the page shows the start page.
+        case indexed
 
         case failed(message: String)
     }
 
-    /// What the page says about an indexed image.
-    public struct Summary: Equatable, Sendable {
-        /// How many objects of each kind the image has, in the order of the sidebar's kind sections.
-        public let objectCounts: [ObjectCount]
-
-        public var objectCount: Int {
-            objectCounts.reduce(0) { $0 + $1.count }
-        }
-
-        public init(objects: [RuntimeObject]) {
-            var counts: [RuntimeObjectKind: Int] = [:]
-            for object in objects {
-                counts[object.kind, default: 0] += 1
-            }
-            self.objectCounts = counts.keys.sorted().map { ObjectCount(kindTitle: $0.description, count: counts[$0] ?? 0) }
-        }
-    }
-
-    public struct ObjectCount: Equatable, Sendable {
-        /// The kind as the sidebar's section header names it.
-        public let kindTitle: String
-
-        public let count: Int
-    }
-
     public let imagePath: String
-
-    public let imageName: String
 
     @RxObserved public private(set) var state: State = .starting
 
@@ -75,7 +50,6 @@ public final class ContentImageViewModel: ViewModel<ContentRoute> {
 
     init(imagePath: String, documentState: DocumentState, router: any Router<ContentRoute>, indexer: Indexer?) {
         self.imagePath = imagePath
-        self.imageName = NavigationEntry.imageName(ofImageAt: imagePath)
         let engine = documentState.runtimeEngine
         // An image indexed already is read; any other is the user's own load, which the Report's
         // Manual Loading records along with this page.
@@ -106,13 +80,15 @@ public final class ContentImageViewModel: ViewModel<ContentRoute> {
                     self?.indexingProgress = .preparing
                 }
                 return Observable<State>.async { [weak self] in
-                    let objects = try await resolvedIndexer(imagePath) { [weak self] progress in
+                    // The objects themselves are for the jump bar, which reads them from the
+                    // engine once the image is indexed; the page only waits for them.
+                    _ = try await resolvedIndexer(imagePath) { [weak self] progress in
                         await MainActor.run { [weak self] in
                             guard let self else { return }
                             indexingProgress = ImageIndexingProgress(progress)
                         }
                     }
-                    return .indexed(Summary(objects: objects))
+                    return .indexed
                 }
                 .catch { error in .just(.failed(message: Self.message(for: error, imageName: NavigationEntry.imageName(ofImageAt: imagePath)))) }
                 .withLoadingPlaceholder(

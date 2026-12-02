@@ -1,6 +1,6 @@
 # Draft - 镜像页改成起始页
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-02
 - **最后更新**: 2026-12-02
@@ -173,7 +173,7 @@ extension ContentImageViewController: EditorPaneContent {
 }
 ```
 
-子控制器在 `viewDidLoad` 里 `addChild`，视图铺满 `containerView`，加在进度视图与失败页之前。`apply(_:)` 里 `.indexed` 显示子视图、隐藏另外两块，其余状态隐藏子视图；隐藏时先让焦点离开子视图，与起始页读文件时的 `resignFocus(within:)` 同一做法。构造器先存下子控制器再调 `super.init()`（`BaseViewController.init(viewModel:)` 的参数默认 `nil`），并照基类补 `required init?(coder:)`；`AttachToProcessViewController` 是同样写法的先例（`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Attach Process/AttachToProcessViewController.swift:90`）。
+子控制器在 `viewDidLoad` 里 `addChild`，视图铺满 `containerView`，加在进度视图与失败页之前。`apply(_:)` 里 `.indexed` 显示子视图、隐藏另外两块，其余状态隐藏子视图；隐藏时先让焦点离开子视图，与起始页读文件时的 `resignFocus(within:)` 同一做法。构造器先存下子控制器再调 `super.init()`（`BaseViewController.init(viewModel:)` 的参数默认 `nil`）；基类把 `init?(coder:)` 标成了不可用，子类不必再写；`AttachToProcessViewController` 是同样写法的先例（`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Attach Process/AttachToProcessViewController.swift:90`）。
 
 `ContentCoordinator.enterImageScene(for:forceRebind:)`：
 
@@ -226,13 +226,13 @@ if forceRebind || currentScene != .image || boundImagePath != imagePath {
 
 ## 落地步骤
 
-1. **起始页按镜像列最近对象** —— 改动地图第 1、2 行
+1. ✅ **起始页按镜像列最近对象** —— 改动地图第 1、2 行
    - 行为：an image page's start page lists that image's recent objects under Recent Objects with the sidebar at its image list
    - 行为：an image page's start page keeps listing its own image when the sidebar goes into another image
    - 行为：an image page's start page lists its objects without waiting for the sidebar's object list
    - 行为：an image page's start page finds objects filed under the image's canonical spelling
    - 行为：an empty tab's start page still follows the sidebar（现有用例保持通过）
-2. **镜像页的 ViewModel 去掉摘要** —— 第 3、4 行
+2. ✅ **镜像页的 ViewModel 去掉摘要** —— 第 3、4 行
    - 行为：an image indexed already shows its page without the progress view in between（期望改为 `.indexed`）
    - 行为：a slow image shows the progress view with the indexing's progress, then its page
    - 行为：an image that fails says why, and Try Again tries again
@@ -257,3 +257,6 @@ if forceRebind || currentScene != .image || boundImagePath != imagePath {
 | 2026-12-02 | 最近列表列这个镜像的最近对象，不跟侧栏 | 用户的决定：从路径栏打开镜像时侧栏不动，跟侧栏会列出别的镜像的对象 |
 | 2026-12-02 | 走轻量档提案 | 用户的决定 |
 | 2026-12-02 | Accepted | 用户批准，开始实现 |
+| 2026-12-02 | In Progress | 在功能分支上开始实现；第一个实现提交漏改了状态，随第二个提交补上 |
+| 2026-12-02 | 删掉 `ContentImageViewModel.imageName` | 镜像页不再显示镜像名后，它只剩测试在用 |
+| 2026-12-02 | 第 2、3、4 步合成一个提交 | 删掉 `Summary` 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过；文档随代码同批 |

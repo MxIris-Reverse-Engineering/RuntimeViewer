@@ -741,7 +741,12 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   whenever another tab comes forward in its pane or it comes back into the pane (`startOver()`): state a
   new page would not have — Show All, a selection, a search — is reset there. Its measurements are
   Xcode's (`/Volumes/RE/Xcode/27.2-27B52/README.md`, "Initial editor"); change them against that, not by
-  eye.
+  eye. **An image page shows the start page too** once its image is indexed (proposal
+  `image-page-start-page`): `ContentImageViewController` holds a `ContentPlaceholderViewController` of
+  its own, which `ContentCoordinator` binds to a new `ContentPlaceholderViewModel` with
+  `recentItemsSource: .objects(ofImageAt:)` for every image — that image's recent objects wherever the
+  sidebar is, with no wait for the sidebar's object list, since the page has already waited for the
+  indexing. The progress before it and the failure with Try Again stay the image page's own.
 
 </important>
 
