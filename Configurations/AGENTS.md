@@ -12,6 +12,54 @@ in `RuntimeViewerUsingAppKitProject/`. Two values are written once for everyone:
 The app icon names are picked in `RuntimeViewerUsingAppKit/Shared.xcconfig` and
 `RuntimeViewerCatalystHelper/Shared.xcconfig`; read `Resources/AGENTS.md` before changing them.
 
+## Optimized third-party packages in the Debug configurations
+
+`OptimizedDependencies.xcconfig` is no target's configuration: `RunScript.sh` hands it to xcodebuild
+with `-xcconfig`, and so does `TuistScript.sh` when `check --build` builds the native workspace. In
+Debug and Debug-arm64e it builds every third-party package target with `-O`, whole-module
+(`GCC_OPTIMIZATION_LEVEL = s`, `ENABLE_TESTABILITY = NO`), and gives our own targets back what the
+Debug configurations make them, so they stay debuggable. Indexing, building the Find corpora and
+preparing cross references spend most of their time in the MachO libraries (MachOKit,
+MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-semantic-string,
+swift-type-indexing) and Capstone: measured on three system images, a Debug build took 3.4 times
+Release's time, 1.7 times with the packages at `-O` compiled file by file, and 1.1 times whole-module.
+Background: proposal `optimized-debug-dependencies`.
+
+- **Against local dependency checkouts** (`--local-deps`, `RuntimeViewer-Local.xcworkspace`)
+  `RunScript.sh` hands over `OptimizedDependenciesIncremental.xcconfig` instead: the same file with
+  every package compiled incrementally, so that an edit to a checked-out library recompiles the files
+  it touches rather than the whole library with `-O`.
+
+- **Why a command-line xcconfig.** In a configuration whose name contains `debug` (or
+  `development`), Swift Build builds every package with the package's own Debug configuration, and
+  the project and target xcconfig files here never reach a package target. The command-line layers
+  (`NAME=value`, `-xcconfig`, `XCODE_XCCONFIG_FILE`) reach every target, and an xcconfig among them
+  can condition on `[target=…]` and `[config=…]`. `unsafeFlags` cannot do it: remote packages may not
+  use them.
+- **Our own targets are named in the file.** Every target whose name starts with `RuntimeViewer`, in
+  the native projects and in the four local packages, plus `runtime-viewer-cli`,
+  `com.mxiris.runtimeviewer.service` and `com.JH.RuntimeViewerService`. **A new target of ours whose
+  name does not start with `RuntimeViewer` needs lines of its own there**, or it quietly builds
+  optimized. Within the file a later assignment wins, so the exceptions follow the general lines.
+- **One third-party target stays unoptimized**: swift-issue-reporting's `IssueReporting`. The Swift
+  Testing bridge it compiles only with `DEBUG` crashes Swift 6.4.2's IR generation under `-O`
+  (`While emitting IR SIL function … IssueReporting …`), whole-module or not; Release builds it
+  without `DEBUG`. A compiler crash in another third-party package that only the Debug
+  configurations hit gets the same one-line exception, in this file and in
+  `unoptimizedDependencyTargets` in `Tuist/Package.swift`.
+- **Release and Distribution are untouched**: every line is conditioned on `[config=Debug*]`, which
+  for a package target matches the package's own `Debug`. `ArchiveScript.sh` does not pass the file.
+- **The Tuist workspace** gets the same result from `Tuist/Package.swift` (the entries of
+  `baseSettings`, `thirdPartyDefaultSettings`, which keeps Tuist from putting `-Onone` and
+  incremental compilation on every package target, `localPackageTargetSettings` for the local
+  packages' targets and `localUpstreamTargetSettings` for the upstream libraries in its local
+  dependency mode); keep the two in step. Why it takes three pieces: `Documentations/Guides/TuistDevelopment.md`, *已知的坑*.
+- **Turning it off**, to step through a third-party library in lldb:
+  `./RunScript.sh --unoptimized-dependencies`, or `TUIST_UNOPTIMIZED_DEPENDENCIES=1` in the
+  environment of a `TuistScript.sh` command. A build started from Xcode in the Debug or Local
+  workspace passes no xcconfig and stays unoptimized throughout; package tests built with
+  `swift build` / `swift test` stay `-Onone` too, SwiftPM having no per-package optimization.
+
 ## Embedded non-macOS products
 
 The app embeds three products that are not macOS, and all three are ordinary target dependencies of the

@@ -34,10 +34,77 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     // the libraries' manifests (TUIST_LOCAL_UPSTREAM_TARGETS).
     let localUpstreamTargetNames = (processEnvironment["TUIST_LOCAL_UPSTREAM_TARGETS"] ?? "")
         .split(separator: ",").map(String.init)
+
+    // In the Debug configurations the third-party packages build optimized and whole-module, as
+    // RunScript.sh builds them through Configurations/OptimizedDependencies.xcconfig, while the local
+    // packages' targets and their tests keep what the Debug configurations give them, so that they can
+    // be debugged. In the local dependency mode the upstream libraries count as third-party packages
+    // too, but compile incrementally, as OptimizedDependenciesIncremental.xcconfig has them for
+    // RunScript.sh, so that an edit to one does not recompile the whole library with -O.
+    // TUIST_UNOPTIMIZED_DEPENDENCIES=1 builds the third-party packages unoptimized and incrementally,
+    // to step into them in lldb (proposal optimized-debug-dependencies).
+    //
+    // The packages' optimization is set on their projects (`baseSettings` below). Tuist's recommended
+    // default settings also put SWIFT_OPTIMIZATION_LEVEL and SWIFT_COMPILATION_MODE on every package
+    // target, -Onone and incremental in Debug, which would outrank the project's; so a third-party
+    // target leaves both out (`thirdPartyDefaultSettings`) and the projects state them for all three
+    // configurations. A target with an entry in `targetSettings` takes that entry's default settings
+    // instead of the base ones, so a third-party target given an entry goes through
+    // `thirdPartyTargetSettings(base:)`.
+    let optimizesDependencies = processEnvironment["TUIST_UNOPTIMIZED_DEPENDENCIES"] != "1"
+    let thirdPartyDefaultSettings: DefaultSettings = .recommended(excluding: ["SWIFT_OPTIMIZATION_LEVEL", "SWIFT_COMPILATION_MODE"])
+    func thirdPartyTargetSettings(base: SettingsDictionary) -> Settings {
+        .settings(base: base, defaultSettings: thirdPartyDefaultSettings)
+    }
+    let pointerAuthenticationSettings: SettingsDictionary = ["ENABLE_POINTER_AUTHENTICATION": "YES"]
+    let dependencyDebugSettings: SettingsDictionary = optimizesDependencies
+        ? ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule", "GCC_OPTIMIZATION_LEVEL": "s", "ENABLE_TESTABILITY": "NO"]
+        : ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "SWIFT_COMPILATION_MODE": "singlefile"]
+    let dependencyReleaseSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-O", "SWIFT_COMPILATION_MODE": "wholemodule"]
+    // An upstream library in the local dependency mode: a third-party target compiled incrementally.
+    func localUpstreamTargetSettings(base: SettingsDictionary) -> Settings {
+        .settings(
+            base: base,
+            configurations: [
+                .debug(name: "Debug", settings: ["SWIFT_COMPILATION_MODE": "singlefile"]),
+                .debug(name: "Debug-arm64e", settings: ["SWIFT_COMPILATION_MODE": "singlefile"]),
+                .release(name: "Release"),
+            ],
+            defaultSettings: thirdPartyDefaultSettings
+        )
+    }
+    let debuggableSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
+    // A local package target's settings: `base`, and in the Debug configurations what makes it
+    // debuggable again. Each configuration also repeats the arm64e setting of `baseSettings` below.
+    func localPackageTargetSettings(base: SettingsDictionary) -> Settings {
+        guard optimizesDependencies else { return .settings(base: base) }
+        return .settings(base: base, configurations: [
+            .debug(name: "Debug", settings: debuggableSettings),
+            .debug(name: "Debug-arm64e", settings: debuggableSettings.merging(pointerAuthenticationSettings) { $1 }),
+            .release(name: "Release", settings: pointerAuthenticationSettings),
+        ])
+    }
+
+    // swift-issue-reporting's IssueReporting stays -Onone in the Debug configurations, as in
+    // Configurations/OptimizedDependencies.xcconfig: the Swift Testing bridge it compiles only with
+    // DEBUG crashes Swift 6.4.2's IR generation under -O.
+    let unoptimizedDependencyTargets: [String: Settings] = optimizesDependencies
+        ? [
+            "IssueReporting": .settings(
+                configurations: [
+                    .debug(name: "Debug", settings: ["SWIFT_OPTIMIZATION_LEVEL": "-Onone"]),
+                    .debug(name: "Debug-arm64e", settings: ["SWIFT_OPTIMIZATION_LEVEL": "-Onone"]),
+                    .release(name: "Release"),
+                ],
+                defaultSettings: thirdPartyDefaultSettings
+            ),
+        ]
+        : [:]
+
+    let warningSettings: SettingsDictionary = ["SWIFT_SUPPRESS_WARNINGS": "NO", "GCC_WARN_INHIBIT_ALL_WARNINGS": "NO"]
     let localPackageWarnings: [String: Settings] = Dictionary(
-        (LocalPackages.sourceTargetNames + localUpstreamTargetNames).map { targetName in
-            (targetName, Settings.settings(base: ["SWIFT_SUPPRESS_WARNINGS": "NO", "GCC_WARN_INHIBIT_ALL_WARNINGS": "NO"]))
-        },
+        LocalPackages.sourceTargetNames.map { targetName in (targetName, localPackageTargetSettings(base: warningSettings)) }
+            + localUpstreamTargetNames.map { targetName in (targetName, localUpstreamTargetSettings(base: warningSettings)) },
         uniquingKeysWith: { first, _ in first }
     )
 
@@ -47,11 +114,11 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
     // compile but support no architecture at all. `./TuistScript.sh check` looks for any other
     // trait-only definition an enabled trait would need.
     let restatedTraitDefinitions: [String: Settings] = [
-        "Capstone": .settings(base: [
+        "Capstone": thirdPartyTargetSettings(base: [
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS": ["$(inherited)", "CAPSTONE_HAS_AARCH64"],
             "GCC_PREPROCESSOR_DEFINITIONS": ["$(inherited)", "CAPSTONE_HAS_AARCH64=1"],
         ]),
-        "Ccapstone": .settings(base: [
+        "Ccapstone": thirdPartyTargetSettings(base: [
             "GCC_PREPROCESSOR_DEFINITIONS": ["$(inherited)", "CAPSTONE_HAS_AARCH64=1"],
         ]),
     ]
@@ -84,7 +151,7 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
                 if entry.package == "RuntimeViewerCore" {
                     settings["MACOSX_DEPLOYMENT_TARGET"] = "14.0"
                 }
-                return (targetName, Settings.settings(base: settings))
+                return (targetName, localPackageTargetSettings(base: settings))
             }
         }
     )
@@ -127,15 +194,19 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
             // In Debug-arm64e and Release the helper daemon and the macOS payload are arm64e, so the
             // packages they link need that slice too. The native workspaces build a package once for
             // each target that links it, with that target's settings; here a package is one target
-            // shared by every dependent, so it builds the extra slice for all of them.
+            // shared by every dependent, so it builds the extra slice for all of them. The Debug
+            // configurations also optimize the packages; the local packages' targets undo that in
+            // their own settings (localPackageTargetSettings above).
             configurations: [
-                .debug(name: "Debug"),
-                .debug(name: "Debug-arm64e", settings: ["ENABLE_POINTER_AUTHENTICATION": "YES"]),
-                .release(name: "Release", settings: ["ENABLE_POINTER_AUTHENTICATION": "YES"]),
-            ]
+                .debug(name: "Debug", settings: dependencyDebugSettings),
+                .debug(name: "Debug-arm64e", settings: pointerAuthenticationSettings.merging(dependencyDebugSettings) { $1 }),
+                .release(name: "Release", settings: pointerAuthenticationSettings.merging(dependencyReleaseSettings) { $1 }),
+            ],
+            defaultSettings: thirdPartyDefaultSettings
         ),
         targetSettings: localPackageWarnings
             .merging(restatedTraitDefinitions) { $1 }
+            .merging(unoptimizedDependencyTargets) { $1 }
             .merging(localTestTargetSettings) { $1 },
         // Covers every package declared by path, so in the local dependency mode it would map the
         // upstream libraries' tests as well: Tuist rejects MachOSwiftSection's SwiftSectionCommandTests,

@@ -1,0 +1,52 @@
+// Builds the third-party packages optimized and whole-module in the Debug configurations, and leaves
+// our own targets as the Debug configurations make them (proposal optimized-debug-dependencies).
+//
+// Not a target's configuration: RunScript.sh hands this file to xcodebuild with -xcconfig, unless
+// it is run with --unoptimized-dependencies or builds against local dependency checkouts (then it
+// hands over OptimizedDependenciesIncremental.xcconfig), and so does TuistScript.sh when it builds
+// the native workspace. A command-line xcconfig is the one settings layer that reaches the SwiftPM
+// package targets and can still tell targets apart. In a configuration whose name contains "debug",
+// Swift Build builds every package with the package's own Debug configuration (-Onone, incremental),
+// and the project's xcconfig files never reach a package target; Configurations/AGENTS.md has the
+// background.
+//
+// [config=Debug*] matches Debug and Debug-arm64e for the native targets and the packages' own
+// "Debug"; no line here applies to Release or Distribution. Within this file a later assignment
+// wins over an earlier one whose condition also matches, so the exceptions follow the general lines.
+
+// Third-party packages: optimized and whole-module, as in Release. Compiled file by file, -O cannot
+// inline or specialize across files, which left indexing and the Find corpora about half as fast
+// again as whole-module.
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*] = -O
+SWIFT_COMPILATION_MODE[config=Debug*] = wholemodule
+GCC_OPTIMIZATION_LEVEL[config=Debug*] = s
+ENABLE_TESTABILITY[config=Debug*] = NO
+
+// Except swift-issue-reporting's IssueReporting: the Swift Testing bridge it compiles only with DEBUG
+// (Sources/IssueReporting/Internal/SwiftTesting.swift) crashes Swift 6.4.2's IR generation under
+// -O, whole-module or not. Release builds it without DEBUG and is not affected. Nothing slow runs
+// in it. Tuist/Package.swift keeps the same exception.
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=IssueReporting] = -Onone
+
+// Our own targets keep what the Debug configurations give them: every target of the native projects
+// and of the four local packages whose name starts with RuntimeViewer, and the three below that do
+// not. A new target of ours whose name does not start with RuntimeViewer gets lines of its own here.
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=RuntimeViewer*] = -Onone
+SWIFT_COMPILATION_MODE[config=Debug*][target=RuntimeViewer*] = singlefile
+GCC_OPTIMIZATION_LEVEL[config=Debug*][target=RuntimeViewer*] = 0
+ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
+
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = -Onone
+SWIFT_COMPILATION_MODE[config=Debug*][target=runtime-viewer-cli] = singlefile
+GCC_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = 0
+ENABLE_TESTABILITY[config=Debug*][target=runtime-viewer-cli] = YES
+
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=com.mxiris.runtimeviewer.service] = -Onone
+SWIFT_COMPILATION_MODE[config=Debug*][target=com.mxiris.runtimeviewer.service] = singlefile
+GCC_OPTIMIZATION_LEVEL[config=Debug*][target=com.mxiris.runtimeviewer.service] = 0
+ENABLE_TESTABILITY[config=Debug*][target=com.mxiris.runtimeviewer.service] = YES
+
+SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=com.JH.RuntimeViewerService] = -Onone
+SWIFT_COMPILATION_MODE[config=Debug*][target=com.JH.RuntimeViewerService] = singlefile
+GCC_OPTIMIZATION_LEVEL[config=Debug*][target=com.JH.RuntimeViewerService] = 0
+ENABLE_TESTABILITY[config=Debug*][target=com.JH.RuntimeViewerService] = YES

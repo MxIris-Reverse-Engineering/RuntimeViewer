@@ -51,6 +51,14 @@
 # out, failed or not, so the workspace Xcode has open stays a Debug one; `warm` ends with a Debug
 # generation too. Only `generate --configuration` leaves another configuration in place.
 #
+# In the Debug configurations the third-party packages build optimized and whole-module and the
+# local packages' targets unoptimized, as RunScript.sh builds them (the upstream libraries of the
+# local dependency mode compile incrementally): Tuist/Package.swift writes that into the
+# packages' settings, and `check --build` hands the native build Configurations/OptimizedDependencies.xcconfig
+# as RunScript.sh does. With TUIST_UNOPTIMIZED_DEPENDENCIES=1 in the environment of a command, it
+# generates and builds the third-party packages unoptimized, to step into them in lldb; the binary
+# cache keeps the two kinds apart, so `warm` once with the variable set before relying on it.
+#
 # One command runs at a time in a checkout: one started meanwhile says so and waits for the first to
 # finish (Tuist/.command.lock). `watch` runs until Ctrl-C, one per checkout. Every two seconds it
 # lists the files Tuist expands into the local packages' projects and hashes the manifests, and once
@@ -1300,10 +1308,18 @@ stamp_build_metadata() {
 }
 
 # Builds the app from $1 (a workspace) into the DerivedData $2, with the build metadata and the
-# architecture setting of RunScript.sh; $3 names the log.
+# architecture setting of RunScript.sh; $3 names the log. The native workspace also gets the
+# dependency optimization RunScript.sh gives it, which the Tuist workspace has in its packages'
+# settings (Tuist/Package.swift), so that `check --build` compares the same kind of build.
 build_app_in() {
     local workspace="$1" derived_data="$2" log_name="$3"
+    local dependency_optimization_arguments=()
+    if [[ "$workspace" == "$NATIVE_WORKSPACE" && "${TUIST_UNOPTIMIZED_DEPENDENCIES:-}" != 1 ]]; then
+        dependency_optimization_arguments=(-xcconfig "$PROJECT_DIR/Configurations/OptimizedDependencies.xcconfig")
+    fi
     stamp_build_metadata
+    # The ${array[@]+...} form keeps an empty array from tripping `set -u` in the bash 3.2 macOS
+    # ships.
     run_logged "$log_name" xcodebuild build \
         -workspace "$workspace" \
         -scheme "$SCHEME" \
@@ -1311,6 +1327,7 @@ build_app_in() {
         -destination 'generic/platform=macOS' \
         -derivedDataPath "$derived_data" \
         -skipPackagePluginValidation -skipMacroValidation \
+        ${dependency_optimization_arguments[@]+"${dependency_optimization_arguments[@]}"} \
         "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" \
         "RUNTIME_VIEWER_BUILD_DATE=$BUILD_DATE" \
         "RUNTIME_VIEWER_GIT_BRANCH=$BUILD_GIT_BRANCH" \

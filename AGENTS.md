@@ -76,6 +76,7 @@ with the decompiled evidence: `Documentations/ResolvedIssues/2026-10-14-xcode-vi
 ./RunScript.sh --no-launch         # build only
 ./RunScript.sh --update-packages   # refresh SPM pins before building
 ./RunScript.sh --dry-run           # print commands without running
+./RunScript.sh --unoptimized-dependencies  # third-party packages -Onone too (default -O whole-module; Configurations/AGENTS.md)
 
 # Start another instance of the Debug build on Xcode 26.6's own SourceEditor frameworks, to compare
 # them with the reconstruction (needs System Integrity Protection off; RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md).

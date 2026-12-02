@@ -1,8 +1,8 @@
 # 使用指南：Tuist 开发 workspace
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
-- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)
-- **最后更新**: 2026-11-30
+- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/draft-optimized-debug-dependencies.md)
+- **最后更新**: 2026-12-02
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -18,6 +18,14 @@
 155 秒；预热一次约 8 分钟。没有预热过的 Debug-arm64e 与 Release 从源码编，分别约 9 分钟和 18 分钟（这两套配置下
 包要多编一个 arm64e 切片，见「已知的坑」）。这些数字是上面四个包还在缓存里时测的；现在从空的 DerivedData 构建要多编
 它们（MachOSwiftSection 约占全部编译任务的 13%），没有重新实测。
+
+**Debug 与 Debug-arm64e 下第三方包按 `-O` 整模块编译，四个本地包的 target 按 `-Onone` 编**，与 `RunScript.sh` 一致：
+索引、建语料、准备交叉引用的时间几乎都花在第三方的 MachO 库里，不优化要慢一个数量级。设置写在 `Tuist/Package.swift`
+（`baseSettings` 的 Debug 两项开优化，`localPackageTargetSettings` 给本地包写回 Debug 的设置，写法的来由见「已知的坑」）；原生构建那一份是
+`Configurations/OptimizedDependencies.xcconfig`，两边要一起改。在本地依赖模式下，从本地检出编的上游库也算第三方包，
+但按文件增量编译（`localUpstreamTargetSettings`），改一个库不用把整个库按 `-O` 重编。
+要在 lldb 里单步进第三方包，每条命令前加 `TUIST_UNOPTIMIZED_DEPENDENCIES=1`；二进制缓存把两种设置的产物分开存，
+第一次切换时先带着变量 `warm` 一次，切回来不带变量再 `warm`（缓存里已有就只是生成）。
 
 **发版、CI、`RunScript.sh`、`ArchiveScript.sh` 和其余脚本只走原生工程**，Tuist 这边出问题不影响
 它们。生成的工程文件都在 `.gitignore` 里，不提交。
@@ -55,6 +63,7 @@ Xcode 27 解析出 `swift-issue-reporting` 2.1），锁文件就和原生的对�
 | 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那四个从源码编的包时，`generate` 就够了 |
 | 让另一个第三方包也从源码编 | 它的库与宏 target 加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，它的 checkout 目录名加进 `TuistScript.sh` 的 `SOURCE_DEPENDENCIES`，再 `generate`。先确认没有留在缓存里的第三方包依赖它：那种情况 Tuist 怎么处理没有实测 |
 | 换了 Xcode 版本 | `./TuistScript.sh warm` |
+| 要在 lldb 里单步进第三方包 | `TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh warm`，之后的命令都带这个变量；切回优化时不带变量再 `warm`。见上文 |
 | 换钉住的 SourceEditor 版本 | `./UpdateSourceEditorScript.sh [<版本>]`：换版并下载，之后在 Xcode 里直接编，不用重新生成 |
 | 同时改 MachO 那几个上游库 | `./TuistScript.sh generate --local-dependencies`，之后的命令沿用；用完 `generate --remote-dependencies` 切回。见下文「用本地检出的上游库」 |
 | 改了原生工程的结构或设置 | 同批更新 Tuist 描述，提交前 `./TuistScript.sh check`（见下文） |
@@ -300,6 +309,14 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
 
 都是为了绕开 Tuist 4.210 的行为，改之前先看这里。
 
+- **三方包的 `SWIFT_OPTIMIZATION_LEVEL` 与 `SWIFT_COMPILATION_MODE` 写在工程层，target 层不写**（`Tuist/Package.swift` 的
+  `thirdPartyDefaultSettings`）：Tuist 给每个包 target 套 recommended 默认设置，在 target 层写 Debug `-Onone`、增量编译，
+  Release `-O`、整模块，盖过工程层的值；只在 `baseSettings` 里写 `-O`，GCC 优化级别生效、Swift 的却还是 `-Onone`。所以
+  三方包的默认设置排除这两项，工程层把三套配置的值都写明。`targetSettings` 里有条目的 target 用条目自己的默认设置、
+  不用 `baseSettings` 的，所以给三方 target 加条目要经 `thirdPartyTargetSettings(base:)`（Capstone、Ccapstone 是这样；
+  本地依赖模式下的上游库经 `localUpstreamTargetSettings(base:)`，同样排除这两项，另在 Debug 下写回增量编译）；本地包的 target 照常用 recommended，再由 `localPackageTargetSettings` 写回 Debug 的设置。
+  唯一保持 `-Onone` 的三方 target 是 IssueReporting（`unoptimizedDependencyTargets`），Swift 6.4.2 在 `-O` 下编它会崩溃，
+  原因见 `Configurations/AGENTS.md`。
 - **`${inherited}` 而不是 `$(inherited)`**（`Project.swift`）：Tuist 会把含 `$(inherited)` 的值和它
   自己推导的值合并成列表（`SDKROOT` 会变成 `$(inherited) macosx`），不含时才整体替换。Xcode 对两种写法
   一视同仁。所以凡是要「交还给 xcconfig」的键都写 `${inherited}`；target 也都不传 `deploymentTargets`，
