@@ -61,11 +61,20 @@ Background: proposal `optimized-debug-dependencies`.
   packages' targets and `incrementalUpstreamTargetSettings` for the targets of the listed upstream
   libraries in its local dependency mode, whose names `TuistScript.sh` reads from the same list);
   keep the two in step. Why it takes three pieces: `Documentations/Guides/TuistDevelopment.md`, *已知的坑*.
+- **Builds started in the Xcode GUI** pass no `-xcconfig`. They get this file through the
+  `XcodeOverridingBuildSettings` Xcode plug-in (the `MxIris-Reverse-Engineering/XcodePlugins`
+  repository), which puts a workspace's `xcshareddata/OverridingBuildSettings.xcconfig` above every
+  target's settings, the layer `XCODE_XCCONFIG_FILE` is for `xcodebuild`.
+  `RuntimeViewer-Debug.xcworkspace` and `RuntimeViewer-Local.xcworkspace` each carry one that only
+  includes this file, so in the Local workspace every library compiles whole-module, the ones in
+  `IncrementalLocalDependencies.txt` included. Without the plug-in Xcode ignores those files and a
+  GUI build stays unoptimized throughout. A new workspace that should build the same way gets a
+  file of its own with the same `#include`.
 - **Turning it off**, to step through a third-party library in lldb:
   `./RunScript.sh --unoptimized-dependencies`, or `TUIST_UNOPTIMIZED_DEPENDENCIES=1` in the
-  environment of a `TuistScript.sh` command. A build started from Xcode in the Debug or Local
-  workspace passes no xcconfig and stays unoptimized throughout; package tests built with
-  `swift build` / `swift test` stay `-Onone` too, SwiftPM having no per-package optimization.
+  environment of a `TuistScript.sh` command; in the Xcode GUI, rename the workspace's
+  `OverridingBuildSettings.xcconfig`, and the next build goes without it. Package tests built with
+  `swift build` / `swift test` stay `-Onone` either way, SwiftPM having no per-package optimization.
 
 ## Embedded non-macOS products
 

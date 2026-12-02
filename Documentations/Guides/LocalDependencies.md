@@ -29,7 +29,10 @@ workspace 里的本地包会顶替依赖图里所有同名的包，不论哪个�
   列出的库（现在只有 MachOSwiftSection）按文件增量编译，改一个文件只重编这个文件，不用把整个库按 `-O` 重编一遍；
   MachOKit、MachOKitExtensions 这些不常改的库按整模块编，运行接近 Release。只想这一次换名单，加
   `--incremental-dependencies MachOSwiftSection,MachOObjCSection`（空字符串表示一个都不增量）。要在 lldb 里单步进
-  它们，加 `--unoptimized-dependencies`。在 Xcode 里直接编这个 workspace 不经过 `RunScript.sh`，所有 target 都不优化。
+  它们，加 `--unoptimized-dependencies`。在 Xcode 里直接编这个 workspace 不经过 `RunScript.sh`：装了 XcodePlugins 仓库的
+  `XcodeOverridingBuildSettings` 插件时，它读 workspace 里的 `xcshareddata/OverridingBuildSettings.xcconfig`，第三方包
+  同样开优化，但这七个库全部整模块编译，不照增量名单；要单步进三方库，把这个文件临时改名，下一次构建就不带它。没装插件时
+  所有 target 都不优化。
 
 - 想让其余第三方依赖走 Tuist 的二进制缓存：Tuist workspace 有同样的模式，`./TuistScript.sh generate --local-dependencies`
   打开，经同一组链接取这七个库，见 [Tuist 开发 workspace](TuistDevelopment.md)「用本地检出的上游库」。那个模式下
