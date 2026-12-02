@@ -9,6 +9,9 @@ import RuntimeViewerApplication
 /// (proposal `editor-start-page`) — or, while the window's file is still being read, a spinner that
 /// says so, and while the sidebar's object list of its image is still loading it, that list's
 /// progress alone.
+///
+/// An image page shows one too once its image is indexed, inside `ContentImageViewController` and
+/// listing that image's recent objects (proposal `image-page-start-page`).
 final class ContentPlaceholderViewController: BaseViewController<ContentPlaceholderViewModel> {
     // MARK: - Relays
 

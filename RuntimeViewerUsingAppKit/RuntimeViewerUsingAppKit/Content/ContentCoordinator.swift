@@ -44,7 +44,12 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
 
     /// The image scene's view controller, kept like the text scene's and bound to a new
     /// `ContentImageViewModel` for each image.
-    private lazy var imageViewController = ContentImageViewController()
+    private lazy var imageViewController = ContentImageViewController(startPageViewController: imageStartPageViewController)
+
+    /// The start page the image scene shows once its image is indexed (proposal
+    /// `image-page-start-page`): not the empty tabs' page, which follows the sidebar, but one bound
+    /// to a new `ContentPlaceholderViewModel` listing the recent objects of each image.
+    private lazy var imageStartPageViewController = ContentPlaceholderViewController()
 
     /// The Load Frameworks page, which follows the document's framework loader.
     private lazy var frameworkLoadViewController: FrameworkLoadViewController<ContentRoute> = {
@@ -139,6 +144,15 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
     private func enterImageScene(for imagePath: String, forceRebind: Bool) -> ContentTransition {
         if forceRebind || currentScene != .image || boundImagePath != imagePath {
             boundImagePath = imagePath
+            // The start page first: the image page shows it once the image is indexed, which for
+            // an image indexed already is at once.
+            let startPageViewModel = ContentPlaceholderViewModel(
+                documentState: documentState,
+                router: self,
+                editorPaneID: editorPaneID,
+                recentItemsSource: .objects(ofImageAt: imagePath)
+            )
+            imageStartPageViewController.setupBindings(for: startPageViewModel)
             let viewModel = ContentImageViewModel(imagePath: imagePath, documentState: documentState, router: self)
             imageViewController.setupBindings(for: viewModel)
             imageViewController.loadViewIfNeeded()
