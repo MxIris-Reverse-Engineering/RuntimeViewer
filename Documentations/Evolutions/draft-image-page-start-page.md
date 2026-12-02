@@ -60,7 +60,7 @@
 |---|---|---|---|---|
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentPlaceholderViewModel.swift` · `ContentPlaceholderViewModel` | 修改 | 新增 `RecentItemsSource` 枚举与 `init` 的 `recentItemsSource:` 参数（默认 `.sidebar`）；`followRecentItems()` 按来源取镜像路径，`.objects(ofImageAt:)` 下不等侧栏对象列表；类型注释补上镜像页的用法 | 镜像页的起始页列固定镜像的最近对象 | 1 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/ContentStartPageViewModelTests.swift` | 修改 | `makeStartPage` 加 `recentItemsSource` 参数；加镜像来源的用例 | 覆盖新来源 | 1 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentImageViewModel.swift` · `ContentImageViewModel` | 修改 | `State.indexed(Summary)` → `.indexed`；删除 `Summary`、`ObjectCount`；类型与状态的注释改写 | 摘要不再显示 | 2 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentImageViewModel.swift` · `ContentImageViewModel` | 修改 | `State.indexed(Summary)` → `.indexed`；删除 `Summary`、`ObjectCount` 与只剩测试在用的 `imageName`；类型与状态的注释改写 | 摘要不再显示 | 2 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/ContentImageViewModelTests.swift` | 修改 | 期望改为 `.indexed`；删除「按种类计数」用例 | 跟上状态枚举 | 2 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Content/ContentImageViewController.swift` · `ContentImageViewController` | 修改 | 删除摘要的五个视图、`summaryStackView`、`objectCountsText(of:)`；`init(startPageViewController:)` 嵌入子控制器，`apply(_:)` 按状态显隐；`focusableView` 转给起始页 | 索引完成后显示起始页 | 3 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Content/ContentCoordinator.swift` · `ContentCoordinator` | 修改 | 新增每栏一份的 `imageStartPageViewController`；`imageViewController` 用它构造；`enterImageScene` 同时新建并绑定镜像来源的 `ContentPlaceholderViewModel` | 协调器负责创建控制器与 ViewModel | 3 |
@@ -236,18 +236,18 @@ if forceRebind || currentScene != .image || boundImagePath != imagePath {
    - 行为：an image indexed already shows its page without the progress view in between（期望改为 `.indexed`）
    - 行为：a slow image shows the progress view with the indexing's progress, then its page
    - 行为：an image that fails says why, and Try Again tries again
-3. **镜像页嵌入起始页** —— 第 5、6、7 行
+3. ✅ **镜像页嵌入起始页** —— 第 5、6、7 行
    - 行为：索引完成后显示起始页，索引中显示进度，失败显示错误与 Try Again（App 构建通过，界面由用户目视）
    - 行为：`.back` 重新进入同一镜像不重新绑定，最近列表与搜索框的内容保留
    - 行为：起始页出现后，这一栏拿到焦点时焦点进搜索框
-4. **文档** —— 第 8、9 行，以及 `ContentImageViewModel`、`ContentImageViewController` 类型注释（已在第 2、3 步改）
+4. ✅ **文档** —— 第 8、9 行，以及 `ContentImageViewModel`、`ContentImageViewController` 类型注释（已在第 2、3 步改）
 
-验证：AppCore 的 `ContentStartPageViewModelTests`、`ContentImageViewModelTests`、`ContentPlaceholderViewModelTests`、`AppCoreBoundaryTests` 在 Ultra 上跑；App 经 Tuist workspace 编译通过；界面交给用户目视（本仓库约定不在用户开着 App 时另启完整 App）。
+验证（2026-12-02）：Ultra 负载高于转机门槛，包级测试在家里的 MacBook Pro（macOS 27.2、Xcode 27.2）上跑——起始页、镜像页、起始页占位、Open Quickly 搜索、两项边界检查、跨平台源码检查与等侧栏列表的两组，共 9 个套件 75 条全过；`--filter RuntimeViewerAppCoreTests` 整包 1150 条里 4 条失败，都是已知在整包跑时才红或基线上同样红的超时与等待（交叉引用的 Call Hierarchy、Always Index 撤掉引擎、语料构建期间的后台活动、书签页等侧栏列表），单独重跑这几个套件 42 条全过，与本次改动无关。App 在 Ultra 上经 Tuist workspace 以 Debug 编译通过。界面没有目视过，交给用户（本仓库约定不在用户开着 App 时另启完整 App）。RuntimeViewerAppUITests 没跑：这次没有改 AppUI 的代码，那里也不引用被删的类型，而它的测试会开窗口，远端要先点亮显示器。
 
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
 
-- **要不要配套专题文章** —— 预计不需要：没有 App 之外的调用方，规则写进 UI 层 AGENTS.md。
-- **有没有引入新术语** —— 预计没有；「镜像页」条目的定义随之改写。
+- **要不要配套专题文章** —— 不需要：没有 App 之外的调用方，规则已写进 UI 层 AGENTS.md。
+- **有没有引入新术语** —— 没有；术语表「镜像页」条目的定义已随之改写。
 
 ## 决策日志
 
@@ -260,3 +260,4 @@ if forceRebind || currentScene != .image || boundImagePath != imagePath {
 | 2026-12-02 | In Progress | 在功能分支上开始实现；第一个实现提交漏改了状态，随第二个提交补上 |
 | 2026-12-02 | 删掉 `ContentImageViewModel.imageName` | 镜像页不再显示镜像名后，它只剩测试在用 |
 | 2026-12-02 | 第 2、3、4 步合成一个提交 | 删掉 `Summary` 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过；文档随代码同批 |
+| 2026-12-02 | 实现完成，待用户看过后收尾 | 四步都已提交并推送功能分支；不配套专题文章（没有 App 之外的调用方，规则在 UI 层 AGENTS.md），没有新术语，术语表「镜像页」条目已改写 |

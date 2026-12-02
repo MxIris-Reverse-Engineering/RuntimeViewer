@@ -283,7 +283,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <tbody>
       <tr><td><code>RuntimeViewerAppCore/Content/ContentPlaceholderViewModel.swift</code> · <code>ContentPlaceholderViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>RecentItemsSource</code> 与 <code>init</code> 的 <code>recentItemsSource:</code>（默认 <code>.sidebar</code>）；<code>followRecentItems()</code> 按来源取镜像路径，<code>.objects(ofImageAt:)</code> 下不等侧栏对象列表</td><td>镜像页的起始页列固定镜像的最近对象</td><td class="numeric">1</td></tr>
       <tr><td><code>RuntimeViewerAppCoreTests/ContentStartPageViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>makeStartPage</code> 加来源参数；加镜像来源的用例</td><td>覆盖新来源</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerAppCore/Content/ContentImageViewModel.swift</code> · <code>ContentImageViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.indexed(Summary)</code> → <code>.indexed</code>；删除 <code>Summary</code>、<code>ObjectCount</code>；注释改写</td><td>摘要不再显示</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/Content/ContentImageViewModel.swift</code> · <code>ContentImageViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.indexed(Summary)</code> → <code>.indexed</code>；删除 <code>Summary</code>、<code>ObjectCount</code> 与只剩测试在用的 <code>imageName</code>；注释改写</td><td>摘要不再显示</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerAppCoreTests/ContentImageViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>期望改为 <code>.indexed</code>；删除按种类计数的用例</td><td>跟上状态枚举</td><td class="numeric">2</td></tr>
       <tr><td><code>Content/ContentImageViewController.swift</code> · <code>ContentImageViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>删除摘要的五个视图、<code>summaryStackView</code>、<code>objectCountsText(of:)</code>；<code>init(startPageViewController:)</code> 嵌入子控制器；<code>focusableView</code> 转给起始页</td><td>索引完成后显示起始页</td><td class="numeric">3</td></tr>
       <tr><td><code>Content/ContentCoordinator.swift</code> · <code>ContentCoordinator</code></td><td><span class="tag tag-changed">修改</span></td><td>新增每栏一份的 <code>imageStartPageViewController</code>；<code>enterImageScene</code> 同时新建并绑定镜像来源的起始页 ViewModel</td><td>协调器负责创建控制器与 ViewModel</td><td class="numeric">3</td></tr>
@@ -347,7 +347,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     imageViewController.setupBindings(for: viewModel)
     imageViewController.loadViewIfNeeded()
 }</code></pre>
-      <p>子控制器在 <code>viewDidLoad</code> 里 <code>addChild</code>、铺满 <code>containerView</code>；<code>.indexed</code> 时显示，其余状态隐藏，隐藏前先让焦点离开它（与起始页读文件时的 <code>resignFocus(within:)</code> 同一做法）。构造器先存下子控制器再调 <code>super.init()</code>，并补 <code>required init?(coder:)</code>，先例是 <code>AttachToProcessViewController</code>。<code>ContentImageViewModel</code> 的 <code>Indexer</code> 与 <code>index(imageAt:on:reportProgress:)</code> 签名不动，页面只是不再读返回的对象。</p>
+      <p>子控制器在 <code>viewDidLoad</code> 里 <code>addChild</code>、铺满 <code>containerView</code>；<code>.indexed</code> 时显示，其余状态隐藏，隐藏前先让焦点离开它（与起始页读文件时的 <code>resignFocus(within:)</code> 同一做法）。构造器先存下子控制器再调 <code>super.init()</code>；基类把 <code>init?(coder:)</code> 标成了不可用，子类不必再写，先例是 <code>AttachToProcessViewController</code>。<code>ContentImageViewModel</code> 的 <code>Indexer</code> 与 <code>index(imageAt:on:reportProgress:)</code> 签名不动，页面只是不再读返回的对象。</p>
     </div>
   </details>
 </section>
@@ -413,13 +413,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><strong>镜像页嵌入起始页</strong>（第 5、6、7 行）：索引完成后显示起始页；<code>.back</code> 重进同一镜像不重新绑定；之后这一栏拿到焦点时焦点进搜索框。App 构建通过，界面由用户目视。</li>
     <li><strong>文档</strong>（第 8、9 行）。</li>
   </ol>
-  <p>验证：AppCore 的相关套件与 <code>AppCoreBoundaryTests</code> 在 Ultra 上跑；App 经 Tuist workspace 编译通过。收尾时判断：预计不需要配套文档，没有新术语，「镜像页」条目改写。</p>
+  <p>四步都已完成。第 2、3、4 步合成一个提交：删掉 <code>Summary</code> 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过。</p>
+  <p>验证（2026-12-02）：Ultra 负载高于转机门槛，包级测试在家里的 MacBook Pro 上跑，相关 9 个套件 75 条全过；<code>RuntimeViewerAppCoreTests</code> 整包 1150 条里 4 条是已知在整包跑时才红的超时与等待，单独重跑 42 条全过。App 在 Ultra 上经 Tuist workspace 以 Debug 编译通过。界面没有目视过，交给用户；<code>RuntimeViewerAppUITests</code> 没跑（没改 AppUI 的代码，那里也不引用被删的类型）。不配套专题文章，没有新术语，「镜像页」条目已改写。</p>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>3 条，最近一条：走轻量档提案</summary>
+    <summary>8 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -428,6 +429,11 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-02</td><td>Created as Draft</td><td>用户看过路径栏打开镜像后的摘要页，决定不要它，换成起始页</td></tr>
           <tr><td class="numeric">2026-12-02</td><td>最近列表列这个镜像的最近对象，不跟侧栏</td><td>用户的决定：从路径栏打开镜像时侧栏不动，跟侧栏会列出别的镜像的对象</td></tr>
           <tr><td class="numeric">2026-12-02</td><td>走轻量档提案</td><td>用户的决定</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>Accepted</td><td>用户批准，开始实现</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>In Progress</td><td>在功能分支上开始实现；第一个实现提交漏改了状态，随第二个提交补上</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>删掉 <code>ContentImageViewModel.imageName</code></td><td>镜像页不再显示镜像名后，它只剩测试在用</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>第 2、3、4 步合成一个提交</td><td>删掉 <code>Summary</code> 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过；文档随代码同批</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>实现完成，待用户看过后收尾</td><td>四步都已提交并推送功能分支；不配套专题文章，没有新术语，术语表「镜像页」条目已改写</td></tr>
         </tbody>
       </table>
       </div>
