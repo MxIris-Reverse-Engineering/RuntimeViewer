@@ -3,9 +3,9 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-02
-- **最后更新**: 2026-12-02
+- **最后更新**: 2026-12-03
 - **所属愿景**: 无
-- **关联提案**: [0053](0053-tuist-coexistence.md)（Tuist 与原生工程共存，`TuistScript.sh` 与 `Tuist/Package.swift` 的来处）、[0078](0078-local-dependencies-workspace.md)（本地依赖 workspace，`--local-deps` 下上游库同样按本提案开优化）
+- **关联提案**: [0053](0053-tuist-coexistence.md)（Tuist 与原生工程共存，`TuistScript.sh` 与 `Tuist/Package.swift` 的来处）、[0078](0078-local-dependencies-workspace.md)（本地依赖 workspace，`--local-deps` 下上游库同样按本提案开优化）、XcodePlugins 仓库（`MxIris-Reverse-Engineering/XcodePlugins`）的提案 0002 `workspace-overriding-build-settings`（`XcodeOverridingBuildSettings` 插件，让 Xcode 界面里的构建也读覆盖文件，补上本提案的第一条非目标）
 - **实现分支 / PR**: `feature/optimized-debug-dependencies`（worktree `.worktrees/RuntimeViewer-OptimizedDebugDependencies`），从 `next` 切出；2026-12-02 合入 `next`，分支与 worktree 已删
 - **配套文档**: 无单独的实现说明或指南：机制写在 `Configurations/AGENTS.md`，用法写在 [`Guides/LocalDependencies.md`](../Guides/LocalDependencies.md) 与 [`Guides/TuistDevelopment.md`](../Guides/TuistDevelopment.md)
 - **网页版**: 同目录同名的 `.html`
@@ -80,7 +80,7 @@ Debug 版的 App 索引镜像、加载 Find 语料、准备交叉引用都要等
 
 ### 非目标
 
-- **直接在 Xcode 里打开 Debug / Local workspace 编译**：Xcode 界面传不了 `-xcconfig`，这条路照旧全部 `-Onone`。要覆盖它只能另建一个名字不含 `debug` 的配置，代价见替代方案 1。用户确认平时走 `RunScript.sh` 与 Tuist；在 Xcode 里打开 Tuist workspace 也享受得到。
+- ~~**直接在 Xcode 里打开 Debug / Local workspace 编译**：Xcode 界面传不了 `-xcconfig`，这条路照旧全部 `-Onone`。要覆盖它只能另建一个名字不含 `debug` 的配置，代价见替代方案 1。用户确认平时走 `RunScript.sh` 与 Tuist；在 Xcode 里打开 Tuist workspace 也享受得到。~~ —— 后来由 XcodePlugins 仓库的 `XcodeOverridingBuildSettings` 插件补上（决策日志 2026-12-03）：装了插件时，两个 workspace 的 `xcshareddata/OverridingBuildSettings.xcconfig` 经它压在所有 target 之上，三方包同样开优化，但 Local workspace 里七个本地库全部整模块编，不照增量名单；没装插件仍全部 `-Onone`。
 - **SwiftPM 命令行的包测试**（`swift build` / `swift test`）：没有按包开优化的办法，保持 `-Onone`，断言照常生效。
 - **自家代码**：RuntimeViewerCore 等自家 target 保持 `-Onone`（用户决定）。
 - ~~**编译模式**：三方包保持 Debug 的增量编译~~ —— 第 1 步实测整模块编译能把差距从 1.7 倍再降到 1.1 倍，用户决定纳入本提案（决策日志 2026-12-02）。
@@ -295,7 +295,7 @@ fi
 
 1. **另建一个名字不含 `debug` 的配置**（比如 `Develop`），让包按 Release 编。好处是 Xcode 界面里也生效。否：本地包也会按 Release 编——自家代码一起被优化、`DEBUG` 条件消失（`#if DEBUG` 注册的 Settings › Developer 页会不见）；新配置还要一套 `ServiceName/<configuration>.xcconfig`、各 service 的 bundle identifier、Tuist 的配置与缓存，改动面大得多。
 2. **在清单里用 `unsafeFlags(["-O"])`**。否：远程包的 `unsafeFlags` 不被允许，自家清单里写只影响自家 target，正好与要的相反。
-3. **`XCODE_XCCONFIG_FILE` 环境变量**，让 Xcode 界面也读覆盖文件。否：Xcode 从自己的进程环境读它，对这台 Mac 上 Xcode 编的每个工程都生效，没法限定到本仓库。
+3. **`XCODE_XCCONFIG_FILE` 环境变量**，让 Xcode 界面也读覆盖文件。否：Xcode 从自己的进程环境读它，对这台 Mac 上 Xcode 编的每个工程都生效，没法限定到本仓库。后来的 XcodePlugins 插件按 workspace 填同一层，绕开了这一点（决策日志 2026-12-03）。
 4. **命令行直接传 `SWIFT_OPTIMIZATION_LEVEL=-O`、不加条件**。否：自家 target 也被优化，用户要求自家代码保持可调试。
 5. **自家 RuntimeViewerCore 也开优化**。否：用户决定保持 `-Onone`，Core 正是日常调试最多的地方；第 1 步的数据若显示热点主要在 Core，再拿数据重新讨论。
 6. **维持现状，要看体感就编 Release**。否：这正是现在的痛点。
@@ -387,3 +387,4 @@ App 的最终用户看不到任何变化：Release 与发版构建不受影响�
 | 2026-12-02 | 本地依赖模式下只有常改的库按增量编译 | 用户决定：MachOKit、MachOKitExtensions 很少改，又最吃优化（以前换成预编译的二进制就快了很多），整模块编更划算；常改的是 MachOSwiftSection。名单写在 `Configurations/IncrementalLocalDependencies.txt`，`RunScript.sh` 与 `TuistScript.sh` 共用，可用参数或环境变量临时覆盖；`RunScript.sh` 每次构建按名单生成覆盖文件，取代原来让所有包增量的 `OptimizedDependenciesIncremental.xcconfig` |
 | 2026-12-02 | 第 5 步完成，待用户看过后收尾 | Ultra 实测：只让 MachOSwiftSection 增量时运行约是 Release 的 1.2 倍（全部整模块 1.1 倍，原来全部增量 1.7 倍），改它一个文件的重编比整模块少四五秒。名单、生成逻辑与 Tuist 读名单都核对过，`./TuistScript.sh check` 通过；Tuist 本地依赖模式仍没真正生成核对，原因同第 3 步 |
 | 2026-12-02 | 落地为 0120，状态 Implemented | 用户看过后收尾。配套文档：不需要单独的实现说明或指南，机制与用法已写在 `Configurations/AGENTS.md` 与两份指南里；新术语：没有。Tuist 本地依赖模式的真正生成核对与 IssueReporting 例外的复查登记为暂缓的后续项 |
+| 2026-12-03 | Xcode 界面构建由插件补上 | XcodePlugins 仓库（`MxIris-Reverse-Engineering/XcodePlugins`）的提案 0002 `workspace-overriding-build-settings`于 2026-12-02 落地：`XcodeOverridingBuildSettings` 插件在 Xcode 界面构建时把 workspace 的 `xcshareddata/OverridingBuildSettings.xcconfig` 填进 `XCODE_XCCONFIG_FILE` 那一层；`RuntimeViewer-Debug.xcworkspace` 与 `RuntimeViewer-Local.xcworkspace` 各带一份，只 `#include` `Configurations/OptimizedDependencies.xcconfig`。Local workspace 在界面里七个本地库全部整模块编，不照增量名单；没装插件时照旧全部 `-Onone`。第一条非目标随之划掉；用法写在 `Configurations/AGENTS.md` 与 `Guides/LocalDependencies.md` |
