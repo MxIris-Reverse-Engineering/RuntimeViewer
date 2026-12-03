@@ -7,10 +7,12 @@ import ProjectDescriptionHelpers
 let usesLocalUpstreamCheckouts = !Environment.localUpstreamCheckouts.getString(default: "").isEmpty
     && !Environment.localUpstreamPackages.getString(default: "").isEmpty
 
-// RuntimeViewer-Tuist.xcworkspace, the development-only workspace Tuist generates beside the native
-// ones: Documentations/Guides/TuistDevelopment.md.
+// The development-only workspace Tuist generates beside the native ones:
+// Documentations/Guides/TuistDevelopment.md. Tuist writes it as RuntimeViewer-Tuist-Generated.xcworkspace,
+// which nobody opens; TuistScript.sh makes RuntimeViewer-Tuist.xcworkspace, the one Xcode opens, out of
+// it and writes a file there only when its contents change (GENERATED_WORKSPACE there names this one).
 let workspace = Workspace(
-    name: "RuntimeViewer-Tuist",
+    name: "RuntimeViewer-Tuist-Generated",
     projects: ["RuntimeViewerUsingAppKit"],
     schemes: usesLocalUpstreamCheckouts ? [] : [
         // The local packages' test targets live in the projects Tuist generates for the packages,
