@@ -266,7 +266,11 @@ The floor is `from: "0.21.0"`, which `RuntimeViewerCommandLine` repeats: `0.21.0
 `@FrameworkToolboxExtension` works out by itself whether the extended protocol is class-bound, and with an older
 one `SwiftDeclaration.Definition`'s generated `box` setter assigns `self`, which crashes the compiler in SILGen.
 SFSymbols is declared `from: "0.4.0"`, the first release with `nsuiImage` (it deprecated the misspelled
-`nsuiImgae`). AppKitPlus-Release is declared `from: "0.25.0"`, the first release with `NSTabBar`, the system's window
+`nsuiImgae`). AppKitPlus-Release is declared `from: "0.26.0"`, the first release with
+`NSNavigationController.coveredPageClipping`, which clips the page underneath during a push / pop inside glass, so the
+sidebar's transparent pages slide over the sidebar's glass without a backdrop of their own (AppKitPlus's proposal 0149;
+before it the sidebar navigation controller's delegate slipped a replica of the glass, built on private API, under
+both pages). `0.25.0` was the first release with `NSTabBar`, the system's window
 tab bar ported, which each editor pane's tab bar is (`EditorTabBarAdapter`; UIFoundation's `TabBar` trait is off).
 `0.24.1` was the first whose UIKitPlus iOS device slice carries
 arm64e beside arm64 (`ios-arm64_arm64e`): the jailbroken iOS variant is arm64e, and with `0.24.0`'s arm64-only slice its
