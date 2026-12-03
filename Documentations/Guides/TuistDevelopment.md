@@ -2,7 +2,7 @@
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
 - **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)
-- **最后更新**: 2026-12-02
+- **最后更新**: 2026-12-03
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -91,10 +91,15 @@ Xcode 可能打开的是这个工程而不是 `Package.swift`；双击 `Package.
 
 **workspace 的导航栏照原生 workspace 排**：四个本地包与 App 工程按 `RuntimeViewer-Debug.xcworkspace` 列出的
 顺序放在顶层（Core、Packages、MCP、CommandLine、App 工程、swift-syntax），第三方工程收在 Dependencies 组里。
-这是脚本在每次生成之后重写 `RuntimeViewer-Tuist.xcworkspace/contents.xcworkspacedata` 得来的；Tuist 自己没有
-这个选项，它按路径排序，并以所有工程（依赖也算）的公共父目录为根逐层分组——依赖在 `/Volumes/DerivedData`
-下时，公共父目录只剩 `/Volumes`，本地工程就从 `Repositories/Private/…` 一层层嵌套下来。所以别直接跑
-`tuist generate`，用 `./TuistScript.sh generate`。
+Tuist 自己没有这个选项，它按路径排序，并以所有工程（依赖也算）的公共父目录为根逐层分组——依赖在
+`/Volumes/DerivedData` 下时，公共父目录只剩 `/Volumes`，本地工程就从 `Repositories/Private/…` 一层层嵌套下来。
+所以 Tuist 只写一个谁也不打开的 `RuntimeViewer-Tuist-Generated.xcworkspace`（`Workspace.swift` 的名字，Finder 里隐藏），
+脚本每次生成之后据它组装 `RuntimeViewer-Tuist.xcworkspace`：按原生的顺序排好 `contents.xcworkspacedata`，复制 Tuist
+写的共享 scheme、workspace 设置和 scheme 顺序，**每个文件只在内容变了时才写**。Xcode 对打开着的 workspace 不比较内容，
+文件一被改写就问「Use Version on Disk / Keep Xcode Version」，两边写同一个 workspace 时每次生成都会问一次
+（[经过](../ResolvedIssues/2026-12-03-tuist-workspace-reload-prompt-on-every-generation.md)）；现在只有工程真的增减时才问。
+别打开 `RuntimeViewer-Tuist-Generated.xcworkspace`，也别直接跑 `tuist generate`（Xcode 里的 `Generate Project` scheme
+就是这么跑的）：它只更新那个隐藏的 workspace，你打开的那个不跟着变。用 `./TuistScript.sh generate`。
 
 **App 工程的导航栏和 target 顺序照 `RuntimeViewerUsingAppKit.xcodeproj` 排**，也是脚本在每次生成之后改写
 `RuntimeViewer-Tuist.xcodeproj` 得来的。Tuist 原样生成的工程把所有目录包在一个 `Project` 组里，列的是它拿到的

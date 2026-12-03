@@ -88,6 +88,13 @@ PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$PROJECT_DIR"
 
 WORKSPACE="RuntimeViewer-Tuist.xcworkspace"
+# The workspace Tuist itself writes: Workspace.swift's name. Nobody opens it, and Finder hides it.
+# The script makes $WORKSPACE out of it (assemble_workspace) and writes a file there only when its
+# contents change, because Xcode asks whether to keep its version or use the one on disk every time
+# the contents.xcworkspacedata of an open workspace is written, even with the same bytes. Not a dot
+# name: Tuist orders the schemes in the scheme menu by name, its workspace scheme
+# ("<name>-Workspace") included, and this name keeps that scheme where RuntimeViewer-Tuist put it.
+GENERATED_WORKSPACE="RuntimeViewer-Tuist-Generated.xcworkspace"
 SCHEME="RuntimeViewer macOS"
 NATIVE_WORKSPACE="RuntimeViewer-Debug.xcworkspace"
 TUIST_APP_PROJECT="RuntimeViewerUsingAppKit/RuntimeViewer-Tuist.xcodeproj"
@@ -808,7 +815,7 @@ generate_workspace() {
     $DRY_RUN || rm -f "$GENERATED_WORKSPACE_RECORD"
     run_tuist "generate-$configuration" "${TUIST[@]}" generate --no-open --configuration "$configuration" \
         || fail "tuist generate failed"
-    arrange_workspace_like_native
+    assemble_workspace || fail "could not make $WORKSPACE out of $GENERATED_WORKSPACE (above)"
     arrange_project_like_native
     record_generated_workspace "$configuration" "$inputs_digest"
 }
@@ -822,8 +829,8 @@ restore_resting_generation() {
     inputs_digest="$(current_watched_inputs_digest)"
     $DRY_RUN || rm -f "$GENERATED_WORKSPACE_RECORD"
     if (ensure_dependencies && { [[ "$CURRENT_DEPENDENCY_MODE" != local ]] || claim_local_checkouts; }) \
-        && run_tuist "generate-$RESTING_CONFIGURATION" "${TUIST[@]}" generate --no-open --configuration "$RESTING_CONFIGURATION"; then
-        arrange_workspace_like_native
+        && run_tuist "generate-$RESTING_CONFIGURATION" "${TUIST[@]}" generate --no-open --configuration "$RESTING_CONFIGURATION" \
+        && assemble_workspace; then
         arrange_project_like_native
         record_generated_workspace "$RESTING_CONFIGURATION" "$inputs_digest"
     else
@@ -831,29 +838,54 @@ restore_resting_generation() {
     fi
 }
 
-# Lays the generated workspace out the way the native workspaces are: the local packages and the
-# app project at the top level, in the order $LAYOUT_WORKSPACE lists their directories, and the
-# third-party projects in the Dependencies group Tuist puts them in. That workspace is the Debug one,
-# or in the local dependency mode RuntimeViewer-Local.xcworkspace, whose libraries come first. Tuist
-# offers no say in this: it sorts the projects by path and nests them in a group per directory below
-# the common ancestor of every project, dependencies included (WorkspaceStructureGenerator in Tuist
-# 4.210), so with the dependencies outside the checkout the local projects sat under groups for
-# /Volumes and down. The workspace keeps Tuist's own layout, with a warning, if its contents are not
-# what this expects.
-arrange_workspace_like_native() {
+# Makes $WORKSPACE, the workspace Xcode opens, out of $GENERATED_WORKSPACE, the one Tuist writes,
+# and writes a file of it only when the file's contents change. Xcode asks "Use Version on Disk" or
+# "Keep Xcode Version" every time an open workspace's contents.xcworkspacedata is written, even with
+# the same bytes (-[IDEDocumentController responseToExternalChangesToBackingFileForContainer:fileWasRemoved:]
+# asks for every IDEWorkspace, and for a project only when it was edited in Xcode). Tuist itself
+# leaves a file alone when it would write the same contents, but the layout below is never what it
+# would write, so with both writing to one workspace every generation wrote that file twice, changes
+# or not. Documentations/ResolvedIssues/2026-12-03-tuist-workspace-reload-prompt-on-every-generation.md.
+#
+# The layout is the native workspaces': the local packages and the app project at the top level, in
+# the order $LAYOUT_WORKSPACE lists their directories, and the third-party projects in the
+# Dependencies group Tuist puts them in. That workspace is the Debug one, or in the local dependency
+# mode RuntimeViewer-Local.xcworkspace, whose libraries come first. Tuist offers no say in this: it
+# sorts the projects by path and nests them in a group per directory below the common ancestor of
+# every project, dependencies included (WorkspaceStructureGenerator in Tuist 4.210), so with the
+# dependencies outside the checkout the local projects sat under groups for /Volumes and down. The
+# workspace takes Tuist's own layout, with a warning, if Tuist's contents are not what this expects.
+#
+# Besides contents.xcworkspacedata, what Tuist writes into xcshareddata (the shared schemes and the
+# workspace settings, not Xcode's swiftpm directory) and each user's xcschememanagement.plist are
+# copied, with Tuist's workspace scheme named after $WORKSPACE as before; a shared scheme Tuist no
+# longer writes is deleted, as Tuist deletes it. Everything else in $WORKSPACE is Xcode's and stays.
+# Both workspaces sit in the checkout's root, so every container: path means the same in either.
+assemble_workspace() {
     if $DRY_RUN; then
-        log "would arrange $WORKSPACE like $LAYOUT_WORKSPACE"
+        log "would make $WORKSPACE out of $GENERATED_WORKSPACE, laid out like $LAYOUT_WORKSPACE"
         return 0
     fi
-    local arranged=true
-    python3 - "$PROJECT_DIR" "$WORKSPACE" "$LAYOUT_WORKSPACE" <<'PYTHON' || arranged=false
+    # Out of Finder's and the Open panel's sight: opening it would show Tuist's layout and bring the
+    # question back.
+    chflags hidden "$PROJECT_DIR/$GENERATED_WORKSPACE" 2>/dev/null || true
+    python3 - "$PROJECT_DIR" "$GENERATED_WORKSPACE" "$WORKSPACE" "$LAYOUT_WORKSPACE" <<'PYTHON'
 import os
 import sys
+import tempfile
 import xml.etree.ElementTree as ElementTree
 from xml.sax.saxutils import quoteattr
 
-project_directory, workspace_name, native_workspace_name = sys.argv[1:4]
-contents_path = os.path.join(project_directory, workspace_name, "contents.xcworkspacedata")
+project_directory, generated_workspace_name, workspace_name, native_workspace_name = sys.argv[1:5]
+generated_directory = os.path.join(project_directory, generated_workspace_name)
+workspace_directory = os.path.join(project_directory, workspace_name)
+CONTENTS = "contents.xcworkspacedata"
+# The scheme Tuist makes for the whole workspace is named after it.
+generated_workspace_scheme = generated_workspace_name.removesuffix(".xcworkspace") + "-Workspace.xcscheme"
+workspace_scheme = workspace_name.removesuffix(".xcworkspace") + "-Workspace.xcscheme"
+
+class ArrangementError(Exception):
+    pass
 
 def resolve(location, base):
     """The absolute path of a workspace location: group: is relative to the enclosing group,
@@ -865,7 +897,7 @@ def resolve(location, base):
         return os.path.normpath(os.path.join(project_directory, value))
     if kind == "absolute":
         return os.path.normpath(value)
-    raise ValueError(f"unexpected location {location!r}")
+    raise ArrangementError(f"unexpected location {location!r}")
 
 def file_paths(element, base):
     """The absolute paths of the file references in an element and the groups below it."""
@@ -874,7 +906,7 @@ def file_paths(element, base):
     if element.tag == "Group":
         directory = resolve(element.get("location", ""), base)
         return [path for child in element for path in file_paths(child, directory)]
-    raise ValueError(f"unexpected element <{element.tag}>")
+    raise ArrangementError(f"unexpected element <{element.tag}>")
 
 def is_dependencies_group(element):
     return element.tag == "Group" and element.get("name") == "Dependencies" and element.get("location") == "container:"
@@ -883,9 +915,16 @@ def location_of(path):
     relative = os.path.relpath(path, project_directory)
     return f"absolute:{path}" if relative.startswith("..") else f"group:{relative}"
 
-try:
-    generated = ElementTree.parse(contents_path).getroot()
-    native = ElementTree.parse(os.path.join(project_directory, native_workspace_name, "contents.xcworkspacedata")).getroot()
+def file_reference(path, indentation):
+    return [f"{indentation}<FileRef", f"{indentation}   location = {quoteattr(location_of(path))}>", f"{indentation}</FileRef>"]
+
+def arranged_contents(generated_contents):
+    """Tuist's contents.xcworkspacedata laid out like the native workspace's, and a summary."""
+    try:
+        generated = ElementTree.fromstring(generated_contents)
+        native = ElementTree.parse(os.path.join(project_directory, native_workspace_name, CONTENTS)).getroot()
+    except (OSError, ElementTree.ParseError) as error:
+        raise ArrangementError(str(error))
     # A native reference is a package directory or a project; either way it names the directory the
     # Tuist project of the same code is generated in.
     native_directories = [os.path.dirname(path) if path.endswith(".xcodeproj") else path
@@ -894,39 +933,109 @@ try:
     for element in generated:
         paths = file_paths(element, project_directory)
         (dependency_paths if is_dependencies_group(element) else local_paths).extend(paths)
-except (OSError, ElementTree.ParseError, ValueError) as error:
-    print(f"    {error}", file=sys.stderr)
-    sys.exit(1)
 
-def native_rank(path):
-    directory = os.path.dirname(path)
-    return native_directories.index(directory) if directory in native_directories else len(native_directories)
+    def native_rank(path):
+        directory = os.path.dirname(path)
+        return native_directories.index(directory) if directory in native_directories else len(native_directories)
 
-def file_reference(path, indentation):
-    return [f"{indentation}<FileRef", f"{indentation}   location = {quoteattr(location_of(path))}>", f"{indentation}</FileRef>"]
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<Workspace", '   version = "1.0">']
+    # A stable sort: projects in no native directory keep Tuist's order, after the others.
+    for path in sorted(local_paths, key=native_rank):
+        lines += file_reference(path, "   ")
+    if dependency_paths:
+        lines += ["   <Group", '      location = "container:"', '      name = "Dependencies">']
+        for path in dependency_paths:
+            lines += file_reference(path, "      ")
+        lines.append("   </Group>")
+    lines.append("</Workspace>")
+    summary = f"{len(local_paths)} projects in {native_workspace_name}'s order, {len(dependency_paths)} under Dependencies"
+    return ("\n".join(lines) + "\n").encode(), summary
 
-lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<Workspace", '   version = "1.0">']
-# A stable sort: projects in no native directory keep Tuist's order, after the others.
-for path in sorted(local_paths, key=native_rank):
-    lines += file_reference(path, "   ")
-if dependency_paths:
-    lines += ["   <Group", '      location = "container:"', '      name = "Dependencies">']
-    for path in dependency_paths:
-        lines += file_reference(path, "      ")
-    lines.append("   </Group>")
-lines.append("</Workspace>")
-contents = "\n".join(lines) + "\n"
+def is_copied(relative_path):
+    """Whether a file of Tuist's workspace is one Tuist writes, rather than one Xcode would write
+    there if somebody opened it."""
+    parts = relative_path.split(os.sep)
+    if parts[-1] == ".DS_Store":
+        return False
+    if parts[0] == "xcshareddata":
+        return len(parts) > 1 and parts[1] != "swiftpm"
+    if parts[0] == "xcuserdata":
+        return len(parts) == 4 and parts[2] == "xcschemes" and parts[3] == "xcschememanagement.plist"
+    return False
 
-with open(contents_path) as handle:
-    unchanged = handle.read() == contents
-if not unchanged:
-    with open(contents_path, "w") as handle:
-        handle.write(contents)
-print(f"    {len(local_paths)} projects in {native_workspace_name}'s order, {len(dependency_paths)} under Dependencies")
+def renamed(relative_path, data):
+    """A copied file under its place and with its contents in $WORKSPACE: Tuist's workspace scheme
+    keeps the name it had when Tuist wrote it there."""
+    directory, name = os.path.split(relative_path)
+    if name == generated_workspace_scheme:
+        relative_path = os.path.join(directory, workspace_scheme)
+    elif name == "xcschememanagement.plist":
+        data = data.replace(generated_workspace_scheme.encode(), workspace_scheme.encode())
+    return relative_path, data
+
+def write_if_changed(relative_path, data):
+    destination = os.path.join(workspace_directory, relative_path)
+    try:
+        with open(destination, "rb") as handle:
+            if handle.read() == data:
+                return False
+    except FileNotFoundError:
+        pass
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    handle = tempfile.NamedTemporaryFile(dir=os.path.dirname(destination), prefix=".TuistScript-", delete=False)
+    try:
+        with handle:
+            handle.write(data)
+        os.chmod(handle.name, 0o644)
+        os.replace(handle.name, destination)
+    finally:
+        if os.path.exists(handle.name):
+            os.remove(handle.name)
+    return True
+
+def assemble():
+    try:
+        with open(os.path.join(generated_directory, CONTENTS), "rb") as handle:
+            generated_contents = handle.read()
+    except OSError as error:
+        print(f"    {error}; is {generated_workspace_name} still Workspace.swift's name?", file=sys.stderr)
+        sys.exit(1)
+    try:
+        contents, summary = arranged_contents(generated_contents)
+    except ArrangementError as error:
+        print(f"    {error}", file=sys.stderr)
+        print(f"[TuistScript] warning: could not lay {workspace_name} out like {native_workspace_name} (above); it takes Tuist's layout",
+              file=sys.stderr)
+        contents, summary = generated_contents, "Tuist's layout"
+
+    files = {CONTENTS: contents}
+    for directory, _, names in os.walk(generated_directory):
+        for name in names:
+            relative_path = os.path.relpath(os.path.join(directory, name), generated_directory)
+            if is_copied(relative_path):
+                with open(os.path.join(generated_directory, relative_path), "rb") as handle:
+                    destination, data = renamed(relative_path, handle.read())
+                files[destination] = data
+
+    written = [relative_path for relative_path, data in sorted(files.items()) if write_if_changed(relative_path, data)]
+    schemes_directory = os.path.join("xcshareddata", "xcschemes")
+    removed = []
+    if os.path.isdir(os.path.join(workspace_directory, schemes_directory)):
+        for name in sorted(os.listdir(os.path.join(workspace_directory, schemes_directory))):
+            relative_path = os.path.join(schemes_directory, name)
+            if name.endswith(".xcscheme") and relative_path not in files:
+                os.remove(os.path.join(workspace_directory, relative_path))
+                removed.append(relative_path)
+
+    print(f"    {summary}")
+    if written or removed:
+        changes = [f"wrote {path}" for path in written] + [f"removed {path}" for path in removed]
+        print(f"    {workspace_name}: " + ", ".join(changes))
+    else:
+        print(f"    {workspace_name}: unchanged, nothing written")
+
+assemble()
 PYTHON
-    if ! $arranged; then
-        warn "could not arrange $WORKSPACE like $LAYOUT_WORKSPACE (above); it keeps Tuist's layout"
-    fi
 }
 
 # Lays the generated app project's navigator out the way $NATIVE_APP_PROJECT's is, and lists the
