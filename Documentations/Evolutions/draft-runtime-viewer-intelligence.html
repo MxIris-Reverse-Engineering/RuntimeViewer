@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - RuntimeViewerIntelligence：让大模型推断 ObjC 接口里的具体类型</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> RuntimeViewerIntelligence：让大模型推断 ObjC 接口里的具体类型</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-draft">Draft</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-03</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-runtime-viewer-intelligence.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>新增一个只在 Debug 构建里出现的 <code>RuntimeViewerIntelligence</code> 模块。用户对内容区正在显示的 Objective-C 类、协议或分类发起 <strong>Infer Types</strong>，RV 把这个对象的 ObjC 接口、它的 Swift 对应物的接口（有的话）以及它直接引用的协议声明打包成上下文，经 AnyLanguageModel 的 <code>LanguageModelSession</code> 用 guided generation 让模型<strong>只返回结构化结果</strong>：哪个成员的哪个位置、推断出的类型、把握程度、一句理由。</p>
+  <p>RV 校验这些结果（成员确实存在、那个位置确实印成 <code>id</code> / <code>Unknown</code>、类型名在引擎里查得到），然后在内容区把 <code>id</code> / <code>Unknown</code> 就地换成推断出的类型并在行尾标注。推断全部交给模型，RV 不写启发式规则。</p>
+  <p>模型由一个跨项目共用的大模型配置扩展提供（ExtensionKit 面板，像系统设置的面板那样嵌进各 App 的设置窗口；另立仓库与提案）；它就绪之前，Debug 构建从环境变量读取要用的模型。不对外发布：Release 构建没有入口。</p>
+  <div class="callout callout-note">
+    <p class="callout-title">为什么上下文要带 Swift 对应物</p>
+    <p>macOS 27.2 AppKit 的 <code>NSApplicationSceneWorkspace</code>：照属性猜，<code>-registerBridgingSceneHandler:</code> 的参数像是 <code>id&lt;NSApplicationSceneHandler&gt;</code>；它的 Swift 接口写的却是 <code>NSApplicationSceneLifecycleHandler</code>，<code>+shared</code> 返回类本身。光看命名和属性会猜错。</p>
+  </div>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">暂停：先做共享扩展</p>
+    <p>用户决定先起草跨项目共用的大模型配置扩展的提案，并做跨 App 绑定的原型；本草案留在 Draft，等那边有了结论再开工。显示方式已确认为就地替换并标注。</p>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不在本提案（以后的步骤或外部组件）</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 520" role="img" aria-label="RuntimeViewerIntelligence architecture">
+    <rect class="group" x="10" y="10" width="480" height="390" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-changed" x="25" y="42" width="220" height="34" rx="6"/><text x="35" y="64">ContentTextViewModel</text>
+    <rect class="box-changed" x="25" y="84" width="220" height="34" rx="6"/><text x="35" y="106">DocumentState</text>
+    <rect class="box-changed" x="25" y="332" width="220" height="44" rx="6"/><text x="35" y="350">MainViewModel</text><text class="caption" x="35" y="367">+ inferTypes, isInferringTypes</text>
+    <rect class="box-added" x="255" y="42" width="220" height="34" rx="6"/><text x="265" y="64">IntelligenceContextBuilder</text>
+    <rect class="box-added" x="255" y="84" width="220" height="34" rx="6"/><text x="265" y="106">InferredTypeValidator</text>
+    <rect class="box-added" x="255" y="126" width="220" height="34" rx="6"/><text x="265" y="148">InferredTypeStore</text>
+    <rect class="box-added" x="255" y="168" width="220" height="34" rx="6"/><text x="265" y="190">InferredTypeMerger</text>
+    <rect class="box-added" x="255" y="210" width="220" height="34" rx="6"/><text x="265" y="232">TypeInferenceCoordinator</text>
+
+    <rect class="group" x="510" y="10" width="480" height="170" rx="10"/>
+    <text class="group-label" x="522" y="30">RuntimeViewerIntelligence (new)</text>
+    <rect class="box-added" x="525" y="42" width="220" height="44" rx="6"/><text x="535" y="60">TypeInferenceService</text><text class="caption" x="535" y="77">session + @Generable response</text>
+    <rect class="box-added" x="750" y="42" width="234" height="34" rx="6"/><text x="760" y="64">LanguageModelProviding</text>
+    <rect class="box-added" x="750" y="84" width="234" height="34" rx="6"/><text x="760" y="106">EnvironmentLanguage…Provider</text>
+    <rect class="box-kept" x="750" y="126" width="234" height="44" rx="6"/><text x="760" y="144">SharedExtension…Provider</text><text class="caption" x="760" y="161">later step</text>
+
+    <rect class="group" x="510" y="200" width="480" height="90" rx="10"/>
+    <text class="group-label" x="522" y="218">Third party / external</text>
+    <rect class="box-added" x="525" y="230" width="220" height="44" rx="6"/><text x="535" y="248">AnyLanguageModel 1.4.1</text><text class="caption" x="535" y="265">no traits enabled</text>
+    <rect class="box-kept" x="755" y="230" width="220" height="44" rx="6"/><text x="765" y="248">Shared LM extension</text><text class="caption" x="765" y="265">separate repository, name TBD</text>
+
+    <rect class="group" x="510" y="310" width="480" height="90" rx="10"/>
+    <text class="group-label" x="522" y="328">RuntimeViewerUsingAppKit</text>
+    <rect class="box-changed" x="525" y="340" width="220" height="44" rx="6"/><text x="535" y="358">MainWindowController</text><text class="caption" x="535" y="375">+ inferTypes(_:) (DEBUG)</text>
+    <rect class="box-changed" x="755" y="340" width="220" height="44" rx="6"/><text x="765" y="358">DebugMenuController</text><text class="caption" x="765" y="375">+ Infer Types (DEBUG)</text>
+
+    <rect class="group" x="10" y="420" width="980" height="90" rx="10"/>
+    <text class="group-label" x="22" y="438">RuntimeViewerSettings / RuntimeViewerSettingsUI</text>
+    <rect class="box-changed" x="25" y="450" width="300" height="44" rx="6"/><text x="35" y="468">Settings.Developer</text><text class="caption" x="35" y="485">+ isIntelligenceEnabled, showsInferredTypes</text>
+    <rect class="box-changed" x="345" y="450" width="300" height="44" rx="6"/><text x="355" y="468">DeveloperSettingsView</text><text class="caption" x="355" y="485">+ Intelligence section</text>
+
+    <path class="arrow arrow-weak" d="M 755 362 L 747 362"/>
+    <path class="arrow" d="M 525 362 L 247 354"/>
+    <path class="arrow" d="M 135 332 L 135 227 L 253 227"/>
+    <path class="arrow" d="M 475 227 L 523 72"/>
+    <path class="arrow" d="M 745 59 L 748 59"/>
+    <path class="arrow" d="M 725 86 L 725 228"/>
+    <path class="arrow arrow-weak" d="M 866 170 L 866 228"/>
+  </svg>
+  </div>
+  <p class="figure-caption">菜单经 responder chain 到窗口，窗口把命令交给 <code>MainViewModel</code>，协调器串起组上下文、请求模型、校验、写存储；<code>ContentTextViewModel</code> 跟随存储与开关显示合并后的接口。共享扩展另立仓库，RV 只依赖它交出的 <code>any LanguageModel</code>。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerPackages/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加依赖 AnyLanguageModel（<code>from: "1.4.1"</code>，不开 trait）；新 product 与 target <code>RuntimeViewerIntelligence</code>；<code>RuntimeViewerAppCore</code> 依赖它；新测试 target</td><td>模型调用的唯一入口</td><td class="numeric">1</td></tr>
+      <tr><td>五个 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>经 <code>UpdatePackagesScript.sh</code> 写入 AnyLanguageModel 及其依赖</td><td>锁文件跟清单走</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tuist.swift</code>、<code>LocalPackages.swift</code>、<code>Tuist/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>本地包 target 清单加新 target；需要时给新三方包配 product 类型</td><td>改了包的 target 要同批改 Tuist 描述</td><td class="numeric">1</td></tr>
+      <tr><td><code>TypeInferenceRequest</code></td><td><span class="tag tag-added">新增</span></td><td>上下文：对象名、主接口、对应物接口、相关声明</td><td>与 AppCore 之间的值类型边界</td><td class="numeric">2</td></tr>
+      <tr><td><code>TypeInferenceResponse</code> 等 <code>@Generable</code> 类型</td><td><span class="tag tag-added">新增</span></td><td>输出结构：成员、位置、类型、把握、理由</td><td>让模型只返回需要的内容</td><td class="numeric">2</td></tr>
+      <tr><td><code>TypeInferenceInstructions</code></td><td><span class="tag tag-added">新增</span></td><td>instructions 与 prompt 的拼装</td><td>提示词集中在一处，测试能直接读</td><td class="numeric">2</td></tr>
+      <tr><td><code>TypeInferenceService</code></td><td><span class="tag tag-added">新增</span></td><td>建 session、发请求；<code>@DependencyEntry</code> 暴露</td><td>推断的唯一入口</td><td class="numeric">2</td></tr>
+      <tr><td><code>LanguageModelProviding</code>、<code>EnvironmentLanguageModelProvider</code></td><td><span class="tag tag-added">新增</span></td><td>模型来源协议；读四个环境变量造模型</td><td>共享扩展就绪前的临时来源</td><td class="numeric">2</td></tr>
+      <tr><td><code>Tests/RuntimeViewerIntelligenceTests/</code></td><td><span class="tag tag-added">新增</span></td><td>桩模型与服务、提示词、provider 的测试</td><td>不联网也能测</td><td class="numeric">2</td></tr>
+      <tr><td><code>IntelligenceContextBuilder</code></td><td><span class="tag tag-added">新增</span></td><td>经接口缓存取主接口、对应物接口、相关协议接口，按上限截断</td><td>上下文要带 Swift 对应物</td><td class="numeric">3</td></tr>
+      <tr><td><code>InferredTypeValidator</code>、<code>ValidatedTypeInference</code></td><td><span class="tag tag-added">新增</span></td><td>丢掉对不上成员或位置的结果，查类型名标 verified / unverified</td><td>不信任模型输出</td><td class="numeric">3</td></tr>
+      <tr><td><code>InferredTypeStore</code></td><td><span class="tag tag-added">新增</span></td><td>每个文档一份的内存存储，<code>@RxObserved</code> 发出变化</td><td>内容区跟着结果刷新</td><td class="numeric">4</td></tr>
+      <tr><td><code>InferredTypeMerger</code></td><td><span class="tag tag-added">新增</span></td><td>把结果合进接口的 <code>SemanticString</code>：换类型、行尾加注释</td><td>就地显示</td><td class="numeric">4</td></tr>
+      <tr><td><code>DocumentState</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>lazy var inferredTypeStore</code></td><td>结果跟着文档走</td><td class="numeric">4</td></tr>
+      <tr><td><code>TypeInferenceCoordinator</code></td><td><span class="tag tag-added">新增</span></td><td>串起组上下文、请求、校验、写存储；同一对象同时只跑一次</td><td>让 <code>MainViewModel</code> 只发一个输入</td><td class="numeric">4</td></tr>
+      <tr><td><code>Settings.Developer</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>isIntelligenceEnabled</code>、<code>showsInferredTypes</code> 及 <code>effective…</code></td><td>总开关之下再开关</td><td class="numeric">5</td></tr>
+      <tr><td><code>DeveloperSettingsView</code></td><td><span class="tag tag-changed">修改</span></td><td>加 Intelligence 一节</td><td>用户能开关</td><td class="numeric">5</td></tr>
+      <tr><td><code>ContentTextViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>有结果且开关开着时显示合并后的接口</td><td>就地显示</td><td class="numeric">5</td></tr>
+      <tr><td><code>MainViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>新输入 <code>inferTypes</code>、输出 <code>isInferringTypes</code>、错误提示</td><td>窗口命令进 ViewModel</td><td class="numeric">6</td></tr>
+      <tr><td><code>MainWindowController</code></td><td><span class="tag tag-changed">修改</span></td><td><code>inferTypes(_:)</code> 与菜单校验，<code>#if DEBUG</code></td><td>菜单经 responder chain 到窗口</td><td class="numeric">6</td></tr>
+      <tr><td><code>DebugMenuController</code></td><td><span class="tag tag-changed">修改</span></td><td>Debug 菜单加 <strong>Infer Types</strong>（⌃⌥⌘I）</td><td>入口</td><td class="numeric">6</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppCoreTests/Intelligence/</code></td><td><span class="tag tag-added">新增</span></td><td>上下文、校验、合并、存储、协调器的测试</td><td>每步先写测试</td><td class="numeric">3–6</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>文档索引</td><td class="numeric">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>一次推断的流程</summary>
+    <div class="details-body">
+<pre><code>Debug ▸ Infer Types
+└─ MainWindowController.inferTypes(_:)
+   └─ MainViewModel.Input.inferTypes
+      └─ TypeInferenceCoordinator.inferTypes(for: focusedObject)
+         ├─ IntelligenceContextBuilder.makeRequest(for:)
+         │  ├─ interfaceCache.interface(for: object, options: mergedGenerationOptions(for: object))
+         │  ├─ runtimeEngine.counterpart(for: object)
+         │  │  └─ interfaceCache.interface(for: counterpart, options: mergedGenerationOptions(for: counterpart))
+         │  └─ interfaceCache.interface(for: adoptedProtocol, …)   bounded by total size
+         ├─ TypeInferenceService.inferTypes(for: request)
+         │  └─ LanguageModelSession.respond(to: prompt, generating: TypeInferenceResponse.self)
+         ├─ InferredTypeValidator.validate(response, against: interface, engine: runtimeEngine)
+         └─ documentState.inferredTypeStore.record(validated, for: key)
+
+ContentTextViewModel   (store or showsInferredTypes changes)
+└─ InferredTypeMerger.merge(validated, into: interface) ─► ContentInterface ─► view</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary><code>RuntimeViewerIntelligence</code> 的公开类型</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public struct</span> <span class="token-type">TypeInferenceRequest</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span> {
+    <span class="token-keyword">public struct</span> <span class="token-type">Declaration</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span> {
+        <span class="token-keyword">public var</span> title: <span class="token-type">String</span>
+        <span class="token-keyword">public var</span> text: <span class="token-type">String</span>
+    }
+    <span class="token-keyword">public var</span> subjectName: <span class="token-type">String</span>
+    <span class="token-keyword">public var</span> subject: <span class="token-type">Declaration</span>
+    <span class="token-keyword">public var</span> counterpart: <span class="token-type">Declaration</span>?
+    <span class="token-keyword">public var</span> relatedDeclarations: [<span class="token-type">Declaration</span>]
+}
+
+<span class="token-macro">@Generable</span> <span class="token-keyword">public enum</span> <span class="token-type">InferredMemberKind</span> { <span class="token-keyword">case</span> instanceMethod, classMethod, instanceProperty, classProperty, instanceVariable }
+<span class="token-macro">@Generable</span> <span class="token-keyword">public enum</span> <span class="token-type">InferenceConfidence</span> { <span class="token-keyword">case</span> low, medium, high }
+
+<span class="token-macro">@Generable</span> <span class="token-keyword">public struct</span> <span class="token-type">InferredMember</span> {
+    <span class="token-keyword">public var</span> kind: <span class="token-type">InferredMemberKind</span>
+    <span class="token-keyword">public var</span> name: <span class="token-type">String</span>      <span class="token-comment">// selector, or property / ivar name</span>
+    <span class="token-keyword">public var</span> position: <span class="token-type">Int</span>     <span class="token-comment">// 0 = return value, n = nth argument</span>
+}
+
+<span class="token-macro">@Generable</span> <span class="token-keyword">public struct</span> <span class="token-type">MemberTypeInference</span> {
+    <span class="token-keyword">public var</span> member: <span class="token-type">InferredMember</span>
+    <span class="token-keyword">public var</span> type: <span class="token-type">String</span>          <span class="token-comment">// Objective-C spelling</span>
+    <span class="token-keyword">public var</span> confidence: <span class="token-type">InferenceConfidence</span>
+    <span class="token-keyword">public var</span> reason: <span class="token-type">String</span>
+}
+
+<span class="token-macro">@Generable</span> <span class="token-keyword">public struct</span> <span class="token-type">TypeInferenceResponse</span> {
+    <span class="token-keyword">public var</span> inferences: [<span class="token-type">MemberTypeInference</span>]
+}
+
+<span class="token-keyword">public protocol</span> <span class="token-type">LanguageModelProviding</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">var</span> modelIdentifier: <span class="token-type">String</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">func</span> makeLanguageModel() <span class="token-keyword">throws</span> -&gt; <span class="token-keyword">any</span> <span class="token-type">LanguageModel</span>
+}
+
+<span class="token-keyword">public struct</span> <span class="token-type">TypeInferenceService</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public init</span>(provider: <span class="token-keyword">any</span> <span class="token-type">LanguageModelProviding</span>)
+    <span class="token-keyword">public func</span> inferTypes(for request: <span class="token-type">TypeInferenceRequest</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">TypeInferenceResponse</span>
+}</code></pre>
+      <p>原文里每个字段的 <code>@Guide</code> 描述、<code>@DependencyEntry</code> 写法与 AppCore 一侧的签名都写全了；这里只列形状。</p>
+    </div>
+  </details>
+  <details>
+    <summary>校验、合并与提示词的要点</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>校验</strong>：成员必须能经 <code>declaredMembersByLineNumber()</code> 定位到行；指定位置必须确实印成 <code>id</code> 或 <code>Unknown</code>；类型里的类名、协议名逐个问引擎，全查到标 verified，否则 unverified（照样显示，注释里标明）。</li>
+        <li><strong>位置对 token</strong>：方法行的返回值是 <code>-</code> / <code>+</code> 之后第一对括号，第 n 个参数是第 n 个 selector 片段之后那对括号；属性行是特性之后、名字之前的类型；ivar 行是名字之前的类型。</li>
+        <li><strong>改写 <code>SemanticString</code></strong>：第 4 步先确认能否按组件替换与插入注释；不能就按行改文本再重建，并记进决策日志。</li>
+        <li><strong>存储键</strong>：对象身份 + 主接口文本的 SHA-256 + 模型标识，接口或模型变了就不命中。</li>
+        <li><strong>并发</strong>：协调器在主线程，同一键进行中再发起直接忽略；模型请求在非隔离的 <code>async</code> 函数里跑。</li>
+        <li><strong>提示词</strong>：讲明 <code>id</code> / <code>Unknown</code> 是信息缺失；Swift 对应物是最强证据，<code>__C.</code> 类型要译回 ObjC 写法；只填有证据的位置，不编造上下文里没有的类型名。</li>
+        <li><strong>模型来源</strong>：第一版读 <code>RUNTIME_VIEWER_INTELLIGENCE_PROVIDER</code>（anthropic / openai / ollama）、<code>…_MODEL</code>、<code>…_API_KEY</code>、<code>…_BASE_URL</code>；缺变量时报错并写明缺哪个。默认模型名动手前按 <code>claude-api</code> skill 定，提案不写死。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>RV 现状、两个库、ExtensionKit 与系统设置</summary>
+    <div class="details-body">
+      <h4>RV 现状</h4>
+      <ul>
+        <li>单个对象的接口一律经 <code>interfaceCache.interface(for:options:)</code>、用 <code>mergedGenerationOptions(for:)</code> 取（根 <code>AGENTS.md</code> 开发规则第 7 条）。</li>
+        <li>成员定位到行：<code>RuntimeObjectInterface.declaredMembersByLineNumber()</code> 按「种类 + static + 名字」对 ObjC 属性、方法、ivar；内容区的 <code>declaredMemberLines</code> 就这样算。</li>
+        <li>Swift 对应物：<code>RuntimeObject.counterpartKind</code> 不问引擎就能判断；<code>RuntimeEngine.counterpart(for:)</code> 取出它。</li>
+        <li>Settings › Developer 有总开关与 <code>effective…</code> 约定；页面只在 <code>#if DEBUG</code> 注册。</li>
+        <li>App 没开沙盒，对外连接不需要 entitlement；仓库里没有钥匙串封装和通用 HTTP 客户端；工具栏没有临时活动的 API。</li>
+        <li><code>AppCoreBoundaryTests</code> 只禁 UI 库；swift-syntax 钉 603.0.2。</li>
+      </ul>
+      <h4>AnyLanguageModel 1.4.1</h4>
+      <ul>
+        <li>Foundation Models 同名同义的 API，服务商含 Apple 端上模型、Ollama、Anthropic、OpenAI、Gemini、MLX、llama.cpp 等；云端与 Ollama 都支持 guided generation。</li>
+        <li>最低 macOS 14，<code>swift-tools-version: 6.3</code>，swift-syntax <code>602 ..&lt; 605</code>。</li>
+        <li>trait 默认全关，但清单无条件列着 MLX、llama.swift、swift-transformers、async-http-client 等依赖。<strong>它们会不会照样进锁文件，未验证</strong>，第 1 步实测。</li>
+      </ul>
+      <h4>AnyDecisionModel 0.10.0</h4>
+      <ul>
+        <li>是非题概率、多选一、有序打分，可用于候选类型打分；<strong>最低 macOS 26</strong>，进不了 RV 的包（macOS 15），留给共享扩展。</li>
+      </ul>
+      <h4>ExtensionKit 与系统设置</h4>
+      <ul>
+        <li>系统设置的面板都是 ExtensionKit 扩展：<code>/System/Library/ExtensionKit/Extensions/</code> 下 289 个 <code>.appex</code>，如 <code>DisplaysExt.appex</code> 挂在 <code>com.apple.Settings.extension.ui</code>。</li>
+        <li><code>EXHostViewController</code> macOS 13 起可用；Swift 声明扩展点（<code>AppExtensionPoint</code>）要 macOS 26；绑定时 <code>Identifier(host:name:)</code> 要写宿主的 bundle identifier。</li>
+        <li><strong>一个扩展能否同时给多个宿主用，未验证</strong>，由共享扩展的原型去验证；不影响 RV 一侧的结构。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>九条，均已否决或推到别处</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>规则式推断</strong> —— 否：用户定了交给模型；例子说明命名规则会猜错。</li>
+        <li><strong>自己写 Anthropic / OpenAI 的 HTTP 客户端</strong> —— 否：用户指定 AnyLanguageModel，服务商可换。</li>
+        <li><strong>只用 Apple 端上模型</strong> —— 否：要 macOS 26，上下文小；仍是可选服务商之一。</li>
+        <li><strong>在 MachOObjCSection 渲染层加类型覆盖</strong> —— 暂不：要给公开库加公开 API，只为一个不发布的功能。</li>
+        <li><strong>结果只列在 Inspector</strong> —— 否：用户确认就地替换。</li>
+        <li><strong>在引擎进程里跑推断</strong> —— 否：组上下文要用 App 的接口缓存与焦点对象。</li>
+        <li><strong>先用 Swift 元数据确定性补全 <code>@objc @implementation</code> 类</strong> —— 不在本提案：值得另起一份。</li>
+        <li><strong>RV 自己做服务商设置页</strong> —— 否：用户要跨项目共用的配置扩展。</li>
+        <li><strong>用 AnyDecisionModel 打分</strong> —— 不在 RV：要 macOS 26，放进共享扩展。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见</strong>：只在 Debug 构建里多一项 Debug ▸ Infer Types（⌃⌥⌘I）、Settings › Developer 的 Intelligence 一节、内容区里的推断标注；Release 构建不变。</li>
+    <li><strong>默认值</strong>：Intelligence 默认关；Show Inferred Types 默认开。</li>
+    <li><strong>兼容</strong>：新设置字段都有默认值，旧 <code>settings.json</code> 照常解码；结果只在内存里；key 第一版只来自环境变量。</li>
+    <li><strong>平台</strong>：不变；入口只在 macOS。</li>
+  </ul>
+  <div class="callout callout-warning">
+    <p class="callout-title">要留意</p>
+    <ul>
+      <li>三个 workspace（含发版用的 Distribution）的锁文件都会加上 AnyLanguageModel 及其依赖，Release 也会编译这个模块。</li>
+      <li>依赖规模取决于第 1 步的实测；若 trait 关着也拉进 MLX 等重依赖，停下报告。</li>
+      <li>校验只保证对得上成员与位置、类型名存在，不保证推断正确；unverified 的照样显示并标注。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol start="0">
+    <li><strong>登记草案</strong> —— 行为：<code>proposalIsListedInBothIndexes</code></li>
+    <li><strong>依赖与空模块</strong>：先实测依赖规模 —— <code>packagesResolveWithAnyLanguageModelWithoutTraits</code>、<code>appBuildsWithIntelligenceModuleLinked</code>、<code>tuistCheckPasses</code></li>
+    <li><strong>推断服务</strong> —— <code>instructionsNameIdAndUnknownAsMissingInformation</code>、<code>promptContainsSubjectCounterpartAndRelatedDeclarations</code>、<code>promptOmitsCounterpartSectionWhenThereIsNone</code>、<code>serviceReturnsInferencesTheModelGenerates</code>、<code>environmentProviderBuildsAnthropicModelFromVariables</code>、<code>environmentProviderNamesTheMissingVariable</code></li>
+    <li><strong>上下文与校验</strong> —— <code>contextIncludesSwiftCounterpartForObjCImplementationClass</code>、<code>contextHasNoCounterpartForPlainObjCClass</code>、<code>contextCutsRelatedDeclarationsAtSizeLimit</code>、<code>contextIsNilForSwiftAndCObjects</code>、<code>validatorDropsInferenceForMemberNotInInterface</code>、<code>validatorDropsInferenceForPositionNotPrintedAsIdOrUnknown</code>、<code>validatorMarksTypeWithUnknownNameUnverified</code>、<code>validatorKeepsVerifiedProtocolQualifiedType</code></li>
+    <li><strong>存储、合并与协调</strong>（夹具用 <code>NSApplicationSceneWorkspace</code>）—— <code>mergerReplacesIdReturnTypeOfClassMethod</code>、<code>mergerReplacesTypeOfNthArgument</code>、<code>mergerReplacesUnknownIvarType</code>、<code>mergerReplacesIdPropertyType</code>、<code>mergerAppendsInferredCommentWithConfidence</code>、<code>mergerMarksUnverifiedInference</code>、<code>mergerLeavesOtherLinesUnchanged</code>、<code>storeMissesWhenInterfaceOrModelChanges</code>、<code>coordinatorIgnoresSecondRequestForRunningKey</code></li>
+    <li><strong>设置与内容区</strong> —— <code>developerSettingsDecodeWithoutIntelligenceKeys</code>、<code>effectiveIntelligenceIsOffWhenDeveloperSwitchIsOff</code>、<code>contentShowsMergedInterfaceWhenResultsExistAndSwitchIsOn</code>、<code>contentShowsOriginalInterfaceWhenSwitchIsOff</code></li>
+    <li><strong>菜单命令</strong> —— <code>inferTypesIsUnavailableForSwiftObjects</code>、<code>inferTypesIsDisabledWhileRunning</code>、<code>inferTypesReportsModelError</code>、<code>inferTypesReportsWhenNothingSurvivesValidation</code>；手工验收：<code>registerBridgingSceneHandler:</code> 得到 <code>id&lt;NSApplicationSceneLifecycleHandler&gt;</code>，<code>+shared</code> 得到 <code>NSApplicationSceneWorkspace *</code></li>
+    <li><strong>接上共享扩展</strong>（通用层就绪后）：新 provider、设置窗口嵌入扩展面板、删掉环境变量来源</li>
+  </ol>
+  <p>暂缓：交叉引用当证据、工具栏进度、结果存盘。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>6 条，最近一条：暂停，先做共享扩展</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-03</td><td>Created as Draft</td><td>逆向时 ObjC 接口里大量 <code>id</code> / <code>Unknown</code>，用户想让 RV 推断出具体类型；暂不对外发布，不急。</td></tr>
+          <tr><td class="numeric">2026-12-03</td><td>推断全交给大模型，不写启发式规则</td><td>用户决定。RV 只组上下文、收结构化结果；按属性猜会猜错的例子也支持这个决定。</td></tr>
+          <tr><td class="numeric">2026-12-03</td><td>模型接入用 AnyLanguageModel</td><td>用户指定（同时给出 AnyDecisionModel）；AnyDecisionModel 要 macOS 26，留给共享扩展。</td></tr>
+          <tr><td class="numeric">2026-12-03</td><td>模型配置做成跨项目共用的 ExtensionKit 设置面板，所有 App 共用一个扩展</td><td>用户决定；另立仓库与提案，本提案只依赖它交出的 <code>any LanguageModel</code>，就绪前用环境变量。</td></tr>
+          <tr><td class="numeric">2026-12-03</td><td>结果就地替换并在行尾标注</td><td>先是 agent 的默认选择，看过简报后用户确认。</td></tr>
+          <tr><td class="numeric">2026-12-03</td><td>暂停，先做共享扩展</td><td>用户决定先起草共享扩展的提案并做跨 App 绑定的原型；本草案留在 Draft。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
