@@ -6,7 +6,7 @@ extension RuntimeObject {
     /// longer component throws `NSFileWriteInvalidFileNameError` (Cocoa 642).
     /// C++ template type names (e.g. a fully-spelled `std::unordered_map<…>`)
     /// routinely blow past this, so every export file name is clamped below.
-    private static let maxFileNameByteLength = 255
+    static let maxFileNameByteLength = 255
 
     /// The objects an export writes for this one: itself, and for a C++
     /// class or namespace every class and namespace declared in it, depth

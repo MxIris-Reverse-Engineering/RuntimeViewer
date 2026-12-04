@@ -87,6 +87,7 @@ public enum LocalPackages {
             "RuntimeViewerArchitecturesTests",
             "RuntimeViewerSettingsTests",
             "RuntimeViewerDeviceInjectionTests",
+            "RuntimeViewerSimulatorInstallerTests",
             "RuntimeViewerHelperClientTests",
             "RuntimeViewerEngineManagementTests",
             "RuntimeViewerAppCoreTests",

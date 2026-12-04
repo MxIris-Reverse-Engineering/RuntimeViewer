@@ -634,6 +634,13 @@ let package = Package(
         ),
 
         .testTarget(
+            name: "RuntimeViewerSimulatorInstallerTests",
+            dependencies: [
+                .target(name: "RuntimeViewerSimulatorInstaller", condition: .when(platforms: appkitPlatforms)),
+            ],
+        ),
+
+        .testTarget(
             name: "RuntimeViewerHelperClientTests",
             dependencies: [
                 .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),

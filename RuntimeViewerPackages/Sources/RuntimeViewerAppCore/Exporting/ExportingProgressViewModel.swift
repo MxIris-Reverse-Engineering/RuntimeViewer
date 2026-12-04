@@ -48,6 +48,9 @@ public final class ExportingProgressViewModel: ViewModel<ExportingRoute> {
 
     private var isExporting: Bool = false
 
+    /// The first phase of the export that failed, which fails the export as a whole.
+    private var phaseFailure: (any Error)?
+
     func startExport() {
         if isExporting { return }
         isExporting = true
@@ -107,6 +110,7 @@ public final class ExportingProgressViewModel: ViewModel<ExportingRoute> {
         case .phaseCompleted:
             break
         case .phaseFailed(_, let error):
+            phaseFailure = phaseFailure ?? error
             currentObjectText = error.localizedDescription
         case .objectStarted(let object, let current, let total):
             progressValue = Double(current - 1) / Double(total)
@@ -116,6 +120,14 @@ public final class ExportingProgressViewModel: ViewModel<ExportingRoute> {
         case .objectFailed:
             break
         case .completed(let result):
+            // A phase that failed — the files could not be written — fails the export: it is
+            // shown as the error it is, not as a completed export of interfaces that are not on
+            // disk (CA.43 of the 2026-12-04 codebase audit), as the command-line tool's export does.
+            if let phaseFailure {
+                progressValue = 1.0
+                errorRelay.accept(phaseFailure)
+                return
+            }
             exportingState.exportResult = result
             progressValue = 1.0
             var parts = ["\(result.succeeded) succeeded"]

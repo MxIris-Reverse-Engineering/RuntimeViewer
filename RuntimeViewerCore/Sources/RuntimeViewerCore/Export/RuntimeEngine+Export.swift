@@ -30,11 +30,7 @@ extension RuntimeEngine {
 
         reporter.send(.phaseStarted(.exporting))
         var results: [RuntimeInterfaceExportItem] = []
-        var succeeded = 0
         var failed = 0
-        var objcCount = 0
-        var swiftCount = 0
-        var cPlusPlusCount = 0
         let total = allObjects.count
         // An export keeps its text: it waits for the serving process's type
         // index rather than writing the `__C.` names it would print while the
@@ -62,12 +58,6 @@ extension RuntimeEngine {
                     suggestedFileName: object.exportFileName,
                 )
                 results.append(item)
-                succeeded += 1
-                switch item.group {
-                case .objectiveC: objcCount += 1
-                case .swift: swiftCount += 1
-                case .cPlusPlus: cPlusPlusCount += 1
-                }
                 reporter.send(.objectCompleted(object, runtimeInterface.interfaceString))
             } catch {
                 failed += 1
@@ -78,12 +68,18 @@ extension RuntimeEngine {
 
         reporter.send(.phaseStarted(.writing))
 
+        // An interface counts as succeeded once its file is written, not once it is printed
+        // (CA.43 of the 2026-12-04 codebase audit): a group whose writing fails — the
+        // destination read-only, the disk full — counts every interface of it as failed, the
+        // other groups are still written, and the phase reports the first failure.
+        var writtenCountsByGroup: [RuntimeInterfaceExportItem.Group: Int] = [:]
         var writeFailed = 0
+        var writingFailure: (any Swift.Error)?
 
-        do {
-            for group in RuntimeInterfaceExportItem.Group.allCases {
-                let items = results.filter { $0.group == group }
-                guard !items.isEmpty else { continue }
+        for group in RuntimeInterfaceExportItem.Group.allCases {
+            let items = results.filter { $0.group == group }
+            guard !items.isEmpty else { continue }
+            do {
                 let writeResult = try RuntimeInterfaceExportWriter.write(
                     items,
                     as: group,
@@ -94,10 +90,21 @@ extension RuntimeEngine {
                 for (failedItem, writeError) in writeResult.failedItems {
                     reporter.send(.objectFailed(failedItem.object, writeError))
                 }
+                writtenCountsByGroup[group] = writeResult.writtenCount
                 writeFailed += writeResult.failedItems.count
+            } catch {
+                writeFailed += items.count
+                writingFailure = writingFailure ?? error
             }
+        }
 
-            if configuration.includeMetadata {
+        let writtenObjCCount = writtenCountsByGroup[.objectiveC, default: 0]
+        let writtenSwiftCount = writtenCountsByGroup[.swift, default: 0]
+        let writtenCPlusPlusCount = writtenCountsByGroup[.cPlusPlus, default: 0]
+        let writtenCount = writtenObjCCount + writtenSwiftCount + writtenCPlusPlusCount
+
+        if configuration.includeMetadata {
+            do {
                 let module = try await dispatch(
                     ExportModuleInfoCommand(
                         imagePath: configuration.imagePath,
@@ -107,28 +114,32 @@ extension RuntimeEngine {
                 let metadata = RuntimeInterfaceExportMetadata.make(
                     configuration: configuration,
                     module: module,
-                    objcInterfaceCount: objcCount,
-                    swiftInterfaceCount: swiftCount,
-                    cPlusPlusInterfaceCount: cPlusPlusCount,
-                    succeeded: succeeded,
+                    objcInterfaceCount: writtenObjCCount,
+                    swiftInterfaceCount: writtenSwiftCount,
+                    cPlusPlusInterfaceCount: writtenCPlusPlusCount,
+                    succeeded: writtenCount,
                     failed: failed + writeFailed,
                 )
                 try RuntimeInterfaceExportWriter.writeMetadata(metadata, to: configuration.directory)
+            } catch {
+                writingFailure = writingFailure ?? error
             }
+        }
 
+        if let writingFailure {
+            reporter.send(.phaseFailed(.writing, writingFailure))
+        } else {
             reporter.send(.phaseCompleted(.writing))
-        } catch {
-            reporter.send(.phaseFailed(.writing, error))
         }
 
         let duration = CFAbsoluteTimeGetCurrent() - startTime
         let result = RuntimeInterfaceExportResult(
-            succeeded: succeeded,
+            succeeded: writtenCount,
             failed: failed + writeFailed,
             totalDuration: duration,
-            objcCount: objcCount,
-            swiftCount: swiftCount,
-            cPlusPlusCount: cPlusPlusCount,
+            objcCount: writtenObjCCount,
+            swiftCount: writtenSwiftCount,
+            cPlusPlusCount: writtenCPlusPlusCount,
         )
         reporter.send(.completed(result))
     }
