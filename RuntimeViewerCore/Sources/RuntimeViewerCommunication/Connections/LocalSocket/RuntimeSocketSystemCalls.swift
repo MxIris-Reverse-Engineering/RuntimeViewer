@@ -19,6 +19,10 @@ protocol RuntimeSocketSystemCalls: Sendable {
     /// `shutdown(2)` in both directions.
     func shutdown(_ socketDescriptor: Int32)
 
+    /// Wakes an `accept(2)` blocked on a listening socket, which `shutdown`
+    /// does not do on Darwin, by connecting to it.
+    func wakeAccept(onListeningSocket socketDescriptor: Int32)
+
     /// `close(2)`.
     func close(_ socketDescriptor: Int32)
 }

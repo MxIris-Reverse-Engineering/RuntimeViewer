@@ -180,7 +180,7 @@ final class RuntimeLocalSocketServerConnection: RuntimeHandlerReplayingConnectio
 
         #log(.info, "Server listening on \(self.bindAddress, privacy: .public):\(self.port, privacy: .public)")
 
-        listeningDescriptor.withLock { $0 = RuntimeSocketDescriptor(serverSocketFD, systemCalls: systemCalls) }
+        listeningDescriptor.withLock { $0 = RuntimeSocketDescriptor(serverSocketFD, systemCalls: systemCalls, isListening: true) }
 
         // Start accepting connections in background (non-blocking)
         startAcceptingConnections()
@@ -258,9 +258,9 @@ final class RuntimeLocalSocketServerConnection: RuntimeHandlerReplayingConnectio
     /// is accepted (`ECONNABORTED`) and when the process is out of descriptors
     /// (`EMFILE`, `ENFILE`); returning then would leave a server that listens
     /// on and never takes a client again. Only ``stop()`` ends the loop: it
-    /// invalidates the descriptor, whose shutdown wakes the `accept` blocked in
-    /// it with a connection of its own (Darwin's `shutdown(2)` does not wake
-    /// one on a listening socket; CA.37 of the 2026-12-04 codebase audit). So
+    /// invalidates the descriptor, which wakes the `accept` blocked in it with a
+    /// connection of its own (Darwin's `shutdown(2)` does not wake one on a
+    /// listening socket; CA.37 of the 2026-12-04 codebase audit). So
     /// it is the descriptor being invalidated, not what `accept` returns, that
     /// ends the loop, and the connection is dropped. `EINTR` is retried at
     /// once; any other error after a pause that doubles up to a second, so one

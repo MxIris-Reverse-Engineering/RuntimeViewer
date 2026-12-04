@@ -15,8 +15,13 @@ struct RuntimeDarwinSocketSystemCalls: RuntimeSocketSystemCalls {
         Darwin.send(socketDescriptor, buffer.baseAddress, buffer.count, 0)
     }
 
-    /// Shuts a connected socket down, and wakes the `accept` blocked on a
-    /// listening one.
+    func shutdown(_ socketDescriptor: Int32) {
+        _ = Darwin.shutdown(socketDescriptor, SHUT_RDWR)
+    }
+
+    /// Makes a connection to the listening socket's own address — the
+    /// loopback address when it is bound to every address — and lets go of it
+    /// once it is made, a second at most.
     ///
     /// Darwin's `shutdown(2)` leaves a socket that is not connected alone —
     /// `soshutdown` answers `ENOTCONN` before it touches it — so it wakes no
@@ -24,11 +29,11 @@ struct RuntimeDarwinSocketSystemCalls: RuntimeSocketSystemCalls {
     /// client however long that takes, holding the socket and its port (CA.37
     /// of the 2026-12-04 codebase audit). Closing the socket would wake it,
     /// but not while another thread may still be about to use the number
-    /// (`RuntimeSocketDescriptor`). A client does wake it: a connection made to
-    /// the socket's own address, which the accepting loop takes and drops, as
-    /// it is invalidated by then.
-    func shutdown(_ socketDescriptor: Int32) {
-        guard Darwin.shutdown(socketDescriptor, SHUT_RDWR) != 0, errno == ENOTCONN, Self.isListening(socketDescriptor) else { return }
+    /// (`RuntimeSocketDescriptor`). A client does wake it, and the accepting
+    /// loop, invalidated by then, drops it. Whether a socket is listening
+    /// cannot be asked of it instead: Darwin's `getsockopt(2)` does not answer
+    /// `SO_ACCEPTCONN`.
+    func wakeAccept(onListeningSocket socketDescriptor: Int32) {
         Self.connectToListeningSocket(socketDescriptor)
     }
 
@@ -38,16 +43,6 @@ struct RuntimeDarwinSocketSystemCalls: RuntimeSocketSystemCalls {
 
     // MARK: - Waking an Accept
 
-    private static func isListening(_ socketDescriptor: Int32) -> Bool {
-        var acceptsConnections: Int32 = 0
-        var length = socklen_t(MemoryLayout<Int32>.size)
-        guard getsockopt(socketDescriptor, SOL_SOCKET, SO_ACCEPTCONN, &acceptsConnections, &length) == 0 else { return false }
-        return acceptsConnections != 0
-    }
-
-    /// Connects to the IPv4 address the listening socket is bound to — the
-    /// loopback address when it is bound to every address — and lets go of
-    /// the connection once it is made, a second at most.
     private static func connectToListeningSocket(_ listeningSocketDescriptor: Int32) {
         var address = sockaddr_in()
         var addressLength = socklen_t(MemoryLayout<sockaddr_in>.size)
