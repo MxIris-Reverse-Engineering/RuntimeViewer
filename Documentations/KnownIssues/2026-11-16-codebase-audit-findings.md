@@ -19,4 +19,4 @@
 | CA.32 | `Then.swift` 在 AppCore、AppUI、RuntimeViewerUI、App 与 iOS App 各有一份 | Nit | 不修：每份都是模块内部的 `protocol Then`，不对外导出 `then`；合成一份公开的，就会进各模块的公开接口 | 有了适合放它的 `package` 级共享模块 |
 | CA.33 | `BatchExportingState` 的 `@RxObserved var` 没有 `private(set)` | False positive | 不修：它是几个步骤 ViewModel 与协调器共同写入的状态对象，不是 ViewModel，「ViewModel 的状态 `private(set)`」那条规则不适用 | 它被改成某个 ViewModel 独占 |
 | CA.34 | Catalyst helper 的 `AppDelegate` 手写 `Logger(subsystem:category:)` | False positive | 不修：它是不链接任何包的外壳（根 `AGENTS.md`「a shell links no package」），用不了 FrameworkToolbox 的日志宏。同一批发现里 `ServicePluginEntry` 的手写 `Logger` 能链接日志宏，仍算违规 | 外壳改为链接包 |
-| CA.35 | App target 里有 18 个 ViewModel（Main、Exporting、BatchExporting、Specialization、MCP、Attach 等），不在 AppCore | Nit | 不修：没有规则禁止，只是这些 ViewModel 测不到；算覆盖缺口，不算违规 | 规则改为要求 ViewModel 都在 AppCore |
+| CA.35 | App target 里有 18 个 ViewModel（Main、Exporting、BatchExporting、Specialization、MCP、Attach 等），不在 AppCore | Nit | 已解决（2026-12-04 体检时用户确认）：原裁决为不修，理由是没有规则禁止；之后规则改为 ViewModel 全放 AppCore（提案 0096，`AppTargetBoundaryTests` 把关），App 与 iOS target 里已一个不剩 | — |

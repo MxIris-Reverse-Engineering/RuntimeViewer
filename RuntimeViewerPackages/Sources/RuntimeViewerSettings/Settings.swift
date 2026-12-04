@@ -64,13 +64,16 @@ public final class Settings {
         URL.applicationSupportDirectory.appending(path: applicationDirectoryName, directoryHint: .isDirectory)
     }
 
+    /// `~/Library/Application Support/<applicationDirectoryName>/settings.json`, the file ``store``
+    /// keeps the settings in.
+    public static var settingsFileURL: URL {
+        applicationDirectoryURL.appending(path: "settings.json")
+    }
+
     @MainActor
     public static let store = SettingsStore(
         defaultValue: Settings(),
-        storage: FileSystemSettingsStorage(
-            applicationDirectoryName: applicationDirectoryName,
-            fileName: "settings.json"
-        )
+        storage: FileSystemSettingsStorage(fileURL: settingsFileURL)
     )
 }
 
@@ -106,7 +109,7 @@ extension Settings: PersistentSettings {
 @Loggable
 @dynamicMemberLookup
 public final class SettingsAccess {
-    fileprivate static let shared = SettingsAccess(store: Settings.store)
+    fileprivate static let shared = SettingsAccess(store: Settings.store, settingsFileURL: Settings.settingsFileURL)
 
     private let store: SettingsStore<Settings>
 
@@ -114,9 +117,14 @@ public final class SettingsAccess {
     /// that they ran: the standard defaults, or a suite of a test's own.
     private let legacyUserDefaults: UserDefaults
 
-    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard) {
+    /// The file `store` keeps the settings in, which a load that cannot read it moves aside; `nil`
+    /// for a store that keeps them elsewhere, such as in memory.
+    private let settingsFileURL: URL?
+
+    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard, settingsFileURL: URL? = nil) {
         self.store = store
         self.legacyUserDefaults = legacyUserDefaults
+        self.settingsFileURL = settingsFileURL
     }
 
     /// Whether the last ``load()`` or ``loadSynchronously()`` found stored
@@ -165,9 +173,42 @@ public final class SettingsAccess {
         case .failed(let error):
             // The file is there, only unreadable: someone has used the app.
             didFindStoredSettingsOnLoad = true
-            #log(.debug, "Failed to load settings, using defaults. (\(error, privacy: .public))")
+            #log(.error, "Failed to load settings, using defaults. (\(error, privacy: .public))")
+            keepUnreadableSettingsFile()
         }
     }
+
+    /// Renames a settings file that did not decode aside, `settings.corrupted-<time>.json` beside
+    /// it, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The store goes
+    /// on with the defaults and leaves the file alone, but the app saves the defaults as it quits —
+    /// over the only copy of the user's settings, which a later build or a person could still read.
+    /// Named as `ResilientFileStorage` names the files of `AppDefaults` it cannot read, and never
+    /// over an earlier one.
+    private func keepUnreadableSettingsFile() {
+        guard let settingsFileURL else { return }
+        let timestamp = Self.unreadableFileTimestampFormatter.string(from: Date())
+        let baseURL = settingsFileURL.deletingPathExtension()
+        var keptFileURL = baseURL.appendingPathExtension("corrupted-\(timestamp)").appendingPathExtension("json")
+        var attempt = 2
+        while FileManager.default.fileExists(atPath: keptFileURL.path) {
+            keptFileURL = baseURL.appendingPathExtension("corrupted-\(timestamp)-\(attempt)").appendingPathExtension("json")
+            attempt += 1
+        }
+        do {
+            try FileManager.default.moveItem(at: settingsFileURL, to: keptFileURL)
+            #log(.error, "Kept the unreadable settings as \(keptFileURL.path, privacy: .public)")
+        } catch {
+            #log(.error, "Could not keep the unreadable settings aside: \(error, privacy: .public)")
+        }
+    }
+
+    private static let unreadableFileTimestampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
 
     private func runMigrations() {
         migrateLegacyThemeProfileIfNeeded()

@@ -78,7 +78,11 @@ public final class FrameworkLoader {
 
     var imageLoading = ImageLoading.live
 
-    private unowned let documentState: DocumentState
+    /// Weak, and read again after every suspension, never held across one: the loads run in tasks
+    /// that hold the loader and not the document, and go on after a window closes in the middle of
+    /// one (CA.36 of the 2026-12-04 codebase audit). Once the document is gone the loader starts
+    /// nothing more.
+    private weak var documentState: DocumentState?
 
     /// Every framework the window asked for, for loading again in a new instance.
     private var requestedFrameworkURLs: [URL] = []
@@ -101,9 +105,8 @@ public final class FrameworkLoader {
     /// Loads `frameworkURLs` into the window's engine, in order, stopping at
     /// the first one refused.
     public func load(frameworksAt frameworkURLs: [URL]) async {
-        guard !frameworkURLs.isEmpty else { return }
-        let engine = documentState.runtimeEngine
-        presentsInEditorArea = documentState.editorArea.hasShownNothing
+        guard !frameworkURLs.isEmpty, let engine = documentState?.runtimeEngine else { return }
+        presentsInEditorArea = documentState?.editorArea.hasShownNothing ?? false
         for frameworkURL in frameworkURLs where !requestedFrameworkURLs.contains(frameworkURL) {
             requestedFrameworkURLs.append(frameworkURL)
         }
@@ -120,15 +123,16 @@ public final class FrameworkLoader {
 
     /// Tries the refused framework again, then the ones after it.
     public func retry() async {
-        guard case .failed(let failure) = state else { return }
-        await loadSequence([failure.frameworkURL] + failure.remainingFrameworkURLs, on: documentState.runtimeEngine)
+        guard case .failed(let failure) = state, let engine = documentState?.runtimeEngine else { return }
+        await loadSequence([failure.frameworkURL] + failure.remainingFrameworkURLs, on: engine)
     }
 
     /// Loads what the diagnosis says to load first, dependencies before
     /// dependents, then tries the refused framework again.
     public func applyRemedy() async {
-        guard case .failed(let failure) = state, failure.offersRemedies, let remedy = failure.diagnosis.remedy else { return }
-        let engine = documentState.runtimeEngine
+        guard case .failed(let failure) = state, failure.offersRemedies, let remedy = failure.diagnosis.remedy,
+              let engine = documentState?.runtimeEngine
+        else { return }
         if let hostApplicationPath = remedy.hostApplicationPath {
             hostApplicationURL = URL(fileURLWithPath: hostApplicationPath)
         }
@@ -144,6 +148,8 @@ public final class FrameworkLoader {
                 return
             case .instanceStopped:
                 setState(.instanceStopped(.init(frameworkURLs: requestedFrameworkURLs, interruptedFrameworkURL: imageURL)))
+                return
+            case .documentClosed:
                 return
             }
         }
@@ -169,11 +175,13 @@ public final class FrameworkLoader {
     /// Loads every framework the window asked for again, in the new instance
     /// its connection came back to.
     public func loadAgain() async {
-        guard case .instanceStopped(let interruption) = state, let firstFrameworkURL = interruption.frameworkURLs.first else { return }
-        let engine = documentState.runtimeEngine
+        guard case .instanceStopped(let interruption) = state, let firstFrameworkURL = interruption.frameworkURLs.first,
+              let engine = documentState?.runtimeEngine
+        else { return }
         setState(.loading(.init(frameworkURL: firstFrameworkURL, position: 1, count: interruption.frameworkURLs.count)))
         await imageLoading.waitUntilReady(engine)
-        presentsInEditorArea = documentState.editorArea.hasShownNothing
+        guard let hasShownNothing = documentState?.editorArea.hasShownNothing else { return }
+        presentsInEditorArea = hasShownNothing
         await loadSequence(interruption.frameworkURLs, on: engine)
     }
 
@@ -183,6 +191,8 @@ public final class FrameworkLoader {
         case loaded
         case refused(any Error)
         case instanceStopped
+        /// The window closed: nothing more is loaded or shown for it.
+        case documentClosed
     }
 
     private func loadSequence(_ frameworkURLs: [URL], on engine: RuntimeEngine) async {
@@ -211,6 +221,8 @@ public final class FrameworkLoader {
             case .instanceStopped:
                 setState(.instanceStopped(.init(frameworkURLs: requestedFrameworkURLs, interruptedFrameworkURL: frameworkURL)))
                 return
+            case .documentClosed:
+                return
             }
         }
         setState(.idle)
@@ -219,6 +231,7 @@ public final class FrameworkLoader {
 
     private func loadImage(at imagePath: String, on engine: RuntimeEngine) async -> LoadOutcome {
         let imageLoading = imageLoading
+        guard let documentState else { return .documentClosed }
         do {
             try await documentState.recordingManualLoad(ofImageAt: imagePath) { _ in
                 try await imageLoading.loadImage(engine, imagePath)
@@ -267,8 +280,7 @@ public final class FrameworkLoader {
     }
 
     private func diagnoseAgainAndApplyRemedy() async {
-        guard case .failed(var failure) = state, failure.offersRemedies else { return }
-        let engine = documentState.runtimeEngine
+        guard case .failed(var failure) = state, failure.offersRemedies, let engine = documentState?.runtimeEngine else { return }
         do {
             failure.diagnosis = try await imageLoading.diagnoseImageLoad(
                 engine,
@@ -290,13 +302,13 @@ public final class FrameworkLoader {
     /// image page, which indexes it.
     private func openImageIfNothingIsShown(_ imagePath: String?, on engine: RuntimeEngine) {
         guard Self.isFrameworkInstance(engine), presentsInEditorArea,
-              let imagePath, documentState.runtimeEngine === engine, documentState.editorArea.hasShownNothing
+              let imagePath, let documentState, documentState.runtimeEngine === engine, documentState.editorArea.hasShownNothing
         else { return }
         documentState.selectionRouter.trigger(.openImage(imagePath, in: .focusedTab))
     }
 
     private func setState(_ newState: FrameworkLoadState) {
-        let isFrameworkInstance = Self.isFrameworkInstance(documentState.runtimeEngine)
+        let isFrameworkInstance = documentState.map { Self.isFrameworkInstance($0.runtimeEngine) } ?? false
         switch newState {
         case .idle:
             showsPageInEmptyPanes = false
@@ -325,7 +337,7 @@ public final class FrameworkLoader {
                     guard let self else { return }
                     let wasReady = self.followedEngineWasReady
                     self.followedEngineWasReady = engineState.isReady
-                    guard wasReady, !engineState.isReady, self.documentState.runtimeEngine === engine else { return }
+                    guard wasReady, !engineState.isReady, self.documentState?.runtimeEngine === engine else { return }
                     switch self.state {
                     case .idle, .failed:
                         guard !self.requestedFrameworkURLs.isEmpty else { return }

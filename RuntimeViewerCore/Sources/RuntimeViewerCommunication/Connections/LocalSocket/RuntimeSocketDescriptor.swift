@@ -9,8 +9,10 @@ import FoundationToolbox
 /// the number to the next `open`, `socket` or `pipe` in the process, and a late
 /// `recv` then reads that file's data, a late `send` writes into it and a late
 /// `close` closes it. So invalidating only shuts the socket down — which wakes
-/// every call blocked on it — and the descriptor is closed when the last call
-/// in flight has returned, exactly once. No call starts once it is invalidated.
+/// every call blocked on a connected socket — or, for a listening one, makes a
+/// connection to it, as Darwin's `shutdown(2)` wakes no `accept` — and the
+/// descriptor is closed when the last call in flight has returned, exactly
+/// once. No call starts once it is invalidated.
 ///
 /// `@unchecked Sendable`: the descriptor and the system calls never change, and
 /// the rest is behind a `Mutex`.
@@ -22,13 +24,20 @@ final class RuntimeSocketDescriptor: @unchecked Sendable {
 
     private let socketDescriptor: Int32
     private let systemCalls: any RuntimeSocketSystemCalls
+    private let isListening: Bool
     private let state = Mutex(State())
 
     /// Takes ownership of `socketDescriptor`: it is closed through
     /// `systemCalls` once invalidated and no longer in use.
-    init(_ socketDescriptor: Int32, systemCalls: any RuntimeSocketSystemCalls) {
+    ///
+    /// - Parameter isListening: Whether `socketDescriptor` listens, so that
+    ///   invalidating it wakes the `accept` blocked on it the way that works
+    ///   for a listening socket. The socket cannot be asked: Darwin does not
+    ///   answer `SO_ACCEPTCONN`.
+    init(_ socketDescriptor: Int32, systemCalls: any RuntimeSocketSystemCalls, isListening: Bool = false) {
         self.socketDescriptor = socketDescriptor
         self.systemCalls = systemCalls
+        self.isListening = isListening
     }
 
     /// Whether ``invalidate()`` has been called.
@@ -40,7 +49,7 @@ final class RuntimeSocketDescriptor: @unchecked Sendable {
     /// `nil` without running it once the descriptor is invalidated.
     ///
     /// `body` may block — in `recv`, `send` or `accept` — and is woken by
-    /// ``invalidate()``, which shuts the socket down.
+    /// ``invalidate()``.
     func withDescriptor<Result>(_ body: (Int32) throws -> Result) rethrows -> Result? {
         let mayUse = state.withLock { current in
             guard !current.isInvalidated else { return false }
@@ -52,7 +61,8 @@ final class RuntimeSocketDescriptor: @unchecked Sendable {
         return try body(socketDescriptor)
     }
 
-    /// Shuts the socket down and closes it as soon as no call is using it.
+    /// Wakes every call blocked on the socket and closes it as soon as no call
+    /// is using it.
     ///
     /// - Returns: `true` for the call that invalidated it, `false` for every
     ///   later one.
@@ -68,6 +78,9 @@ final class RuntimeSocketDescriptor: @unchecked Sendable {
         }
         guard isFirst else { return false }
         systemCalls.shutdown(socketDescriptor)
+        if isListening {
+            systemCalls.wakeAccept(onListeningSocket: socketDescriptor)
+        }
         endCall()
         return true
     }

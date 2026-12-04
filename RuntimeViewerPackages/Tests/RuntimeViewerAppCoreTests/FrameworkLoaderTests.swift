@@ -257,6 +257,66 @@ struct FrameworkLoaderTests {
         #expect(fixture.loader.showsPageInEmptyPanes)
     }
 
+    /// CA.36 of the 2026-12-04 codebase audit: the loads run in tasks that hold the loader and not
+    /// the document, so closing the window while one waits frees the document under it. The loader
+    /// held the document `unowned`, and the next step read it and aborted the process in
+    /// `swift_abortRetainUnowned`. The load runs in a process of its own so that the abort shows as
+    /// its exit status; 2 is a setup that did not go as the test needs.
+    @Test("a load still going when its window closes leaves the closed document alone")
+    func loadOutlivingItsDocumentLeavesItAlone() async {
+        await #expect(processExitsWith: .success) {
+            await FrameworkLoaderTests.closeTheDocumentWhileALoadWaitsForTheInstance()
+        }
+    }
+
+    /// Holds a load at the instance becoming ready until the test lets it go on.
+    @MainActor
+    private final class ReadinessGate {
+        private var continuation: CheckedContinuation<Void, Never>?
+
+        var isHoldingALoad: Bool { continuation != nil }
+
+        func wait() async {
+            await withCheckedContinuation { continuation = $0 }
+        }
+
+        func open() {
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
+    /// Not `private`: the exit test calls it from the body the `#expect` macro moves out of this type.
+    static func closeTheDocumentWhileALoadWaitsForTheInstance() async {
+        guard let frameworks = try? makeFrameworks(["Foo"]) else { exit(2) }
+        let environment = ViewModelTestEnvironment()
+        var documentState: DocumentState? = environment.make { DocumentState(runtimeEngine: frameworkInstanceEngine()) }
+        weak let releasedDocumentState = documentState
+        guard let loader = documentState?.frameworkLoader else { exit(2) }
+        let gate = ReadinessGate()
+        let script = Script()
+        loader.imageLoading = FrameworkLoader.ImageLoading(
+            loadImage: script.imageLoading.loadImage,
+            diagnoseImageLoad: script.imageLoading.diagnoseImageLoad,
+            waitUntilReady: { _ in await gate.wait() }
+        )
+
+        // As the app starts a load: a task that holds the loader, not the document.
+        let load = Task { await loader.load(frameworksAt: frameworks) }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !gate.isHoldingALoad {
+            guard ContinuousClock.now < deadline else { exit(2) }
+            await Task.yield()
+        }
+
+        // The window closes.
+        documentState = nil
+        guard releasedDocumentState == nil else { exit(2) }
+
+        gate.open()
+        await load.value
+    }
+
     @Test("Load Again loads every framework the window asked for")
     func loadAgainReloadsEveryRequestedFramework() async throws {
         let frameworks = try Self.makeFrameworks(["Foo", "Bar"])

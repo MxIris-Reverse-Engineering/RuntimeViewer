@@ -111,6 +111,11 @@ final class ScriptedSocketSystemCalls: RuntimeSocketSystemCalls, @unchecked Send
         system.shutdown(socketDescriptor)
     }
 
+    func wakeAccept(onListeningSocket socketDescriptor: Int32) {
+        if rejectIfClosed("wakeAccept", socketDescriptor) != nil { return }
+        system.wakeAccept(onListeningSocket: socketDescriptor)
+    }
+
     func close(_ socketDescriptor: Int32) {
         if rejectIfClosed("close", socketDescriptor) != nil { return }
         let holds: Bool = withLock {
