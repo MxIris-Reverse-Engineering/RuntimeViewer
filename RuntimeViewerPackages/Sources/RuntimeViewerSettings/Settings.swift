@@ -114,9 +114,14 @@ public final class SettingsAccess {
     /// that they ran: the standard defaults, or a suite of a test's own.
     private let legacyUserDefaults: UserDefaults
 
-    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard) {
+    /// The file `store` keeps the settings in; `nil` for a store that keeps them elsewhere, such as
+    /// in memory.
+    private let settingsFileURL: URL?
+
+    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard, settingsFileURL: URL? = nil) {
         self.store = store
         self.legacyUserDefaults = legacyUserDefaults
+        self.settingsFileURL = settingsFileURL
     }
 
     /// Whether the last ``load()`` or ``loadSynchronously()`` found stored

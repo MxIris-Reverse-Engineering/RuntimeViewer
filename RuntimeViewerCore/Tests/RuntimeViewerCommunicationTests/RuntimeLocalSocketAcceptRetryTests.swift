@@ -48,6 +48,40 @@ struct RuntimeLocalSocketAcceptRetryTests {
         #expect(systemCalls.acceptCalls == acceptCallsAfterStopping, "The accept loop kept calling accept after the server stopped.")
     }
 
+    /// Stopping a server whose loop waits in `accept` frees its port, so the same target can be
+    /// injected into again (CA.37 of the 2026-12-04 codebase audit). Darwin's `shutdown(2)` leaves a
+    /// listening socket alone — `soshutdown` answers `ENOTCONN` for a socket that is not connected —
+    /// and wakes no `accept` blocked on it; a stop that only shut the socket down left the loop
+    /// blocked, the socket open and the port taken, and a server for the same identifier failed to
+    /// bind with `EADDRINUSE`. The system's own calls: the scripted ones cannot show what the kernel
+    /// does.
+    @Test("Stopping the server frees its port for a server of the same identifier")
+    func stoppingServerFreesItsPort() async throws {
+        let identifier = "test-accept-stop-port-\(UUID().uuidString)"
+        let server = RuntimeLocalSocketServerConnection(identifier: identifier)
+        try await server.start()
+        // Long enough for the loop to be blocked in `accept`.
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        server.stop()
+
+        let restartedServer = RuntimeLocalSocketServerConnection(identifier: identifier)
+        defer { restartedServer.stop() }
+        var lastError: (any Error)?
+        let deadline = Date().addingTimeInterval(2)
+        repeat {
+            do {
+                try await restartedServer.start()
+                lastError = nil
+                break
+            } catch {
+                lastError = error
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+        } while Date() < deadline
+        #expect(lastError == nil, "A server for the same identifier could not listen two seconds after the first stopped: \(String(describing: lastError))")
+    }
+
     private static func waitUntilConnected(_ server: RuntimeLocalSocketServerConnection, timeout: TimeInterval) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
