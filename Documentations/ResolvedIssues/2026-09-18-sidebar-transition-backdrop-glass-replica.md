@@ -3,6 +3,7 @@
 **调查日期：** 2026-09-17 ～ 2026-09-18
 **修复落地：** 本日，见 `App/NavigationTransitionBackdropController.swift`（侧栏导航控制器的 `NSNavigationControllerDelegate`：macOS 27 起 push / pop 开始时在两页下面各插一块 `GlassEffectReplicaView`、转场完成即卸载，26 保留 `windowBackgroundColor`）、`Sidebar/SidebarNavigationController.swift`（只负责把它设为 delegate）、`Base/TabViewController.swift` 与 `Base/ViewControllers.swift`（页面在 macOS 26+ 保持透明，不再常驻任何背景）；`GlassEffectReplicaView` 本体在 UIFoundation 的 `AppleInternal` trait 下，提案 `draft-glass-effect-replica-view`
 **所属分支：** `next`
+**后续（2026-12-03）：** 转场垫底整套删除，改由 AppKitPlus-Release 0.26.0 的 `NSNavigationController.coveredPageClipping` 裁掉被盖住的页，见文末「后续」
 **Severity：** Minor —— 功能正确，但侧栏每次 push / pop 时整块背景会闪一下颜色，用户描述为「突兀」
 **触发场景：** 用户反馈 —— macOS 15 时两页各套一个 `NSVisualEffectView` 完全看不出来；26 起 split view 给 sidebar 塞了 `NSGlassEffectView`，`NSVisualEffectView` 显得格格不入；27 玻璃样式又改，之前转场用的 `windowBackgroundColor` 变成明显的一块深色
 
@@ -105,7 +106,7 @@ bar 按钮改为自持 tint，`NSBarButtonItem.tintColor` 只写它生成的按�
 - 让两页保持透明、用 mask 裁掉被盖住的那页（不依赖私有 API）：像素上等价，但 AppKitPlus 默认的
   `NSParallaxTransitionController` 给上面那页整层加投影、下面盖一层 dimming，两页透明时投影和 dimming
   会从上面那页透出来，得换 UIKit 风格的 `NSNavigationParallaxTransitionController` 并放弃手势返回。
-  留作私有 API 失效时的退路。
+  留作私有 API 失效时的退路。**2026-12-03 起正是用的这条**，挡路的投影与 dimming 由 AppKitPlus 改掉了，见文末「后续」。
 
 ## 修复
 
@@ -149,3 +150,22 @@ bar 按钮改为自持 tint，`NSBarButtonItem.tintColor` 只写它生成的按�
   对它的 pin（`from: "0.4.2"` / `from: "0.3.1"`）都不用改，resolve 时统一落到 0.4.3。
 - 可选加固没做：让 `GlassEffectReplicaView` 像钉 group 名一样钉住内层玻璃的 `tintColor`，防其它
   UIKit 移植库再往里写。
+
+## 后续（2026-12-03）：改由 AppKitPlus 裁掉被盖住的页
+
+AppKitPlus-Release 0.26.0（AppKitPlus 的提案 0149）给 `NSNavigationController` 加了 `coveredPageClipping`：
+push / pop 期间给下层页的 layer 挂一个遮罩，把它连同 dimming 裁到上层页的前缘为止，默认视差转场的投影也改由一块
+只在页外显示的阴影视图来画。默认值 `.automatic` 在导航控制器位于 `NSGlassEffectView` 或 `NSVisualEffectView`
+之内时开启，侧栏两种系统上都满足。上层页透明时露出来的就是侧栏玻璃本身，不可能对不上，也不用任何私有接口。
+这正是上面「已排除的路线」最后一条：当时像素上等价、只因投影和 dimming 会从透明的上层页透出来而没用，
+这两处现在由框架处理。
+
+RuntimeViewer 这一侧随之：
+
+- 删掉 `NavigationTransitionBackdropController`（当时已搬到 RuntimeViewerUI），`SidebarNavigationController`
+  不再设 delegate，27 上的 `GlassEffectReplicaView` 与 26 上的 `windowBackgroundColor` 两条分支都没了。
+  它的 `didShow` 里还有一行把导航控制器的视图标脏重画，是 2025-09 适配 macOS 26 时加的、没记原因，一起删了；
+  26 上 push / pop 之后若出现没重画的残影，先查它。
+- 两个内容页仍在用的 `_backgroundColor` 键值编码桥搬到 `RuntimeViewerUI/AppKit/NSView+BackgroundColor.swift`。
+- UIFoundation 的 `GlassEffectReplicaView` 不再被 RuntimeViewer 使用，留在 UIFoundation 给别的场合。
+- 没有逐帧实测，转场观感由用户在 macOS 26 与 27 上实机确认。
