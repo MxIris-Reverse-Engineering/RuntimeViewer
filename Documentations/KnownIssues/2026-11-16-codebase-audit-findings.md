@@ -2,7 +2,8 @@
 
 审查对象：`next` @ `0a0003b8` 整个仓库，首次代码库体检。完整报告（发现 CA.1–CA.30、四问与修复验证）见
 [`Reviews/CodebaseAudits/CodebaseAudit20261116.md`](../Reviews/CodebaseAudits/CodebaseAudit20261116.md)；本文件只登记
-经用户确认、判为不修、暂不修或误报的条目，供以后的审查与体检跳过。
+经用户确认、判为不修、暂不修或误报的条目，供以后的审查与体检跳过。之后各轮体检的裁决也接着登记在这里：CA.39 起出自
+[`CodebaseAudit20261204-2.md`](../Reviews/CodebaseAudits/CodebaseAudit20261204-2.md)。
 
 **约定**
 - ID 接着体检报告编号，为 `CA.<N>`。
@@ -20,3 +21,5 @@
 | CA.33 | `BatchExportingState` 的 `@RxObserved var` 没有 `private(set)` | False positive | 不修：它是几个步骤 ViewModel 与协调器共同写入的状态对象，不是 ViewModel，「ViewModel 的状态 `private(set)`」那条规则不适用 | 它被改成某个 ViewModel 独占 |
 | CA.34 | Catalyst helper 的 `AppDelegate` 手写 `Logger(subsystem:category:)` | False positive | 不修：它是不链接任何包的外壳（根 `AGENTS.md`「a shell links no package」），用不了 FrameworkToolbox 的日志宏。同一批发现里 `ServicePluginEntry` 的手写 `Logger` 能链接日志宏，仍算违规 | 外壳改为链接包 |
 | CA.35 | App target 里有 18 个 ViewModel（Main、Exporting、BatchExporting、Specialization、MCP、Attach 等），不在 AppCore | Nit | 已解决（2026-12-04 体检时用户确认）：原裁决为不修，理由是没有规则禁止；之后规则改为 ViewModel 全放 AppCore（提案 0096，`AppTargetBoundaryTests` 把关），App 与 iOS target 里已一个不剩 | — |
+| CA.39 | 以 root 运行的 helper daemon 建监听器时不带代码签名要求（`RuntimeViewerService.swift:25`），本机任何进程都能连上来发文件操作、注入与端点登记请求 | Won't fix | 不修（2026-12-04 第二轮体检，用户决定）：用户确认这是有意的设计。同一根因的 rc4 审查 M4.6 与 GitHub issue #53 一并按此处理，以后的审查与体检不再报 | — |
+| CA.46 | 欢迎窗口按实时的最近文档列表取第 N 行，面板没刷新时双击可能打开另一个文件（`WelcomeController.swift:212`） | Minor | 不修（2026-12-04 第二轮体检，用户确认）：机制成立，但只在一条低频路径上——读取很久的文件读取期间从菜单再开欢迎窗口，文件恰在此时读完、插到列表最前；结果是打开错文件，不丢数据 | 欢迎窗口改为与文档窗口长时间并存，或最近文档列表的更新变得频繁 |
