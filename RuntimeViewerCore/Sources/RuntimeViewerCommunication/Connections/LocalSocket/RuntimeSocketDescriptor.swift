@@ -9,8 +9,10 @@ import FoundationToolbox
 /// the number to the next `open`, `socket` or `pipe` in the process, and a late
 /// `recv` then reads that file's data, a late `send` writes into it and a late
 /// `close` closes it. So invalidating only shuts the socket down — which wakes
-/// every call blocked on it — and the descriptor is closed when the last call
-/// in flight has returned, exactly once. No call starts once it is invalidated.
+/// every call blocked on it; for a listening socket the system calls'
+/// `shutdown` makes a connection to it, as Darwin's `shutdown(2)` wakes no
+/// `accept` — and the descriptor is closed when the last call in flight has
+/// returned, exactly once. No call starts once it is invalidated.
 ///
 /// `@unchecked Sendable`: the descriptor and the system calls never change, and
 /// the rest is behind a `Mutex`.

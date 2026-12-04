@@ -64,13 +64,16 @@ public final class Settings {
         URL.applicationSupportDirectory.appending(path: applicationDirectoryName, directoryHint: .isDirectory)
     }
 
+    /// `~/Library/Application Support/<applicationDirectoryName>/settings.json`, the file ``store``
+    /// keeps the settings in.
+    public static var settingsFileURL: URL {
+        applicationDirectoryURL.appending(path: "settings.json")
+    }
+
     @MainActor
     public static let store = SettingsStore(
         defaultValue: Settings(),
-        storage: FileSystemSettingsStorage(
-            applicationDirectoryName: applicationDirectoryName,
-            fileName: "settings.json"
-        )
+        storage: FileSystemSettingsStorage(fileURL: settingsFileURL)
     )
 }
 
@@ -106,7 +109,7 @@ extension Settings: PersistentSettings {
 @Loggable
 @dynamicMemberLookup
 public final class SettingsAccess {
-    fileprivate static let shared = SettingsAccess(store: Settings.store)
+    fileprivate static let shared = SettingsAccess(store: Settings.store, settingsFileURL: Settings.settingsFileURL)
 
     private let store: SettingsStore<Settings>
 
@@ -114,8 +117,8 @@ public final class SettingsAccess {
     /// that they ran: the standard defaults, or a suite of a test's own.
     private let legacyUserDefaults: UserDefaults
 
-    /// The file `store` keeps the settings in; `nil` for a store that keeps them elsewhere, such as
-    /// in memory.
+    /// The file `store` keeps the settings in, which a load that cannot read it moves aside; `nil`
+    /// for a store that keeps them elsewhere, such as in memory.
     private let settingsFileURL: URL?
 
     init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard, settingsFileURL: URL? = nil) {
@@ -170,7 +173,26 @@ public final class SettingsAccess {
         case .failed(let error):
             // The file is there, only unreadable: someone has used the app.
             didFindStoredSettingsOnLoad = true
-            #log(.debug, "Failed to load settings, using defaults. (\(error, privacy: .public))")
+            #log(.error, "Failed to load settings, using defaults. (\(error, privacy: .public))")
+            keepUnreadableSettingsFile()
+        }
+    }
+
+    /// Moves a settings file that did not decode aside, under a name of its own in the same
+    /// directory, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The
+    /// store goes on with the defaults and leaves the file alone, but the app saves the defaults as
+    /// it quits — over the only copy of the user's settings, which could be read again by a later
+    /// build or by hand.
+    private func keepUnreadableSettingsFile() {
+        guard let settingsFileURL else { return }
+        let timestamp = Date().formatted(Date.ISO8601FormatStyle(dateSeparator: .omitted, timeSeparator: .omitted))
+        let keptFileName = "\(settingsFileURL.deletingPathExtension().lastPathComponent)-unreadable-\(timestamp).\(settingsFileURL.pathExtension)"
+        let keptFileURL = settingsFileURL.deletingLastPathComponent().appending(path: keptFileName)
+        do {
+            try FileManager.default.moveItem(at: settingsFileURL, to: keptFileURL)
+            #log(.error, "Kept the unreadable settings as \(keptFileURL.path, privacy: .public)")
+        } catch {
+            #log(.error, "Could not keep the unreadable settings aside: \(error, privacy: .public)")
         }
     }
 

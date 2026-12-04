@@ -258,11 +258,13 @@ final class RuntimeLocalSocketServerConnection: RuntimeHandlerReplayingConnectio
     /// is accepted (`ECONNABORTED`) and when the process is out of descriptors
     /// (`EMFILE`, `ENFILE`); returning then would leave a server that listens
     /// on and never takes a client again. Only ``stop()`` ends the loop: it
-    /// shuts the socket down, which fails the `accept` blocked in it — with
-    /// `ECONNABORTED`, so it is the descriptor being invalidated, not the
-    /// error, that tells the two apart. `EINTR` is retried at once; any other
-    /// error after a pause that doubles up to a second, so one that lasts does
-    /// not spin.
+    /// invalidates the descriptor, whose shutdown wakes the `accept` blocked in
+    /// it with a connection of its own (Darwin's `shutdown(2)` does not wake
+    /// one on a listening socket; CA.37 of the 2026-12-04 codebase audit). So
+    /// it is the descriptor being invalidated, not what `accept` returns, that
+    /// ends the loop, and the connection is dropped. `EINTR` is retried at
+    /// once; any other error after a pause that doubles up to a second, so one
+    /// that lasts does not spin.
     private func acceptClient(on descriptor: RuntimeSocketDescriptor) -> Int32? {
         var retryDelay = Self.initialAcceptRetryDelay
         while true {
@@ -299,8 +301,9 @@ final class RuntimeLocalSocketServerConnection: RuntimeHandlerReplayingConnectio
             current = nil
         }
         _underlyingConnection?.stop()
-        // Shuts the socket down, which fails the `accept` the loop is blocked
-        // in; the socket is closed once the loop has let go of it.
+        // Wakes the `accept` the loop is blocked in, and closes the socket once
+        // the loop has let go of it, which frees the port for the next server
+        // of this identifier.
         listeningDescriptor.withLock { $0 }?.invalidate()
         stateSubject.send(.disconnected(error: nil))
     }

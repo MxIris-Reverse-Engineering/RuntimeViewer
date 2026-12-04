@@ -29,9 +29,10 @@ struct RuntimeLocalSocketAcceptRetryTests {
         #expect(await Self.waitUntilConnected(server, timeout: 5), "The server never accepted the client after accept failed with \(errorNumbers).")
     }
 
-    /// Stopping the server shuts its socket down, which fails the `accept`
-    /// blocked in it with `ECONNABORTED` — the same error a retry is made for.
-    /// The loop must tell the two apart and end instead of spinning.
+    /// Stopping the server wakes the `accept` blocked in it — with a connection
+    /// of its own, as Darwin's `shutdown(2)` wakes none on a listening socket.
+    /// The loop must take that for the stop, not for a client or a failure to
+    /// retry, and end instead of spinning.
     @Test("Stopping the server ends the accept loop")
     func stoppingServerEndsAcceptLoop() async throws {
         let identifier = "test-accept-stop-\(UUID().uuidString)"
