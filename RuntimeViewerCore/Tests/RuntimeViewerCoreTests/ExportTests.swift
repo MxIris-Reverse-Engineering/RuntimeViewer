@@ -224,3 +224,92 @@ struct RuntimeInterfaceExportMetadataTests {
         )
     }
 }
+
+/// Objects whose interfaces would land in one file (CA.42 of the 2026-12-04 codebase audit):
+/// the directory format names a file after an object's display name, which leaves out a Swift
+/// private type's discriminator, and a destination on APFS does not tell names apart by case.
+@Suite("RuntimeInterfaceExportWriter file names")
+struct RuntimeInterfaceExportWriterFileNameTests {
+    private static func item(fileName: String, text: String) -> RuntimeInterfaceExportItem {
+        RuntimeInterfaceExportItem(
+            object: RuntimeObject(name: text, displayName: text, kind: .objc(.type(.class)), imagePath: "/usr/lib/libExample.dylib", children: []),
+            plainText: text,
+            suggestedFileName: fileName
+        )
+    }
+
+    @Test("objects that would share a file name each get a file of their own")
+    func objectsSharingAFileName() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RuntimeInterfaceExportWriterFileNameTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let items = [
+            Self.item(fileName: "Layout.h", text: "the first Layout"),
+            Self.item(fileName: "Layout.h", text: "the second Layout"),
+            Self.item(fileName: "Layout-2.h", text: "a class named Layout-2"),
+            Self.item(fileName: "Foo.h", text: "Foo"),
+            Self.item(fileName: "foo.h", text: "foo"),
+        ]
+
+        let result = try RuntimeInterfaceExportWriter.write(items, as: .objectiveC, format: .directory, to: directory, imageName: "libExample")
+
+        let groupDirectory = directory.appendingPathComponent(RuntimeInterfaceExportItem.Group.objectiveC.directoryName)
+        let fileNames = try FileManager.default.contentsOfDirectory(atPath: groupDirectory.path)
+        let writtenTexts = try Set(fileNames.map { try String(contentsOf: groupDirectory.appendingPathComponent($0), encoding: .utf8) })
+        #expect(result.writtenCount == items.count)
+        #expect(result.failedItems.isEmpty)
+        #expect(writtenTexts == Set(items.map(\.plainText)), "every interface is on disk, none written over another")
+        #expect(fileNames.contains("Layout.h"), "the first object keeps its name")
+        #expect(fileNames.contains("Layout-2.h"), "an object no other shares a name with keeps its name")
+    }
+}
+
+/// An export whose files cannot be written (CA.43 of the 2026-12-04 codebase audit): it used to
+/// report a failed writing phase and then every printed interface as succeeded, with nothing on disk.
+@Suite("Export write failures")
+struct RuntimeInterfaceExportWriteFailureTests {
+    @Test("an export whose files cannot be written counts none of its interfaces as succeeded")
+    func unwritableDestinationCountsNothingSucceeded() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "RuntimeInterfaceExportWriteFailureTests")
+        try await engine.connect()
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RuntimeInterfaceExportWriteFailureTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let configuration = RuntimeInterfaceExportConfiguration(
+            imagePath: "/usr/lib/libobjc.A.dylib",
+            imageName: "libobjc",
+            directory: directory,
+            objcFormat: .singleFile,
+            swiftFormat: .singleFile,
+            generationOptions: try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: Data("{}".utf8)),
+            includeMetadata: false
+        )
+
+        let reporter = RuntimeInterfaceExportReporter()
+        async let exporting: Void = engine.exportInterfaces(with: configuration, reporter: reporter)
+        var completedResult: RuntimeInterfaceExportResult?
+        var failedPhases: [RuntimeInterfaceExportEvent.Phase] = []
+        for await event in reporter.events {
+            switch event {
+            case .completed(let result):
+                completedResult = result
+            case .phaseFailed(let phase, _):
+                failedPhases.append(phase)
+            default:
+                break
+            }
+        }
+        try await exporting
+
+        let result = try #require(completedResult)
+        #expect(result.succeeded == 0, "nothing was written, yet \(result.succeeded) interfaces were reported succeeded")
+        #expect(result.failed > 0)
+        #expect(result.objcCount == 0)
+        #expect(failedPhases == [.writing], "the writing phase still reports its failure")
+    }
+}

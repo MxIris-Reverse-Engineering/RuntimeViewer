@@ -220,6 +220,32 @@ struct NamingWordCloudViewModelTests {
         try await waitUntil { harness.environment.documentState.selectedRuntimeObject?.displayName == rows[0].detail }
     }
 
+    /// The Report navigator's Cancel, Cancel All and Eject withdraw a build: its state goes
+    /// away, and no other follows (CA.44 of the 2026-12-04 codebase audit). The cloud used to
+    /// wait on for one, showing Building Corpus with no Retry for as long as the window stayed open.
+    @Test("a corpus build withdrawn while the cloud waits on it fails the read instead of waiting forever")
+    func withdrawnCorpusBuildFailsTheRead() async throws {
+        let harness = try await Self.makeHarness(engineID: "NamingWordCloudViewModelTests.withdrawnBuild", isCorpusEnabled: true, measure: .methodFirstWords)
+        defer { withExtendedLifetime(harness.viewModel) {} }
+        let coordinator = try #require(harness.environment.documentState.runtimeEngineSession.backgroundWork(forImageAt: TestImages.libobjc)?.corpusCoordinator)
+
+        _ = try await nextValue(from: harness.output.state, timeout: 60) { state in
+            if case .buildingCorpus = state { return true }
+            return false
+        }
+        try #require(coordinator.buildState(forImagePath: TestImages.libobjc)?.isActive == true, "the build finished before the test could withdraw it")
+        coordinator.cancelBuild(of: TestImages.libobjc)
+
+        let state = try await nextValue(from: harness.output.state, timeout: 30) { state in
+            if case .buildingCorpus = state { return false }
+            return true
+        }
+        guard case .failed = state else {
+            Issue.record("expected the read to fail once its build was withdrawn, got \(state)")
+            return
+        }
+    }
+
     @Test("a change of preference is stored for every window and counts again")
     func preferenceChanges() async throws {
         let harness = try await Self.makeHarness(engineID: "NamingWordCloudViewModelTests.preferences")

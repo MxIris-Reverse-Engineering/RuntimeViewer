@@ -355,8 +355,13 @@ public final class NamingWordCloudViewModel: ViewModel<NamingWordCloudRoute> {
                 break buildWait
             case .failed(let message):
                 throw LoadingError(errorDescription: message)
-            case .pending, nil:
+            case .pending:
                 continue
+            case nil:
+                // The build was withdrawn — the Report navigator's Cancel, Cancel All or Eject —
+                // and no other state follows. Failing the read shows Retry, which asks for the
+                // build again (CA.44 of the 2026-12-04 codebase audit).
+                throw LoadingError(errorDescription: "Building the image's Find corpus was cancelled.")
             }
         }
         try Task.checkCancellation()

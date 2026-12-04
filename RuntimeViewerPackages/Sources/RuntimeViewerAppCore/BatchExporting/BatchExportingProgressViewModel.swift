@@ -89,6 +89,7 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
         let includeMetadata = exportingState.includeMetadata
         let concurrency = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
 
+        let directoryNames = Self.perImageDirectoryNames(for: images)
         let rowViewModels = images.map { BatchExportingProgressRowViewModel(image: $0) }
         exportingState.progressRowViewModels = rowViewModels
 
@@ -99,14 +100,15 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
         exportingState.perImageOutcomes = []
         exportRun.start(reportingTo: self) { report in
             await withTaskGroup(of: BatchExportingPerImageOutcome.self) { group in
-                var iterator = rowViewModels.makeIterator()
+                var iterator = rowViewModels.enumerated().makeIterator()
 
                 for _ in 0 ..< concurrency {
-                    guard let rowViewModel = iterator.next() else { break }
+                    guard let (imageIndex, rowViewModel) = iterator.next() else { break }
                     group.addTask { @MainActor in
                         await Self.exportOne(
                             rowViewModel: rowViewModel,
                             baseDirectory: directory,
+                            directoryName: directoryNames[imageIndex],
                             objcFormat: objcFormat,
                             swiftFormat: swiftFormat,
                             cPlusPlusFormat: cPlusPlusFormat,
@@ -122,11 +124,12 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
                     report(.imageFinished(outcome))
 
                     // A cancelled export starts no further image.
-                    if !Task.isCancelled, let nextRowViewModel = iterator.next() {
+                    if !Task.isCancelled, let (nextImageIndex, nextRowViewModel) = iterator.next() {
                         group.addTask { @MainActor in
                             await Self.exportOne(
                                 rowViewModel: nextRowViewModel,
                                 baseDirectory: directory,
+                                directoryName: directoryNames[nextImageIndex],
                                 objcFormat: objcFormat,
                                 swiftFormat: swiftFormat,
                                 cPlusPlusFormat: cPlusPlusFormat,
@@ -185,9 +188,35 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
         )
     }
 
+    /// The directory each image's interfaces go into under the export's destination, in the
+    /// order of `images` (CA.41 of the 2026-12-04 codebase audit). An image is named by the last
+    /// component of its path, and two can share one — the WebKit of macOS and the one under
+    /// iOSSupport on a Mac Catalyst engine, two dylibs of a folder — or differ only in case, which
+    /// APFS does not tell apart: a name an earlier image took gets the first free `-2`, `-3`, …,
+    /// never a name another image has of its own, so no image's files land in another's directory.
+    static func perImageDirectoryNames(for images: [BatchExportingImage]) -> [String] {
+        let sanitizedNames = images.map { sanitize($0.name) }
+        let ownNames = Set(sanitizedNames.map { $0.lowercased() })
+        var takenNames: Set<String> = []
+        return sanitizedNames.map { sanitizedName in
+            if takenNames.insert(sanitizedName.lowercased()).inserted {
+                return sanitizedName
+            }
+            var attempt = 2
+            while true {
+                let candidate = "\(sanitizedName)-\(attempt)"
+                if !ownNames.contains(candidate.lowercased()), takenNames.insert(candidate.lowercased()).inserted {
+                    return candidate
+                }
+                attempt += 1
+            }
+        }
+    }
+
     private static func exportOne(
         rowViewModel: BatchExportingProgressRowViewModel,
         baseDirectory: URL,
+        directoryName: String,
         objcFormat: ExportFormat,
         swiftFormat: ExportFormat,
         cPlusPlusFormat: ExportFormat,
@@ -220,8 +249,7 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
 
         rowViewModel.updateProgress(0, text: "Preparing…")
 
-        let sanitizedName = sanitize(image.name)
-        let perImageDirectory = baseDirectory.appendingPathComponent(sanitizedName, isDirectory: true)
+        let perImageDirectory = baseDirectory.appendingPathComponent(directoryName, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: perImageDirectory, withIntermediateDirectories: true)
         } catch {
@@ -232,7 +260,7 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
 
         let configuration = RuntimeInterfaceExportConfiguration(
             imagePath: image.path,
-            imageName: sanitizedName,
+            imageName: directoryName,
             directory: perImageDirectory,
             objcFormat: objcFormat,
             swiftFormat: swiftFormat,
@@ -243,9 +271,10 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
         )
 
         let reporter = RuntimeInterfaceExportReporter()
-        let eventsTask: Task<(result: RuntimeInterfaceExportResult?, failures: [BatchExportingObjectFailure]), Never> = Task { @MainActor in
+        let eventsTask: Task<(result: RuntimeInterfaceExportResult?, failures: [BatchExportingObjectFailure], phaseFailure: String?), Never> = Task { @MainActor in
             var capturedResult: RuntimeInterfaceExportResult?
             var objectFailures: [BatchExportingObjectFailure] = []
+            var phaseFailure: String?
             for await event in reporter.events {
                 switch event {
                 case .phaseStarted(let phase):
@@ -269,19 +298,27 @@ public final class BatchExportingProgressViewModel: ViewModel<ExportingRoute> {
                             errorDescription: error.localizedDescription,
                         )
                     )
+                case .phaseFailed(_, let error):
+                    phaseFailure = phaseFailure ?? error.localizedDescription
                 case .completed(let result):
                     capturedResult = result
                 default:
                     break
                 }
             }
-            return (capturedResult, objectFailures)
+            return (capturedResult, objectFailures, phaseFailure)
         }
 
         do {
             try await runtimeEngine.exportInterfaces(with: configuration, reporter: reporter)
             let captured = await eventsTask.value
-            if let result = captured.result {
+            // A phase that failed — the image's files could not be written — fails the image,
+            // whatever the result counts (CA.43 of the 2026-12-04 codebase audit), as the
+            // command-line tool's export does.
+            if let phaseFailure = captured.phaseFailure {
+                rowViewModel.markFailed(phaseFailure)
+                return .init(image: image, outcome: .failure(errorDescription: phaseFailure), objectFailures: captured.failures)
+            } else if let result = captured.result {
                 rowViewModel.markSucceeded(result, objectFailures: captured.failures)
                 return .init(image: image, outcome: .success(result), objectFailures: captured.failures)
             } else {

@@ -27,9 +27,9 @@ enum RuntimeInterfaceExportWriter {
             var result = WriteResult()
             let groupDirectory = directory.appendingPathComponent(group.directoryName)
             try FileManager.default.createDirectory(at: groupDirectory, withIntermediateDirectories: true)
-            for item in items {
+            for (item, fileName) in zip(items, uniqueFileNames(for: items)) {
                 do {
-                    let file = groupDirectory.appendingPathComponent(item.suggestedFileName)
+                    let file = groupDirectory.appendingPathComponent(fileName)
                     try item.plainText.write(to: file, atomically: true, encoding: .utf8)
                     result.writtenCount += 1
                 } catch {
@@ -37,6 +37,38 @@ enum RuntimeInterfaceExportWriter {
                 }
             }
             return result
+        }
+    }
+
+    /// The name each item is written under in the directory format, in the order of `items`
+    /// (CA.42 of the 2026-12-04 codebase audit). A name comes from an object's display name,
+    /// which leaves out a Swift private type's discriminator, and APFS does not tell names apart
+    /// by case: a name an earlier item took gets the first free `-2`, `-3`, … before its
+    /// extension — never a name another item has of its own — so no interface is written over
+    /// another.
+    static func uniqueFileNames(for items: [RuntimeInterfaceExportItem]) -> [String] {
+        let suggestedFileNames = items.map(\.suggestedFileName)
+        let ownFileNames = Set(suggestedFileNames.map { $0.lowercased() })
+        var takenFileNames: Set<String> = []
+        return suggestedFileNames.map { suggestedFileName in
+            if takenFileNames.insert(suggestedFileName.lowercased()).inserted {
+                return suggestedFileName
+            }
+            let pathExtension = (suggestedFileName as NSString).pathExtension
+            let baseName = (suggestedFileName as NSString).deletingPathExtension
+            var attempt = 2
+            while true {
+                let suffix = "-\(attempt)" + (pathExtension.isEmpty ? "" : ".\(pathExtension)")
+                var trimmedBaseName = baseName
+                while !trimmedBaseName.isEmpty, (trimmedBaseName + suffix).utf8.count > RuntimeObject.maxFileNameByteLength {
+                    trimmedBaseName.removeLast()
+                }
+                let candidate = trimmedBaseName + suffix
+                if !ownFileNames.contains(candidate.lowercased()), takenFileNames.insert(candidate.lowercased()).inserted {
+                    return candidate
+                }
+                attempt += 1
+            }
         }
     }
 

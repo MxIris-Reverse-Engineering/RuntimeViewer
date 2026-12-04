@@ -212,10 +212,12 @@ runtime-viewer-cli export AppKit --output ./AppKit-Interfaces \
 
 - `--objc` and `--swift` default to `single`: one `<Image>.h` and one `<Image>.swiftinterface`.
   `directory` writes `ObjCHeaders/` and `SwiftInterfaces/` with one file per type, which is
-  what lets a type be found by file name.
+  what lets a type be found by file name. Two types that would share a file — Swift private
+  types of the same name, whose names leave out the discriminator, or names that differ only in
+  case — are told apart by `-2`, `-3`, … before the extension.
 - A `README.md` beside them records the provenance: the tool's version and commit, the image's
   path, bundle versions, install name and Mach-O UUID, the counts — `Failed:` says whether every
-  type made it — and every option used. `--no-metadata` leaves it out.
+  type made it to disk — and every option used. `--no-metadata` leaves it out.
 - **Without `--full` the files carry no address comments.**
 - The output directory is created when missing but never emptied: files of the same name are
   overwritten and everything else stays. Export into a fresh directory, or one export ends up
