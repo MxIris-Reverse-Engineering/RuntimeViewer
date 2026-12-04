@@ -178,16 +178,22 @@ public final class SettingsAccess {
         }
     }
 
-    /// Moves a settings file that did not decode aside, under a name of its own in the same
-    /// directory, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The
-    /// store goes on with the defaults and leaves the file alone, but the app saves the defaults as
-    /// it quits — over the only copy of the user's settings, which could be read again by a later
-    /// build or by hand.
+    /// Renames a settings file that did not decode aside, `settings.corrupted-<time>.json` beside
+    /// it, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The store goes
+    /// on with the defaults and leaves the file alone, but the app saves the defaults as it quits —
+    /// over the only copy of the user's settings, which a later build or a person could still read.
+    /// Named as `ResilientFileStorage` names the files of `AppDefaults` it cannot read, and never
+    /// over an earlier one.
     private func keepUnreadableSettingsFile() {
         guard let settingsFileURL else { return }
-        let timestamp = Date().formatted(Date.ISO8601FormatStyle(dateSeparator: .omitted, timeSeparator: .omitted))
-        let keptFileName = "\(settingsFileURL.deletingPathExtension().lastPathComponent)-unreadable-\(timestamp).\(settingsFileURL.pathExtension)"
-        let keptFileURL = settingsFileURL.deletingLastPathComponent().appending(path: keptFileName)
+        let timestamp = Self.unreadableFileTimestampFormatter.string(from: Date())
+        let baseURL = settingsFileURL.deletingPathExtension()
+        var keptFileURL = baseURL.appendingPathExtension("corrupted-\(timestamp)").appendingPathExtension("json")
+        var attempt = 2
+        while FileManager.default.fileExists(atPath: keptFileURL.path) {
+            keptFileURL = baseURL.appendingPathExtension("corrupted-\(timestamp)-\(attempt)").appendingPathExtension("json")
+            attempt += 1
+        }
         do {
             try FileManager.default.moveItem(at: settingsFileURL, to: keptFileURL)
             #log(.error, "Kept the unreadable settings as \(keptFileURL.path, privacy: .public)")
@@ -195,6 +201,14 @@ public final class SettingsAccess {
             #log(.error, "Could not keep the unreadable settings aside: \(error, privacy: .public)")
         }
     }
+
+    private static let unreadableFileTimestampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
 
     private func runMigrations() {
         migrateLegacyThemeProfileIfNeeded()
