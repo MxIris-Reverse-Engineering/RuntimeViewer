@@ -585,7 +585,10 @@ shape it has.
   page**: at launch the page takes the first document window to become main, or else comes up in its own window
   when the Welcome window asks (`holdsBackWelcomeWindow(until:)`), and the Welcome window follows after Continue.
   Continue calls back before the page leaves the screen, so the window that waited comes up first and the app is
-  never without a window. **A version bump to a new feature release adds its What's New in the same commit**:
+  never without a window. To try this again and again, a Debug build's Settings › Developer › Show at Every Launch
+  has every launch show the welcome page or What's New the same way, recording nothing on Continue
+  (`Settings.Developer.effectiveOnboardingPageAtEveryLaunch`, `OnboardingPolicy.pageForEveryLaunch`).
+  **A version bump to a new feature release adds its What's New in the same commit**:
   `OnboardingCatalogTests` fails until then. Background: `Documentations/Evolutions/0108-onboarding-pages.md`
 - `CommandLineHostController` — makes the running app the CLI host: asks a standalone host to leave on launch, serves the socket, removes its files on quit
 - `SettingsLifecycleController` — loads the settings at launch and flushes them at termination (root `AGENTS.md`, *Settings Integration*); once they are read it starts RuntimeViewerAppCore's `RuntimeEngineManagerSettingsFollower`, which the iOS apps start too. The read is asynchronous: a launch-time decision that hangs on a setting checks `isLoaded` and otherwise awaits `waitUntilLoaded()`

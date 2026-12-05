@@ -22,7 +22,8 @@ import DependenciesMacros
 ///
 /// Continue records the page's release (`AppDefaults.lastPresentedOnboardingRelease`), so the page shows
 /// once; quitting with the page still up shows it again on the next launch. The Help menu's page records
-/// nothing.
+/// nothing, and neither does the page Settings › Developer › Show at Every Launch has every launch show
+/// in place of the one the policy picks, the same way, so that how it comes up can be tried again and again.
 ///
 /// Following the `AppDelegate` convention, `AppDelegate` only forwards to the methods below.
 @Loggable
@@ -39,8 +40,8 @@ final class OnboardingController {
     /// Whether the launch's page has been decided; it is decided once.
     private var hasDecidedLaunchPage = false
 
-    /// The launch's page, while it waits for a window to show on.
-    private var pendingLaunchPage: (page: OnboardingPage, release: FeatureRelease)?
+    /// The launch's page, while it waits for a window to show on, with what its Continue records.
+    private var pendingLaunchPage: (page: OnboardingPage, release: FeatureRelease?)?
 
     private var documentWindowObservation: (any NSObjectProtocol)?
 
@@ -114,23 +115,38 @@ final class OnboardingController {
             #log(.error, "The marketing version names no feature release; no onboarding page")
             return
         }
-        guard let page = OnboardingPolicy.pageForLaunch(
+        let page: OnboardingPage
+        let release: FeatureRelease?
+        if let pageForEveryLaunch = OnboardingPolicy.pageForEveryLaunch(
+            settings.developer.effectiveOnboardingPageAtEveryLaunch,
+            currentRelease: currentRelease,
+            catalog: catalog
+        ) {
+            // Settings › Developer asks for it: shown as the launch's own page would be, recording nothing.
+            page = pageForEveryLaunch
+            release = nil
+        } else if let pageForLaunch = OnboardingPolicy.pageForLaunch(
             currentRelease: currentRelease,
             lastPresentedRelease: appDefaults.lastPresentedOnboardingRelease,
             hasStoredSettings: settings.didFindStoredSettingsOnLoad,
             catalog: catalog
-        ) else { return }
+        ) {
+            page = pageForLaunch
+            release = currentRelease
+        } else {
+            return
+        }
 
         if let mainWindow = NSApp.mainWindow, isDocumentWindow(mainWindow) {
-            present(page, onSheetOf: mainWindow, recording: currentRelease)
+            present(page, onSheetOf: mainWindow, recording: release)
         } else {
-            waitForWindow(toPresent: page, recording: currentRelease)
+            waitForWindow(toPresent: page, recording: release)
         }
     }
 
     /// Shows the page on the first document window to become main, unless the Welcome window asks first
     /// (``holdsBackWelcomeWindow(until:)``).
-    private func waitForWindow(toPresent page: OnboardingPage, recording release: FeatureRelease) {
+    private func waitForWindow(toPresent page: OnboardingPage, recording release: FeatureRelease?) {
         pendingLaunchPage = (page, release)
         documentWindowObservation = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { [weak self] notification in
             let window = notification.object as? NSWindow

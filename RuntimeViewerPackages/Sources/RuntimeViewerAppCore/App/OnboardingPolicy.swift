@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import Foundation
+import RuntimeViewerSettings
 
 /// Which onboarding page a launch of the macOS app shows (proposal `onboarding-pages`).
 ///
@@ -30,6 +31,26 @@ public enum OnboardingPolicy {
         }
         guard hasStoredSettings else { return catalog.welcomePage }
         return catalog.whatsNewPages[currentRelease]
+    }
+
+    /// The page Settings › Developer › Show at Every Launch asks for
+    /// (`Settings.Developer.effectiveOnboardingPageAtEveryLaunch`).
+    ///
+    /// - Returns: `nil` when the option is off, or asks for What's New and the catalog has none up to the
+    ///   running release.
+    public static func pageForEveryLaunch(
+        _ choice: Settings.Developer.OnboardingPageAtEveryLaunch,
+        currentRelease: FeatureRelease,
+        catalog: OnboardingCatalog
+    ) -> OnboardingPage? {
+        switch choice {
+        case .off:
+            nil
+        case .welcome:
+            catalog.welcomePage
+        case .whatsNew:
+            catalog.latestWhatsNewPage(upTo: currentRelease)
+        }
     }
 }
 

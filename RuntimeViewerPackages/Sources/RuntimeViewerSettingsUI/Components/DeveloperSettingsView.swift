@@ -45,6 +45,19 @@ struct DeveloperSettingsView: View {
             }
 
             Section {
+                Picker("Show at Every Launch", selection: $developer.onboardingPageAtEveryLaunch) {
+                    Text("Off").tag(Settings.Developer.OnboardingPageAtEveryLaunch.off)
+                    Text("Welcome Page").tag(Settings.Developer.OnboardingPageAtEveryLaunch.welcome)
+                    Text("What’s New").tag(Settings.Developer.OnboardingPageAtEveryLaunch.whatsNew)
+                }
+                .disabled(!developer.isEnabled)
+            } header: {
+                Text("Onboarding")
+            } footer: {
+                Text("Shows this page at every launch in place of the one the launch would show, the same way: as a sheet of the first document window, or in a window of its own with the Welcome window after it. Continue records nothing, so the pages that show by themselves are left as they were. Applies from the next launch.")
+            }
+
+            Section {
                 LabeledContent("Frameworks") {
                     Text(Self.loadedSourceEditorDescription)
                         .textSelection(.enabled)
