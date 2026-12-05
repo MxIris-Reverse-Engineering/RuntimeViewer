@@ -40,6 +40,16 @@ struct WelcomeWindowPolicyTests {
         #expect(WelcomeWindowPolicy.decisionForReopen(showsWelcomeWindow: true) == .showWelcomeWindow)
         #expect(WelcomeWindowPolicy.decisionForReopen(showsWelcomeWindow: false) == .openUntitledDocument)
     }
+
+    @Test("the Welcome window that waited for an onboarding page shows once the page is continued")
+    func welcomeWindowShowsAfterOnboardingPage() {
+        #expect(WelcomeWindowPolicy.decisionAfterOnboardingPage(hasDocumentWindow: false) == .showWelcomeWindow)
+    }
+
+    @Test("the Welcome window that waited for an onboarding page stays away once a document window is up")
+    func welcomeWindowStaysAwayAfterOnboardingPageOnceADocumentWindowIsUp() {
+        #expect(WelcomeWindowPolicy.decisionAfterOnboardingPage(hasDocumentWindow: true) == nil)
+    }
 }
 
 #endif

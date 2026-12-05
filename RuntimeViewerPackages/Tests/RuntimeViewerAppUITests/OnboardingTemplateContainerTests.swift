@@ -25,8 +25,44 @@ struct OnboardingTemplateContainerTests {
         parentWindowSize: NSSize? = nil,
         onContinue: @escaping @MainActor () -> Void = {}
     ) throws -> OBTemplateContainerViewController {
-        let viewController = try #require(page.makeTemplateContainerViewController(parentWindowSize: parentWindowSize, onContinue: onContinue))
-        return try #require(viewController as? OBTemplateContainerViewController)
+        try #require(page.makeTemplateContainerViewController(parentWindowSize: parentWindowSize, onContinue: onContinue))
+    }
+
+    /// The release's own page, the longest the app has: six rows of two or three lines.
+    private static func whatsNewPage() throws -> OnboardingPage {
+        try #require(OnboardingCatalog.runtimeViewer.whatsNewPages[FeatureRelease(major: 3, minor: 0)])
+    }
+
+    private static func makeParentWindow() -> NSWindow {
+        let parentWindowSize = NSSize(width: 1000, height: 650)
+        let parentWindow = NSWindow(
+            contentRect: NSRect(origin: .zero, size: parentWindowSize),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: true
+        )
+        parentWindow.isReleasedWhenClosed = false
+        let parentViewController = NSViewController()
+        parentViewController.view = NSView(frame: NSRect(origin: .zero, size: parentWindowSize))
+        parentWindow.contentViewController = parentViewController
+        return parentWindow
+    }
+
+    /// Whether everything on the page shows once it is drawn: the template lays its content out in a scroll
+    /// view that fills the page, under the title bar and the button tray. `viewWillDraw()` stands in for the
+    /// template's first draw, so nothing is put on screen.
+    private static func showsAllContent(of viewController: NSViewController) throws -> Bool {
+        let container = try #require(viewController as? OBTemplateContainerViewController)
+        let templateView = try #require(container.templateView)
+        let window = try #require(container.view.window)
+        templateView.viewWillDraw()
+        window.layoutIfNeeded()
+        let scrollView = try #require(templateView.subviews.lazy.compactMap { $0 as? NSScrollView }.first)
+        let documentView = try #require(scrollView.documentView)
+        let insets = scrollView.contentView.contentInsets
+        let visibleHeight = scrollView.contentView.bounds.height - insets.top - insets.bottom
+        let showsScroller = scrollView.hasVerticalScroller && scrollView.verticalScroller?.isHidden == false
+        return visibleHeight >= documentView.frame.height && !showsScroller
     }
 
     /// With swift-onboardingkit 0.1.0 the page opened as a 0 × 0 window or sheet: the template held itself,
@@ -73,18 +109,9 @@ struct OnboardingTemplateContainerTests {
 
     @Test("a sheet presented from the page is the size its window gives it, and the template fills it")
     func sheetPresentedFromContainerHasPageSize() throws {
-        let parentWindowSize = NSSize(width: 1000, height: 650)
-        let parentWindow = NSWindow(
-            contentRect: NSRect(origin: .zero, size: parentWindowSize),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: true
-        )
-        parentWindow.isReleasedWhenClosed = false
+        let parentWindow = Self.makeParentWindow()
         defer { parentWindow.close() }
-        let parentViewController = NSViewController()
-        parentViewController.view = NSView(frame: NSRect(origin: .zero, size: parentWindowSize))
-        parentWindow.contentViewController = parentViewController
+        let parentViewController = try #require(parentWindow.contentViewController)
         let container = try Self.makeContainer(parentWindowSize: parentWindow.frame.size)
         let expectedSize = OBTemplateContainerViewController.sheetSize(forParentWindowSize: parentWindow.frame.size)
 
@@ -170,6 +197,51 @@ struct OnboardingTemplateContainerTests {
         try #require(container.button(for: .primary)).performClick(nil)
 
         #expect(continueCount == 1)
+    }
+
+    /// At the framework's sheet size the page scrolled after its fourth row.
+    @Test("What's New in a window of its own shows every row, with nothing to scroll")
+    func whatsNewWindowShowsEveryRow() throws {
+        let window = try #require(try Self.whatsNewPage().makeWindow {})
+        defer { window.close() }
+
+        #expect(try Self.showsAllContent(of: try #require(window.contentViewController)))
+    }
+
+    @Test("the welcome page in a window of its own shows all of its content, with nothing to scroll")
+    func welcomeWindowShowsAllContent() throws {
+        let window = try #require(OnboardingCatalog.runtimeViewer.welcomePage.makeWindow {})
+        defer { window.close() }
+
+        #expect(try Self.showsAllContent(of: try #require(window.contentViewController)))
+    }
+
+    @Test("What's New as a sheet shows every row, with nothing to scroll")
+    func whatsNewSheetShowsEveryRow() throws {
+        let parentWindow = Self.makeParentWindow()
+        defer { parentWindow.close() }
+
+        let container = try #require(try Self.whatsNewPage().presentAsSheet(on: parentWindow) {})
+        defer { container.dismiss(nil) }
+
+        #expect(try Self.showsAllContent(of: container))
+    }
+
+    /// The Welcome window waiting for the page shows from `onContinue`. Closing the page's window first would
+    /// leave the app without a window for a moment, which quits it while Quit After Closing Last Window is on.
+    @Test("Continue calls onContinue before the page's window closes")
+    func continueCallsOnContinueBeforeWindowCloses() throws {
+        var events: [String] = []
+        let window = try #require(try Self.whatsNewPage().makeWindow { events.append("continue") })
+        let closeObservation = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { _ in
+            MainActor.assumeIsolated { events.append("close") }
+        }
+        defer { NotificationCenter.default.removeObserver(closeObservation) }
+        let container = try #require(window.contentViewController as? OBTemplateContainerViewController)
+
+        try #require(container.button(for: .primary)).performClick(nil)
+
+        #expect(events == ["continue", "close"])
     }
 }
 

@@ -11,10 +11,14 @@ import DependenciesMacros
 /// (proposal `onboarding-pages`).
 ///
 /// RuntimeViewerAppCore's `OnboardingPolicy` decides which page a launch shows, once the settings are
-/// read; RuntimeViewerAppUI draws it with OnBoardingKit. On a document window the page is a sheet. The
-/// Welcome window is borderless and never becomes main, and a sheet would hang off its bare top edge, so
-/// while it is the window in front the page shows in a window of its own in front of it. At launch the
-/// page waits for the first of the two to come up.
+/// read; RuntimeViewerAppUI draws it with OnBoardingKit, as tall as its content so that nothing on it
+/// scrolls. On a document window the page is a sheet; otherwise it shows in a window of its own.
+///
+/// **The Welcome window waits for the page.** At launch the page waits for the first of two things: a
+/// document window becoming main, which takes the page as a sheet, or the Welcome window being about to
+/// show — `WelcomeController` asks ``holdsBackWelcomeWindow(until:)`` first — which brings the page up in
+/// a window of its own and the Welcome window only after Continue. While any page is in a window of its
+/// own, the Welcome window waits for it the same way.
 ///
 /// Continue records the page's release (`AppDefaults.lastPresentedOnboardingRelease`), so the page shows
 /// once; quitting with the page still up shows it again on the next launch. The Help menu's page records
@@ -29,20 +33,26 @@ final class OnboardingController {
     @Dependency(\.appDefaults) private var appDefaults
     @Dependency(\.settings) private var settings
     @Dependency(\.settingsLifecycleController) private var settingsLifecycleController
-    @Dependency(\.welcomeController) private var welcomeController
 
     private let catalog = OnboardingCatalog.runtimeViewer
 
+    /// Whether the launch's page has been decided; it is decided once.
+    private var hasDecidedLaunchPage = false
+
     /// The launch's page, while it waits for a window to show on.
-    private var pendingLaunchPage: OnboardingPage?
+    private var pendingLaunchPage: (page: OnboardingPage, release: FeatureRelease)?
 
-    private var windowObservations: [any NSObjectProtocol] = []
+    private var documentWindowObservation: (any NSObjectProtocol)?
 
-    /// The page on screen. The sheet or the window showing it keeps it alive.
+    /// The page on screen. The sheet or the window showing it keeps it alive; it goes back to `nil` when
+    /// the page is continued.
     private weak var presentedContainer: NSViewController?
 
     /// The window of a page shown in a window of its own, kept until the next one replaces it.
     private var standaloneWindow: NSWindow?
+
+    /// What waits for the page in a window of its own to be continued: the Welcome window.
+    private var actionsAfterStandalonePage: [@MainActor () -> Void] = []
 
     private init() {}
 
@@ -54,7 +64,7 @@ final class OnboardingController {
 
     // MARK: - Lifecycle
 
-    /// Called from `applicationDidFinishLaunching(_:)`, after `WelcomeController.start()`.
+    /// Called from `applicationDidFinishLaunching(_:)`.
     func start() {
         Task { [weak self] in
             guard let self else { return }
@@ -74,9 +84,32 @@ final class OnboardingController {
         present(page, onSheetOf: documentWindow, recording: nil)
     }
 
+    /// Called by `WelcomeController` before the Welcome window shows. The launch's page, if it is still
+    /// waiting for a window, comes up in a window of its own now; while a page is in a window of its own,
+    /// the Welcome window waits until it is continued.
+    ///
+    /// - Parameter showWelcomeWindow: Called once the page is continued, when this returns `true`.
+    /// - Returns: `true` when the Welcome window has to wait for the page.
+    func holdsBackWelcomeWindow(until showWelcomeWindow: @escaping @MainActor () -> Void) -> Bool {
+        // AppKit asks for the untitled document — the Welcome window at launch — once the settings are
+        // read at the earliest, and may ask before the launch task below has decided.
+        if settingsLifecycleController.isLoaded {
+            decideLaunchPage()
+        }
+        if let pendingLaunchPage {
+            stopWaitingForWindow()
+            present(pendingLaunchPage.page, onSheetOf: nil, recording: pendingLaunchPage.release)
+        }
+        guard isShowingStandalonePage else { return false }
+        actionsAfterStandalonePage.append(showWelcomeWindow)
+        return true
+    }
+
     // MARK: - Launch
 
     private func decideLaunchPage() {
+        guard !hasDecidedLaunchPage else { return }
+        hasDecidedLaunchPage = true
         guard let currentRelease else {
             #log(.error, "The marketing version names no feature release; no onboarding page")
             return
@@ -90,49 +123,42 @@ final class OnboardingController {
 
         if let mainWindow = NSApp.mainWindow, isDocumentWindow(mainWindow) {
             present(page, onSheetOf: mainWindow, recording: currentRelease)
-        } else if welcomeController.isShowingWindow {
-            present(page, onSheetOf: nil, recording: currentRelease)
         } else {
             waitForWindow(toPresent: page, recording: currentRelease)
         }
     }
 
-    /// Shows the page once a document window becomes main or the Welcome window becomes key, whichever
-    /// comes first.
+    /// Shows the page on the first document window to become main, unless the Welcome window asks first
+    /// (``holdsBackWelcomeWindow(until:)``).
     private func waitForWindow(toPresent page: OnboardingPage, recording release: FeatureRelease) {
-        pendingLaunchPage = page
-        for notificationName in [NSWindow.didBecomeMainNotification, NSWindow.didBecomeKeyNotification] {
-            let observation = NotificationCenter.default.addObserver(forName: notificationName, object: nil, queue: .main) { [weak self] notification in
-                let window = notification.object as? NSWindow
-                MainActor.assumeIsolated {
-                    guard let self, let window else { return }
-                    self.presentPendingLaunchPage(onWindowCameForward: window, recording: release)
-                }
+        pendingLaunchPage = (page, release)
+        documentWindowObservation = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { [weak self] notification in
+            let window = notification.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let self, let window, self.isDocumentWindow(window), let pendingLaunchPage = self.pendingLaunchPage else { return }
+                self.stopWaitingForWindow()
+                self.present(pendingLaunchPage.page, onSheetOf: window, recording: pendingLaunchPage.release)
             }
-            windowObservations.append(observation)
         }
     }
 
-    private func presentPendingLaunchPage(onWindowCameForward window: NSWindow, recording release: FeatureRelease) {
-        guard let page = pendingLaunchPage else { return }
-        let documentWindow: NSWindow?
-        if isDocumentWindow(window), window.isMainWindow {
-            documentWindow = window
-        } else if welcomeController.owns(window) {
-            documentWindow = nil
-        } else {
-            return
-        }
+    private func stopWaitingForWindow() {
         pendingLaunchPage = nil
-        windowObservations.forEach(NotificationCenter.default.removeObserver(_:))
-        windowObservations.removeAll()
-        present(page, onSheetOf: documentWindow, recording: release)
+        if let documentWindowObservation {
+            NotificationCenter.default.removeObserver(documentWindowObservation)
+        }
+        documentWindowObservation = nil
     }
 
     // MARK: - Presenting
 
     private func isDocumentWindow(_ window: NSWindow) -> Bool {
         window.windowController?.document != nil
+    }
+
+    private var isShowingStandalonePage: Bool {
+        guard let standaloneWindow, standaloneWindow.isVisible else { return false }
+        return presentedContainer?.viewIfLoaded?.window === standaloneWindow
     }
 
     /// Shows the page as a sheet of `documentWindow`, or in a window of its own when that is `nil` or
@@ -144,29 +170,35 @@ final class OnboardingController {
         let sheetParent = documentWindow.flatMap { window in
             window.attachedSheet == nil && window.contentViewController != nil ? window : nil
         }
-        // The page is sized for where it shows: a sheet takes its height from the window it hangs off.
-        guard let container = page.makeTemplateContainerViewController(parentWindowSize: sheetParent?.frame.size, onContinue: { [weak self] in
-            guard let self, let release else { return }
-            appDefaults.lastPresentedOnboardingRelease = release
-        }) else {
-            #log(.info, "OnBoardingKit is not on this system; no onboarding page")
-            return
+        let onContinue: @MainActor () -> Void = { [weak self] in
+            guard let self else { return }
+            pageDidContinue(recording: release)
         }
-        presentedContainer = container
 
-        if let contentViewController = sheetParent?.contentViewController {
-            contentViewController.presentAsSheet(container)
-        } else {
-            // No close button, as a sheet has none: Continue (Return) is the one way out, and it records
-            // the release, so a page closed any other way would come back on the next launch.
-            let window = NSWindow(contentViewController: container)
-            window.styleMask = [.titled, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.isReleasedWhenClosed = false
+        if let sheetParent {
+            presentedContainer = page.presentAsSheet(on: sheetParent, onContinue: onContinue)
+        } else if let window = page.makeWindow(onContinue: onContinue) {
+            presentedContainer = window.contentViewController
             window.center()
             window.makeKeyAndOrderFront(nil)
             standaloneWindow = window
+        }
+        if presentedContainer == nil {
+            #log(.info, "OnBoardingKit is not on this system; no onboarding page")
+        }
+    }
+
+    /// Continue, called while the page is still on screen: it leaves right after this returns, so a window
+    /// that waited for it comes up first and the app is never without a window.
+    private func pageDidContinue(recording release: FeatureRelease?) {
+        if let release {
+            appDefaults.lastPresentedOnboardingRelease = release
+        }
+        presentedContainer = nil
+        let actions = actionsAfterStandalonePage
+        actionsAfterStandalonePage.removeAll()
+        for action in actions {
+            action()
         }
     }
 }

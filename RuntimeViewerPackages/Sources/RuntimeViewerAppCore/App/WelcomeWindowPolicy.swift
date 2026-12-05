@@ -8,7 +8,8 @@
 /// held, and decided once the settings are read — by then a document window may already be up, and
 /// neither window is wanted. Settings › General › Show Welcome Window at Launch
 /// (`Settings.General.showsWelcomeWindowAtLaunch`) decides between the two windows, at launch and
-/// when the Dock icon is clicked with no document window to bring back.
+/// when the Dock icon is clicked with no document window to bring back. An onboarding page in a window
+/// of its own goes before the Welcome window, which waits until the page is continued.
 ///
 /// The app's `WelcomeController` carries the decisions out; this type only makes them, so that a
 /// test can.
@@ -45,6 +46,13 @@ public enum WelcomeWindowPolicy {
     /// The Dock icon was clicked with no document window to bring back.
     public static func decisionForReopen(showsWelcomeWindow: Bool) -> Decision {
         showsWelcomeWindow ? .showWelcomeWindow : .openUntitledDocument
+    }
+
+    /// The Welcome window waited for an onboarding page in a window of its own, which the user has just
+    /// continued. `nil` when a document window came up in the meantime, so that the Welcome window is no
+    /// longer wanted.
+    public static func decisionAfterOnboardingPage(hasDocumentWindow: Bool) -> Decision? {
+        hasDocumentWindow ? nil : .showWelcomeWindow
     }
 }
 

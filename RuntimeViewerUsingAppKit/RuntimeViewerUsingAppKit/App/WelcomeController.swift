@@ -24,11 +24,17 @@ import DependenciesMacros
 /// its window is not on screen yet then, and with Quit After Closing Last Window on, closing the only
 /// window would quit the app.
 ///
+/// An onboarding page goes first: whenever the panel is about to show, `OnboardingController` is asked,
+/// and while a page is in a window of its own — the launch's welcome page or What's New, which it brings
+/// up then — the panel waits until the page is continued, and stays away if a document window came up in
+/// the meantime.
+///
 /// Following the `AppDelegate` convention, `AppDelegate` only forwards to the methods below.
 @MainActor
 final class WelcomeController: NSObject {
     fileprivate static let shared = WelcomeController()
 
+    @Dependency(\.onboardingController) private var onboardingController
     @Dependency(\.settings) private var settings
     @Dependency(\.settingsLifecycleController) private var settingsLifecycleController
 
@@ -85,20 +91,19 @@ final class WelcomeController: NSObject {
 
     // MARK: - Showing
 
-    /// Whether `window` is the Welcome window. `WelcomePanelController` hides its `window` property, so
-    /// this asks the window for its controller instead.
-    func owns(_ window: NSWindow) -> Bool {
-        guard let welcomePanel else { return false }
-        return window.windowController === welcomePanel
-    }
-
-    /// Whether the Welcome window is on screen.
-    var isShowingWindow: Bool {
-        NSApp.windows.contains { owns($0) && $0.isVisible }
-    }
-
-    /// Window › Welcome to RuntimeViewer.
+    /// Window › Welcome to RuntimeViewer, and every other way the panel comes up. An onboarding page in a
+    /// window of its own goes first; the panel follows once the page is continued.
     func showWindow() {
+        let isHeldBack = onboardingController.holdsBackWelcomeWindow { [weak self] in
+            guard let self else { return }
+            let decision = WelcomeWindowPolicy.decisionAfterOnboardingPage(
+                hasDocumentWindow: !NSDocumentController.shared.documentWindows.isEmpty
+            )
+            guard decision == .showWelcomeWindow else { return }
+            showWindow()
+        }
+        guard !isHeldBack else { return }
+
         let welcomePanel = welcomePanel ?? makeWelcomePanel()
         self.welcomePanel = welcomePanel
         welcomePanel.showWindow(nil)
