@@ -24,4 +24,15 @@ struct DeveloperSettingsTests {
         developer.isEnabled = true
         #expect(!developer.effectiveSharesSharedCacheImages)
     }
+
+    @Test("the onboarding page at every launch takes effect only while developer options are on")
+    func onboardingPageAtEveryLaunchFollowsMasterSwitch() {
+        var developer = Settings.Developer()
+        #expect(developer.onboardingPageAtEveryLaunch == .off, "a page shows at every launch by default")
+        developer.onboardingPageAtEveryLaunch = .whatsNew
+        #expect(developer.effectiveOnboardingPageAtEveryLaunch == .off)
+
+        developer.isEnabled = true
+        #expect(developer.effectiveOnboardingPageAtEveryLaunch == .whatsNew)
+    }
 }

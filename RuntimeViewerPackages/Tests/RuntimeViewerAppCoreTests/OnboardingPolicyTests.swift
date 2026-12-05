@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import Testing
+import RuntimeViewerSettings
 @testable import RuntimeViewerAppCore
 
 /// Which onboarding page a launch shows: the welcome page to someone who has never used the app, What's
@@ -67,6 +68,34 @@ struct OnboardingPolicyTests {
     func releaseWithoutWhatsNewShowsNothing() {
         #expect(Self.kind(currentRelease: Self.release32, lastPresentedRelease: Self.release31, hasStoredSettings: true) == nil)
         #expect(Self.kind(currentRelease: Self.release32, lastPresentedRelease: nil, hasStoredSettings: true) == nil)
+    }
+
+    // MARK: - Settings › Developer › Show at Every Launch
+
+    private static func kindAtEveryLaunch(
+        _ choice: Settings.Developer.OnboardingPageAtEveryLaunch,
+        currentRelease: FeatureRelease
+    ) -> OnboardingPage.Kind? {
+        OnboardingPolicy.pageForEveryLaunch(choice, currentRelease: currentRelease, catalog: catalog)?.kind
+    }
+
+    @Test("the developer option off asks for no page")
+    func developerOptionOffAsksForNoPage() {
+        #expect(Self.kindAtEveryLaunch(.off, currentRelease: Self.release31) == nil)
+    }
+
+    @Test("the developer option asks for the welcome page")
+    func developerOptionAsksForWelcomePage() {
+        #expect(Self.kindAtEveryLaunch(.welcome, currentRelease: Self.release31) == .welcome)
+    }
+
+    @Test("the developer option asks for the What's New Help shows")
+    func developerOptionAsksForHelpMenuWhatsNew() {
+        #expect(Self.kindAtEveryLaunch(.whatsNew, currentRelease: Self.release31) == .whatsNew(Self.release31))
+        // A release without a page of its own gets the latest before it, as Help › What's New does.
+        #expect(Self.kindAtEveryLaunch(.whatsNew, currentRelease: Self.release32) == .whatsNew(Self.release31))
+        // Nothing up to the release: no page.
+        #expect(Self.kindAtEveryLaunch(.whatsNew, currentRelease: FeatureRelease(major: 2, minor: 9)) == nil)
     }
 }
 

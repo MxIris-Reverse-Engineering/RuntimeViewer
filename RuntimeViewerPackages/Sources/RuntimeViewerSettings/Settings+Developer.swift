@@ -33,6 +33,12 @@ extension Settings {
         @Default(true)
         public var sharesSharedCacheImages: Bool
 
+        /// The onboarding page every launch shows while ``isEnabled`` is on, whatever page the launch
+        /// would show otherwise, for exercising how it comes up beside the Welcome window. Continuing
+        /// from it records nothing, so the pages a launch shows by themselves are left as they were.
+        @Default(OnboardingPageAtEveryLaunch.off)
+        public var onboardingPageAtEveryLaunch: OnboardingPageAtEveryLaunch
+
         public static let `default` = Self()
 
         /// The content loading delay that actually applies: ``contentLoadingDelay`` while the
@@ -46,5 +52,24 @@ extension Settings {
         public var effectiveSharesSharedCacheImages: Bool {
             isEnabled ? sharesSharedCacheImages : true
         }
+
+        /// The onboarding page every launch shows: ``onboardingPageAtEveryLaunch`` while the master
+        /// switch is on, ``OnboardingPageAtEveryLaunch/off`` otherwise.
+        public var effectiveOnboardingPageAtEveryLaunch: OnboardingPageAtEveryLaunch {
+            isEnabled ? onboardingPageAtEveryLaunch : .off
+        }
+    }
+}
+
+extension Settings.Developer {
+    /// Which onboarding page ``onboardingPageAtEveryLaunch`` shows.
+    public enum OnboardingPageAtEveryLaunch: String, Codable, CaseIterable, Sendable {
+        /// None: a launch shows the page it would show anyway, if any.
+        case off
+        /// The page someone sees on their first launch.
+        case welcome
+        /// The What's New Help › What's New in RuntimeViewer shows: the running release's page, or the
+        /// latest one before it.
+        case whatsNew
     }
 }
