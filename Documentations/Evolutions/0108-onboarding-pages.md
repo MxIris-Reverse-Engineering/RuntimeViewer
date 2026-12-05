@@ -3,7 +3,7 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-24
-- **最后更新**: 2026-11-25
+- **最后更新**: 2026-12-05
 - **所属愿景**: 无
 - **关联提案**: [0105 欢迎窗口](0105-welcome-window.md)（同在启动时出现的另一个窗口，它在前时本提案的页面显示在它前面）
 - **实现分支 / PR**: `feature/onboarding-pages`（已合进 `next`）
@@ -503,3 +503,5 @@ extension DependencyValues {
 | 2026-11-24 | 改用库的页面值，取 App Store 样式 | 用户看过居中版式后嫌难看（图标居中、文字靠左，空隙大），先要一个 demo 自己比较样式，再要求把 demo 里「数据组装成控制器」的部分搬进 swift-onboardingkit，封装成结构化数据、不暴露视图与控制器的属性（库的提案 0002，发布 `0.2.0`）。随后选定 App Store 的样式：反汇编 App Store 得知它的 What's New 模板不带图片、模板与列表都是居中类型、列表符号用 App 的强调色，欢迎页放 128pt 的 App 图标。RV 的页面值把顶部符号改成可选的 `image`（App 图标或符号），What's New 不放图片、欢迎页放 App 图标；AppUI 映射成 `OBTemplatePage` 交给库组装，不再自己设模板类型与尺寸。下限抬到 `0.2.0`，四份锁文件只改这条 pin；`SystemSymbol.handWave` 不再使用，删掉。验证（Ultra）：全新目录下包级构建、引导页相关测试（设置检测 3 个、AppUI 引导页 11 个、AppCore 引导页与功能版本 15 个）全过；CommandLine 包与 Debug、Distribution 两个 workspace 在全新目录下解析，锁文件不被改写；原生 Debug-arm64e 构建 App 通过，解析到 0.2.0。界面仍待用户目视。 |
 | 2026-11-24 | 落地为 0108，Implemented | 用户看过 App Store 样式的页面后同意收尾。编号取本地与远端 `next`、`main` 上最大的 0107 加一。验证沿用上一行在 Ultra 上对功能分支最终代码的结果；本地 `next` 的合并结果没有另跑测试，用户目视时构建的就是它。没有拆出的后续项。配套文章：仍不写——理由同「实现完成」一行，后来几次修改的框架行为（尺寸公式、版式边距、组装顺序）写在 swift-onboardingkit 的实现说明与提案 0002 里，RV 一侧只剩把页面值映射成 `OBTemplatePage`。新术语：「功能版本」已登记，后来的修改没有引入新术语。本地 `next` 上还有别的会话没推送的提交，所以 `next` 暂不推送，远端的功能分支保留到 `next` 推上去为止。 |
 | 2026-11-25 | 修 What's New 功能行的图标，下限抬到 0.2.1 | 用户在 What's New 上看到每行的符号压在标题上。原因在 swift-onboardingkit 0.2.0：页面默认的行距 `.default` 被写回列表，盖掉了框架给新列表的 `large`，每行图标成了 0 × 0 的框（IDA 反编译 27.2 的 OnBoardingKit 查明，库的测试修复前先红）。库发 `0.2.1` 修复，RV 的下限与四份锁文件跟着抬，代码不变。原因记在库的实现说明。 |
+| 2026-12-05 | 页面按内容定高，下限抬到 0.3.0 | 用户要求页面全部展开、不滚动：3.0 的 What's New 有六行，在框架的 sheet 尺寸（独立窗口 546 高）里第四行之后就要滚动。实测内容在独立窗口里要 655、在 sheet 里要 627，欢迎页分别要 740 与 712。用户决定把按内容定高放进 swift-onboardingkit（框架结构的知识留在库里），库新增 `sizeToFitContent(maximumHeight:)` 并发布 `0.3.0`，见库的提案 0002 决策日志。RV 一侧把建独立窗口与弹 sheet 从 `OnboardingController` 搬进 AppUI（`OnboardingPage.makeWindow(onContinue:)`、`presentAsSheet(on:onContinue:)`），两者都先按内容定高，上限是所在屏幕的可见高度，只有超过它才滚动；文档窗口比页面矮时 sheet 伸出窗口下沿，照样挂成 sheet。AppUI 新增三条「不滚动」测试（What's New 的独立窗口与 sheet、欢迎页的独立窗口），改动前先红。四份锁文件只改这一条 pin。 |
+| 2026-12-05 | Welcome 窗口等页面关掉再出 | 用户要求有 onboarding 页面时，等它消失再出 Welcome 窗口。原先启动时 Welcome 先出、页面再放进它前面的独立窗口。改为 Welcome 每次要出（启动、点 Dock、Window 菜单）都先问 `OnboardingController.holdsBackWelcomeWindow(until:)`：启动的页面还在等窗口时，就此放进独立窗口；只要有页面在独立窗口里，Welcome 就等它 Continue 之后再出，期间开了文档窗口则不再出（AppCore 的 `WelcomeWindowPolicy.decisionAfterOnboardingPage(hasDocumentWindow:)`，两条测试）。启动时文档窗口先成为主窗口的，页面照旧挂成它的 sheet。页面不再等 Welcome 窗口成为 key，`WelcomeController` 的 `owns(_:)` 与 `isShowingWindow` 随之删除，两个控制器之间只剩 Welcome 依赖 onboarding。Continue 的顺序改为先调回调、再把页面拿下：先关页面会让 App 一瞬间没有窗口，开着「关掉最后一个窗口就退出」时会直接退出；新增顺序测试，改动前先红。 |

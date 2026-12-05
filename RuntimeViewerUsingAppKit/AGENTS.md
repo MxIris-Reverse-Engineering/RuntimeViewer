@@ -572,14 +572,20 @@ shape it has.
   are RuntimeViewerAppCore's `WelcomeWindowPolicy`. AppKit can ask before the settings are read, so a request that
   comes too early is held until `SettingsLifecycleController.waitUntilLoaded()` returns. **It closes the panel when
   a document window becomes main, never when a document is added**: the document's window is not on screen then,
-  and with Quit After Closing Last Window on, closing the only window quits the app. Background:
+  and with Quit After Closing Last Window on, closing the only window quits the app. **Every way the panel comes
+  up goes through `showWindow()`, which asks `OnboardingController` first**: while an onboarding page is in a window
+  of its own the panel waits until the page is continued. Background:
   `Documentations/Evolutions/0105-welcome-window.md`
 - `OnboardingController` — the welcome page on a first launch and What's New on the first launch of a feature
   release (`major.minor`), drawn with the private OnBoardingKit through swift-onboardingkit, which links it weakly:
   check `OnboardingPage.isPresentable` before drawing one. RuntimeViewerAppCore's `OnboardingPolicy` decides, the
   pages are `OnboardingCatalog.runtimeViewer`, and Continue records the release in `AppDefaults`. A sheet on a
-  document window; in a window of its own in front of the Welcome window, which is borderless and never becomes
-  main. **A version bump to a new feature release adds its What's New in the same commit**:
+  document window, a window of its own otherwise — both made by RuntimeViewerAppUI (`OnboardingPage.makeWindow`,
+  `presentAsSheet(on:)`) as tall as the page's content, so nothing on it scrolls. **The Welcome window waits for the
+  page**: at launch the page takes the first document window to become main, or else comes up in its own window
+  when the Welcome window asks (`holdsBackWelcomeWindow(until:)`), and the Welcome window follows after Continue.
+  Continue calls back before the page leaves the screen, so the window that waited comes up first and the app is
+  never without a window. **A version bump to a new feature release adds its What's New in the same commit**:
   `OnboardingCatalogTests` fails until then. Background: `Documentations/Evolutions/0108-onboarding-pages.md`
 - `CommandLineHostController` — makes the running app the CLI host: asks a standalone host to leave on launch, serves the socket, removes its files on quit
 - `SettingsLifecycleController` — loads the settings at launch and flushes them at termination (root `AGENTS.md`, *Settings Integration*); once they are read it starts RuntimeViewerAppCore's `RuntimeEngineManagerSettingsFollower`, which the iOS apps start too. The read is asynchronous: a launch-time decision that hangs on a setting checks `isLoaded` and otherwise awaits `waitUntilLoaded()`

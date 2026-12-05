@@ -295,7 +295,9 @@ let package = Package(
             ),
         ),
 
-        // The welcome page and What's New (RuntimeViewerAppUI, macOS only). 0.2.1 is the first
+        // The welcome page and What's New (RuntimeViewerAppUI, macOS only). 0.3.0 is the first
+        // release with `sizeToFitContent(maximumHeight:)`, which makes a page as tall as its content:
+        // at the framework's sheet size the 3.0 What's New, six rows, scrolled. 0.2.1 was the first
         // release whose page keeps the feature rows' 40-point icons: with 0.2.0 a page left at the
         // default spacing gave every row a zero-size icon, and its symbol was drawn over the title.
         // 0.2.0 brought `OBTemplatePage`, the page as values that the container assembles, which
@@ -310,7 +312,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/Mx-Iris/swift-onboardingkit",
-                from: "0.2.1",
+                from: "0.3.0",
             ),
         ),
 

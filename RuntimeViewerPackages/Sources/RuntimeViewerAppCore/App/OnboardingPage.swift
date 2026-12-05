@@ -3,8 +3,9 @@
 import Foundation
 
 /// One onboarding page — the welcome page or a What's New page — as values: what OnBoardingKit's
-/// template shows. RuntimeViewerAppUI draws it (`makeTemplateContainerViewController(parentWindowSize:onContinue:)`)
-/// in the App Store's style: the centered layout, the rows' symbols in the accent color.
+/// template shows. RuntimeViewerAppUI draws it (`makeWindow(onContinue:)`, `presentAsSheet(on:onContinue:)`)
+/// in the App Store's style — the centered layout, the rows' symbols in the accent color — as tall as its
+/// content.
 public struct OnboardingPage: Equatable, Sendable {
     public enum Kind: Hashable, Sendable {
         /// Shown once, to someone who has never used the app.

@@ -537,8 +537,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/swift-onboardingkit",
       "state" : {
-        "revision" : "347502b0b7cc1eface0e27c99bee4515b1206bb1",
-        "version" : "0.2.1"
+        "revision" : "71cc4fdaf2fafebf71794605355e1fbd855f5e39",
+        "version" : "0.3.0"
       }
     },
     {
