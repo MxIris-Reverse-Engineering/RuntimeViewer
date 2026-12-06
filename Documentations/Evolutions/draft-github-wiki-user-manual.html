@@ -389,7 +389,7 @@ jobs:
       <p>图片地址检查：</p>
 <pre><code>cd Documentations/Wiki &amp;&amp; grep -ohE 'https://raw\.githubusercontent\.com/[^) "]+' *.md | sort -u | while read -r url; do curl -sfIo /dev/null "$url" || echo "unreachable: $url"; done</code></pre>
       <p>界面名称核对——把粗体里的每一段到源码与字符串表里找，列出找不到的，逐条人工判断：</p>
-<pre><code>grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/&lt;页面&gt;.md | perl -CS -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF -- "$term" --include='*.swift' --include='*.xcstrings' RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done</code></pre>
+<pre><code>grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/&lt;页面&gt;.md | perl -CS -Mutf8 -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF --include='*.swift' --include='*.xcstrings' -- "$term" RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerCore/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done</code></pre>
     </div>
   </details>
 </section>

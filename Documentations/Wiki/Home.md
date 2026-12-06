@@ -16,4 +16,15 @@ available from [GitHub Releases](https://github.com/MxIris-Reverse-Engineering/R
 
 ## Contents
 
-The pages of this manual are listed in the sidebar.
+The pages of this manual are also listed in the sidebar.
+
+### Getting Started
+
+- [Installation and Updates](Installation-and-Updates) — installing, automatic updates and the beta
+  channel, where data is kept, and uninstalling.
+- [Runtime Sources](Runtime-Sources) — what a window can inspect, how to switch between sources, and
+  Load Frameworks.
+- [Attaching to Processes](Attaching-to-Processes) — the helper service, SIP, and attaching to a
+  running app.
+- [Opening Files](Opening-Files) — reading a binary, a bundle, a folder or a dyld shared cache from
+  disk.

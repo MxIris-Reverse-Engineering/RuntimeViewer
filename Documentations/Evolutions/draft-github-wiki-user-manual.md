@@ -276,7 +276,7 @@ cd Documentations/Wiki && grep -ohE 'https://raw\.githubusercontent\.com/[^) "]+
 （强调用的粗体不是界面名称，可以忽略）：
 
 ```bash
-grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF -- "$term" --include='*.swift' --include='*.xcstrings' RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done
+grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF --include='*.swift' --include='*.xcstrings' -- "$term" RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerCore/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done
 ```
 
 ## 替代方案考量
@@ -330,12 +330,12 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -pe 's/\*\*
      `git status --short` 只列出 `Documentations/Wiki/` 里的文件；链接检查对骨架通过，对故意写错的链接报 `missing:` 且退出码 1
    - 证据：`ruby -ryaml -e 'YAML.load_file(".github/workflows/wiki.yml")'` → 退出码 0，steps 为 Checkout / Check links between pages / Publish；链接检查对骨架退出码 0，对故意写错的 `Opening-Files` 链接报 `missing: Opening-Files`、退出码 1，把 workflow 那一步原样取出来跑同样报 `::error::No page named Opening-Files`、退出码 1；Wiki 仓库还不存在，同步改在 `/tmp/wiki-sync-rehearsal` 的本地仓库演练：第一遍 `git status --short` 为 `M Home.md`、`A _Footer.md`、`A _Sidebar.md`，第二遍无输出且 `git diff --cached --quiet` 退出码 0，演练仓库里多出的页面被 `--delete` 删掉（`D Web-Only-Page.md`）。真实克隆与推送在第 7 步
 
-2. **入门页面** —— `Installation-and-Updates`、`Runtime-Sources`、`Attaching-to-Processes`、`Opening-Files`
+2. **入门页面**（完成） —— `Installation-and-Updates`、`Runtime-Sources`、`Attaching-to-Processes`、`Opening-Files`
    - 依赖：1
    - 行为：用户能照着装好 App、开自动更新与 beta 通道、选来源、装 Helper 并附加进程、打开文件
    - 验收：链接检查与图片检查无输出、退出码 0；界面名称核对的每条「not found」都有说明；独立审阅 subagent
      （medium）对照代码 → 没有未处理的事实错误
-   - 证据：（实现时填）
+   - 证据：链接检查退出码 0、无输出；图片地址检查无输出（只用了 `Overview.png`）；界面名称核对（改正后的命令）：Installation-and-Updates 0 条，Runtime-Sources 2 条，Attaching-to-Processes 6 条，Opening-Files 9 条 not found，全是列表项开头的强调粗体（如 “Another Mac”“A folder.”），不是界面文字。独立审阅（medium，对照代码）核了约 110 条陈述，报 3 条：重装 Helper 失败的弹窗里 **Open Settings** 打开的是系统设置的登录项而不是 App 的设置页（`HelperServiceVersionChecker.swift:51-61`，错误）；**Dependency Cache** 在窗口打开的就是 dyld shared cache 时不出现（`RuntimeFileDependencyCaches.swift:24`，两处歧义）。三条都已核实并改正
 
 3. **浏览与阅读页面** —— `Browsing-Images-and-Objects`、`Editor`、`Reading-Interfaces`
    - 依赖：1
@@ -380,6 +380,10 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 **收尾时判断**：要不要配套专题文章（预计不要：Wiki 本身就是使用文档，发布机制写在 `AGENTS.md` 里）；
 有没有新术语（预计没有）。结论写进决策日志。
 
+## 后续项
+
+- **App 的弹窗文字与设置页名称不一致**：重装 Helper 失败的弹窗正文写 “You can try again from Settings > Helper Service.”（`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/HelperServiceVersionChecker.swift:54`），而设置页实际叫 **Helper**（`SettingsWindowController`）。属于 App 代码，不在本提案范围。
+
 ## 决策日志
 
 | 日期 | 变更 | 说明 |
@@ -389,3 +393,5 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | Accepted | 用户批准，开始实现 |
 | 2026-12-06 | 实现方式 | 每步交给一个新开的 subagent 实现，主会话只调度与核对：每步要读大量菜单、设置与 ViewModel 代码，当前会话预计要压缩 2–3 次 |
 | 2026-12-06 | 第 1 步完成 | Wiki 仓库要等用户在网页上建第一页才存在，同步演练改用本地临时仓库；`Home.md` 与 `_Sidebar.md` 只链已存在的页面，后续每步把自己的页面加进去，保证每步链接检查都能通过 |
+| 2026-12-06 | 改正界面名称核对命令 | 第 2 步实测发现原命令跑不出结果：`perl -CS` 不加 `-Mutf8` 拆不开 ` › `；`--include` 写在 `--` 之后被当成文件名；界面文字也有定义在 `RuntimeViewerCore/Sources` 的（如 Isolated Frameworks）。改为 `-Mutf8`、选项放在 `--` 之前、搜索范围加上 Core |
+| 2026-12-06 | 第 2 步完成 | 独立审阅报的 3 条（1 错误、2 歧义）都改了；页面用界面上的设置页名 **Settings › Helper**，不用 README 里的 “Helper Service”。README 的 Getting Started 还写着 “Settings → Helper Service” 与已不存在的来源名 “Local Runtime”，第 6 步本来就要改 README，一并改正 |
