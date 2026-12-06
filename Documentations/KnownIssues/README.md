@@ -345,4 +345,5 @@ when picking up follow-up work.
   the GitHub Wiki). Round 1: `GW.1` (proposal index status; fixed), `GW.2`
   (false positives of the link check; left), `GW.3` (manual runs from other
   branches; the job now runs on `next` only) and `GW.4` (anchors not checked;
-  left).
+  left). Round 2: `GW.5` (two emphasis phrases in bold; now italic) and `GW.6`
+  (the proposal still promised a C++ export switch; corrected).

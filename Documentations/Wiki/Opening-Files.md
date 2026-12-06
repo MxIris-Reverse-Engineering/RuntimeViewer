@@ -51,9 +51,9 @@ Runtime Viewer pairs the file with a dyld shared cache:
   you registered in **Settings › Files**: of the caches of its platform (a Simulator binary pairs only
   with that Simulator's), the oldest one no older than the SDK the binary was built with, or the newest
   when all are older. With no cache registered for its platform, the binary is read alone.
-- **A folder** is judged by the first binary in it. Because a folder can mix platforms, its choices
+- *A folder* is judged by the first binary in it. Because a folder can mix platforms, its choices
   list this Mac's cache and every registered one, each with its platform.
-- **A dyld shared cache** needs no pairing.
+- *A dyld shared cache* needs no pairing.
 
 ### Registering Caches
 
