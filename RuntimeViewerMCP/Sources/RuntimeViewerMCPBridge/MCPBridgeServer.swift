@@ -597,16 +597,80 @@ public actor MCPBridgeServer {
     func symbolicate(windowIdentifier: String, addresses: [String], imagePath: String? = nil, imageName: String? = nil) async throws -> MCPSymbolicateResponse {
         let context = try await documentProvider.documentContext(forIdentifier: windowIdentifier)
         let engine = context.runtimeEngine
-        let parsedAddresses = try addresses.map { text -> UInt64 in
-            let digits = text.lowercased().hasPrefix("0x") ? text.dropFirst(2) : Substring(text)
-            guard let address = UInt64(digits, radix: 16) else {
-                throw MCPBridgeError.operationFailed("'\(text)' is not a hexadecimal address.")
-            }
-            return address
-        }
+        let parsedAddresses = try addresses.map(Self.parseAddress)
         let targetImagePath = try await crossReferenceImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
         let symbolications = try await engine.symbolicate(parsedAddresses, inImageAt: targetImagePath)
         return MCPSymbolicateResponse(symbolications: symbolications.map { MCPAddressSymbolicationInfo(RuntimeAddressSymbolicationRow($0)) })
+    }
+
+    // MARK: - Function Tools
+
+    /// Lists an image's functions in address order, read from its arm64 machine code: where each starts, its size, what names it and where the name came from — symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata). A function nothing names has a context instead of a name: the functions that call it and the functions that take its address, found in its own image, which takes a scan of the whole image's code.
+    /// Names are spelled as swift-section prints them: a Swift name demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: narrow the list with nameContains or unnamedOnly, or cut it with limit. Pass an address or a displayName to disassemble.
+    /// - Parameter windowIdentifier: The window identifier obtained from listWindows
+    /// - Parameter imagePath: Full path of the image to list. Give it or imageName.
+    /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
+    /// - Parameter unnamedOnly: List only the functions nothing names, each with who calls it and where its address is taken
+    /// - Parameter nameContains: Keep only the named functions whose displayName contains this text, case-sensitively; a function nothing names never matches
+    /// - Parameter limit: List at most this many, the first in address order
+    @MCPTool(hints: [.readOnly])
+    func functions(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, unnamedOnly: Bool = false, nameContains: String? = nil, limit: Int? = nil) async throws -> MCPFunctionsResponse {
+        let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine
+        let functionImagePath = try await functionImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
+        let options = RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: unnamedOnly, displayNameSubstring: nameContains, resultLimit: limit)
+        let list = try await engine.functions(inImageAt: functionImagePath, options: options)
+        let note: String? = list.isComplete ? nil : "Listed the first \(list.functions.count) of \(list.matchedCount) functions; raise limit, or narrow with nameContains or unnamedOnly, for the rest."
+        return MCPFunctionsResponse(
+            functions: list.functions.map(MCPFunctionInfo.init),
+            matchedCount: list.matchedCount,
+            isComplete: list.isComplete,
+            note: note,
+            error: nil
+        )
+    }
+
+    /// Disassembles one function of an image, read from its arm64 machine code, into the annotated text swift-section disassemble prints.
+    /// The first line is the heading: the function's name, its image, start address, size and where the name came from. A function nothing names is headed by its address, image and size and by who calls it or where its address is taken — (no name; only called from -[NSCache initWithName:]), (no name; address taken in -[NSOperation start]). Then one line per instruction: address, mnemonic, operands.
+    /// Names go where they read best. A call's or a branch's target is replaced in the operands by what it reaches: +0x48, an offset from this function's start; a function's name, or name+0x10 inside it; the function a stub leads to; or the hexadecimal address of a function nothing names, which can be passed back as address. Every other address an instruction makes — a class, a selector, a string, a pointer slot, a variable — stays as printed and is explained in a comment after ';' at the end of the line, as is an Objective-C message send's method. Data inside the code prints as .long.
+    /// - Parameter windowIdentifier: The window identifier obtained from listWindows
+    /// - Parameter imagePath: Full path of the image the function is in. Give it or imageName.
+    /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
+    /// - Parameter address: An unslid address anywhere in the function, hexadecimal (0x…). Give it or name, not both.
+    /// - Parameter name: The function's whole name, equal to it as the image spells it (-[NSOperation start], _CFRelease, a mangled Swift name) or as it prints demangled (Foundation.Data.init(_:)) — containing it is not enough. When several functions share the name, the error lists their addresses: pick one with address. Give it or address, not both.
+    @MCPTool(hints: [.readOnly])
+    func disassemble(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, address: String? = nil, name: String? = nil) async throws -> MCPDisassembleResponse {
+        let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine
+        let selector: RuntimeFunctionSelector
+        switch (address, name) {
+        case (let address?, nil):
+            selector = .address(try Self.parseAddress(address))
+        case (nil, let name?):
+            selector = .name(name)
+        case (nil, nil):
+            throw MCPBridgeError.operationFailed("Pick the function with address or name.")
+        case (_?, _?):
+            throw MCPBridgeError.operationFailed("Pick the function with address or name, not both.")
+        }
+        let functionImagePath = try await functionImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
+        return MCPDisassembleResponse(try await engine.disassembly(of: selector, inImageAt: functionImagePath))
+    }
+
+    /// The one image a function tool names, loaded.
+    private func functionImagePath(imagePath: String?, imageName: String?, engine: RuntimeEngine) async throws -> String {
+        guard let path = try await crossReferenceImagePath(imagePath: imagePath, imageName: imageName, engine: engine) else {
+            throw MCPBridgeError.operationFailed("Name the image with imagePath or imageName.")
+        }
+        return path
+    }
+
+    /// An unslid address a tool takes, as a hexadecimal string with or
+    /// without `0x`.
+    private static func parseAddress(_ text: String) throws -> UInt64 {
+        let digits = text.lowercased().hasPrefix("0x") ? text.dropFirst(2) : Substring(text)
+        guard let address = UInt64(digits, radix: 16) else {
+            throw MCPBridgeError.operationFailed("'\(text)' is not a hexadecimal address.")
+        }
+        return address
     }
 
     /// What a cross-reference query found within `timeLimit`.

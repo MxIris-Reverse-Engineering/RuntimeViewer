@@ -144,8 +144,9 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 4. **只服务同一用户**。socket 文件权限 `0600`，host 还会核对对端 uid；别指望跨用户共享一个 host。
 5. **`--json` 时 stdout 只有一个 JSON 文档**。成功是结果模型本身（字段名与 MCP 的
    `MCPRuntimeTypeInfo` 对齐：`name` / `displayName` / `kind` / `imagePath` / `imageName`），失败
-   是 `{"error":{"code":…,"message":…}}`。进度与警告一律走 stderr。交叉引用与符号化的每一行与 MCP
-   工具的同名字段一致（都来自 `RuntimeCrossReferenceRow` / `RuntimeAddressSymbolicationRow`），地址一律
+   是 `{"error":{"code":…,"message":…}}`。进度与警告一律走 stderr。交叉引用、符号化与函数清单的每一行与 MCP
+   工具的同名字段一致（都来自 `RuntimeCrossReferenceRow` / `RuntimeAddressSymbolicationRow` /
+   `RuntimeFunctionRow`；`disassemble` 的 `text` 就是 MCP `Disassemble` 返回的 `text`），地址一律
    是十六进制字符串；`isComplete` 为 `false` 表示 `--limit` 截断或被中止。
 6. **退出码**：`0` 成功；`1` 命令失败（错误码见 stderr 或 JSON 的 `error.code`）；`64` 参数错误；
    `69` 没有 host 且拉不起来（或 `--no-spawn` 时没有 host）。
