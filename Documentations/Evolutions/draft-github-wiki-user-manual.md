@@ -344,11 +344,11 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 
    - 验收：同步骤 2
    - 证据：链接检查退出码 0；图片地址检查无输出（只用了 `GenericSpecialization.png`，其余截图是旧界面：侧栏只有两个标签、没有 Jump Bar，没用）；界面名称核对三页各 0 条 not found（含 `_Sidebar`、`Home`）。独立审阅（medium）核了约 190 条陈述，报 5 条，都已核实并改正：文件夹行的右键菜单还有 **Add Item to Bookmark**；未加载提示是 *name is not yet loaded*（名字不带引号，`SidebarRuntimeObjectViewModel.swift:520`）；Inspector 行的右键菜单只有五个对象命令；「已有标签就切过去」只对 ⌥ / ⇧⌥ 点击成立（`EditorArea.swift:124-131`）；对象菜单里的 **Open Generated Interface** 不看修饰键。另删掉一条代码里对不上的说法（Not Exported 要等后台索引才判定：判定其实随对象列表一起算出）
 
-4. **查找与分析页面** —— `Find-and-Cross-References`、`Indexing-and-Derived-Data`、`Exporting-Interfaces`、`Naming-Word-Cloud`
+4. **查找与分析页面**（完成） —— `Find-and-Cross-References`、`Indexing-and-Derived-Data`、`Exporting-Interfaces`、`Naming-Word-Cloud`
    - 依赖：1
    - 行为：用户能写 Find 查询、查调用者与类型引用、看懂 Report 导航器与内存占用、导出接口、用词云
    - 验收：同步骤 2
-   - 证据：（实现时填）
+   - 证据：链接检查退出码 0；图片地址检查无输出（`DyldSharedCache.png` 是旧界面，没用）；界面名称核对四页只剩 1 条 not found：`150 Words` 由 `"\(wordLimit.formatted()) Words"` 拼出，是界面原文。独立审阅（medium）核了约 130 条陈述，报 7 条：Always Index 只在一个来源的第一个窗口打开、进程重启或列表变化时派发（`RuntimeBackgroundIndexingCoordinator.swift:320-337`，错误）；*Ready, 1204 modules* 没有千位分隔符（`ReportViewModel.swift:756`，错误）；按名字查 Call Hierarchy / Callees 也要用可搜索接口（两处歧义）；派生数据只在 My Mac、Mac Catalyst 与以文件打开的 shared cache 上有（两处歧义）；C++ 导出文件名把 `::` 写成 `__`（歧义）——都已改正。另一条 Insert Pattern（⌃⌥⌘P）来自 AppKitPlus，实现者已在 AppKitPlus 文档里核对过，保留
 
 5. **自动化页面** —— `Command-Line-Interface`、`MCP-Integration`
    - 依赖：1
@@ -384,6 +384,9 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 ## 后续项
 
 - **App 的弹窗文字与设置页名称不一致**：重装 Helper 失败的弹窗正文写 “You can try again from Settings > Helper Service.”（`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/HelperServiceVersionChecker.swift:54`），而设置页实际叫 **Helper**（`SettingsWindowController`）。属于 App 代码，不在本提案范围。
+- **命名词云窗口的缩放快捷键没有实现**：缩放按钮的提示写着 ⌘−、⌘0、⌘+、⌘9，但 `NamingWordCloudViewController` 与 `CanvasControlsView` 里找不到对应的按键处理；⌘9 还与主菜单的 Show Report Navigator 冲突。手册里只写了按钮的作用，没写快捷键。
+- **Export Multiple Images… 的可用判断可能偏严**：用 `runtimeEngine.imageNodes.count >= 2` 判断，而 `imageNodes` 是镜像树的根节点数，只有一个根节点的来源（如单个文件）可能有很多镜像却点不了。未实测。
+- **命名词云的提示文字用了旧设置名**：`NamingWordCloudState.swift:31` 让用户去 Settings › Search 打开 “Searchable Interfaces”，设置页上的开关实际叫 **Keep Interfaces Searchable**。
 
 ## 决策日志
 
@@ -398,3 +401,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 第 2 步完成 | 独立审阅报的 3 条（1 错误、2 歧义）都改了；页面用界面上的设置页名 **Settings › Helper**，不用 README 里的 “Helper Service”。README 的 Getting Started 还写着 “Settings → Helper Service” 与已不存在的来源名 “Local Runtime”，第 6 步本来就要改 README，一并改正 |
 | 2026-12-06 | 粗体只给界面文字 | 第 2 步的核对里 17 条 not found 全是强调用的粗体，淹没了真正的问题；规定粗体只用于界面文字、强调改用斜体，并把第 2 步页面里的 17 处改成斜体 |
 | 2026-12-06 | 第 3 步完成 | 设置页实为十二页（没有单独的 Appearance 页、Helper 页名是 Helper），已改正前期调研；README Highlights 里 “Full AppKit text view” 与现在默认用 SourceEditor 不符，第 6 步改 README 时一并改 |
+| 2026-12-06 | 第 4 步完成 | 审阅报的 7 条里 6 条改正、1 条（Insert Pattern 来自 AppKitPlus）保留；实现者顺带发现的三处 App 问题记进后续项，不在本提案修 |

@@ -15,6 +15,11 @@
 
 ### Searching and Analyzing
 
+- [Find and Cross References](Find-and-Cross-References)
+- [Indexing and Derived Data](Indexing-and-Derived-Data)
+- [Exporting Interfaces](Exporting-Interfaces)
+- [Naming Word Cloud](Naming-Word-Cloud)
+
 ### Command Line and MCP
 
 ### Reference

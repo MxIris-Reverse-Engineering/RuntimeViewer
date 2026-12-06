@@ -43,8 +43,8 @@ records is printed: C++ binaries do not record access levels, whether a member i
 return types, so these are not shown. ⌘-click a base class to open it, even when it is in another
 image.
 
-C++ objects are listed in the sidebar, the jump bar and an image's page, but Find and Open Quickly do
-not find them yet.
+C++ objects are listed in the sidebar, the jump bar and an image's page, but
+[Find](Find-and-Cross-References) and Open Quickly do not find them yet.
 
 ## Following Names
 
@@ -171,7 +171,7 @@ Options.
 
 The **Save** button in the toolbar writes the interface on screen to a file, and the Share button
 next to it hands it to another app. Both write the text as it is shown, Generated Interface included.
-To write whole images, use **File › Export**.
+To write whole images, use **File › Export**; see [Exporting Interfaces](Exporting-Interfaces).
 
 ## Related Pages
 

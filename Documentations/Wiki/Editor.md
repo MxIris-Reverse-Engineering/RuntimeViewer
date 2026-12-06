@@ -105,7 +105,8 @@ The text of an interface is read-only, but you can select, copy and search it.
 - *Follow a type.* ⌘-click a type name to open it (**Jump to Definition**). ⌥⌘-click opens it in the
   next pane, ⇧⌘-click in a new tab.
 - *Right-click a type name* for **Jump to Definition**, **Open in New Tab**,
-  **Open in Next Editor Pane** and **Copy Name**, the cross-reference commands for the member or type
+  **Open in Next Editor Pane** and **Copy Name**, the
+  [cross-reference commands](Find-and-Cross-References#cross-references) for the member or type
   under the pointer, **Generated Interface** for an Objective-C object, and
   **Reveal in Sidebar Navigator**.
 - *Search the text.* **Edit › Find** (⌘F) opens a find bar over the pane.

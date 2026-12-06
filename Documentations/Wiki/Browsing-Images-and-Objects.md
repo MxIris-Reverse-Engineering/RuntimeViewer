@@ -16,8 +16,8 @@ A row of four tabs runs across the top of the sidebar at both levels:
 |---|---|
 | Folder | The image list, or the object list of the image you opened. |
 | Bookmark | Your bookmarked images, or the bookmarked objects of the image you opened. |
-| Magnifying glass | The Find navigator, which searches the interfaces of every indexed image. |
-| Report | The Report navigator: background indexing and the other work in progress. It is marked while work is running. |
+| Magnifying glass | The Find navigator, which searches the interfaces of every indexed image; see [Find and Cross References](Find-and-Cross-References). |
+| Report | The Report navigator: background indexing and the other work in progress. It is marked while work is running. See [Indexing and Derived Data](Indexing-and-Derived-Data#the-report-navigator). |
 
 ## The Image List
 
@@ -38,7 +38,8 @@ Right-click an image for these commands:
 
 - **Open** — the same as a double-click.
 - **Find in This Image…** — the Find navigator, limited to this image.
-- **Show Naming Word Cloud** — the words the image's names are made of, in a window of their own.
+- **Show Naming Word Cloud** — the words the image's names are made of, in a window of their own;
+  see [Naming Word Cloud](Naming-Word-Cloud).
 - **Copy Name**, **Copy Path** (the path as the list shows it) and **Copy Full Path**. A folder row
   offers only the two path commands and **Add Item to Bookmark**.
 - **Show in Finder** — only for an image that is a file on this Mac's disk. Images read from a dyld
@@ -79,7 +80,8 @@ Right-click an object for these commands:
   entry, such as **Jump to Swift Class** or **Jump to Objective-C Class**.
 - **Open Generated Interface** for an Objective-C class, category or protocol: the object as Swift
   imports it; see [Reading Interfaces](Reading-Interfaces#generated-interface).
-- **Find Type References** for a type: the functions that use it.
+- **Find Type References** for a type: the functions that use it; see
+  [Find and Cross References](Find-and-Cross-References#cross-references).
 - **Copy Name** and **Add Item to Bookmark**.
 
 ## Filtering a List
@@ -177,7 +179,7 @@ Its tabs depend on the object:
 | **Hierarchy** | Classes and protocols | A class's chain of superclasses, nearest first; a protocol's tree of the protocols it refines. A C++ class shows its primary bases. |
 | Relationships | Classes and protocols | **Subclasses** of a class, **Conforming Types** of a protocol, **Derived Classes** of a C++ class. |
 | **Specializations** | Generic Swift types | The specializations you made, and **+ Add Specialization**; see [Reading Interfaces](Reading-Interfaces#generic-specialization). |
-| References | Types with code | **Callers**, **Callees** and **Type References**. |
+| References | Types with code | **Callers**, **Callees** and **Type References**; see [Find and Cross References](Find-and-Cross-References#the-inspectors-references-tab). |
 
 Subclasses and conforming types are looked up in the images that have been indexed, so the list grows
 as background indexing goes on; a C++ class's derived classes come from its own image only. A

@@ -71,7 +71,7 @@ final release comes out.
 **Settings › Indexing** shows the derived data's location and size under **Derived Data**, with
 **Show in Finder** and **Delete Derived Data…**; **RuntimeViewer › Delete Derived Data…** does the same.
 Deleting removes the SDK index too. It loses nothing you can see: both are made again the next time
-they are needed.
+they are needed. See [Indexing and Derived Data](Indexing-and-Derived-Data#derived-data).
 
 ## Uninstalling
 

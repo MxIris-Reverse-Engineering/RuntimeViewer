@@ -37,3 +37,12 @@ The pages of this manual are also listed in the sidebar.
   folding.
 - [Reading Interfaces](Reading-Interfaces) — Objective-C, Swift and C++ interfaces, Generated
   Interface, generic specialization, Generation Options and Transformers.
+
+### Searching and Analyzing
+
+- [Find and Cross References](Find-and-Cross-References) — the Find navigator, its queries and scope,
+  and callers, callees and type references.
+- [Indexing and Derived Data](Indexing-and-Derived-Data) — background indexing, the Report navigator,
+  the memory it shows, and derived data.
+- [Exporting Interfaces](Exporting-Interfaces) — writing the interfaces of one image or many to disk.
+- [Naming Word Cloud](Naming-Word-Cloud) — the words an image's names are made of.
