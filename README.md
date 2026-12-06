@@ -32,9 +32,9 @@
 ## Highlights
 
 - **Swift & Objective-C Interfaces** – Generate Swift type interfaces (with type/enum layouts and VTable offsets) alongside Objective-C headers directly from Mach-O binaries
-- **C++ Classes & Namespaces** – The sidebar lists an image's C++ classes and namespaces beside its Objective-C and Swift objects: the classes its run-time type information shows — stripped ones included — and the classes and namespaces its symbols name. A class prints as a pseudo-header with its bases and every vtable slot in order, a slot without a name of its own named through its base and marked as overriding or inheriting it, then its other member functions and variables; click a base to open it, even in another image. The Inspector shows a class's primary bases and the classes of its image deriving from it, and the Filter Scope has a C++ group. Find, export, MCP and the command line tool do not cover C++ yet
+- **C++ Classes & Namespaces** – The sidebar lists an image's C++ classes and namespaces beside its Objective-C and Swift objects: the classes its run-time type information shows — stripped ones included — and the classes and namespaces its symbols name. A class prints as a pseudo-header with its bases and every vtable slot in order, a slot without a name of its own named through its base and marked as overriding or inheriting it, then its other member functions and variables; click a base to open it, even in another image. The Inspector shows a class's primary bases and the classes of its image deriving from it, and the Filter Scope has a C++ group. Find, MCP and the command line tool do not cover C++ yet; exporting from the app writes C++ headers too
 - **Generated Interface** – Show an Objective-C class, category or protocol as Swift imports it, like Xcode's Generated Interface: names follow the ClangImporter's rules, and what Swift implements — a Swift class, an `@objc @implementation` class, a Swift extension — shows as Swift declares it, while the Objective-C header marks `NS_REFINED_FOR_SWIFT` on the members Swift knows by another name. **Navigate → Generated Interface** or the right-click menus open it as a navigation step; Back returns to the header
-- **Xcode-Style Syntax Highlighting** – Full AppKit text view with type-defined jumps and rendering identical to Xcode
+- **Xcode-Style Syntax Highlighting** – On a Mac with Apple silicon, official releases show interfaces in SourceEditor, a reconstruction of Xcode's source editor, with type-defined jumps, code folding and Xcode's rendering; on an Intel Mac, or in a build without SourceEditor, a built-in text view shows them instead
 - **Editor Panes** – Split the content area into Xcode-style editor panes, side by side, stacked or both, each with its own tabs and a back/forward history per tab (**Navigate → Go Back / Go Forward**, ⌃⌘← / ⌃⌘→); ⌥-click opens an object in the next pane and ⇧⌥-click in a new tab, and an object already open in a tab is brought forward instead of opened twice. Drag tabs to reorder them, or right-click one to close the others or those to its right
 - **Jump Bar** – An editor pane showing an image or an object has Xcode's jump bar: click any part of the path to reach what could take its place — another folder, image or object — without moving the sidebar. Choosing an image that is not indexed yet indexes it right in the pane, with its progress, and lists its objects in the jump bar. The images you load this way, with **Load now** or with **Load Frameworks…** are listed in the Report navigator under **Manual Loading**
 - **Context Menus** – Every list that shows a runtime object — the sidebar, the Inspector, the content pane's links, the editor tabs — offers the same commands: open in a new tab or the next pane, Generated Interface, Find Type References and Copy Name. Image rows add Find in This Image…, Show Naming Word Cloud, Copy Path and Show in Finder; ⌘C copies the selected row's name
@@ -51,7 +51,11 @@
 - **Determinate Loading Progress** – Phase-based progress feedback while indexing Swift and Objective-C sections
 - **Filter Engine** – Fuzzy search across runtime classes, protocols, and members. The sidebar's filter fields take Xcode's navigator tokens — `NS*` begins with, `*View` ends with, `!Private` excludes, `*` and `?` match as wildcards — and remember recent filters. The Filter Scope is remembered per engine and image
 - **Bookmarks** – Reorderable, persisted bookmarks for runtime objects
-- **Naming Word Cloud** – See how a framework names things: **View → Show Naming Word Cloud**, or **Show Naming Word Cloud** on an image row, counts the words of its type names (their last word, or every word) and member names (every word, or the first word of each method) and draws them as a word cloud in a window of its own, sized by count and coloured by the kind of name each word is most typical of. The image's class prefix comes off, function words are left out and words like `DataSource` stay whole (editable in **Compound Words…**). Click a word to list the names using it and a name to open it in the main window, sort the ranking by word or count from its header, zoom and pan with the controls in the canvas's corner (⌘=, ⌘−, ⌘0, ⌘9); export the cloud as PNG and the counts as CSV or JSON. Member names come from the Find corpus, built on demand
+- **Naming Word Cloud** – See how a framework names things: **View → Show Naming Word Cloud**, or **Show Naming Word Cloud** on an image row, counts the words of its type names (their last word, or every word) and member names (every word, or the first word of each method) and draws them as a word cloud in a window of its own, sized by count and coloured by the kind of name each word is most typical of. The image's class prefix comes off, function words are left out and words like `DataSource` stay whole (editable in **Compound Words…**). Click a word to list the names using it and a name to open it in the main window, sort the ranking by word or count from its header, zoom and pan with the controls in the canvas's corner; export the cloud as PNG and the counts as CSV or JSON. Member names come from the Find corpus, built on demand
+
+## User Manual
+
+The [Runtime Viewer Wiki](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/wiki) is the full user manual: installing and updating, every kind of runtime source, the sidebar and the editor, Find and cross references, indexing, exporting, the command line tool, MCP, a settings reference, keyboard shortcuts and troubleshooting. The sections below are a quick start.
 
 ## Getting Started
 
@@ -63,21 +67,21 @@ Download the macOS release archive from [GitHub Releases](https://github.com/MxI
 
 Runtime Viewer does not automatically list every application on your Mac. After launching it, choose one of these ways to obtain content:
 
-- Browse the bundled **Local Runtime** source to inspect the local runtime and framework directory.
+- Browse the **My Mac** source to inspect the local runtime and framework directory.
 - Use **Attach Process** in the toolbar to explicitly attach to a running process. Process attachment requires System Integrity Protection (SIP) to be disabled; see [Requirements](#requirements) and [Troubleshooting](#troubleshooting).
 - Select another Runtime Viewer instance discovered on your local network. See [Connecting to Other Devices](#connecting-to-other-devices) for Bonjour details.
 - Open a Mach-O file, an app or framework bundle, a folder, or a dyld shared cache from disk with **File → Open…** (or drop it on the Dock icon) to read it without running it.
 
 ### Helper Service Installation
 
-To enable inter-process communication and code injection, register the `SMAppService` helper from **Settings → Helper Service** by clicking **Install**. Installing the helper does not install the main app or automatically create connection targets. After major updates, Runtime Viewer detects version mismatches and prompts for reinstallation automatically.
+To enable inter-process communication and code injection, register the `SMAppService` helper from **Settings → Helper** by clicking **Install**. Installing the helper does not install the main app or automatically create connection targets. When the helper does not match the app, Runtime Viewer reinstalls it at launch and asks you to restart.
 
 ### MCP Client Configuration
 
 To expose runtime information to an LLM client:
 
 1. Open **Settings → MCP**
-2. Copy the server configuration via the **Copy Config** button
+2. Copy the server configuration via the **Copy MCP JSON Configuration** button
 3. Paste it into your LLM client's MCP configuration
 
 The MCP bridge starts automatically on app launch; check the toolbar status indicator to confirm.

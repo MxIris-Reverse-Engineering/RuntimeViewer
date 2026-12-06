@@ -339,3 +339,13 @@ when picking up follow-up work.
   engines that share a key; replaced by folding only the image's other
   spelling) and `SP.23` (paths outside the simulator root; Core's canonical
   form, left).
+- [2026-12-06-github-wiki-user-manual-review-findings.md](2026-12-06-github-wiki-user-manual-review-findings.md) —
+  multi-round self-review of `feature/github-wiki-user-manual` (the English
+  user manual in `Documentations/Wiki/` and the workflow that publishes it to
+  the GitHub Wiki). Round 1: `GW.1` (proposal index status; fixed), `GW.2`
+  (false positives of the link check; left), `GW.3` (manual runs from other
+  branches; the job now runs on `next` only) and `GW.4` (anchors not checked;
+  left). Round 2: `GW.5` (two emphasis phrases in bold; now italic) and `GW.6`
+  (the proposal still promised a C++ export switch; corrected). Round 3:
+  `GW.7` (the wiki rule sat past the 64 KiB Codex reads of `AGENTS.md`; moved
+  to the top) and `GW.8` (the 200-root cap of call queries by name; documented).

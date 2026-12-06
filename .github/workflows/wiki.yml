@@ -1,0 +1,56 @@
+name: Publish Wiki
+
+# Mirrors Documentations/Wiki/ on next to the repository's GitHub Wiki. The wiki is never edited on
+# the web: every publish overwrites it with the directory as committed.
+on:
+  push:
+    branches: [next]
+    paths:
+      - 'Documentations/Wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # A manual run from another branch would publish pages that are not on next yet.
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check links between pages
+        working-directory: Documentations/Wiki
+        run: |
+          missing=0
+          for target in $(grep -ohE '\]\([^)#]+' *.md | sed 's/^](//' | grep -vE '^(https?|mailto):' | sort -u); do
+            if [[ ! -f "$target.md" ]]; then
+              echo "::error::No page named $target"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          wiki="$RUNNER_TEMP/wiki"
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki"
+          rsync -a --delete --exclude .git Documentations/Wiki/ "$wiki/"
+          cd "$wiki"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Publish ${GITHUB_SHA::7} from next"
+          git push

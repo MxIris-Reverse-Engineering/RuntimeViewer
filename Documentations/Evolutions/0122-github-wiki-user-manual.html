@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - GitHub Wiki 用户手册</title>
+<title>0122 - GitHub Wiki 用户手册</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> GitHub Wiki 用户手册</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0122</span></p>
+  <h1><span class="proposal-number">0122</span> GitHub Wiki 用户手册</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-06</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-github-wiki-user-manual.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0122-github-wiki-user-manual.md</code></dd></div>
   </dl>
 </header>
 
@@ -271,7 +271,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Reading-Interfaces.md</code></td><td>Objective-C 头文件、Swift 接口与布局注释、C++ 类、Generated Interface、泛型特化、Generation Options、Transformers</td><td class="numeric">3</td></tr>
       <tr><td><code>Find-and-Cross-References.md</code></td><td>Find 导航器与查询写法、可搜索接口从哪来、Callers / Callees / Type References</td><td class="numeric">4</td></tr>
       <tr><td><code>Indexing-and-Derived-Data.md</code></td><td>后台索引、Always Index、Report 导航器、内存上限、派生数据</td><td class="numeric">4</td></tr>
-      <tr><td><code>Exporting-Interfaces.md</code></td><td>导出向导、单文件与多文件、C++ 开关</td><td class="numeric">4</td></tr>
+      <tr><td><code>Exporting-Interfaces.md</code></td><td>导出向导、单文件与多文件、导出的 C++ 头文件（App 的导出总是包含 C++，没有开关）</td><td class="numeric">4</td></tr>
       <tr><td><code>Naming-Word-Cloud.md</code></td><td>打开方式、统计口径、复合词、交互与导出</td><td class="numeric">4</td></tr>
       <tr><td><code>Command-Line-Interface.md</code></td><td>安装、子命令一览、来源选择、JSON 与退出码、后台 host、Agent 插件</td><td class="numeric">5</td></tr>
       <tr><td><code>MCP-Integration.md</code></td><td>开启、端口与配置 JSON、提供的工具、Debug 与正式版并存</td><td class="numeric">5</td></tr>
@@ -295,7 +295,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Documentations/Wiki/_Footer.md</code></td><td><span class="tag tag-added">新增</span></td><td>源文件位置、「网页上的修改会被覆盖」</td><td>防止有人在网页上改</td><td class="numeric">1</td></tr>
       <tr><td><code>Documentations/Wiki/Home.md</code></td><td><span class="tag tag-added">新增</span></td><td>首页</td><td>Wiki 入口</td><td class="numeric">1、6</td></tr>
       <tr><td><code>Documentations/Wiki/&lt;16 个页面&gt;.md</code></td><td><span class="tag tag-added">新增</span></td><td>见「页面」一节</td><td>用户手册</td><td class="numeric">2–6</td></tr>
-      <tr><td><code>AGENTS.md</code> · <em>Documentation</em></td><td><span class="tag tag-changed">修改</span></td><td>加一条：Wiki 源文件在哪、改功能同批改页面、命名与链接写法</td><td>让后续改动顺手维护手册</td><td class="numeric">1</td></tr>
+      <tr><td><code>AGENTS.md</code> · <em>Where the Rules Live</em></td><td><span class="tag tag-changed">修改</span></td><td>加一段：Wiki 源文件在哪、改功能同批改页面、命名与链接写法；<em>Documentation</em> 一节只留一行指过去</td><td>让后续改动顺手维护手册；放在文件开头，Codex 只读前 64 KiB</td><td class="numeric">1</td></tr>
       <tr><td><code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新增「用户手册（Wiki）」一节，登记目录</td><td>文档索引规则</td><td class="numeric">1</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>提案索引规则</td><td class="numeric">1</td></tr>
       <tr><td><code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>Getting Started 前加一句指向 Wiki</td><td>让用户找到手册</td><td class="numeric">6</td></tr>
@@ -325,6 +325,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/next'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -362,7 +363,7 @@ jobs:
               commit -m "Publish ${GITHUB_SHA::7} from next"
           git push</code></pre>
       <ul>
-        <li><code>workflow_dispatch</code> 留着：跑过一次之后也许能用 <code>gh workflow run wiki.yml --ref next</code> 手动重发，不能用也无害。</li>
+        <li><code>workflow_dispatch</code> 留着：跑过一次之后也许能用 <code>gh workflow run wiki.yml --ref next</code> 手动重发，不能用也无害。job 只在 <code>refs/heads/next</code> 上运行，从别的分支手动触发不会把还没合进 <code>next</code> 的页面发布出去。</li>
         <li><code>concurrency</code> 不取消进行中的运行；每次都是整目录覆盖，最后一次运行的内容就是最新的。</li>
         <li>用户建的占位 <code>Home.md</code> 会被第一次发布覆盖。</li>
       </ul>
@@ -373,7 +374,7 @@ jobs:
     <div class="details-body">
       <ul>
         <li><strong>链接</strong>：页面之间写 <code>[Runtime Sources](Runtime-Sources)</code>（不带 <code>.md</code>），链到小节写 <code>[Filter tokens](Browsing-Images-and-Objects#filter-tokens)</code>。在主仓库里浏览源文件时这些链接打不开，可以接受。</li>
-        <li><strong>界面名称</strong>：菜单、按钮、设置项用粗体，路径用 <code> › </code> 分隔，与界面上的文字逐字一致。</li>
+        <li><strong>界面名称</strong>：菜单、按钮、设置项用粗体，路径用 <code> › </code> 分隔，与界面上的文字逐字一致。粗体只用于界面文字；列表项开头的引导语等强调用斜体。</li>
         <li><strong>版本</strong>：<code>Home.md</code> 写明手册描述 3.0（beta 阶段跟随最新 beta）。</li>
         <li><strong>每页结构</strong>：一句话说明这页讲什么 → 怎么打开 / 怎么用 → 要知道的限制 → 相关页面。不写实现细节。</li>
         <li><strong>体例</strong>：美式英语；标题用 Title Case；代码、命令、路径用代码格式。</li>
@@ -389,7 +390,7 @@ jobs:
       <p>图片地址检查：</p>
 <pre><code>cd Documentations/Wiki &amp;&amp; grep -ohE 'https://raw\.githubusercontent\.com/[^) "]+' *.md | sort -u | while read -r url; do curl -sfIo /dev/null "$url" || echo "unreachable: $url"; done</code></pre>
       <p>界面名称核对——把粗体里的每一段到源码与字符串表里找，列出找不到的，逐条人工判断：</p>
-<pre><code>grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/&lt;页面&gt;.md | perl -CS -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF -- "$term" --include='*.swift' --include='*.xcstrings' RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done</code></pre>
+<pre><code>grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/&lt;页面&gt;.md | perl -CS -Mutf8 -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF --include='*.swift' --include='*.xcstrings' -- "$term" RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerCore/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done</code></pre>
     </div>
   </details>
 </section>
