@@ -108,6 +108,45 @@ struct CrossReferenceCommandTests {
         }
     }
 
+    @Test("A name several functions of the image share is invalidArgument, and the message points at --address")
+    func disassembleSharedNameFails() async throws {
+        // libobjc's names are all distinct; Swift overloads print alike.
+        // Resolving the image loads it, so the shared engine stays out.
+        let concurrencyPath = "/usr/lib/swift/libswift_Concurrency.dylib"
+        RuntimeCrossReferences.install()
+        let engine = RuntimeEngine(source: .local, engineID: "RuntimeViewerCommandLineTests.sharedFunctionName")
+        try await engine.connect()
+        let list = try await engine.functions(inImageAt: concurrencyPath)
+        let rowsByDisplayName = Dictionary(grouping: list.functions.filter { $0.displayName != nil }, by: { $0.displayName! })
+        let sharedName = try #require(rowsByDisplayName.filter { $0.value.count > 1 }.keys.min())
+        let executor = CommandExecutor(sourceResolver: LocalSourceResolver(engine: engine))
+        do {
+            _ = try await executor.execute(.disassemble(DisassembleCommand(image: concurrencyPath, function: .name(sharedName))))
+            Issue.record("a name several functions share resolved")
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .invalidArgument)
+            #expect(failure.message.hasSuffix(" Pass --address."))
+        }
+    }
+
+    @Test("functions and disassemble need an image: an empty one is invalidArgument, not the first loaded image")
+    func functionCommandsRejectAnEmptyImage() async throws {
+        let executor = try await executor()
+        let commands: [Command] = [
+            .functions(FunctionsCommand(image: "", limit: 1)),
+            .disassemble(DisassembleCommand(image: "", function: .name("_objc_storeStrong"))),
+        ]
+        for command in commands {
+            do {
+                _ = try await executor.execute(command)
+                Issue.record("\(command) resolved an empty image")
+            } catch let failure as CommandFailure {
+                #expect(failure.code == .invalidArgument)
+                #expect(failure.message.contains("--image"))
+            }
+        }
+    }
+
     /// `objc_storeStrong` calls `objc_release`, in libobjc itself.
     @Test("A callers result prints the fields the MCP tools' references have, every address a hexadecimal string")
     func callersCommandJSONMatchesTheMCPResponseFields() async throws {

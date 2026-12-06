@@ -249,7 +249,7 @@ public actor CommandExecutor {
 
     private func functions(_ command: FunctionsCommand) async throws -> FunctionListResult {
         let engine = try await sourceResolver.resolve(command.source)
-        let imagePath = try await ImageResolver(engine: engine).resolveImagePaths(command.image)[0]
+        let imagePath = try await functionImagePath(command.image, engine: engine)
         let options = RuntimeFunctionListOptions(
             listsOnlyUnnamedFunctions: command.listsOnlyUnnamedFunctions,
             displayNameSubstring: command.displayNameSubstring,
@@ -261,9 +261,18 @@ public actor CommandExecutor {
 
     private func disassemble(_ command: DisassembleCommand) async throws -> DisassemblyResult {
         let engine = try await sourceResolver.resolve(command.source)
-        let imagePath = try await ImageResolver(engine: engine).resolveImagePaths(command.image)[0]
+        let imagePath = try await functionImagePath(command.image, engine: engine)
         let disassembly = try await engine.disassembly(of: command.function, inImageAt: imagePath)
         return DisassemblyResult(function: disassembly.function, text: disassembly.text)
+    }
+
+    /// The one image `--image` names, loaded. An empty name is a mistake,
+    /// not every loaded image, as it is for the type commands.
+    private func functionImagePath(_ image: String, engine: RuntimeEngine) async throws -> String {
+        guard !image.isEmpty else {
+            throw CommandFailure(code: .invalidArgument, message: "--image names the image the function is in; it cannot be empty.")
+        }
+        return try await ImageResolver(engine: engine).resolveImagePaths(image)[0]
     }
 
     /// The one image `--image` names, loaded and indexed — a cross-reference

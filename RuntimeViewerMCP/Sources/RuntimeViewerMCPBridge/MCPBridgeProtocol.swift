@@ -653,7 +653,7 @@ public struct MCPFunctionInfo: Codable, Sendable {
     public let address: String
     /// Bytes up to the next function's start
     public let size: Int
-    /// The name as the image spells it: a symbol (_CFRelease, $s…), a method as -[Class selector]; nil when nothing names the function
+    /// The name as the image spells it: a symbol (_CFRelease, _$s…), a method as -[Class selector], a Swift name rebuilt from metadata ($s…); nil when nothing names the function
     public let name: String?
     /// symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata); nil when nothing names the function
     public let nameSource: String?

@@ -103,7 +103,7 @@ for word — a C name keeps its leading underscore here, unlike in `callers` / `
 `--image`; the image need not be indexed. A function nothing names is listed and headed with
 who calls it and where its address is taken (`(only called from …)`, `(no caller found)`),
 which takes a scan of the whole image. `--name` must equal the whole name, as spelled
-(`-[NSOperation start]`, `_CFRelease`, `$s…`) or demangled; a name several functions share fails
+(`-[NSOperation start]`, `_CFRelease`, `_$s…`; a Swift name rebuilt from metadata is `$s…`) or demangled; a name several functions share fails
 with their addresses — use `--address`, any address inside the function. `--matching` is a
 case-sensitive substring of the printed name.
 

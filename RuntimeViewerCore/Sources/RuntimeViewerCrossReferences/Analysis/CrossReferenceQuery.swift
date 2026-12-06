@@ -1063,19 +1063,45 @@ extension CrossReferenceQuery {
     func disassembly(of selector: RuntimeFunctionSelector, inImageAt imagePath: String) async throws -> RuntimeFunctionDisassembly {
         let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
         guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
-        let disassembly = try await session.perform {
+        let (disassembly, namedImageIndices) = try await session.perform {
             let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
             let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
             let context = Self.context(of: function, in: contexts)
-            return RuntimeFunctionDisassembly(
+            let functionDisassembly = try analyzer.disassembly(of: function)
+            let disassembly = RuntimeFunctionDisassembly(
                 function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
-                text: try analyzer.disassembly(of: function).annotatedText(context: context)
+                text: functionDisassembly.annotatedText(context: context)
             )
+            return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
         }
-        // The targets' images were named too, but the disassembly does not
-        // say which: their tables are released with the rest past the limit.
-        session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
+        session.noteFunctionTables(ofImagesAt: namedImageIndices.union([imageIndex]), generation: generation)
         return disassembly
+    }
+
+    /// The images whose function tables symbolicating `disassembly` built:
+    /// those of the functions its operand addresses land in, and of the
+    /// functions its references, stubs and pointer slots lead to.
+    private static func imageIndices(namedFunctionsIn disassembly: FunctionDisassembly) -> Set<Int> {
+        var imageIndices = Set(disassembly.referencedFunctions.keys.map(\.imageIndex))
+        func insert(_ target: CodeReferenceTarget) {
+            if case .function(let location) = target { imageIndices.insert(location.imageIndex) }
+        }
+        for instruction in disassembly.instructions {
+            instruction.references.forEach { insert($0.target) }
+            guard let operandAddress = instruction.operandAddress else { continue }
+            if let function = operandAddress.function {
+                imageIndices.insert(function.location.imageIndex)
+            }
+            switch operandAddress.symbolication.meaning {
+            case .function(let start, _, _):
+                imageIndices.insert(start.imageIndex)
+            case .stub(_, let target), .pointerSlot(_, let target):
+                insert(target)
+            default:
+                break
+            }
+        }
+        return imageIndices
     }
 
     /// The function an address lies in, or the one a name — as the image

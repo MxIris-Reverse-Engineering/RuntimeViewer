@@ -120,6 +120,12 @@ struct MCPCrossReferenceToolTests {
         await #expect(throws: MCPBridgeError.self) {
             _ = try await server.disassemble(windowIdentifier: Self.windowIdentifier, imagePath: Self.libobjcPath, address: "storeStrong")
         }
+        // As the command line's --limit: a positive number.
+        for limit in [0, -1] {
+            await #expect(throws: MCPBridgeError.self, "limit \(limit)") {
+                _ = try await server.functions(windowIdentifier: Self.windowIdentifier, imagePath: Self.libobjcPath, limit: limit)
+            }
+        }
     }
 
     #if arch(arm64)

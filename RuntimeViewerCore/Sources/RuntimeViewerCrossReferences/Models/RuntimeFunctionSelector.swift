@@ -5,7 +5,8 @@ public enum RuntimeFunctionSelector: Hashable, Codable, Sendable {
     /// any later one.
     case address(UInt64)
     /// The function with this name: equal to it as the image spells it
-    /// (`_CFRelease`, `$s…`, `-[NSOperation start]`) or as it prints
-    /// demangled (`Foundation.Engine.reset()`), never only containing it.
+    /// (`_CFRelease`, `_$s…`, `-[NSOperation start]`, `$s…` for a Swift name
+    /// rebuilt from metadata) or as it prints demangled
+    /// (`Foundation.Engine.reset()`), never only containing it.
     case name(String)
 }

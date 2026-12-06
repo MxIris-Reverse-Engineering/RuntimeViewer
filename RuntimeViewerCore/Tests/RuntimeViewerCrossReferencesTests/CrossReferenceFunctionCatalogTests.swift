@@ -140,6 +140,30 @@ struct CrossReferenceFunctionCatalogTests {
         #expect(disassembly.text == (try Self.analyzer.disassembly(of: function).annotatedText()))
     }
 
+    @Test("A disassembly counts the images it named functions in, whose tables are let go past the limit")
+    func disassemblyCountsTheImagesItNamedFunctionsIn() async throws {
+        let session = CrossReferenceSession(maximumConcurrentScans: 1, preparesPrefilters: false, imagesOutsideSharedCache: { [] })
+        let query = CrossReferenceQuery(engine: Self.makeEngine("disassembly-counts-tables"), session: session) { [Self.foundationPath] }
+        _ = try await query.disassembly(of: .name("-[NSOperation start]"), inImageAt: Self.foundationPath)
+        let (analyzer, generation) = try session.currentAnalyzer()
+        let foundation = try #require(CrossReferenceQuery.imageIndex(forPath: Self.foundationPath, in: analyzer))
+        // Naming the functions its calls land in — libobjc's at least —
+        // built those images' tables.
+        let otherImagesWithData = analyzer.images.indices.filter { $0 != foundation && analyzer.approximateByteCount(ofImageDataAt: $0) > 0 }
+        try #require(!otherImagesWithData.isEmpty)
+
+        // One image short of the limit besides Foundation: only the images
+        // the disassembly named take the count past it.
+        let unrelatedImages = analyzer.images.indices
+            .filter { $0 != foundation && !otherImagesWithData.contains($0) }
+            .prefix(CrossReferenceSession.functionTableImageLimit - 1)
+        session.noteFunctionTables(ofImagesAt: unrelatedImages, generation: generation)
+
+        for imageIndex in otherImagesWithData {
+            #expect(analyzer.approximateByteCount(ofImageDataAt: imageIndex) == 0, "\(analyzer.imagePaths[imageIndex]) kept its table")
+        }
+    }
+
     @Test("A Swift function picked by its demangled name")
     func disassemblyByDemangledName() async throws {
         // The first Swift symbol whose printed name no other function of the

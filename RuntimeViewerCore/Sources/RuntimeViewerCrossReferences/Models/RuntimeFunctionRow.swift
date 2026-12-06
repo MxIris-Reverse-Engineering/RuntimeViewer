@@ -49,9 +49,9 @@ public struct RuntimeFunctionRow: Hashable, Codable, Sendable {
     public let address: String
     /// Bytes up to the next function's start.
     public let size: Int
-    /// The name as the image spells it: a symbol (`_CFRelease`, `$s…`), a
+    /// The name as the image spells it: a symbol (`_CFRelease`, `_$s…`), a
     /// method as `-[Class selector]`, a Swift name rebuilt from metadata
-    /// mangled; `nil` when nothing names the function.
+    /// mangled (`$s…`, no underscore); `nil` when nothing names the function.
     public let name: String?
     /// Where the name came from: `symbol` (the symbol table or the export
     /// trie), `objc` (an Objective-C method list) or `swift` (Swift

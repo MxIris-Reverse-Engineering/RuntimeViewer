@@ -612,10 +612,13 @@ public actor MCPBridgeServer {
     /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
     /// - Parameter unnamedOnly: List only the functions nothing names, each with who calls it and where its address is taken
     /// - Parameter nameContains: Keep only the named functions whose displayName contains this text, case-sensitively; a function nothing names never matches
-    /// - Parameter limit: List at most this many, the first in address order
+    /// - Parameter limit: List at most this many, the first in address order; a positive number
     @MCPTool(hints: [.readOnly])
     func functions(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, unnamedOnly: Bool = false, nameContains: String? = nil, limit: Int? = nil) async throws -> MCPFunctionsResponse {
         let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine
+        if let limit, limit < 1 {
+            throw MCPBridgeError.operationFailed("limit takes a positive number, not \(limit).")
+        }
         let functionImagePath = try await functionImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
         let options = RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: unnamedOnly, displayNameSubstring: nameContains, resultLimit: limit)
         let list = try await engine.functions(inImageAt: functionImagePath, options: options)
