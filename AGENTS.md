@@ -343,13 +343,16 @@ fails without an error, and Icon Composer's SVG pipeline ignores `stroke`.
   to next directly. Releases are tagged on next (`vX.Y.Z`, pre-releases
   `vX.Y.Z-beta.N`); a pushed tag runs the `.github/workflows/release.yml` of the
   tagged commit, and a manual dispatch must pass `--ref next` or it runs main's
-  older copy.
-- **`main`** — carries the Sparkle feed and nothing else. GitHub Pages serves
-  `docs/appcast.xml` from main's `/docs`, and the release workflow lands each
-  release's appcast there through a pull request (main's ruleset rejects direct
-  pushes). Its code is the 2.x line (last tag `v2.1.2`) and takes no other
-  change: never branch from main, never deliver a change to it, never merge next
-  into it. How a local release gets its appcast onto main:
+  copy, which is the last stable release's.
+- **`main`** — carries the Sparkle feed and the code of the latest stable
+  release, which is what the repository's front page and an agent plugin
+  marketplace added without a ref show. GitHub Pages serves `docs/appcast.xml`
+  from main's `/docs`, and the release workflow lands each release's appcast
+  there through a pull request (main's ruleset rejects direct pushes). Never
+  branch from main or deliver a change to it; it moves only by those appcast
+  pull requests and, **after a stable release (`vX.Y.Z`, not a pre-release) is
+  published**, by a pull request that merges next at the release's tag into it
+  — 3.0.0 was the first. How a local release gets its appcast onto main:
   `Documentations/SparkleRelease.md`.
 - **After every release, merge main into next.** A release appends its entry to
   the `docs/appcast.xml` of the commit it builds — next's copy — and the result

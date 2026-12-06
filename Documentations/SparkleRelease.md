@@ -150,11 +150,17 @@ tagged on `next`: the next release appends its entry to `next`'s copy of
 `docs/appcast.xml`, and that file then replaces `main`'s, so a `next` that lacks
 the previous release's appcast commit drops that release from the live feed.
 
+**After a stable release (`vX.Y.Z`), also merge `next` into `main`** at the
+release's tag, through a pull request (`main`'s ruleset rejects direct pushes):
+`main` carries the code of the latest stable release, so the repository's front
+page and the agent plugin's marketplace match what users run. Pre-releases are
+not merged into `main`.
+
 Things that bite when dispatching by hand:
 
 - **`gh workflow run` uses the workflow file from `--ref`, which defaults to
-  `main`.** Pre-releases are cut from `next`, whose `release.yml` differs (it
-  selects Xcode 27; `main`'s still selects 26.4), so pass `--ref next`.
+  `main`.** Releases are cut from `next`, whose `release.yml` can be newer than
+  `main`'s copy (the last stable release's), so pass `--ref next`.
 - **A dry run from a branch** builds, signs and notarizes without publishing:
 
   ```bash
