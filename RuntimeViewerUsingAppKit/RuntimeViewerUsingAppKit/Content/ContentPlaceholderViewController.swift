@@ -199,7 +199,6 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
         searchResultsTableView.do {
             $0.headerView = nil
             $0.backgroundColor = .clear
-            $0.style = .plain
             $0.rowHeight = Metrics.searchResultRowHeight
             $0.intercellSpacing = .zero
             $0.gridStyleMask = []
