@@ -50,6 +50,8 @@ runtime-viewer-cli --help
 | `callees <target>` | Lists what a function or method calls, sends and uses, in instruction order. |
 | `references <type-name>` | Lists the code that uses an Objective-C class or a Swift struct, enum or class. |
 | `symbolicate <addresses>...` | Says what each address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
+| `functions --image <image>` | Lists an image's functions in address order, with their size and name — or, for a function nothing names, who calls it. |
+| `disassemble --image <image> (--address <address> \| --name <name>)` | Prints a function's annotated disassembly. |
 | `sources [--wait <seconds>]` | Lists the sources the tool can reach and the selector for each. |
 | `attach <target>` / `detach [<target>]` | Attaches to a running process to make it a source, or drops one. |
 | `host [status]`, `host stop`, `host restart`, `host run` | Manages the background host; see [The Background Host](#the-background-host). |
@@ -178,6 +180,35 @@ runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
   each is read in the first image that contains it.
 
 Quote a target that contains spaces, brackets or other characters your shell treats specially.
+
+## Functions and Disassembly
+
+`functions` lists the functions of the image `--image` names, in address order: where each starts,
+its size, where its name came from — `symbol` (the symbol table), `objc` (an Objective-C method
+list), `swift` (Swift metadata) or `-` (nothing) — and the name. A function nothing names shows who
+calls it and where its address is taken instead, such as `(only called from -[NSCache initWithName:])`.
+
+`disassemble` prints one function, decoded instruction by instruction: a call's or a branch's target
+is replaced by the name of what it reaches, and every other address an instruction uses — a class, a
+selector, a string, a variable — is explained at the end of its line. The text is the same as
+`swift-section disassemble` prints for the function.
+
+```bash
+runtime-viewer-cli functions --image Foundation --matching 'NSOperation '
+runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
+runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
+runtime-viewer-cli disassemble --image Foundation --address 0x180bcf260
+```
+
+- `--matching <text>` keeps the named functions whose name, as printed, contains the text; the case
+  must match.
+- `--unnamed-only` lists only the functions nothing names. Finding who calls them reads the whole
+  image's code, which takes a few seconds for a large framework.
+- `--name` must equal the function's whole name, as the image spells it (`-[NSOperation start]`,
+  `_CFRelease`) or demangled (`Foundation.Data.init(_:)`). When several functions share the name, the
+  error lists their addresses: pick one with `--address`, which takes any address inside the function.
+- Names here keep a C function's leading underscore and print a Swift name with its module, as
+  `swift-section` does.
 
 ## Exporting an Image
 

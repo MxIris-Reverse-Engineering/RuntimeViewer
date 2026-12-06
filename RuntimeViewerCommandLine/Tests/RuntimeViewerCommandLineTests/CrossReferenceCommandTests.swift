@@ -16,9 +16,96 @@ struct CrossReferenceCommandTests {
         return CommandExecutor(sourceResolver: LocalSourceResolver(engine: try await TestLocalEngine.shared()))
     }
 
-    @Test("The commands are new in protocol version 3; a version 2 host cannot decode them")
-    func commandLineProtocolVersionIsThree() {
-        #expect(CommandLineProtocol.version == 3)
+    @Test("functions and disassemble are new in protocol version 4; a version 3 host cannot decode them")
+    func commandLineProtocolVersionIsFour() {
+        #expect(CommandLineProtocol.version == 4)
+    }
+
+    @Test("functions and disassemble parse their options; disassemble takes exactly one of --address and --name, and a name starting with a dash")
+    func functionsAndDisassembleParse() throws {
+        let functions = try RuntimeViewerCommandLineTool.Functions.parse(["--image", "Foundation", "--unnamed-only", "--matching", "NSOperation", "--limit", "20", "--json"])
+        #expect(functions.image == "Foundation")
+        #expect(functions.unnamedOnly)
+        #expect(functions.matching == "NSOperation")
+        #expect(functions.limit == 20)
+        #expect(functions.globalOptions.json)
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Functions.parse(["--limit", "20"]) }
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Functions.parse(["--image", "Foundation", "--limit", "0"]) }
+
+        let byName = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--name", "-[NSOperation start]"])
+        #expect(try byName.selection == .name("-[NSOperation start]"))
+        let byAddress = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x180bff334"])
+        #expect(try byAddress.selection == .address(0x1_80BF_F334))
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation"]) }
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x10", "--name", "_objc_release"]) }
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "start"]) }
+        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--name", "_objc_release"]) }
+    }
+
+    @Test("A function list prints swift-section's columns in address order, and its JSON rows the fields RuntimeFunctionRow spells")
+    func functionsListAnImage() async throws {
+        let result = try await executor().execute(.functions(FunctionsCommand(image: Self.libobjcPath, limit: 5)))
+        guard case .functionList(let list) = result else {
+            Issue.record("expected a function list, got \(result)")
+            return
+        }
+        #expect(list.imagePath == Self.libobjcPath)
+        #expect(list.functions.count == 5)
+        #expect(!list.isComplete && list.matchedCount > 5)
+        let addresses = list.functions.compactMap { UInt64($0.address.dropFirst(2), radix: 16) }
+        #expect(addresses.count == 5 && addresses == addresses.sorted())
+
+        let rendered = TextRenderer.render(result)
+        let lines = rendered.output.split(separator: "\n").map(String.init)
+        #expect(lines.count == 5)
+        for (line, function) in zip(lines, list.functions) {
+            #expect(line.hasPrefix(function.address + "  "))
+            #expect(line.hasSuffix(function.displayName ?? "(" + (function.context?.summary ?? "") + ")"))
+        }
+        #expect(rendered.notes == ["\(list.matchedCount) functions in libobjc.A, the first 5 reported"])
+
+        let document = try #require(try JSONSerialization.jsonObject(with: Data(JSONRenderer.render(result).utf8)) as? [String: Any])
+        let rows = try #require(document["functions"] as? [[String: Any]])
+        let declaredKeys: Set<String> = ["imagePath", "imageName", "address", "size", "name", "nameSource", "displayName", "context"]
+        for row in rows {
+            #expect(Set(row.keys).isSubset(of: declaredKeys) && ["imagePath", "imageName", "address", "size"].allSatisfy(row.keys.contains))
+            #expect((row["address"] as? String)?.hasPrefix("0x") == true)
+        }
+        #expect(document["isComplete"] as? Bool == false)
+    }
+
+    @Test("A function picked by name prints its annotated text as the engine gave it; an address picks the same function")
+    func disassembleByNameAndByAddress() async throws {
+        let executor = try await executor()
+        let result = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"))))
+        guard case .disassembly(let disassembly) = result else {
+            Issue.record("expected a disassembly, got \(result)")
+            return
+        }
+        #expect(disassembly.function.name == "_objc_storeStrong")
+        #expect(disassembly.function.nameSource == "symbol")
+        #expect(disassembly.text.hasPrefix("_objc_storeStrong  libobjc.A.dylib  \(disassembly.function.address)  \(disassembly.function.size) bytes  (symbol)\n"))
+        let rendered = TextRenderer.render(result).output
+        #expect(rendered.hasPrefix(disassembly.text) && rendered.hasSuffix("\n") && !rendered.hasSuffix("\n\n"))
+
+        let address = try #require(UInt64(disassembly.function.address.dropFirst(2), radix: 16))
+        let byAddress = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .address(address + 4))))
+        #expect(byAddress == result)
+
+        let document = try #require(try JSONSerialization.jsonObject(with: Data(JSONRenderer.render(result).utf8)) as? [String: Any])
+        #expect(document["text"] as? String == disassembly.text)
+        #expect((document["function"] as? [String: Any])?["address"] as? String == disassembly.function.address)
+    }
+
+    @Test("A name no function of the image has is targetNotFound")
+    func disassembleUnknownNameFails() async throws {
+        do {
+            _ = try await executor().execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_NoSuchFunctionAnywhereAtAll"))))
+            Issue.record("a name nothing has resolved")
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .targetNotFound)
+            #expect(failure.message.contains("_NoSuchFunctionAnywhereAtAll"))
+        }
     }
 
     /// `objc_storeStrong` calls `objc_release`, in libobjc itself.

@@ -19,6 +19,8 @@ public enum CommandResult: Codable, Sendable, Hashable {
     case export(ExportResult)
     case crossReferences(CrossReferencesResult)
     case symbolications(SymbolicationsResult)
+    case functionList(FunctionListResult)
+    case disassembly(DisassemblyResult)
     case sources(SourcesResult)
     case attached(AttachResult)
     case detached(DetachResult)
@@ -40,6 +42,8 @@ public enum CommandResult: Codable, Sendable, Hashable {
         case .export(let result): return result
         case .crossReferences(let result): return result
         case .symbolications(let result): return result
+        case .functionList(let result): return result
+        case .disassembly(let result): return result
         case .sources(let result): return result
         case .attached(let result): return result
         case .detached(let result): return result
@@ -424,5 +428,37 @@ public struct SymbolicationsResult: Codable, Sendable, Hashable {
 
     public init(symbolications: [RuntimeAddressSymbolicationRow]) {
         self.symbolications = symbolications
+    }
+}
+
+/// `functions`. Each function has the fields the MCP tools' functions have:
+/// both are `RuntimeFunctionRow`.
+public struct FunctionListResult: Codable, Sendable, Hashable {
+    /// The image listed.
+    public let imagePath: String
+    /// In address order.
+    public let functions: [RuntimeFunctionRow]
+    /// How many functions matched before `--limit` cut the list.
+    public let matchedCount: Int
+    /// `false` when `--limit` left functions out.
+    public let isComplete: Bool
+
+    public init(imagePath: String, functions: [RuntimeFunctionRow], matchedCount: Int, isComplete: Bool) {
+        self.imagePath = imagePath
+        self.functions = functions
+        self.matchedCount = matchedCount
+        self.isComplete = isComplete
+    }
+}
+
+/// `disassemble`: the function's heading, as `functions` lists it, and the
+/// annotated text `swift-section disassemble` prints for it.
+public struct DisassemblyResult: Codable, Sendable, Hashable {
+    public let function: RuntimeFunctionRow
+    public let text: String
+
+    public init(function: RuntimeFunctionRow, text: String) {
+        self.function = function
+        self.text = text
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 
 /// A request the client sends to the CLI host.
 ///
@@ -21,6 +22,8 @@ public enum Command: Codable, Sendable, Hashable {
     case callees(CalleesCommand)
     case typeReferences(TypeReferencesCommand)
     case symbolicate(SymbolicateCommand)
+    case functions(FunctionsCommand)
+    case disassemble(DisassembleCommand)
     case listSources(ListSourcesCommand)
     case attach(AttachCommand)
     case detach(DetachCommand)
@@ -43,7 +46,7 @@ extension Command {
             return false
         case .listImages, .loadImage, .listTypes, .searchTypes, .interface, .hierarchy,
              .relationships, .memberAddresses, .specialize, .listSources, .hostStatus,
-             .callers, .callees, .typeReferences, .symbolicate:
+             .callers, .callees, .typeReferences, .symbolicate, .functions, .disassemble:
             return true
         }
     }
@@ -65,6 +68,8 @@ extension Command {
         case .callees(let command): return command.source
         case .typeReferences(let command): return command.source
         case .symbolicate(let command): return command.source
+        case .functions(let command): return command.source
+        case .disassemble(let command): return command.source
         case .detach(let command): return command.source
         case .listSources, .attach, .hostStatus, .shutdownHost: return nil
         }
@@ -87,6 +92,8 @@ extension Command {
         case .callees: return "callees"
         case .typeReferences: return "references"
         case .symbolicate: return "symbolicate"
+        case .functions: return "functions"
+        case .disassemble: return "disassemble"
         case .listSources: return "sources"
         case .attach: return "attach"
         case .detach: return "detach"
@@ -412,5 +419,40 @@ public struct SymbolicateCommand: Codable, Sendable, Hashable {
         self.source = source
         self.addresses = addresses
         self.image = image
+    }
+}
+
+public struct FunctionsCommand: Codable, Sendable, Hashable {
+    public var source: SourceSelector
+    /// The image listed: an absolute path or a short name.
+    public var image: String
+    /// List only the functions nothing names, each with who calls it and
+    /// where its address is taken.
+    public var listsOnlyUnnamedFunctions: Bool
+    /// Keep only the named functions whose printed name contains this,
+    /// case-sensitively.
+    public var displayNameSubstring: String?
+    public var limit: Int?
+
+    public init(source: SourceSelector = .local, image: String, listsOnlyUnnamedFunctions: Bool = false, displayNameSubstring: String? = nil, limit: Int? = nil) {
+        self.source = source
+        self.image = image
+        self.listsOnlyUnnamedFunctions = listsOnlyUnnamedFunctions
+        self.displayNameSubstring = displayNameSubstring
+        self.limit = limit
+    }
+}
+
+public struct DisassembleCommand: Codable, Sendable, Hashable {
+    public var source: SourceSelector
+    /// The image the function is in: an absolute path or a short name.
+    public var image: String
+    /// The function holding an unslid address, or the one a name names.
+    public var function: RuntimeFunctionSelector
+
+    public init(source: SourceSelector = .local, image: String, function: RuntimeFunctionSelector) {
+        self.source = source
+        self.image = image
+        self.function = function
     }
 }

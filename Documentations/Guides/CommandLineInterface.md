@@ -39,6 +39,8 @@ swift build -c release --product runtime-viewer-cli
 | `callees <目标> [--image i] [--include-runtime] [--limit n]` | 一个函数或方法按指令顺序引用了什么：调用、发送、类型 |
 | `references <类型> [--image i] [--scope image\|indexed] [--limit n]` | 谁引用了一个类型：ObjC 类，或 Swift 的 struct、enum、class |
 | `symbolicate <地址>... [--image i]` | 每个未滑动地址是什么：在哪个函数里、偏移多少，桩与它通向哪里，指针槽与里面装的东西，字符串，或最近的符号 |
+| `functions --image i [--unnamed-only] [--matching 文本] [--limit n]` | 一个镜像的函数清单，按地址排序：起点、字节数、名字来源（`symbol` / `objc` / `swift` / `-`）与显示名；无名函数改印它的上下文（唯一调用者是谁、在哪里被取了地址）。`--matching` 按显示名做区分大小写的子串过滤 |
+| `disassemble --image i (--address 地址 \| --name 名字)` | 一个函数的带注解反汇编：调用与跳转目标换成名字，其余地址写在行尾注释里。文本与 `swift-section disassemble` 逐字相同 |
 | `sources [--wait 秒]` | 按主机分组列出 host 能服务的来源，每行给出可回填 `--source` 的 selector、种类与连接状态。`--wait` 给还在连接的 Bonjour 对端留时间；列表连续 3 s 没变就提前返回 |
 | `attach <pid \| 进程名>` | 注入运行中的进程并把它变成来源，进度打到 stderr；成功后打印该用的 selector（Mac 进程 `pid:<n>`，Simulator 进程 `engine:<id>`）。前提见「来源寻址」 |
 | `detach <pid \| selector>` | 断开 attach 进的进程或一个 Bonjour 对端；不给参数时用 `--source` |
@@ -120,6 +122,8 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - `0x…`：未滑动地址，必须配 `--image`。
 - 加 `--selector` 时参数是 selector，列出它的全部发送。
 
+`functions`、`disassemble` 的文本与名字拼写来自 MachOSwiftSection 的 `CrossReferenceAnalysis`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`、`FunctionDisassembly.annotatedText(swiftSymbols:context:)`），与 `swift-section functions` / `disassemble` 同一种：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。两条命令都必须给 `--image`，镜像不必已索引。`--name` 与函数的原样拼写或 demangle 后的显示名**完全相等**才算，同名的有几个时报 `invalidArgument` 并列出候选地址，改用 `--address`；`--name` 的值可以以 `-` 开头（`-[NSOperation start]`）。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
+
 只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源报 `crossReferencesUnavailable`。
 
 ## 必须遵守的契约
@@ -146,8 +150,8 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 6. **退出码**：`0` 成功；`1` 命令失败（错误码见 stderr 或 JSON 的 `error.code`）；`64` 参数错误；
    `69` 没有 host 且拉不起来（或 `--no-spawn` 时没有 host）。
 7. **协议版本不匹配时**：host 是独立进程就会被自动换掉（客户端先请它退出、等它真正退出，必要时
-   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 3
-   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的）。
+   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 4
+   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` / `disassemble` 是 4 新增的）。
    落到 `SIGTERM` 这一步时，只会发给**与 `host.json` 记录相符**的 pid——握手里报的那个 pid 只是
    一面之词，不足以据此对任何进程发信号。
 8. **`--timeout` 覆盖整条调用**，包括等 `host.lock`、拉起 host、等它应答（含它 accept 了却迟迟

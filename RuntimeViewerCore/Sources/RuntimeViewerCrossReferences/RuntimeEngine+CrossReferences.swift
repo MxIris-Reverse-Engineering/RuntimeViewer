@@ -116,6 +116,35 @@ extension RuntimeEngine {
         try checkCrossReferencesAreServed(.crossReferencePreparedByteCount)
         return try await dispatch(RuntimeCrossReferences.PreparedByteCountCommand())
     }
+
+    /// The functions of an image the engine's process maps, in address
+    /// order: where each starts, its size, what names it and where the name
+    /// came from — and, for a function nothing names, who calls it and where
+    /// its address is taken, which takes a scan of the whole image's code.
+    /// The image need not be indexed. Throws for a peer older than the
+    /// command.
+    public func functions(
+        inImageAt imagePath: String,
+        options: RuntimeFunctionListOptions = RuntimeFunctionListOptions()
+    ) async throws -> RuntimeFunctionList {
+        try checkCrossReferencesAreServed(.crossReferenceFunctions)
+        return try await dispatch(RuntimeCrossReferences.FunctionsCommand(imagePath: imagePath, options: options))
+    }
+
+    /// One function of an image the engine's process maps, decoded
+    /// instruction by instruction and annotated the way `swift-section
+    /// disassemble` prints it: a call's or a branch's target replaced by
+    /// what it reaches, every other address an instruction makes explained
+    /// at the end of its line. A function nothing names is headed with who
+    /// calls it and where its address is taken, which takes a scan of the
+    /// whole image's code. Throws for a peer older than the command.
+    public func disassembly(
+        of function: RuntimeFunctionSelector,
+        inImageAt imagePath: String
+    ) async throws -> RuntimeFunctionDisassembly {
+        try checkCrossReferencesAreServed(.crossReferenceDisassemble)
+        return try await dispatch(RuntimeCrossReferences.DisassembleCommand(function: function, imagePath: imagePath))
+    }
 }
 
 extension RuntimeEngine {
