@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   publish:
+    # A manual run from another branch would publish pages that are not on next yet.
+    if: github.ref == 'refs/heads/next'
     runs-on: ubuntu-latest
     permissions:
       contents: write

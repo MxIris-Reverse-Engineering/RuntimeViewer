@@ -204,6 +204,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/next'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -243,7 +244,7 @@ jobs:
 ```
 
 - `workflow_dispatch` 留着：workflow 跑过一次之后也许能用 `gh workflow run wiki.yml --ref next` 手动重发，
-  不能用也无害。
+  不能用也无害。job 只在 `refs/heads/next` 上运行，从别的分支手动触发不会把还没合进 `next` 的页面发布出去（整体自审第 1 轮的发现）。
 - `concurrency` 不取消进行中的运行；每次都是整目录覆盖，最后一次运行的内容就是最新的。
 - 用户在网页上建的那一页占位 `Home.md` 会被第一次发布覆盖。
 
@@ -412,3 +413,4 @@ C1. **检查点：整套手册自洽**（完成） —— 依赖：步骤 2–6
 | 2026-12-06 | 第 5 步完成 | 审阅报的 10 条都改了；实现者与审阅者顺带发现的 CLI、MCP 与 Agent 插件文字问题，以及一条疑似 App 当 host 时找不到已加载镜像的问题，记进后续项，不在本提案修 |
 | 2026-12-06 | 第 6 步完成 | README 除加 Wiki 链接外，改正了几步里查实的与代码不符的说法（Helper 页名、来源名、SourceEditor、MCP 按钮名、C++ 导出、词云快捷键、Helper 重装时机），其余内容不动；快捷键表不列查不清是否生效的标准菜单项，只用一句话带过 |
 | 2026-12-06 | 检查点 C1 完成 | 通读发现的 15 条当作修复步骤处理，改了 14 条；首页加了五步 Quick Start；`helperDaemonNotInstalled` 从不产生一事记进后续项 |
+| 2026-12-06 | 整体自审第 1 轮 | 4 条建议：同步提案索引的状态、job 加 `if: github.ref == 'refs/heads/next'` 两条改了；链接检查的误报与不查锚点两条不修，理由记在 `Documentations/KnownIssues/2026-12-06-github-wiki-user-manual-review-findings.md` |
