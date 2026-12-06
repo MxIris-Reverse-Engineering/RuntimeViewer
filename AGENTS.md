@@ -241,7 +241,8 @@ masks the separator as a navigator page comes up (`0.53.0` added it but left the
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,
 `Documentations/ResolvedIssues/2026-11-29-floating-header-separator-across-scroller.md`); it also crosses `0.52.0`,
-which deprecated `QuickActionBar`'s nine-parameter `present` and `rowHeight` that Open Quickly still calls. `0.51.0` was the first whose `LayerBackedView` keeps a corner radius or a
+the first with `QuickActionBar.Configuration`, through which Open Quickly sets its placeholder, its corner radius
+(Xcode 27.2's 24 points from macOS 26 on, not the library's capsule) and whether its panel can become main. `0.51.0` was the first whose `LayerBackedView` keeps a corner radius or a
 background colour set on it under the `AppKitPlus` trait with AppKitPlus `0.24.0`, whose `NSLayerBackedView`
 took those names over: with `0.50.1` the welcome window, the Load Frameworks banner, the start page's Open
 Quickly field and every other rounded `LayerBackedView` turned square (UIFoundation's proposal 0044).

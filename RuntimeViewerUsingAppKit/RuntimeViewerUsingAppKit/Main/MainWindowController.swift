@@ -55,7 +55,11 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     /// File › Open Quickly… (⇧⌘O): the floating bar, which searches what an empty editor pane's
     /// start page searches (`OpenQuicklyViewModel`, proposal `editor-start-page`).
-    private let openQuicklyBar = QuickActionBar()
+    private let openQuicklyBar = QuickActionBar(configuration: .init(
+        placeholderText: "Open Quickly",
+        cornerRadius: OpenQuicklyMetrics.cornerRadius,
+        canBecomeMainWindow: false
+    ))
 
     /// The term the bar is waiting for matches of; matches of any other term are not its answer.
     private var openQuicklySearchTask: QuickActionBar.SearchTask?
@@ -378,7 +382,6 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     func setupBindings(forOpenQuickly viewModel: OpenQuicklyViewModel) {
         openQuicklyDisposeBag = DisposeBag()
         openQuicklyBar.contentSource = self
-        openQuicklyBar.rowHeight = OpenQuicklyMetrics.rowHeight
 
         let output = viewModel.transform(.init(
             searchText: openQuicklySearchTextRelay.asSignal(),
@@ -398,14 +401,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// what it finds opens in the focused pane.
     @objc func openQuickly(_ sender: Any?) {
         openQuicklyBar.cancel()
-        openQuicklyBar.present(
-            parentWindow: contentWindow,
-            placeholderText: "Open Quickly",
-            searchImage: nil,
-            initialSearchText: nil,
-            showKeyboardShortcuts: false,
-            canBecomeMainWindow: false
-        ) {}
+        openQuicklyBar.present(parentWindow: contentWindow)
     }
 
     @objc func exportInterface(_ sender: Any?) {
@@ -631,10 +627,20 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 extension MainWindowController: MainToolbarController.Delegate {}
 
 extension MainWindowController {
-    /// The bar's rows: the start page's rows, at the height of Xcode's Open Quickly rows.
+    /// The bar and its rows, which are the start page's rows.
     fileprivate enum OpenQuicklyMetrics {
-        static let rowHeight: CGFloat = 56
         static let rowHorizontalInset: CGFloat = 12
+
+        /// Xcode 27.2's Open Quickly window from macOS 26 on: `-[IDESearchWindowController windowDidLoad]`
+        /// gives the window a 24-point corner radius (`dvt_setCornerRadius:`), not the capsule the
+        /// library's default makes. Before macOS 26 the library's default, 10 points, stays.
+        static var cornerRadius: CGFloat {
+            if #available(macOS 26.0, *) {
+                24
+            } else {
+                QuickActionBar.Configuration.defaultCornerRadius
+            }
+        }
     }
 }
 
