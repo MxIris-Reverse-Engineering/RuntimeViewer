@@ -52,10 +52,10 @@ frameworks included. Attaching needs the helper service and SIP disabled; see
 Runtime Viewer finds other copies of itself on your local network with Bonjour, and connects to them
 on its own:
 
-- **Another Mac** running Runtime Viewer shares its sources — its My Mac, its My Mac (Mac Catalyst)
+- *Another Mac* running Runtime Viewer shares its sources — its My Mac, its My Mac (Mac Catalyst)
   and the processes attached there — and they appear under that Mac's name. Your Mac's sources appear
   on it the same way.
-- **An iPhone or iPad** running the Runtime Viewer iOS app appears under the device's name.
+- *An iPhone or iPad* running the Runtime Viewer iOS app appears under the device's name.
 
 The first time, macOS may ask whether Runtime Viewer may find devices on your local network. Allow
 it, or turn it on later in System Settings › Privacy & Security › Local Network; without it no other

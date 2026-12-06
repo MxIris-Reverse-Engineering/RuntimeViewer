@@ -10,9 +10,9 @@ what works differently for a file.
 - **A Mach-O file** — an executable, a dynamic library or a plug-in. Of a universal (fat) file,
   Runtime Viewer reads the slice this Mac prefers, in the order arm64e, arm64, x86_64.
 - **A bundle** such as an `.app` or a `.framework`. Its main executable is listed first.
-- **A folder.** A directory that is not a bundle — and an `.xcframework`, an `.xcarchive` or a bundle
+- *A folder.* A directory that is not a bundle — and an `.xcframework`, an `.xcarchive` or a bundle
   without a main executable — opens as a folder.
-- **A dyld shared cache.** Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
+- *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
   come along.
 
 A bundle or a folder lists every executable, library and plug-in inside it and in all its
@@ -46,8 +46,8 @@ not be read.*), and the window closes when you click **OK**.
 A binary links system libraries that are not in the file. To show the types it uses from them,
 Runtime Viewer pairs the file with a dyld shared cache:
 
-- **A macOS or Mac Catalyst binary** is paired with this Mac's dyld shared cache.
-- **A binary built for another platform** — iOS, an iOS Simulator, and so on — is paired with a cache
+- *A macOS or Mac Catalyst binary* is paired with this Mac's dyld shared cache.
+- *A binary built for another platform* — iOS, an iOS Simulator, and so on — is paired with a cache
   you registered in **Settings › Files**: of the caches of its platform (a Simulator binary pairs only
   with that Simulator's), the oldest one no older than the SDK the binary was built with, or the newest
   when all are older. With no cache registered for its platform, the binary is read alone.
@@ -73,19 +73,19 @@ and every window on it follows.
 
 ## What Is Different for a File
 
-- **Each file is read in a process of its own.** A file that crashes its reader does not affect other
+- *Each file is read in a process of its own.* A file that crashes its reader does not affect other
   windows or My Mac.
-- **An unused file is let go.** Thirty seconds after the last window on a file closes or switches away,
+- *An unused file is let go.* Thirty seconds after the last window on a file closes or switches away,
   Runtime Viewer frees the memory it took. The file stays in the source list; choosing it again reads
   it again, which for a dyld shared cache takes a while.
-- **Changes on disk are not picked up.** After you change a file, close its windows and wait for it to
+- *Changes on disk are not picked up.* After you change a file, close its windows and wait for it to
   be let go, or pick another dependency cache, and it is read again.
-- **Some features need a running process** and are not available for a file:
+- *Some features need a running process* and are not available for a file:
   - **Attach Process** is dimmed: a file has no processes.
   - **Load Frameworks** is dimmed.
   - Find's callers, callees and type references report **Not supported by this source**.
   - The command-line tool does not list or read files.
-- **Searchable interfaces are kept between launches** for the images of a dyld shared cache — one you
+- *Searchable interfaces are kept between launches* for the images of a dyld shared cache — one you
   opened, or the one a file is paired with — so opening the same cache again does not build them
   again. **RuntimeViewer › Delete Derived Data…** removes them.
 

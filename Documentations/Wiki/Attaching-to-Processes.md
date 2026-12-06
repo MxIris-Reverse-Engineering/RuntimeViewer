@@ -6,11 +6,11 @@ page covers what attaching needs, how to attach, and what to expect afterwards.
 
 ## What You Need
 
-- **System Integrity Protection (SIP) disabled.** Runtime Viewer checks `csrutil status`; while SIP is
+- *System Integrity Protection (SIP) disabled.* Runtime Viewer checks `csrutil status`; while SIP is
   on, the **Attach Process** button is dimmed and its tooltip says *Attaching to a process on this Mac
   needs System Integrity Protection disabled.* To turn SIP off, start up in macOS Recovery and run
   `csrutil disable` in Terminal, then restart. Think about the security trade-off before you do.
-- **The helper service installed.** The helper is a background service that does the attaching on
+- *The helper service installed.* The helper is a background service that does the attaching on
   Runtime Viewer's behalf.
 
 ## Installing the Helper Service
@@ -64,13 +64,13 @@ The tooltip of **Attach Process** always says why it is dimmed.
 
 ## After Attaching
 
-- **The library stays in the process.** There is no command to detach: the source goes away when the
+- *The library stays in the process.* There is no command to detach: the source goes away when the
   process quits.
-- **Restarting Runtime Viewer reconnects.** If you quit Runtime Viewer while an attached process keeps
+- *Restarting Runtime Viewer reconnects.* If you quit Runtime Viewer while an attached process keeps
   running, the next launch connects to it again, and it is back in the source list.
-- **Other Macs see it too.** Attached processes are among the sources Runtime Viewer shares with other
+- *Other Macs see it too.* Attached processes are among the sources Runtime Viewer shares with other
   Macs on your local network; see [Runtime Sources](Runtime-Sources#other-macs-and-devices-on-your-network).
-- **The library is installed in `/Library/Frameworks`.** Runtime Viewer copies it there through the
+- *The library is installed in `/Library/Frameworks`.* Runtime Viewer copies it there through the
   helper before attaching, and nothing removes it, not even uninstalling the helper.
   [Uninstalling](Installation-and-Updates#uninstalling) says how to remove it.
 
