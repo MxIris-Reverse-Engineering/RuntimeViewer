@@ -1,6 +1,6 @@
 # 2026-12-06 GitHub Wiki 用户手册的整体自审
 
-来由：[`draft-github-wiki-user-manual`](../Evolutions/draft-github-wiki-user-manual.md) 实现完成后，对 `feature/github-wiki-user-manual`
+来由：[`0122-github-wiki-user-manual`](../Evolutions/0122-github-wiki-user-manual.md) 实现完成后，对 `feature/github-wiki-user-manual`
 相对 `next` 的全部改动做多轮审查。这条分支没有 Swift 代码，唯一的「代码」是发布 workflow `.github/workflows/wiki.yml`，其余是英文手册页面与几份文档。
 所有发现都针对这条分支新写的内容，所以「`next` 上有没有」一律是没有，「以前修过没有」一律是没修过（相关文件在 `next` 上不存在）。
 
