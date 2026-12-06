@@ -25,3 +25,12 @@
 |---|---|---|---|---|---|
 | GW.5 | `Opening-Files.md` 有两处列表引导语用粗体（**A folder**、**A dyld shared cache**），违反「粗体只用于界面文字」；界面名称核对没报，是因为这两个词碰巧在代码注释里命中 | Minor | 能，读页面即见 | 已修：改为斜体。全书改用「粗体须出现在字符串字面量开头」的条件排查，其余不满足的都是标准菜单项、拼接出的文字或依赖库里的文字，没有别的同类 | — |
 | GW.6 | 提案的页面表说导出页写「C++ 开关」，App 的导出其实总是包含 C++（`ExportingProgressViewModel.swift:76`、`BatchExportingProgressViewModel.swift:270`），页面写对了、提案过时 | Minor | 能，对照代码即见 | 已修：提案与网页版的页面表改为「总是包含 C++」 | — |
+
+## 第三轮
+
+第二轮两条复核：GW.5、GW.6 已修好；GW.2、GW.4 的不修理由仍成立。第三轮是最后一轮，下面两条的修复没有再复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| GW.7 | Wiki 维护规则写在根 `AGENTS.md` 末尾的 *Documentation* 一节（字节偏移 75667），超出 Codex 读取的 64 KiB（`project_doc_max_bytes`），Codex 会话看不到它 | Major | 能：`grep -b` 测得偏移 75667，文件 77622 字节 | 已修：规则挪到开头的 *Where the Rules Live* 一节（偏移 3308），*Documentation* 一节只留一行指过去，文件净增 66 字节。根文件超限本身是既有问题，不在本分支处理 | — |
+| GW.8 | Find 页说按名字查调用时「每个匹配都成为树的根」，代码最多取 200 个（`FindCrossReferenceRootResolver.rootLimit`） | Minor | 能：输入匹配超过 200 个的短名，第 200 个之后的根不出现 | 已修：页面写明最多 200 个根，名字太短就输长一点 | — |

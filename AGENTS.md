@@ -32,6 +32,12 @@ or `Tests/<Target>/`. Keep this file well under 64 KiB: the Codex configuration 
 reads only that much of it (`project_doc_max_bytes`) and drops the rest without a word, and Claude Code
 warns once all instruction files together pass 150,000 characters.
 
+**The user manual is the GitHub Wiki, written in `Documentations/Wiki/`** and mirrored there by
+`.github/workflows/wiki.yml` on every push to `next`; never edit the wiki on the web. A change to what a
+page describes — a menu item, setting, source, CLI flag or MCP tool — updates that page in the same
+commit. A file's name is its page's (`Runtime-Sources.md`), links omit `.md`
+(`[Runtime Sources](Runtime-Sources)`), and a new page gets a row in `_Sidebar.md`.
+
 <important if="you need to build, test, run, archive or release this project, or update its package pins">
 
 ## Build Commands
@@ -872,11 +878,7 @@ the end of the file that logs to it. The line then goes to that os_log category,
 - Index of every document: `Documentations/README.md`; a new or renamed document gets its row there
 - Evolution proposals: `Documentations/Evolutions/`; bug write-ups: `Documentations/ResolvedIssues/`
 - Design documents and implementation plans from before the proposal system: `Documentations/Plans/`
-- The English user manual is `Documentations/Wiki/`, mirrored to the GitHub Wiki by `.github/workflows/wiki.yml`
-  on every push to `next` — never edit the wiki on the web. A change to what a page describes (a menu item,
-  setting, source, CLI flag, MCP tool) updates that page in the same commit. A file's name is its page's
-  (`Runtime-Sources.md`, not PascalCase), links omit `.md` (`[Runtime Sources](Runtime-Sources)`), and a new
-  page gets a row in `_Sidebar.md`
+- The user manual: `Documentations/Wiki/` (see *Where the Rules Live*)
 
 ## Key Source Locations
 

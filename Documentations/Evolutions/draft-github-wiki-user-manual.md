@@ -144,7 +144,7 @@
 | `Documentations/Wiki/Settings-Reference.md` | 新增 | 见上表 | 用户手册 | 6 |
 | `Documentations/Wiki/Keyboard-Shortcuts.md` | 新增 | 见上表 | 用户手册 | 6 |
 | `Documentations/Wiki/Troubleshooting.md` | 新增 | 见上表 | 用户手册 | 6 |
-| `AGENTS.md` · *Documentation* | 修改 | 加一条：Wiki 源文件在哪、改功能同批改页面、命名与链接写法 | 让后续改动顺手维护手册 | 1 |
+| `AGENTS.md` · *Where the Rules Live* | 修改 | 加一段：Wiki 源文件在哪、改功能同批改页面、命名与链接写法；*Documentation* 一节只留一行指过去 | 让后续改动顺手维护手册；放在文件开头，Codex 只读前 64 KiB | 1 |
 | `Documentations/README.md` | 修改 | 新增「用户手册（Wiki）」一节，登记目录 | 文档索引规则 | 1 |
 | `Documentations/Evolutions/README.md` | 修改 | 登记本提案 | 提案索引规则 | 1 |
 | `README.md` | 修改 | Getting Started 前加一句指向 Wiki | 让用户找到手册 | 6 |
@@ -415,3 +415,5 @@ C1. **检查点：整套手册自洽**（完成） —— 依赖：步骤 2–6
 | 2026-12-06 | 检查点 C1 完成 | 通读发现的 15 条当作修复步骤处理，改了 14 条；首页加了五步 Quick Start；`helperDaemonNotInstalled` 从不产生一事记进后续项 |
 | 2026-12-06 | 整体自审第 1 轮 | 4 条建议：同步提案索引的状态、job 加 `if: github.ref == 'refs/heads/next'` 两条改了；链接检查的误报与不查锚点两条不修，理由记在 `Documentations/KnownIssues/2026-12-06-github-wiki-user-manual-review-findings.md` |
 | 2026-12-06 | 整体自审第 2 轮 | 第 1 轮的处理全部复核通过；新发现 2 条都改了：`Opening-Files` 两处强调改为斜体（全书用「粗体须出现在字符串字面量开头」的更严条件排查，没有别的同类），页面表里导出页的「C++ 开关」改为「总是包含 C++」 |
+| 2026-12-06 | 整体自审第 3 轮 | 第 2 轮两条复核通过；新发现 2 条都改了：Wiki 维护规则原在 `AGENTS.md` 末尾、超出 Codex 读取的 64 KiB，挪到开头的 *Where the Rules Live* 一节（字节偏移 3308），原处只留一行指引；Find 页补上按名字查调用时最多 200 个根。第 3 轮是最后一轮，这两处修复没有再复审 |
+| 2026-12-06 | 实现完成，待用户看过后收尾 | 第 1–6 步与检查点 C1 完成，三轮整体自审结束；第 7 步（真正发布到 Wiki）要等合进 `next` 推送、且用户在网页上建好 Wiki 第一页之后由收尾流程做。文档判断：Wiki 本身就是用户文档，发布机制写在 `AGENTS.md`，不另写使用指南或实现说明；没有引入新术语 |

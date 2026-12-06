@@ -137,7 +137,8 @@ which reports **Not supported by this source**; see
   the Find results offer **Find Type References** for a type, and the Find results offer the call
   commands for a method or function.
 - *By name.* Choose the mode in the path and type a name: every method, property, function or type
-  that matches becomes a root of the tree.
+  that matches becomes a root of the tree, up to 200 roots. Type a longer name when a short one matches
+  more.
 
 ### Reading the Tree
 

@@ -346,4 +346,6 @@ when picking up follow-up work.
   (false positives of the link check; left), `GW.3` (manual runs from other
   branches; the job now runs on `next` only) and `GW.4` (anchors not checked;
   left). Round 2: `GW.5` (two emphasis phrases in bold; now italic) and `GW.6`
-  (the proposal still promised a C++ export switch; corrected).
+  (the proposal still promised a C++ export switch; corrected). Round 3:
+  `GW.7` (the wiki rule sat past the 64 KiB Codex reads of `AGENTS.md`; moved
+  to the top) and `GW.8` (the 200-root cap of call queries by name; documented).
