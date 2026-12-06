@@ -349,3 +349,13 @@ when picking up follow-up work.
   (the proposal still promised a C++ export switch; corrected). Round 3:
   `GW.7` (the wiki rule sat past the 64 KiB Codex reads of `AGENTS.md`; moved
   to the top) and `GW.8` (the 200-root cap of call queries by name; documented).
+- [2026-12-06-release-3-0-0-vm-findings.md](2026-12-06-release-3-0-0-vm-findings.md) —
+  checks of the 3.0.0 release build in macOS 15.5 and 26.6.2 virtual machines.
+  `R3.1` (the embedded `runtime-viewer-cli` stopped at launch on macOS 15 for
+  want of `libswiftCompatibilitySpan.dylib`; fixed, and `ArchiveScript.sh`
+  now checks every embedded binary's run paths), `R3.2` (both injection
+  payloads lack the same library, so injecting on macOS 15 and earlier, and
+  into simulators before iOS 26, most likely fails; deferred to 3.0.1),
+  `R3.3` (with the app answering, CLI commands without `--image` find no
+  image; deferred) and `R3.4` (the toolbar's source name truncated on macOS
+  15; for the user to judge).

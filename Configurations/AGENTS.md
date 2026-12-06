@@ -154,6 +154,16 @@ lacks it; the app's copy covers macOS and Mac Catalyst alike, so every process
 that loads the plugin loads it too. Moving the plugin, or a shell, changes those
 paths.
 
+**Every binary that runs from inside the app finds its `@rpath` libraries in the app.** The embedded
+`runtime-viewer-cli` links the same shim and sits in `Contents/Applications/`, so its run path is
+`@executable_path/../Frameworks` (`RuntimeViewerCommandLineTool/Shared.xcconfig`); through 3.0.0's
+betas it had only `/usr/lib/swift` and stopped at launch on macOS 15, which nothing on a macOS 26 or 27
+build machine shows. `ArchiveScript.sh` (`verify_embedded_run_paths`) fails a release when the app's
+executable, the tool, the Catalyst helper, an XPC service or the service plugin links an `@rpath`
+library that none of its run paths finds inside the bundle. The two injection payloads in
+`Contents/Resources/` are not checked: they run in other processes, and both still lack the shim
+(`Documentations/KnownIssues/2026-12-06-release-3-0-0-vm-findings.md`).
+
 **The simulator payload has a target of its own.** `RuntimeViewerSimulatorServer`
 compiles the same synchronized `RuntimeViewerServer/` folder and links the same
 packages as `RuntimeViewerMobileServer`, which stays `SDKROOT = auto` because

@@ -382,6 +382,56 @@ verify_application_archive() {
     fail "$archive_path is a generic archive, not an app archive, so it cannot be exported with developer-id. Products installed outside the app (set SKIP_INSTALL = YES on the targets that produce them):"$'\n'"$stray_products"
 }
 
+# Prints each @rpath dependency of one Mach-O that none of its own run paths finds inside the app.
+# A run path that reaches only the system is not enough: back-deployment shims such as
+# libswiftCompatibilitySpan.dylib are in /usr/lib/swift only from macOS 26 on, so such a binary
+# runs on the Mac that built it and stops at launch on macOS 15, as runtime-viewer-cli did.
+unresolved_run_path_dependencies() {
+    local binary="$1"
+    local binary_directory dependency run_path candidate found
+    binary_directory=$(dirname "$binary")
+    local -a run_paths=()
+    while read -r run_path; do
+        [[ -n "$run_path" ]] && run_paths+=("$run_path")
+    done < <(otool -l "$binary" | awk '$1 == "cmd" && $2 == "LC_RPATH" { getline; getline; print $2 }' | sort -u)
+    while read -r dependency; do
+        found=false
+        for run_path in "${run_paths[@]}"; do
+            candidate="${run_path/#@executable_path/$binary_directory}"
+            candidate="${candidate/#@loader_path/$binary_directory}"
+            [[ "$candidate" == "$APP_PATH"/* ]] || continue
+            if [[ -e "$candidate/${dependency#@rpath/}" ]]; then
+                found=true
+                break
+            fi
+        done
+        $found || echo "$dependency"
+    done < <(otool -L "$binary" | awk '$1 ~ /^@rpath\// { print $1 }' | sort -u)
+}
+
+# Every binary that runs from inside the app: its executable, the embedded tool and helper, the
+# XPC services and the service plugin. The two injection payloads in Contents/Resources run in
+# other processes and are not checked here.
+verify_embedded_run_paths() {
+    local binary unresolved failures=""
+    local -a binaries=(
+        "$APP_PATH"/Contents/MacOS/*
+        "$APP_PATH"/Contents/Applications/runtime-viewer-cli
+        "$APP_PATH"/Contents/Applications/*.app/Contents/MacOS/*
+        "$APP_PATH"/Contents/XPCServices/*.xpc/Contents/MacOS/*
+        "$APP_PATH"/Contents/PlugIns/*.bundle/Contents/MacOS/*
+    )
+    for binary in "${binaries[@]}"; do
+        [[ -f "$binary" ]] || continue
+        unresolved=$(unresolved_run_path_dependencies "$binary")
+        [[ -z "$unresolved" ]] && continue
+        failures+=$'\n'"${binary#"$APP_PATH"/}: "$(echo "$unresolved" | tr '\n' ' ')
+    done
+    [[ -z "$failures" ]] \
+        || fail "these binaries cannot find @rpath libraries inside the app, so they stop at launch on a system whose /usr/lib/swift lacks them (add the app's Frameworks to their LD_RUNPATH_SEARCH_PATHS):$failures"
+    log "Verified run paths of ${#binaries[@]} embedded binaries"
+}
+
 # The three embedded products that are not macOS — the Mac Catalyst service,
 # the Mac Catalyst helper and the iOS Simulator injection payload — need no
 # step of their own: all are target dependencies of the app, archived with it
@@ -452,6 +502,8 @@ if ! $DRY_RUN; then
             || fail "exported app carries no $framework_name.framework; official builds must carry SourceEditor"
     done < "$PROJECT_DIR/RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt"
     log "Verified embedded SourceEditor frameworks"
+
+    verify_embedded_run_paths
 fi
 
 # Check the shipped bundle, not the steps that were supposed to fill it. The

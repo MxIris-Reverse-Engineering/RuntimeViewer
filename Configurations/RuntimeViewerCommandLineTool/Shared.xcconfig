@@ -11,6 +11,12 @@ MACOSX_DEPLOYMENT_TARGET = 15.0
 // being an app archive, and the Developer ID export fails.
 SKIP_INSTALL = YES
 
+// The tool links @rpath/libswiftCompatibilitySpan.dylib, a back-deployment shim that /usr/lib/swift
+// carries only from macOS 26 on. Below that it comes from the app's Contents/Frameworks, one level up
+// from Contents/Applications; without this the tool stopped at launch on macOS 15. ArchiveScript.sh
+// checks that every binary running from inside the app finds its @rpath libraries there.
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
+
 CODE_SIGN_ENTITLEMENTS = runtime-viewer-cli/runtime-viewer-cli.entitlements
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = $(RUNTIME_VIEWER_DEVELOPMENT_TEAM)
