@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> GitHub Wiki 用户手册</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-06</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-github-wiki-user-manual.md</code></dd></div>
@@ -325,6 +325,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/next'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -362,7 +363,7 @@ jobs:
               commit -m "Publish ${GITHUB_SHA::7} from next"
           git push</code></pre>
       <ul>
-        <li><code>workflow_dispatch</code> 留着：跑过一次之后也许能用 <code>gh workflow run wiki.yml --ref next</code> 手动重发，不能用也无害。</li>
+        <li><code>workflow_dispatch</code> 留着：跑过一次之后也许能用 <code>gh workflow run wiki.yml --ref next</code> 手动重发，不能用也无害。job 只在 <code>refs/heads/next</code> 上运行，从别的分支手动触发不会把还没合进 <code>next</code> 的页面发布出去。</li>
         <li><code>concurrency</code> 不取消进行中的运行；每次都是整目录覆盖，最后一次运行的内容就是最新的。</li>
         <li>用户建的占位 <code>Home.md</code> 会被第一次发布覆盖。</li>
       </ul>
@@ -373,7 +374,7 @@ jobs:
     <div class="details-body">
       <ul>
         <li><strong>链接</strong>：页面之间写 <code>[Runtime Sources](Runtime-Sources)</code>（不带 <code>.md</code>），链到小节写 <code>[Filter tokens](Browsing-Images-and-Objects#filter-tokens)</code>。在主仓库里浏览源文件时这些链接打不开，可以接受。</li>
-        <li><strong>界面名称</strong>：菜单、按钮、设置项用粗体，路径用 <code> › </code> 分隔，与界面上的文字逐字一致。</li>
+        <li><strong>界面名称</strong>：菜单、按钮、设置项用粗体，路径用 <code> › </code> 分隔，与界面上的文字逐字一致。粗体只用于界面文字；列表项开头的引导语等强调用斜体。</li>
         <li><strong>版本</strong>：<code>Home.md</code> 写明手册描述 3.0（beta 阶段跟随最新 beta）。</li>
         <li><strong>每页结构</strong>：一句话说明这页讲什么 → 怎么打开 / 怎么用 → 要知道的限制 → 相关页面。不写实现细节。</li>
         <li><strong>体例</strong>：美式英语；标题用 Title Case；代码、命令、路径用代码格式。</li>
