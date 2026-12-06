@@ -1,4 +1,4 @@
-**[Home](Home)**
+[Home](Home)
 
 ### Getting Started
 
@@ -8,6 +8,10 @@
 - [Opening Files](Opening-Files)
 
 ### Browsing and Reading
+
+- [Browsing Images and Objects](Browsing-Images-and-Objects)
+- [Editor](Editor)
+- [Reading Interfaces](Reading-Interfaces)
 
 ### Searching and Analyzing
 

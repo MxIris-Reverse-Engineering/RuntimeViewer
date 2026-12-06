@@ -104,4 +104,5 @@ leaves the list. A window that was showing it says so: the picker shows the sour
 
 - [Attaching to Processes](Attaching-to-Processes) — the helper service, SIP and the attach sheet.
 - [Opening Files](Opening-Files) — reading binaries and dyld shared caches from disk.
+- [Browsing Images and Objects](Browsing-Images-and-Objects) — the images and objects a source shows.
 - [Installation and Updates](Installation-and-Updates) — requirements and where data is kept.

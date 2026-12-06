@@ -55,9 +55,10 @@
   `SwiftTypeLayout`、`GenericSpecialization`、`DyldSharedCache`、`TabsAndHistory`，已在 `next` 上。
 - **手册内容的来源** —— 界面名称与行为以代码为准，不以 README 为准：
   - 主菜单与快捷键：`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/MainMenuController.swift`
-  - 设置页：`RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/Components/`（General、Appearance、
-    Editor、Theme、Generation Options、Transformer、Indexing、Search、Files、Helper Service、MCP、
-    Notifications、Updates；Developer 页只在 Debug 构建里有，手册不写）
+  - 设置页：`RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/SettingsWindowController.swift` 列出的
+    General、Editor、Theme、Generation Options、Notifications、Transformer、Indexing、Search、Files、MCP、
+    Updates、Helper 十二页（Appearance 是 General 页里的一节，不是单独的页；Developer 页只在 Debug 构建里有，
+    手册不写），各页内容在 `Components/` 下
   - 各功能的 ViewModel 与界面：`RuntimeViewerPackages/Sources/RuntimeViewerAppCore/` 下的
     `Sidebar`、`Filtering`、`EditorArea`、`Find`、`Reports`、`Exporting`、`BatchExporting`、
     `NamingWordCloud`、`Specialization`、`GenerationOptions`、`AttachToProcess`、`FrameworkLoading`、
@@ -337,11 +338,11 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 
      （medium）对照代码 → 没有未处理的事实错误
    - 证据：链接检查退出码 0、无输出；图片地址检查无输出（只用了 `Overview.png`）；界面名称核对（改正后的命令）：Installation-and-Updates 0 条，Runtime-Sources 2 条，Attaching-to-Processes 6 条，Opening-Files 9 条 not found，全是列表项开头的强调粗体（如 “Another Mac”“A folder.”），不是界面文字。独立审阅（medium，对照代码）核了约 110 条陈述，报 3 条：重装 Helper 失败的弹窗里 **Open Settings** 打开的是系统设置的登录项而不是 App 的设置页（`HelperServiceVersionChecker.swift:51-61`，错误）；**Dependency Cache** 在窗口打开的就是 dyld shared cache 时不出现（`RuntimeFileDependencyCaches.swift:24`，两处歧义）。三条都已核实并改正
 
-3. **浏览与阅读页面** —— `Browsing-Images-and-Objects`、`Editor`、`Reading-Interfaces`
+3. **浏览与阅读页面**（完成） —— `Browsing-Images-and-Objects`、`Editor`、`Reading-Interfaces`
    - 依赖：1
    - 行为：用户能用过滤 token 与 Filter Scope 找到对象、分栏与标签浏览、读懂三种语言的接口与注释、做泛型特化
    - 验收：同步骤 2
-   - 证据：（实现时填）
+   - 证据：链接检查退出码 0；图片地址检查无输出（只用了 `GenericSpecialization.png`，其余截图是旧界面：侧栏只有两个标签、没有 Jump Bar，没用）；界面名称核对三页各 0 条 not found（含 `_Sidebar`、`Home`）。独立审阅（medium）核了约 190 条陈述，报 5 条，都已核实并改正：文件夹行的右键菜单还有 **Add Item to Bookmark**；未加载提示是 *name is not yet loaded*（名字不带引号，`SidebarRuntimeObjectViewModel.swift:520`）；Inspector 行的右键菜单只有五个对象命令；「已有标签就切过去」只对 ⌥ / ⇧⌥ 点击成立（`EditorArea.swift:124-131`）；对象菜单里的 **Open Generated Interface** 不看修饰键。另删掉一条代码里对不上的说法（Not Exported 要等后台索引才判定：判定其实随对象列表一起算出）
 
 4. **查找与分析页面** —— `Find-and-Cross-References`、`Indexing-and-Derived-Data`、`Exporting-Interfaces`、`Naming-Word-Cloud`
    - 依赖：1
@@ -396,3 +397,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 改正界面名称核对命令 | 第 2 步实测发现原命令跑不出结果：`perl -CS` 不加 `-Mutf8` 拆不开 ` › `；`--include` 写在 `--` 之后被当成文件名；界面文字也有定义在 `RuntimeViewerCore/Sources` 的（如 Isolated Frameworks）。改为 `-Mutf8`、选项放在 `--` 之前、搜索范围加上 Core |
 | 2026-12-06 | 第 2 步完成 | 独立审阅报的 3 条（1 错误、2 歧义）都改了；页面用界面上的设置页名 **Settings › Helper**，不用 README 里的 “Helper Service”。README 的 Getting Started 还写着 “Settings → Helper Service” 与已不存在的来源名 “Local Runtime”，第 6 步本来就要改 README，一并改正 |
 | 2026-12-06 | 粗体只给界面文字 | 第 2 步的核对里 17 条 not found 全是强调用的粗体，淹没了真正的问题；规定粗体只用于界面文字、强调改用斜体，并把第 2 步页面里的 17 处改成斜体 |
+| 2026-12-06 | 第 3 步完成 | 设置页实为十二页（没有单独的 Appearance 页、Helper 页名是 Helper），已改正前期调研；README Highlights 里 “Full AppKit text view” 与现在默认用 SourceEditor 不符，第 6 步改 README 时一并改 |

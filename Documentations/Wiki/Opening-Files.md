@@ -7,9 +7,9 @@ what works differently for a file.
 
 ## What You Can Open
 
-- **A Mach-O file** — an executable, a dynamic library or a plug-in. Of a universal (fat) file,
+- *A Mach-O file* — an executable, a dynamic library or a plug-in. Of a universal (fat) file,
   Runtime Viewer reads the slice this Mac prefers, in the order arm64e, arm64, x86_64.
-- **A bundle** such as an `.app` or a `.framework`. Its main executable is listed first.
+- *A bundle* such as an `.app` or a `.framework`. Its main executable is listed first.
 - *A folder.* A directory that is not a bundle — and an `.xcframework`, an `.xcarchive` or a bundle
   without a main executable — opens as a folder.
 - *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
@@ -92,5 +92,7 @@ and every window on it follows.
 ## Related Pages
 
 - [Runtime Sources](Runtime-Sources) — the runtime source picker and the other kinds of source.
+- [Browsing Images and Objects](Browsing-Images-and-Objects) — the image list a file shows, and its
+  objects.
 - [Installation and Updates](Installation-and-Updates#where-runtime-viewer-keeps-its-data) — where
   the kept interfaces are stored.

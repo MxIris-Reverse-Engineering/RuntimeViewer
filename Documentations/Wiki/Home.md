@@ -28,3 +28,12 @@ The pages of this manual are also listed in the sidebar.
   running app.
 - [Opening Files](Opening-Files) — reading a binary, a bundle, a folder or a dyld shared cache from
   disk.
+
+### Browsing and Reading
+
+- [Browsing Images and Objects](Browsing-Images-and-Objects) — the image and object lists, filter
+  tokens and Filter Scope, bookmarks, the Inspector, and Open Quickly.
+- [Editor](Editor) — editor panes and tabs, back and forward, the jump bar, the start page, and code
+  folding.
+- [Reading Interfaces](Reading-Interfaces) — Objective-C, Swift and C++ interfaces, Generated
+  Interface, generic specialization, Generation Options and Transformers.
