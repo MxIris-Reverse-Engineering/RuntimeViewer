@@ -14,6 +14,21 @@ available from [GitHub Releases](https://github.com/MxIris-Reverse-Engineering/R
 - macOS 15 or later.
 - Attaching to another process requires System Integrity Protection (SIP) to be disabled.
 
+## Quick Start
+
+1. *Install.* Download `RuntimeViewer-macOS.zip` from GitHub Releases, unzip it and move
+   `RuntimeViewer.app` to your Applications folder; see [Installing](Installation-and-Updates#installing).
+2. *Launch it.* The first launch shows a short welcome page, then the Welcome window, where
+   **New Window on My Mac** opens a window; see [First Launch](Installation-and-Updates#first-launch).
+3. *Start on My Mac.* A new window shows **My Mac**, this Mac's own runtime: the dyld shared cache and
+   the images loaded from outside it; see [Runtime Sources](Runtime-Sources#my-mac).
+4. *Open an image.* In the sidebar's image list, type a name such as `AppKit` in the filter field at
+   the bottom, then double-click the image to list its classes, protocols and types; see
+   [The Image List](Browsing-Images-and-Objects#the-image-list).
+5. *Read an interface.* Click an object to show its header or Swift interface in the editor; see
+   [The Object List](Browsing-Images-and-Objects#the-object-list) and
+   [Reading Interfaces](Reading-Interfaces).
+
 ## Contents
 
 The pages of this manual are also listed in the sidebar.

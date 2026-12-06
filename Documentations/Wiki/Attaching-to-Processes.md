@@ -56,16 +56,22 @@ process, an isolated instance or a Simulator app, that is this Mac, and the shee
 processes. Otherwise:
 
 - A window on a file cannot attach: *A file has no processes to inject into.*
-- A window on a source another Mac shares cannot attach yet: *Attaching to a process on an engine
-  shared by another Mac is not supported yet.*
+- A window on a source another Mac shares cannot attach, whether it is that Mac's own runtime or a
+  source that Mac passes on, such as a process attached there; for the latter the tooltip says
+  *Attaching to a process on an engine shared by another Mac is not supported yet.* Installing the
+  helper on the other Mac does not change this: attach in Runtime Viewer on that Mac, and the process
+  appears here among the sources it shares. (Some messages call a source an *engine*; see
+  [Runtime Sources](Runtime-Sources#one-source-per-window).)
 - A window on an iPhone or iPad would attach on that device, which the regular iOS app cannot do.
 
 The tooltip of **Attach Process** always says why it is dimmed.
 
 ## After Attaching
 
-- *The library stays in the process.* There is no command to detach: the source goes away when the
-  process quits.
+- *The library stays in the process.* The app has no command to detach: the source goes away when the
+  process quits. The command-line tool's `detach` only takes the process off the source list and
+  does not reconnect to it later; the library stays loaded. See
+  [Attaching from the Command Line](Command-Line-Interface#attaching-from-the-command-line).
 - *Restarting Runtime Viewer reconnects.* If you quit Runtime Viewer while an attached process keeps
   running, the next launch connects to it again, and it is back in the source list.
 - *Other Macs see it too.* Attached processes are among the sources Runtime Viewer shares with other

@@ -14,7 +14,7 @@ menu, add more:
 | **New Tab** (**Tab** in **Add Editor**) | ⌘T | An empty tab at the end of the focused pane. |
 | **New Editor Pane On Right** (**Editor Pane On Right**) | ⌃⌘T | A pane beside the focused one. |
 | **New Editor Pane Below** (**Editor Pane Below**) | ⌃⌥⌘T | A pane under the focused one. |
-| **Close Tab** | ⌘W | The focused pane's tab; with only one tab left, the pane (the item then reads **Close Editor Pane**); with only one pane, the window. |
+| **Close Tab** | ⌘W | The focused pane's tab; with only one tab left, the pane (the item then reads **Close Editor Pane**). With one pane holding one tab, the item is hidden and ⌘W goes to **Close Window**. |
 | **Close Editor Pane** | ⌃⇧⌘W | The focused pane. |
 | **Close Other Editor Panes** | ⌃⌥⇧⌘W | Every pane but the focused one. |
 | **Close Window** | ⇧⌘W | The window. |
@@ -25,7 +25,7 @@ but no deeper. **View › Change Editor Orientation** turns the arrangement from
 and back; **View › Reset Editor Sizes** makes the panes equal again. You can also drag the dividers.
 
 One pane at a time has the focus: the one you last clicked in. Menu commands, the toolbar's back and
-forward buttons, and what the sidebar opens all act on it.
+forward buttons over the editor, and what the sidebar opens all act on it.
 **Navigate › Move Focus to Next Editor Pane** (⌃\`) and **Move Focus to Previous Editor Pane** (⌃⇧\`)
 move it with the keyboard. With **Settings › Theme › Dim Unfocused Editor Panes** on (the default),
 the other panes are drawn dimmed.
@@ -66,6 +66,10 @@ Every tab remembers what it showed. The back and forward buttons in the toolbar,
 and hold either button for a menu of the steps in that direction. Switching tabs or panes switches
 the history the buttons follow.
 
+These are not the **Back** button next to the sidebar button, which only takes the sidebar from an
+image's object list back to the image list; see
+[The Sidebar](Browsing-Images-and-Objects#the-sidebar).
+
 ## The Jump Bar
 
 Under the tab bar, each pane that shows something has a jump bar: the path from the source through
@@ -86,7 +90,8 @@ Right-click a part of the path to copy it: **Copy Path** copies the path as the 
 An empty tab shows the start page, after Xcode's:
 
 - An **Open Quickly** field at the top. Type at least three characters to search the source's images by
-  name and the objects of the images that have been indexed; up to 100 matches are listed, best first.
+  name and the objects of the images that have been indexed, C++ objects excepted; up to 100 matches
+  are listed, best first.
   Use the arrow keys and Return, or click, to open one.
 - A list of recent items under it: **Recent Images** while the sidebar is at its image list, the
   **Recent Objects** of the image the sidebar has open otherwise. Eight are shown; **Show All** lists the

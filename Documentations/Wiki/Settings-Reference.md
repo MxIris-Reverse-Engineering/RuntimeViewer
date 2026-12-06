@@ -178,7 +178,8 @@ See [Indexing and Derived Data](Indexing-and-Derived-Data) for how background in
 
 Each row has a switch that pauses it without removing it, the path or name, a **Recursive** switch
 that also indexes the images it links (to the **Depth** above), a remove button, and the **Indexed on**
-menu, which picks the sources the row applies to: **All Engines**, or only the sources you check.
+menu, which picks the sources the row applies to: **All Engines** (every source; see
+[Runtime Sources](Runtime-Sources#one-source-per-window)), or only the sources you check.
 
 ### Derived Data
 

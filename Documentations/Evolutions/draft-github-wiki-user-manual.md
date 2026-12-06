@@ -364,10 +364,10 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 
      的条目数对上 `RuntimeViewerSettingsUI/Components/` 里各页的控件数
    - 证据：快捷键用 `perl -0777` 列出 `MainMenuController.swift` 里带 `keyEquivalent` 的菜单项，代码 22 个、表里 22 个、缺 0 个，另含 `TabMenuController.swift` 的 7 个与 UIFoundation 标准菜单的 13 个；设置逐页对照 `Components/` 的控件，十二页条目数都对上（只差 Helper 页状态未知时才出现的 Refresh 按钮）；`_Sidebar.md` 与 `Home.md` 的链接集合对 `ls` 做 diff 退出码 0；链接检查退出码 0、锚点全部有效。界面名称核对剩 14 条 not found，都已说明：四个模板名在代码里分两行写，标准菜单项来自 UIFoundation 0.53.1，Hide / Quit / About RuntimeViewer 由应用名拼出。独立审阅（medium）核了约 200 条陈述，报 12 处，改了 11 处：三个提示文字的大小写、Add Editor 菜单的项名、Attach Process 的禁用原因补一条、Helper 的 Install / Reinstall、MCP 停止的另一原因、两处条件显示，以及 README 里「大版本更新才重装 Helper」的错误说法；Insert Pattern 的快捷键来自 AppKitPlus，已核过，保留。README 另改正四处与代码不符的说法（Helper 页名、来源名 My Mac、SourceEditor、MCP 按钮名）和两处（C++ 导出、词云快捷键）
 
-C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
+C1. **检查点：整套手册自洽**（完成） —— 依赖：步骤 2–6
    - 验收：全部页面跑一遍三项核对 → 链接与图片检查无输出；侧栏覆盖 `Documentations/Wiki/` 下每个页面文件
      （`ls` 与 `_Sidebar.md` 的链接集合相等）；新开一个 subagent 通读全部页面，找互相矛盾与遗漏 → 无未处理项
-   - 证据：（实现时填）
+   - 证据：首轮全书核对通过（链接检查退出码 0、图片可达、`_Sidebar.md` 对 `ls` 的 diff 退出码 0，界面名称核对 15 条 not found 均为前几步已说明的那些）；新开的通读 subagent（medium）报 15 条：7 条页面间矛盾（另一台 Mac 能否 attach、Report 从哪打开、My Mac 含哪些镜像、detach、派生数据的范围、`--full` 与 MCP 的选项、Close Tab）、3 条遗漏（自己的 App 不在列表里、iOS 版、Open Quickly 不含 C++）、4 条读者看不懂（两套后退、engine 与 source、Find corpus、两个同名的导出选项）、1 条首页没有入门指引。当作修复步骤交给一个实现者（high）逐条对照代码核实后改了 14 条，1 条核实无误未改；其中「另一台 Mac 没装 helper」一条按代码改正为另一台 Mac 的来源一律不能 attach（`helperDaemonNotInstalled` 只有定义、没有任何地方产生，主会话已复核）。修复后复验：链接检查退出码 0、侧栏 diff 退出码 0、144 个页内锚点全部对上标题（`anchor failures: 0`）、界面名称核对仍是那 15 条
 
 7. **发布到 Wiki** —— 合进 `next` 并推送之后
    - 依赖：C1、用户已建第一页
@@ -391,6 +391,7 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 - **几处文字仍写 “Settings → Helper Service”**：`attach --help`、Agent 插件的 skill；设置页实际叫 **Helper**。Agent 插件的 skill 还说 `help host run` 会退回顶层帮助（现已不会），错误码列表缺 `targetNotFound` 与 `crossReferencesUnavailable`。
 - **MCP 设置页的端口说明过时**：写着 “Changes take effect after restart.”，而 `MCPService` 改完端口约 0.5 秒就自动重启服务器。
 - **MCP 的三个 prompt 引用了不存在的工具名**：让客户端调 `listWindows`、`getTypeInterface`，实际工具名是 `ListWindows`、`TypeInterface`。
+- **注入可用性的 `helperDaemonNotInstalled` 从不产生**：`RuntimeInjectionAvailability` 定义了它、`AttachAvailability` 也给它写了提示文字，但没有任何地方返回它；另一台 Mac 的 macOS 进程没有注册注入服务，总回答不支持。要么删掉这个状态，要么在 Mac 之间真正支持附加时用上它。
 - **⌘E 两用**：File › Export 与标准的 Edit › Find › Use Selection for Find 用同一个快捷键；Export 变灰时 ⌘E 落到哪个命令没有查实，手册的快捷键表只列了 Export。
 - **命名词云的提示文字用了旧设置名**：`NamingWordCloudState.swift:31` 让用户去 Settings › Search 打开 “Searchable Interfaces”，设置页上的开关实际叫 **Keep Interfaces Searchable**。
 
@@ -410,3 +411,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 第 4 步完成 | 审阅报的 7 条里 6 条改正、1 条（Insert Pattern 来自 AppKitPlus）保留；实现者顺带发现的三处 App 问题记进后续项，不在本提案修 |
 | 2026-12-06 | 第 5 步完成 | 审阅报的 10 条都改了；实现者与审阅者顺带发现的 CLI、MCP 与 Agent 插件文字问题，以及一条疑似 App 当 host 时找不到已加载镜像的问题，记进后续项，不在本提案修 |
 | 2026-12-06 | 第 6 步完成 | README 除加 Wiki 链接外，改正了几步里查实的与代码不符的说法（Helper 页名、来源名、SourceEditor、MCP 按钮名、C++ 导出、词云快捷键、Helper 重装时机），其余内容不动；快捷键表不列查不清是否生效的标准菜单项，只用一句话带过 |
+| 2026-12-06 | 检查点 C1 完成 | 通读发现的 15 条当作修复步骤处理，改了 14 条；首页加了五步 Quick Start；`helperDaemonNotInstalled` 从不产生一事记进后续项 |

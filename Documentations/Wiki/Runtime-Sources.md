@@ -12,6 +12,9 @@ Every window shows one source at a time; its name is in the toolbar's runtime so
 another source there switches the window you are in, so to compare two sources side by side, open a
 second window (**File › New** opens one on **My Mac**) and switch it.
 
+Some labels and messages in the app say *engine* where this manual says source — **All Engines** in
+the Always Index list, for example. The two words mean the same thing.
+
 Where the picker sits depends on **Settings › General › Activity Style**:
 
 | Style | The runtime source picker |
@@ -32,13 +35,19 @@ dependencies from.
 
 ### My Mac
 
-The macOS runtime of this Mac: every image a macOS process can load, including the whole dyld shared
-cache. It is always there, and a new window starts on it.
+The macOS runtime of this Mac: the whole dyld shared cache, whether or not an image of it is loaded,
+plus the images loaded from outside the cache; see
+[The Image List](Browsing-Images-and-Objects#the-image-list). It is always there, and a new window
+starts on it.
+
+An app or framework outside the cache is listed only once something loads it. To inspect one, load a
+framework with [Load Frameworks](#load-frameworks), read the binary from disk as a
+[file](Opening-Files), or [attach](Attaching-to-Processes) to a process that has it loaded.
 
 ### My Mac (Mac Catalyst)
 
-The same for Mac Catalyst: the images a Catalyst app loads, among them the `iOSSupport` versions of
-UIKit and the other iOS frameworks.
+The same for Mac Catalyst: the dyld shared cache, with the `iOSSupport` versions of UIKit and the
+other iOS frameworks, plus the images loaded from outside it.
 
 ### Attached Processes
 
@@ -55,7 +64,10 @@ on its own:
 - *Another Mac* running Runtime Viewer shares its sources — its My Mac, its My Mac (Mac Catalyst)
   and the processes attached there — and they appear under that Mac's name. Your Mac's sources appear
   on it the same way.
-- *An iPhone or iPad* running the Runtime Viewer iOS app appears under the device's name.
+- *An iPhone or iPad* running the Runtime Viewer iOS app appears under the device's name, and so does
+  a Simulator running it. The iOS app is provided separately, and this manual does not cover it;
+  **RuntimeViewer › Simulator App Installer…** downloads its Simulator build and installs it in a
+  Simulator.
 
 The first time, macOS may ask whether Runtime Viewer may find devices on your local network. Allow
 it, or turn it on later in System Settings › Privacy & Security › Local Network; without it no other

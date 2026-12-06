@@ -66,6 +66,16 @@ restarted, attach to it again. See [After Attaching](Attaching-to-Processes#afte
 *What to do:* Quit and reopen Runtime Viewer, which starts it again. See
 [My Mac (Mac Catalyst)](Runtime-Sources#my-mac-mac-catalyst).
 
+### Your App or a Third-Party Framework Is Not in the Image List
+
+*Why:* **My Mac** and **My Mac (Mac Catalyst)** list the whole dyld shared cache, but only the images
+loaded from outside it. An app or framework outside the cache that nothing has loaded is not listed.
+
+*What to do:* Load a framework with **Load Frameworks**; read an app, a framework or any other binary
+from disk without running it with **File › Open…**; or attach to a running process that has it
+loaded. See [Load Frameworks](Runtime-Sources#load-frameworks),
+[Opening Files](Opening-Files) and [Attaching to Processes](Attaching-to-Processes).
+
 ### Your Loaded Images Disappeared from My Mac
 
 *Why:* The process that reads this Mac's images for **My Mac** stopped and was started again. Runtime
@@ -83,11 +93,13 @@ to the image list. With notifications on, a **Local Runtime Restarted** notifica
 
 - System Integrity Protection is on.
 - The window shows a file, which has no processes.
-- The window shows a source another Mac shares, which cannot attach yet.
-- The other Mac does not have its Runtime Viewer helper installed.
+- The window shows a source another Mac shares. No source of another Mac can attach, whether or not
+  that Mac has the helper installed.
 
-*What to do:* Turn SIP off, or switch the window to **My Mac** to attach to a process of this Mac. See
-[What You Need](Attaching-to-Processes#what-you-need).
+*What to do:* Turn SIP off, or switch the window to **My Mac** to attach to a process of this Mac. To
+inspect a process on another Mac, attach to it in Runtime Viewer on that Mac. See
+[What You Need](Attaching-to-Processes#what-you-need) and
+[Attaching](Attaching-to-Processes#attaching).
 
 ### The Helper Service Needs Approval
 

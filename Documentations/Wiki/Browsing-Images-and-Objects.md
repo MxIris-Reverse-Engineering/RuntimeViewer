@@ -9,6 +9,8 @@ bookmarks, the Inspector, and Open Quickly.
 The sidebar has two levels. At the top is the image list; opening an image takes the sidebar into that
 image's object list, and the **Back** button in the toolbar (the chevron next to the sidebar button)
 returns to the image list. Show or hide the sidebar with the sidebar button at the left of the toolbar.
+The sidebar's **Back** moves only the sidebar; the back and forward buttons over the editor move
+through what an editor tab showed; see [Editor](Editor#back-and-forward).
 
 A row of four tabs runs across the top of the sidebar at both levels:
 
@@ -26,6 +28,10 @@ path. For **My Mac** and **My Mac (Mac Catalyst)** it has two roots:
 
 - **Dyld Shared Cache** — every image in the dyld shared cache, whether or not it is loaded.
 - **Others** — the images loaded from outside the cache.
+
+An app or framework outside the cache appears under **Others** only once something loads it: load it
+with [Load Frameworks](Runtime-Sources#load-frameworks), open it as a [file](Opening-Files), or
+[attach](Attaching-to-Processes) to a process that has it loaded.
 
 A file you opened from disk is listed under its own name instead; see [Opening Files](Opening-Files).
 
@@ -194,6 +200,7 @@ Shift-Option-click in a new tab, and the right-click menu offers **Open in New T
 
 **File › Open Quickly…** (⇧⌘O) opens a search bar over the window, as in Xcode. It searches the
 source's images by name and the objects of every image that has been indexed, best matches first.
+It does not find C++ objects; open those from the sidebar, the jump bar or the image page.
 Choose a match to open it in the focused editor pane; hold Option as you choose it to open it in the
 next pane, or Shift-Option for a new tab. An image you choose is shown as its image page, and the
 sidebar opens it too.

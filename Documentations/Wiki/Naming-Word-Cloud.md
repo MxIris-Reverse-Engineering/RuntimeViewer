@@ -32,16 +32,19 @@ The **Measure** pop-up in the window's toolbar chooses what is counted:
 The types counted are Objective-C classes and protocols, Swift structs, enums, classes, protocols and
 type aliases, and C structs and unions, nested ones included. Categories, extensions and conformances
 are not new types, and neither are the Objective-C entry of a Swift class, specialized types and local
-types, so they are left out. With **Print Exported Declarations Only** on in
-[Generation Options](Reading-Interfaces#generation-options), types the image does not export are left out
-too.
+types, so they are left out. [Generation Options](Reading-Interfaces#generation-options) has a
+**Print Exported Declarations Only** option for each language, and each leaves out only its own
+language's types the image does not export: the one under **ObjC** leaves out Objective-C classes and
+protocols, the one under **Swift** Swift types. C structs and unions are always counted. See
+[Settings Reference](Settings-Reference#generation-options).
 
 With **Member Words**, the **Members** pop-up limits the count to **Properties**, **Methods**,
 **Instance Variables** or **Enum Cases**, or counts **All Members**. Initializers and subscripts have no
 name of their own and are not counted.
 
 The two member measures read the image's searchable interfaces, the same ones Find uses, and build them
-first when needed (*Building the Find corpus for member names…*). They need
+first when needed; the progress then says *Building the Find corpus for member names…*, the Find
+corpus being those searchable interfaces. They need
 **Settings › Search › Keep Interfaces Searchable** on; see
 [Find and Cross References](Find-and-Cross-References#where-results-come-from). Members are counted as the
 document's Generation Options show them, without the accessors and instance variables the compiler

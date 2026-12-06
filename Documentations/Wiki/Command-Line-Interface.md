@@ -133,7 +133,7 @@ line; specialize it in the app.
 | `--options` | The output |
 |---|---|
 | `default` (when left out) | The interface without address comments, with macro expansions folded as in the source — a class compiled from `@Observable` reads as it was written. |
-| `full`, or `--full` | Everything: the implementation address of each method, each property's getter and setter, each ivar's offset, Swift vtable offsets, and every member a macro generated, as the binary holds it. The same set the [MCP server](MCP-Integration) uses. |
+| `full`, or `--full` | Everything: the implementation address of each method, each property's getter and setter, each ivar's offset, Swift vtable offsets, and every member a macro generated, as the binary holds it. The same options the [MCP server](MCP-Integration) prints with, except that the MCP server also applies your **Settings › Transformer** rules and `--full` does not. |
 | `app` | What you set in the app: **Settings › Generation Options** and **Settings › Transformer**. Options you set for one image only, with the toolbar's **Generation Options** button, are not applied. |
 
 See [Generation Options](Reading-Interfaces#generation-options) for what each option does.

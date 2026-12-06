@@ -35,8 +35,10 @@ in two ways, each with its own switch:
   full path (starting with `/`) or just a file name, such as `SwiftUICore`, which is matched against the
   loaded images. Entries that match no loaded image are skipped. Each row has a switch to pause it
   without removing it, and **Recursive**, which also indexes the images it links to the Heuristic Discovery
-  depth. The menu under the path, **Indexed on**, picks the sources the row applies to: **All Engines**,
-  which includes sources connected later, or only the ones you check. A process attached on this Mac is
+  depth. The menu under the path, **Indexed on**, picks the sources the row applies to: **All Engines**
+  (*engine* is the app's word for a source; see
+  [Runtime Sources](Runtime-Sources#one-source-per-window)), which includes sources connected later, or
+  only the ones you check. A process attached on this Mac is
   remembered by its name, so the choice still holds after it relaunches.
 
 **Max Concurrent Tasks** (4 by default) sets how many images are indexed at the same time. Higher
@@ -48,9 +50,17 @@ Turning **Enable Background Indexing** off cancels the indexing under way.
 ## The Report Navigator
 
 The Report navigator lists the work Runtime Viewer does for the window's source, as Xcode's Report
-navigator lists builds. Open it with **View › Show Report Navigator** (⌘9), the Report tab at the top of
-the sidebar, or a click on the activity area in the middle of the toolbar, which shows what is running
-— for example *Indexing │ 12 of 48 images* — and what ended last.
+navigator lists builds. Open it with **View › Show Report Navigator** (⌘9) or the Report tab at the top
+of the sidebar, whatever the toolbar's style. Where the toolbar shows what is running — for example
+*Indexing │ 12 of 48 images* — and what ended last depends on
+**Settings › General › Activity Style**:
+
+| Style | Progress in the toolbar |
+|---|---|
+| **Xcode 26** | In the capsule in the middle of the toolbar. Click the capsule to open the Report navigator. |
+| **Xcode 27** | Beside the window title, in place of its icon; point at the title to read what is running. Click the progress to open the Report navigator. |
+| **Classic** | None. Use the menu command or the sidebar's Report tab. |
+| **Automatic** (default) | **Xcode 27** on macOS 27 and later, **Xcode 26** before. |
 
 Each kind of work is a row of its own, with the work under it, running work first, then what ended:
 
@@ -100,25 +110,28 @@ Two limits in **Settings › Search** cap what stays in memory, each **Resident 
 default:
 
 - *Searchable interfaces* — the images searched most recently stay in memory up to the limit. For
-  images of the dyld shared cache on **My Mac**, **My Mac (Mac Catalyst)** or a dyld shared cache
-  opened as a file, the rest stay on disk as [derived data](#derived-data) and are read
-  back one image at a time when a search needs them; other images are dropped and made searchable again
-  when next needed.
+  images of a dyld shared cache — on **My Mac** or **My Mac (Mac Catalyst)**, in a dyld shared cache
+  opened as a file, or in the cache an opened file is paired with — the rest stay on disk as
+  [derived data](#derived-data) and are read back one image at a time when a search needs them; other
+  images are dropped and made searchable again when next needed.
 - *Cross references* — **Keep Cross References Ready** reads images until the limit is full, and leaves
   the rest to the queries that need them; a query drops the images queried least recently.
 
 ## Derived Data
 
-The searchable interfaces of the system's own images — those in the dyld shared cache, on **My Mac**
-and **My Mac (Mac Catalyst)**, and in a dyld shared cache you open as a file — are saved on disk once
-printed, so that the next launch reads them instead of printing them again. The Always Index
-images are read back at launch, before they are indexed, so they are searchable at once; the Report
-lists them under **Restored from Derived Data**.
+The searchable interfaces of the images in a dyld shared cache are saved on disk once printed, so that
+the next launch reads them instead of printing them again. That covers the cache on **My Mac** and
+**My Mac (Mac Catalyst)**, a dyld shared cache you open as a file, and the cache a file you open is
+paired with (see [Where Dependencies Come From](Opening-Files#where-dependencies-come-from)); images
+outside a cache, and a file read alone, keep nothing. The Always Index images are read back at launch,
+before they are indexed, so they are searchable at once; the Report lists them under
+**Restored from Derived Data**.
 
 What is saved belongs to the system version and to the build of Runtime Viewer that saved it: a system
-update or another build of the app starts over, and what nothing has used for 14 days is removed. A dyld
-shared cache you open as a file keeps its searchable interfaces too, apart from this Mac's, and they are
-removed only when you delete the derived data.
+update or another build of the app starts over, and what nothing has used for 14 days is removed. A file
+paired with this Mac's cache shares this Mac's saved interfaces. A dyld shared cache you open as a
+file, or another cache a file is paired with, keeps its searchable interfaces apart from this Mac's, and
+they are removed only when you delete the derived data.
 
 **Settings › Indexing › Derived Data** shows the **Location** — `~/Library/Caches/com.JH.RuntimeViewer/DerivedData`
 — and **Size**, with **Show in Finder** and **Delete Derived Data…**; **RuntimeViewer › Delete Derived Data…**
