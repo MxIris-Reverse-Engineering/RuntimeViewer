@@ -67,11 +67,10 @@ root `AGENTS.md` repeats the precondition and points here.
   `canImport(SourceEditor)` and then fails at their generated `-Swift.h` headers ("unsupported Swift
   architecture"). Keeping them off the x86_64 search path is not enough: the bridge's Copy
   SourceEditor Frameworks to Products phase puts them in the products directory, which every target
-  searches, so from the second build in a DerivedData on, x86_64 sees them anyway. The search path
+  searches, before the bridge compiles, so x86_64 sees them from the first build on. The search path
   is still set for the arm64 slices only (`FRAMEWORK_SEARCH_PATHS[arch=arm64*]`). Debug-arm64e builds
-  arm64 only; only a Release universal build, as `ArchiveScript.sh` makes, compiles that slice, and
-  it fails only once the products directory holds the frameworks — so check a guard change with two
-  Release builds in the same DerivedData.
+  arm64 only; only a Release universal build, as `ArchiveScript.sh` makes, compiles that slice, so
+  check a guard change with a Release build.
 - **The apps must never load the SourceEditor modules.** On macOS their headers declare AppKit's
   private `NSScrollViewDelegate`, and so do UIFoundation's (`UIFoundationAppleInternalObjC`), differently;
   a module that sees both fails to compile. On iOS the umbrella header brings in `UIKitSPI.h`, private
@@ -105,7 +104,13 @@ root `AGENTS.md` repeats the precondition and points here.
   XCTest, dyld searches `DYLD_FRAMEWORK_PATH` before any rpath, and for tests Xcode puts its own
   `SharedFrameworks` on it — which holds Xcode's SourceEditor, SourceModel and SourceModelSupport.
   The bridge framework's Copy SourceEditor Frameworks to Products phase (the same script, given the
-  products directory) puts the reconstruction in the products directory, which comes first. Setting
+  products directory) puts the reconstruction in the products directory, which comes first. **It runs
+  right after the fetch, before the bridge compiles**: the products directory comes first on the
+  framework search path as well, so the copy there is what the bridge compiles and links against.
+  While it ran last, the first build after a pin moved compiled and linked against the previous
+  release's copy, succeeded, and only then put the new release in place, so the app stopped at
+  launch on a symbol the new release no longer exports
+  (`Documentations/ResolvedIssues/2026-12-06-source-editor-pin-move-built-against-old-release.md`). Setting
   `DYLD_FRAMEWORK_PATH` in the environment instead replaces Xcode's whole value, and then not even the
   bridge framework is found. A test run against Xcode's copies either fails to load — Xcode 27 lacks
   symbols the reconstruction exports — or, worse, passes against the wrong frameworks.

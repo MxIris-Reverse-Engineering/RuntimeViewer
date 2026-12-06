@@ -20,9 +20,9 @@
 // see them satisfies canImport(SourceEditor) and then fails building their modules at the generated
 // -Swift.h headers ("unsupported Swift architecture"). What keeps the Intel slice of a universal build
 // out is the arch(arm64) in every guard: the Copy SourceEditor Frameworks to Products phase puts them
-// in the products directory, which every target searches, so from the second build on an x86_64
-// compile can see them whatever this setting says. The path is still set for the arm64 slices only,
-// so that an x86_64 compile never looks into the download.
+// in the products directory, which every target searches, before the bridge compiles, so from the
+// first build on an x86_64 compile can see them whatever this setting says. The path is still set for
+// the arm64 slices only, so that an x86_64 compile never looks into the download.
 FRAMEWORK_SEARCH_PATHS[sdk=macosx*][arch=arm64*] = $(SRCROOT)/../RuntimeViewerPrecompiledLibraries/SourceEditor/Frameworks
 FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*][arch=arm64*] = $(SRCROOT)/../RuntimeViewerPrecompiledLibraries/SourceEditor/Frameworks-iOS/iphoneos
 FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*][arch=arm64*] = $(SRCROOT)/../RuntimeViewerPrecompiledLibraries/SourceEditor/Frameworks-iOS/iphonesimulator

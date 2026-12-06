@@ -486,9 +486,6 @@
           "shell": "/bin/sh",
           "script": "\"${SRCROOT}/BuildPhases/FetchSourceEditorFrameworks.sh\"\n",
         },
-        "compile-sources",
-        "frameworks",
-        "resources",
         {
           "kind": "script",
           "name": "Copy SourceEditor Frameworks to Products",
@@ -497,6 +494,9 @@
           "shell": "/bin/sh",
           "script": "\"${SRCROOT}/BuildPhases/EmbedSourceEditorFrameworks.sh\" \"${BUILT_PRODUCTS_DIR}\"\n",
         },
+        "compile-sources",
+        "frameworks",
+        "resources",
       ],
     }, {
       "name": "RuntimeViewerSourceEditorBridgeTests",

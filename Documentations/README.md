@@ -112,6 +112,7 @@
 
 按时间倒序。
 
+- [换了 SourceEditor 的 pin，构建照样成功，App 一启动就找不到符号](ResolvedIssues/2026-12-06-source-editor-pin-move-built-against-old-release.md)（2026-12-06）—— bridge 的 Copy SourceEditor Frameworks to Products 阶段排在编译之后，而产物目录在框架搜索路径里排在下载目录前面，换 pin 后的第一次构建对着上一次留下的旧版编译、链接，成功之后才把新版放进去，启动时缺符号。拷贝阶段挪到编译之前（原生工程与 Tuist 描述）。发布包里早于上次构建的文件时间起初也被怀疑，对照实验表明阶段挪前之后它不影响结果，没有改。
 - [每次生成 Tuist workspace，Xcode 都问「Use Version on Disk / Keep Xcode Version」](ResolvedIssues/2026-12-03-tuist-workspace-reload-prompt-on-every-generation.md)（2026-12-03）—— 脚本每次生成后都把 `contents.xcworkspacedata` 重排成原生 workspace 的样子，磁盘上那份永远不是 Tuist 会写的，Tuist 就每次先写回自己的版本、脚本再写回重排版，没改动也写两遍；而 Xcode 对打开着的 workspace（IDEKit 的 `responseToExternalChangesToBackingFileForContainer:fileWasRemoved:`），文件一被外部改写就弹框，不比较内容。Tuist 改为生成到隐藏的 `RuntimeViewer-Tuist-Generated.xcworkspace`，脚本据它组装打开的那个，内容相同的文件不写。
 
 - [同一台 Mac 上的几个 RuntimeViewer 互相识别、轮流重建对方的镜像](ResolvedIssues/2026-11-29-instances-on-one-mac-rebuild-each-others-mirrors.md)（2026-11-29）—— 正式版与 Debug 版的安装 ID 各存一份，彼此不是「自己」，互相镜像，列表里多出一组同名的 Mac。镜像注册表又按管理通道的设备级 host ID 记账，一个观察者连着两个同机实例时，两份清单写进同一格，谁推一次就删光、重建对方的镜像，几个实例轮流全量拉取。注册表改按通道自己的 `source.identifier` 记账，浏览时跳过同一台 Mac 上的另一个 RuntimeViewer for Mac。

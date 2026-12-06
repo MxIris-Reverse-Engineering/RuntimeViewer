@@ -15,7 +15,10 @@
 # phase passes ${BUILT_PRODUCTS_DIR}: run from Xcode or under XCTest, dyld searches
 # DYLD_FRAMEWORK_PATH before any rpath — the products directory first, and for tests Xcode's own
 # SharedFrameworks after it, which holds Xcode's copies of these frameworks. A copy beside the bridge
-# in the products directory is what makes tests and debug runs load the reconstruction.
+# in the products directory is what makes tests and debug runs load the reconstruction. That phase
+# runs before the bridge compiles: the products directory comes first on the framework search path
+# too, so the copy there is what the bridge compiles and links against, and it has to be the pinned
+# release already.
 set -eu
 
 SOURCE_EDITOR_DIRECTORY="${SRCROOT}/../RuntimeViewerPrecompiledLibraries/SourceEditor"
@@ -59,8 +62,8 @@ if [ ! -d "${FETCHED_DIRECTORY}" ]; then
     exit 0
 fi
 
-# A download for another pin: the app has just been compiled and linked against it, and embedding it
-# would ship a release the pin no longer names, so stop instead.
+# A download for another pin: compiling the bridge against it or embedding it would ship a release the
+# pin no longer names, so stop instead.
 if ! cmp -s "${PIN_FILE}" "${FETCHED_PIN_FILE}"; then
     echo "error: ${FETCHED_DIRECTORY} holds a SourceEditor download for another pin than ${VERSION}. Run ${FETCH_COMMAND}, then build again."
     exit 1

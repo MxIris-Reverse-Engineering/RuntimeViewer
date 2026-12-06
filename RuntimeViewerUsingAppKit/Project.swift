@@ -136,10 +136,13 @@ let fetchSourceEditorFrameworks: TargetScript = .pre(
     basedOnDependencyAnalysis: false
 )
 
-/// Shared with the native project's build phase of the same name, on the bridge framework. Puts the
-/// reconstructed frameworks beside the bridge in the products directory, which DYLD_FRAMEWORK_PATH
-/// lists ahead of Xcode's own SharedFrameworks when Xcode runs the tests or the app.
-let copySourceEditorFrameworksToProducts: TargetScript = .post(
+/// Shared with the native project's build phase of the same name, on the bridge framework, right after
+/// the fetch. Puts the reconstructed frameworks beside the bridge in the products directory, which
+/// DYLD_FRAMEWORK_PATH lists ahead of Xcode's own SharedFrameworks when Xcode runs the tests or the app.
+/// Before the bridge compiles, because the products directory also comes first on the framework search
+/// path: run after it, the copy the previous build left there was what the bridge compiled and linked
+/// against, so the first build after a pin moved used the old release and the app stopped at launch.
+let copySourceEditorFrameworksToProducts: TargetScript = .pre(
     script: "\"${SRCROOT}/BuildPhases/EmbedSourceEditorFrameworks.sh\" \"${BUILT_PRODUCTS_DIR}\"",
     name: "Copy SourceEditor Frameworks to Products",
     basedOnDependencyAnalysis: false
