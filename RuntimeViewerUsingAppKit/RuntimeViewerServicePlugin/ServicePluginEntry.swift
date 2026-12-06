@@ -49,6 +49,13 @@ final class ServicePluginEntry: NSObject, ServicePlugin {
         #if RUNTIMEVIEWER_ARM64E
         runtimeViewerIsARM64EVariant = true
         #endif
+        // Before anything demangles. This plugin is macOS code, and in the Mac Catalyst service and
+        // helper on macOS 15 the `#available(macOS 26)` checks swift-demangling relies on come out
+        // true, so its `String.utf8Span` path called a getter the runtime does not have and the
+        // service crashed on UIKitCore (`RuntimeSwiftDemanglingRuntime`).
+        if RuntimeSwiftDemanglingRuntime.prepareThisProcess() {
+            Self.logger.notice("The Swift runtime lacks String.utf8Span; swift-demangling takes its legacy path")
+        }
     }
 
     @objc func setupWindow(_ notification: Notification) {

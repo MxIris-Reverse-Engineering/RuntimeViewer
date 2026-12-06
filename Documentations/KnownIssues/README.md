@@ -357,5 +357,7 @@ when picking up follow-up work.
   payloads lack the same library, so injecting on macOS 15 and earlier, and
   into simulators before iOS 26, most likely fails; deferred to 3.0.1),
   `R3.3` (with the app answering, CLI commands without `--image` find no
-  image; deferred) and `R3.4` (the toolbar's source name truncated on macOS
-  15; for the user to judge).
+  image; deferred), `R3.4` (the toolbar's source name truncated on macOS
+  15; for the user to judge) and `R3.5` (the Mac Catalyst service crashed on
+  macOS 15 when swift-demangling's macOS 26 check came out true in a Catalyst
+  process; worked around at plugin load).

@@ -502,7 +502,11 @@ The project uses three Swift Package Manager packages:
   `runFileService()` and `runFrameworkService()`. So the app ships one copy of RuntimeViewerCore for the
   five processes:
   dead stripping works inside one binary only, and a shell that linked a package would carry a copy of
-  its own. **Changes to what a service does go into the plugin, and a shell links no package.** A
+  its own. **Changes to what a service does go into the plugin, and a shell links no package.** **The plugin is
+  macOS code that also runs in Mac Catalyst processes, where `#available(macOS …)` is not to be trusted**: on
+  macOS 15 a macOS 26 check came out true in the Catalyst service and called a function the runtime lacks, so
+  test for the symbol instead (`RuntimeSwiftDemanglingRuntime`,
+  `Documentations/ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`). A
   shared dynamic RuntimeViewerCore was tried and does not work: Xcode turns every package target that
   two images of one process link statically into a dynamic framework, for every target and platform.
   Background: `Documentations/Evolutions/0079-shared-service-plugin.md`
