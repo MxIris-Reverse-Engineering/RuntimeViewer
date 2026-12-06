@@ -88,7 +88,7 @@ The MCP bridge starts automatically on app launch; check the toolbar status indi
 
 ### Command Line Interface
 
-From 3.0.0-beta.5 on, the app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type:
+The app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type:
 
 ```bash
 cd RuntimeViewerCommandLine
@@ -107,19 +107,17 @@ Every source the app can inspect is available from the terminal: the local runti
 
 The `runtime-viewer` plugin teaches coding agents to drive `runtime-viewer-cli`: which subcommand answers which question, how image, type and source names resolve, the annotation level that carries member addresses, the `--json` and exit-status contract, the background host, and the traps that produce a plausible but wrong answer. It is a skill only — the tool itself comes with the app (see [Command Line Interface](#command-line-interface)).
 
-Until 3.0 is released the plugin lives on the `next` branch, so the marketplace is added from there. Once 3.0 ships, drop the `#next` and `--ref next` parts.
-
 **Claude Code** — inside a session:
 
 ```
-/plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer#next
+/plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer
 /plugin install runtime-viewer@runtimeviewer
 ```
 
 **Codex**:
 
 ```bash
-codex plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer --ref next
+codex plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer
 codex plugin add runtime-viewer@runtimeviewer
 ```
 
@@ -163,7 +161,7 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
 - **Process attachment**: System Integrity Protection (SIP) disabled
 - **RuntimeViewerCore** (inspection engine): macOS 10.15+, iOS 13+, Mac Catalyst 13+, watchOS 6+, tvOS 13+, visionOS 1+
 - **MCP integration**: macOS 15+
-- **Build toolchain**: Xcode 26.2+ (Swift 5 language mode)
+- **Build toolchain**: Xcode 27.2+ (Swift 5 language mode)
 
 ## Screenshots
 

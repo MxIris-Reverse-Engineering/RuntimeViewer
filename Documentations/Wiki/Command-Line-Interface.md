@@ -359,20 +359,17 @@ addresses, the JSON and exit-status contract, and the traps that give a plausibl
 contains instructions only — the tool itself comes with the app, so install the tool as described
 [above](#installing-the-tool) first.
 
-Until 3.0 is released, the plugin is published from the `next` branch, so add the marketplace from
-there. Once 3.0 ships, drop the `#next` and `--ref next` parts.
-
 In Claude Code, inside a session:
 
 ```
-/plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer#next
+/plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer
 /plugin install runtime-viewer@runtimeviewer
 ```
 
 In Codex:
 
 ```bash
-codex plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer --ref next
+codex plugin marketplace add MxIris-Reverse-Engineering/RuntimeViewer
 codex plugin add runtime-viewer@runtimeviewer
 ```
 

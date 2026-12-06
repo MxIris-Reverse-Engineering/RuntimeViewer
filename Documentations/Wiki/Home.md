@@ -6,8 +6,8 @@ Catalyst, in a process you attach to, in another instance of Runtime Viewer on y
 in a file on disk without running it, and shows each class, protocol and type as an Objective-C
 header or a Swift interface with Xcode-style syntax highlighting.
 
-This manual describes Runtime Viewer 3.0. While 3.0 is in beta, it follows the latest beta release,
-available from [GitHub Releases](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases).
+This manual describes Runtime Viewer 3.0, available from
+[GitHub Releases](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases/latest).
 
 ## Requirements
 
