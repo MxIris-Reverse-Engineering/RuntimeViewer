@@ -26,3 +26,7 @@
 - [MCP Integration](MCP-Integration)
 
 ### Reference
+
+- [Settings Reference](Settings-Reference)
+- [Keyboard Shortcuts](Keyboard-Shortcuts)
+- [Troubleshooting](Troubleshooting)

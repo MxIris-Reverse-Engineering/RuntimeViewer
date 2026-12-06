@@ -91,3 +91,5 @@ they are needed. See [Indexing and Derived Data](Indexing-and-Derived-Data#deriv
 
 - [Attaching to Processes](Attaching-to-Processes) — the helper service and SIP.
 - [Runtime Sources](Runtime-Sources) — what to inspect once the app is running.
+- [Settings Reference](Settings-Reference) — every setting, with its default.
+- [Troubleshooting](Troubleshooting) — when something does not work as described.

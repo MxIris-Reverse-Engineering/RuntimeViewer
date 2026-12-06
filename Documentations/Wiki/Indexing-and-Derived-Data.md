@@ -131,3 +131,4 @@ searchable now stops being searchable; what was deleted is made again the next t
 - [Installation and Updates](Installation-and-Updates#where-runtime-viewer-keeps-its-data) — where
   Runtime Viewer keeps its other data.
 - [Runtime Sources](Runtime-Sources) — what a source is, and Load Frameworks.
+- [Settings Reference](Settings-Reference#indexing) — the indexing and search settings in one place.

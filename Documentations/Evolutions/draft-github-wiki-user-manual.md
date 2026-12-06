@@ -357,12 +357,12 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 
      `--help` 里都存在（`swift build` 编出 CLI 后跑 `--help`，经 `queued-build`、远程到 Ultra）
    - 证据：`queued-build swift build --product runtime-viewer-cli …` → 退出码 0（slot 1，62.8 s）；页面里每条 CLI 示例的子命令与参数逐条对上各自的 `--help`（search、interface、members、hierarchy、relationships、types、images、load、specialize、callers、callees、references、symbolicate、export、sources、attach、detach、host status/stop/restart/run），只跑了 `--help` 与 `--version`。链接检查退出码 0，界面名称核对改动的 6 页都是 0 条 not found。独立审阅（medium）核了约 135 条陈述，报 10 条，都已核实并改正：`host run` 不带全局选项；`detach` 只接受进程与网络设备；协议版本不符时实际报 `internalError`（`CommandRunner.swift:55-57`，错误码表删掉从不出现的 `unsupportedProtocolVersion`），只有协议版本不同才替换后台 host、`--no-spawn` 时不替换；`search` 不带 `--image` 时不会搜到借来的 shared cache 镜像（删掉那半句）；`--image objc` 的例子会撞上 `libobjc-trampolines`（换成 `libobjc.A`）；`export` 的短名取按路径排序的第一个；地址注释看 `--options`；退出码 64 时 stdout 没有 JSON；MCP 状态按钮叫 **MCP Status**，**MCP Server Stopped** 是弹窗里的文字
 
-6. **参考页面与收尾** —— `Settings-Reference`、`Keyboard-Shortcuts`、`Troubleshooting`，补全 `Home`、`_Sidebar`，`README.md`
+6. **参考页面与收尾**（完成） —— `Settings-Reference`、`Keyboard-Shortcuts`、`Troubleshooting`，补全 `Home`、`_Sidebar`，`README.md`
    - 依赖：2、3、4、5
    - 行为：每个设置页的每一项都有说明；主菜单的每个快捷键都在表里；首页与侧栏链到全部页面
    - 验收：同步骤 2；另外把 `MainMenuController.swift` 里的快捷键逐个对上表格 → 没有遗漏；`Settings-Reference`
      的条目数对上 `RuntimeViewerSettingsUI/Components/` 里各页的控件数
-   - 证据：（实现时填）
+   - 证据：快捷键用 `perl -0777` 列出 `MainMenuController.swift` 里带 `keyEquivalent` 的菜单项，代码 22 个、表里 22 个、缺 0 个，另含 `TabMenuController.swift` 的 7 个与 UIFoundation 标准菜单的 13 个；设置逐页对照 `Components/` 的控件，十二页条目数都对上（只差 Helper 页状态未知时才出现的 Refresh 按钮）；`_Sidebar.md` 与 `Home.md` 的链接集合对 `ls` 做 diff 退出码 0；链接检查退出码 0、锚点全部有效。界面名称核对剩 14 条 not found，都已说明：四个模板名在代码里分两行写，标准菜单项来自 UIFoundation 0.53.1，Hide / Quit / About RuntimeViewer 由应用名拼出。独立审阅（medium）核了约 200 条陈述，报 12 处，改了 11 处：三个提示文字的大小写、Add Editor 菜单的项名、Attach Process 的禁用原因补一条、Helper 的 Install / Reinstall、MCP 停止的另一原因、两处条件显示，以及 README 里「大版本更新才重装 Helper」的错误说法；Insert Pattern 的快捷键来自 AppKitPlus，已核过，保留。README 另改正四处与代码不符的说法（Helper 页名、来源名 My Mac、SourceEditor、MCP 按钮名）和两处（C++ 导出、词云快捷键）
 
 C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
    - 验收：全部页面跑一遍三项核对 → 链接与图片检查无输出；侧栏覆盖 `Documentations/Wiki/` 下每个页面文件
@@ -391,6 +391,7 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 - **几处文字仍写 “Settings → Helper Service”**：`attach --help`、Agent 插件的 skill；设置页实际叫 **Helper**。Agent 插件的 skill 还说 `help host run` 会退回顶层帮助（现已不会），错误码列表缺 `targetNotFound` 与 `crossReferencesUnavailable`。
 - **MCP 设置页的端口说明过时**：写着 “Changes take effect after restart.”，而 `MCPService` 改完端口约 0.5 秒就自动重启服务器。
 - **MCP 的三个 prompt 引用了不存在的工具名**：让客户端调 `listWindows`、`getTypeInterface`，实际工具名是 `ListWindows`、`TypeInterface`。
+- **⌘E 两用**：File › Export 与标准的 Edit › Find › Use Selection for Find 用同一个快捷键；Export 变灰时 ⌘E 落到哪个命令没有查实，手册的快捷键表只列了 Export。
 - **命名词云的提示文字用了旧设置名**：`NamingWordCloudState.swift:31` 让用户去 Settings › Search 打开 “Searchable Interfaces”，设置页上的开关实际叫 **Keep Interfaces Searchable**。
 
 ## 决策日志
@@ -408,3 +409,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 第 3 步完成 | 设置页实为十二页（没有单独的 Appearance 页、Helper 页名是 Helper），已改正前期调研；README Highlights 里 “Full AppKit text view” 与现在默认用 SourceEditor 不符，第 6 步改 README 时一并改 |
 | 2026-12-06 | 第 4 步完成 | 审阅报的 7 条里 6 条改正、1 条（Insert Pattern 来自 AppKitPlus）保留；实现者顺带发现的三处 App 问题记进后续项，不在本提案修 |
 | 2026-12-06 | 第 5 步完成 | 审阅报的 10 条都改了；实现者与审阅者顺带发现的 CLI、MCP 与 Agent 插件文字问题，以及一条疑似 App 当 host 时找不到已加载镜像的问题，记进后续项，不在本提案修 |
+| 2026-12-06 | 第 6 步完成 | README 除加 Wiki 链接外，改正了几步里查实的与代码不符的说法（Helper 页名、来源名、SourceEditor、MCP 按钮名、C++ 导出、词云快捷键、Helper 重装时机），其余内容不动；快捷键表不列查不清是否生效的标准菜单项，只用一句话带过 |

@@ -109,7 +109,7 @@ The text of an interface is read-only, but you can select, copy and search it.
   [cross-reference commands](Find-and-Cross-References#cross-references) for the member or type
   under the pointer, **Generated Interface** for an Objective-C object, and
   **Reveal in Sidebar Navigator**.
-- *Search the text.* **Edit › Find** (⌘F) opens a find bar over the pane.
+- *Search the text.* **Edit › Find › Find…** (⌘F) opens a find bar over the pane.
 - *Change the text size.* **View › Increase Font Size** (⌘+, pressed as ⇧⌘=),
   **Decrease Font Size** (⌘-) and **Reset Font Size** (⌘0) change the size for every window;
   **Settings › Theme › Font Size** sets it too (13 pt by default).
@@ -153,3 +153,4 @@ note saying why.
 - [Browsing Images and Objects](Browsing-Images-and-Objects) — the sidebar, the Inspector and Open
   Quickly.
 - [Reading Interfaces](Reading-Interfaces) — what the text shows and how to change it.
+- [Keyboard Shortcuts](Keyboard-Shortcuts) — every menu command with a shortcut.

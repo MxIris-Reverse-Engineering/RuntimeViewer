@@ -132,7 +132,7 @@ The **Image Overrides** section at the end of **Settings › Generation Options*
 overrides, by source; expand one to see what it overrides and revert single options, or click
 **Remove** to put the whole image back on the global options.
 
-Some of the options:
+Some of the options; [Settings Reference](Settings-Reference#generation-options) lists every one:
 
 | Option | Effect |
 |---|---|

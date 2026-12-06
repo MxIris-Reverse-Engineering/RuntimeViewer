@@ -53,3 +53,11 @@ The pages of this manual are also listed in the sidebar.
   scripting with JSON and exit statuses, and the plugin for coding agents.
 - [MCP Integration](MCP-Integration) — turning the MCP server on, adding it to an LLM client, and its
   tools.
+
+### Reference
+
+- [Settings Reference](Settings-Reference) — every page and setting of the Settings window, with its
+  default.
+- [Keyboard Shortcuts](Keyboard-Shortcuts) — the menu commands with shortcuts, and the modifier keys
+  for clicks.
+- [Troubleshooting](Troubleshooting) — common problems and what to do about them, and how to report one.
