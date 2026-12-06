@@ -116,7 +116,10 @@ comparing two types.
   `swift-section disassemble`: a call's or a branch's target replaced by the name of what it reaches,
   every other address an instruction uses explained at the end of its line. Names keep a C function's
   leading underscore and print a Swift name with its module, as `swift-section` does. Listing the
-  functions nothing names, or disassembling one, reads the whole image's code first.
+  functions nothing names, or disassembling one, reads the whole image's code first. `Functions`
+  lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete
+  and says how many there are — narrow it with `nameContains` or `unnamedOnly`, or raise `limit`. The
+  command line and `swift-section` have no such default.
 
 ## Debug Builds
 

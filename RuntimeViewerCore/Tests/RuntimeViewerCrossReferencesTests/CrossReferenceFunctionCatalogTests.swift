@@ -164,6 +164,33 @@ struct CrossReferenceFunctionCatalogTests {
         }
     }
 
+    @Test(
+        "A selection that fails still counts the image whose table it built",
+        arguments: [RuntimeFunctionSelector.name("-[NSNothing nothing]"), .address(1)]
+    )
+    func failedSelectionCountsItsImage(selector: RuntimeFunctionSelector) async throws {
+        let engineName = switch selector {
+        case .name: "failed-selection-by-name"
+        case .address: "failed-selection-by-address"
+        }
+        let session = CrossReferenceSession(maximumConcurrentScans: 1, preparesPrefilters: false, imagesOutsideSharedCache: { [] })
+        let query = CrossReferenceQuery(engine: Self.makeEngine(engineName), session: session) { [Self.libobjcPath] }
+        await #expect(throws: RuntimeCrossReferenceError.self) {
+            try await query.disassembly(of: selector, inImageAt: Self.libobjcPath)
+        }
+        let (analyzer, generation) = try session.currentAnalyzer()
+        let libobjc = try #require(CrossReferenceQuery.imageIndex(forPath: Self.libobjcPath, in: analyzer))
+        // Looking for the function built the image's table, found or not.
+        try #require(analyzer.approximateByteCount(ofImageDataAt: libobjc) > 0)
+
+        // Exactly the limit of other images: only libobjc's table, counted,
+        // takes the count past it.
+        let otherImages = analyzer.images.indices.filter { $0 != libobjc }.prefix(CrossReferenceSession.functionTableImageLimit)
+        session.noteFunctionTables(ofImagesAt: otherImages, generation: generation)
+
+        #expect(analyzer.approximateByteCount(ofImageDataAt: libobjc) == 0, "libobjc kept its table")
+    }
+
     @Test("A Swift function picked by its demangled name")
     func disassemblyByDemangledName() async throws {
         // The first Swift symbol whose printed name no other function of the

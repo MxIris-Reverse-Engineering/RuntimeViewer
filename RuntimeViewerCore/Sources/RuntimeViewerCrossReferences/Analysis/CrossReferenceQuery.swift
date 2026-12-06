@@ -1063,19 +1063,28 @@ extension CrossReferenceQuery {
     func disassembly(of selector: RuntimeFunctionSelector, inImageAt imagePath: String) async throws -> RuntimeFunctionDisassembly {
         let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
         guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
-        let (disassembly, namedImageIndices) = try await session.perform {
-            let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
-            let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
-            let context = Self.context(of: function, in: contexts)
-            let functionDisassembly = try analyzer.disassembly(of: function)
-            let disassembly = RuntimeFunctionDisassembly(
-                function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
-                text: functionDisassembly.annotatedText(context: context)
-            )
-            return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
+        do {
+            let (disassembly, namedImageIndices) = try await session.perform {
+                let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
+                let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
+                let context = Self.context(of: function, in: contexts)
+                let functionDisassembly = try analyzer.disassembly(of: function)
+                let disassembly = RuntimeFunctionDisassembly(
+                    function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
+                    text: functionDisassembly.annotatedText(context: context)
+                )
+                return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
+            }
+            session.noteFunctionTables(ofImagesAt: namedImageIndices.union([imageIndex]), generation: generation)
+            return disassembly
+        } catch {
+            // Looking for the function built the image's table whether one
+            // was found or not, and the library throws before it names a
+            // function in another image: a name tried again and again must
+            // not keep a table outside the budget each time.
+            session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
+            throw error
         }
-        session.noteFunctionTables(ofImagesAt: namedImageIndices.union([imageIndex]), generation: generation)
-        return disassembly
     }
 
     /// The images whose function tables symbolicating `disassembly` built:

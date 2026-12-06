@@ -68,6 +68,12 @@ public actor MCPBridgeServer {
     /// a scan of every indexed image can take longer.
     static let defaultCrossReferenceTimeLimit: Duration = .seconds(30)
 
+    /// How many functions the Functions tool lists when not given a limit:
+    /// a framework has tens of thousands, and each one is a row of JSON in
+    /// the model's context. Only the tool has it; the command line and
+    /// `swift-section` list them all.
+    static let defaultFunctionListLimit = 200
+
     public init(documentProvider: MCPBridgeDocumentProvider) {
         self.init(documentProvider: documentProvider, crossReferenceTimeLimit: Self.defaultCrossReferenceTimeLimit)
     }
@@ -606,13 +612,13 @@ public actor MCPBridgeServer {
     // MARK: - Function Tools
 
     /// Lists an image's functions in address order, read from its arm64 machine code: where each starts, its size, what names it and where the name came from — symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata). A function nothing names has a context instead of a name: the functions that call it and the functions that take its address, found in its own image, which takes a scan of the whole image's code.
-    /// Names are spelled as swift-section prints them: a Swift name demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: narrow the list with nameContains or unnamedOnly, or cut it with limit. Pass an address or a displayName to disassemble.
+    /// Names are spelled as swift-section prints them: a Swift name demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: without limit the first 200 are listed, with isComplete false and a note giving how many matched when there are more — narrow the list with nameContains or unnamedOnly, or raise limit. Pass an address or a displayName to disassemble.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter imagePath: Full path of the image to list. Give it or imageName.
     /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
     /// - Parameter unnamedOnly: List only the functions nothing names, each with who calls it and where its address is taken
     /// - Parameter nameContains: Keep only the named functions whose displayName contains this text, case-sensitively; a function nothing names never matches
-    /// - Parameter limit: List at most this many, the first in address order; a positive number
+    /// - Parameter limit: List at most this many, the first in address order; a positive number, 200 when not given
     @MCPTool(hints: [.readOnly])
     func functions(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, unnamedOnly: Bool = false, nameContains: String? = nil, limit: Int? = nil) async throws -> MCPFunctionsResponse {
         let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine
@@ -620,7 +626,7 @@ public actor MCPBridgeServer {
             throw MCPBridgeError.operationFailed("limit takes a positive number, not \(limit).")
         }
         let functionImagePath = try await functionImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
-        let options = RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: unnamedOnly, displayNameSubstring: nameContains, resultLimit: limit)
+        let options = RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: unnamedOnly, displayNameSubstring: nameContains, resultLimit: limit ?? Self.defaultFunctionListLimit)
         let list = try await engine.functions(inImageAt: functionImagePath, options: options)
         let note: String? = list.isComplete ? nil : "Listed the first \(list.functions.count) of \(list.matchedCount) functions; raise limit, or narrow with nameContains or unnamedOnly, for the rest."
         return MCPFunctionsResponse(

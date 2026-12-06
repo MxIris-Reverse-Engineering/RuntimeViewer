@@ -98,8 +98,10 @@ runtime-viewer-cli callees _objc_storeStrong --image libobjc --include-runtime
 runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
 ```
 
-`functions` and `disassemble` print what `swift-section functions` / `disassemble` print, word
-for word — a C name keeps its leading underscore here, unlike in `callers` / `callees`. Both need
+`functions` and `disassemble` print the lines `swift-section functions` / `disassemble` print, word
+for word — a C name keeps its leading underscore here, unlike in `callers` / `callees`. When
+nothing matches, `functions` prints `No functions matched in <image>.` where `swift-section` prints
+nothing; each reports its count on stderr. Both need
 `--image`; the image need not be indexed. A function nothing names is listed and headed with
 who calls it and where its address is taken (`(only called from …)`, `(no caller found)`),
 which takes a scan of the whole image. `--name` must equal the whole name, as spelled

@@ -160,6 +160,28 @@ struct MCPCrossReferenceToolTests {
         #expect(unnamed.functions.allSatisfy { $0.name == nil && $0.context != nil })
     }
 
+    @Test("Functions without a limit lists the first 200, incomplete, with a note naming how many there are and how to get the rest")
+    func functionsToolListsAtMostTheDefaultLimit() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "MCPCrossReferenceToolTests.functions-default-limit")
+        let provider = MockMCPBridgeDocumentProvider()
+        provider.contexts = [Self.context(engine: engine)]
+        let server = MCPBridgeServer(documentProvider: provider)
+        let everyFunction = try await engine.functions(inImageAt: Self.libobjcPath)
+        try #require(everyFunction.matchedCount > 200)
+
+        let response = try await server.functions(windowIdentifier: Self.windowIdentifier, imagePath: Self.libobjcPath)
+
+        #expect(response.functions.count == 200)
+        #expect(response.functions.map(\.address) == everyFunction.functions.prefix(200).map(\.address))
+        #expect(!response.isComplete)
+        #expect(response.matchedCount == everyFunction.matchedCount)
+        let note = try #require(response.note)
+        #expect(note.contains(String(everyFunction.matchedCount)))
+        for parameter in ["limit", "nameContains", "unnamedOnly"] {
+            #expect(note.contains(parameter), "the note does not mention \(parameter)")
+        }
+    }
+
     @Test("Disassemble returns MachOSwiftSection's annotated text for a function picked by name or by an address inside it, word for word")
     func disassembleToolReturnsAnnotatedText() async throws {
         let analyzer = try #require(CrossReferenceAnalyzer())
