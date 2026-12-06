@@ -1,0 +1,19 @@
+# Runtime Viewer
+
+Runtime Viewer is a macOS app for inspecting the Objective-C, Swift and C++ interfaces in Mach-O
+images — a modern alternative to RuntimeBrowser. It reads the images loaded on your Mac, in Mac
+Catalyst, in a process you attach to, in another instance of Runtime Viewer on your local network, or
+in a file on disk without running it, and shows each class, protocol and type as an Objective-C
+header or a Swift interface with Xcode-style syntax highlighting.
+
+This manual describes Runtime Viewer 3.0. While 3.0 is in beta, it follows the latest beta release,
+available from [GitHub Releases](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases).
+
+## Requirements
+
+- macOS 15 or later.
+- Attaching to another process requires System Integrity Protection (SIP) to be disabled.
+
+## Contents
+
+The pages of this manual are listed in the sidebar.

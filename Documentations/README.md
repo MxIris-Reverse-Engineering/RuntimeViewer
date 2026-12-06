@@ -7,6 +7,7 @@
 | [`Visions/`](Visions/) | **愿景** —— 一个方向的边界与取舍原则，统领多个提案。不做具体决定，具体做什么写在提案里 |
 | [`Evolutions/`](Evolutions/) | **提案** —— 今后所有新功能与架构改动的唯一入口，一次改动一份文件，见 [提案索引](Evolutions/README.md) |
 | [`Guides/`](Guides/) | **使用指南** —— 面向调用方：怎么用、必须遵守的契约、已知的坑 |
+| [`Wiki/`](Wiki/) | **用户手册** —— 面向 App 使用者的英文手册，推送到 `next` 时由 `.github/workflows/wiki.yml` 同步到 GitHub Wiki |
 | [`FeatureMaps/`](FeatureMaps/) | **功能地图** —— 一个功能的代码在哪：文件树、关键流程（每步一个 `file:line`）、地标、测试、复杂度热点；头部记着核对时的 commit，对账从那里开始 |
 | [`Plans/`](Plans/) | 提案制确立前的设计与实现计划，同一件事常拆成 `-design` / `-plan` 两份。保留归档，不再新增 |
 | [`ResolvedIssues/`](ResolvedIssues/) | 已定位并修复的疑难问题纪要，含根因与验证过程 |
@@ -42,6 +43,10 @@
 
 - [`TuistDevelopment.md`](Guides/TuistDevelopment.md) —— Tuist 开发 workspace（`RuntimeViewer-Tuist.xcworkspace`）：第一次使用与日常命令、必须用与原生锁文件相同的 Xcode、只能用 `RuntimeViewer macOS` scheme 构建 App、构建设置只写在 xcconfig 里、改原生工程时同批同步并跑 `./TuistScript.sh check`（逐项说明它查什么）、存放位置、与原生构建的已知差异，以及清单里各处绕开 Tuist 限制的写法为什么不能改；另有本地依赖模式（`--local-dependencies`，六个 MachO 库从检出旁边那组链接编进去，其余照旧走缓存，没有包的测试），以及增删文件后自动重新生成（`./TuistScript.sh watch` 盯着本地包的文件集合与各清单，变了就 `generate`；同一检出的命令改为排队）。
 - [`LocalDependencies.md`](Guides/LocalDependencies.md) —— 本地依赖 workspace（`RuntimeViewer-Local.xcworkspace`）：六个 MachO 库改用本地检出、其余依赖照锁文件，什么时候开它、什么时候开 Debug workspace，`RunScript.sh` 怎么换过来，`.worktrees/` 下的六个链接与「包按目录名认」，不进仓库的锁文件从 Debug workspace 拷，为什么不用各个 `Package.swift` 里的本地开关代替它，以及 Tuist workspace 的同类模式。
+
+## 用户手册（Wiki）
+
+- [`Wiki/`](Wiki/) —— RuntimeViewer 3.0 的英文用户手册，一个文件一个 Wiki 页面（文件名即页面名，如 `Runtime-Sources.md`），`Home.md` 是首页、`_Sidebar.md` 是侧栏导航、`_Footer.md` 是页脚。推送到 `next` 且改到这个目录时，`.github/workflows/wiki.yml` 先检查页面间链接、再整体覆盖到仓库的 GitHub Wiki；Wiki 不在网页上改。改了手册描述的界面、设置或命令，同一个 commit 更新对应页面。
 
 ## 术语表
 

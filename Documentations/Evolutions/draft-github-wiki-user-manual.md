@@ -1,6 +1,6 @@
 # Draft - GitHub Wiki 用户手册
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-06
 - **最后更新**: 2026-12-06
@@ -321,14 +321,14 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -pe 's/\*\*
 
 ## 落地步骤
 
-1. **搭骨架与发布通道** —— 改动地图里的 `wiki.yml`、`_Sidebar.md`、`_Footer.md`、`Home.md`（骨架）、
+1. **搭骨架与发布通道**（完成） —— 改动地图里的 `wiki.yml`、`_Sidebar.md`、`_Footer.md`、`Home.md`（骨架）、
    `AGENTS.md`、两份索引
    - 依赖：无
    - 行为：推送到 next 且改到 Wiki 目录时运行发布；链接断了 job 失败、Wiki 不变；内容没变不产生提交
    - 验收：用 `ruby -ryaml -e 'YAML.load_file(".github/workflows/wiki.yml")'`（或 `actionlint`，装了的话）解析 → 退出码 0；
      用户建好第一页后，在 agent 目录克隆 Wiki 仓库，照 workflow 的 `rsync` 与 `git add -A` 跑一遍、不推送 →
      `git status --short` 只列出 `Documentations/Wiki/` 里的文件；链接检查对骨架通过，对故意写错的链接报 `missing:` 且退出码 1
-   - 证据：（实现时填）
+   - 证据：`ruby -ryaml -e 'YAML.load_file(".github/workflows/wiki.yml")'` → 退出码 0，steps 为 Checkout / Check links between pages / Publish；链接检查对骨架退出码 0，对故意写错的 `Opening-Files` 链接报 `missing: Opening-Files`、退出码 1，把 workflow 那一步原样取出来跑同样报 `::error::No page named Opening-Files`、退出码 1；Wiki 仓库还不存在，同步改在 `/tmp/wiki-sync-rehearsal` 的本地仓库演练：第一遍 `git status --short` 为 `M Home.md`、`A _Footer.md`、`A _Sidebar.md`，第二遍无输出且 `git diff --cached --quiet` 退出码 0，演练仓库里多出的页面被 `--delete` 删掉（`D Web-Only-Page.md`）。真实克隆与推送在第 7 步
 
 2. **入门页面** —— `Installation-and-Updates`、`Runtime-Sources`、`Attaching-to-Processes`、`Opening-Files`
    - 依赖：1
@@ -388,3 +388,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 档位 | 轻量档：只加文档与一个发布 workflow，不改 App；新增 workflow 是否算「工作流变更」拿不准，按规矩取低档 |
 | 2026-12-06 | Accepted | 用户批准，开始实现 |
 | 2026-12-06 | 实现方式 | 每步交给一个新开的 subagent 实现，主会话只调度与核对：每步要读大量菜单、设置与 ViewModel 代码，当前会话预计要压缩 2–3 次 |
+| 2026-12-06 | 第 1 步完成 | Wiki 仓库要等用户在网页上建第一页才存在，同步演练改用本地临时仓库；`Home.md` 与 `_Sidebar.md` 只链已存在的页面，后续每步把自己的页面加进去，保证每步链接检查都能通过 |
