@@ -85,7 +85,7 @@ and every window on it follows.
   - **Load Frameworks** is dimmed.
   - Find's [callers, callees and type references](Find-and-Cross-References#cross-references) report
     **Not supported by this source**.
-  - The command-line tool does not list or read files.
+  - The [command-line tool](Command-Line-Interface#limits) does not list or read files.
 - *Searchable interfaces are kept between launches* for the images of a dyld shared cache — one you
   opened, or the one a file is paired with — so opening the same cache again does not build them
   again. **RuntimeViewer › Delete Derived Data…** removes them; see

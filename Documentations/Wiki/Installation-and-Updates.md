@@ -61,7 +61,8 @@ final release comes out.
 | What | Where |
 |---|---|
 | Settings | `~/Library/Application Support/RuntimeViewer/settings.json` |
-| The MCP server's port, for MCP clients | `~/Library/Application Support/RuntimeViewer/mcp-http-port` |
+| The MCP server's port, for MCP clients; see [MCP Integration](MCP-Integration#the-port) | `~/Library/Application Support/RuntimeViewer/mcp-http-port` |
+| The command-line tool's background host; see [Command Line Interface](Command-Line-Interface#the-background-host) | `~/Library/Application Support/RuntimeViewer/CommandLineHost/` |
 | Bookmarks, recent filters and other remembered state | `~/Library/Application Support/AppStorage/` |
 | Other preferences, such as the update checker's | the `com.JH.RuntimeViewer` user defaults domain |
 | Derived data — the searchable interfaces kept between launches | `~/Library/Caches/com.JH.RuntimeViewer/DerivedData` |

@@ -46,3 +46,10 @@ The pages of this manual are also listed in the sidebar.
   the memory it shows, and derived data.
 - [Exporting Interfaces](Exporting-Interfaces) — writing the interfaces of one image or many to disk.
 - [Naming Word Cloud](Naming-Word-Cloud) — the words an image's names are made of.
+
+### Command Line and MCP
+
+- [Command Line Interface](Command-Line-Interface) — `runtime-viewer-cli`, its commands and sources,
+  scripting with JSON and exit statuses, and the plugin for coding agents.
+- [MCP Integration](MCP-Integration) — turning the MCP server on, adding it to an LLM client, and its
+  tools.

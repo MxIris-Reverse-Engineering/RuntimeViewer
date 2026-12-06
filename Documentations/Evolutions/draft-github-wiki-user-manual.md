@@ -350,12 +350,12 @@ grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/<页面>.md | perl -CS -Mutf8 -pe 
    - 验收：同步骤 2
    - 证据：链接检查退出码 0；图片地址检查无输出（`DyldSharedCache.png` 是旧界面，没用）；界面名称核对四页只剩 1 条 not found：`150 Words` 由 `"\(wordLimit.formatted()) Words"` 拼出，是界面原文。独立审阅（medium）核了约 130 条陈述，报 7 条：Always Index 只在一个来源的第一个窗口打开、进程重启或列表变化时派发（`RuntimeBackgroundIndexingCoordinator.swift:320-337`，错误）；*Ready, 1204 modules* 没有千位分隔符（`ReportViewModel.swift:756`，错误）；按名字查 Call Hierarchy / Callees 也要用可搜索接口（两处歧义）；派生数据只在 My Mac、Mac Catalyst 与以文件打开的 shared cache 上有（两处歧义）；C++ 导出文件名把 `::` 写成 `__`（歧义）——都已改正。另一条 Insert Pattern（⌃⌥⌘P）来自 AppKitPlus，实现者已在 AppKitPlus 文档里核对过，保留
 
-5. **自动化页面** —— `Command-Line-Interface`、`MCP-Integration`
+5. **自动化页面**（完成） —— `Command-Line-Interface`、`MCP-Integration`
    - 依赖：1
    - 行为：用户能装好 CLI 与 Agent 插件、选来源、用 JSON 与退出码写脚本；能把 MCP 配进客户端
    - 验收：同步骤 2；另外页面里每条 CLI 示例的子命令与参数在 `runtime-viewer-cli --help` 与各子命令的
      `--help` 里都存在（`swift build` 编出 CLI 后跑 `--help`，经 `queued-build`、远程到 Ultra）
-   - 证据：（实现时填）
+   - 证据：`queued-build swift build --product runtime-viewer-cli …` → 退出码 0（slot 1，62.8 s）；页面里每条 CLI 示例的子命令与参数逐条对上各自的 `--help`（search、interface、members、hierarchy、relationships、types、images、load、specialize、callers、callees、references、symbolicate、export、sources、attach、detach、host status/stop/restart/run），只跑了 `--help` 与 `--version`。链接检查退出码 0，界面名称核对改动的 6 页都是 0 条 not found。独立审阅（medium）核了约 135 条陈述，报 10 条，都已核实并改正：`host run` 不带全局选项；`detach` 只接受进程与网络设备；协议版本不符时实际报 `internalError`（`CommandRunner.swift:55-57`，错误码表删掉从不出现的 `unsupportedProtocolVersion`），只有协议版本不同才替换后台 host、`--no-spawn` 时不替换；`search` 不带 `--image` 时不会搜到借来的 shared cache 镜像（删掉那半句）；`--image objc` 的例子会撞上 `libobjc-trampolines`（换成 `libobjc.A`）；`export` 的短名取按路径排序的第一个；地址注释看 `--options`；退出码 64 时 stdout 没有 JSON；MCP 状态按钮叫 **MCP Status**，**MCP Server Stopped** 是弹窗里的文字
 
 6. **参考页面与收尾** —— `Settings-Reference`、`Keyboard-Shortcuts`、`Troubleshooting`，补全 `Home`、`_Sidebar`，`README.md`
    - 依赖：2、3、4、5
@@ -386,6 +386,11 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 - **App 的弹窗文字与设置页名称不一致**：重装 Helper 失败的弹窗正文写 “You can try again from Settings > Helper Service.”（`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/HelperServiceVersionChecker.swift:54`），而设置页实际叫 **Helper**（`SettingsWindowController`）。属于 App 代码，不在本提案范围。
 - **命名词云窗口的缩放快捷键没有实现**：缩放按钮的提示写着 ⌘−、⌘0、⌘+、⌘9，但 `NamingWordCloudViewController` 与 `CanvasControlsView` 里找不到对应的按键处理；⌘9 还与主菜单的 Show Report Navigator 冲突。手册里只写了按钮的作用，没写快捷键。
 - **Export Multiple Images… 的可用判断可能偏严**：用 `runtimeEngine.imageNodes.count >= 2` 判断，而 `imageNodes` 是镜像树的根节点数，只有一个根节点的来源（如单个文件）可能有很多镜像却点不了。未实测。
+- **CLI 的错误码 `unsupportedProtocolVersion` 从不出现**：`CommandFailure.Code` 定义了它，但协议不符时 `CommandRunner` 把客户端错误一律转成 `internalError`（`CommandRunner.swift:55-57`）。要么改为报这个码，要么删掉它。
+- **疑似：App 当 CLI host 时，不带 `--image` 的命令可能都报 `imageNotFound`**：审阅推测 App 的 `local` engine 把工作转给 XPC service，App 进程里的 `loadedImagePaths` 可能一直为空，`images --loaded` 与 `host status` 也会是空的。未复现，需要先造一条复现命令。
+- **几处文字仍写 “Settings → Helper Service”**：`attach --help`、Agent 插件的 skill；设置页实际叫 **Helper**。Agent 插件的 skill 还说 `help host run` 会退回顶层帮助（现已不会），错误码列表缺 `targetNotFound` 与 `crossReferencesUnavailable`。
+- **MCP 设置页的端口说明过时**：写着 “Changes take effect after restart.”，而 `MCPService` 改完端口约 0.5 秒就自动重启服务器。
+- **MCP 的三个 prompt 引用了不存在的工具名**：让客户端调 `listWindows`、`getTypeInterface`，实际工具名是 `ListWindows`、`TypeInterface`。
 - **命名词云的提示文字用了旧设置名**：`NamingWordCloudState.swift:31` 让用户去 Settings › Search 打开 “Searchable Interfaces”，设置页上的开关实际叫 **Keep Interfaces Searchable**。
 
 ## 决策日志
@@ -402,3 +407,4 @@ C1. **检查点：整套手册自洽** —— 依赖：步骤 2–6
 | 2026-12-06 | 粗体只给界面文字 | 第 2 步的核对里 17 条 not found 全是强调用的粗体，淹没了真正的问题；规定粗体只用于界面文字、强调改用斜体，并把第 2 步页面里的 17 处改成斜体 |
 | 2026-12-06 | 第 3 步完成 | 设置页实为十二页（没有单独的 Appearance 页、Helper 页名是 Helper），已改正前期调研；README Highlights 里 “Full AppKit text view” 与现在默认用 SourceEditor 不符，第 6 步改 README 时一并改 |
 | 2026-12-06 | 第 4 步完成 | 审阅报的 7 条里 6 条改正、1 条（Insert Pattern 来自 AppKitPlus）保留；实现者顺带发现的三处 App 问题记进后续项，不在本提案修 |
+| 2026-12-06 | 第 5 步完成 | 审阅报的 10 条都改了；实现者与审阅者顺带发现的 CLI、MCP 与 Agent 插件文字问题，以及一条疑似 App 当 host 时找不到已加载镜像的问题，记进后续项，不在本提案修 |

@@ -22,4 +22,7 @@
 
 ### Command Line and MCP
 
+- [Command Line Interface](Command-Line-Interface)
+- [MCP Integration](MCP-Integration)
+
 ### Reference
