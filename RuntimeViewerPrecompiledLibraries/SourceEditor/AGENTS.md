@@ -201,11 +201,19 @@ instance on the reconstruction. Background: `Documentations/Evolutions/0075-xcod
   development Macs, dyld takes the variable anyway: on 2026-11-06 a hardened stand-in signed without
   `get-task-allow` or that entitlement loaded Xcode's four frameworks. So it works on a Mac with SIP off
   whatever the build, and — by Apple's documentation, not measured — on no Mac with SIP on.
-- **Xcode 26.6 only.** On 2026-11-06 the bridge imported 225 symbols from the four, all exported by Xcode
-  26.6; Xcode 27.2 lacked three — `SourceEditorView`'s conformance to `TextFindableDisplayable`, that
-  protocol's `perform(_:)`, and the requirement `NodeTypeAdjuster.adjustNodeType(for:)`, whose signature 27
-  changed. A bridge change that imports something Xcode 26.6 does not export makes the script refuse, and
-  the comparison is lost until the reference is weak or goes.
+- **Xcode 26.6 only, so it does not work with the macOS pin on the 27 line from 27.2.0 on.** On
+  2026-11-06 the bridge imported 225 symbols from the four, all exported by Xcode 26.6; Xcode 27.2 lacked
+  three — `SourceEditorView`'s conformance to `TextFindableDisplayable`, that protocol's `perform(_:)`, and
+  the requirement `NodeTypeAdjuster.adjustNodeType(for:)`, whose signature 27 changed. The reconstruction
+  took Xcode 27.2's shape of all three in 27.2.0, and on 2026-12-06 the macOS bridge built against 27.2.1
+  imported 376 symbols from the four: Xcode 27.2 exported every one, Xcode 26.6 lacked 14 — those three
+  in their 27 shape (the conformance to `TextFindable`, `TextFindable.perform(_:)`, `adjustNodeType(for:)`
+  returning `Bool`) and requirements 27.2 added to `SourceEditorColorTheme` and
+  `SourceEditorViewEventConsumer`. So the script refuses every macOS build against 27.2.0 or later. The comparison
+  comes back once the script compares with Xcode 27.2 instead, which is not done: Xcode 27.2 installs
+  the four as `@rpath/SharedFrameworks/<Name>.framework/…`, so how the links stand in for them has to be
+  established again. Any other bridge change that imports something the compared Xcode does not export
+  makes the script refuse the same way, until the reference is weak or goes.
 - **Which copy an instance runs on** is in Settings › Developer (`SourceEditorFrameworks.loadedCopy`). Both
   instances read the same settings file, and the one started last takes over the command-line tool's host
   and the MCP bridge.

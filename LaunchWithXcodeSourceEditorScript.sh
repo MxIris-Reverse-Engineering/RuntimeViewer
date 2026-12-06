@@ -15,8 +15,10 @@
 # com.apple.security.cs.allow-dyld-environment-variables entitlement, which none of them does; on a
 # Mac with System Integrity Protection off, as both development Macs are, dyld took it from a
 # hardened build without that entitlement too (measured 2026-11-06). The script checks which
-# frameworks the new instance mapped and quits it when they are not Xcode's. Only Xcode 26.6: the
-# reconstruction rebuilds that version, and Xcode 27's frameworks lack symbols the bridge uses.
+# frameworks the new instance mapped and quits it when they are not Xcode's. Only Xcode 26.6, so
+# only a macOS build against a release before 27.2.0: from 27.2.0 on the reconstruction takes Xcode
+# 27.2's interfaces, and the bridge built against it imports symbols Xcode 26.6 does not export
+# (RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md, "Xcode 26.6 only").
 #
 # The new instance runs beside any other: both read the same settings, and the one started last
 # takes over the command-line tool's host and the MCP bridge. Settings › Developer shows which

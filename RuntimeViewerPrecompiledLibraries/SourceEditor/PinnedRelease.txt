@@ -9,8 +9,8 @@
 # To move to another release, run ./UpdateSourceEditorScript.sh [<version>]. It writes the version
 # and the four SHA-256 values, each the checksum that release's own Package.swift gives for the
 # framework's zip, and downloads the release.
-version 27.2.0-alpha.2
-SourceEditor 17163a9fbba1863012c8d0beafccaa750ba8f39cc1b3d5c875ace3acc0c560f7
-SourceModel cb9b26512887955aeb9253a528905c893812a60b660c4d204b3453248337da8c
-SourceModelSupport a825adc1384db2ab35e63fe75656321c0a21a15152f4187a7a5c97a31ae121d7
-_CodeCompletionFoundation 128f9a175829d52aece93485d729c8bfb09f8840fb734ebb166713f4e373dd70
+version 27.2.1
+SourceEditor 5edb28b20beeb2f4509442db393b9ae5a24de54443fed23359df50dd04f318e8
+SourceModel 371da637e81571e913722012f399cb17953c454e4a3b873fef666d9221073c2b
+SourceModelSupport 0ef0baf3ab80fc6e175ccfc4c7c9934a305efc349e08afab9ccb8bbda96bfb2d
+_CodeCompletionFoundation 108c894adc8f5ddf446e74f1fb44f6be8571f4ddc02f690e9d2d44d0ce046505

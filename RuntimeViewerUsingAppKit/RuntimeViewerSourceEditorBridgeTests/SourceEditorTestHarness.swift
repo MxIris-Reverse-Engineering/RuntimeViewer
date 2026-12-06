@@ -293,8 +293,15 @@ final class SourceEditorTestHarness {
     /// the main queue, which is serial, so what the framework schedules there itself —
     /// `TimeoutContinuation` is `DispatchQueue.main.asyncAfter` — runs only once the test lets go.
     ///
+    /// The default timeout is long because letting go is also when the other suites, which run
+    /// alongside on the same main actor, take their turns, and one can hold it for seconds: in
+    /// full runs with SourceEditor 27.2.1, a find result that comes within a second when its test
+    /// runs alone arrived just after a 3-second timeout, three runs out of three, and the
+    /// occurrence highlight missed one in three. A condition that holds ends the wait at once, so
+    /// only a failure waits it out.
+    ///
     /// - Returns: whether `condition` held before `timeout` ran out.
-    func layout(until condition: () -> Bool, timeout: Duration = .seconds(3)) async -> Bool {
+    func layout(until condition: () -> Bool, timeout: Duration = .seconds(10)) async -> Bool {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
         repeat {
@@ -303,6 +310,17 @@ final class SourceEditorTestHarness {
             try? await Task.sleep(for: .milliseconds(50))
         } while clock.now < deadline
         return false
+    }
+
+    /// Lays out until the find bar's query is answered.
+    ///
+    /// From SourceEditor 27.2.0 on the editor searches on a queue of its own and hands the result
+    /// back on the main queue (`SourceEditorView.performFindQuery(selectResult:)`), so the result
+    /// is there only once the test lets go, as `layout(until:)` describes.
+    ///
+    /// - Returns: whether the query was answered before `timeout` ran out.
+    func layoutUntilFindResultArrives(timeout: Duration = .seconds(10)) async -> Bool {
+        await layout(until: { !editorView.findScanRunning && !editorView.findResultNeedUpdate }, timeout: timeout)
     }
 
     /// A window that can claim to be the key window, for `init(actsAsKeyWindow: true)`.

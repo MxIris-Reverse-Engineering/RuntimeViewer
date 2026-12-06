@@ -85,14 +85,38 @@ final class SemanticNodeTypeAdjuster: SourceModelNodeTypeAdjuster {
     // render — the default evidently does work the parse depends on. Requirements that come
     // with a default are the framework's business unless there is a reason to take them over.
 
-    /// The requirement as the reconstructed framework (Xcode 26.6's) declares it. The framework
-    /// runs `StandardIdentifierNodeTypeAdjuster` after this one either way, so there is nothing
-    /// to report back.
+    // The two pins link two shapes of the requirement: the iOS app the reconstruction's 26.6 line
+    // (`PinnedRelease-iOS.txt`), which follows Xcode 26.6, and the macOS app its 27 line
+    // (`PinnedRelease.txt`), which follows Xcode 27.2. The split goes once both pins are on the
+    // 27 line.
+    #if os(iOS)
+    /// The requirement as the 26.6 line declares it: nothing is reported back, and the token
+    /// provider has no standard-symbol fallback to run after it
+    /// (`SourceModelSyntaxTokenProvider.adjustNodeType(for:sourceModel:)`, 26.6.10).
     func adjustNodeType(for item: SMSourceModelItem) {
+        retypeFromSemanticRun(item)
+    }
+    #else
+    /// The requirement as the 27 line declares it (27.2.0 and later). The token provider hands a
+    /// node to its `standardIdentifierFallback` — the language's standard symbols, Swift's `Int`
+    /// or `Float` among them — only when this returns `false`
+    /// (`SourceModelSyntaxTokenProvider.adjustNodeType(for:sourceModel:)`, 27.2.1). So a node
+    /// retyped here answers `true`, or a standard symbol's type would replace the one the
+    /// generator recorded; any other node answers `false` and is coloured as Xcode 27 colours it.
+    func adjustNodeType(for item: SMSourceModelItem) -> Bool {
+        retypeFromSemanticRun(item)
+    }
+    #endif
+
+    /// Retypes `item` from the semantic run that contains all of it, if one does, and says
+    /// whether it did.
+    @discardableResult
+    private func retypeFromSemanticRun(_ item: SMSourceModelItem) -> Bool {
         // `- (NSRange)range` is a method in the framework's header, not a property.
         let itemRange = item.range()
-        guard itemRange.length > 0, let identifier = nodeTypeIdentifier(fullyContaining: itemRange) else { return }
+        guard itemRange.length > 0, let identifier = nodeTypeIdentifier(fullyContaining: itemRange) else { return false }
         item.setNodeType(identifier)
+        return true
     }
 
     /// A node is retyped only when one semantic run contains **all** of it.

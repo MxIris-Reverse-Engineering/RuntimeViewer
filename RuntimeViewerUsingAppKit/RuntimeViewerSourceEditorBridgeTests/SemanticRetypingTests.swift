@@ -63,6 +63,35 @@ struct SemanticRetypingTests {
         #expect(typeNameToken.type == .identifier(SourceModelIdentifierKind.class(.project)))
     }
 
+    /// The other half of what the macOS framework (the reconstruction's 27 line) asks of the
+    /// adjuster: a node no semantic run covers is left to the language's standard symbols.
+    ///
+    /// `Int` is one of Swift's (`standardSymbols` in `Xcode.SourceCodeLanguage.Swift.plist`), typed
+    /// `xcode.syntax.identifier.type.system`, which the token provider reports as an external type
+    /// (`SourceModelSyntaxTokenProvider`, 27.2.1). The provider asks its standard-symbol fallback
+    /// only when the adjuster answers `false`; answering `true` here would leave `Int` a plain
+    /// identifier. `Float` in the test above is a standard symbol too: there the adjuster has to
+    /// answer `true`, or the fallback would replace the type its semantic run gave it.
+    @Test
+    func anIdentifierNoSemanticRunCoversTakesItsStandardType() throws {
+        let source = """
+        struct Counter {
+            var count: Int
+        }
+        """
+        let harness = try SourceEditorTestHarness()
+        let text = source as NSString
+        let typeNameRange = text.range(of: "Int")
+        let lineRange = text.lineRange(for: typeNameRange)
+
+        harness.setSource(source)
+        harness.layout()
+
+        let typeNameColumn = typeNameRange.location - lineRange.location
+        let typeNameToken = try #require(harness.syntaxTokens(onLine: 1).first { $0.columns.contains(typeNameColumn) })
+        #expect(typeNameToken.type == .identifier(SourceModelIdentifierKind.typeDef(.external)))
+    }
+
     /// A C++ class's pseudo-header goes to `setSource` as `"cpp"`. Until the bridge named a
     /// language for that identifier, the data source had no language service, so no adjuster
     /// was installed and nothing on the page was coloured — not even its keywords.
