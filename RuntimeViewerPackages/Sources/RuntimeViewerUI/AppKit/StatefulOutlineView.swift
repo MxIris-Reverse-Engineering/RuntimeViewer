@@ -141,11 +141,34 @@ open class StatefulOutlineView: OutlineView {
         }
     }
 
+    /// Gives the rows back the expansion saved when filtering began. Only the rows the filter
+    /// expanded and the user had not are collapsed, each with the rows under it; a row that stays
+    /// expanded is left alone. Collapsing everything and expanding the saved rows again rebuilt the
+    /// row table twice over — in the sidebar, every section of a 20,000-row list — which kept
+    /// ending a filter at 63 ms after everything else had been made fast. The saved rows include
+    /// every expanded row above a saved one (`saveExpansionState()` reads only rows on screen,
+    /// and `saveSelectedItemDuringFiltering()` adds the selection's ancestors), so no saved row
+    /// sits under a row that collapses.
     private func restoreExpansionState() {
-        performInOneRowUpdate {
-            collapseItem(nil, collapseChildren: true)
+        var topmostRowsToCollapse: [Any] = []
+        var levelOfTheLastRowToCollapse: Int?
+        for row in 0 ..< numberOfRows {
+            let rowLevel = level(forRow: row)
+            if let levelOfTheLastRowToCollapse, rowLevel > levelOfTheLastRowToCollapse {
+                continue
+            }
+            levelOfTheLastRowToCollapse = nil
+            guard let item = item(atRow: row), isItemExpanded(item) else { continue }
+            if let hashableItem = item as? AnyHashable, savedExpandedItems.contains(hashableItem) { continue }
+            topmostRowsToCollapse.append(item)
+            levelOfTheLastRowToCollapse = rowLevel
         }
-        expandLevelByLevel(savedExpandedItems)
+        performInOneRowUpdate {
+            for item in topmostRowsToCollapse {
+                collapseItem(item, collapseChildren: true)
+            }
+        }
+        expandLevelByLevel(savedExpandedItems.filter { !isItemExpanded($0.base) })
         savedExpandedItems.removeAll()
     }
 

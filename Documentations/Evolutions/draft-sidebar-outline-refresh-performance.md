@@ -84,7 +84,7 @@
 三处修改，都在 RuntimeViewer 里。
 
 1. **刷新时复用屏幕上的 cell**（`StatefulOutlineView`）。`reloadData()` 调用 `super` 之前，用 `enumerateAvailableRowViews` 把各行的 cell 按 `identifier` 收进一个池，同时从原来的行上取下；重写 `makeView(withIdentifier:owner:)`，池里有同 `identifier` 的 cell 就先发回（发回前调用 `prepareForReuse()`），没有再交给 `super`；下一次绘制结束时（`viewWillDraw()` 调用 `super` 之后）把没发出去的 cell 清掉。所有经 `box.makeView(ofClass:)` 取 cell 的列表都自动受益，cell 本身不用改——它们滚动时本来就在被复用，`bind(to:)` 会重置上一行的绑定。
-2. **展开合并进一次批量更新**（`StatefulOutlineView`）。新增一个私有方法，在一次 `beginUpdates`/`endUpdates` 里执行一组展开；过滤时的展开全部、过滤结束的恢复、自动保存的恢复都改用它。恢复展开的两处改为按层进行：每一轮在一次批量更新里展开当前已有行的待展开项，展开出新行后再进下一轮，轮数等于树的深度。
+2. **展开合并进一次批量更新**（`StatefulOutlineView`）。新增一个私有方法，在一次 `beginUpdates`/`endUpdates` 里执行一组展开；过滤时的展开全部、过滤结束的恢复、自动保存的恢复都改用它。恢复展开的两处改为按层进行：每一轮在一次批量更新里展开当前已有行的待展开项，展开出新行后再进下一轮，轮数等于树的深度。过滤结束时不再先全部折叠：只折叠过滤展开、用户原本没展开的行，原本展开的行（侧边栏里的各个分组）保持不动。
 3. **分组列表不再多刷一次**（`SidebarRuntimeObjectViewController`）。只在 `supportsSections` 为假时订阅 `didChangeFiltering`；分组列表由分组适配器负责刷新。
 
 基准测试 `SidebarOutlinePerformanceTests` 留在仓库，默认关闭；它的「过滤一键」用例改为照修改后的 VC 只刷新一次，另留一个两次刷新的对照。
@@ -128,7 +128,7 @@ SidebarRuntimeObjectViewModel.$filteredNodes
  │          + keepCellViewsOnScreen()                 // identifier -> [NSView], taken off their rows
  │          ├─ NSOutlineView.reloadData()
  │          ├─ expandItem(nil, expandChildren: true)  // filtering
- │          + └─ inside performExpansionsInOneUpdate { }   // beginUpdates / endUpdates
+ │          + └─ inside performInOneRowUpdate { }   // beginUpdates / endUpdates
  ├─> SidebarRuntimeObjectViewController  didChangeFiltering
  -     └─ StatefulOutlineView.reloadData()            // sections: removed; flat bookmark list: kept
  └─ next layout and display
@@ -144,10 +144,12 @@ SidebarRuntimeObjectViewModel.$filteredNodes
 ```text
 StatefulOutlineView.reloadData()  [pendingRestore]
  └─ restoreExpansionState()
-      ├─ collapseItem(nil, collapseChildren: true)
+ -    ├─ collapseItem(nil, collapseChildren: true)        // every row, the sections included
  -    ├─ walk rows; expandItem(saved) one at a time       // one row-table rebuild each
- +    ├─ repeat per tree level:
- +    │    performExpansionsInOneUpdate { expandItem(each saved item that has a row) }
+ +    ├─ performInOneRowUpdate {
+ +    │    collapseItem(each topmost expanded row not saved, collapseChildren: true)
+ +    │  }                                                 // saved rows stay expanded
+ +    ├─ expandLevelByLevel(saved rows not expanded):  one performInOneRowUpdate per tree level
       └─ restoreSelectedItem()
 ```
 
@@ -214,12 +216,12 @@ open class StatefulOutlineView: OutlineView {
 
 ```swift
 extension StatefulOutlineView {
-    /// Runs `expansions` as one update of the row table. Outside an update every `expandItem`
-    /// rebuilds the rows below the item: 540 expansions in a 20,000-row list took 85 ms one by
-    /// one and 9.8 ms inside one update.
-    private func performExpansionsInOneUpdate(_ expansions: () -> Void) {
+    /// Runs `changes` — expansions and collapses — as one update of the row table. Outside an
+    /// update every `expandItem` rebuilds the rows below the item: 540 expansions in a 20,000-row
+    /// list took 85 ms one by one and 9.8 ms inside one update.
+    private func performInOneRowUpdate(_ changes: () -> Void) {
         beginUpdates()
-        expansions()
+        changes()
         endUpdates()
     }
 
@@ -231,7 +233,7 @@ extension StatefulOutlineView {
             let itemsWithRows = (0 ..< numberOfRows).compactMap { item(atRow: $0) as? AnyHashable }
                 .filter { itemsLeftToExpand.contains($0) }
             guard !itemsWithRows.isEmpty else { break }
-            performExpansionsInOneUpdate {
+            performInOneRowUpdate {
                 for item in itemsWithRows {
                     expandItem(item)
                 }
@@ -242,8 +244,8 @@ extension StatefulOutlineView {
 }
 ```
 
-- `reloadData()` 的 `.filtering` 分支：`performExpansionsInOneUpdate { expandItem(nil, expandChildren: true) }`。若验收显示单个调用包进去不变快，改为先遍历行收集可展开且未展开的项，再按层批量展开。
-- `restoreExpansionState()`：`collapseItem(nil, collapseChildren: true)` 之后调用 `expandLevelByLevel(savedExpandedItems)`。
+- `reloadData()` 的 `.filtering` 分支：`performInOneRowUpdate { expandItem(nil, expandChildren: true) }`。验收证实单个调用包进去同样变快（2 万行「适配器刷新加展开」最坏从 132 ms 降到 33 ms），所以没有改成先收集再按层展开。
+- `restoreExpansionState()`：先沿行表找出「展开着、却不在保存集合里」的最上层的行（它下面的行跳过），在一次 `performInOneRowUpdate` 里各自 `collapseItem(_:collapseChildren: true)`；保存过、仍展开着的行不动；再把保存过、还没展开的行交给 `expandLevelByLevel`。保存集合对祖先是封闭的——`saveExpansionState()` 只读屏幕上的行，`saveSelectedItemDuringFiltering()` 补上选中行的祖先——所以要折叠的行下面不会有要保持展开的行。最初实现成「全部折叠，再按层展开保存过的行」，清空过滤在 2 万行时仍要 63 ms（每个分组都被折叠又展开，行表建了两遍），检查点 C1 没过，改成现在这样后 52 ms。
 - `restoreExpansionFromAutosave()`：把解析出的项（能转成 `AnyHashable` 的）交给 `expandLevelByLevel`；`isApplyingExpansionAutosave` 照旧包住整个过程。转不成 `AnyHashable` 的项照旧逐个展开。
 
 ### 分组列表不再多刷一次
@@ -328,9 +330,9 @@ if !supportsSections {
    - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
    - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。要你看：上面那两项目视，尚未做。
 
-C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
+C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）—— 依赖：步骤 1、2、3
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
-   - 证据：（实现时填）
+   - 证据：第一次（第 3 步之后）完整基准退出码 0，`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms` 达标，`filter cleared | sidebar | rows 20000 | median 62.57 ms` 未达标。修复：`restoreExpansionState()` 改为只折叠过滤展开的行（见详细设计），行为测试 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0、8 个 suite 31 个测试全过。重跑完整基准退出码 0、7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 28.91 ms | p90 38.34 ms`（基线 74.31 / 195.02）；`filter cleared | sidebar | rows 20000 | median 51.84 ms`（基线 149.26），2 千行 24.22 ms（基线 92.91），清空过滤建的 cell 从 74 个降到 37 个；`reload | sidebar | rows 20000` 40.40 ms（基线 64.49）；滚动 `scroll 40 pt, middle` 0.26 ms、`scroll a page, middle` 3.90 ms、`scroll jump` 4.94 ms（基线 0.25 / 3.74 / 4.91），`expand, first Swift section` 0.94 ms（基线 0.95），都与基线持平。
 
 4. **文档** —— 改动地图第 7、8、9 行
    - 依赖：步骤 1、2、3
@@ -353,3 +355,4 @@ C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
 | 2026-12-07 | 第 1 步行为清单 | 「没发出去的 cell 在下一次绘制后释放」改为观察列表里留下的 cell：刷新到 5 行后，列表里的 cell 数等于屏幕上的行数（`aReloadLeavesOneCellPerRow` 的第二种参数）；释放与否取决于 AppKit 是否还持有被丢弃的行视图，测不准。另加 `aReusedCellIsPreparedForReuseFirst`，与 AppKit 自己的复用队列一致。 |
 | 2026-12-07 | 第 2 步验收 | 清空过滤在 2 万行时 94 ms，没到第 2 步写的 80 ms；这次测量仍带着 VC 的二次刷新（清空过滤时还会让刚恢复展开的行表再建一遍），它由第 3 步去掉，所以这一项改到检查点 C1 判断；C1 仍不达标就查清空过滤剩下的开销（全部折叠再按层展开，要把整张行表走三遍）。过滤一键最慢 71 ms，达标。 |
 | 2026-12-07 | 第 3 步验收 | App 照项目的做法用 Tuist workspace 编 `Debug` 验证能编过（`Debug-arm64e` 只用于 `RunScript.sh` 运行，要另 warm 一套缓存），没编原生工程的 `Debug-arm64e`。 |
+| 2026-12-07 | C1 未过，修复 | 清空过滤 62.57 ms，超过 60 ms。原因是恢复展开先把每一行（包括各个分组）折叠、再展开保存过的行，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，保存过的行不动；重跑 51.84 ms，C1 全部达标。私有方法定名 `performInOneRowUpdate(_:)`（提案原写 `performExpansionsInOneUpdate`），因为折叠也经它。 |
