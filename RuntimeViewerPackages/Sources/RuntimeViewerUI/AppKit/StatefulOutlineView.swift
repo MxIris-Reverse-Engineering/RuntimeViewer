@@ -24,6 +24,12 @@ open class StatefulOutlineView: OutlineView {
     /// runtime-object lists, whose view models keep their cells across reloads, turn it on.
     open var preservesSelectedItemAcrossReloads = false
 
+    /// The cell views on screen when the last `reloadData()` started, by identifier, taken off
+    /// their rows and handed out again by `makeView(withIdentifier:owner:)` before AppKit makes new
+    /// ones; dropped once the next display is over, and added to by a reload before it. See
+    /// *Reusing the Cells on Screen*.
+    private var cellViewsKeptAcrossReload: [NSUserInterfaceItemIdentifier: [NSView]] = [:]
+
     // MARK: - Expansion Autosave Configuration
     //
     // Manual replacement for NSOutlineView's `autosaveExpandedItems`. The
@@ -136,25 +142,72 @@ open class StatefulOutlineView: OutlineView {
         }
     }
 
+    /// Gives the rows back the expansion saved when filtering began. Only the rows the filter
+    /// expanded and the user had not are collapsed, each with the rows under it; a row that stays
+    /// expanded is left alone. Collapsing everything and expanding the saved rows again rebuilt the
+    /// row table twice over — in the sidebar, every section of a 20,000-row list — which kept
+    /// ending a filter at 63 ms after everything else had been made fast. The saved rows include
+    /// every row above a saved one (`saveExpansionState()` reads the row table, which has a row
+    /// for an item only while every row above it is expanded, and
+    /// `saveSelectedItemDuringFiltering()` adds the selection's ancestors), so no saved row sits
+    /// under a row that collapses.
     private func restoreExpansionState() {
-        collapseItem(nil, collapseChildren: true)
-
-        var rowIndex = 0
-
-        while rowIndex < numberOfRows {
-            guard let item = item(atRow: rowIndex) else {
-                rowIndex += 1
+        var topmostRowsToCollapse: [Any] = []
+        var levelOfTheLastRowToCollapse: Int?
+        for row in 0 ..< numberOfRows {
+            let rowLevel = level(forRow: row)
+            if let levelOfTheLastRowToCollapse, rowLevel > levelOfTheLastRowToCollapse {
                 continue
             }
-
-            if let hashableItem = item as? AnyHashable, savedExpandedItems.contains(hashableItem) {
-                expandItem(item)
-            }
-
-            rowIndex += 1
+            levelOfTheLastRowToCollapse = nil
+            guard let item = item(atRow: row), isItemExpanded(item) else { continue }
+            if let hashableItem = item as? AnyHashable, savedExpandedItems.contains(hashableItem) { continue }
+            topmostRowsToCollapse.append(item)
+            levelOfTheLastRowToCollapse = rowLevel
         }
-
+        performInOneRowUpdate {
+            for item in topmostRowsToCollapse {
+                collapseItem(item, collapseChildren: true)
+            }
+        }
+        expandLevelByLevel(savedExpandedItems.filter { !isItemExpanded($0.base) })
         savedExpandedItems.removeAll()
+    }
+
+    // MARK: - Expanding Many Rows
+
+    /// Runs `changes` — expansions and collapses — as one update of the row table. Do not unwrap
+    /// the calls that go through it.
+    ///
+    /// Outside an update every `expandItem(_:)` rebuilds the rows below the item it expands, so
+    /// expanding many rows one by one grows with the rows times the expansions: 540 expansions in a
+    /// 20,000-row list took 85 ms one at a time and 9.8 ms inside one update (proposal
+    /// `sidebar-outline-refresh-performance`). A filter reload expands every row it shows, and
+    /// ending a filter or restoring from autosave expands every saved row.
+    private func performInOneRowUpdate(_ changes: () -> Void) {
+        beginUpdates()
+        changes()
+        endUpdates()
+    }
+
+    /// Expands `items`, parents first, in one row update per level of the tree. An item can be
+    /// expanded only once it has a row, which a nested item gets when the row above it expands, so
+    /// each pass expands the items that have a row now; an item that never gets one — gone from the
+    /// tree — is left out.
+    private func expandLevelByLevel(_ items: Set<AnyHashable>) {
+        var itemsLeftToExpand = items
+        while !itemsLeftToExpand.isEmpty {
+            let itemsWithRows = (0 ..< numberOfRows)
+                .compactMap { item(atRow: $0) as? AnyHashable }
+                .filter { itemsLeftToExpand.contains($0) }
+            guard !itemsWithRows.isEmpty else { break }
+            performInOneRowUpdate {
+                for item in itemsWithRows {
+                    expandItem(item)
+                }
+            }
+            itemsLeftToExpand.subtract(itemsWithRows)
+        }
     }
 
     // MARK: - Selection State
@@ -335,6 +388,7 @@ open class StatefulOutlineView: OutlineView {
             nil
         }
 
+        keepCellViewsOnScreen()
         dataStructureVersion &+= 1
         super.reloadData()
 
@@ -342,7 +396,9 @@ open class StatefulOutlineView: OutlineView {
         case .idle:
             break
         case .filtering:
-            expandItem(nil, expandChildren: true)
+            performInOneRowUpdate {
+                expandItem(nil, expandChildren: true)
+            }
         case .pendingRestore:
             restoreExpansionState()
             restoreSelectedItem()
@@ -355,6 +411,58 @@ open class StatefulOutlineView: OutlineView {
                 deselectAll(nil)
             } else if rowAfterReload != selectedRow {
                 selectRowIndexes(IndexSet(integer: rowAfterReload), byExtendingSelection: false)
+            }
+        }
+    }
+
+    // MARK: - Reusing the Cells on Screen
+
+    /// Hands out a cell kept from the cells on screen when the last `reloadData()` started, ahead
+    /// of AppKit's own reuse queue. Do not remove it, nor the call in `reloadData()` that keeps
+    /// the cells.
+    ///
+    /// AppKit's `reloadData()` throws away the cells on screen and makes a new one for every row
+    /// the next layout shows: the sidebar's object list made 37 cells, each laid out four or five
+    /// times, on every keystroke in its filter field — about 39 ms of the 48 to 74 ms a keystroke
+    /// took, whatever the number of rows. Handed back, the same cells are only rebound and laid out
+    /// twice, and a reload took about half as long (proposal
+    /// `sidebar-outline-refresh-performance`). Every list reaches this through
+    /// `box.makeView(ofClass:)`, which asks the table first. A kept cell goes out only under the
+    /// identifier it had, after `prepareForReuse()`, as one from AppKit's queue would; a cell's
+    /// binding must therefore replace everything the previous row set, as it must for scrolling.
+    /// `StatefulOutlineViewCellReuseTests` fails if a reload makes new cells again.
+    open override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
+        if let keptCellView = cellViewsKeptAcrossReload[identifier]?.popLast() {
+            keptCellView.prepareForReuse()
+            return keptCellView
+        }
+        return super.makeView(withIdentifier: identifier, owner: owner)
+    }
+
+    /// Drops the kept cells no row took. The rows ask for their cells while the window lays out or
+    /// prepares to draw after a reload, so by the end of this the cells still kept have no row.
+    /// Until then the cells stay kept, and a second reload adds the cells on screen to them rather
+    /// than replacing them: two reloads in one run loop turn — the flat object list reloads again
+    /// on `didChangeFiltering` — find no cell on screen the second time, and would otherwise lose
+    /// the first reload's. A list that does not draw, hidden or out of its window, keeps at most
+    /// the cells it had on screen until it next does.
+    open override func viewWillDraw() {
+        super.viewWillDraw()
+        cellViewsKeptAcrossReload.removeAll()
+    }
+
+    /// Takes the cells on screen off their rows and keeps them by identifier. They come off their
+    /// rows because AppKit may hand the discarded row views out again, and a cell left on one would
+    /// make a second cell on that row; a cell without an identifier could not be handed back under
+    /// the right one, so it stays where it is.
+    private func keepCellViewsOnScreen() {
+        enumerateAvailableRowViews { rowView, _ in
+            for columnIndex in 0 ..< rowView.numberOfColumns {
+                guard let cellView = rowView.view(atColumn: columnIndex) as? NSView,
+                      let identifier = cellView.identifier
+                else { continue }
+                cellView.removeFromSuperview()
+                cellViewsKeptAcrossReload[identifier, default: []].append(cellView)
             }
         }
     }
@@ -492,10 +600,19 @@ open class StatefulOutlineView: OutlineView {
         isApplyingExpansionAutosave = true
         defer { isApplyingExpansionAutosave = false }
 
+        var hashableItems = Set<AnyHashable>()
+        var otherItems: [Any] = []
         for object in persistentObjects {
-            if let item = itemForExpansionPersistentObject(object) {
-                expandItem(item)
+            guard let item = itemForExpansionPersistentObject(object) else { continue }
+            if let hashableItem = item as? AnyHashable {
+                hashableItems.insert(hashableItem)
+            } else {
+                otherItems.append(item)
             }
+        }
+        expandLevelByLevel(hashableItems)
+        for item in otherItems {
+            expandItem(item)
         }
     }
 

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 侧边栏刷新与过滤提速</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-07</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-sidebar-outline-refresh-performance.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>侧边栏对象列表在行数多时，过滤框每按一键要 48–195 ms，清空过滤要 93–149 ms，远超一帧（120 Hz 下 8.3 ms）。实测查明三处原因，这份提案逐一修掉，全部在 RuntimeViewer 自己的代码里，不改 RxAppKit：</p>
+  <ol>
+    <li><code>StatefulOutlineView</code> 每次 <code>reloadData()</code> 都把屏幕上约 37 个 cell 丢掉重建，每个新 cell 还要布局 4–5 次。改为刷新前把可见 cell 收起来，刷新后优先发回给新行。</li>
+    <li>过滤时展开全部行、过滤结束恢复展开、启动时恢复自动保存的展开，都是逐个 <code>expandItem</code>，每次都重建一遍行表。改为在一次 <code>beginUpdates</code>/<code>endUpdates</code> 里批量展开。</li>
+    <li>分组的对象列表在过滤后会被 VC 再整表刷新一次，而分组适配器已经刷过了。改为只在不分组的列表上做这次刷新。</li>
+  </ol>
+  <p>另外把本分支上的侧边栏基准测试（<code>SidebarOutlinePerformanceTests</code>，默认关闭）留在仓库里，作为验收和日后防退化的度量。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">已批准并实现，待你目视后收尾</p>
+    <ol>
+      <li>在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词：结果、展开和选中与改动前一致吗？</li>
+      <li>在书签页过滤：子项被过滤掉的行照样刷新吗？</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 420" role="img" aria-label="What changes on a filter keystroke">
+    <rect class="group" x="10" y="10" width="290" height="96" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-kept" x="25" y="42" width="260" height="50" rx="6"/><text x="35" y="62">SidebarRuntimeObjectViewModel</text><text class="caption" x="35" y="80">$filteredNodes</text>
+
+    <rect class="group" x="10" y="120" width="290" height="96" rx="10"/>
+    <text class="group-label" x="22" y="140">RxAppKit 0.6.0</text>
+    <rect class="box-kept" x="25" y="152" width="260" height="50" rx="6"/><text x="35" y="172">RxNSOutlineViewSectionedAdapter</text><text class="caption" x="35" y="190">setSections + reloadData()</text>
+
+    <rect class="group" x="10" y="230" width="290" height="180" rx="10"/>
+    <text class="group-label" x="22" y="250">RuntimeViewerUsingAppKit</text>
+    <rect class="box-changed" x="25" y="262" width="260" height="56" rx="6"/><text x="35" y="282">SidebarRuntimeObjectViewController</text><text class="caption" x="35" y="300">didChangeFiltering only if !supportsSections</text>
+    <rect class="box-removed" x="25" y="332" width="260" height="56" rx="6"/><text class="strike" x="35" y="352">reloadData() on didChangeFiltering</text><text class="caption" x="35" y="370">sections list: the adapter reloads already</text>
+
+    <rect class="group" x="330" y="10" width="660" height="400" rx="10"/>
+    <text class="group-label" x="342" y="30">RuntimeViewerUI · StatefulOutlineView</text>
+    <rect class="box-changed" x="345" y="42" width="300" height="50" rx="6"/><text x="355" y="62">reloadData()</text><text class="caption" x="355" y="80">keeps the cells on screen, then super</text>
+    <rect class="box-added" x="675" y="42" width="300" height="50" rx="6"/><text x="685" y="62">keepCellViewsOnScreen()</text><text class="caption" x="685" y="80">identifier → [NSView], taken off rows</text>
+    <rect class="box-added" x="675" y="102" width="300" height="50" rx="6"/><text x="685" y="122">makeView(withIdentifier:owner:)</text><text class="caption" x="685" y="140">hands a kept cell out first</text>
+    <rect class="box-kept" x="675" y="172" width="300" height="50" rx="6"/><text x="685" y="192">box.makeView(ofClass:)</text><text class="caption" x="685" y="210">UIFoundation, every cell provider</text>
+    <rect class="box-added" x="675" y="242" width="300" height="50" rx="6"/><text x="685" y="262">viewWillDraw()</text><text class="caption" x="685" y="280">drops the kept cells not handed out</text>
+    <rect class="box-added" x="345" y="172" width="300" height="50" rx="6"/><text x="355" y="192">performInOneRowUpdate(_:)</text><text class="caption" x="355" y="210">beginUpdates … endUpdates</text>
+    <rect class="box-added" x="345" y="262" width="300" height="50" rx="6"/><text x="355" y="282">expandLevelByLevel(_:)</text><text class="caption" x="355" y="300">one update per tree level</text>
+    <rect class="box-changed" x="345" y="342" width="300" height="50" rx="6"/><text x="355" y="362">restoreExpansionState() · fromAutosave</text><text class="caption" x="355" y="380">collapses only rows the filter expanded</text>
+
+    <path class="arrow" d="M 155 92 L 155 152"/>
+    <path class="arrow" d="M 285 177 L 315 177 L 315 67 L 345 67"/>
+    <path class="arrow" d="M 645 67 L 675 67"/>
+    <path class="arrow" d="M 495 92 L 495 172"/>
+    <path class="arrow" d="M 495 262 L 495 222"/>
+    <path class="arrow" d="M 495 342 L 495 312"/>
+    <path class="arrow" d="M 825 172 L 825 152"/>
+  </svg>
+  </div>
+  <p class="figure-caption">一次过滤按键：分组适配器的那次 <code>reloadData()</code> 先收起屏幕上的 cell，过滤时的展开包进一次批量更新；随后建行时，cell provider 经 <code>box.makeView(ofClass:)</code> 先拿回收起的 cell。VC 对分组列表不再多刷一次。</p>
+
+  <h3>文本图：一次过滤按键的调用链</h3>
+<pre><code>SidebarRuntimeObjectViewModel.$filteredNodes
+ ├─&gt; RxNSOutlineViewSectionedAdapter.outlineView(_:observedEvent:)
+ │     └─ StatefulOutlineView.reloadData()
+ │          + keepCellViewsOnScreen()                 // identifier -&gt; [NSView], taken off their rows
+ │          ├─ NSOutlineView.reloadData()
+ │          ├─ expandItem(nil, expandChildren: true)  // filtering
+ │          + └─ inside performInOneRowUpdate { }   // beginUpdates / endUpdates
+ ├─&gt; SidebarRuntimeObjectViewController  didChangeFiltering
+ -     └─ StatefulOutlineView.reloadData()            // sections: removed; flat bookmark list: kept
+ └─ next layout and display
+      ├─ outlineView(_:viewFor:item:) -&gt; cell provider -&gt; box.makeView(ofClass:)
+      │     └─ StatefulOutlineView.makeView(withIdentifier:owner:)
+      +           ├─ kept cell with this identifier? prepareForReuse(), hand it out
+      │           └─ else super (AppKit's queue, then a new cell)
+      + └─ StatefulOutlineView.viewWillDraw()  // after super: drop the kept cells not handed out</code></pre>
+
+  <h3>文本图：过滤结束时的恢复</h3>
+<pre><code>StatefulOutlineView.reloadData()  [pendingRestore]
+ └─ restoreExpansionState()
+ -    ├─ collapseItem(nil, collapseChildren: true)        // every row, the sections included
+ -    ├─ walk rows; expandItem(saved) one at a time       // one row-table rebuild each
+ +    ├─ performInOneRowUpdate {
+ +    │    collapseItem(each topmost expanded row not saved, collapseChildren: true)
+ +    │  }                                                 // saved rows stay expanded
+ +    ├─ expandLevelByLevel(saved rows not expanded):  one performInOneRowUpdate per tree level
+      └─ restoreSelectedItem()</code></pre>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/StatefulOutlineViewCellReuseTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>刷新复用可见 cell 的行为测试：不新建 cell、同一轮连着两次刷新也不新建、内容是新行的、发回前 <code>prepareForReuse()</code>、每行只有一个 cell、没发出去的不留在列表里、别的 identifier 不会被发错、滚动复用照旧</td><td>修复先有能变红的测试</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/StatefulOutlineView.swift</code> · <code>StatefulOutlineView</code></td><td><span class="tag tag-changed">修改</span></td><td><code>reloadData()</code> 先收起可见 cell；重写 <code>makeView(withIdentifier:owner:)</code> 先发回收起的 cell；重写 <code>viewWillDraw()</code> 清掉没发出去的；文档注释说明为什么不能删</td><td>刷新不再重建全部可见 cell</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/StatefulOutlineViewFilteringTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>过滤时刷新展开每一行；过滤结束恢复展开（含嵌套项）与选中；自动保存的恢复展开嵌套项</td><td>批量展开改的是这三条路径，现有测试没覆盖</td><td class="numeric">2</td></tr>
+      <tr><td><code>StatefulOutlineView.swift</code> · <code>StatefulOutlineView</code></td><td><span class="tag tag-changed">修改</span></td><td>新增私有方法在一次 <code>beginUpdates</code>/<code>endUpdates</code> 里展开或折叠；<code>reloadData()</code> 的过滤分支、<code>restoreExpansionState()</code>、<code>restoreExpansionFromAutosave()</code> 改用它，后两处按层进行；过滤结束时只折叠过滤展开、用户原本没展开的行</td><td>逐个展开每次重建行表，2 万行最坏 132 ms</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift</code> · <code>setupBindings(for:)</code></td><td><span class="tag tag-changed">修改</span></td><td>只在 <code>!supportsSections</code> 时订阅 <code>didChangeFiltering</code> 并 <code>reloadData()</code>；注释说明分组适配器每次都会刷新</td><td>分组列表过滤时少一次整表刷新</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SectionedOutlineReloadContractTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>钉住 RxAppKit 分组适配器对「只有行内子项变了」的列表也会刷新</td><td>第 3 步让分组列表只靠适配器刷新，靠的就是这一点；VC 本身包级测试够不到（自审 SO.3）</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SidebarOutlinePerformanceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>「过滤一键」照修改后的 VC 只刷新一次，留一个两次刷新的对照；文档注释写明怎么运行、为什么要覆盖图标依赖</td><td>留作验收与防退化的度量</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「looks removable」那句加上 <code>StatefulOutlineView</code> 的 cell 复用重写</td><td>防止以后被当成多余代码删掉</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td><em>Tables and Outlines</em>：刷新时复用可见 cell，cell 的 <code>bind(to:)</code> 必须重置上一行的全部状态；分组列表不要在适配器之外再刷新</td><td>新写的列表和 cell 要守这条契约</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>侧边栏基准测试的开关与运行方式；在测试里计时要用 <code>withDependencies</code> 覆盖热路径上的依赖</td><td>下一个测性能的人不再踩同一个坑</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Evolutions/draft-sidebar-outline-refresh-performance.md</code> / <code>.html</code></td><td><span class="tag tag-added">新增</span></td><td>本提案与网页版</td><td>提案制</td><td class="numeric">—</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">—</td></tr>
+      <tr><td><code>Documentations/KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md</code>、<code>Documentations/KnownIssues/README.md</code></td><td><span class="tag tag-added">新增</span></td><td>自审的发现与裁决</td><td>已裁决清单</td><td class="numeric">—</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <p>用户报告：侧边栏行数多时，滚动、在过滤框里打字、展开折叠都会掉帧，希望优化 RxAppKit 的 table / outline。</p>
+  <p>为了找原因，在 <code>RuntimeViewerAppUITests</code> 里建了一个离屏基准测试，照侧边栏对象列表的结构搭建（<code>StatefulOutlineView</code>、RxAppKit 的分组适配器、真实的 <code>SidebarRuntimeObjectCellViewModel</code>、照搬 <code>RuntimeObjectCellView</code> 的 cell、AppKitPlus <code>NSIcon</code> 画的图标），在 2 千行和 2 万行上分别计时。每一步都以一轮布局加绘制收尾。在 MacBook Pro（M2 Pro）上以 release 编译运行，单位 ms：</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>场景</th><th>2 千行</th><th>2 万行</th></tr></thead>
+    <tbody>
+      <tr><td>慢速滚动（每帧 40 pt）</td><td class="numeric">0.25</td><td class="numeric">0.25</td></tr>
+      <tr><td>快速滑动（每帧一屏）/ 拖滚动条跳转</td><td class="numeric">5.3 / 4.3</td><td class="numeric">3.7 / 4.9</td></tr>
+      <tr><td>展开 / 折叠一个嵌套类型</td><td class="numeric">0.9 / 0.7</td><td class="numeric">1.0 / 0.7</td></tr>
+      <tr><td>整表刷新（<code>reloadData</code> 加展开各组）</td><td class="numeric">48</td><td class="numeric">64</td></tr>
+      <tr><td>过滤框每按一键（中位 / 最慢）</td><td class="numeric">48 / 90</td><td class="numeric">74 / 195</td></tr>
+      <tr><td>清空过滤</td><td class="numeric">93</td><td class="numeric">149</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>超帧的是刷新和过滤</strong>。滚动和展开在这套测试里都在预算内，用户感到的滚动、展开卡顿测试里复现不出来，不在本提案范围。</li>
+    <li><strong>过滤一键的时间花在三处</strong>（2 万行）：适配器的刷新加展开中位 19 ms、最坏 132 ms，随行数增长；VC 多做的那次刷新中位 8 ms、最坏 20 ms；刷新之后的布局和绘制固定约 39 ms，与行数无关。</li>
+    <li><strong>那 39 ms 是 cell 重建造成的</strong>：一次 <code>reloadData</code> 后屏幕上的 37 个 cell 全是新建的，共布局 148 次；滚动一屏时 40 个 cell 只新建 3 个，布局 49 次。</li>
+    <li><strong>最坏的那 132 ms 是展开造成的</strong>：过滤时第一次出现在结果里的父行要逐个展开，每次展开都重建一遍行表。</li>
+  </ul>
+  <p>什么时候会触发整表刷新：过滤框每次输入、清空过滤、改过滤范围、对象列表真的变了。索引批次在列表没变时不会触发（ViewModel 已经挡掉）。</p>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <ol>
+    <li><strong>刷新时复用屏幕上的 cell</strong>（<code>StatefulOutlineView</code>）。<code>reloadData()</code> 调用 <code>super</code> 之前，用 <code>enumerateAvailableRowViews</code> 把各行的 cell 按 <code>identifier</code> 收进一个池，同时从原来的行上取下；重写 <code>makeView(withIdentifier:owner:)</code>，池里有同 <code>identifier</code> 的 cell 就先发回（发回前调用 <code>prepareForReuse()</code>），没有再交给 <code>super</code>；下一次绘制结束时（<code>viewWillDraw()</code> 调用 <code>super</code> 之后）把没发出去的 cell 清掉。所有经 <code>box.makeView(ofClass:)</code> 取 cell 的列表都自动受益，cell 本身不用改。</li>
+    <li><strong>展开合并进一次批量更新</strong>（<code>StatefulOutlineView</code>）。新增一个私有方法，在一次 <code>beginUpdates</code>/<code>endUpdates</code> 里执行一组展开；过滤时的展开全部、过滤结束的恢复、自动保存的恢复都改用它。恢复展开的两处改为按层进行，轮数等于树的深度。过滤结束时不再先全部折叠：只折叠过滤展开、用户原本没展开的行，原本展开的行（侧边栏里的各个分组）保持不动。</li>
+    <li><strong>分组列表不再多刷一次</strong>（<code>SidebarRuntimeObjectViewController</code>）。只在 <code>supportsSections</code> 为假时订阅 <code>didChangeFiltering</code>。</li>
+  </ol>
+  <p>基准测试 <code>SidebarOutlinePerformanceTests</code> 留在仓库，默认关闭；「过滤一键」用例改为照修改后的 VC 只刷新一次，另留一个两次刷新的对照。</p>
+  <p>预期（按小实验估算，以验收为准）：2 万行时过滤每按一键中位从 74 ms 降到 35 ms 左右、最坏从 195 ms 降到 60 ms 以内，清空过滤从 149 ms 降到 60 ms 以内。仍会超出一帧；还不够时，下一步是重写 cell 布局（另开提案）。</p>
+  <div class="callout callout-note">
+    <p class="callout-title">实测结果（检查点 C1）</p>
+    <p>2 万行：过滤每按一键中位 28.91 ms、最慢 38.34 ms（基线 74.31 / 195.02）；清空过滤 51.84 ms（基线 149.26）；整表刷新 40.40 ms（基线 64.49）；滚动与展开与基线持平。2 千行：每按一键 22.30 ms、清空过滤 24.22 ms（基线 47.55 / 92.91）。</p>
+  </div>
+  <details>
+    <summary>非目标（7 条）</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>不重写 <code>RuntimeObjectCellView</code> 的布局</strong>：实测能把刷新再减一半，但它被侧边栏、Inspector 的四个页面和特化类型选择器共用，又在 App target 里、包级测试碰不到；用户决定等本提案落地、再测一次之后另议。</li>
+        <li><strong>不改 RxAppKit</strong>：它的适配器和代理只占 5–13%；分组适配器刷新后逐组展开几乎不花时间。</li>
+        <li><strong>不改成按差异增删行</strong>：放宽过滤结果时比整表刷新更慢。</li>
+        <li><strong>不处理用户感到的滚动、展开卡顿</strong>：测试里没能复现，要先在真 App 里采样。</li>
+        <li><strong>不改图片列表的过滤刷新</strong>：它用不分组的 <code>rx.nodes</code>，VC 那次刷新是必需的；它照样从第 1、2 项受益。</li>
+        <li><strong>不把 cell 复用搬进 UIFoundation</strong>：用户决定先只放在 RV。</li>
+        <li><strong>不改过滤管线本身</strong>。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>刷新时复用可见 cell</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">open class</span> <span class="token-type">StatefulOutlineView</span>: <span class="token-type">OutlineView</span> {
+    <span class="token-comment">/// The cell views on screen when the last reload started, by identifier, taken off their rows
+    /// and handed out again before AppKit makes new ones. Dropped once the next display is over.</span>
+    <span class="token-keyword">private var</span> cellViewsKeptAcrossReload: [<span class="token-type">NSUserInterfaceItemIdentifier</span>: [<span class="token-type">NSView</span>]] = [:]
+
+    <span class="token-keyword">open override func</span> reloadData() {
+        …
+        keepCellViewsOnScreen()
+        dataStructureVersion &amp;+= <span class="token-number">1</span>
+        <span class="token-keyword">super</span>.reloadData()
+        …
+    }
+
+    <span class="token-keyword">open override func</span> makeView(withIdentifier identifier: <span class="token-type">NSUserInterfaceItemIdentifier</span>, owner: <span class="token-type">Any</span>?) -&gt; <span class="token-type">NSView</span>? {
+        <span class="token-keyword">if let</span> keptCellView = cellViewsKeptAcrossReload[identifier]?.popLast() {
+            keptCellView.prepareForReuse()
+            <span class="token-keyword">return</span> keptCellView
+        }
+        <span class="token-keyword">return super</span>.makeView(withIdentifier: identifier, owner: owner)
+    }
+
+    <span class="token-keyword">open override func</span> viewWillDraw() {
+        <span class="token-keyword">super</span>.viewWillDraw()
+        cellViewsKeptAcrossReload.removeAll()
+    }
+
+    <span class="token-keyword">private func</span> keepCellViewsOnScreen() {
+        enumerateAvailableRowViews { rowView, _ <span class="token-keyword">in</span>
+            <span class="token-keyword">for</span> columnIndex <span class="token-keyword">in</span> <span class="token-number">0</span> ..&lt; rowView.numberOfColumns {
+                <span class="token-keyword">guard let</span> cellView = rowView.view(atColumn: columnIndex) <span class="token-keyword">as</span>? <span class="token-type">NSView</span>,
+                      <span class="token-keyword">let</span> identifier = cellView.identifier
+                <span class="token-keyword">else</span> { <span class="token-keyword">continue</span> }
+                cellView.removeFromSuperview()
+                cellViewsKeptAcrossReload[identifier, default: []].append(cellView)
+            }
+        }
+    }
+}</code></pre>
+      <ul>
+        <li><strong>为什么从行上取下</strong>：被丢弃的行视图可能进入 AppKit 自己的行视图复用池，cell 留在旧行上就可能出现一行两个 cell；取下后没发出去的直接释放。</li>
+        <li><strong>为什么在 <code>viewWillDraw()</code> 之后清池</strong>：cell 是在刷新之后的布局或绘制里要的；清在 <code>viewWillDraw()</code> 调用 <code>super</code> 之后，两种顺序都已用完池。列表没有绘制（隐藏或不在窗口里）时，池留到它下一次绘制，最多是它屏幕上曾有的那些 cell。</li>
+        <li><strong>只按 <code>identifier</code> 发</strong>：没有 <code>identifier</code> 的 cell 不收，不同 <code>identifier</code> 绝不混发。</li>
+        <li><strong>重入与连续刷新</strong>：已有 <code>isReloadingData</code> 防重入。下一次绘制之前又刷新时，新收的 cell 追加进池、不替换：同一轮里连着两次刷新（书签列表在适配器之后还会因 <code>didChangeFiltering</code> 再刷一次）时第二次收不到 cell，替换就会丢掉第一次那批。<code>twoReloadsBeforeTheNextLayoutStillHandTheCellsBack</code> 钉住这一点。</li>
+        <li><strong>选中项保持</strong>：<code>preservesSelectedItemAcrossReloads</code> 不变，复用的是 cell 不是行。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>批量展开</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">StatefulOutlineView</span> {
+    <span class="token-keyword">private func</span> performInOneRowUpdate(<span class="token-keyword">_</span> changes: () -&gt; <span class="token-type">Void</span>) {
+        beginUpdates()
+        changes()
+        endUpdates()
+    }
+
+    <span class="token-keyword">private func</span> expandLevelByLevel(<span class="token-keyword">_</span> items: <span class="token-type">Set</span>&lt;<span class="token-type">AnyHashable</span>&gt;) {
+        <span class="token-keyword">var</span> itemsLeftToExpand = items
+        <span class="token-keyword">while</span> !itemsLeftToExpand.isEmpty {
+            <span class="token-keyword">let</span> itemsWithRows = (<span class="token-number">0</span> ..&lt; numberOfRows).compactMap { item(atRow: $0) <span class="token-keyword">as</span>? <span class="token-type">AnyHashable</span> }
+                .filter { itemsLeftToExpand.contains($0) }
+            <span class="token-keyword">guard</span> !itemsWithRows.isEmpty <span class="token-keyword">else</span> { <span class="token-keyword">break</span> }
+            performInOneRowUpdate {
+                <span class="token-keyword">for</span> item <span class="token-keyword">in</span> itemsWithRows {
+                    expandItem(item)
+                }
+            }
+            itemsLeftToExpand.subtract(itemsWithRows)
+        }
+    }
+}</code></pre>
+      <ul>
+        <li><code>reloadData()</code> 的 <code>.filtering</code> 分支：<code>performInOneRowUpdate { expandItem(nil, expandChildren: true) }</code>。验收证实单个调用包进去同样变快（2 万行「适配器刷新加展开」最坏从 132 ms 降到 33 ms），没有改成先收集再按层展开。</li>
+        <li><code>restoreExpansionState()</code>：先沿行表找出「展开着、却不在保存集合里」的最上层的行（它下面的行跳过），在一次 <code>performInOneRowUpdate</code> 里各自 <code>collapseItem(_:collapseChildren: true)</code>；保存过、仍展开着的行不动；再把保存过、还没展开的行交给 <code>expandLevelByLevel</code>。保存集合对祖先是封闭的，所以要折叠的行下面不会有要保持展开的行。最初实现成「全部折叠，再按层展开保存过的行」，清空过滤在 2 万行时仍要 63 ms，检查点 C1 没过，改成现在这样后 52 ms。</li>
+        <li><code>restoreExpansionFromAutosave()</code>：解析出的项交给 <code>expandLevelByLevel</code>；转不成 <code>AnyHashable</code> 的照旧逐个展开。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>分组列表不再多刷一次</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// SidebarRuntimeObjectViewController.setupBindings(for:)
+// The sections adapter reloads on every list it gets. The flat list's adapter skips a list
+// whose top level did not change — filtering may have changed a row's children only — so only
+// the flat list needs this reload.</span>
+<span class="token-keyword">if</span> !supportsSections {
+    output.didChangeFiltering.emitOnNext { [<span class="token-keyword">weak self</span>] <span class="token-keyword">in</span>
+        <span class="token-keyword">guard let self else</span> { <span class="token-keyword">return</span> }
+        imageLoadedView.outlineView.reloadData()
+    }
+    .disposed(by: rx.disposeBag)
+}</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>现状代码怎么走的</summary>
+    <div class="details-body">
+      <ul>
+        <li>对象列表的 VC 在 <code>supportsSections</code> 为真时用 <code>rx.sections(source:)</code> 绑定分组数据（<code>SidebarRuntimeObjectViewController.swift:243-252</code>）；对象列表页开着它，书签页不开。</li>
+        <li>RxAppKit 0.6.0 的分组适配器每收到一组 sections 就 <code>setSections</code> + <code>reloadData()</code> + 逐组 <code>expandItem</code>，不做比较（<code>RxNSOutlineViewSectionedAdapter.swift:130-140</code>）。</li>
+        <li>VC 还订阅 <code>didChangeFiltering</code> 并 <code>reloadData()</code>（:273-277），与分组适配器跟随同一个 <code>$filteredNodes</code>，分组列表过滤时每次两次 <code>reloadData()</code>。这次刷新在 2025-11 加入（<code>bd880222</code>），比分组功能（2026-06，<code>77e6f955</code>）早；图片列表 <code>SidebarRootViewController.swift:154</code> 的同名刷新服务于不分组的 <code>rx.nodes</code>，照旧需要。</li>
+        <li><code>StatefulOutlineView.reloadData()</code>（:326）在过滤状态下 <code>expandItem(nil, expandChildren: true)</code>（:345）；<code>restoreExpansionState()</code>（:139）逐个展开；<code>restoreExpansionFromAutosave()</code>（:485）按保存的顺序逐个展开。</li>
+        <li>ViewModel 在索引批次触发的重载里，列表没变就不发新列表（<code>SidebarRuntimeObjectViewModel.swift:645</code>）。</li>
+        <li>UIFoundation 的 <code>box.makeView(ofClass:)</code> 先调表格的 <code>makeView(withIdentifier:owner:)</code>（<code>NSTableView+.swift:8</code>），所以重写这一个方法就能把收起的 cell 交给所有经它取 cell 的列表。</li>
+        <li>用 <code>StatefulOutlineView</code> 的列表：侧边栏图片列表和对象列表（含书签）、Find 结果、Report、批量导出的图片选择。Find 范围选择与起始页的表继承 <code>SingleColumnTableView</code>，不受影响。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>验证过什么（含两个小实验）</summary>
+    <div class="details-body">
+      <p>数字都来自 MacBook Pro（M2 Pro、macOS 27.2、Xcode 27.2），release 编译，测量时没有别的构建。</p>
+      <ul>
+        <li><strong>RxAppKit 不是瓶颈</strong>：改用手写数据源与 delegate，滚动、展开几乎不变，刷新与过滤只快 5–13%。</li>
+        <li><strong>浮动组头和行高估算都不是原因</strong>：关掉 <code>floatsGroupRows</code>、打开行高估算，数字不变。</li>
+        <li><strong>cell 里的 toolTip、Rx 绑定、富文本标题、图标几乎不花时间</strong>；只有布局方式有影响：改成在 <code>layout()</code> 里按 frame 摆放，2 千行刷新 48 → 25 ms（本提案不做）。</li>
+        <li><strong>被证伪的早期结论</strong>：前两轮的「cell 每行约 0.4 ms、快速滑动超帧」来自测量手法——测试进程里没覆盖的 <code>@Dependency(\.runtimeObjectIconRendering)</code> 每解析一次约 0.2 ms，测试值还是空白图片。基准测试现在为每个用例装上 <code>NSIconRuntimeObjectIconRenderer</code>。</li>
+        <li><strong>刷新会重建全部可见 cell</strong>：一次 <code>reloadData</code> 新建 37 个 cell、布局 148 次；过滤结束恢复展开时新建 74 个、布局 222 次。</li>
+        <li><strong>小实验：换一种刷新方式能不能保住现有 cell</strong>（<code>--filter "SidebarOutlinePerformanceTests/spikeKeepingCells"</code>）：<code>reloadData</code> 与 <code>reloadItem(nil, reloadChildren: true)</code> 都每次新建 37 个、中位 46–48 ms；按差异增删行缩小时约 10 ms、放宽时 2 万行 59–323 ms；刷新前收起可见 cell 再发回：新建 0 个、布局 4 → 2 次/个，中位 46 → 24 ms（2 千行）、48 → 25 ms（2 万行）。分支 <code>spike/sidebar-outline-performance-cell-reuse</code>（本地）。</li>
+        <li><strong>小实验：展开怎样才快</strong>（<code>--filter "SidebarOutlinePerformanceTests/spikeExpandingEveryRow"</code>）：2 万行逐个展开 540 行 85 ms，<code>expandItem(nil, expandChildren: true)</code> 90 ms；包进一次 <code>beginUpdates</code>/<code>endUpdates</code> 9.8 ms；全部已展开时再展开一遍 0.12 ms；带 540 个已展开行 <code>reloadData</code> 16.75 ms，之后仍是展开的。</li>
+        <li><strong>推测</strong>：把单个 <code>expandItem(nil, expandChildren: true)</code> 包进批量更新也会同样变快，由第 2 步的验收确认。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>7 条，全部放弃</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>优化 RxAppKit 的适配器和代理</strong>：去掉 RxAppKit 只快 5–13%。</li>
+        <li><strong>关掉浮动组头、打开行高估算</strong>：数字不变，行高估算还会让行叠在一起。</li>
+        <li><strong><code>reloadItem(nil, reloadChildren: true)</code></strong>：同样重建全部可见 cell。</li>
+        <li><strong>按差异增删行</strong>：放宽时 2 万行最慢 323 ms，还看不到行内子项的过滤变化。</li>
+        <li><strong>重写 <code>RuntimeObjectCellView</code> 的布局</strong>：用户决定本提案不做，落地后再测。</li>
+        <li><strong>cell 复用放进 UIFoundation</strong>：要另发库的新版，用户决定先放在 RV。</li>
+        <li><strong>图标预先画成位图</strong>：与现画时间相同。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <details>
+    <summary>用户可见变化、兼容、平台、发布</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>用户可见变化</strong>：没有界面、交互或菜单的变化；对象列表过滤、清空过滤、改范围更快，用 <code>StatefulOutlineView</code> 的其他列表整表刷新也更快；展开状态与选中项不变。</li>
+        <li><strong>可发现性</strong>：不需要，没有新功能。</li>
+        <li><strong>数据与配置兼容</strong>：自动保存的展开状态格式不变，只是恢复时按层批量展开。</li>
+        <li><strong>平台与最低版本</strong>：只涉及 macOS 的 AppKit 代码，用到的 API 在 macOS 15 上都可用；iOS、visionOS 不用 <code>StatefulOutlineView</code>。</li>
+        <li><strong>发布</strong>：不需要新权限或隐私清单条目，不影响公证与 Sparkle。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>刷新时复用屏幕上的 cell</strong>（已完成；改动地图第 1、2 行；依赖：无）
+      <ul>
+        <li>行为：<code>reloadDataHandsTheCellsOnScreenToTheReloadedRows</code>、<code>aReusedCellShowsTheRowItWasHandedTo</code>、<code>aReusedCellIsPreparedForReuseFirst</code>、<code>aReloadLeavesOneCellPerRow</code>（刷新后 200 行与 5 行）、<code>aCellIsNeverHandedOutUnderAnotherIdentifier</code>、<code>scrollingStillReusesCellsAsBefore</code>、<code>twoReloadsBeforeTheNextLayoutStillHandTheCellsBack</code>（自审 SO.2 后加）、<code>reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell</code>（自审 SO.10 后加）</li>
+        <li>验收：新测试先在改动前失败，改动后 <code>StatefulOutlineView</code> 的全部测试全绿；基准测试「reload through the adapter」一行 <code>new cells 0</code>，<code>reload | sidebar | rows 20000</code> 中位不高于 45 ms（基线 64 ms）</li>
+        <li>证据：改动前 <code>--filter StatefulOutlineViewCellReuseTests</code> 退出码 1，只有 <code>a reload hands the cells on screen to the reloaded rows</code> 失败；改动后 7 个 suite、26 个测试全过；<code>reload through the adapter</code> 新建 cell 37 → 0、布局 148 → 74 次；<code>reload | sidebar | rows 20000</code> 41.72 ms（基线 64.49）。</li>
+      </ul>
+    </li>
+    <li><strong>展开合并进一次批量更新</strong>（已完成；改动地图第 3、4 行；依赖：无）
+      <ul>
+        <li>行为：<code>aReloadWhileFilteringExpandsEveryRow</code>、<code>endingFilteringRestoresTheRowsExpandedBeforeIt</code>、<code>endingFilteringRestoresNestedExpandedRows</code>、<code>endingFilteringRestoresTheSelection</code>、<code>restoringFromAutosaveExpandsNestedItems</code>（自审 SO.4 后加上「子在前」的持久化顺序）、<code>endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatComesBackExpanded</code> 与 <code>…ThatStaysCollapsed</code>（自审 SO.5 后加）</li>
+        <li>验收：新测试改动前后都全绿，<code>StatefulOutlineViewAutosaveTests</code> 照旧全绿；<code>filter keystroke | sidebar | rows 20000</code> 最慢不高于 110 ms（基线 195 ms）。清空过滤那一项移到 C1 判断。</li>
+        <li>证据：改动前 10 个测试全过，改动后 8 个 suite、31 个测试全过；当时仍带二次刷新，<code>filter keystroke | sidebar | rows 20000</code> 43.25 / 71.19 ms，「适配器刷新加展开」最坏 132.34 → 33.25 ms；清空过滤 94.18 ms。</li>
+      </ul>
+    </li>
+    <li><strong>分组列表不再多刷一次，基准测试照新行为改</strong>（已完成；改动地图第 5、6、7 行；依赖：无）
+      <ul>
+        <li>行为：分组的对象列表每个过滤结果只整表刷新一次（由目视验收）；书签列表过滤后照旧由 VC 刷新；基准测试的「过滤一键」只刷新一次并留对照；<code>sectionsAdapterReloadsAListChangedOnlyUnderARow</code>（自审 SO.3 后加）、<code>sectionsAdapterReloadsThroughReloadData</code>（自审 SO.7 后加）</li>
+        <li>验收：在 Ultra 上编译 App 通过，基准测试全部通过。要你看：在大镜像的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；书签页过滤，子项被过滤掉的行照样刷新</li>
+        <li>证据：Ultra 上 Tuist workspace 的 <code>RuntimeViewer macOS</code>（Debug）<code>** BUILD SUCCEEDED ** [498.644 sec]</code>；基准测试 7 个全过，<code>filter keystroke | sidebar | rows 20000</code> 29.17 / 39.00 ms（对照两次刷新 42.97 / 67.68）。要你看的两项尚未做。</li>
+      </ul>
+    </li>
+    <li><strong>检查点 C1：过滤一键的总耗时</strong>（已通过，中间修了一次；依赖：步骤 1、2、3）
+      <ul>
+        <li>验收：完整跑一遍基准测试，<code>filter keystroke | sidebar | rows 20000</code> 中位不高于 40 ms、最慢不高于 60 ms，<code>filter cleared</code> 不高于 60 ms，滚动与展开各项不比基线差</li>
+        <li>证据：第一次清空过滤 62.57 ms 未达标；改为只折叠过滤展开的行后重跑：每按一键 28.91 / 38.34 ms（基线 74.31 / 195.02），清空过滤 51.84 ms（基线 149.26），整表刷新 40.40 ms（基线 64.49），滚动 0.26 / 3.90 / 4.94 ms、展开 0.94 ms，与基线持平。</li>
+      </ul>
+    </li>
+    <li><strong>文档</strong>（已完成；改动地图第 8、9、10 行；依赖：步骤 1、2、3）
+      <ul>
+        <li>行为：三份 <code>AGENTS.md</code> 写明复用 cell 的契约、分组列表不要在适配器之外刷新、在测试里计时要覆盖依赖</li>
+        <li>验收：只有文档，审阅 diff</li>
+        <li>证据：三份 <code>AGENTS.md</code> 合计 +23 −5；用户手册（Wiki）不涉及，没有用户可见的界面变化。</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>14 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-07</td><td>Created as Draft</td><td>用户报告侧边栏在行数多时掉帧，希望优化 RxAppKit 的 table / outline。基准测试显示滚动和展开在预算内，超帧的是整表刷新与过滤；用户决定先修刷新与过滤。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>可选工序</td><td>用了带验收、做小实验，没用独立方案对比。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>小实验结论</td><td>「刷新前收起可见 cell、刷新时先发回」与「展开包进一次批量更新」成立；<code>reloadItem(nil, reloadChildren: true)</code> 与按差异增删行不采用。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>范围</td><td>用户决定 cell 布局重写不放进本提案，落地后再测；cell 复用只放在 RV 的 <code>StatefulOutlineView</code>，不搬进 UIFoundation。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>Accepted</td><td>用户批准，开始实现。功能分支先并入最新的 <code>next</code>。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>实现方式</td><td>带验收；在当前会话里实现，没有每步交给 subagent。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>第 1 步行为清单</td><td>「没发出去的 cell 在下一次绘制后释放」改为观察列表里留下的 cell；另加 <code>aReusedCellIsPreparedForReuseFirst</code>。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>第 2 步验收</td><td>清空过滤 94 ms 未到 80 ms；测量仍带第 3 步才去掉的二次刷新，这一项改到 C1 判断。过滤一键最慢 71 ms，达标。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>第 3 步验收</td><td>App 照项目的做法用 Tuist workspace 编 <code>Debug</code> 验证能编过，没编原生工程的 <code>Debug-arm64e</code>。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>C1 未过，修复</td><td>清空过滤 62.57 ms；恢复展开先折叠一切再展开，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，重跑 51.84 ms。私有方法定名 <code>performInOneRowUpdate(_:)</code>，因为折叠也经它。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>实现完成，自审第 1 轮</td><td>第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进已裁决清单（SO.1–SO.4）。完整包级测试 356 个里 2 个红：悬停那条在基线上必红；<code>ContentImageViewModelTests:35</code> 满载偶发，单独重跑全过。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>自审第 2 轮</td><td>4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 <code>reloadData()</code> 刷新。这一轮没有改产品代码。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>自审第 3 轮，结束</td><td>结论 clean，上一轮的处理全部确认。两条建议：SO.9 改正受影响列表的名单；SO.10（带 identifier 的行视图被复用时可能留下空行）写成测试 <code>reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell</code>，两种行视图都通过，判为疑似误报。这两处没有第四轮复审。自审共三轮、10 条发现：7 条已修，3 条误报或疑似误报（测试留作护栏）。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>实现完成，待用户看过后收尾</td><td>文档：三份 <code>AGENTS.md</code> 已随实现更新；用户手册（Wiki）不涉及；新术语没有。要不要另写实现说明留到正式收尾判断。还差第 3 步的两项目视。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
