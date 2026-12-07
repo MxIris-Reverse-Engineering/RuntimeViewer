@@ -133,9 +133,9 @@ extension RuntimeEngine {
 
     /// One function of an image the engine's process maps, decoded
     /// instruction by instruction and annotated the way `swift-section
-    /// disassemble` prints it: a call's or a branch's target replaced by
-    /// what it reaches, every other address an instruction makes explained
-    /// at the end of its line. A function nothing names is headed with who
+    /// disassemble` prints it: Capstone's operands, addresses included, and
+    /// a comment at the end of each line naming what a call or a branch
+    /// reaches and every other address an instruction makes. A function nothing names is headed with who
     /// calls it and where its address is taken, which takes a scan of the
     /// whole image's code. Throws for a peer older than the command.
     public func disassembly(

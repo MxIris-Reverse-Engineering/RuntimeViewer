@@ -40,7 +40,7 @@ swift build -c release --product runtime-viewer-cli
 | `references <类型> [--image i] [--scope image\|indexed] [--limit n]` | 谁引用了一个类型：ObjC 类，或 Swift 的 struct、enum、class |
 | `symbolicate <地址>... [--image i]` | 每个未滑动地址是什么：在哪个函数里、偏移多少，桩与它通向哪里，指针槽与里面装的东西，字符串，或最近的符号 |
 | `functions --image i [--unnamed-only] [--matching 文本] [--limit n]` | 一个镜像的函数清单，按地址排序：起点、字节数、名字来源（`symbol` / `objc` / `swift` / `-`）与显示名；无名函数改印它的上下文（唯一调用者是谁、在哪里被取了地址）。`--matching` 按显示名做区分大小写的子串过滤 |
-| `disassemble --image i (--address 地址 \| --name 名字)` | 一个函数的带注解反汇编：调用与跳转目标换成名字，其余地址写在行尾注释里。文本与 `swift-section disassemble` 逐字相同 |
+| `disassemble --image i (--address 地址 \| --name 名字)` | 一个函数的带注解反汇编：操作数照 Capstone 原样印（调用与跳转的目标也是地址），名字都写在行尾注释里。文本与 `swift-section disassemble` 逐字相同 |
 | `sources [--wait 秒]` | 按主机分组列出 host 能服务的来源，每行给出可回填 `--source` 的 selector、种类与连接状态。`--wait` 给还在连接的 Bonjour 对端留时间；列表连续 3 s 没变就提前返回 |
 | `attach <pid \| 进程名>` | 注入运行中的进程并把它变成来源，进度打到 stderr；成功后打印该用的 selector（Mac 进程 `pid:<n>`，Simulator 进程 `engine:<id>`）。前提见「来源寻址」 |
 | `detach <pid \| selector>` | 断开 attach 进的进程或一个 Bonjour 对端；不给参数时用 `--source` |

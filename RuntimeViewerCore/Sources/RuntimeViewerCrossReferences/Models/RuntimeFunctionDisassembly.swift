@@ -8,8 +8,9 @@ public struct RuntimeFunctionDisassembly: Hashable, Codable, Sendable {
     public let function: RuntimeFunctionRow
     /// MachOSwiftSection's annotated text, the one `swift-section
     /// disassemble` prints: a header line, then one line per instruction,
-    /// a call's or a branch's target replaced by a name and every other
-    /// address an instruction makes explained at the end of its line.
+    /// Capstone's operands, addresses included, and a comment at the end
+    /// of each line naming what a call or a branch reaches and every other
+    /// address an instruction makes.
     public let text: String
 
     public init(function: RuntimeFunctionRow, text: String) {

@@ -354,7 +354,7 @@ extension RuntimeViewerCommandLineTool {
 
     public struct Disassemble: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
-            abstract: "Print a function's annotated disassembly: a call's or a branch's target replaced by what it reaches, every other address an instruction makes explained at the end of its line.",
+            abstract: "Print a function's annotated disassembly: Capstone's operands, addresses included, and a comment at the end of each line naming what a call or a branch reaches and every other address an instruction makes.",
             discussion: """
                 The text is the one `swift-section disassemble` prints. Pick the function with --address, \
                 any unslid address in it, or with --name, its name as the image spells it \

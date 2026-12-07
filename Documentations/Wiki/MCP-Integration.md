@@ -113,8 +113,8 @@ comparing two types.
   marked incomplete, and calling again continues with the images not yet scanned.
 - *Functions and disassembly* read one image, which need not be indexed. `Disassemble` returns the
   same text as [`runtime-viewer-cli disassemble`](Command-Line-Interface#functions-and-disassembly) and
-  `swift-section disassemble`: a call's or a branch's target replaced by the name of what it reaches,
-  every other address an instruction uses explained at the end of its line. Names keep a C function's
+  `swift-section disassemble`: Capstone's operands, addresses included, and a comment at the end of
+  each line naming what a call or a branch reaches and every other address an instruction uses. Names keep a C function's
   leading underscore and print a Swift name with its module, as `swift-section` does. Listing the
   functions nothing names, or disassembling one, reads the whole image's code first. `Functions`
   lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete

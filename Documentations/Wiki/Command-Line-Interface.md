@@ -188,9 +188,10 @@ its size, where its name came from — `symbol` (the symbol table), `objc` (an O
 list), `swift` (Swift metadata) or `-` (nothing) — and the name. A function nothing names shows who
 calls it and where its address is taken instead, such as `(only called from -[NSCache initWithName:])`.
 
-`disassemble` prints one function, decoded instruction by instruction: a call's or a branch's target
-is replaced by the name of what it reaches, and every other address an instruction uses — a class, a
-selector, a string, a variable — is explained at the end of its line. The text is the same as
+`disassemble` prints one function, decoded instruction by instruction, its operands as Capstone prints
+them — a call's or a branch's target included, as an address. A comment at the end of each line names
+what a call or a branch reaches, then every other address an instruction uses — a class, a
+selector, a string, a variable. The text is the same as
 `swift-section disassemble` prints for the function.
 
 ```bash

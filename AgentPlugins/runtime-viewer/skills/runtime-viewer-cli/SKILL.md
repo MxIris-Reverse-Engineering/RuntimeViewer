@@ -64,7 +64,7 @@ flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --h
 | Who uses a class or a Swift type | `references <type> [--image <image>] [--scope image\|indexed] [--limit <n>]` |
 | What an address is: a function and the offset into it, a stub, a slot, a string | `symbolicate <address>... [--image <image>]` |
 | An image's functions, named or not; who calls one nothing names | `functions --image <image> [--unnamed-only] [--matching <text>] [--limit <n>]` |
-| A function's code, with names in place of addresses | `disassemble --image <image> (--address <address> \| --name <name>)` |
+| A function's code, every address named in a comment | `disassemble --image <image> (--address <address> \| --name <name>)` |
 | A running process as a source | `attach <pid \| name>`, later `detach` (§6) |
 | The background host | `host [status]`, `host stop`, `host restart`, `host run` (§5) |
 
