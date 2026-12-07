@@ -1,0 +1,746 @@
+import AppKit
+import Foundation
+import Testing
+import AppKitPlus
+import RuntimeViewerCore
+import RuntimeViewerArchitectures
+import RuntimeViewerUI
+@testable import RuntimeViewerAppCore
+@testable import RuntimeViewerAppUI
+
+/// What the runtime-object sidebar's outline costs on the main thread, and how that grows with the
+/// number of rows: loading and reloading the list, scrolling it, typing in its filter field, and
+/// expanding and collapsing a type with nested types. Every measured step ends with the layout and
+/// display a run loop turn would do, so a step's time is what one frame has to absorb (8.3 ms at
+/// 120 Hz).
+///
+/// The fixture is built like the sidebar's object list (`SidebarRuntimeObjectViewController` with
+/// `supportsSections`): a `StatefulOutlineView` in the source list style bound through RxAppKit's
+/// sections adapter to `SidebarRuntimeObjectSection`s of real `SidebarRuntimeObjectCellViewModel`s,
+/// with a selection predicate and a forward delegate on the delegate proxy, and cells laid out and
+/// bound as `RuntimeObjectCellView` is — that view lives in the app target, so this suite carries a
+/// copy of its layout and its `bind(to:)`. Each variant changes one thing, so its difference from
+/// `sidebar` is what that one thing costs.
+///
+/// Off unless `RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE` is set: timings say nothing on a loaded
+/// machine, and a normal run should not wait for them. One line is printed per measurement,
+/// starting with `[SIDEBAR-OUTLINE-BENCHMARK]`.
+@Suite(
+    "Sidebar outline cost",
+    .serialized,
+    .enabled(if: ProcessInfo.processInfo.environment["RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE"] != nil)
+)
+@MainActor
+struct SidebarOutlinePerformanceTests {
+    static let rowCounts = [2_000, 20_000]
+
+    @Test("loading the list and reloading it", arguments: Variant.allCases, rowCounts)
+    func loadingAndReloading(variant: Variant, rowCount: Int) {
+        let fixture = Fixture(variant: variant, rowCount: rowCount)
+        defer { fixture.tearDown() }
+
+        let loading = Self.measure {
+            fixture.apply(fixture.allSections)
+            fixture.layoutAndDisplay()
+        }
+        // The same sections again: what every batch of background indexing comes to.
+        var reloading: [Duration] = []
+        for _ in 0 ..< 5 {
+            reloading.append(Self.measure {
+                fixture.apply(fixture.allSections)
+                fixture.layoutAndDisplay()
+            })
+        }
+
+        Self.report("load", variant: variant, rowCount: rowCount, durations: [loading])
+        Self.report("reload", variant: variant, rowCount: rowCount, durations: reloading)
+        #expect(fixture.outlineView.numberOfRows >= rowCount)
+    }
+
+    @Test("scrolling", arguments: Variant.allCases, rowCounts)
+    func scrolling(variant: Variant, rowCount: Int) {
+        let fixture = Fixture(variant: variant, rowCount: rowCount)
+        defer { fixture.tearDown() }
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+
+        let documentHeight = fixture.outlineView.bounds.height
+        let visibleHeight = fixture.scrollView.contentView.bounds.height
+        let regions: [(name: String, originY: CGFloat)] = [
+            ("top", 0),
+            ("middle", (documentHeight / 2).rounded()),
+            ("bottom", max(0, documentHeight - visibleHeight * 4).rounded()),
+        ]
+
+        // 40 points a frame: a steady trackpad scroll, a row or two new on each step.
+        for region in regions {
+            fixture.scroll(toOriginY: region.originY)
+            var steps: [Duration] = []
+            var originY = region.originY
+            for _ in 0 ..< 60 {
+                originY += 40
+                steps.append(Self.measure { fixture.scroll(toOriginY: originY) })
+            }
+            Self.report("scroll 40 pt, \(region.name)", variant: variant, rowCount: rowCount, durations: steps)
+        }
+
+        // A page a frame: a fast flick, every row on screen new on each step.
+        let middleOriginY = regions[1].originY
+        fixture.scroll(toOriginY: middleOriginY)
+        var pageSteps: [Duration] = []
+        for pageIndex in 1 ... 30 {
+            let originY = middleOriginY + visibleHeight * CGFloat(pageIndex)
+            pageSteps.append(Self.measure { fixture.scroll(toOriginY: originY) })
+        }
+        Self.report("scroll a page, middle", variant: variant, rowCount: rowCount, durations: pageSteps)
+
+        // Jumps across the whole list: dragging the scroller's knob.
+        var jumps: [Duration] = []
+        for jumpIndex in 0 ..< 20 {
+            let originY = (documentHeight - visibleHeight) * CGFloat(jumpIndex) / 19
+            jumps.append(Self.measure { fixture.scroll(toOriginY: originY) })
+        }
+        Self.report("scroll jump", variant: variant, rowCount: rowCount, durations: jumps)
+
+        #expect(fixture.outlineView.numberOfRows >= rowCount)
+    }
+
+    @Test("typing in the filter field", arguments: Variant.allCases, rowCounts)
+    func typingInTheFilterField(variant: Variant, rowCount: Int) {
+        let fixture = Fixture(variant: variant, rowCount: rowCount)
+        defer { fixture.tearDown() }
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+
+        // Each keystroke narrows the list, then the deletions widen it again. The view model keeps
+        // its cell view models across filters, so every list is made of the same objects.
+        let fractionsKept = [0.6, 0.2, 0.05, 0.01, 0.05, 0.2, 0.6]
+        let filteredSections = fractionsKept.map { fixture.sections(keepingFraction: $0) }
+
+        // As the view controller does it: the adapter reloads on the new sections, and
+        // `didChangeFiltering`, which follows the same `filteredNodes`, reloads once more.
+        fixture.outlineView.beginFiltering()
+        var keystrokes: [Duration] = []
+        for sections in filteredSections {
+            keystrokes.append(Self.measure {
+                fixture.apply(sections)
+                fixture.outlineView.reloadData()
+                fixture.layoutAndDisplay()
+            })
+        }
+        let clearing = Self.measure {
+            fixture.outlineView.endFiltering()
+            fixture.apply(fixture.allSections)
+            fixture.outlineView.reloadData()
+            fixture.layoutAndDisplay()
+        }
+        Self.report("filter keystroke", variant: variant, rowCount: rowCount, durations: keystrokes)
+        Self.report("filter cleared", variant: variant, rowCount: rowCount, durations: [clearing])
+
+        // The same keystrokes without the view controller's second reload.
+        fixture.outlineView.beginFiltering()
+        var keystrokesWithOneReload: [Duration] = []
+        for sections in filteredSections {
+            keystrokesWithOneReload.append(Self.measure {
+                fixture.apply(sections)
+                fixture.layoutAndDisplay()
+            })
+        }
+        fixture.outlineView.endFiltering()
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+        Self.report("filter keystroke, one reload", variant: variant, rowCount: rowCount, durations: keystrokesWithOneReload)
+
+        #expect(fixture.outlineView.numberOfRows >= rowCount)
+    }
+
+    @Test("expanding and collapsing a type with nested types", arguments: Variant.allCases, rowCounts)
+    func expandingAndCollapsing(variant: Variant, rowCount: Int) throws {
+        let fixture = Fixture(variant: variant, rowCount: rowCount)
+        defer { fixture.tearDown() }
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+
+        // Only the Swift sections have nested types; they start at about two thirds of the list.
+        let regions: [(name: String, fractionOfRows: Double)] = [("first Swift section", 0.66), ("later Swift section", 0.85)]
+        for region in regions {
+            let nodes = fixture.collapsedNodesWithNestedTypes(startingAtFractionOfRows: region.fractionOfRows, count: 10)
+            try #require(nodes.count == 10)
+            var expanding: [Duration] = []
+            var collapsing: [Duration] = []
+            for node in nodes {
+                fixture.bringIntoView(node)
+                expanding.append(Self.measure {
+                    fixture.outlineView.expandItem(node)
+                    fixture.layoutAndDisplay()
+                })
+                collapsing.append(Self.measure {
+                    fixture.outlineView.collapseItem(node)
+                    fixture.layoutAndDisplay()
+                })
+            }
+            Self.report("expand, \(region.name)", variant: variant, rowCount: rowCount, durations: expanding)
+            Self.report("collapse, \(region.name)", variant: variant, rowCount: rowCount, durations: collapsing)
+        }
+    }
+
+    // MARK: - Measuring
+
+    private static func measure(_ work: () -> Void) -> Duration {
+        let start = ContinuousClock.now
+        work()
+        return ContinuousClock.now - start
+    }
+
+    private static let frameBudgetInMilliseconds = 1_000.0 / 120
+
+    private static func report(_ measurement: String, variant: Variant, rowCount: Int, durations: [Duration]) {
+        let milliseconds = durations.map(\.benchmarkMilliseconds).sorted()
+        guard let maximum = milliseconds.last else { return }
+        let median = milliseconds[milliseconds.count / 2]
+        let ninetiethPercentile = milliseconds[max(0, Int((Double(milliseconds.count) * 0.9).rounded(.up)) - 1)]
+        let overBudgetCount = milliseconds.filter { $0 > frameBudgetInMilliseconds }.count
+        let columns = [
+            measurement,
+            variant.rawValue,
+            "rows \(rowCount)",
+            "median \(format(median)) ms",
+            "p90 \(format(ninetiethPercentile)) ms",
+            "max \(format(maximum)) ms",
+            "over 8.3 ms \(overBudgetCount)/\(milliseconds.count)",
+        ]
+        print("[SIDEBAR-OUTLINE-BENCHMARK] " + columns.joined(separator: " | "))
+    }
+
+    private static func format(_ milliseconds: Double) -> String {
+        String(format: "%.2f", milliseconds)
+    }
+}
+
+// MARK: - Variants
+
+extension SidebarOutlinePerformanceTests {
+    enum Variant: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// What the app runs.
+        case sidebar
+        /// The same outline, data and cells, driven by a data source and delegate of its own
+        /// instead of RxAppKit's sections adapter and delegate proxies.
+        case withoutRxAppKit
+        /// One label per row, set directly, instead of the sidebar's cell and its Rx binding.
+        case minimalCell
+        /// Group rows that scroll away with their section instead of floating at the top.
+        case groupRowsNotFloating
+        /// AppKit's row height estimation left on, which `StatefulOutlineView` turns off.
+        case rowHeightEstimation
+
+        var testDescription: String { rawValue }
+    }
+}
+
+// MARK: - Fixture
+
+extension SidebarOutlinePerformanceTests {
+    @MainActor
+    final class Fixture {
+        let window: NSWindow
+        let scrollView: ScrollView
+        let outlineView: StatefulOutlineView
+        let allSections: [SidebarRuntimeObjectSection]
+
+        private let allNodes: [SidebarRuntimeObjectCellViewModel]
+        private let sectionsRelay = BehaviorRelay<[SidebarRuntimeObjectSection]>(value: [])
+        private let tagClickedRelay = PublishRelay<SidebarRuntimeObjectViewModel.TagClick>()
+        private let forwardDelegate = ForwardDelegate()
+        private var dataSourceWithoutRxAppKit: SectionsDataSource?
+        private let disposeBag = DisposeBag()
+
+        init(variant: Variant, rowCount: Int) {
+            allNodes = Self.makeNodes(rowCount: rowCount)
+            allSections = SidebarRuntimeObjectViewModel.makeSections(from: allNodes)
+
+            let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+            self.scrollView = scrollView
+            self.outlineView = outlineView
+            // The style the sidebar's outline takes on inside the sidebar.
+            outlineView.style = .sourceList
+            outlineView.preservesSelectedItemAcrossReloads = true
+            outlineView.floatsGroupRows = variant != .groupRowsNotFloating
+            scrollView.autohidesScrollers = true
+            scrollView.hidesVisualEffectView = true
+            scrollView.frame = NSRect(x: 0, y: 0, width: 280, height: 900)
+
+            window = NSWindow(
+                contentRect: NSRect(x: -6000, y: -6000, width: 280, height: 900),
+                styleMask: [.titled],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = scrollView
+            window.orderFrontRegardless()
+
+            let usesMinimalCell = variant == .minimalCell
+            let tagClickedRelay = tagClickedRelay
+            let cellProvider: (NSOutlineView, SidebarRuntimeObjectCellViewModel) -> NSView? = { outlineView, cellViewModel in
+                if usesMinimalCell {
+                    let cellView = outlineView.box.makeView(ofClass: MinimalCellView.self)
+                    cellView.titleLabel.stringValue = cellViewModel.runtimeObject.displayName
+                    return cellView
+                }
+                // As `SidebarRuntimeObjectViewController`'s cell provider does.
+                let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self)
+                cellView.bind(to: cellViewModel)
+                cellView.tagClicked
+                    .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: $0) }
+                    .emit(to: tagClickedRelay)
+                    .disposed(by: cellView.rx.disposeBag)
+                return cellView
+            }
+            let sectionHeaderProvider: (NSOutlineView, SidebarRuntimeObjectSection) -> NSView? = { outlineView, section in
+                let headerView = outlineView.box.makeView(ofClass: SectionHeaderView.self)
+                headerView.configure(title: section.title)
+                return headerView
+            }
+            let rowViewProvider: (NSOutlineView) -> NSTableRowView? = { outlineView in
+                outlineView.box.makeView(ofClass: SidebarRowView.self)
+            }
+
+            if variant == .withoutRxAppKit {
+                let dataSource = SectionsDataSource(
+                    sectionHeaderProvider: sectionHeaderProvider,
+                    cellProvider: cellProvider,
+                    rowViewProvider: rowViewProvider
+                )
+                dataSourceWithoutRxAppKit = dataSource
+                outlineView.dataSource = dataSource
+                outlineView.delegate = dataSource
+            } else {
+                let sectionsSource = sectionsRelay.asObservable().map { sections in
+                    sections.map { ArraySection(model: $0, elements: $0.objects) }
+                }
+                let rxSectionHeaderProvider: Reactive<NSOutlineView>.OutlineSectionHeaderViewProvider<SidebarRuntimeObjectSection> = { outlineView, _, section in
+                    sectionHeaderProvider(outlineView, section)
+                }
+                let rxCellProvider: Reactive<NSOutlineView>.OutlineCellViewProvider<SidebarRuntimeObjectCellViewModel> = { outlineView, _, cellViewModel in
+                    cellProvider(outlineView, cellViewModel)
+                }
+                let rxRowViewProvider: Reactive<NSOutlineView>.OutlineRowViewProvider<SidebarRuntimeObjectCellViewModel> = { outlineView, _ in
+                    rowViewProvider(outlineView)
+                }
+                outlineView.rx.sections(source: sectionsSource)(rxSectionHeaderProvider, rxCellProvider, rxRowViewProvider).disposed(by: disposeBag)
+                outlineView.rx.shouldSelectItem { _, item, _, _ in
+                    !(item is SidebarRuntimeObjectSection)
+                }
+                .disposed(by: disposeBag)
+                outlineView.rx.setDelegate(forwardDelegate).disposed(by: disposeBag)
+            }
+
+            if variant == .rowHeightEstimation {
+                // After the last change of delegate, before any row is shown.
+                outlineView.box.estimatesRowHeights = true
+            }
+
+            layoutAndDisplay()
+        }
+
+        func tearDown() {
+            window.orderOut(nil)
+        }
+
+        /// What the view model's `filteredNodes` delivering `sections` comes to.
+        func apply(_ sections: [SidebarRuntimeObjectSection]) {
+            if let dataSourceWithoutRxAppKit {
+                dataSourceWithoutRxAppKit.apply(sections, to: outlineView)
+            } else {
+                sectionsRelay.accept(sections)
+            }
+        }
+
+        /// Every n-th object of the list, spread over all its sections.
+        func sections(keepingFraction fraction: Double) -> [SidebarRuntimeObjectSection] {
+            let stride = max(1, Int((1 / fraction).rounded()))
+            let keptNodes = allNodes.enumerated().filter { $0.offset % stride == 0 }.map(\.element)
+            return SidebarRuntimeObjectViewModel.makeSections(from: keptNodes)
+        }
+
+        func scroll(toOriginY originY: CGFloat) {
+            let clipView = scrollView.contentView
+            clipView.scroll(to: NSPoint(x: 0, y: originY))
+            scrollView.reflectScrolledClipView(clipView)
+            layoutAndDisplay()
+        }
+
+        func bringIntoView(_ node: SidebarRuntimeObjectCellViewModel) {
+            outlineView.scrollRowToVisible(outlineView.row(forItem: node))
+            layoutAndDisplay()
+        }
+
+        /// What the window does at the end of a run loop turn.
+        func layoutAndDisplay() {
+            outlineView.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+
+        func collapsedNodesWithNestedTypes(startingAtFractionOfRows fraction: Double, count: Int) -> [SidebarRuntimeObjectCellViewModel] {
+            var nodes: [SidebarRuntimeObjectCellViewModel] = []
+            var row = Int(Double(outlineView.numberOfRows) * fraction)
+            while row < outlineView.numberOfRows, nodes.count < count {
+                if let node = outlineView.item(atRow: row) as? SidebarRuntimeObjectCellViewModel,
+                   !node.children.isEmpty,
+                   !outlineView.isItemExpanded(node) {
+                    nodes.append(node)
+                }
+                row += 1
+            }
+            return nodes
+        }
+
+        /// The kinds of an image's list in about the proportions of a large framework: two large
+        /// Objective-C sections, then Swift ones in which every tenth type has four nested types
+        /// and every seventh is generic.
+        private static let kindShares: [(kind: RuntimeObjectKind, share: Double, isSwiftType: Bool)] = [
+            (.objc(.type(.class)), 0.45, false),
+            (.objc(.type(.protocol)), 0.15, false),
+            (.objc(.category(.class)), 0.05, false),
+            (.swift(.type(.struct)), 0.12, true),
+            (.swift(.type(.class)), 0.08, true),
+            (.swift(.type(.enum)), 0.07, true),
+            (.swift(.type(.protocol)), 0.05, false),
+            (.swift(.extension(.struct)), 0.03, false),
+        ]
+
+        private static let imagePath = "/System/Library/Frameworks/BenchmarkKit.framework/BenchmarkKit"
+
+        private static func makeNodes(rowCount: Int) -> [SidebarRuntimeObjectCellViewModel] {
+            var runtimeObjects: [RuntimeObject] = []
+            for (kindIndex, entry) in kindShares.enumerated() {
+                let isLastKind = kindIndex == kindShares.count - 1
+                let objectCount = isLastKind ? rowCount - runtimeObjects.count : Int((Double(rowCount) * entry.share).rounded())
+                for objectIndex in 0 ..< objectCount {
+                    let name = String(format: "BenchmarkKind%02dType%06dController", kindIndex, objectIndex)
+                    let nestedTypes: [RuntimeObject] = entry.isSwiftType && objectIndex % 10 == 0
+                        ? (0 ..< 4).map { nestedIndex in
+                            RuntimeObject(
+                                name: "\(name).Nested\(nestedIndex)",
+                                displayName: "Nested\(nestedIndex)",
+                                kind: .swift(.type(.struct)),
+                                imagePath: imagePath,
+                                children: []
+                            )
+                        }
+                        : []
+                    let properties: RuntimeObject.Properties = entry.isSwiftType && objectIndex % 7 == 0 ? .isGeneric : []
+                    runtimeObjects.append(RuntimeObject(
+                        name: name,
+                        displayName: name,
+                        kind: entry.kind,
+                        imagePath: imagePath,
+                        children: nestedTypes,
+                        properties: properties
+                    ))
+                }
+            }
+            return runtimeObjects.map { SidebarRuntimeObjectCellViewModel(runtimeObject: $0) }
+        }
+    }
+
+    /// Stands in for the sidebar view controller, which the delegate proxy forwards to.
+    final class ForwardDelegate: NSObject, NSOutlineViewDelegate {
+        func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
+            (item as? SidebarRuntimeObjectCellViewModel)?.appearance.title.string
+        }
+    }
+
+    /// RxAppKit's sections adapter without RxAppKit: the same items and the same lookups, set
+    /// straight as the outline's data source and delegate.
+    @MainActor
+    final class SectionsDataSource: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
+        private let sectionHeaderProvider: (NSOutlineView, SidebarRuntimeObjectSection) -> NSView?
+        private let cellProvider: (NSOutlineView, SidebarRuntimeObjectCellViewModel) -> NSView?
+        private let rowViewProvider: (NSOutlineView) -> NSTableRowView?
+        private var sections: [SidebarRuntimeObjectSection] = []
+        private var objectsBySection: [SidebarRuntimeObjectSection: [SidebarRuntimeObjectCellViewModel]] = [:]
+
+        init(
+            sectionHeaderProvider: @escaping (NSOutlineView, SidebarRuntimeObjectSection) -> NSView?,
+            cellProvider: @escaping (NSOutlineView, SidebarRuntimeObjectCellViewModel) -> NSView?,
+            rowViewProvider: @escaping (NSOutlineView) -> NSTableRowView?
+        ) {
+            self.sectionHeaderProvider = sectionHeaderProvider
+            self.cellProvider = cellProvider
+            self.rowViewProvider = rowViewProvider
+        }
+
+        func apply(_ newSections: [SidebarRuntimeObjectSection], to outlineView: NSOutlineView) {
+            sections = newSections
+            objectsBySection = Dictionary(newSections.map { ($0, $0.objects) }, uniquingKeysWith: { first, _ in first })
+            outlineView.reloadData()
+            for section in newSections {
+                outlineView.expandItem(section)
+            }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+            switch item {
+            case .none:
+                return sections.count
+            case let section as SidebarRuntimeObjectSection:
+                return objectsBySection[section]?.count ?? 0
+            case let node as SidebarRuntimeObjectCellViewModel:
+                return node.children.count
+            default:
+                return 0
+            }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+            switch item {
+            case .none:
+                return sections[index]
+            case let section as SidebarRuntimeObjectSection:
+                return objectsBySection[section]?[index] ?? NSNull()
+            case let node as SidebarRuntimeObjectCellViewModel:
+                return node.children[index]
+            default:
+                return NSNull()
+            }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+            switch item {
+            case let section as SidebarRuntimeObjectSection:
+                return objectsBySection[section]?.isEmpty == false
+            case let node as SidebarRuntimeObjectCellViewModel:
+                return !node.children.isEmpty
+            default:
+                return false
+            }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+            switch item {
+            case let section as SidebarRuntimeObjectSection:
+                return sectionHeaderProvider(outlineView, section)
+            case let node as SidebarRuntimeObjectCellViewModel:
+                return cellProvider(outlineView, node)
+            default:
+                return nil
+            }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+            item is SidebarRuntimeObjectCellViewModel ? rowViewProvider(outlineView) : nil
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
+            item is SidebarRuntimeObjectSection
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
+            !(item is SidebarRuntimeObjectSection)
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
+            (item as? SidebarRuntimeObjectCellViewModel)?.appearance.title.string
+        }
+    }
+}
+
+// MARK: - Views
+
+extension SidebarOutlinePerformanceTests {
+    /// A copy of `RuntimeObjectCellView` — layout, `bind(to:)` and `apply(_:)` — which lives in the
+    /// app target. Keep the two alike, or the numbers stop describing the app.
+    final class SidebarCellView: TableCellView {
+        private let primaryIconImageView = ImageView()
+
+        private let secondaryIconImageView = ImageView()
+
+        private let tertiaryIconImageView = ImageView()
+
+        private let titleLabel = Label()
+
+        private let subtitleLabel = Label()
+
+        private let tagStackView = HStackView(spacing: 4) {}
+
+        private var tagButtons: [TagButton] = []
+
+        private var appliedTags: [RuntimeObjectCellTag] = []
+
+        private var tagButtonDisposeBag = DisposeBag()
+
+        private let tagClickedRelay = PublishRelay<RuntimeObjectCellTag.Identifier>()
+
+        var tagClicked: Signal<RuntimeObjectCellTag.Identifier> {
+            tagClickedRelay.asSignal()
+        }
+
+        private lazy var textStackView = VStackView(distribution: .fill, alignment: .leading, spacing: 2) {
+            titleLabel
+                .box
+                .contentCompressionResistance(h: .defaultLow)
+            subtitleLabel
+                .box
+                .contentCompressionResistance(h: .defaultLow)
+        }
+
+        private lazy var contentStackView = HStackView(distribution: .fill, spacing: 6) {
+            primaryIconImageView
+                .box
+                .contentHugging(h: .required)
+                .box
+                .contentCompressionResistance(h: .required)
+            secondaryIconImageView
+                .box
+                .contentHugging(h: .required)
+                .box
+                .contentCompressionResistance(h: .required)
+            tertiaryIconImageView
+                .box
+                .contentHugging(h: .required)
+                .box
+                .contentCompressionResistance(h: .required)
+            textStackView
+                .box
+                .contentHugging(h: .defaultLow)
+                .box
+                .contentCompressionResistance(h: .defaultLow)
+            tagStackView
+                .box
+                .hugging(h: NSLayoutConstraint.Priority.defaultHigh.rawValue)
+        }
+
+        override func setup() {
+            super.setup()
+
+            addSubview(contentStackView)
+
+            contentStackView.snp.makeConstraints { make in
+                make.edges.equalToSuperview()
+            }
+
+            primaryIconImageView.contentTintColor = .controlAccentColor
+
+            for imageView in [secondaryIconImageView, tertiaryIconImageView] {
+                imageView.contentTintColor = .controlAccentColor
+                imageView.isHidden = true
+            }
+
+            titleLabel.alignment = .left
+            titleLabel.maximumNumberOfLines = 1
+
+            subtitleLabel.alignment = .left
+            subtitleLabel.maximumNumberOfLines = 1
+            subtitleLabel.isHidden = true
+
+            tagStackView.isHidden = true
+        }
+
+        func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
+            rx.disposeBag = DisposeBag()
+
+            viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
+                guard let self else { return }
+                apply(appearance)
+            }
+            .disposed(by: rx.disposeBag)
+        }
+
+        private func apply(_ appearance: RuntimeObjectCellAppearance) {
+            primaryIconImageView.image = appearance.primaryIcon?.image
+            primaryIconImageView.toolTip = appearance.primaryTooltip
+
+            secondaryIconImageView.image = appearance.secondaryIcon?.image
+            secondaryIconImageView.toolTip = appearance.secondaryTooltip
+            secondaryIconImageView.isHidden = appearance.secondaryIcon == nil
+
+            tertiaryIconImageView.image = appearance.tertiaryIcon?.image
+            tertiaryIconImageView.toolTip = appearance.tertiaryTooltip
+            tertiaryIconImageView.isHidden = appearance.tertiaryIcon == nil
+
+            titleLabel.attributedStringValue = appearance.title.attributedString(in: .list)
+
+            subtitleLabel.attributedStringValue = appearance.subtitle?.attributedString(in: .list) ?? NSAttributedString()
+            subtitleLabel.isHidden = appearance.subtitle == nil
+
+            apply(appearance.tags)
+        }
+
+        private func apply(_ tags: [RuntimeObjectCellTag]) {
+            guard tags != appliedTags else { return }
+            appliedTags = tags
+            tagButtonDisposeBag = DisposeBag()
+            while tagButtons.count < tags.count {
+                tagButtons.append(TagButton())
+            }
+            let shownTagButtons = Array(tagButtons.prefix(tags.count))
+            for (tagButton, tag) in zip(shownTagButtons, tags) {
+                tagButton.title = tag.title
+                tagButton.toolTip = tag.toolTip
+                tagButton.isClickable = tag.isClickable
+                tagButton.rx.click
+                    .asSignal()
+                    .map { tag.identifier }
+                    .emit(to: tagClickedRelay)
+                    .disposed(by: tagButtonDisposeBag)
+            }
+            tagStackView.setViews(shownTagButtons, in: .leading)
+            tagStackView.isHidden = tags.isEmpty
+        }
+    }
+
+    final class MinimalCellView: TableCellView {
+        let titleLabel = Label()
+
+        override func setup() {
+            super.setup()
+            addSubview(titleLabel)
+            titleLabel.snp.makeConstraints { make in
+                make.leading.trailing.centerY.equalToSuperview()
+            }
+            titleLabel.maximumNumberOfLines = 1
+        }
+    }
+
+    /// A copy of the sidebar view controller's section header.
+    final class SectionHeaderView: LayerBackedView {
+        private let titleLabel = Label()
+
+        override func setup() {
+            super.setup()
+
+            addSubview(titleLabel)
+
+            titleLabel.snp.makeConstraints { make in
+                make.leading.trailing.equalToSuperview()
+                make.top.bottom.equalToSuperview().inset(2)
+            }
+
+            titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+            titleLabel.textColor = .secondaryLabelColor
+            titleLabel.alignment = .left
+            titleLabel.maximumNumberOfLines = 1
+        }
+
+        func configure(title: String) {
+            titleLabel.stringValue = title
+        }
+    }
+
+    /// A copy of the app's `SidebarTableRowView`.
+    final class SidebarRowView: TableRowView {
+        override var backgroundColor: NSColor {
+            set {}
+            get { isEmphasized ? Self.emphasizedBackgroundColor : .disabledControlTextColor }
+        }
+
+        private static let emphasizedBackgroundColor = NSColor.controlAccentColor.withSystemEffect(.deepPressed)
+    }
+}
+
+extension Duration {
+    fileprivate var benchmarkMilliseconds: Double {
+        Double(components.seconds) * 1_000 + Double(components.attoseconds) / 1e15
+    }
+}
