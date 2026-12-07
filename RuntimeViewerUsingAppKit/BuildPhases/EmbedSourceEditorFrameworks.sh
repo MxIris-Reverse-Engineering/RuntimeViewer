@@ -11,15 +11,27 @@
 #
 # Usage: EmbedSourceEditorFrameworks.sh [destination directory]
 #
-# Without an argument the destination is the app's Frameworks folder. The bridge framework's own
+# Without an argument the destination is the app's Frameworks folder, and the copies there leave out
+# what is only for compiling against the frameworks: their headers and their modules (the
+# .swiftinterface files, the private one included, and the ABI descriptions, about 17 MB), as Xcode's
+# own Embed Frameworks phase leaves them out of the other frameworks in the app, and their Info.plists
+# lose the Apple copyright notice the reconstruction copied from the original. The signature each
+# release carries seals those files, so a stripped copy is signed again: with the build's identity, or
+# ad hoc when the build has none, so that its signature still holds. The bridge framework's own
 # phase passes ${BUILT_PRODUCTS_DIR}: run from Xcode or under XCTest, dyld searches
 # DYLD_FRAMEWORK_PATH before any rpath — the products directory first, and for tests Xcode's own
 # SharedFrameworks after it, which holds Xcode's copies of these frameworks. A copy beside the bridge
 # in the products directory is what makes tests and debug runs load the reconstruction. That phase
 # runs before the bridge compiles: the products directory comes first on the framework search path
 # too, so the copy there is what the bridge compiles and links against, and it has to be the pinned
-# release already.
+# release already, with its headers and modules, which the bridge compiles against.
 set -eu
+
+if [ $# -eq 0 ]; then
+    EMBEDS_INTO_APP=YES
+else
+    EMBEDS_INTO_APP=NO
+fi
 
 SOURCE_EDITOR_DIRECTORY="${SRCROOT}/../RuntimeViewerPrecompiledLibraries/SourceEditor"
 case "${PLATFORM_NAME:-macosx}" in
@@ -72,9 +84,28 @@ fi
 mkdir -p "${DESTINATION_DIRECTORY}"
 remove_embedded_copies
 for name in ${FRAMEWORK_NAMES}; do
-    /usr/bin/ditto "${FETCHED_DIRECTORY}/${name}.framework" "${DESTINATION_DIRECTORY}/${name}.framework"
-    if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-        /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --timestamp=none --generate-entitlement-der "${DESTINATION_DIRECTORY}/${name}.framework"
+    FRAMEWORK_PATH="${DESTINATION_DIRECTORY}/${name}.framework"
+    /usr/bin/ditto "${FETCHED_DIRECTORY}/${name}.framework" "${FRAMEWORK_PATH}"
+    SIGNING_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:-}"
+    if [ "${EMBEDS_INTO_APP}" = YES ]; then
+        # A macOS framework keeps them in Versions/A behind links at its top level, an iOS framework at
+        # its top level.
+        for development_directory in Headers PrivateHeaders Modules; do
+            rm -rf "${FRAMEWORK_PATH:?}/${development_directory}" "${FRAMEWORK_PATH:?}"/Versions/*/"${development_directory}"
+        done
+        # The reconstruction copied the original's Info.plist keys, Apple's copyright notice among
+        # them (SourceModel's, and SourceEditorRegExSupport's, which the app does not embed); the
+        # app ships no such notice. A macOS framework's Info.plist is in its Resources, an iOS
+        # framework's at its top level.
+        for information_property_list in "${FRAMEWORK_PATH}/Resources/Info.plist" "${FRAMEWORK_PATH}/Info.plist"; do
+            if [ -f "${information_property_list}" ] && /usr/bin/plutil -extract NSHumanReadableCopyright raw "${information_property_list}" >/dev/null 2>&1; then
+                /usr/bin/plutil -remove NSHumanReadableCopyright "${information_property_list}"
+            fi
+        done
+        SIGNING_IDENTITY="${SIGNING_IDENTITY:--}"
+    fi
+    if [ -n "${SIGNING_IDENTITY}" ]; then
+        /usr/bin/codesign --force --sign "${SIGNING_IDENTITY}" --timestamp=none --generate-entitlement-der "${FRAMEWORK_PATH}"
     fi
 done
 echo "Embedded SourceEditor ${VERSION} in ${DESTINATION_DIRECTORY}"
