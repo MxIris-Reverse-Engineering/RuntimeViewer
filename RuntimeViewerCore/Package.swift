@@ -138,7 +138,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.4.0"
+                from: "3.6.0"
             ),
         ),
         .package(

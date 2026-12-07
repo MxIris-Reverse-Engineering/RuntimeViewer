@@ -61,6 +61,7 @@ let sourceDependencyTargetNames = [
     "ARM64InstructionDecoding",
     "MachOAddressResolution",
     "MachOCodeReferences",
+    "MachODisassembly",
     "CPlusPlusDemangling",
     "CPlusPlusSymbols",
     "CPlusPlusSymbolsFixture",
