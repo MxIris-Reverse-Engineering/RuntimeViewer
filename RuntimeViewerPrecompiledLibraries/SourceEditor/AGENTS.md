@@ -82,9 +82,12 @@ root `AGENTS.md` repeats the precondition and points here.
   four frameworks into the app's frameworks directory (`Contents/Frameworks`, or `Frameworks` on iOS)
   without their `Headers`, `PrivateHeaders` and `Modules` — the `.swiftinterface` files, the private one
   included, and the ABI descriptions, about 17 MB that only compiling against them needs, and that
-  Xcode's own Embed Frameworks phase leaves out of every other framework in the app — and signs them
-  again, with the build's identity or ad hoc when it has none, since each release's signature seals
-  those files. The copy in the products directory keeps them: the bridge compiles against it. It fails
+  Xcode's own Embed Frameworks phase leaves out of every other framework in the app — removes the
+  Apple copyright notice (`NSHumanReadableCopyright`) the reconstruction copied into SourceModel's
+  Info.plist from the original, and signs them again, with the build's identity or ad hoc when it has
+  none, since each release's signature seals those files. The reconstruction drops that notice itself
+  from its releases after 27.2.1 and 26.6.11; the removal here only does something for the releases
+  before. The copy in the products directory keeps them: the bridge compiles against it. It fails
   the build when the download is for another pin: the app would link one release and ship none. With no
   download at all it embeds nothing and warns (the app then shows the built-in text view); for a
   platform without frameworks (tvOS) it embeds nothing.
