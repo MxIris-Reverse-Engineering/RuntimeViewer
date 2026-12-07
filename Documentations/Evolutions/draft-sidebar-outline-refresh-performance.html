@@ -478,7 +478,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><code>StatefulOutlineView.reloadData()</code>（:326）在过滤状态下 <code>expandItem(nil, expandChildren: true)</code>（:345）；<code>restoreExpansionState()</code>（:139）逐个展开；<code>restoreExpansionFromAutosave()</code>（:485）按保存的顺序逐个展开。</li>
         <li>ViewModel 在索引批次触发的重载里，列表没变就不发新列表（<code>SidebarRuntimeObjectViewModel.swift:645</code>）。</li>
         <li>UIFoundation 的 <code>box.makeView(ofClass:)</code> 先调表格的 <code>makeView(withIdentifier:owner:)</code>（<code>NSTableView+.swift:8</code>），所以重写这一个方法就能把收起的 cell 交给所有经它取 cell 的列表。</li>
-        <li>用 <code>StatefulOutlineView</code> 的列表：侧边栏图片列表和对象列表（含书签）、Find 结果、Find 范围选择、Report、批量导出的图片选择、起始页。</li>
+        <li>用 <code>StatefulOutlineView</code> 的列表：侧边栏图片列表和对象列表（含书签）、Find 结果、Report、批量导出的图片选择。Find 范围选择与起始页的表继承 <code>SingleColumnTableView</code>，不受影响。</li>
       </ul>
     </div>
   </details>
@@ -539,7 +539,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ol>
     <li><strong>刷新时复用屏幕上的 cell</strong>（已完成；改动地图第 1、2 行；依赖：无）
       <ul>
-        <li>行为：<code>reloadDataHandsTheCellsOnScreenToTheReloadedRows</code>、<code>aReusedCellShowsTheRowItWasHandedTo</code>、<code>aReusedCellIsPreparedForReuseFirst</code>、<code>aReloadLeavesOneCellPerRow</code>（刷新后 200 行与 5 行）、<code>aCellIsNeverHandedOutUnderAnotherIdentifier</code>、<code>scrollingStillReusesCellsAsBefore</code>、<code>twoReloadsBeforeTheNextLayoutStillHandTheCellsBack</code>（自审 SO.2 后加）</li>
+        <li>行为：<code>reloadDataHandsTheCellsOnScreenToTheReloadedRows</code>、<code>aReusedCellShowsTheRowItWasHandedTo</code>、<code>aReusedCellIsPreparedForReuseFirst</code>、<code>aReloadLeavesOneCellPerRow</code>（刷新后 200 行与 5 行）、<code>aCellIsNeverHandedOutUnderAnotherIdentifier</code>、<code>scrollingStillReusesCellsAsBefore</code>、<code>twoReloadsBeforeTheNextLayoutStillHandTheCellsBack</code>（自审 SO.2 后加）、<code>reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell</code>（自审 SO.10 后加）</li>
         <li>验收：新测试先在改动前失败，改动后 <code>StatefulOutlineView</code> 的全部测试全绿；基准测试「reload through the adapter」一行 <code>new cells 0</code>，<code>reload | sidebar | rows 20000</code> 中位不高于 45 ms（基线 64 ms）</li>
         <li>证据：改动前 <code>--filter StatefulOutlineViewCellReuseTests</code> 退出码 1，只有 <code>a reload hands the cells on screen to the reloaded rows</code> 失败；改动后 7 个 suite、26 个测试全过；<code>reload through the adapter</code> 新建 cell 37 → 0、布局 148 → 74 次；<code>reload | sidebar | rows 20000</code> 41.72 ms（基线 64.49）。</li>
       </ul>
@@ -577,7 +577,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>12 条，最近一条：自审第 2 轮，没有改产品代码</summary>
+    <summary>14 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -595,6 +595,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-07</td><td>C1 未过，修复</td><td>清空过滤 62.57 ms；恢复展开先折叠一切再展开，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，重跑 51.84 ms。私有方法定名 <code>performInOneRowUpdate(_:)</code>，因为折叠也经它。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>实现完成，自审第 1 轮</td><td>第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进已裁决清单（SO.1–SO.4）。完整包级测试 356 个里 2 个红：悬停那条在基线上必红；<code>ContentImageViewModelTests:35</code> 满载偶发，单独重跑全过。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>自审第 2 轮</td><td>4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 <code>reloadData()</code> 刷新。这一轮没有改产品代码。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>自审第 3 轮，结束</td><td>结论 clean，上一轮的处理全部确认。两条建议：SO.9 改正受影响列表的名单；SO.10（带 identifier 的行视图被复用时可能留下空行）写成测试 <code>reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell</code>，两种行视图都通过，判为疑似误报。这两处没有第四轮复审。自审共三轮、10 条发现：7 条已修，3 条误报或疑似误报（测试留作护栏）。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>实现完成，待用户看过后收尾</td><td>文档：三份 <code>AGENTS.md</code> 已随实现更新；用户手册（Wiki）不涉及；新术语没有。要不要另写实现说明留到正式收尾判断。还差第 3 步的两项目视。</td></tr>
         </tbody>
       </table>
       </div>

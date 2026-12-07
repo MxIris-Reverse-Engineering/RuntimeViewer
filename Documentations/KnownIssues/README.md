@@ -371,4 +371,5 @@ when picking up follow-up work.
   the autosave restore tested in both orders. `SO.5`–`SO.8` from the second
   round: one false positive (rows under a row collapsed while filtering), kept
   as two guard tests; two wording fixes and a second sections-adapter contract
-  test.
+  test. `SO.9`–`SO.10` from the third, clean round: a wording fix, and a
+  suspected false positive (cells lost on reused row views) kept as a guard test.

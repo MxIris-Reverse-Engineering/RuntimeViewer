@@ -54,7 +54,7 @@
 - `StatefulOutlineView.reloadData()`（`RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/StatefulOutlineView.swift:326`）在过滤状态下调用 `expandItem(nil, expandChildren: true)`（:345）；过滤结束时 `restoreExpansionState()`（:139）先全部折叠，再逐行查找、逐个展开保存过的项；`restoreExpansionFromAutosave()`（:485）按保存的顺序逐个展开。
 - ViewModel 在索引批次触发的重载里，列表没变就直接返回、不发新列表（`SidebarRuntimeObjectViewModel.swift:645`，`if keepsListOnScreen, reload.isListUnchanged { return }`）。
 - UIFoundation 的 `box.makeView(ofClass:)` 先调表格自己的 `makeView(withIdentifier:owner:)` 取复用的 cell，取不到才新建（`UIFoundation/Sources/UIFoundationToolbox/AppKit/NSTableView+.swift:8`）。所以 `StatefulOutlineView` 重写这一个方法，就能把自己留着的 cell 交给所有经 `box.makeView(ofClass:)` 取 cell 的列表。
-- 用 `StatefulOutlineView` 的列表：侧边栏图片列表和对象列表（含书签）、Find 结果、Find 范围选择、Report、批量导出的图片选择、起始页。
+- 用 `StatefulOutlineView` 的列表：侧边栏图片列表和对象列表（含书签）、Find 结果、Report、批量导出的图片选择。Find 范围选择与起始页的表继承 `SingleColumnTableView`，不受影响。
 
 ### 验证过什么
 
@@ -306,6 +306,7 @@ if !supportsSections {
      - `aCellIsNeverHandedOutUnderAnotherIdentifier`
      - `scrollingStillReusesCellsAsBefore`
      - `twoReloadsBeforeTheNextLayoutStillHandTheCellsBack`（自审 SO.2 后加：同一轮里连着两次刷新，cell 照样全部复用）
+     - `reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell`（自审 SO.10 后加：带 identifier、会被 AppKit 复用的行视图，连刷几次后每行仍是自己的 cell）
    - 验收：先跑新测试看它在改动前失败，再跑 `StatefulOutlineView` 的全部测试（`--filter StatefulOutlineView`）全绿；然后在 MacBook 上跑基准测试 `cells built per operation` 与 `loading the list and reloading it` → 「reload through the adapter」一行 `new cells 0`，`reload | sidebar | rows 20000` 中位不高于 45 ms（基线 64 ms）
    - 证据：MacBook Pro（M2 Pro），`swift test -c release -Xswiftc -enable-testing`。改动前 `--filter StatefulOutlineViewCellReuseTests` 退出码 1，只有 `a reload hands the cells on screen to the reloaded rows` 失败（`createdCellCount == 0` 与 `isSubset(of:)` 两处）。改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，7 个 suite、26 个测试全过。基准测试退出码 0：`cells built | reload through the adapter | rows 20000 | cells 37 | new cells 0 | cell layout passes 74`（改动前 `new cells 37`、`148`），`filter cleared` 也是 `new cells 0`；`reload | sidebar | rows 20000 | median 41.72 ms`（基线 64.49），`rows 2000` 23.54 ms（基线 47.55）。
 
@@ -360,3 +361,5 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
 | 2026-12-07 | C1 未过，修复 | 清空过滤 62.57 ms，超过 60 ms。原因是恢复展开先把每一行（包括各个分组）折叠、再展开保存过的行，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，保存过的行不动；重跑 51.84 ms，C1 全部达标。私有方法定名 `performInOneRowUpdate(_:)`（提案原写 `performExpansionsInOneUpdate`），因为折叠也经它。 |
 | 2026-12-07 | 实现完成，自审第 1 轮 | 四个落地步骤与 C1 完成。第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进 [已裁决清单](../KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md)（SO.1–SO.4）。完整包级测试（`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests`，debug）356 个里 2 个红：`TitleActivityIndicatorTests` 的悬停那条在基线上必红；`ContentImageViewModelTests:35` 是满载偶发，单独重跑全过。 |
 | 2026-12-07 | 自审第 2 轮 | 4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 `reloadData()` 刷新。这一轮没有改产品代码。 |
+| 2026-12-07 | 自审第 3 轮，结束 | 结论 clean，上一轮的处理全部确认。两条建议：SO.9 改正受影响列表的名单；SO.10（带 identifier 的行视图被复用时可能留下空行）写成测试 `reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell`，两种行视图都通过，判为疑似误报。这两处没有第四轮复审。自审共三轮、10 条发现：7 条已修，3 条误报或疑似误报（测试留作护栏）。 |
+| 2026-12-07 | 实现完成，待用户看过后收尾 | 文档：三份 `AGENTS.md` 已随实现更新；用户手册（Wiki）不涉及，没有界面变化；新术语没有。要不要另写实现说明（`StatefulOutlineView` 的 cell 复用与批量展开的来龙去脉，现在写在代码注释与本提案里）留到正式收尾判断。还差第 3 步的两项目视。 |

@@ -95,6 +95,39 @@ struct StatefulOutlineViewCellReuseTests {
         )
     }
 
+    /// The sidebar's rows are row views of their own with an identifier, which AppKit keeps for
+    /// reuse; a cell taken off a row view that AppKit later hands out again must not be taken back
+    /// off the row it went to, nor left on the old one. Several reloads in a row, so that row views
+    /// the earlier reloads dropped come back.
+    @Test("reloads that reuse row views leave every row its own cell", arguments: [false, true])
+    func reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell(usesRowViewsOfTheirOwn: Bool) {
+        let fixture = Fixture(items: Fixture.makeItems(count: 200, prefix: "First"), usesRowViewsOfTheirOwn: usesRowViewsOfTheirOwn)
+        defer { fixture.tearDown() }
+
+        var problems: [String] = []
+        for (reloadIndex, rowCount) in [200, 120, 200, 7, 200].enumerated() {
+            fixture.replaceItems(with: Fixture.makeItems(count: rowCount, prefix: "Reload \(reloadIndex)"))
+            for row in fixture.visibleRows() {
+                guard let item = fixture.outlineView.item(atRow: row) as? Item,
+                      let rowView = fixture.outlineView.rowView(atRow: row, makeIfNecessary: false)
+                else {
+                    problems.append("reload \(reloadIndex): row \(row) has no row view")
+                    continue
+                }
+                let cellViews = rowView.subviews.compactMap { $0 as? LabelCellView }
+                if cellViews.count != 1 || cellViews.first?.titleLabel.stringValue != item.title {
+                    problems.append("reload \(reloadIndex): row \(row) shows \(cellViews.map(\.titleLabel.stringValue)), not [\(item.title)]")
+                }
+            }
+            let cellViewsInTheOutline = fixture.allCellViewsInTheOutline().count
+            if cellViewsInTheOutline != fixture.visibleRows().count {
+                problems.append("reload \(reloadIndex): \(cellViewsInTheOutline) cells in the outline for \(fixture.visibleRows().count) rows")
+            }
+        }
+
+        #expect(problems.isEmpty, "\(problems.count) problems: \(problems.prefix(3))")
+    }
+
     @Test("a cell is never handed out under another identifier")
     func aCellIsNeverHandedOutUnderAnotherIdentifier() {
         let fixture = Fixture(items: Fixture.makeItems(count: 200, prefix: "First", subtitledEvery: 3))
@@ -138,7 +171,7 @@ extension StatefulOutlineViewCellReuseTests {
 
         private let dataSource: DataSource
 
-        init(items: [Item]) {
+        init(items: [Item], usesRowViewsOfTheirOwn: Bool = false) {
             let (scrollView, outlineView): (NSScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
             self.scrollView = scrollView
             self.outlineView = outlineView
@@ -155,7 +188,7 @@ extension StatefulOutlineViewCellReuseTests {
             window.contentView = scrollView
             window.orderFrontRegardless()
 
-            dataSource = DataSource(items: items, creationCounter: creationCounter)
+            dataSource = DataSource(items: items, creationCounter: creationCounter, usesRowViewsOfTheirOwn: usesRowViewsOfTheirOwn)
             outlineView.dataSource = dataSource
             outlineView.delegate = dataSource
             outlineView.reloadData()
@@ -251,9 +284,18 @@ extension StatefulOutlineViewCellReuseTests {
 
         private let creationCounter: CreationCounter
 
-        init(items: [Item], creationCounter: CreationCounter) {
+        /// Rows of a row view class of their own, made through `box.makeView(ofClass:)` and so with an
+        /// identifier, as the sidebar's rows are: AppKit keeps such row views for reuse.
+        private let usesRowViewsOfTheirOwn: Bool
+
+        init(items: [Item], creationCounter: CreationCounter, usesRowViewsOfTheirOwn: Bool) {
             self.items = items
             self.creationCounter = creationCounter
+            self.usesRowViewsOfTheirOwn = usesRowViewsOfTheirOwn
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+            usesRowViewsOfTheirOwn ? outlineView.box.makeView(ofClass: RowView.self) : nil
         }
 
         func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
@@ -310,6 +352,8 @@ extension StatefulOutlineViewCellReuseTests {
             preparationForReuseCount += 1
         }
     }
+
+    final class RowView: NSTableRowView {}
 
     final class TitleCellView: LabelCellView {}
 

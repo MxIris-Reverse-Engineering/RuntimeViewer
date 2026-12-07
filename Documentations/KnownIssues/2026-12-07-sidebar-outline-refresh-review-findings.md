@@ -30,4 +30,13 @@
 | SO.7 | 契约测试只断言行数，没钉住分组适配器调用的是 `reloadData()`：过滤时的全部展开只在 `StatefulOutlineView.reloadData()` 里发生，分组列表又没有 VC 的二次刷新兜底 | Minor | 适配器现在无条件 `reloadData()`，缺的是对以后变化的防护 | 已修：新加 `sectionsAdapterReloadsThroughReloadData`，过滤中发一个新列表，断言其中有子行的行展开着 | — |
 | SO.8 | 网页版的 C1 结果写着「2 千行每按一键 22.30 ms」，提案 .md 没有这个数字 | Minor | 是两份文档不一致 | 已修：.md 的 C1 证据补上这个数字 | — |
 
+## 第三轮
+
+结论 clean；复核：SO.5 的拒绝成立，SO.6–SO.8 确认修好。两条建议在这一轮处理，没有第四轮复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| SO.9 | 提案「用 `StatefulOutlineView` 的列表」多列了 Find 范围选择与起始页，它们的表继承 `SingleColumnTableView` | Minor | 是文字问题（`FindScopeChooserViewController.swift:205`、`ContentPlaceholderViewController.swift:501`、`:855`） | 已修：名单改正，并写明那两处不受影响 | — |
+| SO.10 | 「每行只有一个 cell」只在 AppKit 默认行视图上测过；App 的行视图带 identifier、会进 AppKit 的复用池，被复用的旧行视图若还引用着搬走的 cell，装新 cell 时可能把它摘掉，留下空行 | False positive | 构造不出：新测试 `reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell` 用默认行视图与带 identifier 的自定义行视图各连刷 5 次（200、120、200、7、200 行），每一行都恰好一个、内容正确的 cell，列表里的 cell 数等于屏幕上的行数 | **疑似误报**，测试留作护栏 | 测试变红，或 App 里出现刷新后的空行时 |
+
 审查者另外提到已裁决的 PR88.9（展开状态合并持久化在窗口期被打断时静默丢弃，备注「随下一轮 outline 工作拾起」）。它在 `next` 上就有，这条分支没有碰持久化的合并与窗口期，不在本提案范围，留待以后的 outline 工作。
