@@ -19,4 +19,15 @@
 | SO.3 | 「分组列表每个过滤结果只整表刷新一次、书签列表照旧由 VC 刷新」没有自动化测试；VC 依赖分组适配器每收到一个列表都刷新，哪天适配器改成先比较再刷新，只改了行内子项的过滤结果会不再显示，而没有测试变红 | Minor | VC 在 App target 里，包级测试够不到；适配器的这条前提能在包里测 | 已修：新加 `SectionedOutlineReloadContractTests`，钉住分组适配器对「只有行内子项变了」的列表也会刷新（变异检查：去掉测试里的第二次发送，它就失败）；VC 本身仍靠目视验收（列在提案第 3 步） | RxAppKit 的分组适配器换了刷新方式时，这条测试变红，VC 要重新订阅 `didChangeFiltering` |
 | SO.4 | `restoringFromAutosaveExpandsNestedItems` 只按「父在前」写入持久化数据，改动前的逐个展开也能通过，按层展开的能力没有覆盖 | Minor | 能：测试在改动前后都绿 | 已修：测试加上「子在前」的参数 | — |
 
+## 第二轮
+
+复核：SO.1、SO.3、SO.4 确认修好；SO.2 的三处里还差提案正文一句，单列为 SO.6 后修掉。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| SO.5 | 新的 `restoreExpansionState()` 只沿行表找要折叠的行：过滤中用户手动折叠一行 A，A 下面被过滤展开的 B 若在内部仍记着展开，恢复后 A 再展开时 B 会意外地展开着出现（旧算法先全部折叠，会把它清掉） | False positive | 构造不出：两种情形（A 过滤前展开、过滤后重新展开；A 过滤前折叠、之后由用户展开）都写成测试 `endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatComesBackExpanded` 与 `…ThatStaysCollapsed`，在当前代码上通过：恢复之前的那次 `reloadData()` 里，AppKit 不保留被折叠的行下面那些行的展开状态 | **误报**。两条测试留作护栏 | 恢复展开不再紧跟在 `reloadData()` 之后，或 AppKit 改为在刷新时保留折叠行下面的展开状态时，这两条测试会变红 |
+| SO.6 | 提案正文仍写 `saveExpansionState()`「只读屏幕上的行」 | Minor | 是文字问题 | 已修：改为「读的是行表，一项只有在它上面的行都展开时才有行」 | — |
+| SO.7 | 契约测试只断言行数，没钉住分组适配器调用的是 `reloadData()`：过滤时的全部展开只在 `StatefulOutlineView.reloadData()` 里发生，分组列表又没有 VC 的二次刷新兜底 | Minor | 适配器现在无条件 `reloadData()`，缺的是对以后变化的防护 | 已修：新加 `sectionsAdapterReloadsThroughReloadData`，过滤中发一个新列表，断言其中有子行的行展开着 | — |
+| SO.8 | 网页版的 C1 结果写着「2 千行每按一键 22.30 ms」，提案 .md 没有这个数字 | Minor | 是两份文档不一致 | 已修：.md 的 C1 证据补上这个数字 | — |
+
 审查者另外提到已裁决的 PR88.9（展开状态合并持久化在窗口期被打断时静默丢弃，备注「随下一轮 outline 工作拾起」）。它在 `next` 上就有，这条分支没有碰持久化的合并与窗口期，不在本提案范围，留待以后的 outline 工作。

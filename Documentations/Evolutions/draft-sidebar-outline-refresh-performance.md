@@ -243,7 +243,7 @@ extension StatefulOutlineView {
 ```
 
 - `reloadData()` 的 `.filtering` 分支：`performInOneRowUpdate { expandItem(nil, expandChildren: true) }`。验收证实单个调用包进去同样变快（2 万行「适配器刷新加展开」最坏从 132 ms 降到 33 ms），所以没有改成先收集再按层展开。
-- `restoreExpansionState()`：先沿行表找出「展开着、却不在保存集合里」的最上层的行（它下面的行跳过），在一次 `performInOneRowUpdate` 里各自 `collapseItem(_:collapseChildren: true)`；保存过、仍展开着的行不动；再把保存过、还没展开的行交给 `expandLevelByLevel`。保存集合对祖先是封闭的——`saveExpansionState()` 只读屏幕上的行，`saveSelectedItemDuringFiltering()` 补上选中行的祖先——所以要折叠的行下面不会有要保持展开的行。最初实现成「全部折叠，再按层展开保存过的行」，清空过滤在 2 万行时仍要 63 ms（每个分组都被折叠又展开，行表建了两遍），检查点 C1 没过，改成现在这样后 52 ms。
+- `restoreExpansionState()`：先沿行表找出「展开着、却不在保存集合里」的最上层的行（它下面的行跳过），在一次 `performInOneRowUpdate` 里各自 `collapseItem(_:collapseChildren: true)`；保存过、仍展开着的行不动；再把保存过、还没展开的行交给 `expandLevelByLevel`。保存集合对祖先是封闭的——`saveExpansionState()` 读的是行表，而一项只有在它上面的行都展开时才有行；`saveSelectedItemDuringFiltering()` 补上选中行的祖先——所以要折叠的行下面不会有要保持展开的行。最初实现成「全部折叠，再按层展开保存过的行」，清空过滤在 2 万行时仍要 63 ms（每个分组都被折叠又展开，行表建了两遍），检查点 C1 没过，改成现在这样后 52 ms。
 - `restoreExpansionFromAutosave()`：把解析出的项（能转成 `AnyHashable` 的）交给 `expandLevelByLevel`；`isApplyingExpansionAutosave` 照旧包住整个过程。转不成 `AnyHashable` 的项照旧逐个展开。
 
 ### 分组列表不再多刷一次
@@ -316,6 +316,7 @@ if !supportsSections {
      - `endingFilteringRestoresTheRowsExpandedBeforeIt`
      - `endingFilteringRestoresNestedExpandedRows`
      - `endingFilteringRestoresTheSelection`
+     - `endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatComesBackExpanded`、`endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatStaysCollapsed`（自审 SO.5 后加：过滤中手动折叠的行，下面的行在过滤结束后照旧是折叠的）
      - `restoringFromAutosaveExpandsNestedItems`（自审 SO.4 后加上「子在前」的持久化顺序）
    - 验收：新测试先在改动前跑一遍（行为测试应当已经是绿的，用来保证改动不破坏现有行为），改动后仍全绿，`StatefulOutlineViewAutosaveTests` 照旧全绿；基准测试 `typing in the filter field` → `filter keystroke | sidebar | rows 20000` 最慢不高于 110 ms（基线 195 ms）。（原先还要求 `filter cleared | sidebar | rows 20000` 不高于 80 ms；这一步的基准测试里仍带着第 3 步才去掉的那次二次刷新，所以这一项移到 C1 判断，见决策日志。）
    - 证据：MacBook Pro（M2 Pro），release。改动前 `--filter "StatefulOutlineViewFiltering|StatefulOutlineViewAutosave"` 退出码 0，2 个 suite、10 个测试全过（新测试在改动前就是绿的）；改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，8 个 suite、31 个测试全过。基准测试退出码 0（此时仍带二次刷新）：`filter keystroke | sidebar | rows 20000 | median 43.25 ms | p90 71.19 ms`（基线 74.31 / 195.02），其中 `filter keystroke part: adapter reload and expansion | rows 20000` 最慢 33.25 ms（之前 132.34）；`filter cleared | sidebar | rows 20000` 94.18 ms（基线 149.26），2 千行 46.57 ms（基线 92.91）；展开、折叠一个嵌套类型照旧约 0.9 / 0.7 ms。
@@ -326,13 +327,14 @@ if !supportsSections {
      - 分组的对象列表每收到一个过滤结果只整表刷新一次（VC 在 App target 里，包级测试够不到，由目视验收）
      - 书签列表（不分组）过滤后照旧由 VC 刷新
      - `sectionsAdapterReloadsAListChangedOnlyUnderARow`（自审 SO.3 后加：分组适配器对只改了行内子项的列表也刷新，这是分组列表不再由 VC 刷新的前提）
+     - `sectionsAdapterReloadsThroughReloadData`（自审 SO.7 后加：分组适配器经 `reloadData()` 刷新，过滤时的全部展开只在那里发生）
      - 基准测试的「过滤一键」照修改后的行为只刷新一次，并留一个两次刷新的对照
    - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
    - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。要你看：上面那两项目视，尚未做。
 
 C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）—— 依赖：步骤 1、2、3
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
-   - 证据：第一次（第 3 步之后）完整基准退出码 0，`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms` 达标，`filter cleared | sidebar | rows 20000 | median 62.57 ms` 未达标。修复：`restoreExpansionState()` 改为只折叠过滤展开的行（见详细设计），行为测试 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0、8 个 suite 31 个测试全过。重跑完整基准退出码 0、7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 28.91 ms | p90 38.34 ms`（基线 74.31 / 195.02）；`filter cleared | sidebar | rows 20000 | median 51.84 ms`（基线 149.26），2 千行 24.22 ms（基线 92.91），清空过滤建的 cell 从 74 个降到 37 个；`reload | sidebar | rows 20000` 40.40 ms（基线 64.49）；滚动 `scroll 40 pt, middle` 0.26 ms、`scroll a page, middle` 3.90 ms、`scroll jump` 4.94 ms（基线 0.25 / 3.74 / 4.91），`expand, first Swift section` 0.94 ms（基线 0.95），都与基线持平。
+   - 证据：第一次（第 3 步之后）完整基准退出码 0，`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms` 达标，`filter cleared | sidebar | rows 20000 | median 62.57 ms` 未达标。修复：`restoreExpansionState()` 改为只折叠过滤展开的行（见详细设计），行为测试 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0、8 个 suite 31 个测试全过。重跑完整基准退出码 0、7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 28.91 ms | p90 38.34 ms`（基线 74.31 / 195.02）；`filter cleared | sidebar | rows 20000 | median 51.84 ms`（基线 149.26），2 千行 24.22 ms（基线 92.91）；2 千行每按一键 22.30 ms（基线 47.55），清空过滤建的 cell 从 74 个降到 37 个；`reload | sidebar | rows 20000` 40.40 ms（基线 64.49）；滚动 `scroll 40 pt, middle` 0.26 ms、`scroll a page, middle` 3.90 ms、`scroll jump` 4.94 ms（基线 0.25 / 3.74 / 4.91），`expand, first Swift section` 0.94 ms（基线 0.95），都与基线持平。
 
 4. **文档**（已完成）—— 改动地图第 8、9、10 行
    - 依赖：步骤 1、2、3
@@ -357,3 +359,4 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
 | 2026-12-07 | 第 3 步验收 | App 照项目的做法用 Tuist workspace 编 `Debug` 验证能编过（`Debug-arm64e` 只用于 `RunScript.sh` 运行，要另 warm 一套缓存），没编原生工程的 `Debug-arm64e`。 |
 | 2026-12-07 | C1 未过，修复 | 清空过滤 62.57 ms，超过 60 ms。原因是恢复展开先把每一行（包括各个分组）折叠、再展开保存过的行，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，保存过的行不动；重跑 51.84 ms，C1 全部达标。私有方法定名 `performInOneRowUpdate(_:)`（提案原写 `performExpansionsInOneUpdate`），因为折叠也经它。 |
 | 2026-12-07 | 实现完成，自审第 1 轮 | 四个落地步骤与 C1 完成。第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进 [已裁决清单](../KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md)（SO.1–SO.4）。完整包级测试（`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests`，debug）356 个里 2 个红：`TitleActivityIndicatorTests` 的悬停那条在基线上必红；`ContentImageViewModelTests:35` 是满载偶发，单独重跑全过。 |
+| 2026-12-07 | 自审第 2 轮 | 4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 `reloadData()` 刷新。这一轮没有改产品代码。 |

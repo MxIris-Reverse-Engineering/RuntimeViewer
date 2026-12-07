@@ -368,4 +368,7 @@ when picking up follow-up work.
   sectioned object list reloads once per filtered list). `SO.1`–`SO.4` from
   the first round, all fixed: the proposal's web page out of date, comments
   that did not match the code, a contract test for the sections adapter, and
-  the autosave restore tested in both orders.
+  the autosave restore tested in both orders. `SO.5`–`SO.8` from the second
+  round: one false positive (rows under a row collapsed while filtering), kept
+  as two guard tests; two wording fixes and a second sections-adapter contract
+  test.

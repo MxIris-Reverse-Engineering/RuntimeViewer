@@ -546,14 +546,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     </li>
     <li><strong>展开合并进一次批量更新</strong>（已完成；改动地图第 3、4 行；依赖：无）
       <ul>
-        <li>行为：<code>aReloadWhileFilteringExpandsEveryRow</code>、<code>endingFilteringRestoresTheRowsExpandedBeforeIt</code>、<code>endingFilteringRestoresNestedExpandedRows</code>、<code>endingFilteringRestoresTheSelection</code>、<code>restoringFromAutosaveExpandsNestedItems</code>（自审 SO.4 后加上「子在前」的持久化顺序）</li>
+        <li>行为：<code>aReloadWhileFilteringExpandsEveryRow</code>、<code>endingFilteringRestoresTheRowsExpandedBeforeIt</code>、<code>endingFilteringRestoresNestedExpandedRows</code>、<code>endingFilteringRestoresTheSelection</code>、<code>restoringFromAutosaveExpandsNestedItems</code>（自审 SO.4 后加上「子在前」的持久化顺序）、<code>endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatComesBackExpanded</code> 与 <code>…ThatStaysCollapsed</code>（自审 SO.5 后加）</li>
         <li>验收：新测试改动前后都全绿，<code>StatefulOutlineViewAutosaveTests</code> 照旧全绿；<code>filter keystroke | sidebar | rows 20000</code> 最慢不高于 110 ms（基线 195 ms）。清空过滤那一项移到 C1 判断。</li>
         <li>证据：改动前 10 个测试全过，改动后 8 个 suite、31 个测试全过；当时仍带二次刷新，<code>filter keystroke | sidebar | rows 20000</code> 43.25 / 71.19 ms，「适配器刷新加展开」最坏 132.34 → 33.25 ms；清空过滤 94.18 ms。</li>
       </ul>
     </li>
     <li><strong>分组列表不再多刷一次，基准测试照新行为改</strong>（已完成；改动地图第 5、6、7 行；依赖：无）
       <ul>
-        <li>行为：分组的对象列表每个过滤结果只整表刷新一次（由目视验收）；书签列表过滤后照旧由 VC 刷新；基准测试的「过滤一键」只刷新一次并留对照；<code>sectionsAdapterReloadsAListChangedOnlyUnderARow</code>（自审 SO.3 后加）</li>
+        <li>行为：分组的对象列表每个过滤结果只整表刷新一次（由目视验收）；书签列表过滤后照旧由 VC 刷新；基准测试的「过滤一键」只刷新一次并留对照；<code>sectionsAdapterReloadsAListChangedOnlyUnderARow</code>（自审 SO.3 后加）、<code>sectionsAdapterReloadsThroughReloadData</code>（自审 SO.7 后加）</li>
         <li>验收：在 Ultra 上编译 App 通过，基准测试全部通过。要你看：在大镜像的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；书签页过滤，子项被过滤掉的行照样刷新</li>
         <li>证据：Ultra 上 Tuist workspace 的 <code>RuntimeViewer macOS</code>（Debug）<code>** BUILD SUCCEEDED ** [498.644 sec]</code>；基准测试 7 个全过，<code>filter keystroke | sidebar | rows 20000</code> 29.17 / 39.00 ms（对照两次刷新 42.97 / 67.68）。要你看的两项尚未做。</li>
       </ul>
@@ -577,7 +577,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>11 条，最近一条：实现完成，自审第 1 轮的 4 条全部修掉</summary>
+    <summary>12 条，最近一条：自审第 2 轮，没有改产品代码</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -594,6 +594,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-07</td><td>第 3 步验收</td><td>App 照项目的做法用 Tuist workspace 编 <code>Debug</code> 验证能编过，没编原生工程的 <code>Debug-arm64e</code>。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>C1 未过，修复</td><td>清空过滤 62.57 ms；恢复展开先折叠一切再展开，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，重跑 51.84 ms。私有方法定名 <code>performInOneRowUpdate(_:)</code>，因为折叠也经它。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>实现完成，自审第 1 轮</td><td>第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进已裁决清单（SO.1–SO.4）。完整包级测试 356 个里 2 个红：悬停那条在基线上必红；<code>ContentImageViewModelTests:35</code> 满载偶发，单独重跑全过。</td></tr>
+          <tr><td class="numeric">2026-12-07</td><td>自审第 2 轮</td><td>4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 <code>reloadData()</code> 刷新。这一轮没有改产品代码。</td></tr>
         </tbody>
       </table>
       </div>

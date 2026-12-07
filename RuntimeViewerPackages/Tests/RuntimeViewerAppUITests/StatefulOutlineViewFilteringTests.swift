@@ -52,6 +52,42 @@ struct StatefulOutlineViewFilteringTests {
         #expect(fixture.outlineView.isItemExpanded(nestedNode), "\(nestedNode.title) came back collapsed")
     }
 
+    /// A row the user collapses while filtering keeps the rows under it expanded inside the outline,
+    /// as AppKit's collapse does. They must not come back expanded when the filter ends: before it
+    /// began they were collapsed.
+    @Test("ending filtering leaves collapsed the rows under a row collapsed while filtering, expanded again")
+    func endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatComesBackExpanded() {
+        let fixture = Fixture()
+        let parent = fixture.parents[6]
+        let nestedNode = parent.children[0]
+        fixture.outlineView.expandItem(parent)
+        fixture.outlineView.beginFiltering()
+        fixture.outlineView.reloadData()
+        fixture.outlineView.collapseItem(parent)
+
+        fixture.outlineView.endFiltering()
+        fixture.outlineView.reloadData()
+
+        #expect(fixture.outlineView.isItemExpanded(parent), "\(parent.title), expanded before the filter, came back collapsed")
+        #expect(!fixture.outlineView.isItemExpanded(nestedNode), "\(nestedNode.title), collapsed before the filter, came back expanded")
+    }
+
+    @Test("ending filtering leaves collapsed the rows under a row collapsed while filtering that stays collapsed")
+    func endingFilteringCollapsesTheRowsUnderARowCollapsedWhileFilteringThatStaysCollapsed() {
+        let fixture = Fixture()
+        let parent = fixture.parents[7]
+        let nestedNode = parent.children[0]
+        fixture.outlineView.beginFiltering()
+        fixture.outlineView.reloadData()
+        fixture.outlineView.collapseItem(parent)
+
+        fixture.outlineView.endFiltering()
+        fixture.outlineView.reloadData()
+        fixture.outlineView.expandItem(parent)
+
+        #expect(!fixture.outlineView.isItemExpanded(nestedNode), "\(nestedNode.title), collapsed before the filter, shows expanded under \(parent.title)")
+    }
+
     @Test("ending filtering selects again the row selected while filtering")
     func endingFilteringRestoresTheSelection() throws {
         let fixture = Fixture()

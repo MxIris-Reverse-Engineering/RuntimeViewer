@@ -43,6 +43,33 @@ struct SectionedOutlineReloadContractTests {
 
         #expect(outlineView.numberOfRows == 3, "the outline still lists the row taken out from under \(node.title)")
     }
+
+    /// While a filter is on, `StatefulOutlineView` expands every row of a list only in its own
+    /// `reloadData()`. An adapter that reloaded some other way — `reloadItem(nil, reloadChildren:)`,
+    /// or inserting and removing rows — would leave a filtered list's rows collapsed, and the
+    /// sectioned object list has no second reload any more to make up for it.
+    @Test("the sections adapter reloads through reloadData, which expands a filtered list's rows")
+    func sectionsAdapterReloadsThroughReloadData() throws {
+        let node = Node(title: "Type", children: [Node(title: "Nested 0")])
+        let sectionsRelay = BehaviorRelay<[Section]>(value: [])
+        let disposeBag = DisposeBag()
+        let outlineView = StatefulOutlineView()
+        let column = NSTableColumn(identifier: .init("primary"))
+        outlineView.addTableColumn(column)
+        outlineView.outlineTableColumn = column
+
+        let sectionHeaderProvider: Reactive<NSOutlineView>.OutlineSectionHeaderViewProvider<Section> = { _, _, _ in NSTableCellView() }
+        let cellProvider: Reactive<NSOutlineView>.OutlineCellViewProvider<Node> = { _, _, _ in NSTableCellView() }
+        let sectionsSource = sectionsRelay.asObservable().map { sections in
+            sections.map { ArraySection(model: $0, elements: $0.nodes) }
+        }
+        outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider, nil).disposed(by: disposeBag)
+
+        outlineView.beginFiltering()
+        sectionsRelay.accept([Section(index: 0, nodes: [node])])
+
+        #expect(outlineView.isItemExpanded(node), "\(node.title)'s row came in collapsed while filtering")
+    }
 }
 
 extension SectionedOutlineReloadContractTests {
