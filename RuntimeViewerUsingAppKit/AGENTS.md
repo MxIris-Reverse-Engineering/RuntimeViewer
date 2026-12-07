@@ -345,7 +345,11 @@ cell-reuse code) for data already produced by an Rx pipeline.
 3. **Binding** — drive `tableView.rx.items` (or `outlineView.rx.nodes`) with the model driver and a
    cell-builder closure:
    `output.nodes.drive(outlineView.rx.nodes) { (outlineView: NSOutlineView, _: NSTableColumn?, node: NodeViewModel) -> NSView? in … }`;
-   the table form's closure also gets the row index.
+   the table form's closure also gets the row index. A sectioned outline (`rx.sections`) reloads on
+   every list its adapter gets: never reload it again on the same change from the view controller —
+   the object list did, on `didChangeFiltering`, and paid a second full reload on every filter keystroke
+   (proposal `sidebar-outline-refresh-performance`). A flat outline's adapter (`rx.nodes(options: [])`)
+   skips a list whose top level did not change, so a change below the top level does need that reload.
 4. **Cell reuse** — `tableView.box.makeView(ofClass:)` / `outlineView.box.makeView(ofClass:)`
    (UIFoundationToolbox) handles identifier registration, recycling and fresh instantiation. **Never**
    write `tableView.makeView(withIdentifier:owner:) as? NSTableCellView` casts with a hand-built fallback.
@@ -355,7 +359,10 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `TableCellView` (UIFoundationAppKit) so `setup()` and the auto-set identifier come for free. Lay out in
    `setup()`; bind in `bind(to:)`, which starts with `rx.disposeBag = DisposeBag()` to drop the previous
    row's bindings. Reserve `configure(with:)` for purely static cells whose cell ViewModel has no
-   `@RxObserved` properties.
+   `@RxObserved` properties. A `StatefulOutlineView` hands the cells on screen to the rows of a
+   `reloadData()` as well as to the rows a scroll brings in, so a cell is rebound far more often than it
+   is made: `bind(to:)` sets everything the previous row set, and state no binding covers is reset in
+   `prepareForReuse()`.
 6. **Click / selection events** — derive from `tableView.rx.itemClicked()` / `tableView.rx.modelSelected()` /
    `outlineView.rx.modelDoubleClicked()` instead of `target` + `@objc` plumbing. A click maps to its model
    with `try? tableView.rx.model(at: index.row)` once `index.row` is checked against
@@ -899,8 +906,9 @@ forwards it to the tab on screen. Reproduce this with a real navigation, not by 
 responder first: that skips the very state that triggers it. Write-up:
 `Documentations/ResolvedIssues/2026-09-24-sidebar-focus-parked-on-a-navigation-container.md`.
 
-**`StatefulOutlineView` carries two overrides that look removable and are not — keep both where they
-are; their doc comments carry the evidence.** Its `mouseDown(with:)` override, whose body is only `super`,
+**Two of `StatefulOutlineView`'s overrides bear on focus and row geometry, look removable and are not —
+keep both where they are; their doc comments carry the evidence** (its others, the cells kept across a
+reload, are listed in `RuntimeViewerPackages/Sources/AGENTS.md`). Its `mouseDown(with:)` override, whose body is only `super`,
 keeps AppKit from installing its table gesture recognizers, so the outline stays on macOS 26's tracking
 loop: on macOS 27 those recognizers move a single-selection list's selection with a drag only when
 `allowsMultipleSelection` is on, and the loop also takes focus on every click. AppKit logs "Gesture

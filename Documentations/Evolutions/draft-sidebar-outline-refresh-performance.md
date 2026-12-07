@@ -334,11 +334,11 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
    - 证据：第一次（第 3 步之后）完整基准退出码 0，`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms` 达标，`filter cleared | sidebar | rows 20000 | median 62.57 ms` 未达标。修复：`restoreExpansionState()` 改为只折叠过滤展开的行（见详细设计），行为测试 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0、8 个 suite 31 个测试全过。重跑完整基准退出码 0、7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 28.91 ms | p90 38.34 ms`（基线 74.31 / 195.02）；`filter cleared | sidebar | rows 20000 | median 51.84 ms`（基线 149.26），2 千行 24.22 ms（基线 92.91），清空过滤建的 cell 从 74 个降到 37 个；`reload | sidebar | rows 20000` 40.40 ms（基线 64.49）；滚动 `scroll 40 pt, middle` 0.26 ms、`scroll a page, middle` 3.90 ms、`scroll jump` 4.94 ms（基线 0.25 / 3.74 / 4.91），`expand, first Swift section` 0.94 ms（基线 0.95），都与基线持平。
 
-4. **文档** —— 改动地图第 7、8、9 行
+4. **文档**（已完成）—— 改动地图第 7、8、9 行
    - 依赖：步骤 1、2、3
    - 行为：三份 `AGENTS.md` 写明 `StatefulOutlineView` 复用 cell 的契约、分组列表不要在适配器之外刷新、在测试里计时要覆盖依赖
    - 验收：只有文档 → 审阅 diff
-   - 证据：（实现时填）
+   - 证据：只有文档。`git diff --stat`：`RuntimeViewerPackages/Sources/AGENTS.md` +3 −1（looks-removable 清单加上 cell 复用与批量展开）、`RuntimeViewerPackages/Tests/AGENTS.md` +8（计时测试覆盖依赖、两套计时测试的开关与 release 编译）、`RuntimeViewerUsingAppKit/AGENTS.md` +12 −4（分组列表不在适配器之外再刷新；`StatefulOutlineView` 刷新时也复用 cell，`bind(to:)` 要设全上一行设过的状态；*Diagnosing UI Flicker* 里「两个 override」改为指向完整清单）。用户手册（Wiki）不涉及：没有用户可见的界面变化。
 
 **收尾时必须判断两件事**（判断结果写进决策日志）：要不要配套专题文章；有没有引入新术语。
 

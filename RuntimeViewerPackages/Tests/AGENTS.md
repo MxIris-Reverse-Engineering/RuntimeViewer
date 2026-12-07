@@ -62,5 +62,13 @@ Rules for both test targets:
 - **Await Rx through the helpers**: `nextValue(from:where:)` for the first matching element,
   `values(from:during:)` to prove nothing was emitted. Navigation is asserted on `DocumentState`
   (`selectedRuntimeObject`, `tabs`) or on a `MockRouter`.
+- **A test that times something overrides every dependency the timed path resolves.** In a test
+  process an `@Dependency` nothing overrides resolves its test value, about 0.2 ms a resolution, and
+  some test values are not what the app does at all: `runtimeObjectIconRendering`'s draws blank icons.
+  The sidebar benchmark first blamed the cells for 12–16 ms a scrolled page that was all icon lookups.
+  Timing suites are off unless an environment variable turns them on, and are measured in an optimized
+  build: `SidebarOutlinePerformanceTests` (`RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE`, run with
+  `swift test -c release -Xswiftc -enable-testing`) and `ContentTextRenderingPerformanceTests`
+  (`RUNTIME_VIEWER_MEASURE_CONTENT_RENDERING`).
 
 Design notes and the per-ViewModel coverage table: `Documentations/Evolutions/0016-application-viewmodel-tests.md`.
