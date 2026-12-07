@@ -167,8 +167,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
       "state" : {
-        "revision" : "5282f821b5a13712dfcbfc5b6f62a2fe22b123a1",
-        "version" : "3.4.0"
+        "revision" : "9e921a47978415eaf50cfd4ea13cc31e19fb2364",
+        "version" : "3.6.0"
       }
     },
     {
@@ -186,7 +186,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "6a85d4ccd22b898cf7f34125a4f4e630a457f53f"
+        "revision" : "5c7405de7a20d730edc977233c6d3f17a7838c12"
       }
     },
     {
