@@ -184,6 +184,91 @@ struct SidebarOutlinePerformanceTests {
         }
     }
 
+    /// Where the sidebar's cell spends its time: the same list and steps with each kind of cell, each
+    /// of which leaves out or changes one part of the sidebar's. Scrolling does not depend on the
+    /// row count, so one size is enough.
+    @Test("what each part of the sidebar's cell costs", arguments: CellKind.allCases)
+    func cellCost(cellKind: CellKind) {
+        let rowCount = 2_000
+        let fixture = Fixture(variant: .sidebar, rowCount: rowCount, cellKind: cellKind)
+        defer { fixture.tearDown() }
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+        let configuration = "cell \(cellKind.rawValue)"
+
+        let documentHeight = fixture.outlineView.bounds.height
+        let visibleHeight = fixture.scrollView.contentView.bounds.height
+        var pageSteps: [Duration] = []
+        for pageIndex in 1 ... 30 {
+            let originY = visibleHeight * CGFloat(pageIndex)
+            pageSteps.append(Self.measure { fixture.scroll(toOriginY: originY) })
+        }
+        Self.report("scroll a page", configuration: configuration, rowCount: rowCount, durations: pageSteps)
+
+        var jumps: [Duration] = []
+        for jumpIndex in 0 ..< 20 {
+            let originY = (documentHeight - visibleHeight) * CGFloat(jumpIndex) / 19
+            jumps.append(Self.measure { fixture.scroll(toOriginY: originY) })
+        }
+        Self.report("scroll jump", configuration: configuration, rowCount: rowCount, durations: jumps)
+
+        var reloading: [Duration] = []
+        for _ in 0 ..< 5 {
+            reloading.append(Self.measure {
+                fixture.apply(fixture.allSections)
+                fixture.layoutAndDisplay()
+            })
+        }
+        Self.report("reload", configuration: configuration, rowCount: rowCount, durations: reloading)
+
+        #expect(fixture.outlineView.numberOfRows >= rowCount)
+    }
+
+    /// How many cells each operation builds and binds, against the rows it shows: a step that builds
+    /// many more cells than there are rows on screen builds some of them more than once.
+    @Test("cells built per operation", arguments: rowCounts)
+    func cellsBuiltPerOperation(rowCount: Int) throws {
+        let fixture = Fixture(variant: .sidebar, rowCount: rowCount)
+        defer { fixture.tearDown() }
+
+        Self.countCellBuilds("load", in: fixture, rowCount: rowCount) {
+            fixture.apply(fixture.allSections)
+        }
+        Self.countCellBuilds("reload through the adapter", in: fixture, rowCount: rowCount) {
+            fixture.apply(fixture.allSections)
+        }
+        Self.countCellBuilds("reloadData alone", in: fixture, rowCount: rowCount) {
+            fixture.outlineView.reloadData()
+        }
+        let visibleHeight = fixture.scrollView.contentView.bounds.height
+        Self.countCellBuilds("scroll a page", in: fixture, rowCount: rowCount) {
+            fixture.scroll(toOriginY: visibleHeight * 3)
+        }
+        fixture.scroll(toOriginY: 0)
+
+        fixture.outlineView.beginFiltering()
+        for fraction in [0.6, 0.05] {
+            let sections = fixture.sections(keepingFraction: fraction)
+            Self.countCellBuilds("filter keystroke keeping \(fraction), adapter", in: fixture, rowCount: rowCount) {
+                fixture.apply(sections)
+            }
+            Self.countCellBuilds("filter keystroke keeping \(fraction), the view controller's reload", in: fixture, rowCount: rowCount) {
+                fixture.outlineView.reloadData()
+            }
+        }
+        Self.countCellBuilds("filter cleared", in: fixture, rowCount: rowCount) {
+            fixture.outlineView.endFiltering()
+            fixture.apply(fixture.allSections)
+            fixture.outlineView.reloadData()
+        }
+
+        let node = try #require(fixture.collapsedNodesWithNestedTypes(startingAtFractionOfRows: 0.66, count: 1).first)
+        fixture.bringIntoView(node)
+        Self.countCellBuilds("expand", in: fixture, rowCount: rowCount) {
+            fixture.outlineView.expandItem(node)
+        }
+    }
+
     // MARK: - Measuring
 
     private static func measure(_ work: () -> Void) -> Duration {
@@ -192,9 +277,29 @@ struct SidebarOutlinePerformanceTests {
         return ContinuousClock.now - start
     }
 
+    private static func countCellBuilds(_ operation: String, in fixture: Fixture, rowCount: Int, _ work: () -> Void) {
+        fixture.buildCounter.reset()
+        work()
+        fixture.layoutAndDisplay()
+        let visibleRowCount = fixture.outlineView.rows(in: fixture.outlineView.visibleRect).length
+        let columns = [
+            "cells built",
+            operation,
+            "rows \(rowCount)",
+            "cells \(fixture.buildCounter.cellBuildCount)",
+            "section headers \(fixture.buildCounter.sectionHeaderBuildCount)",
+            "rows on screen \(visibleRowCount)",
+        ]
+        print("[SIDEBAR-OUTLINE-BENCHMARK] " + columns.joined(separator: " | "))
+    }
+
     private static let frameBudgetInMilliseconds = 1_000.0 / 120
 
     private static func report(_ measurement: String, variant: Variant, rowCount: Int, durations: [Duration]) {
+        report(measurement, configuration: variant.rawValue, rowCount: rowCount, durations: durations)
+    }
+
+    private static func report(_ measurement: String, configuration: String, rowCount: Int, durations: [Duration]) {
         let milliseconds = durations.map(\.benchmarkMilliseconds).sorted()
         guard let maximum = milliseconds.last else { return }
         let median = milliseconds[milliseconds.count / 2]
@@ -202,7 +307,7 @@ struct SidebarOutlinePerformanceTests {
         let overBudgetCount = milliseconds.filter { $0 > frameBudgetInMilliseconds }.count
         let columns = [
             measurement,
-            variant.rawValue,
+            configuration,
             "rows \(rowCount)",
             "median \(format(median)) ms",
             "p90 \(format(ninetiethPercentile)) ms",
@@ -235,6 +340,43 @@ extension SidebarOutlinePerformanceTests {
 
         var testDescription: String { rawValue }
     }
+
+    /// The cell a fixture's rows get. Each kind but `minimal` and `manualLayout` is the sidebar's
+    /// cell with one part left out or done differently.
+    enum CellKind: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// A copy of the sidebar's `RuntimeObjectCellView`.
+        case sidebar
+        /// One label, set directly.
+        case minimal
+        /// Without the five tooltips each binding sets.
+        case withoutTooltips
+        /// The appearance applied directly instead of through a subscription to `appearanceDriver`.
+        case withoutRxBinding
+        /// The title set as a plain string instead of the attributed one `RowText` makes.
+        case plainTitle
+        /// No icons set on the image views.
+        case withoutIcons
+        /// The same icons, title and binding, laid out by frame in `layout()` instead of through
+        /// nested stack views and Auto Layout.
+        case manualLayout
+
+        var testDescription: String { rawValue }
+    }
+
+    /// Counts the views the fixture's providers build, reset before each counted operation.
+    final class BuildCounter {
+        private(set) var cellBuildCount = 0
+        private(set) var sectionHeaderBuildCount = 0
+
+        func countCellBuild() { cellBuildCount += 1 }
+
+        func countSectionHeaderBuild() { sectionHeaderBuildCount += 1 }
+
+        func reset() {
+            cellBuildCount = 0
+            sectionHeaderBuildCount = 0
+        }
+    }
 }
 
 // MARK: - Fixture
@@ -246,6 +388,7 @@ extension SidebarOutlinePerformanceTests {
         let scrollView: ScrollView
         let outlineView: StatefulOutlineView
         let allSections: [SidebarRuntimeObjectSection]
+        let buildCounter = BuildCounter()
 
         private let allNodes: [SidebarRuntimeObjectCellViewModel]
         private let sectionsRelay = BehaviorRelay<[SidebarRuntimeObjectSection]>(value: [])
@@ -254,7 +397,7 @@ extension SidebarOutlinePerformanceTests {
         private var dataSourceWithoutRxAppKit: SectionsDataSource?
         private let disposeBag = DisposeBag()
 
-        init(variant: Variant, rowCount: Int) {
+        init(variant: Variant, rowCount: Int, cellKind: CellKind = .sidebar) {
             allNodes = Self.makeNodes(rowCount: rowCount)
             allSections = SidebarRuntimeObjectViewModel.makeSections(from: allNodes)
 
@@ -279,24 +422,33 @@ extension SidebarOutlinePerformanceTests {
             window.contentView = scrollView
             window.orderFrontRegardless()
 
-            let usesMinimalCell = variant == .minimalCell
+            let effectiveCellKind: CellKind = variant == .minimalCell ? .minimal : cellKind
             let tagClickedRelay = tagClickedRelay
+            let buildCounter = buildCounter
             let cellProvider: (NSOutlineView, SidebarRuntimeObjectCellViewModel) -> NSView? = { outlineView, cellViewModel in
-                if usesMinimalCell {
+                buildCounter.countCellBuild()
+                switch effectiveCellKind {
+                case .minimal:
                     let cellView = outlineView.box.makeView(ofClass: MinimalCellView.self)
                     cellView.titleLabel.stringValue = cellViewModel.runtimeObject.displayName
                     return cellView
+                case .manualLayout:
+                    let cellView = outlineView.box.makeView(ofClass: ManualLayoutCellView.self)
+                    cellView.bind(to: cellViewModel)
+                    return cellView
+                case .sidebar, .withoutTooltips, .withoutRxBinding, .plainTitle, .withoutIcons:
+                    // As `SidebarRuntimeObjectViewController`'s cell provider does.
+                    let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self, viewBuilder: { SidebarCellView(cellKind: effectiveCellKind) })
+                    cellView.bind(to: cellViewModel)
+                    cellView.tagClicked
+                        .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: $0) }
+                        .emit(to: tagClickedRelay)
+                        .disposed(by: cellView.rx.disposeBag)
+                    return cellView
                 }
-                // As `SidebarRuntimeObjectViewController`'s cell provider does.
-                let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self)
-                cellView.bind(to: cellViewModel)
-                cellView.tagClicked
-                    .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: $0) }
-                    .emit(to: tagClickedRelay)
-                    .disposed(by: cellView.rx.disposeBag)
-                return cellView
             }
             let sectionHeaderProvider: (NSOutlineView, SidebarRuntimeObjectSection) -> NSView? = { outlineView, section in
+                buildCounter.countSectionHeaderBuild()
                 let headerView = outlineView.box.makeView(ofClass: SectionHeaderView.self)
                 headerView.configure(title: section.title)
                 return headerView
@@ -550,8 +702,21 @@ extension SidebarOutlinePerformanceTests {
 
 extension SidebarOutlinePerformanceTests {
     /// A copy of `RuntimeObjectCellView` — layout, `bind(to:)` and `apply(_:)` — which lives in the
-    /// app target. Keep the two alike, or the numbers stop describing the app.
+    /// app target. Keep the two alike, or the numbers stop describing the app. A `cellKind` other
+    /// than `.sidebar` leaves out the one part it names.
     final class SidebarCellView: TableCellView {
+        private let cellKind: CellKind
+
+        init(cellKind: CellKind) {
+            self.cellKind = cellKind
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
         private let primaryIconImageView = ImageView()
 
         private let secondaryIconImageView = ImageView()
@@ -640,6 +805,11 @@ extension SidebarOutlinePerformanceTests {
         func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
             rx.disposeBag = DisposeBag()
 
+            if cellKind == .withoutRxBinding {
+                apply(viewModel.appearance)
+                return
+            }
+
             viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
                 guard let self else { return }
                 apply(appearance)
@@ -648,18 +818,31 @@ extension SidebarOutlinePerformanceTests {
         }
 
         private func apply(_ appearance: RuntimeObjectCellAppearance) {
-            primaryIconImageView.image = appearance.primaryIcon?.image
-            primaryIconImageView.toolTip = appearance.primaryTooltip
+            let showsIcons = cellKind != .withoutIcons
+            let setsTooltips = cellKind != .withoutTooltips
 
-            secondaryIconImageView.image = appearance.secondaryIcon?.image
-            secondaryIconImageView.toolTip = appearance.secondaryTooltip
+            primaryIconImageView.image = showsIcons ? appearance.primaryIcon?.image : nil
+            if setsTooltips {
+                primaryIconImageView.toolTip = appearance.primaryTooltip
+            }
+
+            secondaryIconImageView.image = showsIcons ? appearance.secondaryIcon?.image : nil
+            if setsTooltips {
+                secondaryIconImageView.toolTip = appearance.secondaryTooltip
+            }
             secondaryIconImageView.isHidden = appearance.secondaryIcon == nil
 
-            tertiaryIconImageView.image = appearance.tertiaryIcon?.image
-            tertiaryIconImageView.toolTip = appearance.tertiaryTooltip
+            tertiaryIconImageView.image = showsIcons ? appearance.tertiaryIcon?.image : nil
+            if setsTooltips {
+                tertiaryIconImageView.toolTip = appearance.tertiaryTooltip
+            }
             tertiaryIconImageView.isHidden = appearance.tertiaryIcon == nil
 
-            titleLabel.attributedStringValue = appearance.title.attributedString(in: .list)
+            if cellKind == .plainTitle {
+                titleLabel.stringValue = appearance.title.string
+            } else {
+                titleLabel.attributedStringValue = appearance.title.attributedString(in: .list)
+            }
 
             subtitleLabel.attributedStringValue = appearance.subtitle?.attributedString(in: .list) ?? NSAttributedString()
             subtitleLabel.isHidden = appearance.subtitle == nil
@@ -687,6 +870,74 @@ extension SidebarOutlinePerformanceTests {
             }
             tagStackView.setViews(shownTagButtons, in: .leading)
             tagStackView.isHidden = tags.isEmpty
+        }
+    }
+
+    /// The sidebar cell's icons, title, tooltips and binding, laid out by frame: no stack view and
+    /// no constraint, so no Auto Layout pass for the cell's content.
+    final class ManualLayoutCellView: TableCellView {
+        private static let iconSpacing: CGFloat = 6
+
+        private let iconImageViews = [ImageView(), ImageView(), ImageView()]
+
+        private let titleLabel = Label()
+
+        override func setup() {
+            super.setup()
+            for imageView in iconImageViews {
+                imageView.translatesAutoresizingMaskIntoConstraints = true
+                imageView.contentTintColor = .controlAccentColor
+                addSubview(imageView)
+            }
+            titleLabel.translatesAutoresizingMaskIntoConstraints = true
+            titleLabel.alignment = .left
+            titleLabel.maximumNumberOfLines = 1
+            titleLabel.lineBreakMode = .byTruncatingTail
+            addSubview(titleLabel)
+        }
+
+        func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
+            rx.disposeBag = DisposeBag()
+
+            viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
+                guard let self else { return }
+                apply(appearance)
+            }
+            .disposed(by: rx.disposeBag)
+        }
+
+        private func apply(_ appearance: RuntimeObjectCellAppearance) {
+            let icons = [appearance.primaryIcon, appearance.secondaryIcon, appearance.tertiaryIcon]
+            let tooltips = [appearance.primaryTooltip, appearance.secondaryTooltip, appearance.tertiaryTooltip]
+            for (imageView, (icon, tooltip)) in zip(iconImageViews, zip(icons, tooltips)) {
+                imageView.image = icon?.image
+                imageView.toolTip = tooltip
+                imageView.isHidden = icon == nil
+            }
+            titleLabel.attributedStringValue = appearance.title.attributedString(in: .list)
+            needsLayout = true
+        }
+
+        override func layout() {
+            super.layout()
+            var leadingX: CGFloat = 0
+            for imageView in iconImageViews where !imageView.isHidden {
+                let imageSize = imageView.image?.size ?? .zero
+                imageView.frame = NSRect(
+                    x: leadingX,
+                    y: ((bounds.height - imageSize.height) / 2).rounded(),
+                    width: imageSize.width,
+                    height: imageSize.height
+                )
+                leadingX += imageSize.width + Self.iconSpacing
+            }
+            let titleHeight = titleLabel.cell?.cellSize.height ?? 16
+            titleLabel.frame = NSRect(
+                x: leadingX,
+                y: ((bounds.height - titleHeight) / 2).rounded(),
+                width: max(0, bounds.width - leadingX),
+                height: titleHeight
+            )
         }
     }
 
