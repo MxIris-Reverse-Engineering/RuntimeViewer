@@ -117,6 +117,7 @@
 
 按时间倒序。
 
+- [macOS 15 上工具栏胶囊停在最小宽度，来源名被截成「My M」：背景按钮的 hugging 压过了工具栏的测量拉力](ResolvedIssues/2026-12-07-activity-capsule-held-at-minimum-before-macos26.md)（2026-12-07）—— macOS 26 之前胶囊背后的 textured 按钮用约束贴满胶囊，默认横向 hugging 250 高于工具栏测最大宽度时的拉力 200，胶囊量出的最大宽度就是最小的 160 pt，40 % 落不下去；15.5 的居中排版函数反汇编后与 27.x 一致，排除了标题吃空间。按钮 hugging 降到 1，`ToolbarCenteredItemTests` 在任何系统上把两种样式都摆一遍，修复前 160 对 560 pt。
 - [macOS 15 上 Mac Catalyst 服务一索引 UIKitCore 就崩：macOS 代码在 Catalyst 进程里的 `#available` 判断不可靠](ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md)（2026-12-06）—— 服务插件按 macOS 编译、跑在 Catalyst 进程里，swift-demangling 的 `#available(macOS 26)` 在 macOS 15 上误判为成立，调用了运行时没有的 `String.utf8Span`，跳到地址 0；改为按符号是否存在在插件加载时选旧路径。
 - [换了 SourceEditor 的 pin，构建照样成功，App 一启动就找不到符号](ResolvedIssues/2026-12-06-source-editor-pin-move-built-against-old-release.md)（2026-12-06）—— bridge 的 Copy SourceEditor Frameworks to Products 阶段排在编译之后，而产物目录在框架搜索路径里排在下载目录前面，换 pin 后的第一次构建对着上一次留下的旧版编译、链接，成功之后才把新版放进去，启动时缺符号。拷贝阶段挪到编译之前（原生工程与 Tuist 描述）。发布包里早于上次构建的文件时间起初也被怀疑，对照实验表明阶段挪前之后它不影响结果，没有改。
 - [每次生成 Tuist workspace，Xcode 都问「Use Version on Disk / Keep Xcode Version」](ResolvedIssues/2026-12-03-tuist-workspace-reload-prompt-on-every-generation.md)（2026-12-03）—— 脚本每次生成后都把 `contents.xcworkspacedata` 重排成原生 workspace 的样子，磁盘上那份永远不是 Tuist 会写的，Tuist 就每次先写回自己的版本、脚本再写回重排版，没改动也写两遍；而 Xcode 对打开着的 workspace（IDEKit 的 `responseToExternalChangesToBackingFileForContainer:fileWasRemoved:`），文件一被外部改写就弹框，不比较内容。Tuist 改为生成到隐藏的 `RuntimeViewer-Tuist-Generated.xcworkspace`，脚本据它组装打开的那个，内容相同的文件不写。

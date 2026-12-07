@@ -814,6 +814,11 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
 - The capsule is 40 % of the toolbar wide through UIFoundation's
   `NSToolbar.box.preferredCenteredItemWidthRatio`, set before the toolbar goes into the window: it lays
   nothing out by itself. The ratio goes back to −1, no preference, while the picker is the centered item.
+  **Nothing inside the capsule may hug it at 200 or above**: the toolbar measures an item's widest by
+  pulling its view at 200, and the textured button behind the capsule before macOS 26, pinned to its edges
+  with a button's default 250, held it at its 160-point minimum — the source picker read "My M" on macOS
+  15. That button hugs at 1; `ToolbarCenteredItemTests` lays both designs out on any system
+  (`ToolbarActivityView(showsSourcePicker:usesGlassDesign:)`).
 - **Each style has its own `RuntimeSourcePicker`** (RuntimeViewerUI), as each has its own title item:
   `ToolbarActivityView(showsSourcePicker: true)` holds Xcode 26's, `RuntimeSourcePickerToolbarView` (the
   middle item's view) Xcode 27's, and `MainToolbarController.runtimeSourcePickers` hands both to

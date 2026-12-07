@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import Testing
-import RuntimeViewerUI
+@testable import RuntimeViewerUI
 
 /// Regression suite for a long toolbar title pushing the toolbar's centered item aside.
 ///
@@ -130,6 +130,32 @@ struct ToolbarCenteredItemTests {
         #expect(hitView.map { !$0.isDescendant(of: titleItemView) } ?? true, "the click hit \(hitViewDescription), in the title item")
         #expect(hitView.map { !$0.isDescendant(of: fixture.centeredItemView) } ?? true, "the click hit \(hitViewDescription), in the centered item")
     }
+
+    /// Before macOS 26 the capsule draws a textured button behind it. Pinned to the capsule's edges, the
+    /// button's content hugging (250) outweighed the toolbar's pull when it measures an item's widest
+    /// (200), so the capsule's widest was its 160-point minimum, the 40 % never applied, and the runtime
+    /// source picker in it was cut down to "My M" on macOS 15.
+    @Test("the activity capsule takes its share of the toolbar before macOS 26's design as from it")
+    func activityCapsuleBeforeTheGlassDesignIsAsWideAsWithIt() throws {
+        let glassFixture = Fixture(style: .activityCapsule, capsuleUsesGlassDesign: true)
+        defer { glassFixture.tearDown() }
+        let legacyFixture = Fixture(style: .activityCapsule, capsuleUsesGlassDesign: false)
+        defer { legacyFixture.tearDown() }
+
+        glassFixture.show(title: Self.shortTitle, subtitle: Self.shortSubtitle)
+        legacyFixture.show(title: Self.shortTitle, subtitle: Self.shortSubtitle)
+
+        let glassFrame = try #require(glassFixture.centeredItemFrame())
+        let legacyFrame = try #require(legacyFixture.centeredItemFrame())
+        #expect(
+            glassFrame.width > ToolbarActivityView.minimumWidth,
+            "the capsule is \(glassFrame.width) pt wide with the glass design, no wider than its minimum"
+        )
+        #expect(
+            abs(legacyFrame.width - glassFrame.width) <= 0.5,
+            "the capsule is \(legacyFrame.width) pt wide before the glass design, \(glassFrame.width) pt with it"
+        )
+    }
 }
 
 // MARK: - Fixture
@@ -174,7 +200,9 @@ extension ToolbarCenteredItemTests {
 
         var splitView: NSSplitView { splitViewController.splitView }
 
-        init(style: Style) {
+        /// - Parameter capsuleUsesGlassDesign: In Xcode 26's style, whether the capsule takes the macOS 26
+        ///   design or the one before it, whatever system the test runs on.
+        init(style: Style, capsuleUsesGlassDesign: Bool = ToolbarActivityView.usesGlassToolbarMetrics) {
             switch style {
             case .windowTitle:
                 titleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier, showsActivity: true)
@@ -183,7 +211,7 @@ extension ToolbarCenteredItemTests {
                 centeredItemView = pickerView
             case .activityCapsule:
                 titleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier)
-                let activityView = ToolbarActivityView(showsSourcePicker: true)
+                let activityView = ToolbarActivityView(showsSourcePicker: true, usesGlassDesign: capsuleUsesGlassDesign)
                 activityView.sourcePicker?.title = Self.sourceTitle
                 centeredItemView = activityView
             }

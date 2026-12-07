@@ -72,6 +72,10 @@ public final class ToolbarActivityView: NSControl {
     /// Above the 200 at which the toolbar pulls an item wide when it measures its maximum.
     static let maximumWidthPriority = NSLayoutConstraint.Priority(450)
 
+    /// The background button's horizontal hugging before macOS 26: below that 200, so that the
+    /// button never holds the capsule narrow.
+    static let legacyBackgroundHuggingPriority = NSLayoutConstraint.Priority(1)
+
     /// The text's leading inset, and the gap it keeps from what follows it.
     static let textInset: CGFloat = 6
 
@@ -108,7 +112,7 @@ public final class ToolbarActivityView: NSControl {
         indicatorView.progressRing.isHidden ? nil : indicatorView.progressRing.value
     }
 
-    private let metrics: Metrics = usesGlassToolbarMetrics ? .glass : .legacy
+    private let metrics: Metrics
 
     /// Xcode's scheme picker in the capsule, when the capsule was made with one.
     public let sourcePicker: RuntimeSourcePicker?
@@ -155,9 +159,17 @@ public final class ToolbarActivityView: NSControl {
 
     /// - Parameter showsSourcePicker: Whether the capsule holds the runtime source picker at its
     ///   leading edge, with the text right-aligned.
-    public init(showsSourcePicker: Bool = false) {
+    public convenience init(showsSourcePicker: Bool = false) {
+        self.init(showsSourcePicker: showsSourcePicker, usesGlassDesign: Self.usesGlassToolbarMetrics)
+    }
+
+    /// - Parameter usesGlassDesign: Whether the capsule takes the macOS 26 design — the toolbar's glass
+    ///   platter — or the one before it, the textured button behind it. The system decides; a test may
+    ///   pick either.
+    init(showsSourcePicker: Bool, usesGlassDesign: Bool) {
         sourcePicker = showsSourcePicker ? RuntimeSourcePicker(style: .activityView) : nil
-        if Self.usesGlassToolbarMetrics {
+        metrics = usesGlassDesign ? .glass : .legacy
+        if usesGlassDesign {
             legacyBackgroundButton = nil
         } else {
             let button = NSButton()
@@ -166,6 +178,11 @@ public final class ToolbarActivityView: NSControl {
             button.title = ""
             button.isEnabled = false
             button.refusesFirstResponder = true
+            // Below the toolbar's pull when it measures the capsule's widest (200). Pinned to the
+            // capsule's edges, a button's own hugging (250) held the capsule at its 160-point
+            // minimum, so the 40 % never applied and the source picker was cut short. Xcode sizes its
+            // button by frame and never meets this.
+            button.setContentHuggingPriority(Self.legacyBackgroundHuggingPriority, for: .horizontal)
             legacyBackgroundButton = button
         }
         super.init(frame: NSRect(x: 0, y: 0, width: Self.minimumWidth, height: metrics.height))
