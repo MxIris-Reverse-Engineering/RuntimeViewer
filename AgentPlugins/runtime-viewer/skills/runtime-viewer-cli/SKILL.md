@@ -4,9 +4,10 @@ description: >-
   Reading Objective-C and Swift interfaces, class hierarchies and member addresses from a live
   runtime — this Mac, Mac Catalyst, an attached process, a Bonjour peer — with
   runtime-viewer-cli, RuntimeViewer's command-line tool: images, types, search, interface,
-  members, specialize, export, callers, callees, references, symbolicate, sources, attach and
-  its background host. Read before running it. Triggers on runtime-viewer-cli, RuntimeViewer
-  CLI, "export this framework's headers", "who calls this method".
+  members, specialize, export, callers, callees, references, symbolicate, functions,
+  disassemble, sources, attach and its background host. Read before running it. Triggers on
+  runtime-viewer-cli, RuntimeViewer CLI, "export this framework's headers", "who calls this
+  method", "disassemble this method".
 ---
 
 # runtime-viewer-cli
@@ -62,6 +63,8 @@ flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --h
 | What a function or method calls, sends and uses, in order | `callees <target> [--image <image>] [--include-runtime] [--limit <n>]` |
 | Who uses a class or a Swift type | `references <type> [--image <image>] [--scope image\|indexed] [--limit <n>]` |
 | What an address is: a function and the offset into it, a stub, a slot, a string | `symbolicate <address>... [--image <image>]` |
+| An image's functions, named or not; who calls one nothing names | `functions --image <image> [--unnamed-only] [--matching <text>] [--limit <n>]` |
+| A function's code, every address named in a comment | `disassemble --image <image> (--address <address> \| --name <name>)` |
 | A running process as a source | `attach <pid \| name>`, later `detach` (§6) |
 | The background host | `host [status]`, `host stop`, `host restart`, `host run` (§5) |
 
@@ -93,6 +96,22 @@ runtime-viewer-cli callers '-[NSWindow makeKeyAndOrderFront:]' --image AppKit --
 runtime-viewer-cli callers makeKeyAndOrderFront: --selector --limit 200 --json
 runtime-viewer-cli callees _objc_storeStrong --image libobjc --include-runtime
 runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
+```
+
+`functions` and `disassemble` print the lines `swift-section functions` / `disassemble` print, word
+for word — a C name keeps its leading underscore here, unlike in `callers` / `callees`. When
+nothing matches, `functions` prints `No functions matched in <image>.` where `swift-section` prints
+nothing; each reports its count on stderr. Both need
+`--image`; the image need not be indexed. A function nothing names is listed and headed with
+who calls it and where its address is taken (`(only called from …)`, `(no caller found)`),
+which takes a scan of the whole image. `--name` must equal the whole name, as spelled
+(`-[NSOperation start]`, `_CFRelease`, `_$s…`; a Swift name rebuilt from metadata is `$s…`) or demangled; a name several functions share fails
+with their addresses — use `--address`, any address inside the function. `--matching` is a
+case-sensitive substring of the printed name.
+
+```bash
+runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
+runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
 ```
 
 ## 2. How names resolve

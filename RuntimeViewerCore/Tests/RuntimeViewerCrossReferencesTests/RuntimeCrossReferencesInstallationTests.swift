@@ -21,7 +21,7 @@ struct RuntimeCrossReferencesInstallationTests {
         RuntimeEngine.registerSharedHandlers(on: connection, engine: RuntimeEngine(source: .local))
 
         let installedNames = connection.installedNames
-        for commandName: RuntimeEngine.CommandName in [.crossReferenceCallees, .crossReferenceCallers, .crossReferenceTypeReferences] {
+        for commandName: RuntimeEngine.CommandName in [.crossReferenceCallees, .crossReferenceCallers, .crossReferenceTypeReferences, .crossReferenceFunctions, .crossReferenceDisassemble] {
             #expect(installedNames.contains(commandName.commandName))
         }
         #expect(Set(installedNames).count == installedNames.count)

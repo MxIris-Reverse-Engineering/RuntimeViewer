@@ -12,7 +12,9 @@ public enum CommandLineProtocol {
     /// - 3: `callers` / `callees` / `references` / `symbolicate` and their
     ///   results, and the failure codes `targetNotFound` and
     ///   `crossReferencesUnavailable`; a version 2 host cannot decode them.
-    public static let version = 3
+    /// - 4: `functions` / `disassemble` and their results; a version 3 host
+    ///   cannot decode them.
+    public static let version = 4
 }
 
 /// Version of the tool and of the host it starts.

@@ -70,6 +70,10 @@ public actor CommandExecutor {
             return .crossReferences(try await crossReferenceFailures { try await typeReferences(command, progress: progress) })
         case .symbolicate(let command):
             return .symbolications(try await crossReferenceFailures { try await symbolicate(command) })
+        case .functions(let command):
+            return .functionList(try await crossReferenceFailures { try await functions(command) })
+        case .disassemble(let command):
+            return .disassembly(try await crossReferenceFailures { try await disassemble(command) })
         case .listSources(let command):
             return .sources(try await listSources(command))
         case .attach(let command):
@@ -243,6 +247,34 @@ public actor CommandExecutor {
         return SymbolicationsResult(symbolications: symbolications.map(RuntimeAddressSymbolicationRow.init))
     }
 
+    private func functions(_ command: FunctionsCommand) async throws -> FunctionListResult {
+        let engine = try await sourceResolver.resolve(command.source)
+        let imagePath = try await functionImagePath(command.image, engine: engine)
+        let options = RuntimeFunctionListOptions(
+            listsOnlyUnnamedFunctions: command.listsOnlyUnnamedFunctions,
+            displayNameSubstring: command.displayNameSubstring,
+            resultLimit: command.limit
+        )
+        let list = try await engine.functions(inImageAt: imagePath, options: options)
+        return FunctionListResult(imagePath: imagePath, functions: list.functions, matchedCount: list.matchedCount, isComplete: list.isComplete)
+    }
+
+    private func disassemble(_ command: DisassembleCommand) async throws -> DisassemblyResult {
+        let engine = try await sourceResolver.resolve(command.source)
+        let imagePath = try await functionImagePath(command.image, engine: engine)
+        let disassembly = try await engine.disassembly(of: command.function, inImageAt: imagePath)
+        return DisassemblyResult(function: disassembly.function, text: disassembly.text)
+    }
+
+    /// The one image `--image` names, loaded. An empty name is a mistake,
+    /// not every loaded image, as it is for the type commands.
+    private func functionImagePath(_ image: String, engine: RuntimeEngine) async throws -> String {
+        guard !image.isEmpty else {
+            throw CommandFailure(code: .invalidArgument, message: "--image names the image the function is in; it cannot be empty.")
+        }
+        return try await ImageResolver(engine: engine).resolveImagePaths(image)[0]
+    }
+
     /// The one image `--image` names, loaded and indexed — a cross-reference
     /// query reads indexed images only.
     private func crossReferenceImagePath(_ image: String?, engine: RuntimeEngine) async throws -> String? {
@@ -289,11 +321,11 @@ public actor CommandExecutor {
                 throw CommandFailure(code: .crossReferencesUnavailable, message: error.localizedDescription)
             case .imageNotFound, .imageNotIndexed:
                 throw CommandFailure(code: .imageNotFound, message: error.localizedDescription)
-            case .functionNotFound, .memberNotFound, .targetNotFound:
+            case .functionNotFound, .memberNotFound, .targetNotFound, .functionNameNotFound:
                 throw CommandFailure(code: .targetNotFound, message: error.localizedDescription)
             case .typeNotFound:
                 throw CommandFailure(code: .typeNotFound, message: error.localizedDescription)
-            case .selectorHasNoCallees, .addressNeedsImage, .ambiguousTarget:
+            case .selectorHasNoCallees, .addressNeedsImage, .ambiguousTarget, .ambiguousFunctionName:
                 throw CommandFailure(code: .invalidArgument, message: error.localizedDescription + Self.imageHint(for: error))
             }
         } catch let error as RuntimeNetworkRequestError where error.isUnknownCommand {
@@ -304,6 +336,7 @@ public actor CommandExecutor {
     private static func imageHint(for error: RuntimeCrossReferenceError) -> String {
         switch error {
         case .addressNeedsImage, .ambiguousTarget: " Pass --image."
+        case .ambiguousFunctionName: " Pass --address."
         default: ""
         }
     }

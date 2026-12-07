@@ -25,6 +25,10 @@ struct ProtocolCodingTests {
         .callees(CalleesCommand(target: "0x1880a1000", image: "AppKit", includesRuntimeHelperCalls: true, limit: 5)),
         .typeReferences(TypeReferencesCommand(typeName: "NSWindow", image: "AppKit", scope: .indexed, limit: 200)),
         .symbolicate(SymbolicateCommand(addresses: [0x1880a1000, 0x10], image: "AppKit")),
+        .functions(FunctionsCommand(source: .local, image: "Foundation", listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", limit: 20)),
+        .functions(FunctionsCommand(image: "/usr/lib/libobjc.A.dylib")),
+        .disassemble(DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"))),
+        .disassemble(DisassembleCommand(source: .attachedProcess(processIdentifier: 42), image: "Foundation", function: .address(0x1_80BF_F334))),
         .listSources(ListSourcesCommand(waitSeconds: 5)),
         .attach(AttachCommand(target: .processIdentifier(550))),
         .attach(AttachCommand(target: .processName("Finder"))),
@@ -57,6 +61,18 @@ struct ProtocolCodingTests {
         .symbolications(SymbolicationsResult(symbolications: [
             RuntimeAddressSymbolicationRow(RuntimeAddressSymbolication(address: 0x10, imagePath: nil, segmentName: nil, sectionName: nil, kind: .unmapped, summary: "unmapped")),
         ])),
+        .functionList(FunctionListResult(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", functions: [
+            RuntimeFunctionRow(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", address: "0x180bff334", size: 1344, name: "-[NSOperation start]", nameSource: "symbol", displayName: "-[NSOperation start]", context: nil),
+            RuntimeFunctionRow(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", address: "0x180bcf260", size: 76, name: nil, nameSource: nil, displayName: nil, context: RuntimeFunctionRow.Context(
+                summary: "address taken in ___NSMapTableCallback",
+                callers: [],
+                addressTakers: [RuntimeFunctionRow.Mention(address: "0x180bc0000", name: "___NSMapTableCallback")]
+            )),
+        ], matchedCount: 2279, isComplete: false)),
+        .disassembly(DisassemblyResult(
+            function: RuntimeFunctionRow(imagePath: "/usr/lib/libobjc.A.dylib", address: "0x1800010", size: 8, name: "_objc_storeStrong", nameSource: "symbol", displayName: "_objc_storeStrong", context: nil),
+            text: "_objc_storeStrong  libobjc.A.dylib  0x1800010  8 bytes  (symbol)\n0x1800010  ret\n"
+        )),
         .sources(SourcesResult(hosts: [
             SourceHost(hostIdentifier: "host.local", hostName: "This Mac", sources: [
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),

@@ -29,6 +29,8 @@ public enum RuntimeCrossReferences {
             registrar.register(PreparedByteCountCommand.self)
             registrar.register(SymbolicateCommand.self)
             registrar.register(LocateSymbolCommand.self)
+            registrar.register(FunctionsCommand.self)
+            registrar.register(DisassembleCommand.self)
         }
     }
 

@@ -168,6 +168,38 @@ extension RuntimeCrossReferences {
     }
 }
 
+extension RuntimeCrossReferences {
+    /// An image's functions.
+    struct FunctionsCommand: RuntimeEngineCommand {
+        let imagePath: String
+        let options: RuntimeFunctionListOptions
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceFunctions.commandName }
+
+        /// The image listed, whose owner answers.
+        var subjectImagePath: String? { imagePath }
+
+        func perform(on engine: RuntimeEngine) async throws -> RuntimeFunctionList {
+            try await CrossReferenceQuery(engine: engine).functions(inImageAt: imagePath, options: options)
+        }
+    }
+
+    /// One function's annotated disassembly.
+    struct DisassembleCommand: RuntimeEngineCommand {
+        let function: RuntimeFunctionSelector
+        let imagePath: String
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceDisassemble.commandName }
+
+        /// The image the function is in, whose owner decodes it.
+        var subjectImagePath: String? { imagePath }
+
+        func perform(on engine: RuntimeEngine) async throws -> RuntimeFunctionDisassembly {
+            try await CrossReferenceQuery(engine: engine).disassembly(of: function, inImageAt: imagePath)
+        }
+    }
+}
+
 private extension RuntimeCrossReferenceScope {
     /// The one image a query in this scope scans, if it scans one.
     var scannedImagePath: String? {

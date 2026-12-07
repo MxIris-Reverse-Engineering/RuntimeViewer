@@ -303,7 +303,9 @@ the whole `TypeIndexing` product and finds the module a Swift type the SDK moved
 each module interface it generates once it has read it and generates two at a time: with `0.1.0` each service's
 SourceKitService grew to tens of GB, keeping every interface open. `0.1.0` was the first release; it needs
 swift-apinotes `0.3.0`, the first release whose Objective-C members are public.
-MachOKitExtensions is declared `from: "3.4.0"` in `RuntimeViewerCore`, the first release that records functions
+MachOKitExtensions is declared `from: "3.6.0"` in `RuntimeViewerCore`, the first release with `MachODisassembly`,
+which MachOSwiftSection decodes a function with for the `Functions` / `Disassemble` engine commands, CLI
+subcommands and MCP tools; `3.5.0` added nothing this app uses. `3.4.0` was the first that records functions
 whose address is taken, which MachOSwiftSection `0.28.0` and MachOObjCSection `0.10.102` require (on `3.3.0`
 selector references go unrecognised). `3.3.0` was the first that says where a C++ signature spells each named
 type (`CPlusPlusSymbolName.parameterTypeReferences`), which the C++ interface prints as class names, and that
