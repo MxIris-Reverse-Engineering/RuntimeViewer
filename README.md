@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="Resources/Screenshots/Overview.png" alt="Runtime Viewer inspecting DVTFoundation, WebKit, and Catalyst UIKitCore side by side">
+  <img src="Resources/Screenshots/Overview.png" alt="Runtime Viewer showing the Objective-C interface of NSScrollView in Xcode's source editor, with AppKit's objects in the sidebar and the class hierarchy in the inspector">
 </p>
 
 ## Powered By
@@ -168,32 +168,32 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="Resources/Screenshots/ObjCInterface.png" alt="Objective-C class interface with ivar offsets and subclass inspector">
-      <p><b>Objective-C Interfaces</b><br>Headers reconstructed straight from Mach-O, annotated with ivar offsets and IMP addresses. The inspector lists every subclass found in the image.</p>
+      <img src="Resources/Screenshots/SwiftInterface.png" alt="The Swift interface of SwiftUI.NavigationSplitView in Xcode's source editor, with the Specializations inspector">
+      <p><b>Swift &amp; Objective-C Interfaces</b><br>Interfaces generated straight from Mach-O, shown in a reconstruction of Xcode's own source editor with code folding and type-defined jumps; notes mark what the binary leaves out. Generic types can be specialized from the inspector.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="Resources/Screenshots/Protocols.png" alt="Objective-C protocol with conforming types listed in the inspector">
-      <p><b>Protocols &amp; Conforming Types</b><br>Browse protocol declarations with their required and optional members, and jump to every type that conforms to them.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="Resources/Screenshots/SwiftTypeLayout.png" alt="Specialized Swift generic struct annotated with type layout and field offsets">
-      <p><b>Swift Interfaces &amp; Type Layout</b><br>Swift types come with size, stride, alignment, extra inhabitant counts, and per-field offsets rendered inline as comments.</p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="Resources/Screenshots/GenericSpecialization.png" alt="Specialize dialog with a searchable type picker for a generic parameter">
-      <p><b>Generic Specialization</b><br>Bind concrete types to generic parameters through a searchable picker that respects the parameter's protocol constraints.</p>
+      <img src="Resources/Screenshots/Find.png" alt="The Find navigator listing matches for scrollPocket across AppKit, with the selected match highlighted in NSWindow">
+      <p><b>Find</b><br>Search the interfaces of every indexed image at once, then step through each match with the editor's find bar.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="Resources/Screenshots/DyldSharedCache.png" alt="Dyld shared cache tree with the export wizard's image selection step">
-      <p><b>Dyld Shared Cache &amp; Export</b><br>Browse the shared cache as a file tree, then export interfaces for any subset of its 3,000+ images through the multi-step wizard.</p>
+      <img src="Resources/Screenshots/CrossReferences.png" alt="The call hierarchy of -[NSScrollView tile] in the navigator, with NSScrollView's type references in the inspector">
+      <p><b>Cross References</b><br>Call hierarchies, callees and type references, read straight from arm64 code.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="Resources/Screenshots/TabsAndHistory.png" alt="Tabbed windows with the navigation history back menu open">
-      <p><b>Tabs &amp; Navigation History</b><br>Open runtime objects in tabs and retrace your path with Xcode-style back/forward navigation history.</p>
+      <img src="Resources/Screenshots/CPlusPlus.png" alt="CA::Layer from QuartzCore with its member functions, selected in the sidebar's tree of C++ namespaces">
+      <p><b>C++ Classes &amp; Namespaces</b><br>Classes and namespaces recovered from run-time type information, vtables and symbols, listed beside the image's Objective-C and Swift objects.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="Resources/Screenshots/EditorPanes.png" alt="Two editor panes side by side: SwiftUI.NavigationSplitView in Swift and NSSplitView in Objective-C, each with its own tabs and jump bar">
+      <p><b>Editor Panes</b><br>Split the editor side by side or stacked; every pane keeps its own tabs, history and jump bar.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="Resources/Screenshots/OpenFiles.png" alt="RuntimeViewer.app opened from disk: its bundle's tree in the sidebar and a class from its AppKitPlus framework in the editor">
+      <p><b>Files from Disk</b><br>Open a Mach-O file, an app or framework bundle, a folder or a dyld shared cache in a window of its own, without running it.</p>
     </td>
   </tr>
 </table>

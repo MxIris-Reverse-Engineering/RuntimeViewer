@@ -4,7 +4,7 @@ A runtime source is where a window reads its images from: this Mac, the Mac Cata
 process you attached to, another Runtime Viewer on your network, frameworks you loaded, or a file on
 disk. This page explains each kind and how to switch between them.
 
-![Three windows, each on its own source: Xcode attached as a process, My Mac, and My Mac (Mac Catalyst)](https://raw.githubusercontent.com/MxIris-Reverse-Engineering/RuntimeViewer/next/Resources/Screenshots/Overview.png)
+![Three windows, each on its own source: Xcode attached as a process, My Mac, and My Mac (Mac Catalyst)](https://raw.githubusercontent.com/MxIris-Reverse-Engineering/RuntimeViewer/next/Resources/Screenshots/RuntimeSources.png)
 
 ## One Source per Window
 
