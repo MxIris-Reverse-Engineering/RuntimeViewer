@@ -5,7 +5,12 @@ import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 import SnapKit
 
-final class InspectorSwiftSpecializationViewController: UXEffectViewController<InspectorSwiftSpecializationViewModel> {
+final class InspectorSwiftSpecializationViewController: BaseEffectViewController<InspectorSwiftSpecializationViewModel> {
+    // MARK: - Relays
+
+    /// Commands chosen in a row's context menu.
+    private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
+
     // MARK: - Subviews
 
     private let headerLabel = Label()
@@ -16,22 +21,24 @@ final class InspectorSwiftSpecializationViewController: UXEffectViewController<I
         titleFont: .systemFont(ofSize: 13)
     )
 
-    override var contentViewUsingSafeArea: Bool { true }
+    override var containerViewUsingSafeArea: Bool { true }
 
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        contentView.hierarchy {
+        containerView.hierarchy {
             headerLabel
             scrollView
             emptyLabel
             addSpecializationButton
         }
 
+        // At the page's top edge: the tab switcher leaves the gap above the page (`TabViewController.pageTopSpacing`).
         headerLabel.snp.makeConstraints { make in
-            make.top.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(8)
+            make.top.equalTo(view.safeAreaLayoutGuide)
+            make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(8)
         }
 
         scrollView.snp.makeConstraints { make in
@@ -69,20 +76,23 @@ final class InspectorSwiftSpecializationViewController: UXEffectViewController<I
     override func setupBindings(for viewModel: InspectorSwiftSpecializationViewModel) {
         super.setupBindings(for: viewModel)
 
-        let selectSpecialization: Signal<InspectorSwiftSpecializationCellViewModel> = tableView.rx
-            .itemClicked()
-            .compactMap { [weak tableView] index -> InspectorSwiftSpecializationCellViewModel? in
-                guard let tableView,
-                      index.row >= 0,
-                      index.row < tableView.numberOfRows
-                else { return nil }
-                return try? tableView.rx.model(at: index.row)
-            }
-            .asSignal(onErrorSignalWith: .empty())
+        // A plain click opens the row in place; ⌥ and ⇧⌥ open it elsewhere, as
+        // in the sidebar.
+        let rowClicks = tableView.rx.rowClicks(of: InspectorSwiftSpecializationCellViewModel.self)
+
+        tableView.installContextMenu { [weak tableView, runtimeObjectActionRequestedRelay] clickedRow in
+            guard let tableView, let cellViewModel: InspectorSwiftSpecializationCellViewModel = try? tableView.rx.model(at: clickedRow) else { return [] }
+            return RuntimeObjectAction.contextMenuItems(for: cellViewModel.runtimeObject, reportingTo: runtimeObjectActionRequestedRelay)
+        }
+        .disposed(by: rx.disposeBag)
 
         let input = InspectorSwiftSpecializationViewModel.Input(
             addSpecializationClicked: addSpecializationButton.rx.click.asSignal(),
-            selectSpecializationClicked: selectSpecialization
+            selectSpecializationClicked: rowClicks.filter { $0.destination == .focusedTab }.map(\.model),
+            runtimeObjectActionRequested: .merge(
+                rowClicks.compactMap { RuntimeObjectAction.request(for: $0.model.runtimeObject, clickedTowards: $0.destination) },
+                runtimeObjectActionRequestedRelay.asSignal()
+            )
         )
 
         let output = viewModel.transform(input)

@@ -25,7 +25,7 @@ Release notes live at `Changelogs/<tag>.md` and are picked up automatically by
 ## Pre-flight: the helper daemon protocol version
 
 `RuntimeViewerServiceVersion` in
-`RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeRequestResponse.swift`
+`RuntimeViewerCore/Sources/RuntimeViewerCommunication/HelperService/RuntimeViewerMachService.swift`
 is the **only** signal that makes an installed client replace its privileged
 helper. `HelperServiceManager.checkServiceVersionAndReinstallIfNeeded()`
 compares the running daemon's reported version against this constant on every
@@ -39,18 +39,56 @@ whenever anything there changed:
 ```bash
 # -G, not -S: bumping the value leaves the number of occurrences unchanged, so
 # a pickaxe search walks straight past every bump commit to the one that
-# introduced the constant.
-LAST_BUMP=$(git log -1 --format=%H -G'RuntimeViewerServiceVersion: String = ' \
-    -- RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeRequestResponse.swift)
+# introduced the constant. -G also stops at a commit that only moved the
+# constant to another file, so take the first commit whose value differs from
+# its parent's. The search covers the whole module because the file has moved.
+service_version_at() {
+    git grep -h -o -E 'RuntimeViewerServiceVersion: String = "[^"]+"' "$1" \
+        -- RuntimeViewerCore/Sources/RuntimeViewerCommunication
+}
+LAST_BUMP=$(git log --format=%H -G'RuntimeViewerServiceVersion: String = ' \
+        -- RuntimeViewerCore/Sources/RuntimeViewerCommunication |
+    while read -r commit; do
+        if [ "$(service_version_at "$commit")" != "$(service_version_at "$commit^")" ]; then
+            echo "$commit"
+            break
+        fi
+    done)
 
+# The daemon's entry point moved from RuntimeViewerPackages to RuntimeViewerCore;
+# both paths stay listed so a last bump from before the move shows it as a
+# rename with no changed lines rather than as a new file.
 git diff --stat "$LAST_BUMP"..HEAD -- \
     RuntimeViewerCore/Sources/RuntimeViewerCommunication \
+    RuntimeViewerCore/Sources/RuntimeViewerService \
     RuntimeViewerPackages/Sources/RuntimeViewerService \
     RuntimeViewerUsingAppKit/com.JH.RuntimeViewerService \
     RuntimeViewerServer
 ```
 
-Ignore `Package.resolved` churn in that output; judge on source files.
+Ignore `Package.resolved` churn in that output; judge on source files. The
+daemon's own dependencies are the exception: it links swift-helper-service (the
+server and its services), swift-injection-peer (the injected-endpoint
+registry), MachInjector and SwiftyXPC, so a new version of any of them changes
+the daemon even when no source file above moved, and that diff does not show
+it. Compare their pins in the Distribution workspace, which is what release
+archives resolve; any difference between the two lists is a daemon change:
+
+```bash
+for revision in "$LAST_BUMP" HEAD; do
+    echo "== $revision"
+    git show "${revision}:RuntimeViewer-Distribution.xcworkspace/xcshareddata/swiftpm/Package.resolved" \
+        | grep -A5 -E '"identity" : "(swift-helper-service|swift-injection-peer|machinjector|swiftyxpc)"' \
+        | grep -E '"(identity|version|revision)"'
+done
+```
+
+`1.9.0` is a bump this check would have asked for three times over. SwiftyXPC
+went from 0.5.104 to 0.5.105 in `v3.0.0-beta.5` and MachInjector from 0.5.1 to
+0.6.1 in `v3.0.0-beta.7`, both shipped with the constant still at `1.8.0`; then
+swift-helper-service 0.4.0 made the daemon check a payload's architecture and
+signature before injecting, in a commit whose daemon-side source changes were
+comments only.
 
 Getting this wrong fails silently in the worst direction: the release notes
 describe a daemon-side fix, the build genuinely contains it, and no installed
@@ -73,13 +111,19 @@ cutting (e.g. `v2.0.0-RC.4`, `v2.0.0`, `v2.1.0`).
 ```
 
 Drop `--upload-to-github` and `--commit-push` (and optionally `--update-appcast`)
-for a local dry-run that only produces the signed, notarized zip under
-`Products/Archives/`. Useful flags for iteration:
+for a local dry-run that only produces the signed, notarized
+`RuntimeViewer-macOS.zip` and its `RuntimeViewer-macOS-dSYMs.zip` at the
+repository root (the archive itself is under `Products/Archives/`). Useful flags
+for iteration:
 
 - `--channel beta` — force a pre-release channel (otherwise inferred).
 - `--skip-notarization` — skip the Apple notarization round-trip (dry-run only;
   must NOT be used for the actual release).
 - `--skip-open-finder` — don't open Finder to the output on success.
+- `--derived-data <dir>` — build in a DerivedData of your own instead of the
+  shared `/Volumes/DerivedData/RuntimeViewer/Archive` (`./DerivedData` when
+  that volume is absent), so a rehearsal does not share a build with another
+  run of the script.
 - `--ed-key-file <path>` — sign with an explicit PEM instead of the login
   Keychain; used by CI.
 
@@ -99,6 +143,51 @@ CI watches `.github/workflows/release.yml`; it writes the
 `SPARKLE_PRIVATE_KEY` secret to a tempfile and passes
 `--ed-key-file` to `ArchiveScript.sh`. Tag pushes always create/upload the
 GitHub Release and commit the updated `docs/appcast.xml` back to `main`.
+
+**After the appcast pull request has merged, merge `main` into `next`**
+(`git fetch origin && git switch next && git merge origin/main`). Releases are
+tagged on `next`: the next release appends its entry to `next`'s copy of
+`docs/appcast.xml`, and that file then replaces `main`'s, so a `next` that lacks
+the previous release's appcast commit drops that release from the live feed.
+
+**After a stable release (`vX.Y.Z`), also merge `next` into `main`** at the
+release's tag, through a pull request (`main`'s ruleset rejects direct pushes):
+`main` carries the code of the latest stable release, so the repository's front
+page and the agent plugin's marketplace match what users run. Pre-releases are
+not merged into `main`.
+
+Things that bite when dispatching by hand:
+
+- **`gh workflow run` uses the workflow file from `--ref`, which defaults to
+  `main`.** Releases are cut from `next`, whose `release.yml` can be newer than
+  `main`'s copy (the last stable release's), so pass `--ref next`.
+- **A dry run from a branch** builds, signs and notarizes without publishing:
+
+  ```bash
+  gh workflow run release.yml --ref next \
+      -f tag=v3.0.0-beta.5 -f ref=next -f create_release=false -f runner=self-hosted
+  ```
+
+  Never combine a branch `ref` with `create_release=true`. `gh release create`
+  is not given `--target`, so a tag that does not exist yet is created on the
+  default branch; and a branch checkout is not a detached HEAD, so the appcast
+  commit is pushed to that branch instead of going to `main` through a pull
+  request. Publish from a pushed tag.
+- **Tag pushes run on the `xcode-27` GitHub image.** Only a dispatch can pick
+  `runner=self-hosted`.
+- **On a self-hosted runner the Xcode switch is skipped** when `xcodebuild
+  -version` already reports the wanted version. `setup-xcode` otherwise runs
+  `sudo xcode-select -s` unconditionally, and without passwordless sudo the job
+  waits on a password prompt in the runner's terminal.
+- **A self-hosted runner must not sleep mid-job.** The job signs from a
+  temporary `app-signing` keychain whose password is random and discarded.
+  It no longer locks on sleep, and the archive step runs under `caffeinate -i`.
+  If a "codesign wants to use the app-signing keychain" dialog ever appears
+  anyway, no password will satisfy it: cancel it and rerun the job.
+- **Archives keep Xcode 27's new package PIF builder off**
+  (`-IDEEnableNewPackagePIFBuilder=NO` in `ArchiveScript.sh`); with it on, every
+  package loses x86_64. See
+  [`ResolvedIssues/2026-09-27-release-archive-packages-lost-x86-64.md`](ResolvedIssues/2026-09-27-release-archive-packages-lost-x86-64.md).
 
 ## EdDSA key management
 
@@ -161,7 +250,10 @@ other app that trusts the current public key.
 
 ## Rolling back a bad release
 
-Sparkle never downgrades, so:
+Sparkle never downgrades: it offers only a build numbered higher than the
+running one, and the app also turns down a release whose version
+(`sparkle:shortVersionString`) is lower than its own (`UpdateEligibility` in
+`RuntimeViewerSettings`). So:
 
 - **Preferred:** ship a higher-versioned hotfix ASAP. Users auto-upgrade away
   from the broken build.
@@ -248,6 +340,40 @@ Ed25519 implementation (CryptoKit's `Curve25519.Signing.PublicKey` over the raw
 archive bytes is enough). This is the check that catches a signing key that has
 drifted from the one baked into the build.
 
+## Symbolicating a crash report
+
+Every release after v3.0.0-beta.10 carries `RuntimeViewer-macOS-dSYMs.zip`
+beside the app: the dSYMs of every binary in the app that the archive built —
+the executable, the service plugin, the XPC services, the Catalyst helper, the
+helper daemon, the command-line tool, the injection payloads and the frameworks
+built here. The archive's other dSYMs, those of the macro plugins, are left out:
+they run inside the compiler and never ship. `ArchiveScript.sh` refuses to
+publish when no dSYM matches the app's executable.
+
+Archiving strips the app's executable, so without its dSYM a crash report shows
+the frames of everything linked into it (the whole application layer) only as
+`RuntimeViewer + <offset>`. The service plugin keeps its symbol table: the
+frames of the processes it runs in (My Mac, files, Mac Catalyst, Load
+Frameworks) come with function names, but no file or line. **Releases up to and
+including v3.0.0-beta.10 kept no dSYMs**, and a rebuild of their tag does not
+reproduce their UUIDs; frames in their executable can only be located by
+reverse engineering the released binary.
+
+A dSYM serves only the build it came from. Compare the UUID the report lists for
+the image (`Binary Images`, or `usedImages` in an `.ips` file) with the dSYM's,
+then resolve the addresses with the image's load address from the same report:
+
+```bash
+gh release download <tag> --pattern RuntimeViewer-macOS-dSYMs.zip --dir /tmp/rv-dsyms
+ditto -x -k /tmp/rv-dsyms/RuntimeViewer-macOS-dSYMs.zip /tmp/rv-dsyms
+dwarfdump --uuid /tmp/rv-dsyms/dSYMs/RuntimeViewer.app.dSYM
+atos -o /tmp/rv-dsyms/dSYMs/RuntimeViewer.app.dSYM -arch arm64 -l <load address> <address>...
+```
+
+Use the dSYM of the image the frame is in (`RuntimeViewerServicePlugin.bundle.dSYM`
+for the plugin, and so on) and the report's architecture (`x86_64` on an Intel
+Mac).
+
 ## Where things live
 
 - Feed URL: `https://mxiris-reverse-engineering.github.io/RuntimeViewer/appcast.xml`
@@ -259,6 +385,8 @@ drifted from the one baked into the build.
 - Feed URL declaration: `Info.plist` key `SUFeedURL` (hardcoded because
   xcconfig's `//` comment rule mangles URLs).
 - Release notes: `Changelogs/<tag>.md`.
+- Symbols for crash reports: `RuntimeViewer-macOS-dSYMs.zip` on each GitHub
+  Release after v3.0.0-beta.10 (see *Symbolicating a crash report*).
 - CI workflow: `.github/workflows/release.yml`.
 - Release driver: `ArchiveScript.sh`.
 - Outstanding integration follow-ups:

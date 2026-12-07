@@ -56,8 +56,8 @@ final class SimulatorRuntimeViewerInstallerService {
             return SimulatorRuntimeViewerArtifact(version: version, appURL: appURL, downloadedAt: downloadedAt)
         }
 
-        return artifacts.sorted { lhs, rhs in
-            lhs.version.localizedStandardCompare(rhs.version) == .orderedDescending
+        return artifacts.sorted { leftArtifact, rightArtifact in
+            leftArtifact.version.localizedStandardCompare(rightArtifact.version) == .orderedDescending
         }
     }
 
@@ -91,7 +91,7 @@ final class SimulatorRuntimeViewerInstallerService {
         let extractedDirectory = versionDirectory.appendingPathComponent("Extracted", isDirectory: true)
         try fileManager.createDirectory(at: extractedDirectory, withIntermediateDirectories: true)
 
-        try await runProcess(
+        try await Self.runProcess(
             executable: "/usr/bin/ditto",
             arguments: ["-x", "-k", zipURL.path, extractedDirectory.path]
         )
@@ -111,7 +111,7 @@ final class SimulatorRuntimeViewerInstallerService {
     }
 
     func listAvailableSimulators() async throws -> [RuntimeViewerSimulatorDevice] {
-        let output = try await runProcess(
+        let output = try await Self.runProcess(
             executable: "/usr/bin/xcrun",
             arguments: ["simctl", "list", "devices", "available", "-j"]
         )
@@ -129,11 +129,11 @@ final class SimulatorRuntimeViewerInstallerService {
             }
         }
 
-        return devices.sorted { lhs, rhs in
-            if lhs.runtimeName == rhs.runtimeName {
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        return devices.sorted { leftDevice, rightDevice in
+            if leftDevice.runtimeName == rightDevice.runtimeName {
+                return leftDevice.name.localizedStandardCompare(rightDevice.name) == .orderedAscending
             }
-            return lhs.runtimeName.localizedStandardCompare(rhs.runtimeName) == .orderedDescending
+            return leftDevice.runtimeName.localizedStandardCompare(rightDevice.runtimeName) == .orderedDescending
         }
     }
 
@@ -142,7 +142,7 @@ final class SimulatorRuntimeViewerInstallerService {
             throw SimulatorRuntimeViewerInstallerError.missingApp(artifact.appURL.path)
         }
 
-        try await runProcess(
+        try await Self.runProcess(
             executable: "/usr/bin/xcrun",
             arguments: ["simctl", "install", simulator.udid, artifact.appURL.path]
         )
@@ -181,7 +181,7 @@ final class SimulatorRuntimeViewerInstallerService {
     }
 
     @discardableResult
-    private func runProcess(executable: String, arguments: [String]) async throws -> String {
+    static func runProcess(executable: String, arguments: [String]) async throws -> String {
         try await Task.detached(priority: .userInitiated) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
@@ -193,16 +193,22 @@ final class SimulatorRuntimeViewerInstallerService {
             process.standardError = standardError
 
             try process.run()
+            // Both pipes are read to their end before the wait for the exit (CA.40 of the
+            // 2026-12-04 codebase audit): a child that fills a pipe's buffer — 64 KB, which
+            // `simctl list devices available -j` passes on a Mac with a few runtimes — blocks
+            // until it is read, and never exits. Standard error is read on a queue of its own,
+            // so neither pipe waits on the other.
+            let errorOutputBuffer = PipeReadBuffer()
+            let errorOutputRead = DispatchGroup()
+            DispatchQueue.global(qos: .userInitiated).async(group: errorOutputRead) {
+                errorOutputBuffer.data = standardError.fileHandleForReading.readDataToEndOfFile()
+            }
+            let outputData = standardOutput.fileHandleForReading.readDataToEndOfFile()
+            errorOutputRead.wait()
             process.waitUntilExit()
 
-            let output = String(
-                data: standardOutput.fileHandleForReading.readDataToEndOfFile(),
-                encoding: .utf8
-            ) ?? ""
-            let errorOutput = String(
-                data: standardError.fileHandleForReading.readDataToEndOfFile(),
-                encoding: .utf8
-            ) ?? ""
+            let output = String(data: outputData, encoding: .utf8) ?? ""
+            let errorOutput = String(data: errorOutputBuffer.data, encoding: .utf8) ?? ""
 
             guard process.terminationStatus == 0 else {
                 throw SimulatorRuntimeViewerInstallerError.commandFailed(
@@ -250,7 +256,12 @@ private struct SimctlDevice: Decodable {
     let isAvailable: Bool?
 }
 
-private enum SimulatorRuntimeViewerInstallerError: LocalizedError {
+/// What a queue read off a pipe, read back once the reading has been waited for.
+private final class PipeReadBuffer: @unchecked Sendable {
+    var data = Data()
+}
+
+enum SimulatorRuntimeViewerInstallerError: LocalizedError {
     case invalidVersion
     case invalidReleaseURL(String)
     case unexpectedDownloadStatus(Int)

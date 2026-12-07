@@ -5,7 +5,7 @@ import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 import SnapKit
 
-final class SpecializationViewController: UXKitViewController<SpecializationViewModel> {
+final class SpecializationViewController: BaseViewController<SpecializationViewModel> {
     // MARK: - Subviews
 
     private let headerLabel = Label()
@@ -275,6 +275,7 @@ extension SpecializationViewController {
             rx.disposeBag = DisposeBag()
 
             row.$descriptionText.asDriver()
+                .map { $0.attributedString(in: .list) }
                 .drive(descriptionLabel.rx.attributedStringValue)
                 .disposed(by: rx.disposeBag)
 

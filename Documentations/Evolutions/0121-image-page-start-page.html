@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0121 - 镜像页改成起始页</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0121</span></p>
+  <h1><span class="proposal-number">0121</span> 镜像页改成起始页</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-02</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>0121-image-page-start-page.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>编辑栏打开一个镜像、还没选对象时显示的「镜像页」，索引完成后不再显示摘要（镜像图标、名字、路径、各种类的对象数和「Choose an object in the jump bar」），改成起始页：顶部是 Open Quickly 搜索框，下面的 Recent Objects 列出<strong>这个镜像</strong>的最近对象，与侧栏停在哪里无关。索引中的进度视图、加载失败时的错误与 Try Again 照旧。</p>
+  <p>实现上镜像页嵌入一个起始页子控制器，<code>ContentPlaceholderViewModel</code> 多一种最近列表来源 <code>.objects(ofImageAt:)</code>，<code>ContentImageViewModel</code> 的摘要随之删掉。只涉及 macOS：iOS 版没有镜像页。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">轻量档提案：看过简报点头即可开工</p>
+    <ol>
+      <li>按这份方案实现？</li>
+    </ol>
+  </div>
+  <div class="callout callout-note">
+    <p class="callout-title">我自己定的（可以推翻）</p>
+    <ul>
+      <li>索引中的进度视图与失败页保留，只换掉索引完成后的那一页。</li>
+      <li>镜像页上的 Open Quickly 照旧搜整个引擎，不限于这个镜像。</li>
+      <li>起始页出现时不把焦点抢进搜索框；之后这一栏拿到焦点时焦点进搜索框。</li>
+      <li>镜像还没有最近对象时，页面只剩搜索框（起始页对空列表的现有处理）。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 420" role="img" aria-label="What changes in ContentCoordinator's image scene">
+    <rect class="group" x="10" y="10" width="980" height="400" rx="10"/>
+    <text class="group-label" x="22" y="32">ContentCoordinator — one per editor pane</text>
+
+    <rect class="box-kept" x="30" y="50" width="300" height="46" rx="6"/><text x="40" y="70">placeholderViewController</text><text class="caption" x="40" y="87">empty tabs (unchanged)</text>
+    <rect class="box-changed" x="380" y="50" width="330" height="46" rx="6"/><text x="390" y="70">ContentPlaceholderViewModel</text><text class="caption" x="390" y="87">recentItemsSource: .sidebar (default)</text>
+    <rect class="box-kept" x="740" y="50" width="230" height="46" rx="6"/><text x="750" y="70">DocumentState</text><text class="caption" x="750" y="87">$currentImageNode (sidebar)</text>
+    <path class="arrow" d="M 330 73 L 380 73"/>
+    <path class="arrow" d="M 710 73 L 740 73"/>
+
+    <rect class="box-added" x="30" y="120" width="300" height="46" rx="6"/><text x="40" y="140">imageStartPageViewController</text><text class="caption" x="40" y="157">image scene only</text>
+    <rect class="box-added" x="380" y="120" width="330" height="46" rx="6"/><text x="390" y="140">ContentPlaceholderViewModel</text><text class="caption" x="390" y="157">recentItemsSource: .objects(ofImageAt:)</text>
+    <rect class="box-kept" x="740" y="120" width="230" height="46" rx="6"/><text x="750" y="140">AppDefaults</text><text class="caption" x="750" y="157">recentRuntimeImagesByEngine</text>
+    <path class="arrow" d="M 330 143 L 380 143"/>
+    <path class="arrow" d="M 710 143 L 740 143"/>
+
+    <rect class="box-changed" x="30" y="200" width="300" height="198" rx="6"/><text x="40" y="220">ContentImageViewController</text><text class="caption" x="40" y="237">init(startPageViewController:)</text>
+    <rect class="box-kept" x="45" y="250" width="270" height="30" rx="5"/><text x="55" y="270">ImageIndexingProgressView</text><text class="caption" x="252" y="269">.indexing</text>
+    <rect class="box-kept" x="45" y="288" width="270" height="30" rx="5"/><text x="55" y="308">failure + Try Again</text><text class="caption" x="252" y="307">.failed</text>
+    <rect class="box-removed" x="45" y="326" width="270" height="30" rx="5"/><text class="strike" x="55" y="346">summaryStackView</text><text class="caption" x="252" y="345">.indexed</text>
+    <rect class="box-added" x="45" y="364" width="270" height="28" rx="5"/><text x="55" y="383">start page (child)</text><text class="caption" x="252" y="382">.indexed</text>
+    <path class="arrow arrow-weak" d="M 315 378 C 358 378 358 176 300 167"/>
+    <text class="caption" x="354" y="336">embeds</text>
+
+    <rect class="box-changed" x="380" y="200" width="330" height="46" rx="6"/><text x="390" y="220">ContentImageViewModel</text><text class="caption" x="390" y="237">.starting | .indexing | .indexed | .failed</text>
+    <path class="arrow" d="M 330 223 L 380 223"/>
+    <rect class="box-removed" x="380" y="262" width="330" height="46" rx="6"/><text class="strike" x="390" y="282">.indexed(Summary)</text><text class="caption" x="390" y="299">struct Summary, struct ObjectCount</text>
+  </svg>
+  </div>
+  <p class="figure-caption">镜像页多了一个专用的起始页控制器，索引完成后显示它；摘要视图与 <code>Summary</code> 删掉，空标签页那份起始页不变。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 230" role="img" aria-label="Data flow when an editor pane opens an image">
+    <rect class="box-kept" x="20" y="30" width="180" height="50" rx="6"/><text x="30" y="52">SelectionRoute</text><text class="caption" x="30" y="70">.openImage(path)</text>
+    <rect class="box-changed" x="240" y="30" width="200" height="50" rx="6"/><text x="250" y="52">ContentCoordinator</text><text class="caption" x="250" y="70">enterImageScene(for:)</text>
+    <rect class="box-kept" x="480" y="30" width="230" height="50" rx="6"/><text x="490" y="52">ContentImageViewModel</text><text class="caption" x="490" y="70">.indexing → .indexed | .failed</text>
+    <rect class="box-changed" x="750" y="30" width="230" height="50" rx="6"/><text x="760" y="52">ContentImageViewController</text><text class="caption" x="760" y="70">apply(state)</text>
+    <path class="arrow" d="M 200 55 L 240 55"/>
+    <path class="arrow" d="M 440 55 L 480 55"/>
+    <path class="arrow" d="M 710 55 L 750 55"/>
+
+    <rect class="box-kept" x="20" y="150" width="200" height="50" rx="6"/><text x="30" y="172">AppDefaults</text><text class="caption" x="30" y="190">recentRuntimeImagesByEngine</text>
+    <rect class="box-added" x="480" y="150" width="230" height="50" rx="6"/><text x="490" y="172">ContentPlaceholderViewModel</text><text class="caption" x="490" y="190">.objects(ofImageAt: path)</text>
+    <rect class="box-added" x="750" y="150" width="230" height="50" rx="6"/><text x="760" y="172">start page (child)</text><text class="caption" x="760" y="190">Open Quickly + Recent Objects</text>
+    <path class="arrow" d="M 340 80 L 340 163 L 480 163"/>
+    <path class="arrow" d="M 220 187 L 480 187"/>
+    <path class="arrow" d="M 710 175 L 750 175"/>
+    <path class="arrow" d="M 865 80 L 865 150"/>
+    <text class="caption" x="872" y="120">.indexed shows</text>
+  </svg>
+  </div>
+  <p class="figure-caption">镜像页的起始页只按路径取这个镜像的最近对象，不看侧栏、不等侧栏的对象列表；它只在 <code>.indexed</code> 之后出现。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerAppCore/Content/ContentPlaceholderViewModel.swift</code> · <code>ContentPlaceholderViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>RecentItemsSource</code> 与 <code>init</code> 的 <code>recentItemsSource:</code>（默认 <code>.sidebar</code>）；<code>followRecentItems()</code> 按来源取镜像路径，<code>.objects(ofImageAt:)</code> 下不等侧栏对象列表</td><td>镜像页的起始页列固定镜像的最近对象</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/ContentStartPageViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>makeStartPage</code> 加来源参数；加镜像来源的用例</td><td>覆盖新来源</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/Content/ContentImageViewModel.swift</code> · <code>ContentImageViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.indexed(Summary)</code> → <code>.indexed</code>；删除 <code>Summary</code>、<code>ObjectCount</code> 与只剩测试在用的 <code>imageName</code>；注释改写</td><td>摘要不再显示</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/ContentImageViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>期望改为 <code>.indexed</code>；删除按种类计数的用例</td><td>跟上状态枚举</td><td class="numeric">2</td></tr>
+      <tr><td><code>Content/ContentImageViewController.swift</code> · <code>ContentImageViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>删除摘要的五个视图、<code>summaryStackView</code>、<code>objectCountsText(of:)</code>；<code>init(startPageViewController:)</code> 嵌入子控制器；<code>focusableView</code> 转给起始页</td><td>索引完成后显示起始页</td><td class="numeric">3</td></tr>
+      <tr><td><code>Content/ContentCoordinator.swift</code> · <code>ContentCoordinator</code></td><td><span class="tag tag-changed">修改</span></td><td>新增每栏一份的 <code>imageStartPageViewController</code>；<code>enterImageScene</code> 同时新建并绑定镜像来源的起始页 ViewModel</td><td>协调器负责创建控制器与 ViewModel</td><td class="numeric">3</td></tr>
+      <tr><td><code>Content/ContentPlaceholderViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>只改类型注释</td><td>注释与行为一致</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>起始页那一条补一句镜像页的用法</td><td>规则文件与代码一致</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Glossary.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「镜像页」条目改写，出处加本提案</td><td>术语定义变了</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本草案，落地时改为编号</td><td>提案索引</td><td class="numeric">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>App 一侧的路径都在 <code>RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/</code> 下，AppCore 一侧在 <code>RuntimeViewerPackages/Sources/</code> 与 <code>RuntimeViewerPackages/Tests/</code> 下。</p>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>ContentPlaceholderViewModel 的新接口与调用点</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public final class</span> <span class="token-type">ContentPlaceholderViewModel</span>: <span class="token-type">ViewModel</span>&lt;<span class="token-type">ContentRoute</span>&gt; {
+    <span class="token-comment">/// Where the start page's recent list comes from.</span>
+    <span class="token-keyword">public enum</span> <span class="token-type">RecentItemsSource</span>: <span class="token-type">Equatable</span>, <span class="token-type">Sendable</span> {
+        <span class="token-comment">/// What the sidebar picks: an empty tab's page.</span>
+        <span class="token-keyword">case</span> sidebar
+        <span class="token-comment">/// The recent objects of the image at `imagePath`, wherever the sidebar is.</span>
+        <span class="token-keyword">case</span> objects(ofImageAt: <span class="token-type">String</span>)
+    }
+
+    <span class="token-keyword">public init</span>(
+        documentState: <span class="token-type">DocumentState</span>,
+        router: <span class="token-keyword">any</span> <span class="token-type">Router</span>&lt;<span class="token-type">ContentRoute</span>&gt;,
+        editorPaneID: <span class="token-type">EditorPane</span>.<span class="token-type">ID</span>? = <span class="token-keyword">nil</span>,
+        recentItemsSource: <span class="token-type">RecentItemsSource</span> = .sidebar
+    )
+}
+
+<span class="token-comment">// An empty tab (unchanged).</span>
+<span class="token-type">ContentPlaceholderViewModel</span>(documentState: documentState, router: <span class="token-keyword">self</span>, editorPaneID: editorPaneID)
+<span class="token-comment">// An image page.</span>
+<span class="token-type">ContentPlaceholderViewModel</span>(documentState: documentState, router: <span class="token-keyword">self</span>, editorPaneID: editorPaneID, recentItemsSource: .objects(ofImageAt: imagePath))</code></pre>
+      <p><code>followRecentItems()</code> 只换掉「列哪个镜像」那一路输入：<code>.sidebar</code> 照旧跟 <code>$currentImageNode</code>，<code>.objects(ofImageAt:)</code> 是 <code>.just(imagePath)</code>；只有 <code>.sidebar</code> 才与 <code>waitsForImageList(ofImageAt:in:)</code> 合并。标题由「有没有镜像路径」决定，所以镜像来源总是 Recent Objects。</p>
+    </div>
+  </details>
+  <details>
+    <summary>ContentImageViewController 与 ContentCoordinator</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">final class</span> <span class="token-type">ContentImageViewController</span>: <span class="token-type">BaseViewController</span>&lt;<span class="token-type">ContentImageViewModel</span>&gt; {
+    <span class="token-keyword">private let</span> startPageViewController: <span class="token-type">ContentPlaceholderViewController</span>
+    <span class="token-keyword">init</span>(startPageViewController: <span class="token-type">ContentPlaceholderViewController</span>)
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">ContentImageViewController</span>: <span class="token-type">EditorPaneContent</span> {
+    <span class="token-keyword">var</span> focusableView: <span class="token-type">NSView</span>? { isShowingStartPage ? startPageViewController.focusableView : <span class="token-keyword">nil</span> }
+}
+
+<span class="token-comment">// ContentCoordinator.enterImageScene(for:forceRebind:)</span>
+<span class="token-keyword">if</span> forceRebind || currentScene != .image || boundImagePath != imagePath {
+    boundImagePath = imagePath
+    <span class="token-keyword">let</span> startPageViewModel = <span class="token-type">ContentPlaceholderViewModel</span>(documentState: documentState, router: <span class="token-keyword">self</span>, editorPaneID: editorPaneID, recentItemsSource: .objects(ofImageAt: imagePath))
+    imageStartPageViewController.setupBindings(for: startPageViewModel)
+    <span class="token-keyword">let</span> viewModel = <span class="token-type">ContentImageViewModel</span>(imagePath: imagePath, documentState: documentState, router: <span class="token-keyword">self</span>)
+    imageViewController.setupBindings(for: viewModel)
+    imageViewController.loadViewIfNeeded()
+}</code></pre>
+      <p>子控制器在 <code>viewDidLoad</code> 里 <code>addChild</code>、铺满 <code>containerView</code>；<code>.indexed</code> 时显示，其余状态隐藏，隐藏前先让焦点离开它（与起始页读文件时的 <code>resignFocus(within:)</code> 同一做法）。构造器先存下子控制器再调 <code>super.init()</code>；基类把 <code>init?(coder:)</code> 标成了不可用，子类不必再写，先例是 <code>AttachToProcessViewController</code>。<code>ContentImageViewModel</code> 的 <code>Indexer</code> 与 <code>index(imageAt:on:reportProgress:)</code> 签名不动，页面只是不再读返回的对象。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>查证过的事实</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>镜像页现状</strong>：<code>ContentCoordinator</code> 的 <code>.image</code> scene，每次绑定镜像时新建 <code>ContentImageViewModel</code>；<code>Summary</code> 只是按种类数对象，<code>.indexed</code> 时显示 <code>summaryStackView</code>。</li>
+        <li><strong>进度与失败页必须留下</strong>：路径栏自己不索引镜像，末段的对象菜单要等引擎报告已索引；索引由镜像页或内容区发起（UI 层 AGENTS.md）。</li>
+        <li><strong>起始页的最近列表</strong>按 <code>$currentImageNode</code> 选：侧栏在镜像列表时列最近镜像，在镜像里时列它的最近对象，并先等侧栏对象列表加载完（来由见 2026-11-22 的问题记录）。路径按 canonical 形式比较；列表为空时标题与列表一起隐藏。</li>
+        <li><strong>最近对象</strong>由 <code>RecentRuntimeImagesRecorder</code> 记进 <code>AppDefaults.recentRuntimeImagesByEngine</code>，镜像页本来就会被记录，不需要新存储。</li>
+        <li><strong>打开最近对象</strong>经 <code>DocumentState.open(_:in:)</code>，先聚焦本栏，所以嵌在镜像页里的起始页打开的对象落在同一栏。</li>
+        <li><strong>不需要等侧栏对象列表</strong>：镜像页的起始页只在 <code>.indexed</code> 之后出现，镜像已在引擎里索引好。</li>
+        <li><strong>起始页可以重复绑定</strong>：订阅都进 <code>rx.disposeBag</code>；重新绑定时表格从空列表开始，但这时镜像页处在 <code>.starting</code>，起始页隐藏着，看不到清空。</li>
+        <li><strong>iOS</strong> 没有镜像页。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>4 条，都已否决</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>最近列表跟着侧栏走</strong>：从路径栏打开镜像时侧栏不动，会列出别的镜像的对象。用户定了列这个镜像的。</li>
+        <li><strong>索引完成后切到空标签页那份起始页</strong>：协调器要另外订阅索引状态；那份起始页跟侧栏、被空标签共用，<code>startOver()</code> 时机会混在一起；Back 回来还得重新判断。</li>
+        <li><strong>把索引并进 <code>ContentPlaceholderViewModel</code></strong>：那个 ViewModel 已约 600 行、管着两种占位，再接一套索引状态机就是两件事挤在一起，现有状态机与测试也要整体搬家。</li>
+        <li><strong>摘要留在起始页上方</strong>：用户明确不要那一页。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见</strong>：编辑栏打开镜像（路径栏、Open Quickly 或起始页）、索引完成后显示起始页，不再显示图标、名字、路径、对象数与提示语；进度与失败页不变。路径仍在路径栏里，各种类的对象数不再有地方显示。</li>
+    <li><strong>可发现性</strong>：没有新入口。</li>
+    <li><strong>数据与配置</strong>：只读已有的 <code>recentRuntimeImagesByEngine</code>，不新增、不迁移存储。</li>
+    <li><strong>平台</strong>：只涉及 macOS，最低版本不变。</li>
+    <li><strong>发布</strong>：不涉及权限、公证与 Sparkle。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>起始页按镜像列最近对象</strong>（第 1、2 行）
+      <ul>
+        <li>an image page's start page lists that image's recent objects under Recent Objects with the sidebar at its image list</li>
+        <li>an image page's start page keeps listing its own image when the sidebar goes into another image</li>
+        <li>an image page's start page lists its objects without waiting for the sidebar's object list</li>
+        <li>an image page's start page finds objects filed under the image's canonical spelling</li>
+        <li>an empty tab's start page still follows the sidebar（现有用例保持通过）</li>
+      </ul>
+    </li>
+    <li><strong>镜像页的 ViewModel 去掉摘要</strong>（第 3、4 行）：现有三条状态用例改为期望 <code>.indexed</code>，删除计数用例。</li>
+    <li><strong>镜像页嵌入起始页</strong>（第 5、6、7 行）：索引完成后显示起始页；<code>.back</code> 重进同一镜像不重新绑定；之后这一栏拿到焦点时焦点进搜索框。App 构建通过，界面由用户目视。</li>
+    <li><strong>文档</strong>（第 8、9 行）。</li>
+  </ol>
+  <p>四步都已完成。第 2、3、4 步合成一个提交：删掉 <code>Summary</code> 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过。</p>
+  <p>验证（2026-12-02）：Ultra 负载高于转机门槛，包级测试在家里的 MacBook Pro 上跑，相关 9 个套件 75 条全过；<code>RuntimeViewerAppCoreTests</code> 整包 1150 条里 4 条是已知在整包跑时才红的超时与等待，单独重跑 42 条全过。App 在 Ultra 上经 Tuist workspace 以 Debug 编译通过。界面没有目视过，交给用户；<code>RuntimeViewerAppUITests</code> 没跑（没改 AppUI 的代码，那里也不引用被删的类型）。不配套专题文章，没有新术语，「镜像页」条目已改写。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>9 条，最近一条：Implemented，落地为 0121</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-02</td><td>Created as Draft</td><td>用户看过路径栏打开镜像后的摘要页，决定不要它，换成起始页</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>最近列表列这个镜像的最近对象，不跟侧栏</td><td>用户的决定：从路径栏打开镜像时侧栏不动，跟侧栏会列出别的镜像的对象</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>走轻量档提案</td><td>用户的决定</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>Accepted</td><td>用户批准，开始实现</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>In Progress</td><td>在功能分支上开始实现；第一个实现提交漏改了状态，随第二个提交补上</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>删掉 <code>ContentImageViewModel.imageName</code></td><td>镜像页不再显示镜像名后，它只剩测试在用</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>第 2、3、4 步合成一个提交</td><td>删掉 <code>Summary</code> 后旧的镜像页视图编不过，分开提交时中间那个提交的 App 构建不过；文档随代码同批</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>实现完成，待用户看过后收尾</td><td>四步都已提交并推送功能分支；不配套专题文章，没有新术语，术语表「镜像页」条目已改写</td></tr>
+          <tr><td class="numeric">2026-12-02</td><td>Implemented，落地为 0121</td><td>用户确认收尾；四步全部完成，没有暂缓的后续项</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

@@ -6,15 +6,19 @@
 #   ./ArchiveScript.sh --version-tag vX.Y.Z \
 #                      [--configuration Release|Debug] \
 #                      [--release-notes Changelogs/vX.Y.Z.md] \
-#                      [--update-packages] \
+#                      [--update-packages] [--local-deps] \
+#                      [--derived-data <dir>] \
 #                      [--update-appcast] [--upload-to-github] [--commit-push]
 #   ./ArchiveScript.sh --help
 #
 # Run without --update-appcast / --upload-to-github / --commit-push for a
-# local build that only produces the signed, notarized zip. The default
-# configuration is Release; pass --configuration Debug (or any other
+# local build that only produces the signed, notarized zip and its dSYMs. The
+# default configuration is Release; pass --configuration Debug (or any other
 # configuration name defined in the workspace) for local validation. Pass
-# --update-packages to refresh SwiftPM pins before archiving.
+# --update-packages to refresh SwiftPM pins before archiving. Pass
+# --local-deps to build against local dependency checkouts. Pass
+# --derived-data to build in a DerivedData of your own instead of the
+# script's shared one.
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -23,15 +27,26 @@ cd "$PROJECT_DIR"
 # Defaults
 WORKSPACE="RuntimeViewer-Distribution.xcworkspace"
 SCHEME="RuntimeViewer macOS"
-CATALYST_SCHEME="RuntimeViewerCatalystHelper"
 CONFIGURATION="Release"
 BUILD_NUMBER="$(date +"%Y%m%d.%H.%M")"
+
+# DerivedData prefers the dedicated /Volumes/DerivedData cache volume so the
+# SwiftPM checkouts under DerivedData/SourcePackages stay OUT of the project
+# tree (otherwise git clients like Fork index them). Falls back to a
+# project-relative path when the volume is absent (e.g. CI). Override with
+# --derived-data.
+if [[ -d "/Volumes/DerivedData" ]]; then
+    DERIVED_DATA="/Volumes/DerivedData/RuntimeViewer/Archive"
+else
+    DERIVED_DATA="$PROJECT_DIR/DerivedData"
+fi
 
 VERSION_TAG=""
 CHANNEL=""
 RELEASE_NOTES=""
 ED_KEY_FILE=""
 UPDATE_PACKAGES=false
+LOCAL_DEPENDENCIES=false
 UPDATE_APPCAST=false
 UPLOAD_TO_GITHUB=false
 COMMIT_PUSH=false
@@ -93,7 +108,8 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --workspace) WORKSPACE="$2"; shift 2;;
         --scheme) SCHEME="$2"; shift 2;;
-        --catalyst-helper-scheme) CATALYST_SCHEME="$2"; shift 2;;
+        --local-deps) LOCAL_DEPENDENCIES=true; shift;;
+        --derived-data) DERIVED_DATA="$2"; shift 2;;
         --configuration) CONFIGURATION="$2"; shift 2;;
         --build-number) BUILD_NUMBER="$2"; shift 2;;
         --version-tag) VERSION_TAG="$2"; shift 2;;
@@ -113,12 +129,14 @@ while [[ $# -gt 0 ]]; do
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,17p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,21p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
 
+PUBLISHING=false
 if $UPLOAD_TO_GITHUB || $UPDATE_APPCAST || $COMMIT_PUSH; then
+    PUBLISHING=true
     [[ -z "$VERSION_TAG" ]] && fail "--version-tag required when --upload-to-github / --update-appcast / --commit-push is set"
 fi
 
@@ -137,26 +155,30 @@ if ! $SKIP_NOTARIZATION; then
     fi
 fi
 
-log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER"
+log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER derived_data=$DERIVED_DATA"
 log "version_tag=${VERSION_TAG:-<none>} channel=${CHANNEL:-<none>}"
 log "update_packages=$UPDATE_PACKAGES update_appcast=$UPDATE_APPCAST upload_to_github=$UPLOAD_TO_GITHUB commit_push=$COMMIT_PUSH"
 
 BUILD_PATH="$PROJECT_DIR/Products/Archives"
 EXPORT_PATH="$BUILD_PATH/Products/Export"
-CATALYST_EXPORT_PATH="$PROJECT_DIR/RuntimeViewerUsingAppKit"
-CATALYST_HELPER_ARCHIVE="$BUILD_PATH/RuntimeViewerCatalystHelper.xcarchive"
 MAIN_ARCHIVE="$BUILD_PATH/RuntimeViewer.xcarchive"
+# Build against the local sibling checkouts of the dependency repos rather
+# than the pinned remote versions. Needed whenever a change under test lives
+# in one of those repos and has not been tagged yet — MachInjector reached
+# through swift-helper-service is the usual case. Without it the build
+# silently uses the remote pin, and the symptom is "I changed it and nothing
+# happened", which is hard to self-diagnose.
+#
+# Releases should normally NOT use this: main has to compile against the
+# released pins. It is here for validating a release build locally before the
+# dependency ships.
+if $LOCAL_DEPENDENCIES; then
+    export USING_LOCAL_DEPENDENCIES=1
+    log "Using local dependency checkouts (USING_LOCAL_DEPENDENCIES=1)"
+fi
+
 LOG_DIR="${LOG_DIR:-$PROJECT_DIR/Products/Logs}"
 
-# DerivedData prefers the dedicated /Volumes/DerivedData cache volume so the
-# SwiftPM checkouts under DerivedData/SourcePackages stay OUT of the project
-# tree (otherwise git clients like Fork index them). Falls back to a
-# project-relative path when the volume is absent (e.g. CI).
-if [[ -d "/Volumes/DerivedData" ]]; then
-    DERIVED_DATA="/Volumes/DerivedData/RuntimeViewer/Archive"
-else
-    DERIVED_DATA="$PROJECT_DIR/DerivedData"
-fi
 XCODEBUILD_LOG_INDEX=0
 
 mkdir -p "$BUILD_PATH" "$LOG_DIR"
@@ -180,11 +202,32 @@ trap collect_xcdistributionlogs EXIT
 
 log "xcodebuild logs: $LOG_DIR"
 
-update_packages() {
-    log "Updating Swift package dependencies"
-    run swift package update --package-path "$PROJECT_DIR/RuntimeViewerCore"
-    run swift package update --package-path "$PROJECT_DIR/RuntimeViewerPackages"
+# Keep Xcode 27's new package PIF builder off for every xcodebuild that resolves
+# or builds the package graph. Xcode builds every package for arm64e as well
+# (the helper daemons are arm64e and link package products). The old builder
+# expresses that as `ARCHS = $(inherited) arm64e`; the new one writes the literal
+# `arm64 arm64e arm64e.x1` on macOS, and x86_64 drops out of every package while
+# the app's own targets still build it. The first universal target to import a
+# package, RuntimeViewerServicePlugin, then fails with "Unable to resolve
+# module dependency". The builder is chosen by a per-machine Xcode default, so
+# the same commit archived on one Mac and failed on another; passing the default
+# here takes the machine out of it. Background:
+# Documentations/ResolvedIssues/2026-09-27-release-archive-packages-lost-x86-64.md
+XCODEBUILD_USER_DEFAULTS=(-IDEEnableNewPackagePIFBuilder=NO)
 
+# Update package pins through the workspace ONLY. Do not run
+# `swift package update` on RuntimeViewerCore / RuntimeViewerPackages
+# individually: the workspace unifies swift-syntax via the local
+# RuntimeViewerPrecompiledLibraries/swift-syntax checkout, so resolving each
+# package standalone picks incompatible upstream constraints (e.g. SwiftMCP
+# wants 602.x while RxSwiftPlus wants 601.x) and writes per-package
+# Package.resolved files that the workspace build never reads.
+#
+# Deleting the workspace's Package.resolved before -resolvePackageDependencies
+# is what turns "resolve" into a real update: SPM then picks the newest
+# versions matching the workspace constraints instead of replaying the old
+# pins. BuildRuntimeViewerServerXCFramework.sh does the same thing.
+update_packages() {
     local workspace_path="$WORKSPACE"
     if [[ "$workspace_path" != /* ]]; then
         workspace_path="$PROJECT_DIR/$workspace_path"
@@ -194,17 +237,20 @@ update_packages() {
     log "Refreshing workspace package pins"
     run rm -f "$workspace_package_resolved"
 
-    XCODEBUILD_LOG_NAME="resolve-catalyst-helper-packages" run_piped xcodebuild -resolvePackageDependencies \
-        -workspace "$WORKSPACE" \
-        -scheme "$CATALYST_SCHEME" \
-        -derivedDataPath "$DERIVED_DATA" \
-        -skipPackagePluginValidation -skipMacroValidation
+    # Deleting Package.resolved alone does not force an update: SourcePackages/
+    # workspace-state.json records the previously resolved versions and SPM reads
+    # them straight back, so `from:` dependencies stay on the old version even when
+    # a newer matching tag already sits in the local repository cache. Dropping the
+    # state file is enough -- checkouts/ and repositories/ are still reused, which
+    # keeps this far cheaper than wiping SourcePackages wholesale.
+    run rm -f "$DERIVED_DATA/SourcePackages/workspace-state.json"
 
     XCODEBUILD_LOG_NAME="resolve-main-packages" run_piped xcodebuild -resolvePackageDependencies \
         -workspace "$WORKSPACE" \
         -scheme "$SCHEME" \
         -derivedDataPath "$DERIVED_DATA" \
-        -skipPackagePluginValidation -skipMacroValidation
+        -skipPackagePluginValidation -skipMacroValidation \
+        "${XCODEBUILD_USER_DEFAULTS[@]}"
 }
 
 # Resolve the generate_appcast binary. Prefer PATH (CI installs Sparkle there);
@@ -234,7 +280,7 @@ resolve_generate_appcast() {
 }
 
 # Catch version drift early: --version-tag vX.Y.Z[-beta.N] must agree with the
-# MARKETING_VERSION baked into project.pbxproj. Otherwise the archive self-reports
+# MARKETING_VERSION set in Configurations/Version.xcconfig. Otherwise the archive self-reports
 # the old version and the generated appcast advertises a download whose internal
 # shortVersionString never bumps — Sparkle then never offers the update. Skipped
 # when no tag is given (local debug builds).
@@ -243,11 +289,11 @@ verify_marketing_version() {
     local expected="${VERSION_TAG#v}"
     expected="${expected%%-*}"
     local actual
-    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" -showBuildSettings 2>/dev/null \
+    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" -showBuildSettings 2>/dev/null \
         | awk -F' = ' '$1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; exit }')
     [[ -n "$actual" ]] || fail "could not read MARKETING_VERSION from scheme '$SCHEME'; run --update-packages or verify the workspace path."
     if [[ "$actual" != "$expected" ]]; then
-        fail "MARKETING_VERSION ($actual) does not match --version-tag ($VERSION_TAG, expected $expected). Bump MARKETING_VERSION in project.pbxproj before re-running."
+        fail "MARKETING_VERSION ($actual) does not match --version-tag ($VERSION_TAG, expected $expected). Bump MARKETING_VERSION in Configurations/Version.xcconfig before re-running."
     fi
     log "MARKETING_VERSION ok: $actual matches $VERSION_TAG"
 }
@@ -280,28 +326,133 @@ COMMON_XCODEBUILD_SETTINGS=(
     "RUNTIME_VIEWER_GIT_COMMIT=$GIT_COMMIT"
 )
 
+# Pre-release builds ship the BETA-badged icon. All six Icon Composer documents under
+# Resources/ are resources of the app target; RUNTIME_VIEWER_APP_ICON_BASE_NAME reaches the app
+# target's ASSETCATALOG_COMPILER_APPICON_NAME through the xcconfig, which appends the toolchain
+# variant suffix, and ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS=NO (already set in the
+# project) keeps the unselected ones out of the bundle. Overriding
+# ASSETCATALOG_COMPILER_APPICON_NAME directly would also hit RuntimeViewerCatalystHelper, which
+# has no beta variant of its own icon.
+#
+# Off the beta channel the configuration's xcconfig picks the base name, and this restates it:
+# Debug.xcconfig (which Debug-arm64e includes) takes the DEBUG-badged AppIconDebug, Release
+# takes AppIcon. Nothing is overridden for it; a --configuration Debug rehearsal only has to
+# expect it.
+MAIN_APP_XCODEBUILD_SETTINGS=("${COMMON_XCODEBUILD_SETTINGS[@]}")
+APP_ICON_BASE_NAME="AppIcon"
+if [[ "$CHANNEL" == "beta" ]]; then
+    APP_ICON_BASE_NAME="AppIconBeta"
+    MAIN_APP_XCODEBUILD_SETTINGS+=("RUNTIME_VIEWER_APP_ICON_BASE_NAME=$APP_ICON_BASE_NAME")
+elif [[ "$CONFIGURATION" == Debug* ]]; then
+    APP_ICON_BASE_NAME="AppIconDebug"
+fi
+
+# Restates the xcconfig's toolchain rule independently, so that the exported-bundle check below
+# catches a build whose icon did not resolve the way this archive expects. Xcode 26's actool
+# cannot open an Icon Composer 27 document — it fails with `Could not open` and writes nothing —
+# so builds under it get the generated AppIconXcode26 / AppIconBetaXcode26 /
+# AppIconDebugXcode26 documents instead.
+XCODE_MAJOR_VERSION=$(xcodebuild -version 2>/dev/null | sed -n '1s/^Xcode \([0-9]*\).*/\1/p')
+APP_ICON_VARIANT_SUFFIX=""
+if [[ "$XCODE_MAJOR_VERSION" == "26" ]]; then
+    APP_ICON_VARIANT_SUFFIX="Xcode26"
+fi
+EXPECTED_APP_ICON="${APP_ICON_BASE_NAME}${APP_ICON_VARIANT_SUFFIX}"
+# The Catalyst helper has one icon on every channel, and the same toolchain split: its target
+# picks CatalystHelperIconXcode26 under Xcode 26 through its own build setting.
+EXPECTED_CATALYST_HELPER_ICON="CatalystHelperIcon${APP_ICON_VARIANT_SUFFIX}"
+
 log "build_metadata commit=$GIT_COMMIT branch=$GIT_BRANCH date=$BUILD_DATE"
+log "app_icon=$EXPECTED_APP_ICON catalyst_helper_icon=$EXPECTED_CATALYST_HELPER_ICON (xcode=${XCODE_MAJOR_VERSION:-unknown})"
 
-log "Archiving Catalyst helper"
-XCODEBUILD_LOG_NAME="archive-catalyst-helper" run_piped xcodebuild archive \
-    -workspace "$WORKSPACE" \
-    -scheme "$CATALYST_SCHEME" \
-    -configuration "$CONFIGURATION" \
-    -destination 'generic/platform=macOS,variant=Mac Catalyst' \
-    -archivePath "$CATALYST_HELPER_ARCHIVE" \
-    -derivedDataPath "$DERIVED_DATA" \
-    -skipPackagePluginValidation -skipMacroValidation \
-    "${COMMON_XCODEBUILD_SETTINGS[@]}"
+# An archive that holds anything besides the app is a Generic Xcode Archive, and
+# -exportArchive then rejects every app distribution method with nothing more
+# than `error for key "method" expected one {} but found developer-id`. Any
+# target that installs its own product does that — a command-line tool installs
+# into usr/local/bin unless it sets SKIP_INSTALL = YES — so name the stray
+# products here instead of leaving that message to be decoded.
+verify_application_archive() {
+    local archive_path="$1"
+    $DRY_RUN && return 0
+    if /usr/libexec/PlistBuddy -c "Print :ApplicationProperties:ApplicationPath" "$archive_path/Info.plist" >/dev/null 2>&1; then
+        return 0
+    fi
+    local stray_products
+    stray_products=$(cd "$archive_path/Products" && find . -name '*.app' -prune -o -type f -print)
+    fail "$archive_path is a generic archive, not an app archive, so it cannot be exported with developer-id. Products installed outside the app (set SKIP_INSTALL = YES on the targets that produce them):"$'\n'"$stray_products"
+}
 
-run rm -rf "$CATALYST_EXPORT_PATH/RuntimeViewerCatalystHelper.app"
-XCODEBUILD_LOG_NAME="export-catalyst-helper" run_piped xcodebuild -exportArchive \
-    -archivePath "$CATALYST_HELPER_ARCHIVE" \
-    -configuration "$CONFIGURATION" \
-    -exportPath "$CATALYST_EXPORT_PATH" \
-    -exportOptionsPlist "$PROJECT_DIR/ArchiveExportConfig-Catalyst.plist"
-run rm -f "$CATALYST_EXPORT_PATH/Packaging.log" \
-        "$CATALYST_EXPORT_PATH/DistributionSummary.plist" \
-        "$CATALYST_EXPORT_PATH/ExportOptions.plist"
+# Prints each @rpath dependency of one Mach-O that none of its own run paths finds inside the app.
+# A run path that reaches only the system is not enough: back-deployment shims such as
+# libswiftCompatibilitySpan.dylib are in /usr/lib/swift only from macOS 26 on, so such a binary
+# runs on the Mac that built it and stops at launch on macOS 15, as runtime-viewer-cli did.
+unresolved_run_path_dependencies() {
+    local binary="$1"
+    local binary_directory dependency run_path candidate found
+    binary_directory=$(dirname "$binary")
+    local -a run_paths=()
+    while read -r run_path; do
+        [[ -n "$run_path" ]] && run_paths+=("$run_path")
+    done < <(otool -l "$binary" | awk '$1 == "cmd" && $2 == "LC_RPATH" { getline; getline; print $2 }' | sort -u)
+    while read -r dependency; do
+        found=false
+        for run_path in "${run_paths[@]}"; do
+            candidate="${run_path/#@executable_path/$binary_directory}"
+            candidate="${candidate/#@loader_path/$binary_directory}"
+            [[ "$candidate" == "$APP_PATH"/* ]] || continue
+            if [[ -e "$candidate/${dependency#@rpath/}" ]]; then
+                found=true
+                break
+            fi
+        done
+        $found || echo "$dependency"
+    done < <(otool -L "$binary" | awk '$1 ~ /^@rpath\// { print $1 }' | sort -u)
+}
+
+# Every binary that runs from inside the app: its executable, the embedded tool and helper, the
+# XPC services and the service plugin. The two injection payloads in Contents/Resources run in
+# other processes and are not checked here.
+verify_embedded_run_paths() {
+    local binary unresolved failures=""
+    local -a binaries=(
+        "$APP_PATH"/Contents/MacOS/*
+        "$APP_PATH"/Contents/Applications/runtime-viewer-cli
+        "$APP_PATH"/Contents/Applications/*.app/Contents/MacOS/*
+        "$APP_PATH"/Contents/XPCServices/*.xpc/Contents/MacOS/*
+        "$APP_PATH"/Contents/PlugIns/*.bundle/Contents/MacOS/*
+    )
+    for binary in "${binaries[@]}"; do
+        [[ -f "$binary" ]] || continue
+        unresolved=$(unresolved_run_path_dependencies "$binary")
+        [[ -z "$unresolved" ]] && continue
+        failures+=$'\n'"${binary#"$APP_PATH"/}: "$(echo "$unresolved" | tr '\n' ' ')
+    done
+    [[ -z "$failures" ]] \
+        || fail "these binaries cannot find @rpath libraries inside the app, so they stop at launch on a system whose /usr/lib/swift lacks them (add the app's Frameworks to their LD_RUNPATH_SEARCH_PATHS):$failures"
+    log "Verified run paths of ${#binaries[@]} embedded binaries"
+}
+
+# The three embedded products that are not macOS — the Mac Catalyst service,
+# the Mac Catalyst helper and the iOS Simulator injection payload — need no
+# step of their own: all are target dependencies of the app, archived with it
+# (SKIP_INSTALL = YES keeps them out of the archive's own products) and
+# re-signed for Developer ID when the app is exported. See "Embedded non-macOS
+# products" in AGENTS.md.
+
+# Official builds carry the reconstructed SourceEditor frameworks, downloaded
+# from the private Mx-Iris/SourceEditor release pinned in
+# RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt. Without
+# them the app would quietly show interfaces in the built-in text view, so
+# stop here instead. CI downloads them in a step of its own, with a token
+# that can read that repository; this then finds them in place.
+# With --include-ios-simulator the iOS app's pin is fetched too (PinnedRelease-iOS.txt, the 26.6
+# line), here rather than before that build, so a missing iOS release stops the run before the long
+# macOS archive instead of after it.
+log "Fetching SourceEditor frameworks"
+SOURCE_EDITOR_PLATFORM=macos
+$INCLUDE_IOS_SIMULATOR && SOURCE_EDITOR_PLATFORM=all
+run "$PROJECT_DIR/FetchSourceEditorScript.sh" --platform "$SOURCE_EDITOR_PLATFORM" \
+    || fail "official builds must carry SourceEditor, and FetchSourceEditorScript.sh could not put the pinned release in place"
 
 log "Archiving main app"
 XCODEBUILD_LOG_NAME="archive-main" run_piped xcodebuild archive \
@@ -312,7 +463,9 @@ XCODEBUILD_LOG_NAME="archive-main" run_piped xcodebuild archive \
     -archivePath "$MAIN_ARCHIVE" \
     -derivedDataPath "$DERIVED_DATA" \
     -skipPackagePluginValidation -skipMacroValidation \
-    "${COMMON_XCODEBUILD_SETTINGS[@]}"
+    "${XCODEBUILD_USER_DEFAULTS[@]}" \
+    "${MAIN_APP_XCODEBUILD_SETTINGS[@]}"
+verify_application_archive "$MAIN_ARCHIVE"
 
 run rm -rf "$EXPORT_PATH"
 XCODEBUILD_LOG_NAME="export-main" run_piped xcodebuild -exportArchive \
@@ -323,6 +476,47 @@ XCODEBUILD_LOG_NAME="export-main" run_piped xcodebuild -exportArchive \
 
 APP_PATH=$(find "$EXPORT_PATH" -maxdepth 1 -type d -name '*.app' | head -1)
 [[ -n "$APP_PATH" && -d "$APP_PATH" ]] || fail "expected exported *.app under $EXPORT_PATH"
+
+# Check the shipped bundle here too, for the same reason as the payload below. When the icon
+# named by ASSETCATALOG_COMPILER_APPICON_NAME is not among actool's inputs, actool exits 0 and
+# writes an *empty* partial Info.plist: no error, no icon. A mis-wired AppIconBeta would
+# therefore ship as an app with no icon at all rather than failing the build.
+if ! $DRY_RUN; then
+    EXPORTED_APP_ICON=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)
+    [[ "$EXPORTED_APP_ICON" == "$EXPECTED_APP_ICON" ]] \
+        || fail "exported app icon is '${EXPORTED_APP_ICON:-<none>}', expected '$EXPECTED_APP_ICON'. Check that Resources/${EXPECTED_APP_ICON}.icon is in the app target's Resources build phase."
+    log "app_icon ok: $EXPORTED_APP_ICON"
+
+    # The embedded helper's actool fails just as quietly.
+    EMBEDDED_CATALYST_HELPER_INFO_PLIST="$APP_PATH/Contents/Applications/RuntimeViewerCatalystHelper.app/Contents/Info.plist"
+    EXPORTED_CATALYST_HELPER_ICON=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$EMBEDDED_CATALYST_HELPER_INFO_PLIST" 2>/dev/null || true)
+    [[ "$EXPORTED_CATALYST_HELPER_ICON" == "$EXPECTED_CATALYST_HELPER_ICON" ]] \
+        || fail "embedded Catalyst helper icon is '${EXPORTED_CATALYST_HELPER_ICON:-<none>}', expected '$EXPECTED_CATALYST_HELPER_ICON'. Check that RuntimeViewerUsingAppKit/RuntimeViewerCatalystHelper/${EXPECTED_CATALYST_HELPER_ICON}.icon exists — that folder is synchronized with the helper target."
+    log "catalyst_helper_icon ok: $EXPORTED_CATALYST_HELPER_ICON"
+
+    # The embed phase skips the frameworks, with only a note, when they were not
+    # downloaded for the pinned release.
+    while read -r framework_name _; do
+        [[ -n "$framework_name" && "$framework_name" != \#* && "$framework_name" != version ]] || continue
+        [[ -f "$APP_PATH/Contents/Frameworks/$framework_name.framework/Versions/A/$framework_name" ]] \
+            || fail "exported app carries no $framework_name.framework; official builds must carry SourceEditor"
+    done < "$PROJECT_DIR/RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt"
+    log "Verified embedded SourceEditor frameworks"
+
+    verify_embedded_run_paths
+fi
+
+# Check the shipped bundle, not the steps that were supposed to fill it. The
+# payload is a target dependency, so a build that fails to produce it fails
+# outright; this stays as the last word on what actually ships, because a
+# published artefact without it goes out to people who cannot tell it is
+# missing until injection fails on their machine.
+if $PUBLISHING; then
+    EMBEDDED_SIMULATOR_PAYLOAD="$APP_PATH/Contents/Resources/RuntimeViewerMobileServer.framework"
+    [[ -d "$EMBEDDED_SIMULATOR_PAYLOAD" ]] \
+        || fail "exported app carries no iOS Simulator payload at $EMBEDDED_SIMULATOR_PAYLOAD; refusing to publish"
+    log "Verified embedded iOS Simulator payload"
+fi
 
 if ! $SKIP_NOTARIZATION; then
     log "Notarizing"
@@ -350,6 +544,7 @@ if $INCLUDE_IOS_SIMULATOR; then
         -destination 'generic/platform=iOS Simulator' \
         -derivedDataPath "$DERIVED_DATA" \
         -skipPackagePluginValidation -skipMacroValidation \
+        "${XCODEBUILD_USER_DEFAULTS[@]}" \
         CODE_SIGNING_ALLOWED=NO
 
     IOS_APP="$DERIVED_DATA/Build/Products/${CONFIGURATION}-iphonesimulator/RuntimeViewer.app"
@@ -362,6 +557,56 @@ log "Packaging macOS zip"
 MAC_ZIP="$PROJECT_DIR/RuntimeViewer-macOS.zip"
 run rm -f "$MAC_ZIP"
 run /usr/bin/ditto -c -k --keepParent "$APP_PATH" "$MAC_ZIP"
+
+# A crash report names the frames of the app's own executable by image offset
+# only: archiving strips its symbols. The archive's dSYMs are the one way back to
+# function names and lines, and a dSYM serves only the build it came from
+# (matched by UUID), so a release that does not keep them can never be
+# symbolicated. They go out as an asset of their own, beside the app. The
+# archive also holds the dSYMs of the macro plugins, which run inside the
+# compiler and never ship, so only the dSYMs that match a binary in the app go.
+log "Packaging macOS dSYMs zip"
+DSYMS_PATH="$MAIN_ARCHIVE/dSYMs"
+DSYM_STAGING_PARENT="$BUILD_PATH/ShippedDSYMs"
+DSYM_STAGING="$DSYM_STAGING_PARENT/dSYMs"
+DSYM_ZIP="$PROJECT_DIR/RuntimeViewer-macOS-dSYMs.zip"
+run rm -f "$DSYM_ZIP"
+run rm -rf "$DSYM_STAGING_PARENT"
+if ! $DRY_RUN && ! compgen -G "$DSYMS_PATH/*.dSYM" >/dev/null; then
+    $PUBLISHING && fail "archive holds no dSYMs at $DSYMS_PATH; refusing to publish a release whose crash reports cannot be symbolicated"
+    log "warning: archive holds no dSYMs (configuration $CONFIGURATION); no dSYMs zip"
+    DSYM_ZIP=""
+else
+    if ! $DRY_RUN; then
+        # dwarfdump stops at the first argument that is not a Mach-O file, so
+        # it reads one file per call.
+        SHIPPED_UUIDS=$( { find "$APP_PATH" -type f -print0 | xargs -0 -n 1 dwarfdump --uuid 2>/dev/null || true; } \
+            | awk '$1 == "UUID:" { print $2 }' | sort -u)
+        mkdir -p "$DSYM_STAGING"
+        for dsym in "$DSYMS_PATH"/*.dSYM; do
+            for dsym_uuid in $(dwarfdump --uuid "$dsym" | awk '{ print $2 }'); do
+                if grep -qx "$dsym_uuid" <<<"$SHIPPED_UUIDS"; then
+                    /usr/bin/ditto "$dsym" "$DSYM_STAGING/${dsym##*/}"
+                    break
+                fi
+            done
+        done
+
+        # Every architecture of the executable needs its dSYM: a dSYM that
+        # matches no UUID of the shipped binary symbolicates nothing.
+        MAIN_EXECUTABLE_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Contents/Info.plist")
+        EXECUTABLE_UUIDS=$(dwarfdump --uuid "$APP_PATH/Contents/MacOS/$MAIN_EXECUTABLE_NAME" | awk '{ print $2 }')
+        [[ -n "$EXECUTABLE_UUIDS" ]] || fail "could not read the UUIDs of $MAIN_EXECUTABLE_NAME"
+        STAGED_UUIDS=$( { dwarfdump --uuid "$DSYM_STAGING"/*.dSYM 2>/dev/null || true; } | awk '{ print $2 }')
+        for executable_uuid in $EXECUTABLE_UUIDS; do
+            grep -qx "$executable_uuid" <<<"$STAGED_UUIDS" \
+                || fail "no dSYM in $DSYMS_PATH matches $MAIN_EXECUTABLE_NAME (UUID $executable_uuid)"
+        done
+        log "dsyms ok: $(compgen -G "$DSYM_STAGING/*.dSYM" | wc -l | tr -d ' ') of $(compgen -G "$DSYMS_PATH/*.dSYM" | wc -l | tr -d ' ') archive dSYMs match a binary in the app; $MAIN_EXECUTABLE_NAME covered"
+    fi
+    run /usr/bin/ditto -c -k --keepParent "$DSYM_STAGING" "$DSYM_ZIP"
+    $KEEP_INTERMEDIATE || run rm -rf "$DSYM_STAGING_PARENT"
+fi
 
 if $UPDATE_APPCAST; then
     STAGING="$PROJECT_DIR/.release-staging"
@@ -407,11 +652,13 @@ if $UPLOAD_TO_GITHUB; then
         GH_ARGS+=(--generate-notes)
     fi
     GH_ARGS+=("$MAC_ZIP")
+    [[ -n "$DSYM_ZIP" ]] && GH_ARGS+=("$DSYM_ZIP")
     [[ -n "$IOS_SIM_ZIP" ]] && GH_ARGS+=("$IOS_SIM_ZIP")
 
     if ! $DRY_RUN && gh release view "$VERSION_TAG" >/dev/null 2>&1; then
         log "Release $VERSION_TAG exists; uploading assets with --clobber"
         ASSETS=("$MAC_ZIP")
+        [[ -n "$DSYM_ZIP" ]] && ASSETS+=("$DSYM_ZIP")
         [[ -n "$IOS_SIM_ZIP" ]] && ASSETS+=("$IOS_SIM_ZIP")
         run gh release upload "$VERSION_TAG" --clobber "${ASSETS[@]}"
     else
@@ -470,6 +717,9 @@ fi
 
 log "Done. Outputs:"
 log "  macOS zip:           $MAC_ZIP"
+if [[ -n "$DSYM_ZIP" ]]; then
+    log "  macOS dSYMs zip:     $DSYM_ZIP"
+fi
 if [[ -n "$IOS_SIM_ZIP" ]]; then
     log "  iOS Simulator zip:   $IOS_SIM_ZIP"
 fi

@@ -3,7 +3,7 @@ import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 import RuntimeViewerUI
 
-final class BatchExportingCompletionViewController: UXKitViewController<BatchExportingCompletionViewModel>, ExportingStepViewController {
+final class BatchExportingCompletionViewController: BaseViewController<BatchExportingCompletionViewModel>, ExportingStepViewController {
     private let headerIconImageView = ImageView().then {
         $0.image = .symbol(systemName: .checkmarkCircleFill)
         $0.symbolConfiguration = .init(pointSize: 22, weight: .semibold)
@@ -29,7 +29,7 @@ final class BatchExportingCompletionViewController: UXKitViewController<BatchExp
 
     private let interfacesCard = StatCardView(label: "Interfaces")
     private let imagesCard = StatCardView(label: "Images")
-    private let objcSwiftCard = StatCardView(label: "ObjC · Swift")
+    private let languageCountsCard = StatCardView(label: "ObjC · Swift · C++")
     private let durationCard = StatCardView(label: "Duration")
 
     private let (scrollView, tableView): (ScrollView, SingleColumnTableView) = SingleColumnTableView.scrollableTableView()
@@ -49,14 +49,14 @@ final class BatchExportingCompletionViewController: UXKitViewController<BatchExp
     private lazy var statsStack = HStackView(distribution: .fillEqually, spacing: 8) {
         interfacesCard
         imagesCard
-        objcSwiftCard
+        languageCountsCard
         durationCard
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        contentView.hierarchy {
+        containerView.hierarchy {
             headerStack
             statsStack
             scrollView
@@ -131,7 +131,7 @@ final class BatchExportingCompletionViewController: UXKitViewController<BatchExp
         headerSubtitleLabel.isHidden = summary.headerSubtitle.isEmpty
         interfacesCard.setValue(summary.interfacesValue)
         imagesCard.setValue(summary.imagesValue)
-        objcSwiftCard.setValue(summary.objcSwiftValue)
+        languageCountsCard.setValue(summary.languageCountsValue)
         durationCard.setValue(summary.durationValue)
 
         if summary.hasFailures {

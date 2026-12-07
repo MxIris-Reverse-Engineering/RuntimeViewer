@@ -1,4 +1,5 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+#if os(macOS)
+
 import AppKit
 import UIFoundation
 
@@ -14,6 +15,14 @@ open class StatefulOutlineView: OutlineView {
 
     private var filteringState: FilteringState = .idle
     private var isReloadingData = false
+
+    /// Keeps the selection on the same item across `reloadData()`. AppKit keeps the selected row
+    /// *index*, so a reload that inserts rows above the selection moves the highlight onto another
+    /// item. Needs items whose `==` is their identity, so the item that replaces the selected one
+    /// finds its row; the selection goes when no row has it any more. The list is not scrolled to
+    /// it: the user's place stays where it was. Off by default; the Report navigator and the
+    /// runtime-object lists, whose view models keep their cells across reloads, turn it on.
+    open var preservesSelectedItemAcrossReloads = false
 
     // MARK: - Expansion Autosave Configuration
     //
@@ -45,6 +54,42 @@ open class StatefulOutlineView: OutlineView {
 
     private var expansionAutosaveObservers: [NSObjectProtocol] = []
     private var isApplyingExpansionAutosave = false
+
+    /// Whether a coalesced autosave flush is already queued on the main
+    /// queue. Expand/collapse notifications arrive once per item — an
+    /// option-click "expand all" posts one per descendant — and each used
+    /// to trigger a full row walk plus a `UserDefaults` write, turning
+    /// the burst into O(rows²). One queued flush per burst keeps the
+    /// total cost at a single O(rows) walk.
+    private var isExpansionPersistScheduled = false
+
+    /// Monotonic counter of structural data changes, bumped by every
+    /// `NSOutlineView` entry point that can replace or reshape the item
+    /// tree. A queued persist samples it at schedule time and refuses to
+    /// flush against a different value.
+    ///
+    /// Without that check the coalescing window is long enough for a tree
+    /// rebuild to land between the expand and the walk. The rebuilt tree
+    /// comes back fully collapsed — the sidebar maps every `$nodes`
+    /// emission through a fresh cell view model and its `Differentiable`
+    /// conformance resolves `differenceIdentifier` to `self`, so every row
+    /// is a new item — and the walk then wrote an empty array over the
+    /// user's saved state. `restoreExpansionFromAutosave()` runs once per
+    /// document, so nothing recovers it.
+    ///
+    /// Expand / collapse notifications are delivered synchronously
+    /// (`NotificationCenter` runs the block inline when the observer queue
+    /// is the posting queue), so the sample always describes the tree the
+    /// user acted on.
+    private var dataStructureVersion = 0
+
+    /// `dataStructureVersion` sampled when the pending persist was
+    /// scheduled; nil when no flush is queued.
+    private var scheduledExpansionPersistStructureVersion: Int?
+
+    /// Number of persist walks actually performed. Regression seam for
+    /// the coalescing behavior (see `StatefulOutlineViewAutosaveTests`).
+    package private(set) var expansionAutosavePersistCount = 0
 
     open func beginFiltering() {
         guard filteringState == .idle else { return }
@@ -140,17 +185,140 @@ open class StatefulOutlineView: OutlineView {
         let row = row(forItem: selectedItem)
         guard row >= 0 else { return }
 
-        // Scroll before selecting. A row view is materialized as its row is
-        // scrolled into view, and the emphasized (accent-colored) selection
-        // style is applied on a pass after that — so selecting first draws the
-        // row once with the inactive grey highlight and flips it on the next
-        // frame. Forcing the layout closes the gap the raw clip-view scroll
-        // leaves behind, so the row view exists when the selection lands.
-        if !box.visibleRowIndexes.contains(row) {
-            box.scrollRowToVisible(row, animated: false, scrollPosition: .centeredVertically)
-            layoutSubtreeIfNeeded()
-        }
+        selectRowBringingIntoView(row)
+    }
+
+    // MARK: - Bringing a Row Into View
+
+    /// Moves the selection to `row`, bringing the row on screen first.
+    ///
+    /// The order matters. `NSOutlineView` materializes a row view only as the row is scrolled
+    /// into view, and applies the emphasized (accent-colored) selection style on a pass after
+    /// that. Selecting before scrolling therefore draws the row once with the inactive grey
+    /// highlight and flips it to the accent color on the next frame — a visible blink every time
+    /// the list has to travel to reach the row, which is exactly what happens when a selection
+    /// arrives from the Inspector or the history. Scrolling first, and forcing the layout the raw
+    /// clip-view scroll would otherwise defer, means the row view already exists when the
+    /// selection lands, so selection and emphasis are drawn in the same pass.
+    ///
+    /// "On screen" means where nothing pinned over the list covers it — see
+    /// `bringRowOutFromUnderPinnedContent(_:)`.
+    public func selectRowBringingIntoView(_ row: Int) {
+        guard row >= 0, row < numberOfRows else { return }
+        bringRowOutFromUnderPinnedContent(row)
         selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+    }
+
+    /// Scrolls `row` to the middle of the part of the list nothing pinned covers, unless it lies
+    /// wholly inside that part already.
+    ///
+    /// Two things are pinned over a sidebar list from macOS 26 on: the bars it runs under — the
+    /// toolbar and the tab switcher's bar above, the filter bar below — which reach it as the clip
+    /// view's content insets (`NavigatorScrollViewLayout`), and the header of the row's section,
+    /// which a list whose group rows float pins right under the top bars while the section scrolls
+    /// beneath it. All of the visible rect counts as visible to AppKit, so a row under any of them
+    /// used to be taken for one on screen and left covered, and a row near the top of the list was
+    /// scrolled no further up than the document's top edge, under the bars.
+    private func bringRowOutFromUnderPinnedContent(_ row: Int) {
+        guard let scrollView = enclosingScrollView else { return }
+        let clipView = scrollView.contentView
+        let contentInsets = clipView.contentInsets
+        let rowRect = rect(ofRow: row)
+        let coveredTopHeight = contentInsets.top + pinnedSectionHeaderHeight(over: row)
+        let uncoveredMinY = clipView.bounds.minY + coveredTopHeight
+        let uncoveredMaxY = clipView.bounds.maxY - contentInsets.bottom
+        guard rowRect.minY < uncoveredMinY || rowRect.maxY > uncoveredMaxY else { return }
+
+        let uncoveredHeight = clipView.bounds.height - coveredTopHeight - contentInsets.bottom
+        var proposedBounds = clipView.bounds
+        proposedBounds.origin.y = rowRect.midY - uncoveredHeight / 2 - coveredTopHeight
+        // The clip view keeps the bounds where it can scroll to, which with content insets starts
+        // above the document's top edge, so the first rows can come out from under the top bars.
+        let scrolledBounds = clipView.constrainBoundsRect(proposedBounds)
+        clipView.scroll(to: scrolledBounds.origin)
+        scrollView.reflectScrolledClipView(clipView)
+        layoutSubtreeIfNeeded()
+    }
+
+    /// The height of the section header that is pinned over `row` while the row's section scrolls
+    /// under the top bars: the row of the top-level group item the row sits under, when group rows
+    /// float. Zero for a group row itself, and for a row of a list without floating group rows.
+    private func pinnedSectionHeaderHeight(over row: Int) -> CGFloat {
+        guard floatsGroupRows, var topLevelItem = item(atRow: row) else { return 0 }
+        while let parentItem = parent(forItem: topLevelItem) {
+            topLevelItem = parentItem
+        }
+        let headerRow = self.row(forItem: topLevelItem)
+        guard headerRow >= 0, headerRow != row, delegate?.outlineView?(self, isGroupItem: topLevelItem) == true else { return 0 }
+        return rect(ofRow: headerRow).height
+    }
+
+    // MARK: - Row Height Estimation
+
+    /// Turns AppKit's row height estimation back off after every change of delegate. Do not remove
+    /// it.
+    ///
+    /// A source list outline with group rows has rows of different heights — AppKit adds spacing
+    /// above every group row but the first — and such a table places the rows it has not measured
+    /// yet at an estimated position. `-[NSOutlineView setDelegate:]` turns that estimation on at the
+    /// end of every change of delegate, including the resets RxCocoa's delegate proxy performs on
+    /// its own. While it is on, a reload or an expansion far down the list leaves part of the
+    /// visible rows at the old estimate, and the next scroll draws rows over them: the sidebar
+    /// showed two names on one row after filtering, or after a jump to an object far down the list.
+    ///
+    /// Estimation goes off in the same setter call that turned it on, before any row is laid out
+    /// from it. Keep it that way: switching discards the row geometry without moving the row views
+    /// already on screen, so switching a list that shows estimated rows misplaces them until the
+    /// next `reloadData()`. What it costs: every reload measures all rows, 3–6 ms for a
+    /// 14,000-row list. `StatefulOutlineViewRowGeometryTests` fails if the estimation comes back.
+    /// Background: `Documentations/ResolvedIssues/2026-09-27-sidebar-rows-drawn-over-each-other.md`.
+    open override var delegate: (any NSOutlineViewDelegate)? {
+        didSet {
+            box.estimatesRowHeights = false
+        }
+    }
+
+    // MARK: - Mouse Tracking
+
+    /// Overridden only so that AppKit keeps this outline on the mouse tracking loop instead of its
+    /// gesture recognizers; the body is just `super`. Do not remove it.
+    ///
+    /// From macOS 27 every `NSTableView` and `NSOutlineView` handles the mouse with gesture
+    /// recognizers, whatever SDK the app links against, and their drag handler
+    /// (`-[NSTableView _handleDragSelectionGestureRecognizer:]`) moves the selection with the
+    /// pointer only when `allowsMultipleSelection` is on. In a single-selection list such as the
+    /// sidebar's, pressing a row and dragging leaves the selection where the drag began, even while
+    /// the list autoscrolls under the pointer. macOS 26's tracking loop in `-[NSTableView mouseDown:]`
+    /// moved the selection to whichever row the pointer was over.
+    ///
+    /// AppKit installs none of those recognizers in a table subclass that overrides `mouseDown:` —
+    /// the compatibility fallback TN3212 describes — and logs an error for each such view, "Gesture
+    /// recognizer support has been disabled because NSTableView subclass … overrides either
+    /// mouseDown: or mouseDragged:". That is expected. The tracking loop also makes the outline
+    /// first responder on every click, as on macOS 26. What it costs: no native Sidecar touch
+    /// handling for these lists (touches reach them through the system's mouse emulation), and none
+    /// of what AppKit later adds to the gesture path. There is deliberately no test pinning this:
+    /// the only observable handle on it is the set of private `NSTableView.*` gesture recognizers,
+    /// and macOS 27.2 renamed them — `mousePanGestureRecognizer` split into
+    /// `dragPanGestureRecognizer` and `extendSelectionGestureRecognizer` — so a test over them
+    /// reports Apple's renames rather than this project's regressions. Background:
+    /// `Documentations/ResolvedIssues/2026-09-25-single-selection-drag-stopped-following-the-pointer.md`.
+    open override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+    }
+
+    // MARK: - Keyboard
+
+    /// Offered every key press before the outline handles it; returning `true` takes the press,
+    /// and the outline never sees it. Lets a page give keys the outline leaves unhandled a meaning
+    /// on its rows — Return opens the selected image, Delete removes the selected bookmark —
+    /// without a subclass per page. Arrow keys and type-select still reach the outline when the
+    /// handler returns `false`.
+    open var keyDownHandler: ((NSEvent) -> Bool)?
+
+    open override func keyDown(with event: NSEvent) {
+        if keyDownHandler?(event) == true { return }
+        super.keyDown(with: event)
     }
 
     // MARK: - Reload
@@ -160,6 +328,14 @@ open class StatefulOutlineView: OutlineView {
         isReloadingData = true
         defer { isReloadingData = false }
 
+        // Filtering saves and restores the selection itself.
+        let selectedItemBeforeReload: AnyHashable? = if preservesSelectedItemAcrossReloads, filteringState == .idle, selectedRow >= 0 {
+            item(atRow: selectedRow) as? AnyHashable
+        } else {
+            nil
+        }
+
+        dataStructureVersion &+= 1
         super.reloadData()
 
         switch filteringState {
@@ -172,6 +348,53 @@ open class StatefulOutlineView: OutlineView {
             restoreSelectedItem()
             filteringState = .idle
         }
+
+        if let selectedItemBeforeReload {
+            let rowAfterReload = row(forItem: selectedItemBeforeReload)
+            if rowAfterReload < 0 {
+                deselectAll(nil)
+            } else if rowAfterReload != selectedRow {
+                selectRowIndexes(IndexSet(integer: rowAfterReload), byExtendingSelection: false)
+            }
+        }
+    }
+
+    // The incremental counterparts of `reloadData()`. A diffing adapter
+    // reaches for these whenever it can — RxAppKit only falls back to
+    // `reloadData()` when the changeset carries `elementUpdated` entries or
+    // exceeds its animation threshold — so hooking the full-reload path
+    // alone would miss the common tree replacement.
+
+    open override func insertItems(
+        at indexes: IndexSet,
+        inParent parent: Any?,
+        withAnimation animationOptions: NSTableView.AnimationOptions = []
+    ) {
+        dataStructureVersion &+= 1
+        super.insertItems(at: indexes, inParent: parent, withAnimation: animationOptions)
+    }
+
+    open override func removeItems(
+        at indexes: IndexSet,
+        inParent parent: Any?,
+        withAnimation animationOptions: NSTableView.AnimationOptions = []
+    ) {
+        dataStructureVersion &+= 1
+        super.removeItems(at: indexes, inParent: parent, withAnimation: animationOptions)
+    }
+
+    open override func moveItem(at fromIndex: Int, inParent oldParent: Any?, to toIndex: Int, inParent newParent: Any?) {
+        dataStructureVersion &+= 1
+        super.moveItem(at: fromIndex, inParent: oldParent, to: toIndex, inParent: newParent)
+    }
+
+    open override func reloadItem(_ item: Any?, reloadChildren: Bool) {
+        // `reloadChildren: false` only re-reads one row's display values;
+        // the subtree, and therefore the expansion state, is untouched.
+        if reloadChildren {
+            dataStructureVersion &+= 1
+        }
+        super.reloadItem(item, reloadChildren: reloadChildren)
     }
 
     // MARK: - Expansion Autosave
@@ -194,26 +417,57 @@ open class StatefulOutlineView: OutlineView {
             object: self,
             queue: .main
         ) { [weak self] _ in
-            self?.persistExpansionStateIfNeeded()
+            self?.scheduleExpansionPersist()
         }
         let didCollapse = center.addObserver(
             forName: NSOutlineView.itemDidCollapseNotification,
             object: self,
             queue: .main
         ) { [weak self] _ in
-            self?.persistExpansionStateIfNeeded()
+            self?.scheduleExpansionPersist()
         }
         expansionAutosaveObservers = [didExpand, didCollapse]
+    }
+
+    /// Coalesces a burst of expand/collapse notifications into one
+    /// persist walk on the next main-queue turn. The full precondition
+    /// set re-runs at flush time because the state can change within the
+    /// coalescing window (a filter starting, the autosave name clearing).
+    /// Best-effort by design: a flush pending when the view deallocates
+    /// is dropped, losing at most the burst from the final runloop turn.
+    private func scheduleExpansionPersist() {
+        guard !isApplyingExpansionAutosave,
+              filteringState == .idle,
+              expansionAutosaveUserDefaultsKey != nil,
+              persistentObjectForExpansion != nil,
+              !isExpansionPersistScheduled else { return }
+        isExpansionPersistScheduled = true
+        scheduledExpansionPersistStructureVersion = dataStructureVersion
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isExpansionPersistScheduled = false
+            defer { self.scheduledExpansionPersistStructureVersion = nil }
+            self.persistExpansionStateIfNeeded()
+        }
     }
 
     private func persistExpansionStateIfNeeded() {
         // Skip during filter-induced expand/collapse churn and during programmatic
         // restore; only user-driven changes in the idle state should be persisted.
+        //
+        // The structure version must still match the one sampled at schedule
+        // time: the walk below describes whatever tree is installed *now*,
+        // and persisting a tree the user never acted on destroys their saved
+        // state. Note the guard is on the data changing, not on the walk
+        // coming back empty — collapsing every row is a legitimate way to
+        // persist an empty set.
         guard !isApplyingExpansionAutosave,
               filteringState == .idle,
+              scheduledExpansionPersistStructureVersion == dataStructureVersion,
               let key = expansionAutosaveUserDefaultsKey,
               let persistentObjectForExpansion else { return }
 
+        expansionAutosavePersistCount += 1
         var persistentObjects: [String] = []
         let totalRows = numberOfRows
         for rowIndex in 0 ..< totalRows {

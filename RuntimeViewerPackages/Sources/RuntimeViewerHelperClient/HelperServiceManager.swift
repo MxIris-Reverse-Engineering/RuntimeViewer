@@ -1,5 +1,6 @@
 #if os(macOS)
 
+import Combine
 import Foundation
 import FoundationToolbox
 import ServiceManagement
@@ -68,6 +69,24 @@ public final class HelperServiceManager {
     @ObservationIgnored
     private var hasConnectedToTool: Bool = false
 
+    /// See ``daemonAvailabilityPublisher``.
+    @ObservationIgnored
+    private let daemonAvailabilitySubject = PassthroughSubject<Void, Never>()
+
+    /// Fires each time the daemon becomes something worth (re)connecting to:
+    /// after an install or a reinstall completed, and when a status refresh
+    /// finds it enabled where it was not before.
+    ///
+    /// A reinstall matters even though the status reads `.enabled` on both
+    /// sides of it: the daemon process is replaced, and everything it kept in
+    /// memory — the endpoint registry the Mac Catalyst handshake goes through
+    /// in particular — starts empty. Whoever registered with the old process
+    /// has to do it again, which is what `RuntimeEngineManager` listens here
+    /// for.
+    public var daemonAvailabilityPublisher: AnyPublisher<Void, Never> {
+        daemonAvailabilitySubject.eraseToAnyPublisher()
+    }
+
     private init() {
         self.installer = SMAppServiceDaemonInstaller(plistName: Self.helperServicePlistName)
     }
@@ -106,10 +125,12 @@ public final class HelperServiceManager {
     // MARK: - Status Management
 
     public func refreshAllStatus() async {
-        let previousStatus = status
         checkLegacyServiceStatus()
+        // `manageHelperService` already compares against the status it
+        // started from; a second comparison here reported the same transition
+        // twice, and now that a transition relaunches the Catalyst engine,
+        // twice means one more helper killed and relaunched for nothing.
         await manageHelperService(action: .status)
-        logStatusChangeIfNeeded(previousStatus: previousStatus)
     }
 
     public func checkLegacyServiceStatus() {
@@ -132,6 +153,7 @@ public final class HelperServiceManager {
         case status
         case install
         case uninstall
+        case reinstall
     }
 
     public func manageHelperService(action: Action = .status) async {
@@ -173,13 +195,59 @@ public final class HelperServiceManager {
                 occurredError = nsError
             }
 
+        case .reinstall:
+            do {
+                try await performReinstall()
+                if Self.helperServiceDaemon.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                }
+            } catch let nsError as NSError {
+                occurredError = nsError
+            }
+
         case .status:
             break
         }
 
         updateStatusMessages(occurredError: occurredError)
+        // `updateStatusMessages` can only describe the status the daemon ended up in, which after a
+        // successful reinstall is the same `.enabled` it started from. Say so explicitly instead, or
+        // the status row reads exactly as it did before the click and the reinstall looks like a no-op.
+        if action == .reinstall, occurredError == nil, Self.helperServiceDaemon.status == .enabled {
+            message = "Service successfully reinstalled."
+        }
         status = Self.helperServiceDaemon.status
         logStatusChangeIfNeeded(previousStatus: previousStatus)
+        // A reinstall leaves `.enabled` reading `.enabled`, so the transition
+        // check in `logStatusChangeIfNeeded` cannot see it; announce it here.
+        if action == .reinstall, occurredError == nil, status == .enabled {
+            daemonAvailabilitySubject.send()
+        }
+    }
+
+    /// Unregisters the daemon and registers it again, so a freshly built helper binary takes effect.
+    ///
+    /// Shared by the launch-time version check and the Settings "Reinstall" button. Neither call site
+    /// may open-code this sequence: the pause between the two halves is a workaround that is invisible
+    /// unless you have hit the failure it prevents.
+    private func performReinstall() async throws {
+        invalidateConnection()
+
+        do {
+            try await installer.unregister()
+            #log(.info, "Successfully unregistered service")
+        } catch {
+            #log(.error, "Failed to unregister service: \(error.localizedDescription, privacy: .public)")
+            // Proceed anyway; register() below may still succeed from a .notRegistered state.
+        }
+
+        // SMAppService bookkeeping on disk can lag behind the unregister await —
+        // without this short pause, the immediately-following register() call
+        // occasionally fails with a "already registered" error. See FB-radar TBD.
+        try? await Task.sleep(for: .seconds(1))
+
+        try await installer.register()
+        #log(.info, "Successfully re-registered service")
     }
 
     private func updateStatusMessages(occurredError: NSError?) {
@@ -216,6 +284,7 @@ public final class HelperServiceManager {
         let currentStatus = Self.helperServiceDaemon.status
         if currentStatus == .enabled && previousStatus != .enabled {
             #log(.info, "Helper service became enabled")
+            daemonAvailabilitySubject.send()
         }
     }
 
@@ -269,9 +338,9 @@ public final class HelperServiceManager {
     ///
     /// Delegates the version query to lib `HelperClient.fetchToolVersion()` and the
     /// `unexpectedMessage`-vs-transient classification to
-    /// `HelperClient.errorIndicatesOutdatedPeer(_:)`. Install/unregister go through lib
-    /// `SMAppServiceDaemonInstaller`. On mismatch + service enabled, the daemon is
-    /// unregistered, paused briefly, and re-registered so the new binary picks up.
+    /// `HelperClient.errorIndicatesOutdatedPeer(_:)`. On mismatch + service enabled, the swap
+    /// itself goes through `performReinstall()`, the same sequence the Settings "Reinstall"
+    /// button runs.
     public func checkServiceVersionAndReinstallIfNeeded() async -> ServiceVersionCheckResult {
         let serviceVersion: String?
         do {
@@ -303,25 +372,9 @@ public final class HelperServiceManager {
             return .mismatchButNotEnabled
         }
 
-        // Uninstall the outdated service
-        invalidateConnection()
+        // Swap the outdated binary out for the current one.
         do {
-            try await installer.unregister()
-            #log(.info, "Successfully unregistered outdated service")
-        } catch {
-            #log(.error, "Failed to unregister service: \(error.localizedDescription, privacy: .public)")
-            // Proceed anyway; register() below may still succeed from a .notRegistered state.
-        }
-
-        // SMAppService bookkeeping on disk can lag behind the unregister await —
-        // without this short pause, the immediately-following register() call
-        // occasionally fails with a "already registered" error. See FB-radar TBD.
-        try? await Task.sleep(for: .seconds(1))
-
-        // Reinstall the service
-        do {
-            try await installer.register()
-            #log(.info, "Successfully re-registered service")
+            try await performReinstall()
         } catch {
             #log(.error, "Failed to re-register service: \(error.localizedDescription, privacy: .public)")
             status = Self.helperServiceDaemon.status
@@ -331,6 +384,9 @@ public final class HelperServiceManager {
 
         status = Self.helperServiceDaemon.status
         updateStatusMessages(occurredError: nil)
+        if status == .enabled {
+            daemonAvailabilitySubject.send()
+        }
         return .reinstalled
     }
 

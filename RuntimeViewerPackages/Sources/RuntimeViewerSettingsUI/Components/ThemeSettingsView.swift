@@ -1,9 +1,12 @@
 #if os(macOS)
-
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import Dependencies
 import RuntimeViewerSettings
+import UIFoundationSettingsUI
 
 struct ThemeSettingsView: View {
     @AppSettings(\.theme)
@@ -47,6 +50,7 @@ struct ThemeSettingsView: View {
             }
 
             Section {
+                #if os(macOS)
                 LabeledContent("Font Size") {
                     Stepper(
                         "",
@@ -57,6 +61,28 @@ struct ThemeSettingsView: View {
                     )
                     .labelsHidden()
                 }
+                #else
+                // The iOS stepper is only its two buttons, with no field
+                // showing the value, so the row shows it.
+                Stepper(
+                    value: $theme.fontSize,
+                    in: Self.minimumFontSize...Self.maximumFontSize,
+                    step: 1
+                ) {
+                    HStack {
+                        Text("Font Size")
+                        Spacer()
+                        Text("\(theme.fontSize, format: .number.precision(.fractionLength(0))) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                #endif
+
+                #if os(macOS)
+                // Only the Mac splits the editor into panes; the iOS-family apps have one.
+                Toggle("Dim Unfocused Editor Panes", isOn: $theme.dimsUnfocusedEditorPanes)
+                #endif
             } header: {
                 Text("Editor")
             }
@@ -182,7 +208,7 @@ private struct ThemeColorPreview: View {
     let colorScheme: ColorScheme
 
     private var styles: [RuntimeViewerSettings.Settings.Theme.Style] {
-        [preset.keyword, preset.typeName, preset.declaration, preset.comment, preset.number, preset.error]
+        [preset.keyword, preset.typeName, preset.declaration, preset.comment, preset.number, preset.macro, preset.error]
     }
 
     var body: some View {
@@ -224,12 +250,14 @@ private struct ThemeDetailsView: View {
     private static let slots: [Slot] = [
         Slot(title: "Background", keyPath: \.background, supportsTraits: false),
         Slot(title: "Selection", keyPath: \.selection, supportsTraits: false),
+        Slot(title: "Current Line", keyPath: \.currentLineHighlight, supportsTraits: false),
         Slot(title: "Text", keyPath: \.text, supportsTraits: true),
         Slot(title: "Keyword", keyPath: \.keyword, supportsTraits: true),
         Slot(title: "Type Name", keyPath: \.typeName, supportsTraits: true),
         Slot(title: "Declaration", keyPath: \.declaration, supportsTraits: true),
         Slot(title: "Comment", keyPath: \.comment, supportsTraits: true),
         Slot(title: "Number", keyPath: \.number, supportsTraits: false),
+        Slot(title: "Macro", keyPath: \.macro, supportsTraits: true),
         Slot(title: "Error", keyPath: \.error, supportsTraits: false),
     ]
 
@@ -237,12 +265,12 @@ private struct ThemeDetailsView: View {
 
     @State private var draft: RuntimeViewerSettings.Settings.Theme.Preset
     @State private var editingAppearance: EditingAppearance
-    @State private var pendingFlushTask: Task<Void, Never>?
+    /// Writes the draft back a moment after the editing stops, at once on
+    /// Done, and — the last edit — when the sheet goes away (KnownIssues TS.1).
+    @State private var draftWriteBack = DraftWriteBack<RuntimeViewerSettings.Settings.Theme.Preset>(delay: .milliseconds(150))
 
     @Environment(\.dismiss)
     private var dismiss
-
-    private static let draftFlushDelay: Duration = .milliseconds(150)
 
     init(
         preset: RuntimeViewerSettings.Settings.Theme.Preset,
@@ -305,9 +333,7 @@ private struct ThemeDetailsView: View {
             HStack {
                 Spacer()
                 Button("Done") {
-                    pendingFlushTask?.cancel()
-                    pendingFlushTask = nil
-                    onUpdate(draft)
+                    draftWriteBack.commit(draft, write: onUpdate)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -316,16 +342,10 @@ private struct ThemeDetailsView: View {
         .padding(20)
         .frame(width: 460, height: 600)
         .onChange(of: draft) { _, newValue in
-            pendingFlushTask?.cancel()
-            pendingFlushTask = Task { @MainActor in
-                try? await Task.sleep(for: Self.draftFlushDelay)
-                guard !Task.isCancelled else { return }
-                onUpdate(newValue)
-            }
+            draftWriteBack.draftDidChange(to: newValue, write: onUpdate)
         }
         .onDisappear {
-            pendingFlushTask?.cancel()
-            pendingFlushTask = nil
+            draftWriteBack.editorDidDisappear()
         }
     }
 
@@ -334,6 +354,7 @@ private struct ThemeDetailsView: View {
     private var previewBox: some View {
         let background = variant(\.background)
         return VStack(alignment: .leading, spacing: 2) {
+            run("NS_SWIFT_NAME", \.macro) + run("(RuntimeObjectInfo)", \.text)
             (run("@interface ", \.keyword) + run("RuntimeObject", \.declaration) + run(" : ", \.text) + run("NSObject", \.typeName))
             run("// A sample comment", \.comment)
             (run("@property ", \.keyword) + run("(", \.text) + run("nonatomic", \.keyword) + run(") ", \.text) + run("NSInteger", \.typeName) + run(" count", \.declaration) + run(";", \.text))
@@ -420,6 +441,7 @@ extension RuntimeViewerSettings.Settings.Theme.ColorValue {
     /// `genericRGB` fallback would silently mis-tag the components as sRGB
     /// and shift the persisted color.
     fileprivate static func from(_ color: Color) -> Self? {
+        #if os(macOS)
         let nsColor = NSColor(color)
         guard let resolved = nsColor.usingColorSpace(.sRGB) else {
             return nil
@@ -430,6 +452,21 @@ extension RuntimeViewerSettings.Settings.Theme.ColorValue {
             blue: Double(resolved.blueComponent),
             alpha: Double(resolved.alphaComponent)
         )
+        #else
+        // The same contract through Core Graphics: convert to sRGB or give up.
+        guard let sRGBColorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let resolved = UIColor(color).cgColor.converted(to: sRGBColorSpace, intent: .defaultIntent, options: nil),
+              let components = resolved.components, components.count == 4
+        else {
+            return nil
+        }
+        return .init(
+            red: Double(components[0]),
+            green: Double(components[1]),
+            blue: Double(components[2]),
+            alpha: Double(components[3])
+        )
+        #endif
     }
 }
 
@@ -438,5 +475,3 @@ extension RuntimeViewerSettings.Settings.Theme.Style {
         (colorScheme == .dark ? dark : light).color
     }
 }
-
-#endif

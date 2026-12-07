@@ -1,32 +1,10 @@
-import Foundation
 import RuntimeViewerSettings
-import SwiftUI
-import Dependencies
+import UIFoundationSettingsUI
 
-@propertyWrapper
-struct AppSettings<Value>: DynamicProperty {
-    private let keyPath: ReferenceWritableKeyPath<RuntimeViewerSettings.Settings, Value>
-    
-    @Dependency(\.settings)
-    private var settings
-    
-    init(_ keyPath: ReferenceWritableKeyPath<RuntimeViewerSettings.Settings, Value>) {
-        self.keyPath = keyPath
-    }
-
-    var wrappedValue: Value {
-        get {
-            settings[keyPath: keyPath]
-        }
-        nonmutating set {
-            settings[keyPath: keyPath] = newValue
-        }
-    }
-
-    var projectedValue: Binding<Value> {
-        Binding(
-            get: { settings[keyPath: keyPath] },
-            set: { settings[keyPath: keyPath] = $0 }
-        )
-    }
-}
+/// Collapses the model parameter so pages read `@AppSettings(\.theme)` rather
+/// than naming RuntimeViewer's schema at every call site.
+///
+/// On every platform: UIFoundation's page building blocks build on macOS,
+/// iOS, Mac Catalyst and visionOS, and the iOS settings screen uses the same
+/// pages as the macOS window.
+typealias AppSettings<Value> = UIFoundationSettingsUI.AppSettings<RuntimeViewerSettings.Settings, Value>

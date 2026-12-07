@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-import RuntimeViewerCore
+@testable import RuntimeViewerCore
 
 @Suite("ObjCGenerationOptions")
 struct ObjCGenerationOptionsTests {
@@ -17,6 +17,7 @@ struct ObjCGenerationOptionsTests {
         #expect(options.addPropertyAttributesComments == false)
         #expect(options.addMethodIMPAddressComments == false)
         #expect(options.addPropertyAccessorAddressComments == false)
+        #expect(options.printExportedDeclarationsOnly == false)
     }
 
     @Test("custom initialization sets all fields")
@@ -60,6 +61,35 @@ struct ObjCGenerationOptionsTests {
         let decoded = try JSONDecoder().decode(ObjCGenerationOptions.self, from: data)
         #expect(decoded == original)
     }
+
+    /// Generation Options are kept in the user's defaults; one saved by a
+    /// release without the option has no key for it.
+    @Test("options saved before Print Exported Declarations Only existed decode with it off")
+    func optionsSavedBeforeExportedOnlyDecodeWithItOff() throws {
+        let savedObjCOptions = Data(#"{"stripOverrides":true,"addIvarOffsetComments":true}"#.utf8)
+        let decodedObjCOptions = try JSONDecoder().decode(ObjCGenerationOptions.self, from: savedObjCOptions)
+        #expect(decodedObjCOptions.printExportedDeclarationsOnly == false)
+        #expect(decodedObjCOptions.stripOverrides == true)
+        #expect(decodedObjCOptions.addIvarOffsetComments == true)
+
+        let savedOptions = Data(#"{"objcHeaderOptions":{"stripOverrides":true}}"#.utf8)
+        let decodedOptions = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: savedOptions)
+        #expect(decodedOptions.objcHeaderOptions.printExportedDeclarationsOnly == false)
+        #expect(decodedOptions.objcHeaderOptions.stripOverrides == true)
+    }
+
+    /// The options the content pane prints with are the ones Find reads the
+    /// corpus under (`RuntimeInterfaceVisibility`), by the option name the
+    /// marked rendering conditions its regions on.
+    @Test("Print Exported Declarations Only switches the marked rendering's option of the same name")
+    func exportedOnlyReachesTheMarkedRendering() {
+        var options = RuntimeObjectInterface.GenerationOptions()
+        #expect(!RuntimeInterfaceVisibility(options).isOptionEnabled("objc.printExportedDeclarationsOnly"))
+
+        options.objcHeaderOptions.printExportedDeclarationsOnly = true
+        #expect(RuntimeInterfaceVisibility(options).isOptionEnabled("objc.printExportedDeclarationsOnly"))
+        #expect(!RuntimeInterfaceVisibility(options).isOptionEnabled("swift.printExportedDeclarationsOnly"))
+    }
 }
 
 @Suite("SwiftGenerationOptions")
@@ -77,6 +107,68 @@ struct SwiftGenerationOptionsTests {
         #expect(options.printEnumLayout == false)
         #expect(options.synthesizeOpaqueType == false)
         #expect(options.memberSortOrder == .byCategory)
+        #expect(options.printExportedDeclarationsOnly == false)
+        #expect(options.expandsMacros == false)
+    }
+
+    /// The release that adds Expand Macros prints macro expansions folded by
+    /// default, and so does every saved set of options without its key.
+    @Test("options saved before Expand Macros existed decode with the expansions folded")
+    func optionsSavedBeforeExpandMacrosDecodeFolded() throws {
+        let savedSwiftOptions = Data(#"{"printFieldOffset":true,"printExportedDeclarationsOnly":true}"#.utf8)
+        let decodedSwiftOptions = try JSONDecoder().decode(SwiftGenerationOptions.self, from: savedSwiftOptions)
+        #expect(decodedSwiftOptions.expandsMacros == false)
+        #expect(decodedSwiftOptions.printExportedDeclarationsOnly == true)
+
+        let savedOptions = Data(#"{"swiftInterfaceOptions":{"printFieldOffset":true}}"#.utf8)
+        let decodedOptions = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: savedOptions)
+        #expect(decodedOptions.swiftInterfaceOptions.expandsMacros == false)
+    }
+
+    /// The content pane's printer and Find's reading of the corpus both take
+    /// the option through `applySwitches(of:)`, so a search matches the form
+    /// the pane shows.
+    @Test("Expand Macros switches the printer's option of the same name")
+    func expandMacrosReachesThePrinter() {
+        var options = RuntimeObjectInterface.GenerationOptions()
+        #expect(!RuntimeInterfaceVisibility(options).isOptionEnabled("swift.expandsMacros"))
+
+        options.swiftInterfaceOptions.expandsMacros = true
+        #expect(RuntimeInterfaceVisibility(options).isOptionEnabled("swift.expandsMacros"))
+    }
+
+    /// `full` on the command line and the MCP server show everything the
+    /// binary holds, the macros' generated members included.
+    @Test("the MCP options print macro expansions as the binary holds them")
+    func mcpOptionsExpandMacros() {
+        #expect(RuntimeObjectInterface.GenerationOptions.mcp.swiftInterfaceOptions.expandsMacros)
+    }
+
+    /// Generation Options are kept in the user's defaults; one saved by a
+    /// release without the option has no key for it.
+    @Test("options saved before Print Exported Declarations Only existed decode with it off")
+    func optionsSavedBeforeExportedOnlyDecodeWithItOff() throws {
+        let savedSwiftOptions = Data(#"{"printStrippedSymbolicItem":false,"printFieldOffset":true,"memberSortOrder":"byOffset"}"#.utf8)
+        let decodedSwiftOptions = try JSONDecoder().decode(SwiftGenerationOptions.self, from: savedSwiftOptions)
+        #expect(decodedSwiftOptions.printExportedDeclarationsOnly == false)
+        #expect(decodedSwiftOptions.printFieldOffset == true)
+        #expect(decodedSwiftOptions.memberSortOrder == .byOffset)
+
+        let savedOptions = Data(#"{"swiftInterfaceOptions":{"printFieldOffset":true}}"#.utf8)
+        let decodedOptions = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: savedOptions)
+        #expect(decodedOptions.swiftInterfaceOptions.printExportedDeclarationsOnly == false)
+        #expect(decodedOptions.swiftInterfaceOptions.printFieldOffset == true)
+    }
+
+    /// The one mapping the content pane's printer is configured with is the
+    /// one Find reads the corpus under (`RuntimeInterfaceVisibility`).
+    @Test("Print Exported Declarations Only switches the printer's option of the same name")
+    func exportedOnlyReachesThePrinter() {
+        var options = RuntimeObjectInterface.GenerationOptions()
+        #expect(!RuntimeInterfaceVisibility(options).isOptionEnabled("swift.printExportedDeclarationsOnly"))
+
+        options.swiftInterfaceOptions.printExportedDeclarationsOnly = true
+        #expect(RuntimeInterfaceVisibility(options).isOptionEnabled("swift.printExportedDeclarationsOnly"))
     }
 
     @Test("custom initialization")
@@ -127,6 +219,48 @@ struct SwiftGenerationOptionsTests {
         let decoded = try JSONDecoder().decode(SwiftGenerationOptions.self, from: data)
         #expect(decoded == original)
     }
+
+    // MARK: - Break Long Types (proposal multiline-type-formatting)
+
+    @Test("default options leave long types on one line")
+    func defaultOptionsLeaveLongTypesOnOneLine() {
+        let options = SwiftGenerationOptions.default
+        #expect(options.breaksLongTypes == false)
+        #expect(options.maximumLineWidth == 100)
+        #expect(options.multilineTypeFormatting == nil)
+    }
+
+    /// Generation Options are kept in the user's defaults, and an engine in
+    /// another process decodes them from the interface command; neither a
+    /// saved set nor an older peer's has the keys.
+    @Test("options saved before Break Long Types existed decode with it off")
+    func optionsSavedBeforeBreakLongTypesExistedDecodeWithItOff() throws {
+        let savedSwiftOptions = Data(#"{"printFieldOffset":true,"expandsMacros":true}"#.utf8)
+        let decodedSwiftOptions = try JSONDecoder().decode(SwiftGenerationOptions.self, from: savedSwiftOptions)
+        #expect(decodedSwiftOptions.breaksLongTypes == false)
+        #expect(decodedSwiftOptions.maximumLineWidth == 100)
+        #expect(decodedSwiftOptions.expandsMacros == true)
+    }
+
+    @Test("Break Long Types derives the formatting with the stored width")
+    func breakLongTypesDerivesTheFormattingWithTheStoredWidth() {
+        var options = SwiftGenerationOptions.default
+        options.maximumLineWidth = 80
+        #expect(options.multilineTypeFormatting == nil)
+
+        options.breaksLongTypes = true
+        #expect(options.multilineTypeFormatting?.maximumLineWidth == 80)
+
+        options.maximumLineWidth = 0
+        #expect(options.multilineTypeFormatting?.maximumLineWidth == 1)
+    }
+
+    /// `full` on the command line and the MCP server keep every declaration on
+    /// one line: a client searches the text a declaration at a time.
+    @Test("the MCP options leave long types on one line")
+    func mcpOptionsLeaveLongTypesOnOneLine() {
+        #expect(RuntimeObjectInterface.GenerationOptions.mcp.swiftInterfaceOptions.breaksLongTypes == false)
+    }
 }
 
 @Suite("RuntimeObjectInterface.GenerationOptions")
@@ -159,6 +293,10 @@ struct GenerationOptionsTests {
         #expect(mcp.swiftInterfaceOptions.printTypeLayout == true)
         #expect(mcp.swiftInterfaceOptions.printEnumLayout == true)
         #expect(mcp.swiftInterfaceOptions.synthesizeOpaqueType == true)
+
+        // Every declaration, exported or not
+        #expect(mcp.objcHeaderOptions.printExportedDeclarationsOnly == false)
+        #expect(mcp.swiftInterfaceOptions.printExportedDeclarationsOnly == false)
     }
 
     @Test("default initialization uses default sub-options")
@@ -167,6 +305,24 @@ struct GenerationOptionsTests {
         #expect(options.objcHeaderOptions == .default)
         #expect(options.swiftInterfaceOptions == .default)
         #expect(options.transformer == .default)
+        #expect(options.marksCommentStructure == false)
+        #expect(RuntimeObjectInterface.GenerationOptions.mcp.marksCommentStructure == false)
+    }
+
+    /// The options a peer that predates the comment structure sends with its
+    /// interface requests, and the ones saved before it existed.
+    @Test("options without the comment structure key decode with it off, and a request for it says so")
+    func optionsWithoutCommentStructureDecodeWithItOff() throws {
+        let olderOptions = Data(#"{"swiftInterfaceOptions":{"printFieldOffset":true}}"#.utf8)
+        let decodedOptions = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: olderOptions)
+        #expect(decodedOptions.marksCommentStructure == false)
+
+        var requestingOptions = RuntimeObjectInterface.GenerationOptions()
+        requestingOptions.marksCommentStructure = true
+        let encodedRequest = try JSONEncoder().encode(requestingOptions)
+        let decodedRequest = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: encodedRequest)
+        #expect(decodedRequest.marksCommentStructure == true)
+        #expect(decodedRequest != RuntimeObjectInterface.GenerationOptions(), "two requests that differ only in it must not share an interface cache entry")
     }
 
     @Test("Codable round-trip")

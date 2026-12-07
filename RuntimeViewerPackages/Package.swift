@@ -91,15 +91,12 @@ let appkitPlatforms: [Platform] = [.macOS]
 
 let uikitPlatforms: [Platform] = [.iOS, .tvOS, .visionOS]
 
-let usingSystemUXKit = envEnable("USING_SYSTEM_UXKIT", default: true)
+// The platforms AppKitPlus-Release ships UIKitPlus for: it has no tvOS slice.
+let uikitPlusPlatforms: [Platform] = [.iOS, .visionOS]
 
 var sharedSwiftSettings: [SwiftSetting] = []
 
-let UIFoundationTraits: Set<PackageDescription.Package.Dependency.Trait> = ["AppleInternal", "FilterUI", "IDEIcons", "QuickActionBar", "NSAttributedStringBuilder", "TabBar"]
-
-if usingSystemUXKit {
-    sharedSwiftSettings.append(.define("USING_SYSTEM_UXKIT"))
-}
+let uiFoundationTraits: Set<PackageDescription.Package.Dependency.Trait> = ["AppleInternal", "QuickActionBar", "NSAttributedStringBuilder", "Settings", "SystemHUD", "AppKitPlus", "WelcomePanel"]
 
 let package = Package(
     name: "RuntimeViewerPackages",
@@ -120,8 +117,8 @@ let package = Package(
             targets: ["RuntimeViewerApplication"],
         ),
         .library(
-            name: "RuntimeViewerService",
-            targets: ["RuntimeViewerService"],
+            name: "RuntimeViewerAppCore",
+            targets: ["RuntimeViewerAppCore"],
         ),
         .library(
             name: "RuntimeViewerServiceHelper",
@@ -130,6 +127,14 @@ let package = Package(
         .library(
             name: "RuntimeViewerHelperClient",
             targets: ["RuntimeViewerHelperClient"],
+        ),
+        .library(
+            name: "RuntimeViewerDeviceInjection",
+            targets: ["RuntimeViewerDeviceInjection"],
+        ),
+        .library(
+            name: "RuntimeViewerEngineManagement",
+            targets: ["RuntimeViewerEngineManagement"],
         ),
         .library(
             name: "RuntimeViewerSettings",
@@ -147,6 +152,13 @@ let package = Package(
             name: "RuntimeViewerCatalystExtensions",
             targets: ["RuntimeViewerCatalystExtensions"],
         ),
+        // The application layer's test helpers. A product only so that Tuist maps the target: it
+        // leaves out a target no product holds, and a test target depending on one then fails to
+        // generate. Nothing in the apps links it (Tests/AGENTS.md).
+        .library(
+            name: "RuntimeViewerAppTestingSupport",
+            targets: ["RuntimeViewerAppTestingSupport"],
+        ),
 
     ],
     dependencies: [
@@ -158,11 +170,17 @@ let package = Package(
             local: .package(
                 path: "../../UIFoundation",
                 isRelative: true,
+                traits: uiFoundationTraits,
+            ),
+            .package(
+                path: MxIrisStudioWorkspace.personalLibraryMuiltplePlatfromDirectory.libraryPath("UIFoundation"),
+                isRelative: true,
+                traits: uiFoundationTraits,
             ),
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.15.1",
-                traits: UIFoundationTraits,
+                from: "0.53.1",
+                traits: uiFoundationTraits,
             ),
         ),
 
@@ -179,25 +197,26 @@ let package = Package(
                 from: "0.5.0",
             ),
         ),
-
-        .package(
-            remote: .package(
-                url: "https://github.com/OpenUXKit/UXKitCoordinator",
-                branch: "main",
-            ),
-        ),
-
-        .package(
-            remote: .package(
-                url: "https://github.com/Mx-Iris/RxSwiftPlus",
-                from: "0.2.3",
-            ),
-        ),
         
         .package(
             remote: .package(
-                url: "https://github.com/OpenUXKit/OpenUXKit",
-                branch: "main",
+                url: "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
+                from: "0.26.0",
+            ),
+        ),
+
+        .package(
+            local: .package(
+                path: MxIrisStudioWorkspace.personalLibraryMuiltplePlatfromDirectory.libraryPath("RxSwiftPlus"),
+                isRelative: true,
+            ),
+            .package(
+                path: "../../RxSwiftPlus",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/Mx-Iris/RxSwiftPlus",
+                from: "0.2.5",
             ),
         ),
 
@@ -212,7 +231,12 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/Mx-Iris/RxAppKit",
-                from: "0.5.4",
+                // 0.6.0 is the first release whose outline adapters decide "nothing changed" by
+                // `differenceIdentifier` and `isContentEqual` instead of `==`. Outline nodes keep
+                // `==` on identity so that rows stay expanded across an update, so below 0.6.0 an
+                // update that only changes a subtree is dropped. The workspaces resolve 0.6.0
+                // already; this floor keeps the package tests on the adapter the app runs.
+                from: "0.6.0",
             ),
         ),
         
@@ -231,21 +255,28 @@ let package = Package(
             ),
         ),
 
+        // swift-helper-service and swift-injection-peer are declared in
+        // RuntimeViewerCore only, so their version floors and local candidates
+        // live in one manifest. RuntimeViewerHelperClient imports their client
+        // modules through RuntimeViewerCommunication, which links all of them,
+        // and the daemon's entry point, which needs the server side, is
+        // RuntimeViewerCore's RuntimeViewerService.
+
+        // Reached directly rather than through swift-helper-service, whose
+        // products RuntimeViewerCore gates to AppKit platforms: on iOS there is
+        // no helper daemon to go through, so the app links the injector itself.
+        // 0.6.0 is the first release with iOS support.
         .package(
             local: .package(
-                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("swift-helper-service"),
-                isRelative: true,
-            ),
-            .package(
-                path: "../../swift-helper-service",
+                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("MachInjector"),
                 isRelative: true,
             ),
             remote: .package(
-                url: "https://github.com/Mx-Iris/swift-helper-service",
-                from: "0.1.5",
+                url: "https://github.com/MxIris-Reverse-Engineering/MachInjector",
+                from: "0.6.0",
             ),
         ),
-        
+
         .package(
             local: .package(
                 path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("RunningApplicationKit"),
@@ -255,20 +286,33 @@ let package = Package(
                 path: "../../RunningApplicationKit",
                 isRelative: true,
             ),
+            // 0.7.0 is the first release with the supplied-item-source API the device
+            // process picker needs: `RunningItemSource` / `AnyRunningItemSource`,
+            // `Configuration.tabs`, `processItemSource:` and `RestrictedProcess`.
             remote: .package(
                 url: "https://github.com/Mx-Iris/RunningApplicationKit",
-                from: "0.5.0",
+                from: "0.7.0",
             ),
         ),
 
+        // The welcome page and What's New (RuntimeViewerAppUI, macOS only). 0.3.0 is the first
+        // release with `sizeToFitContent(maximumHeight:)`, which makes a page as tall as its content:
+        // at the framework's sheet size the 3.0 What's New, six rows, scrolled. 0.2.1 was the first
+        // release whose page keeps the feature rows' 40-point icons: with 0.2.0 a page left at the
+        // default spacing gave every row a zero-size icon, and its symbol was drawn over the title.
+        // 0.2.0 brought `OBTemplatePage`, the page as values that the container assembles, which
+        // the pages are drawn from. 0.1.1 was the first whose container opens at the size of the
+        // framework's own sheets (with 0.1.0 the page's window was 0 × 0), and 0.1.0, the first
+        // release, already links the private OnBoardingKit framework weakly, so the app still
+        // launches on a system without it.
         .package(
             local: .package(
-                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("SystemHUD"),
+                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("swift-onboardingkit"),
                 isRelative: true,
             ),
             remote: .package(
-                url: "https://github.com/Mx-Iris/SystemHUD",
-                from: "0.1.0",
+                url: "https://github.com/Mx-Iris/swift-onboardingkit",
+                from: "0.3.0",
             ),
         ),
 
@@ -281,10 +325,18 @@ let package = Package(
             url: "https://github.com/ReactiveX/RxSwift",
             from: "6.10.2",
         ),
+
+        // `Differentiable`, which the view models' rows conform to on every platform. RxAppKit
+        // re-exports it on macOS; RxUIKit does not depend on it, so the iOS family takes it here.
+        .package(
+            url: "https://github.com/ra1028/DifferenceKit",
+            from: "1.3.0",
+        ),
         
+        // 0.4.0 is the first release with `nsuiImage`, which replaced the misspelled `nsuiImgae`.
         .package(
             url: "https://github.com/Mx-Iris/SFSymbols",
-            from: "0.3.0",
+            from: "0.4.0",
         ),
         
         .package(
@@ -309,7 +361,7 @@ let package = Package(
         
         .package(
             url: "https://github.com/pointfreeco/swift-dependencies",
-            from: "1.13.1",
+            from: "1.17.1",
         ),
         
         .package(
@@ -334,17 +386,7 @@ let package = Package(
         
         .package(
             url: "https://github.com/MxIris-Library-Forks/swift-navigation",
-            from: "2.8.100",
-        ),
-        
-        .package(
-            url: "https://github.com/siteline/swiftui-introspect",
-            from: "26.0.1",
-        ),
-
-        .package(
-            url: "https://github.com/ChimeHQ/Rearrange",
-            from: "2.1.1",
+            from: "2.11.100",
         ),
 
     ],
@@ -355,17 +397,18 @@ let package = Package(
                 .product(name: "RxSwift", package: "RxSwift"),
                 .product(name: "RxCocoa", package: "RxSwift"),
                 .product(name: "RxSwiftPlus", package: "RxSwiftPlus"),
+                .product(name: "RxSwiftPlusMacro", package: "RxSwiftPlus"),
                 .product(name: "RxDefaultsPlus", package: "RxSwiftPlus"),
                 .product(name: "RxAppKit", package: "RxAppKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RxUIKit", package: "RxUIKit", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "RxCombine", package: "RxCombine"),
                 .product(name: "RxEnumKit", package: "RxEnumKit"),
                 .product(name: "RxConcurrency", package: "RxConcurrency"),
+                .product(name: "DifferenceKit", package: "DifferenceKit"),
                 .product(name: "XCoordinator", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "XCoordinatorRx", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "CocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RxCocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
-                .product(name: usingSystemUXKit ? "UXKitCoordinator" : "OpenUXKitCoordinator", package: "UXKitCoordinator", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
                 .product(name: "SwiftNavigation", package: "swift-navigation"),
@@ -379,13 +422,11 @@ let package = Package(
                 .product(name: "UIFoundation", package: "UIFoundation"),
                 .product(name: "UIFoundationToolbox", package: "UIFoundation"),
                 .product(name: "SnapKit", package: "SnapKit"),
-                .product(name: usingSystemUXKit ? "UXKit" : "OpenUXKit", package: "OpenUXKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "SFSymbols", package: "SFSymbols"),
-                .product(name: "Rearrange", package: "Rearrange", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "RunningApplicationKit", package: "RunningApplicationKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "LateResponders", package: "LateResponders"),
+                .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "RunningApplicationKit", package: "RunningApplicationKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "SystemHUD", package: "SystemHUD", condition: .when(platforms: appkitPlatforms)),
 
             ],
             swiftSettings: sharedSwiftSettings,
@@ -395,6 +436,7 @@ let package = Package(
             name: "RuntimeViewerSettings",
             dependencies: [
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "UIFoundationSettings", package: "UIFoundation"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
             ],
@@ -407,9 +449,13 @@ let package = Package(
                 "RuntimeViewerSettings",
                 .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),
                 .target(name: "RuntimeViewerSimulatorInstaller", condition: .when(platforms: appkitPlatforms)),
+                // The Indexing page lists the connected engines for the
+                // Always Index rows' engine menus.
+                "RuntimeViewerEngineManagement",
+                .product(name: "UIFoundationSettings", package: "UIFoundation"),
+                .product(name: "UIFoundationSettingsUI", package: "UIFoundation"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
-                .product(name: "SwiftUIIntrospect", package: "swiftui-introspect"),
             ],
             resources: [
                 .process("Resources"),
@@ -427,13 +473,27 @@ let package = Package(
         .target(
             name: "RuntimeViewerApplication",
             dependencies: [
-                "RuntimeViewerUI",
+                "RuntimeViewerAppCore",
+                "RuntimeViewerAppUI",
+            ],
+        ),
+
+        // The app's view models and application logic. Everything here can be
+        // built and driven in a unit test; no UI component appears here, and no
+        // UI library is a dependency: views, controls, cells, menus, popovers,
+        // windows, their delegates and adapters belong to RuntimeViewerAppUI
+        // (Sources/AGENTS.md).
+        .target(
+            name: "RuntimeViewerAppCore",
+            dependencies: [
                 "RuntimeViewerArchitectures",
                 "RuntimeViewerSettings",
-                .target(name: "RuntimeViewerSettingsUI", condition: .when(platforms: appkitPlatforms)),
                 .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),
+                "RuntimeViewerEngineManagement",
                 .target(name: "RuntimeViewerCatalystExtensions", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),
@@ -441,17 +501,35 @@ let package = Package(
             ],
         ),
 
+        // The UI glue split out of the application layer: the adapters that set
+        // up AppKit and AppKitPlus controls, the jump bar's items, the presenter
+        // that feeds the toolbar's activity view, the coordinator that opens the
+        // app's own windows and the navigation controller's transitions, the
+        // Find query field's content as a FindQueryTerm, the drawing of the
+        // icons and colours RuntimeViewerAppCore describes as values, and the
+        // live values of the services RuntimeViewerAppCore declares (the
+        // pasteboard, the Finder, `appRouter`).
         .target(
-            name: "RuntimeViewerService",
+            name: "RuntimeViewerAppUI",
             dependencies: [
+                "RuntimeViewerAppCore",
+                "RuntimeViewerUI",
+                "RuntimeViewerArchitectures",
+                "RuntimeViewerSettingsUI",
+                "RuntimeViewerEngineManagement",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
-                .product(name: "HelperCommunication", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "HelperService", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "HelperServer", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "ApplicationsServiceImplementation", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "FilesServiceImplementation", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "InjectionServiceImplementation", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "InjectedEndpointRegistryServiceImplementation", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "UIFoundation", package: "UIFoundation"),
+                .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
+                // UIKitPlus is AppKitPlus built for UIKit, with the same type names: the object icons'
+                // NSIcon on iOS and visionOS.
+                .product(name: "UIKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: uikitPlusPlatforms)),
+                .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "DependenciesMacros", package: "swift-dependencies"),
+            ],
+            // The symbols of the image kinds (CustomSymbol), taken from Xcode.
+            resources: [
+                .process("Resources"),
             ],
         ),
 
@@ -459,6 +537,10 @@ let package = Package(
             name: "RuntimeViewerServiceHelper",
         ),
 
+        // Imports HelperCommunication, HelperClient, the three service
+        // interfaces and the endpoint registry's interface without naming them:
+        // they come with RuntimeViewerCommunication, whose package declares
+        // swift-helper-service and swift-injection-peer.
         .target(
             name: "RuntimeViewerHelperClient",
             dependencies: [
@@ -466,18 +548,66 @@ let package = Package(
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
-                .product(name: "HelperCommunication", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "HelperClient", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "ApplicationsServiceInterface", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "FilesServiceInterface", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "InjectionServiceInterface", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "InjectedEndpointRegistryServiceInterface", package: "swift-helper-service", condition: .when(platforms: appkitPlatforms)),
             ],
+        ),
+
+        // The iOS counterpart of RuntimeViewerHelperClient. On macOS injection
+        // is delegated to a privileged helper daemon because an app cannot take
+        // another process's task port; on iOS an app that escaped its sandbox
+        // can, so this does the work in process and there is no daemon layer at
+        // all.
+        //
+        // Builds everywhere rather than iOS-only, so the enumerator's buffer
+        // sizing and injectability rules are covered by tests on a Mac. The
+        // part that needs MachInjector is `#if os(iOS)` inside.
+        .target(
+            name: "RuntimeViewerDeviceInjection",
+            dependencies: [
+                "RuntimeViewerProcessEnumerationSupport",
+                "RuntimeViewerRunningBoardSupport",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
+                .product(name: "MachInjector", package: "MachInjector", condition: .when(platforms: [.iOS])),
+            ],
+        ),
+
+        // `libproc` declarations the iOS SDK withholds. See the header: iOS
+        // ships no <libproc.h> and no <sys/proc_info.h>, while every routine is
+        // exported from the public libSystem.B.tbd.
+        .target(
+            name: "RuntimeViewerProcessEnumerationSupport",
+        ),
+
+        // The RunningBoardServices surface that stops a process being
+        // suspended. Unlike the target above there is nothing to link: the iOS
+        // SDK ships no stub for this framework at all, so the header declares
+        // protocols and the implementation goes through the Objective-C
+        // runtime. See its header for why naming a class would break the link.
+        .target(
+            name: "RuntimeViewerRunningBoardSupport",
         ),
         .target(
             name: "RuntimeViewerCatalystExtensions",
             dependencies: [
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+            ],
+        ),
+
+        // Engine discovery, lifecycle, sharing and mirroring without any UI
+        // framework: no AppKit, no RxSwift, no Settings. The app layers icons,
+        // Rx bridging and user notifications on top; a headless process links
+        // this target alone.
+        .target(
+            name: "RuntimeViewerEngineManagement",
+            dependencies: [
+                .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),
+                .target(name: "RuntimeViewerCatalystExtensions", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerUtilities", package: "RuntimeViewerCore"),
+                .product(name: "Dependencies", package: "swift-dependencies"),
+                .product(name: "DependenciesMacros", package: "swift-dependencies"),
             ],
         ),
 
@@ -488,15 +618,109 @@ let package = Package(
 
         .testTarget(
             name: "RuntimeViewerSettingsTests",
-            dependencies: ["RuntimeViewerSettings"],
+            dependencies: [
+                "RuntimeViewerSettings",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+                .product(name: "UIFoundationSettings", package: "UIFoundation"),
+            ],
         ),
 
         .testTarget(
-            name: "RuntimeViewerApplicationTests",
+            name: "RuntimeViewerDeviceInjectionTests",
             dependencies: [
-                "RuntimeViewerApplication",
+                "RuntimeViewerDeviceInjection",
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
             ],
+        ),
+
+        .testTarget(
+            name: "RuntimeViewerSimulatorInstallerTests",
+            dependencies: [
+                .target(name: "RuntimeViewerSimulatorInstaller", condition: .when(platforms: appkitPlatforms)),
+            ],
+        ),
+
+        .testTarget(
+            name: "RuntimeViewerHelperClientTests",
+            dependencies: [
+                .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),
+            ],
+        ),
+
+        .testTarget(
+            name: "RuntimeViewerEngineManagementTests",
+            dependencies: [
+                "RuntimeViewerEngineManagement",
+                .target(name: "RuntimeViewerHelperClient", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerInjection", package: "RuntimeViewerCore"),
+            ],
+        ),
+
+        // What the application layer's two test targets share: a private engine, the ViewModel
+        // test environment, fixtures, waiting on Rx streams, a router that records. It reaches
+        // RuntimeViewerAppCore through `package` declarations, never `@testable import`, so it builds
+        // in any configuration; and it imports no UI library and not Testing (Tests/AGENTS.md).
+        .target(
+            name: "RuntimeViewerAppTestingSupport",
+            dependencies: [
+                "RuntimeViewerAppCore",
+                "RuntimeViewerArchitectures",
+                "RuntimeViewerSettings",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
+            ],
+            path: "Tests/RuntimeViewerAppTestingSupport",
+        ),
+
+        // RuntimeViewerAppCore's tests, with nothing of the UI layer linked: the ViewModels and the
+        // application logic, and the check that keeps UI components out of RuntimeViewerAppCore.
+        .testTarget(
+            name: "RuntimeViewerAppCoreTests",
+            dependencies: [
+                "RuntimeViewerAppCore",
+                "RuntimeViewerAppTestingSupport",
+                "RuntimeViewerArchitectures",
+                "RuntimeViewerSettings",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
+            ],
+        ),
+
+        // The tests of the UI layer: RuntimeViewerAppUI's glue and RuntimeViewerUI's views, and what
+        // RuntimeViewerAppCore rewrote from a UI library checked against that library.
+        .testTarget(
+            name: "RuntimeViewerAppUITests",
+            dependencies: [
+                "RuntimeViewerAppUI",
+                "RuntimeViewerAppCore",
+                "RuntimeViewerSettingsUI",
+                "RuntimeViewerAppTestingSupport",
+                "RuntimeViewerUI",
+                "RuntimeViewerArchitectures",
+                "RuntimeViewerSettings",
+                .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
+                .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
+            ],
+        ),
+
+        // Tooling, not part of the app: runs UpdatePackagesScript.sh from Xcode — right-click
+        // RuntimeViewerPackages in the Project navigator and choose UpdatePackages. It needs
+        // Xcode's command-plugin sandbox switched off; see "From Xcode" in AGENTS.md.
+        .plugin(
+            name: "UpdatePackages",
+            capability: .command(
+                intent: .custom(
+                    verb: "update-packages",
+                    description: "Update the package pins of the RuntimeViewer workspaces to the newest versions their manifests allow."
+                )
+            )
         ),
 
     ],

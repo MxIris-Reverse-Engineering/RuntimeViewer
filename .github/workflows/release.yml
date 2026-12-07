@@ -21,8 +21,12 @@ on:
       runner:
         description: 'Runner to use'
         type: choice
-        default: 'macos-26'
-        options: [macos-26, macos-latest, self-hosted]
+        default: 'xcode-27'
+        # xcode-27 is GitHub's macOS 27 + Xcode 27 image. It is still marked preview, so it can
+        # queue longer than the GA images; fall back to self-hosted if that becomes a problem.
+        # macos-26 cannot build this project any more — the code carries #available(macOS 27.0, *)
+        # and is adapted to Xcode 27 API changes.
+        options: [xcode-27, macos-26, macos-latest, self-hosted]
       create_release:
         description: 'Create GitHub Release and update appcast'
         type: boolean
@@ -30,10 +34,15 @@ on:
 
 jobs:
   release:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     permissions:
       contents: write
       pull-requests: write
+    env:
+      # Matches the Xcode the project is developed against (27.2, build 27B48), so a local
+      # ArchiveScript.sh rehearsal builds with the same Xcode as this job. The xcode-27 image
+      # carries 27.0, 27.1 (its default) and 27.2.
+      XCODE_VERSION: '27.2'
 
     steps:
       - name: Checkout
@@ -42,10 +51,21 @@ jobs:
           ref: ${{ inputs.ref || inputs.tag || github.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check the selected Xcode
+        id: selected-xcode
+        run: |
+          # setup-xcode runs `sudo xcode-select -s` even when that Xcode is already selected.
+          # On a self-hosted runner without passwordless sudo the job then waits on a password
+          # prompt in the runner's terminal, so skip it when there is nothing to switch.
+          if [[ "$(xcodebuild -version | head -1)" == "Xcode $XCODE_VERSION" ]]; then
+            echo "matches=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Select Xcode
+        if: steps.selected-xcode.outputs.matches != 'true'
         uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
-          xcode-version: '26.4'
+          xcode-version: ${{ env.XCODE_VERSION }}
 
       - name: Import code signing certificates
         env:
@@ -57,7 +77,10 @@ jobs:
           KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
           KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          # No -l: a keychain that locks on sleep stays locked after a self-hosted runner wakes,
+          # and codesign then asks for this random password in a dialog nobody can answer. The
+          # keychain is deleted when the job ends; the six-hour timeout still applies.
+          security set-keychain-settings -ut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           echo "$DEVELOPER_ID_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/developer_id.p12"
           chmod 600 "$RUNNER_TEMP/developer_id.p12"
@@ -108,6 +131,16 @@ jobs:
           tar -xf /tmp/Sparkle.tar.xz -C "$RUNNER_TEMP/Sparkle"
           echo "$RUNNER_TEMP/Sparkle/bin" >> $GITHUB_PATH
 
+      - name: Fetch SourceEditor frameworks
+        # Official builds carry the reconstructed SourceEditor frameworks, released in the private
+        # repository Mx-Iris/SourceEditor. The job's own token cannot read that repository, so this
+        # step runs with one that can; ArchiveScript.sh then finds the frameworks in place, and stops
+        # when they are not. Both platforms: the release also builds the iOS Simulator app, whose pin
+        # (PinnedRelease-iOS.txt) is on another line than the macOS one.
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_EDITOR_RELEASES_TOKEN }}
+        run: ./FetchSourceEditorScript.sh --platform all
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,7 +159,8 @@ jobs:
             CREATE_FLAGS=(--update-appcast --upload-to-github --commit-push)
           fi
 
-          ./ArchiveScript.sh \
+          # caffeinate keeps a self-hosted runner from idling into sleep mid-archive.
+          caffeinate -i ./ArchiveScript.sh \
             --notary-api-key "$NOTARY_KEY_FILE" \
             --notary-key-id "${{ secrets.NOTARY_KEY_IDENTIFIER }}" \
             --notary-issuer-id "${{ secrets.NOTARY_ISSUER_IDENTIFIER }}" \
@@ -144,6 +178,7 @@ jobs:
           name: release-artifacts
           path: |
             RuntimeViewer-macOS.zip
+            RuntimeViewer-macOS-dSYMs.zip
             RuntimeViewer-iOS-Simulator.zip
 
       - name: Upload xcodebuild logs on failure

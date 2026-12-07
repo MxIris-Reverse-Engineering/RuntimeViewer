@@ -1,81 +1,69 @@
-import AppKit
-import SwiftUI
-import UIFoundation
-import RuntimeViewerSettings
-
-package final class SettingsWindow: NSWindow {}
-
-package final class SettingsWindowController: XiblessWindowController<SettingsWindow> {
-    fileprivate static let shared = SettingsWindowController()
-
-    private lazy var settingsViewController = SettingsViewController()
-
-    private init() {
-        super.init(
-            windowGenerator:
-            SettingsWindow(
-                contentRect: .init(
-                    origin: .zero,
-                    size: .zero
-                ),
-                styleMask: [.titled,
-                            .miniaturizable,
-                            .closable,
-                            .resizable,
-                            .fullSizeContentView],
-                backing: .buffered,
-                defer: false
-            )
-        )
-
-        NSSplitViewItem.swizzle()
-    }
-
-    public override func windowDidLoad() {
-        super.windowDidLoad()
-        contentWindow.title = "Settings"
-        contentWindow.collectionBehavior.insert(.fullScreenNone)
-
-        contentWindow.center()
-        contentWindow.setFrameAutosaveName(.init(describing: SettingsWindowController.self))
-        settingsViewController.view.frame = .init(origin: .zero, size: contentWindow.frame.size)
-        contentViewController = settingsViewController
-    }
-}
-
-final class SettingsViewController: NSHostingController<SettingsRootView> {
-    init() {
-        super.init(rootView: .init())
-    }
-
-    @available(*, unavailable)
-    @MainActor @preconcurrency dynamic required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-extension NSSplitViewItem {
-    @objc fileprivate var canCollapseSwizzled: Bool {
-        if let check = viewController.view.window?.isKind(of: SettingsWindow.self), check {
-            return false
-        }
-        return self.canCollapseSwizzled
-    }
-
-    static func swizzle() {
-        let collapseOriginal = #selector(getter: NSSplitViewItem.canCollapse)
-        let collapseSwizzled = #selector(getter: canCollapseSwizzled)
-        method_exchangeImplementations(
-            class_getInstanceMethod(self as AnyClass, collapseOriginal)!,
-            class_getInstanceMethod(self as AnyClass, collapseSwizzled)!
-        )
-    }
-}
+#if os(macOS)
 
 import Dependencies
 import DependenciesMacros
+import RuntimeViewerSettings
+import UIFoundationSettingsUI
+
+package final class SettingsWindowController: UIFoundationSettingsUI.SettingsWindowController {
+    fileprivate static let shared = SettingsWindowController()
+
+    private init() {
+        super.init(configuration: SettingsConfiguration(sidebarIconSize: 15)) {
+            SettingsPage("General", id: "general", plainSymbol: "gearshape") {
+                GeneralSettingsView()
+            }
+            SettingsPage("Editor", id: "editor", plainSymbol: "text.alignleft") {
+                EditorSettingsView()
+            }
+            SettingsPage("Theme", id: "theme", plainSymbol: "paintpalette") {
+                ThemeSettingsView()
+            }
+            SettingsPage("Generation Options", id: RuntimeViewerSettings.Settings.PageIdentifier.generationOptions.rawValue, plainSymbol: "ellipsis.curlybraces") {
+                GenerationOptionsSettingsView()
+            }
+            SettingsPage("Notifications", id: "notifications", plainSymbol: "bell.badge") {
+                NotificationSettingsView()
+            }
+            SettingsPage("Transformer", id: "transformer", plainSymbol: "arrow.triangle.2.circlepath") {
+                TransformerSettingsView()
+            }
+            SettingsPage("Indexing", id: "indexing", plainSymbol: "square.stack.3d.down.right") {
+                IndexingSettingsView()
+            }
+            SettingsPage("Search", id: "search", plainSymbol: "magnifyingglass") {
+                SearchSettingsView()
+            }
+            SettingsPage("Files", id: "file", plainSymbol: "doc.viewfinder") {
+                FileSettingsView()
+            }
+            SettingsPage("MCP", id: "mcp", plainSymbol: "network") {
+                MCPSettingsView()
+            }
+            SettingsPage("Updates", id: "updates", plainSymbol: "arrow.down.circle") {
+                UpdateSettingsView()
+            }
+            SettingsPage("Helper", id: "helper", plainSymbol: "wrench.and.screwdriver") {
+                HelperServiceSettingsView()
+            }
+            #if DEBUG
+            SettingsPage("Developer", id: "developer", plainSymbol: "hammer") {
+                DeveloperSettingsView()
+            }
+            #endif
+        }
+    }
+
+    /// Shows the window on `page`, whichever page it was on.
+    package func show(_ page: RuntimeViewerSettings.Settings.PageIdentifier) {
+        navigator.navigate(to: page.rawValue)
+        showWindow(nil)
+    }
+}
 
 extension DependencyValues {
     @DependencyEntry(liveValue: MainActor.assumeIsolated { SettingsWindowController.shared })
     package var settingsWindowController: SettingsWindowController
 }
+
+#endif

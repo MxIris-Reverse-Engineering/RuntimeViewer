@@ -1,28 +1,52 @@
 import AppKit
 import RuntimeViewerApplication
+import RuntimeViewerCore
 
 final class Document: NSDocument {
-    private static var nextDocumentNumber = 1
-    
-    let mcpIdentifier: String = {
-        let id = "document\(Document.nextDocumentNumber)"
-        Document.nextDocumentNumber += 1
-        return id
-    }()
-    
-    let documentState = DocumentState()
+    /// The document's state and its two lifecycle steps, which the iOS
+    /// apps' windows take the same way.
+    private let session: DocumentSession
+
+    /// How MCP clients name this document: by the order its session was made.
+    var mcpIdentifier: String { "document\(session.number)" }
+
+    var documentState: DocumentState { session.documentState }
 
     private lazy var mainCoordinator = MainCoordinator(documentState: documentState)
+
+    /// A document whose window starts on `runtimeEngine`: a file's
+    /// engine for a file the user opened, `.local` for a new window.
+    init(runtimeEngine: RuntimeEngine) {
+        session = DocumentSession(runtimeEngine: runtimeEngine)
+        super.init()
+    }
+
+    /// File › New and every other untitled document start on "My Mac".
+    ///
+    /// Overridden as a convenience initializer on purpose: `init()` is
+    /// NSDocument's only designated initializer, and implementing it keeps
+    /// the class inheriting NSDocument's convenience ones —
+    /// `init(type:)`, `init(contentsOf:ofType:)`,
+    /// `init(for:withContentsOf:ofType:)` — which AppKit calls from
+    /// Objective-C when it opens or restores a document. A subclass that does
+    /// not inherit them traps there instead.
+    override convenience init() {
+        self.init(runtimeEngine: .local)
+    }
 
     override class var autosavesInPlace: Bool { false }
 
     override func makeWindowControllers() {
+        // First, before any page binds: the engine's background work, with
+        // the activity that keeps the app out of App Nap while any of it is
+        // in progress.
+        session.open()
         addWindowController(mainCoordinator.windowController)
-        documentState.backgroundIndexingCoordinator.documentDidOpen()
     }
 
     override func close() {
-        documentState.backgroundIndexingCoordinator.documentWillClose()
+        // Closes only the members this document brought into being.
+        session.close()
         super.close()
     }
 

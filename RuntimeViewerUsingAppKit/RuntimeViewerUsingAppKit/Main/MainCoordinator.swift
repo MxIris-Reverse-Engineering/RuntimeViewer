@@ -1,5 +1,6 @@
 import AppKit
 import RuntimeViewerCore
+import RuntimeViewerInjection
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
@@ -14,11 +15,16 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
 
     private lazy var sidebarCoordinator = SidebarCoordinator(documentState: documentState)
 
-    private lazy var contentCoordinator = ContentCoordinator(documentState: documentState)
+    private lazy var editorAreaCoordinator = EditorAreaCoordinator(documentState: documentState)
 
     private lazy var inspectorCoordinator = InspectorCoordinator(documentState: documentState)
 
     private lazy var viewModel = MainViewModel(documentState: documentState, router: self)
+
+    /// File › Open Quickly…'s bar, bound once: it follows the document's engine by itself.
+    private lazy var openQuicklyViewModel = OpenQuicklyViewModel(documentState: documentState, router: self)
+
+    private var isOpenQuicklyBound = false
 
     private(set) lazy var lateResponderRegistry = LateResponderRegistry()
 
@@ -30,9 +36,27 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
     /// soon-to-be-discarded coordinators.
     private var routeDisposeBag = DisposeBag()
 
+    /// The document's naming word cloud windows, one per image; each leaves
+    /// when its window closes, and all of them close with the document's window.
+    private var namingWordCloudCoordinators: [String: NamingWordCloudCoordinator] = [:]
+
+    /// The Load Frameworks sheet while it is up: a refusal while it shows — a retry from it that
+    /// fails again — updates it instead of stacking another.
+    private weak var frameworkLoadSheetViewController: NSViewController?
+
+    @Dependency(\.frameworkInstanceController) private var frameworkInstanceController
+
+    private var mainWindowCloseObservation: NSObjectProtocol?
+
     init(documentState: DocumentState) {
         self.documentState = documentState
-        super.init(windowController: .init(documentState: documentState), initialRoute: .main(.local))
+        super.init(windowController: .init(documentState: documentState), initialRoute: .main(documentState.runtimeEngine))
+        mainWindowCloseObservation = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: rootWindowController.window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.closeNamingWordClouds()
+            }
+        }
     }
 
     override func prepareTransition(for route: MainRoute) -> MainTransition {
@@ -45,48 +69,80 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             documentState.selectionRouter.trigger(.switchEngine(runtimeEngine))
 
             sidebarCoordinator.removeFromParent()
-            contentCoordinator.removeFromParent()
+            editorAreaCoordinator.removeFromParent()
             inspectorCoordinator.removeFromParent()
             sidebarCoordinator = SidebarCoordinator(documentState: documentState)
-            contentCoordinator = ContentCoordinator(documentState: documentState)
+            editorAreaCoordinator = EditorAreaCoordinator(documentState: documentState)
             inspectorCoordinator = InspectorCoordinator(documentState: documentState)
             inspectorCoordinator.delegate = self
             rootWindowController.setupBindings(for: viewModel)
+            if !isOpenQuicklyBound {
+                rootWindowController.setupBindings(forOpenQuickly: openQuicklyViewModel)
+                isOpenQuicklyBound = true
+            }
 
             // Subscribe with the fresh sub-coordinators in place.
             documentState.routeSignal
                 .emit(with: self) { $0.fanOut($1) }
                 .disposed(by: routeDisposeBag)
+            documentState.findSession.showResultsRequested
+                .emit(with: self) { coordinator, _ in coordinator.trigger(.showFindResults) }
+                .disposed(by: routeDisposeBag)
+            // The engine came back while the document had something open: start over on it
+            // the way choosing it again does, so the reset reaches no pane about to be replaced.
+            documentState.startOverRequested
+                .emit(with: self) { coordinator, runtimeEngine in coordinator.trigger(.main(runtimeEngine)) }
+                .disposed(by: routeDisposeBag)
+            // An image list's context menu asks through the document: the sidebar's
+            // coordinators do not reach this one.
+            documentState.namingWordCloudRequested
+                .emit(with: self) { coordinator, imagePath in coordinator.trigger(.namingWordCloud(imagePath: imagePath)) }
+                .disposed(by: routeDisposeBag)
 
             return .multiple(
                 .show(rootWindowController.splitViewController),
-                .set(sidebar: sidebarCoordinator, content: contentCoordinator, inspector: inspectorCoordinator),
+                .set(sidebar: sidebarCoordinator, content: editorAreaCoordinator, inspector: inspectorCoordinator),
                 .route(on: sidebarCoordinator, to: .root),
-                .route(on: contentCoordinator, to: .placeholder),
                 .route(on: inspectorCoordinator, to: .placeholder),
             )
-        case .generationOptions(let sender):
-            let viewController = GenerationOptionsViewController()
-            let viewModel = GenerationOptionsViewModel(documentState: documentState, router: self)
+        case .imageGenerationOptions(let imagePath):
+            guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
+            let viewController = ImageGenerationOptionsViewController()
+            // A popover taller than the room below its button is moved off the button: it stops
+            // short of the screen's bottom edge, leaving room for its arrow, and scrolls its options
+            // instead.
+            if let window = anchorView.window, let screen = window.screen {
+                let anchorFrameOnScreen = window.convertToScreen(anchorView.convert(anchorView.bounds, to: nil))
+                viewController.maximumContentHeight = max(240, anchorFrameOnScreen.minY - screen.visibleFrame.minY - 40)
+            }
+            let viewModel = ImageGenerationOptionsViewModel(imagePath: imagePath, documentState: documentState, router: self)
             viewController.loadViewIfNeeded()
             viewController.setupBindings(for: viewModel)
-            return .uxPopover(viewController, relativeTo: sender.bounds, of: sender, preferredEdge: .maxY, behavior: .transient, animates: true)
-        case .mcpStatus(let sender):
+            return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+        case .closePopover:
+            return .closePopover()
+        case .mcpStatus:
+            guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.mcpStatusItem) else { return .none() }
             let viewController = MCPStatusPopoverViewController()
             let viewModel = MCPStatusPopoverViewModel(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
-            return .uxPopover(viewController, relativeTo: sender.bounds, of: sender, preferredEdge: .maxY, behavior: .transient, animates: true)
-        case .backgroundIndexing(let sender):
-            let viewController = BackgroundIndexingPopoverViewController()
-            let viewModel = BackgroundIndexingPopoverViewModel(
+            return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+        case .attachToProcess:
+            // Which machine's processes the sheet offers follows the selected engine. The
+            // host case is the one that already worked and keeps enumerating locally; a
+            // device lists its own processes, and must not be shown this Mac's.
+            let runtimeEngine = documentState.runtimeEngine
+            let target: AttachToProcessViewController.Target = runtimeEngine.injectionTargetsRunOnThisMachine
+                ? .hostProcesses
+                : .remoteProcesses(RemoteProcessItemSource(runtimeEngine: runtimeEngine))
+            let viewController = AttachToProcessViewController(target: target)
+            // The same engine reaches both halves, so the list the user sees and the
+            // machine the injection goes to cannot drift apart.
+            let viewModel = AttachToProcessViewModel(
+                attachmentEngine: runtimeEngine,
                 documentState: documentState,
                 router: self
             )
-            viewController.setupBindings(for: viewModel)
-            return .uxPopover(viewController, relativeTo: sender.bounds, of: sender, preferredEdge: .maxY, behavior: .transient, animates: true)
-        case .attachToProcess:
-            let viewController = AttachToProcessViewController()
-            let viewModel = AttachToProcessViewModel(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
             viewController.preferredContentSize = .init(width: 800, height: 600)
             return .presentOnRoot(viewController, mode: .asSheet)
@@ -108,7 +164,78 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             specializationCoordinator.delegate = self
             addChild(specializationCoordinator)
             return .beginSheet(specializationCoordinator)
+        case .revealInSidebarNavigator:
+            // Split view item 0 is the sidebar. `.multiple` runs the reveal
+            // once the expansion has finished, and `.trigger` prepares the
+            // sidebar's transition only then, against the sidebar on screen.
+            return .multiple(
+                .expand(itemAt: 0),
+                .trigger(.revealSelectedRuntimeObject, on: sidebarCoordinator)
+            )
+        case .find:
+            return .multiple(
+                .expand(itemAt: 0),
+                .trigger(.showFind, on: sidebarCoordinator)
+            )
+        case .showFindResults:
+            return .multiple(
+                .expand(itemAt: 0),
+                .trigger(.showFindResults, on: sidebarCoordinator)
+            )
+        case .reports:
+            return .multiple(
+                .expand(itemAt: 0),
+                .trigger(.showReports, on: sidebarCoordinator)
+            )
+        case .resetEditorSizes:
+            editorAreaCoordinator.resetEditorSizes()
+            return .none()
+        case .namingWordCloud(let imagePath):
+            showNamingWordCloud(forImageAt: imagePath)
+            return .none()
+        case .openIsolatedFrameworks(let frameworkURLs):
+            frameworkInstanceController.openWindow(loadingFrameworksAt: frameworkURLs)
+            return .none()
+        case .frameworkLoadFailure:
+            guard frameworkLoadSheetViewController == nil else { return .none() }
+            let viewController = FrameworkLoadViewController<MainRoute>()
+            let viewModel = FrameworkLoadViewModel<MainRoute>(documentState: documentState, router: self, dismissRoute: .dismiss)
+            viewController.setupBindings(for: viewModel)
+            viewController.preferredContentSize = .init(width: 720, height: 560)
+            frameworkLoadSheetViewController = viewController
+            return .presentOnRoot(viewController, mode: .asSheet)
         }
+    }
+
+    // MARK: - Naming word clouds
+
+    /// The image's word cloud window, brought forward when it is open already.
+    private func showNamingWordCloud(forImageAt imagePath: String) {
+        if let coordinator = namingWordCloudCoordinators[imagePath] {
+            coordinator.showWindow()
+            return
+        }
+        let coordinator = NamingWordCloudCoordinator(imagePath: imagePath, documentState: documentState)
+        coordinator.windowClosingHandler = { [weak self] in
+            guard let self else { return }
+            namingWordCloudCoordinators[imagePath] = nil
+        }
+        namingWordCloudCoordinators[imagePath] = coordinator
+        coordinator.showWindow()
+    }
+
+    private func closeNamingWordClouds() {
+        // Each window's closing removes its coordinator from the dictionary.
+        Array(namingWordCloudCoordinators.values).forEach { $0.closeWindow() }
+    }
+
+    /// The button a popover about `toolbarItem` anchors at, looked up here so
+    /// that neither the route nor the view model carries a view. `nil` while
+    /// the item sits in the toolbar's overflow menu, where its button is in no
+    /// window and cannot anchor anything.
+    private func popoverAnchorView(of toolbarItem: MainToolbarController.IconButtonToolbarItem) -> NSView? {
+        let button = toolbarItem.button
+        return button.window != nil ? button : nil
     }
 
     override func completeTransition(for route: MainRoute) {
@@ -144,74 +271,31 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             // before triggering. Reaching this branch means a contract
             // violation — log once, take no action (the handler is the
             // only path that can correctly rebuild the sub-coordinators).
+            // An engine coming back asks for `.main` through
+            // `DocumentState.startOverRequested` rather than issuing it.
             assertionFailure(".switchEngine fired with an active route subscriber; engine switches must go through MainRoute.main")
-        case .selectAtRoot(let object):
-            contentCoordinator.contextTrigger(.root(object))
-            inspectorCoordinator.contextTrigger(.root(.object(object)))
-            // Sidebar visual sync is handled inside
-            // `SidebarRuntimeObjectListViewModel` by observing
-            // `documentState.$selectedRuntimeObject` directly — no
-            // coordinator routing is needed for a pure UI
-            // scroll-and-highlight.
-        case .push(let object):
-            contentCoordinator.contextTrigger(.next(object))
-            inspectorCoordinator.contextTrigger(.next(.object(object)))
-        case .pop:
-            if documentState.selectionStack.isEmpty {
-                contentCoordinator.contextTrigger(.placeholder)
-                inspectorCoordinator.contextTrigger(.placeholder)
-            } else {
-                contentCoordinator.contextTrigger(.back)
-                inspectorCoordinator.contextTrigger(.back)
-            }
-        case .backward, .forward, .jump:
-            // History array unchanged — only the cursor moved. Re-enter
-            // the text/runtimeObject scene for the new
-            // `selectedRuntimeObject`. `.back` is the right vocabulary
-            // because both panes reuse their existing controller and
-            // just rebind to the cursor target (no push-transition
-            // flash). `.jump` crosses several entries at once but is
-            // otherwise identical — the cursor is all that moved.
-            contentCoordinator.contextTrigger(.back)
-            inspectorCoordinator.contextTrigger(.back)
-        case .clear:
-            contentCoordinator.contextTrigger(.placeholder)
-            inspectorCoordinator.contextTrigger(.placeholder)
         case .switchImage(let node):
-            contentCoordinator.contextTrigger(.placeholder)
-            inspectorCoordinator.contextTrigger(.placeholder)
+            // Only the sidebar moves: what the editor area shows stays, and so
+            // does the Inspector, which follows it.
             if let node {
                 sidebarCoordinator.contextTrigger(.clickedNode(node))
             } else {
                 sidebarCoordinator.contextTrigger(.back)
             }
-        case .newTab:
-            // New empty tab inherits the current image; the timeline survives
-            // (only its forward branch was dropped), but nothing is shown, so
-            // the content / inspector panes show the placeholder. The sidebar
-            // is untouched (tabs do not carry an image selection).
-            contentCoordinator.contextTrigger(.placeholder)
-            inspectorCoordinator.contextTrigger(.placeholder)
-        case .openInNewTab(let object):
-            // New tab already showing `object`, which was also recorded on the
-            // timeline; bind both panes to it.
-            contentCoordinator.contextTrigger(.root(object))
-            inspectorCoordinator.contextTrigger(.root(.object(object)))
-        case .switchTab, .closeTab:
-            // The active tab changed and its object was recorded on the
-            // timeline. Re-enter both panes for the new
-            // `selectedRuntimeObject`, or fall back to the placeholder for an
-            // empty tab.
+        case .open, .openImage, .selectAtRoot, .backward, .forward, .jump, .newTab, .switchTab, .closeTab, .moveTab,
+             .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
+            // The editor area works out which panes the route touched; the
+            // Inspector follows the focused pane, re-entering for
+            // `selectedRuntimeObject` — which costs nothing when the object on
+            // screen did not change. Sidebar visual sync is handled inside
+            // `SidebarRuntimeObjectListViewModel` by observing
+            // `documentState.$selectedRuntimeObject` directly.
+            editorAreaCoordinator.contextTrigger(.apply(route))
             if documentState.selectedRuntimeObject != nil {
-                contentCoordinator.contextTrigger(.back)
                 inspectorCoordinator.contextTrigger(.back)
             } else {
-                contentCoordinator.contextTrigger(.placeholder)
                 inspectorCoordinator.contextTrigger(.placeholder)
             }
-        case .moveTab:
-            // Pure reorder of the tab bar — no pane content changes.
-            break
         }
     }
 }

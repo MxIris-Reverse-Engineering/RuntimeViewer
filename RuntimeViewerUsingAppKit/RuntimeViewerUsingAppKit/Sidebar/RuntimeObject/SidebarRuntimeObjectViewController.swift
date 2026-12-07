@@ -1,10 +1,11 @@
 import AppKit
+import AppKitPlus
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import RuntimeViewerApplication
 
-class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewModel>: UXKitViewController<ViewModel>, NSOutlineViewDelegate {
+class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewModel>: BaseViewController<ViewModel>, NSOutlineViewDelegate {
     var isReorderable: Bool {
         false
     }
@@ -23,7 +24,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
     let imageNotLoadedView = ImageLoadableView()
 
-    let imageLoadingView = ImageLoadingView()
+    let imageLoadingView = ImageIndexingProgressView()
 
     let imageLoadedView = ImageLoadedView()
 
@@ -31,9 +32,26 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
     let imageUnknownView = ImageUnknownView()
 
-    private let filterModeDidChange = BehaviorRelay<Void>(value: ())
+    /// The commands every list offers on a runtime object, chosen in a row's context menu.
+    private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
 
-    private let openInNewTabRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+    private let counterpartRequestedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    /// Clicks on the rows' tags. Each cell reports which of its tags was
+    /// clicked; the cell provider pairs that with the row the cell is bound to.
+    private let tagClickedRelay = PublishRelay<SidebarRuntimeObjectViewModel.TagClick>()
+
+    /// Presses on the filter scope item's button on the bar.
+    private let filterScopeItemPressedRelay = PublishRelay<Void>()
+
+    /// The filter scope item's button on the bar, kept from its last press:
+    /// `NSFilterControlBarItem` hands out its button only as the sender of its
+    /// action. The anchor of the scope popover — see `filterScopeAnchorView`.
+    private weak var filterScopeButton: NSButton?
+
+    /// Configures the filter bar's token field and reports its filter. The
+    /// list and bookmark pages share one list of recent filters.
+    private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: imageLoadedView.filterField, recentFiltersGroup: .runtimeObjectList)
 
     @Dependency(\.appDefaults)
     private var appDefaults
@@ -42,26 +60,32 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         imageLoadedView.outlineView
     }
 
-    /// Move the visual selection to `row`, bringing it on screen first.
-    ///
-    /// The order matters. `NSOutlineView` materializes a row view only as the
-    /// row is scrolled into view, and applies the emphasized (accent-colored)
-    /// selection style on a pass after that. Selecting before scrolling
-    /// therefore draws the row once with the inactive grey highlight and flips
-    /// it to the accent color on the next frame — a visible blink every time
-    /// the sidebar has to travel to reach the object, which is exactly what
-    /// happens when a selection arrives from the Inspector or the history.
-    ///
-    /// Scrolling first — and forcing the layout the raw clip-view scroll would
-    /// otherwise defer — means the row view already exists when the selection
-    /// lands, so selection and emphasis are drawn in the same pass.
-    func selectRowBringingIntoView(_ row: Int) {
-        guard row >= 0, row < outlineView.numberOfRows else { return }
-        if !outlineView.visibleRowIndexes.contains(row) {
-            outlineView.box.scrollRowToVisible(row, animated: false, scrollPosition: .centeredVertically)
-            outlineView.layoutSubtreeIfNeeded()
-        }
-        outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+    /// The list takes keyboard focus once the sidebar has navigated here — but only when it is on
+    /// screen. While the image is still loading the outline sits in an unselected tab, outside the
+    /// window, and `nil` then leaves the window first responder until the user clicks a row.
+    override var preferredFirstResponder: NSResponder? {
+        outlineView.window != nil ? outlineView : nil
+    }
+
+    /// The tag a popover about `cellViewModel`'s row anchors at, or `nil` when
+    /// the row is not in this list or not on screen. Asked by the coordinator,
+    /// so that neither the route nor the view model carries a view.
+    func anchorView(forTag tagIdentifier: RuntimeObjectCellTag.Identifier, of cellViewModel: SidebarRuntimeObjectCellViewModel) -> NSView? {
+        let row = outlineView.row(forItem: cellViewModel)
+        guard row >= 0,
+              let cellView = outlineView.view(atColumn: 0, row: row, makeIfNecessary: false) as? RuntimeObjectCellView<SidebarRuntimeObjectCellViewModel>,
+              let tagView = cellView.tagView(for: tagIdentifier),
+              tagView.window != nil
+        else { return nil }
+        return tagView
+    }
+
+    /// The filter bar's scope button, which the scope popover anchors at, or
+    /// `nil` when this list is not on screen. Asked by the coordinator, so
+    /// that neither the route nor the view model carries a view.
+    var filterScopeAnchorView: NSView? {
+        guard let filterScopeButton, filterScopeButton.window != nil else { return nil }
+        return filterScopeButton
     }
 
     override func viewDidLoad() {
@@ -69,7 +93,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
         tabView = NSTabView()
 
-        contentView.hierarchy {
+        containerView.hierarchy {
             tabView
         }
 
@@ -78,24 +102,43 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         }
 
         tabView.do {
+            // Style before content. Until these three land the tab view still
+            // reserves room for a tab strip and a border, and subtracting that
+            // from the not-yet-laid-out zero bounds gives a negative content
+            // rect — which macOS 27 reports as "Invalid view geometry".
+            $0.tabViewType = .noTabsNoBorder
+            $0.tabPosition = .none
+            $0.tabViewBorderType = .none
             $0.addTabViewItem(NSTabViewItem(view: imageNotLoadedView, loadState: .notLoaded))
             $0.addTabViewItem(NSTabViewItem(view: imageLoadingView, loadState: .loading))
             $0.addTabViewItem(NSTabViewItem(view: imageLoadedView, loadState: .loaded))
             $0.addTabViewItem(NSTabViewItem(view: imageLoadErrorView, loadState: .loadError(NSTabViewItem.PlaceholderLoadStateError.main)))
             $0.addTabViewItem(NSTabViewItem(view: imageUnknownView, loadState: .unknown))
-            $0.tabViewType = .noTabsNoBorder
-            $0.tabPosition = .none
-            $0.tabViewBorderType = .none
         }
 
-        imageLoadedView.filterModeButton.do {
-            $0.onItem = appDefaults.filterMode
-            $0.stateChanged = { [weak self] filterMode in
+        // A reload whose list changed — the engine reloads after every batch of background
+        // indexing — leaves the selection on the row's object rather than on its index: the view
+        // model keeps the cells of the objects it still lists, so the outline finds the item again.
+        outlineView.preservesSelectedItemAcrossReloads = true
+
+        imageLoadedView.filterModeItem.do {
+            $0.selectedChoice = appDefaults.filterMode
+            // The view model filters again when the mode changes.
+            $0.selectionChanged = { [weak self] filterMode in
                 guard let self else { return }
                 appDefaults.filterMode = filterMode
-                filterModeDidChange.accept()
             }
         }
+
+        imageLoadedView.filterScopeItem.do {
+            $0.target = self
+            $0.action = #selector(filterScopeItemPressed(_:))
+        }
+    }
+
+    @objc private func filterScopeItemPressed(_ sender: NSButton) {
+        filterScopeButton = sender
+        filterScopeItemPressedRelay.accept(())
     }
 
     override func setupBindings(for viewModel: ViewModel) {
@@ -126,71 +169,89 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 return (cellViewModel, proposed.triggeringEvent)
             }
             .share(replay: 0, scope: .whileConnected)
+        // A click with ⌥ opens the row in the next editor pane, with ⇧⌥ in a new tab
+        // (`init(listClickModifierFlags:)`); every other selection opens it in the focused pane's tab.
+        let destinationOfSelection: (NSEvent?) -> SelectionRoute.Destination = { event in
+            guard let event, event.type == .leftMouseUp || event.type == .leftMouseDown else { return .focusedTab }
+            return SelectionRoute.Destination(listClickModifierFlags: event.modifierFlags)
+        }
         let runtimeObjectClicked: Signal<SidebarRuntimeObjectCellViewModel> = .merge(
-            userSelection.filter { isExplicitSelection($0.1) }.map(\.0).asSignal(onErrorSignalWith: .empty()),
+            userSelection.filter { isExplicitSelection($0.1) && destinationOfSelection($0.1) == .focusedTab }.map(\.0).asSignal(onErrorSignalWith: .empty()),
             userSelection.filter { !isExplicitSelection($0.1) }.map(\.0).debounce(.milliseconds(800), scheduler: MainScheduler.instance).asSignal(onErrorSignalWith: .empty()),
         )
+        let runtimeObjectClickedTowardsNewTab: Signal<SidebarRuntimeObjectCellViewModel> = userSelection
+            .filter { destinationOfSelection($0.1) == .newTab }.map(\.0).asSignal(onErrorSignalWith: .empty())
+        let runtimeObjectClickedTowardsNextEditorPane: Signal<SidebarRuntimeObjectCellViewModel> = userSelection
+            .filter { destinationOfSelection($0.1) == .nextEditorPane }.map(\.0).asSignal(onErrorSignalWith: .empty())
 
-        // Row context menu. Items are rebuilt from `clickedRow` on every
-        // `menuNeedsUpdate`; an empty item list keeps AppKit from popping an
-        // empty menu on whitespace right-clicks. `menu.rx.items` + `itemSelected`
-        // instead of target/action because a generic class cannot host `@objc`
-        // menu actions. Every entry carries its own `action`, so this base
-        // class forwards `itemSelected` without knowing which subclass
-        // contributed the item — subclasses override `contextMenuItems(for:clickedRow:)`
-        // to append their own entries (see List / Bookmark variants).
-        let contextMenu = NSMenu()
-        imageLoadedView.outlineView.menu = contextMenu
-        let menuItemsSource: Observable<[SidebarRuntimeObjectMenuItem]> = contextMenu.rx.needsUpdate
-            .asObservable()
-            .map { [weak self, weak outlineView = imageLoadedView.outlineView] _ -> [SidebarRuntimeObjectMenuItem] in
-                guard let self, let outlineView,
-                      outlineView.clickedRow >= 0,
-                      let cellViewModel = outlineView.item(atRow: outlineView.clickedRow) as? SidebarRuntimeObjectCellViewModel
-                else { return [] }
-                return contextMenuItems(for: cellViewModel, clickedRow: outlineView.clickedRow)
-            }
-        contextMenu.rx.items(source: menuItemsSource)({ menuItem, entry in menuItem.image = entry.image }).disposed(by: rx.disposeBag)
-        contextMenu.rx.itemSelected(SidebarRuntimeObjectMenuItem.self)
-            .map(\.item)
-            .asSignal(onErrorSignalWith: .empty())
-            .emitOnNext { $0.action() }
-            .disposed(by: rx.disposeBag)
+        // Row context menu, rebuilt for the clicked row each time it opens.
+        // Every entry carries its own `action`, so subclasses override
+        // `contextMenuItems(for:clickedRow:)` to append their own entries
+        // (see List / Bookmark variants) without this base class knowing.
+        imageLoadedView.outlineView.installContextMenu { [weak self, weak outlineView = imageLoadedView.outlineView] clickedRow in
+            guard let self, let outlineView,
+                  let cellViewModel = outlineView.item(atRow: clickedRow) as? SidebarRuntimeObjectCellViewModel
+            else { return [] }
+            return contextMenuItems(for: cellViewModel, clickedRow: clickedRow)
+        }
+        .disposed(by: rx.disposeBag)
+
+        outlineView.keyDownHandler = { [weak self] event in
+            guard let self else { return false }
+            return handleKeyDown(event)
+        }
+
+        // Match Case as the user last left it, before the toggle's first value
+        // reaches the view model: the view model remembers only the values
+        // after that one.
+        imageLoadedView.matchCaseButton.state = viewModel.isSearchCaseSensitive ? .on : .off
 
         let input = ViewModel.Input(
             runtimeObjectClicked: runtimeObjectClicked,
-            runtimeObjectOpenedInNewTab: openInNewTabRelay.asSignal(),
+            runtimeObjectOpenedInNewTab: runtimeObjectClickedTowardsNewTab,
+            runtimeObjectOpenedInNextEditorPane: runtimeObjectClickedTowardsNextEditorPane,
             loadImageClicked: Signal.of(
                 imageNotLoadedView.loadImageButton.rx.click.asSignal(),
                 imageLoadErrorView.loadImageButton.rx.click.asSignal(),
             ).merge(),
-            searchString: .combineLatestFirstResult(
-                imageLoadedView.filterSearchField.rx.stringValue.asDriver(),
-                filterModeDidChange.asDriver(),
-            ),
-            isSearchCaseInsensitive: imageLoadedView.searchCaseInsensitiveButton.rx.state.asDriver().map { $0 == .on },
+            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            isSearchCaseSensitive: imageLoadedView.matchCaseButton.rx.state.asDriver().map { $0 == .on },
+            runtimeObjectCounterpartRequested: counterpartRequestedRelay.asSignal(),
+            runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal(),
+            runtimeObjectTagClicked: tagClickedRelay.asSignal(),
+            filterScopeClicked: filterScopeItemPressedRelay.asSignal(),
         )
 
         let output = viewModel.transform(input)
 
-        let cellProvider = { (outlineView: NSOutlineView, _: NSTableColumn?, viewModel: SidebarRuntimeObjectCellViewModel) -> NSView? in
+        let cellProvider: Reactive<NSOutlineView>.OutlineCellViewProvider<SidebarRuntimeObjectCellViewModel> = { [tagClickedRelay] outlineView, _, viewModel in
             outlineView.box.makeView(ofClass: RuntimeObjectCellView<SidebarRuntimeObjectCellViewModel>.self).then {
                 $0.bind(to: viewModel)
+                // `bind(to:)` empties the cell's dispose bag, so a reused cell
+                // stops reporting for the row it showed before.
+                $0.tagClicked
+                    .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: viewModel, tagIdentifier: $0) }
+                    .emit(to: tagClickedRelay)
+                    .disposed(by: $0.rx.disposeBag)
             }
         }
 
+        let rowProvider: Reactive<NSOutlineView>.OutlineRowViewProvider<SidebarRuntimeObjectCellViewModel> = { outlineView, viewModel in
+            outlineView.box.makeView(ofClass: SidebarTableRowView.self)
+        }
+        
         if supportsSections {
             let sectionsSource = output.runtimeObjectSections
                 .asObservable()
                 .map { $0.map { ArraySection(model: $0, elements: $0.objects) } }
-            let sectionHeaderProvider = { (outlineView: NSOutlineView, _: NSTableColumn?, section: SidebarRuntimeObjectSection) -> NSView? in
+            let sectionHeaderProvider: Reactive<NSOutlineView>.OutlineSectionHeaderViewProvider<SidebarRuntimeObjectSection> = { outlineView, _, section in
                 let headerView = outlineView.box.makeView(ofClass: SectionHeaderView.self)
                 headerView.configure(title: section.title)
                 return headerView
             }
-            imageLoadedView.outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider).disposed(by: rx.disposeBag)
+            imageLoadedView.outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider, rowProvider).disposed(by: rx.disposeBag)
         } else {
-            imageLoadedView.outlineView.rx.nodes(source: output.runtimeObjects.asObservable(), options: isReorderable ? [.reorderable] : [])(cellProvider).disposed(by: rx.disposeBag)
+            imageLoadedView.outlineView.rx.nodes(source: output.runtimeObjects.asObservable(), options: isReorderable ? [.reorderable] : [])(cellProvider, rowProvider).disposed(by: rx.disposeBag)
         }
 
         output.errorText.drive(imageLoadErrorView.titleLabel.rx.stringValue).disposed(by: rx.disposeBag)
@@ -203,7 +264,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
         output.isEmpty.drive(imageLoadedView.scrollView.rx.isHidden).disposed(by: rx.disposeBag)
 
-        output.didBeginFiltering.emitOnNext { [weak self] in
+        output.didBeginFilteringByText.emitOnNext { [weak self] in
             guard let self else { return }
             imageLoadedView.outlineView.beginFiltering()
         }
@@ -215,9 +276,17 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         }
         .disposed(by: rx.disposeBag)
 
-        output.didEndFiltering.emitOnNext { [weak self] in
+        output.didEndFilteringByText.emitOnNext { [weak self] in
             guard let self else { return }
             imageLoadedView.outlineView.endFiltering()
+        }
+        .disposed(by: rx.disposeBag)
+
+        // Emptying the field reports the empty filter, as every change of its
+        // tokens does.
+        output.filterCleared.emitOnNext { [weak self] in
+            guard let self else { return }
+            filterFieldAdapter.clear()
         }
         .disposed(by: rx.disposeBag)
 
@@ -260,22 +329,11 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
         outlineView.rx.setDelegate(self).disposed(by: rx.disposeBag)
 
-        outlineView.identifier = "com.JH.RuntimeViewer.\(Self.self).identifier.\(viewModel.documentState.runtimeEngine.source.description)"
-        outlineView.autosaveName = "com.JH.RuntimeViewer.\(Self.self).autosaveName.\(viewModel.documentState.runtimeEngine.source.description)"
-
-        imageLoadedView.filterScopeButton.rx.click.asSignal()
-            .emitOnNextMainActor { [weak self, weak viewModel] in
-                guard let self, let viewModel else { return }
-                viewModel.router.trigger(
-                    .scope(
-                        sender: imageLoadedView.filterScopeButton,
-                        relay: viewModel.$scope,
-                        availableKinds: viewModel.availableKinds,
-                        availableProperties: viewModel.availableProperties,
-                    ),
-                )
-            }
-            .disposed(by: rx.disposeBag)
+        // Keyed on the scope, never on `source.description` — see the note in
+        // `SidebarRootViewController`.
+        let scopeKey = viewModel.documentState.runtimeEngine.bookmarkScope.sidebarAutosaveKey
+        outlineView.identifier = "com.JH.RuntimeViewer.\(Self.self).identifier.\(scopeKey)"
+        outlineView.autosaveName = "com.JH.RuntimeViewer.\(Self.self).autosaveName.\(scopeKey)"
 
         viewModel.$scope
             .asDriver()
@@ -283,44 +341,87 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             .distinctUntilChanged()
             .driveOnNextMainActor { [weak self] isActive in
                 guard let self else { return }
-                imageLoadedView.filterScopeButton.contentTintColor = isActive ? .controlAccentColor : .labelColor
+                imageLoadedView.isFilterScopeActive = isActive
             }
             .disposed(by: rx.disposeBag)
     }
 
     func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
         guard let cellViewModel = item as? SidebarRuntimeObjectCellViewModel else { return nil }
-        return cellViewModel.title.string
+        return cellViewModel.appearance.title.string
+    }
+
+    /// The row the user selected, if any.
+    var selectedCellViewModel: SidebarRuntimeObjectCellViewModel? {
+        outlineView.item(atRow: outlineView.selectedRow) as? SidebarRuntimeObjectCellViewModel
+    }
+
+    /// A key press on the list, offered before the outline handles it;
+    /// `true` takes it. Override point: the base takes none — selecting a row
+    /// already opens it — and the bookmark page takes Delete.
+    func handleKeyDown(_ event: NSEvent) -> Bool {
+        false
+    }
+
+    /// ⌘C: the selected row's name, through the context menu's Copy Name.
+    /// The pages, which are not generic, carry the `copy(_:)` action and ask
+    /// `canCopySelectedRowName` to enable it.
+    func copySelectedRowName() {
+        guard let selectedCellViewModel else { return }
+        runtimeObjectActionRequestedRelay.accept(RuntimeObjectActionRequest(action: .copyName, runtimeObject: selectedCellViewModel.runtimeObject))
+    }
+
+    var canCopySelectedRowName: Bool {
+        selectedCellViewModel != nil
     }
 
     /// Context-menu entries for the clicked row. Override point: this base
-    /// class contributes only "Open in New Tab"; subclasses call `super` and
-    /// append their own entries. Because every entry carries its own `action`,
-    /// the base never needs to know which items a subclass added.
-    func contextMenuItems(for cellViewModel: SidebarRuntimeObjectCellViewModel, clickedRow: Int) -> [SidebarRuntimeObjectMenuItem] {
-        [
-            SidebarRuntimeObjectMenuItem(title: "Open in New Tab", image: SFSymbols(name: RuntimeViewerSymbols.tabbarTopRectangle).nsImage) { [weak self] in
+    /// class contributes the commands every list offers on a runtime object
+    /// (`RuntimeObjectAction`) and, for a class both lists show, the jump to
+    /// its other face, right after the two ways of opening the row;
+    /// subclasses call `super` and append their own entries. Because every
+    /// entry carries its own `action`, the base never needs to know which
+    /// items a subclass added.
+    func contextMenuItems(for cellViewModel: SidebarRuntimeObjectCellViewModel, clickedRow: Int) -> [ContextMenuItem] {
+        let runtimeObject = cellViewModel.runtimeObject
+        var menuItems = RuntimeObjectAction.actions(for: runtimeObject).map { action in
+            ContextMenuItem(action) { [weak self] in
                 guard let self else { return }
-                openInNewTabRelay.accept(cellViewModel)
-            },
-        ]
+                runtimeObjectActionRequestedRelay.accept(RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject))
+            }
+        }
+        if let counterpartKind = runtimeObject.counterpartKind {
+            let counterpartMenuItem = ContextMenuItem(title: Self.counterpartMenuItemTitle(for: counterpartKind), image: SFSymbols(systemName: .arrowLeftArrowRight).nsuiImage) { [weak self] in
+                guard let self else { return }
+                counterpartRequestedRelay.accept(cellViewModel)
+            }
+            menuItems.insert(counterpartMenuItem, at: min(2, menuItems.count))
+        }
+        return menuItems
+    }
+
+    private static func counterpartMenuItemTitle(for counterpartKind: RuntimeObjectCounterpartKind) -> String {
+        switch counterpartKind {
+        case .swiftClass:
+            return "Jump to Swift Class"
+        case .swiftImplementation:
+            return "Jump to Swift Implementation"
+        case .objcClass:
+            return "Jump to Objective-C Class"
+        case .swiftProtocol:
+            return "Jump to Swift Protocol"
+        case .objcProtocol:
+            return "Jump to Objective-C Protocol"
+        }
     }
 }
 
-/// A runtime-object outline context-menu entry for `menu.rx.items` /
-/// `itemSelected`. Carries its own `action` closure so the generic base view
-/// controller can forward selection without knowing which subclass contributed
-/// the item. File-scoped (not nested) because the enclosing view controller is
-/// generic.
-struct SidebarRuntimeObjectMenuItem: RxMenuItemRepresentable {
-    let title: String
-    var image: NSImage?
-    let action: () -> Void
-
-    init(title: String, image: NSImage? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.image = image
-        self.action = action
+extension SidebarRuntimeObjectViewController: NavigatorTabPage {
+    /// The tab switcher's bar while this page is on screen under it. The list's layout lives in
+    /// `imageLoadedView`, which exists from `init` on, so there is nothing to keep here.
+    var tabSwitcherOverlayViews: [NSView] {
+        get { imageLoadedView.inheritedTopOverlayViews }
+        set { imageLoadedView.inheritedTopOverlayViews = newValue }
     }
 }
 
@@ -361,79 +462,98 @@ extension SidebarRuntimeObjectViewController {
 
         let emptyLabel = Label()
 
-        let bottomSeparatorView = NSBox()
+        /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar
+        /// instead.
+        let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
 
-        let filterModeButton = ItemPopUpButton<FilterMode>()
+        let filterModeItem = ChoiceFilterControlBarItem<FilterMode>(
+            image: .symbol(systemName: .line3HorizontalDecrease),
+            alternateImage: SFSymbols(systemName: .line3HorizontalDecrease).hierarchicalColor(.controlAccentColor).nsuiImage
+        )
 
-        let filterScopeButton = NSButton()
+        /// Has no menu: pressing it sends the view controller's action from its button, which the scope popover is
+        /// shown from.
+        let filterScopeItem = NSFilterControlBarItem(image: .symbol(systemName: .sliderHorizontal3), target: nil, action: nil)
 
-        let filterSearchField = FilterSearchField()
+        /// Xcode's navigator text tokens; configured by the view controller's `NavigatorTextFilterFieldAdapter`.
+        let filterField = NSFilterTokenField()
 
-        private lazy var filterStackView = HStackView(distribution: .fill, alignment: .fill, spacing: 6) {
-            filterModeButton
-            filterScopeButton
-            filterSearchField
+        let filterControlBar = NavigatorFilterControlBar()
+
+        private(set) var matchCaseButton: NSButton!
+
+        /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in `init`.
+        private var navigatorScrollViewLayout: NavigatorScrollViewLayout?
+
+        /// The tab switcher's bar while the page is on screen under it, passed to the list's layout.
+        var inheritedTopOverlayViews: [NSView] {
+            get { navigatorScrollViewLayout?.inheritedTopOverlayViews ?? [] }
+            set { navigatorScrollViewLayout?.inheritedTopOverlayViews = newValue }
         }
 
-        private(set) var searchCaseInsensitiveButton: NSButton!
+        /// Shows the scope item in the accent colour while a scope narrows the list.
+        var isFilterScopeActive = false {
+            didSet {
+                filterScopeItem.image = isFilterScopeActive
+                    ? SFSymbols(systemName: .sliderHorizontal3).paletteColors([.controlAccentColor]).nsuiImage
+                    : .symbol(systemName: .sliderHorizontal3)
+            }
+        }
 
         override init(frame frameRect: NSRect) {
             super.init(frame: frameRect)
 
-            searchCaseInsensitiveButton = filterSearchField.addFilterButton(
-                systemSymbolName: "textformat",
-                toolTip: "Case Insensitive",
+            // "Match Case", the polarity every other search field uses
+            // (Xcode, VS Code, Safari): highlighted means the *stricter*
+            // search. The button used to read "Case Insensitive" and start
+            // highlighted, so switching it off made the search stricter —
+            // backwards from the icon everyone recognizes. Leaving it
+            // unselected keeps the effective default (ignore case).
+            matchCaseButton = filterField.addFilterButton(
+                with: .symbol(systemName: .textformat),
+                alternateImage: nil,
+                toolTip: "Match Case",
+                accessibilityLabel: "Match Case"
             )
 
             hierarchy {
                 scrollView
                 emptyLabel
-                bottomSeparatorView
-                filterStackView
+                if let bottomSeparatorView {
+                    bottomSeparatorView
+                }
+                filterControlBar
             }
 
             scrollView.snp.makeConstraints { make in
                 make.top.left.right.equalToSuperview()
-                make.bottom.equalTo(bottomSeparatorView.snp.top)
+                if let bottomSeparatorView {
+                    make.bottom.equalTo(bottomSeparatorView.snp.top)
+                } else {
+                    // Under the filter bar as well, which floats over the list's bottom edge.
+                    make.bottom.equalToSuperview()
+                }
             }
 
+            // Centred in what the bars leave of the list, which is all of it before macOS 26.
             emptyLabel.snp.makeConstraints { make in
                 make.centerX.equalToSuperview()
-                make.centerY.equalTo(scrollView)
-                make.top.left.greaterThanOrEqualTo(16).priority(.high)
+                make.centerY.equalTo(scrollView.safeAreaLayoutGuide)
+                make.top.greaterThanOrEqualTo(safeAreaLayoutGuide).offset(16).priority(.high)
+                make.left.greaterThanOrEqualTo(16).priority(.high)
                 make.right.lessThanOrEqualTo(-16).priority(.high)
-                make.bottom.lessThanOrEqualTo(bottomSeparatorView.snp.top).offset(-16).priority(.high)
+                make.bottom.lessThanOrEqualTo(bottomSeparatorView?.snp.top ?? filterControlBar.snp.top).offset(-16).priority(.high)
             }
 
-            bottomSeparatorView.snp.makeConstraints { make in
+            bottomSeparatorView?.snp.makeConstraints { make in
                 make.left.right.equalToSuperview()
                 make.height.equalTo(1)
-//                make.bottom.equalTo(filterSearchField.snp.top).offset(-8)
-                make.bottom.equalTo(filterStackView.snp.top).offset(-8)
+                make.bottom.equalTo(filterControlBar.snp.top)
             }
 
-            searchCaseInsensitiveButton.snp.makeConstraints { make in
-                make.top.bottom.equalToSuperview()
-            }
-//            filterModeButton.snp.makeConstraints { make in
-//                make.left.equalToSuperview().inset(12)
-//                make.centerY.equalTo(filterSearchField)
-//            }
-//
-//            filterScopeButton.snp.makeConstraints { make in
-//                make.left.equalTo(filterModeButton.snp.right).offset(6)
-//                make.centerY.equalTo(filterSearchField)
-//            }
-//
-//            filterSearchField.snp.makeConstraints { make in
-//                make.left.equalTo(filterScopeButton.snp.right).offset(6)
-//                make.right.equalToSuperview().inset(10)
-//                make.bottom.equalToSuperview().inset(8)
-//            }
-
-            filterStackView.snp.makeConstraints { make in
-                make.leading.trailing.equalToSuperview().inset(12)
-                make.bottom.equalToSuperview().inset(8)
+            // The bar's intrinsic height carries the margins around the field.
+            filterControlBar.snp.makeConstraints { make in
+                make.leading.trailing.bottom.equalToSuperview()
             }
 
             emptyLabel.do {
@@ -444,81 +564,27 @@ extension SidebarRuntimeObjectViewController {
 
             scrollView.do {
                 $0.autohidesScrollers = true
-                $0.isHiddenVisualEffectView = true
+                $0.hidesVisualEffectView = true
             }
 
-            bottomSeparatorView.do {
-                $0.boxType = .separator
+            filterModeItem.do {
+                $0.title = "Filter Mode"
+                $0.toolTip = "Filter Mode"
             }
 
-            filterModeButton.do {
-                $0.icon = .symbol(systemName: .line3HorizontalDecrease)
-                $0.alternateIcon = SFSymbols(systemName: .line3HorizontalDecrease).hierarchicalColor(.controlAccentColor).nsuiImgae
-                $0.setup()
-            }
-
-            filterScopeButton.do {
-                $0.isBordered = false
-                $0.imagePosition = .imageOnly
-                $0.image = .symbol(systemName: .sliderHorizontal3)
+            filterScopeItem.do {
+                $0.title = "Filter Scope"
                 $0.toolTip = "Filter Scope"
             }
 
-            filterSearchField.do {
-                if #available(macOS 26.0, *) {
-                    $0.controlSize = .extraLarge
-                } else {
-                    $0.controlSize = .large
-                }
-            }
-        }
-    }
-
-    final class ImageLoadingView: XiblessView {
-        let progressIndicator = NSProgressIndicator()
-        let descriptionLabel = Label()
-        let countLabel = Label()
-
-        override init(frame frameRect: CGRect) {
-            super.init(frame: frameRect)
-
-            let contentStack = VStackView(alignment: .center, spacing: 8) {
-                progressIndicator
-                descriptionLabel
-                countLabel
+            // The bar sizes the field and the items together; it sets the field's control size, so the size goes here.
+            filterControlBar.do {
+                $0.filterField = filterField
+                $0.leadingItems = [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
+                $0.controlSize = .large
             }
 
-            hierarchy {
-                contentStack
-            }
-
-            contentStack.snp.makeConstraints { make in
-                make.center.equalToSuperview()
-            }
-
-            progressIndicator.snp.makeConstraints { make in
-                make.width.equalTo(260)
-            }
-
-            progressIndicator.do {
-                $0.style = .bar
-                $0.isIndeterminate = false
-                $0.minValue = 0
-                $0.maxValue = 1
-                $0.doubleValue = 0
-            }
-
-            descriptionLabel.do {
-                $0.textColor = .secondaryLabelColor
-                $0.font = .systemFont(ofSize: 12)
-                $0.alignment = .center
-            }
-
-            countLabel.do {
-                $0.textColor = .tertiaryLabelColor
-                $0.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-                $0.alignment = .center
-            }
+            navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, bottomOverlayViews: [filterControlBar])
         }
     }
 
@@ -543,8 +609,9 @@ extension SidebarRuntimeObjectViewController {
                 contentView
             }
 
+            // The safe area: from macOS 26 the page runs under the toolbar and the tab switcher's bar.
             contentView.snp.makeConstraints { make in
-                make.center.equalToSuperview()
+                make.center.equalTo(safeAreaLayoutGuide)
                 make.width.equalTo(200)
             }
 
@@ -587,47 +654,5 @@ extension NSTabViewItem {
         let vc = NSViewController()
         vc.view = view
         self.viewController = vc
-    }
-}
-
-
-public extension SharedSequence {
-
-    static func combineLatestFirstResult<
-        FirstSharedSequence: SharedSequenceConvertibleType,
-        SecondSharedSequence: SharedSequenceConvertibleType
-    >(
-        _ firstSharedSequence: FirstSharedSequence,
-        _ secondSharedSequence: SecondSharedSequence
-    ) -> SharedSequence<SharingStrategy, Element>
-    where
-        FirstSharedSequence.SharingStrategy == SharingStrategy,
-        SecondSharedSequence.SharingStrategy == SharingStrategy,
-        FirstSharedSequence.Element == Element
-    {
-        combineLatest(
-            firstSharedSequence,
-            secondSharedSequence,
-            resultSelector: { firstElement, _ in firstElement }
-        )
-    }
-
-    static func combineLatestSecondResult<
-        FirstSharedSequence: SharedSequenceConvertibleType,
-        SecondSharedSequence: SharedSequenceConvertibleType
-    >(
-        _ firstSharedSequence: FirstSharedSequence,
-        _ secondSharedSequence: SecondSharedSequence
-    ) -> SharedSequence<SharingStrategy, Element>
-    where
-        FirstSharedSequence.SharingStrategy == SharingStrategy,
-        SecondSharedSequence.SharingStrategy == SharingStrategy,
-        SecondSharedSequence.Element == Element
-    {
-        combineLatest(
-            firstSharedSequence,
-            secondSharedSequence,
-            resultSelector: { _, secondElement in secondElement }
-        )
     }
 }

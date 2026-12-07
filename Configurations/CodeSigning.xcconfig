@@ -8,6 +8,16 @@ RUNTIME_VIEWER_APP_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewer
 RUNTIME_VIEWER_APP_DEBUG_ARM64E_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewer.arm64e
 RUNTIME_VIEWER_APP_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewer
 
+// Jailbroken iOS variant (RuntimeViewerUsingUIKit-JB target). A separate
+// identifier so it can sit on a device beside the ordinary build rather than
+// replacing it: the two differ in what they can do, and comparing them is the
+// point. Its entitlements are in
+// RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit-Jailbroken.entitlements, and
+// no provisioning profile grants those — this variant is signed ad-hoc and
+// installed by something that honours them, never by Xcode.
+RUNTIME_VIEWER_APP_DEBUG_JAILBROKEN_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewer.Jailbroken
+RUNTIME_VIEWER_APP_RELEASE_JAILBROKEN_BUNDLE_IDENTIFIER = com.JH.RuntimeViewer.Jailbroken
+
 // SMJobBless privileged helper (com.JH.RuntimeViewerService target)
 RUNTIME_VIEWER_PRIVILEGED_HELPER_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerService
 
@@ -15,14 +25,68 @@ RUNTIME_VIEWER_PRIVILEGED_HELPER_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerService
 RUNTIME_VIEWER_CATALYST_HELPER_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerCatalystHelper
 RUNTIME_VIEWER_CATALYST_HELPER_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerCatalystHelper
 
-// Mac Catalyst helper plugin bundle (RuntimeViewerCatalystHelperPlugin target).
+// Local XPC service (RuntimeViewerLocalService target), the process the
+// app's "My Mac" engine runs in. One identifier per configuration: launchd resolves an
+// embedded service inside the calling app's own bundle, so the three app variants could
+// share one name without colliding, but distinct names keep logs and Activity Monitor
+// unambiguous. The app reads its configuration's value back from its Info.plist
+// (RuntimeViewerLocalServiceBundleIdentifier) to open the connection.
+RUNTIME_VIEWER_LOCAL_SERVICE_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerLocalService
+RUNTIME_VIEWER_LOCAL_SERVICE_DEBUG_ARM64E_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerLocalService.arm64e
+RUNTIME_VIEWER_LOCAL_SERVICE_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerLocalService
+
+// Mac Catalyst XPC service (RuntimeViewerCatalystService target), the process the app's
+// "My Mac (Mac Catalyst)" engine runs in. One identifier per configuration for the same reason
+// as the local service above; the app reads its configuration's value back from its
+// Info.plist (RuntimeViewerCatalystServiceBundleIdentifier). The Catalyst helper app keeps its
+// own identifiers: the standalone command-line host still launches it through the daemon.
+RUNTIME_VIEWER_CATALYST_SERVICE_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerCatalystService
+RUNTIME_VIEWER_CATALYST_SERVICE_DEBUG_ARM64E_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerCatalystService.arm64e
+RUNTIME_VIEWER_CATALYST_SERVICE_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerCatalystService
+
+// File XPC service (RuntimeViewerFileService target), the process a file is read in.
+// Its Info.plist declares _MultipleInstances: the app starts an instance of it of its own for every
+// file. One identifier per configuration for the same reason as the local service above;
+// the app reads its configuration's value back from its Info.plist
+// (RuntimeViewerFileServiceBundleIdentifier).
+RUNTIME_VIEWER_FILE_SERVICE_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerFileService
+RUNTIME_VIEWER_FILE_SERVICE_DEBUG_ARM64E_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerFileService.arm64e
+RUNTIME_VIEWER_FILE_SERVICE_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerFileService
+
+// Framework XPC service (RuntimeViewerFrameworkService target), the process Load Frameworks loads
+// frameworks into. Its Info.plist declares _MultipleInstances: the app starts an instance of it of
+// its own for every Load Frameworks on My Mac. One identifier per configuration for the same reason
+// as the local service above; the app reads its configuration's value back from its Info.plist
+// (RuntimeViewerFrameworkServiceBundleIdentifier).
+RUNTIME_VIEWER_FRAMEWORK_SERVICE_DEBUG_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerFrameworkService
+RUNTIME_VIEWER_FRAMEWORK_SERVICE_DEBUG_ARM64E_BUNDLE_IDENTIFIER = dev.JH.RuntimeViewerFrameworkService.arm64e
+RUNTIME_VIEWER_FRAMEWORK_SERVICE_RELEASE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerFrameworkService
+
+// Service plugin bundle (RuntimeViewerServicePlugin target), the code the five shells — the
+// Mac Catalyst helper app and the Mac Catalyst, local, file and framework XPC services — load
+// from the app's PlugIns.
 // Plugin uses one identifier across all configurations because the helper app
 // loads it by exact bundle identifier and a debug variant would silently fail
 // to load when run from Xcode against a release-built helper.
-RUNTIME_VIEWER_CATALYST_HELPER_PLUGIN_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerCatalystHelperPlugin
+RUNTIME_VIEWER_SERVICE_PLUGIN_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerServicePlugin
 
-// XPC server framework (RuntimeViewerServer / RuntimeViewerMobileServer targets)
+// SourceEditor bridge bundle (RuntimeViewerSourceEditorBridge target).
+// Holds the only code that links Xcode's private SourceEditor framework; the app loads it
+// by path at runtime. One identifier across all configurations, same reasoning as above.
+RUNTIME_VIEWER_SOURCE_EDITOR_BRIDGE_BUNDLE_IDENTIFIER = com.JH.RuntimeViewerSourceEditorBridge
+
+// XPC server framework (RuntimeViewerServer target, macOS slice)
 RUNTIME_VIEWER_SERVER_BUNDLE_IDENTIFIER = com.MxIris.RuntimeViewerServer
+
+// Injection payload for iOS-family targets (RuntimeViewerMobileServer target).
+// Deliberately NOT the identifier above. Both bundles ship inside the same
+// signed app -- the macOS slice as RuntimeViewerServer.framework, this one as
+// RuntimeViewerServer-iphonesimulator.framework -- and both get installed side
+// by side into /Library/Frameworks. Two nested bundles claiming one identity
+// makes any identifier-based lookup ambiguous and is a validation-rejection
+// class worth staying clear of, even though the Developer ID notarisation path
+// this project uses has not been shown to enforce it.
+RUNTIME_VIEWER_MOBILE_SERVER_BUNDLE_IDENTIFIER = com.MxIris.RuntimeViewerMobileServer
 
 RUNTIME_VIEWER_DEVELOPMENT_CERTIFICATE_REQUIREMENT = certificate leaf[subject.OU] = $(RUNTIME_VIEWER_DEVELOPMENT_TEAM) and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */
 // `and` binds tighter than `or` in csreq, so the outer parens around the `or` group are load-bearing — they keep the team OU check from being bypassed on the Apple Distribution branch.

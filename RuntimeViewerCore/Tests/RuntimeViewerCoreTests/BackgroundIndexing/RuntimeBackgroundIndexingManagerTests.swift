@@ -1,6 +1,7 @@
 import Foundation
 import Semaphore
 import Testing
+import RuntimeViewerCommunication
 @testable import RuntimeViewerCore
 
 @Suite final class RuntimeBackgroundIndexingManagerTests {
@@ -30,31 +31,110 @@ import Testing
         #expect(batches.isEmpty)
     }
 
-    @Test func eventsStreamYieldsBatchStartedThenFinishedForEmptyGraph() async {
+    /// A root that is indexed already leaves nothing to do — the walk does not
+    /// look past an indexed image — so no batch is started: nothing is
+    /// announced, the engine is not reloaded, and `nil` comes back.
+    ///
+    /// Every document on an engine hears every batch, so such a batch used to
+    /// land in each one's Report as a row of 0 images whenever a document
+    /// dispatched its Always Index rows again — a second window opening on the
+    /// engine, say — and each one's end reloaded the engine.
+    @Test func startBatchStartsNoBatchWhenTheRootIsIndexed() async {
         let engine = keep(MockBackgroundIndexingEngine())
-        engine.program(path: "/fake/Root",
-                       .init(isIndexed: true))   // short-circuit immediately
+        engine.program(path: "/Indexed", .init(isIndexed: true))
+        engine.program(path: "/Marker", .init())
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+        let recorder = EventRecorder()
+        let recording = recorder.startRecording(await manager.events)
+        defer { recording.cancel() }
+
+        let identifier = await manager.startBatch(rootImagePath: "/Indexed", depth: 5,
+                                                  maxConcurrency: 1, reason: .manual)
+        // Events arrive in the order they happen, so the batch started next
+        // ending marks the end of whatever the first call set off.
+        _ = await manager.startBatch(rootImagePath: "/Marker", depth: 0,
+                                     maxConcurrency: 1, reason: .manual)
+        _ = await waitUntil { recorder.recordedEvents.contains { $0.hasPrefix("batchFinished /Marker") } }
+
+        #expect(identifier == nil)
+        #expect(!recorder.recordedEvents.contains { $0.contains("/Indexed") }, "\(recorder.recordedEvents)")
+        _ = await waitUntil { engine.reloadDataCount() >= 1 }
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(engine.reloadDataCount() == 1, "the engine reloaded for a batch with nothing to index")
+    }
+
+    /// Every subscriber hears every event.
+    ///
+    /// `events` used to hand the same `AsyncStream` to every caller, and an
+    /// `AsyncStream` read by several tasks gives each element to exactly one
+    /// of them. Every document has an indexing coordinator listening, and the
+    /// Find corpus coordinator became a second listener: the four events of a
+    /// one-image batch alternated between the two, so the corpus coordinator
+    /// heard each "task started" and no "task finished" and never built a
+    /// corpus, while the indexing coordinator never heard "batch finished" and
+    /// kept every finished batch under Active.
+    @Test func everySubscriberReceivesEveryEvent() async {
+        let engine = keep(MockBackgroundIndexingEngine())
+        engine.program(path: "/A", .init())
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let events = manager.events
-        let consumer = Task {
-            var seen: [String] = []
-            for await event in events {
-                switch event {
-                case .batchStarted: seen.append("started")
-                case .batchFinished: seen.append("finished"); return seen
-                case .batchCancelled: seen.append("cancelled"); return seen
-                default: break
-                }
-            }
-            return seen
+        let firstRecorder = EventRecorder()
+        let secondRecorder = EventRecorder()
+        let firstRecording = firstRecorder.startRecording(await manager.events)
+        let secondRecording = secondRecorder.startRecording(await manager.events)
+        defer {
+            firstRecording.cancel()
+            secondRecording.cancel()
         }
 
-        _ = await manager.startBatch(rootImagePath: "/fake/Root",
-                                     depth: 0, maxConcurrency: 1,
-                                     reason: .manual)
-        let finalSeen = await consumer.value
-        #expect(finalSeen == ["started", "finished"])
+        _ = await manager.startBatch(rootImagePath: "/A", depth: 0,
+                                     maxConcurrency: 1, reason: .manual)
+
+        let expectedEvents = [
+            "batchStarted /A [/A pending]",
+            "taskStarted /A",
+            "taskFinished /A completed",
+            "batchFinished /A [/A completed]",
+        ]
+        _ = await waitUntil {
+            firstRecorder.recordedEvents.count >= expectedEvents.count
+                && secondRecorder.recordedEvents.count >= expectedEvents.count
+        }
+        #expect(firstRecorder.recordedEvents == expectedEvents)
+        #expect(secondRecorder.recordedEvents == expectedEvents)
+    }
+
+    /// A subscriber that arrives while a batch is under way hears about that
+    /// batch first, as it stands, and then sees it through.
+    ///
+    /// Each subscriber's stream carries what happens after it subscribed, so
+    /// without this a popover that starts listening late would never learn of
+    /// a batch that had already started, and would drop that batch's
+    /// remaining events as belonging to nothing it knows.
+    @Test func subscriberArrivingMidBatchFirstReceivesThatBatch() async {
+        let engine = keep(MockBackgroundIndexingEngine())
+        engine.program(path: "/A", .init())
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+
+        // A foreground load holds the batch back before its first load.
+        await manager.foregroundLoadDidBegin()
+        _ = await manager.startBatch(rootImagePath: "/A", depth: 0,
+                                     maxConcurrency: 1, reason: .manual)
+
+        let recorder = EventRecorder()
+        let recording = recorder.startRecording(await manager.events)
+        defer { recording.cancel() }
+
+        await manager.foregroundLoadDidEnd()
+
+        let expectedEvents = [
+            "batchStarted /A [/A pending]",
+            "taskStarted /A",
+            "taskFinished /A completed",
+            "batchFinished /A [/A completed]",
+        ]
+        _ = await waitUntil { recorder.recordedEvents.count >= expectedEvents.count }
+        #expect(recorder.recordedEvents == expectedEvents)
     }
 
     @Test func expandEmptyWhenRootAlreadyIndexed() async {
@@ -198,6 +278,75 @@ import Testing
         #expect(counter.peak <= 2)
     }
 
+    /// Settings describe Max Concurrent Tasks as one limit for all background
+    /// indexing, and every "always index" entry is a batch of its own: a limit
+    /// counted per batch let five entries index five images at once whatever
+    /// the setting said.
+    @Test func concurrencyLimitIsSharedAcrossBatches() async {
+        let engine = keep(MockBackgroundIndexingEngine())
+        let rootPaths = ["/AppA", "/AppB", "/AppC"]
+        for rootPath in rootPaths {
+            let dependencies = (0..<3).map { index in
+                (installName: "\(rootPath)/Dependency\(index)", resolvedPath: "\(rootPath)/Dependency\(index)")
+            }
+            engine.program(path: rootPath, .init(dependencies: dependencies))
+            for dependency in dependencies {
+                engine.program(path: dependency.installName, .init())
+            }
+        }
+        let counter = ConcurrencyCounter()
+        let wrapped = keep(InstrumentedEngine(base: engine, counter: counter))
+        let manager = RuntimeBackgroundIndexingManager(engine: wrapped)
+
+        let events = await manager.events
+        let consumer = Task {
+            var finishedBatchCount = 0
+            for await event in events {
+                if case .batchFinished = event {
+                    finishedBatchCount += 1
+                    if finishedBatchCount == rootPaths.count { return }
+                }
+            }
+        }
+        for rootPath in rootPaths {
+            _ = await manager.startBatch(rootImagePath: rootPath, depth: 1,
+                                         maxConcurrency: 2, reason: .manual)
+        }
+        await consumer.value
+
+        #expect(counter.peak <= 2)
+    }
+
+    /// Builds in one process slow each other down, so while the user is
+    /// loading an image no new background load starts; the batch resumes once
+    /// the user's load has ended.
+    @Test func noBackgroundLoadStartsWhileAForegroundLoadIsInFlight() async throws {
+        let engine = keep(MockBackgroundIndexingEngine())
+        engine.program(path: "/App",
+                       .init(dependencies: [("/A", "/A"), ("/B", "/B")]))
+        engine.program(path: "/A", .init())
+        engine.program(path: "/B", .init())
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+
+        await manager.foregroundLoadDidBegin()
+        let events = await manager.events
+        let consumer = Task { () -> RuntimeIndexingBatch? in
+            for await event in events {
+                if case .batchFinished(let batch) = event { return batch }
+            }
+            return nil
+        }
+        _ = await manager.startBatch(rootImagePath: "/App", depth: 1,
+                                     maxConcurrency: 4, reason: .manual)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(engine.loadedOrder().isEmpty,
+                "a background load ran while a foreground load was in flight")
+
+        await manager.foregroundLoadDidEnd()
+        let finishedBatch = try #require(await consumer.value)
+        #expect(finishedBatch.items.allSatisfy { $0.state == .completed })
+    }
+
     @Test func batchFailedLoadYieldsFailedTaskState() async throws {
         struct LoadError: Error {}
         let engine = keep(MockBackgroundIndexingEngine())
@@ -216,14 +365,67 @@ import Testing
         #expect(!message.isEmpty)
     }
 
-    @Test func cancelBatchStopsPendingItemsAndEmitsCancelledEvent() async {
+    /// A load the connection drops under is not a failed image. The process behind a remote
+    /// engine went away — the local service exited, a device or an injected app closed
+    /// its socket — and every image still to load would fail the same way, each recorded as a
+    /// failure with the transport's words for it ("serviceExited", "notConnected"). The batch
+    /// stops there and ends cancelled, as an engine swap ends it (the indexing half of PR121.30).
+    @Test func lostConnectionInterruptsTheBatchInsteadOfFailingItsImages() async {
+        let engine = keep(MockBackgroundIndexingEngine())
+        let lostConnection = RuntimeConnectionError.peerClosed
+        engine.program(path: "/App", .init(shouldFailLoad: lostConnection,
+                                           dependencies: [("/A", "/A"), ("/B", "/B")]))
+        engine.program(path: "/A", .init(shouldFailLoad: lostConnection))
+        engine.program(path: "/B", .init(shouldFailLoad: lostConnection))
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+        let recorder = EventRecorder()
+        let recording = recorder.startRecording(await manager.events)
+        defer { recording.cancel() }
+
+        let batch = await runToFinish(manager: manager, root: "/App", depth: 1, maxConcurrency: 1)
+        _ = await waitUntil {
+            recorder.recordedEvents.contains { $0.hasPrefix("batchCancelled") || $0.hasPrefix("batchFinished") }
+        }
+
+        #expect(batch.isCancelled, "a batch the connection dropped under ran to its end")
+        #expect(batch.failedCount == 0, "a lost connection was recorded as failed images: \(batch.items.map { "\($0.id) \($0.state)" })")
+        let failedTaskEvents = recorder.recordedEvents.filter { $0.hasPrefix("taskFinished") && $0.contains("failed") }
+        #expect(failedTaskEvents.isEmpty, "\(failedTaskEvents)")
+    }
+
+    /// A batch's end makes the engine re-read its data once, however many subscribers listen.
+    /// Every document on an engine hears every event, and each used to ask for its own reload,
+    /// so N windows on one engine reloaded it N times per batch — and each reload reached every
+    /// window (PR121.58).
+    @Test func batchEndReloadsEngineDataOnce() async {
+        let engine = keep(MockBackgroundIndexingEngine())
+        engine.program(path: "/A", .init())
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+        let firstRecorder = EventRecorder()
+        let secondRecorder = EventRecorder()
+        let firstRecording = firstRecorder.startRecording(await manager.events)
+        let secondRecording = secondRecorder.startRecording(await manager.events)
+        defer {
+            firstRecording.cancel()
+            secondRecording.cancel()
+        }
+
+        _ = await manager.startBatch(rootImagePath: "/A", depth: 0, maxConcurrency: 1, reason: .manual)
+
+        let didReload = await waitUntil { engine.reloadDataCount() >= 1 }
+        #expect(didReload, "a finished batch left the engine's data as it was")
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(engine.reloadDataCount() == 1)
+    }
+
+    @Test func cancelBatchStopsPendingItemsAndEmitsCancelledEvent() async throws {
         let engine = keep(MockBackgroundIndexingEngine())
         let deps = (0..<5).map { (installName: "/D\($0)", resolvedPath: "/D\($0)") }
         engine.program(path: "/App", .init(dependencies: deps))
         for dep in deps { engine.program(path: dep.installName, .init()) }
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let events = manager.events
+        let events = await manager.events
         let consumer = Task { () -> RuntimeIndexingBatch in
             for await event in events {
                 if case .batchCancelled(let b) = event { return b }
@@ -231,8 +433,8 @@ import Testing
             }
             fatalError()
         }
-        let id = await manager.startBatch(rootImagePath: "/App", depth: 1,
-                                          maxConcurrency: 1, reason: .manual)
+        let id = try #require(await manager.startBatch(rootImagePath: "/App", depth: 1,
+                                                       maxConcurrency: 1, reason: .manual))
         try? await Task.sleep(nanoseconds: 10_000_000)
         await manager.cancelBatch(id)
         let batch = await consumer.value
@@ -270,7 +472,7 @@ import Testing
         for dep in deps { engine.program(path: dep, .init()) }
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let events = manager.events
+        let events = await manager.events
         let consumer = Task { () -> [String] in
             var boosted: [String] = []
             for await event in events {
@@ -306,7 +508,7 @@ import Testing
     /// second batch with `.settingsEnabled`. Without dedup these become two
     /// parallel batches indexing the same dependency graph. The manager must
     /// collapse them to a single batch (same id returned).
-    @Test func startBatchDedupsByRootImagePathAcrossDifferentReasons() async {
+    @Test func startBatchDedupsByRootImagePathAcrossDifferentReasons() async throws {
         let engine = keep(MockBackgroundIndexingEngine())
         // depth 0 with `isIndexed: false` → batch contains one pending item
         // whose load awaits 5ms in the mock; batch A stays active during the
@@ -314,9 +516,9 @@ import Testing
         engine.program(path: "/App", .init())
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let firstId = await manager.startBatch(
+        let firstId = try #require(await manager.startBatch(
             rootImagePath: "/App", depth: 0,
-            maxConcurrency: 1, reason: .appLaunch)
+            maxConcurrency: 1, reason: .appLaunch))
         let secondId = await manager.startBatch(
             rootImagePath: "/App", depth: 0,
             maxConcurrency: 1, reason: .settingsEnabled)
@@ -345,7 +547,7 @@ import Testing
                        .init())
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let events = manager.events
+        let events = await manager.events
         let heuristicId = await manager.startBatch(
             rootImagePath: "/App", depth: 0,
             maxConcurrency: 1, reason: .appLaunch)
@@ -392,11 +594,11 @@ import Testing
     /// path and stuffing that into the reason).
     @Test func alwaysIndexReasonRoundTripsThroughEvents() async {
         let engine = keep(MockBackgroundIndexingEngine())
-        engine.program(path: "/System/Library/Frameworks/Foundation.framework/Foundation",
-                       .init(isIndexed: true))   // short-circuit immediately
+        // Not indexed yet: a root indexed already would start no batch at all.
+        engine.program(path: "/System/Library/Frameworks/Foundation.framework/Foundation", .init())
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
 
-        let events = manager.events
+        let events = await manager.events
         let consumer = Task { () -> [RuntimeIndexingBatchReason] in
             var reasons: [RuntimeIndexingBatchReason] = []
             for await event in events {
@@ -427,7 +629,7 @@ import Testing
 
     /// After a batch finishes, the same root may be re-batched (e.g. another
     /// dlopen of an unloaded dep). Dedup must NOT bind to historical batches.
-    @Test func startBatchAllowsNewBatchAfterPreviousFinishedForSameRoot() async {
+    @Test func startBatchAllowsNewBatchAfterPreviousFinishedForSameRoot() async throws {
         let engine = keep(MockBackgroundIndexingEngine())
         engine.program(path: "/App", .init())
         let manager = RuntimeBackgroundIndexingManager(engine: engine)
@@ -436,13 +638,47 @@ import Testing
                                            root: "/App", depth: 0,
                                            maxConcurrency: 1)
         // After the batch completes, a fresh startBatch on the same root must
-        // produce a new id — the prior batch is no longer active.
-        let secondId = await manager.startBatch(
+        // produce a new id — the prior batch is no longer active. The root is
+        // unindexed again first: an indexed one starts no batch at all.
+        engine.program(path: "/App", .init())
+        let secondId = try #require(await manager.startBatch(
             rootImagePath: "/App", depth: 0,
-            maxConcurrency: 1, reason: .manual)
+            maxConcurrency: 1, reason: .manual))
         #expect(firstBatch.id != secondId)
 
         await manager.cancelBatch(secondId)
+    }
+
+    /// A cancelled batch is on its way out, however long its last load still
+    /// takes, so a request for its root starts a batch of its own. Handing it
+    /// back gave a dispatch made straight after the cancellation — the last
+    /// document leaving an engine and another coming onto it — a batch about
+    /// to end cancelled, and the row counted as dispatched, so nothing indexed
+    /// it again.
+    @Test func cancelledBatchIsNotReused() async throws {
+        let mockEngine = keep(MockBackgroundIndexingEngine())
+        mockEngine.program(path: "/A", .init())
+        let engine = keep(HeldLoadEngine(base: mockEngine))
+        let manager = RuntimeBackgroundIndexingManager(engine: engine)
+        let recorder = EventRecorder()
+        let recording = recorder.startRecording(await manager.events)
+        defer { recording.cancel() }
+        let firstIdentifier = try #require(await manager.startBatch(rootImagePath: "/A", depth: 0,
+                                                                    maxConcurrency: 1, reason: .manual))
+        // The load is on its way, and cancelling the batch cannot call it back.
+        _ = await waitUntil { recorder.recordedEvents.contains("taskStarted /A") }
+        await manager.cancelBatch(firstIdentifier)
+
+        let secondIdentifier = await manager.startBatch(rootImagePath: "/A", depth: 0,
+                                                        maxConcurrency: 1, reason: .manual)
+
+        #expect(secondIdentifier != nil)
+        #expect(secondIdentifier != firstIdentifier, "a request was handed a batch being cancelled")
+        if let secondIdentifier {
+            await manager.cancelBatch(secondIdentifier)
+        }
+        engine.releaseLoad()
+        engine.releaseLoad()
     }
 
     // MARK: - Test helpers
@@ -450,7 +686,7 @@ import Testing
                              root: String, depth: Int,
                              maxConcurrency: Int) async -> RuntimeIndexingBatch
     {
-        let events = manager.events
+        let events = await manager.events
         let consumer = Task { () -> RuntimeIndexingBatch in
             for await event in events {
                 switch event {
@@ -464,6 +700,65 @@ import Testing
                                      maxConcurrency: maxConcurrency,
                                      reason: .manual)
         return await consumer.value
+    }
+
+    /// Polls `condition` until it holds or `timeout` passes.
+    @discardableResult
+    private func waitUntil(timeout: Duration = .seconds(2),
+                           _ condition: () -> Bool) async -> Bool
+    {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
+    }
+
+    /// What one subscriber of `events` receives, one short line per event,
+    /// batch events with their items' states.
+    private final class EventRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var events: [String] = []
+
+        var recordedEvents: [String] {
+            lock.lock(); defer { lock.unlock() }
+            return events
+        }
+
+        func startRecording(_ stream: AsyncStream<RuntimeIndexingEvent>) -> Task<Void, Never> {
+            Task {
+                for await event in stream {
+                    record(Self.line(for: event))
+                }
+            }
+        }
+
+        private func record(_ line: String) {
+            lock.lock(); defer { lock.unlock() }
+            events.append(line)
+        }
+
+        private static func line(for event: RuntimeIndexingEvent) -> String {
+            switch event {
+            case .batchStarted(let batch):
+                "batchStarted \(batch.rootImagePath) \(itemStates(of: batch))"
+            case .taskStarted(_, let path):
+                "taskStarted \(path)"
+            case .taskFinished(_, let path, let result):
+                "taskFinished \(path) \(result)"
+            case .taskPrioritized(_, let path):
+                "taskPrioritized \(path)"
+            case .batchFinished(let batch):
+                "batchFinished \(batch.rootImagePath) \(itemStates(of: batch))"
+            case .batchCancelled(let batch):
+                "batchCancelled \(batch.rootImagePath) \(itemStates(of: batch))"
+            }
+        }
+
+        private static func itemStates(of batch: RuntimeIndexingBatch) -> String {
+            "[" + batch.items.map { "\($0.id) \($0.state)" }.joined(separator: ", ") + "]"
+        }
     }
 
     // Concurrency counter and instrumented engine — tiny helpers local to tests.
@@ -509,6 +804,53 @@ import Testing
             try await base.dependencies(for: path,
                                         ancestorRpaths: ancestorRpaths,
                                         mainExecutablePath: mainExecutablePath)
+        }
+        func reloadDataAfterBackgroundIndexing() async {
+            await base.reloadDataAfterBackgroundIndexing()
+        }
+    }
+
+    /// Holds every background load until `releaseLoad()`, whether or not the
+    /// task waiting on it has been cancelled — what a load forwarded over a
+    /// connection does, since a request on its way cannot be called back.
+    private final class HeldLoadEngine: RuntimeBackgroundIndexingEngineRepresenting,
+                                        @unchecked Sendable
+    {
+        let base: MockBackgroundIndexingEngine
+        private let loadGate = AsyncSemaphore(value: 0)
+        init(base: MockBackgroundIndexingEngine) {
+            self.base = base
+        }
+        func releaseLoad() {
+            loadGate.signal()
+        }
+        func isImageIndexed(path: String) async throws -> Bool {
+            await base.isImageIndexed(path: path)
+        }
+        func loadImageForBackgroundIndexing(at path: String) async throws {
+            await loadGate.wait()
+            try await base.loadImageForBackgroundIndexing(at: path)
+        }
+        func mainExecutablePath() async throws -> String {
+            await base.mainExecutablePath()
+        }
+        func canOpenImage(at path: String) async -> Bool {
+            await base.canOpenImage(at: path)
+        }
+        func rpaths(for path: String) async throws -> [String] {
+            await base.rpaths(for: path)
+        }
+        func dependencies(for path: String,
+                          ancestorRpaths: [String],
+                          mainExecutablePath: String)
+            async throws -> [(installName: String, resolvedPath: String?)]
+        {
+            await base.dependencies(for: path,
+                                    ancestorRpaths: ancestorRpaths,
+                                    mainExecutablePath: mainExecutablePath)
+        }
+        func reloadDataAfterBackgroundIndexing() async {
+            await base.reloadDataAfterBackgroundIndexing()
         }
     }
 }

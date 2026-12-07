@@ -11,15 +11,14 @@ import RuntimeViewerCore
 /// Any/Only/Exclude). All edits land back on the view model's relay live —
 /// dismissing the popover commits whatever is showing.
 ///
-/// Inherits from `AppKitViewController` (plain `NSViewController`), NOT
-/// `UXKitViewController`, so that `preferredContentSize` updates flow
-/// through standard `NSViewController` KVO directly to `NSPopover`. The
-/// previous UXKit-based version had to be presented through
+/// `preferredContentSize` updates flow through standard `NSViewController` KVO
+/// directly to `NSPopover`. The UXKit-era version had to be presented through
 /// `UXPopoverController`, which KVOed `preferredContentSize` on its own and
 /// re-emitted intermediate values to `NSPopover.contentSize` whenever the
 /// property was animated — producing the "popover collapses to zero before
-/// growing" glitch during disclosure expansion.
-final class SidebarRuntimeObjectScopeViewController: UXKitViewController<SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>> {
+/// growing" glitch during disclosure expansion. AppKitPlus's navigation stack
+/// takes plain `NSViewController`s, so that bridge is gone.
+final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>> {
     // MARK: - Header
 
     private let titleLabel = Label("Filter Scope")
@@ -38,9 +37,15 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
 
     // MARK: - Property section
 
+    private let propertySeparator = HorizontalSeparatorView()
     private let propertyHeaderLabel = Label("Properties")
-    private let genericRow = PropertyRow(title: "Generic")
-    private let specializedRow = PropertyRow(title: "Specialized")
+    private let propertyRows = RuntimeObjectScope.Property.allCases.map { PropertyRow(property: $0) }
+    private lazy var propertyStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
+        propertyHeaderLabel
+        for propertyRow in propertyRows {
+            propertyRow
+        }
+    }
 
     // MARK: - Layout
 
@@ -53,15 +58,9 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
 
         let kindStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
             kindHeaderLabel
-            groupRows[.c]!
-            groupRows[.objectiveC]!
-            groupRows[.swift]!
-        }
-
-        let propertyStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
-            propertyHeaderLabel
-            genericRow
-            specializedRow
+            for group in RuntimeObjectScope.KindGroup.allCases {
+                groupRows[group]!
+            }
         }
 
         let headerRow = HStackView(distribution: .fill, alignment: .fill, spacing: 8) {
@@ -72,11 +71,11 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
 
         let contentStack = VStackView(distribution: .fill, alignment: .fill, spacing: 14) {
             headerRow
-            NSBox().then { $0.boxType = .separator }
+            HorizontalSeparatorView()
                 .box
                 .size(height: 1)
             kindStack
-            NSBox().then { $0.boxType = .separator }
+            propertySeparator
                 .box
                 .size(height: 1)
             propertyStack
@@ -135,7 +134,8 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
 
         applyAvailability(
             kinds: viewModel.availableKinds,
-            properties: viewModel.availableProperties
+            properties: viewModel.availableProperties,
+            constrainedBy: viewModel.draft
         )
 
         let rowEntries = groupRows.values
@@ -146,8 +146,7 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
         let input = SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>.Input(
             toggleKind: toggleKindStream.asSignal(onErrorSignalWith: .empty()),
             toggleGroup: toggleGroupStream.asSignal(onErrorSignalWith: .empty()),
-            setGeneric: genericRow.stateChanged.asSignal(onErrorSignalWith: .empty()),
-            setSpecialized: specializedRow.stateChanged.asSignal(onErrorSignalWith: .empty()),
+            setPropertyState: Observable.merge(propertyRows.map(\.stateChanged)).asSignal(onErrorSignalWith: .empty()),
             reset: resetButton.rx.click.asSignal()
         )
 
@@ -199,27 +198,40 @@ final class SidebarRuntimeObjectScopeViewController: UXKitViewController<Sidebar
 
     /// One-shot at popover-open time: hide group rows whose intersection
     /// with `kinds` is empty, hide individual kind checkboxes for kinds
-    /// that don't appear in the image, and hide property rows for bits
-    /// nothing in the image carries.
+    /// that don't appear in the image, and hide property rows whose flags
+    /// nothing in the image carries — unless `scope` constrains the row.
+    /// A remembered scope can constrain a property no object carries yet,
+    /// such as Not Exported before background indexing has ruled on the
+    /// image's types; hidden, that row would empty the list with nothing on
+    /// screen to say why, and nothing to undo it with.
     private func applyAvailability(
         kinds: Set<RuntimeObjectKind>,
-        properties: RuntimeObject.Properties
+        properties: RuntimeObject.Properties,
+        constrainedBy scope: RuntimeObjectScope
     ) {
         for (group, row) in groupRows {
             let visibleKinds = Set(group.kinds).intersection(kinds)
             row.isHidden = visibleKinds.isEmpty
             row.applyVisibleKinds(visibleKinds)
         }
-        genericRow.isHidden = !properties.contains(.isGeneric)
-        specializedRow.isHidden = !properties.contains(.isSpecialized)
+        for propertyRow in propertyRows {
+            let isCarriedByNothing = properties.isDisjoint(with: propertyRow.property.flags)
+            propertyRow.isHidden = isCarriedByNothing && scope[propertyRow.property] == .any
+        }
+        // With no row left — a plain C or Objective-C image — the section
+        // would otherwise be a heading over nothing.
+        let isPropertySectionEmpty = propertyRows.allSatisfy(\.isHidden)
+        propertySeparator.isHidden = isPropertySectionEmpty
+        propertyStack.isHidden = isPropertySectionEmpty
     }
 
     private func apply(_ scope: RuntimeObjectScope) {
         for (group, row) in groupRows {
             row.apply(scope: scope, group: group)
         }
-        genericRow.apply(state: scope.generic)
-        specializedRow.apply(state: scope.specialized)
+        for propertyRow in propertyRows {
+            propertyRow.apply(scope: scope)
+        }
         preferredContentSize = view.fittingSize
     }
 }
@@ -467,23 +479,29 @@ extension SidebarRuntimeObjectScopeViewController {
 extension SidebarRuntimeObjectScopeViewController {
     /// One property row: title on the left, Any / Only / Exclude segmented
     /// control on the right. The control width matches across rows so the
-    /// rightmost edges line up visually.
+    /// rightmost edges line up visually. Like `KindGroupRow` with its group,
+    /// the row knows its `property` and reports it with every state change.
     fileprivate final class PropertyRow: NSView {
-        var stateChanged: Observable<RuntimeObjectScope.PropertyState> {
+        let property: RuntimeObjectScope.Property
+
+        var stateChanged: Observable<(RuntimeObjectScope.Property, RuntimeObjectScope.PropertyState)> {
             stateChangedRelay.asObservable()
         }
 
-        private let stateChangedRelay = PublishRelay<RuntimeObjectScope.PropertyState>()
+        private let stateChangedRelay = PublishRelay<(RuntimeObjectScope.Property, RuntimeObjectScope.PropertyState)>()
 
         private let titleLabel = Label()
         private let segmented = NSSegmentedControl()
         private var rowStackView: NSStackView?
 
-        init(title: String) {
+        init(property: RuntimeObjectScope.Property) {
+            self.property = property
             super.init(frame: .zero)
 
             titleLabel.do {
-                $0.stringValue = title
+                $0.stringValue = property.scopePopoverTitle
+                // After `stringValue`, which `Label` mirrors into its tooltip.
+                $0.toolTip = property.scopePopoverToolTip
                 $0.font = .systemFont(ofSize: 12)
                 $0.textColor = .labelColor
             }
@@ -517,12 +535,12 @@ extension SidebarRuntimeObjectScopeViewController {
             // `selectedSegment`, so reading it inside the bind closure
             // returns the post-click value.
             segmented.rx.click
-                .compactMap { [weak segmented] _ -> RuntimeObjectScope.PropertyState? in
+                .compactMap { [weak segmented, property] _ -> (RuntimeObjectScope.Property, RuntimeObjectScope.PropertyState)? in
                     guard let segmented else { return nil }
                     switch segmented.selectedSegment {
-                    case 1: return .only
-                    case 2: return .exclude
-                    default: return .any
+                    case 1: return (property, .only)
+                    case 2: return (property, .exclude)
+                    default: return (property, .any)
                     }
                 }
                 .bind(to: stateChangedRelay)
@@ -537,12 +555,55 @@ extension SidebarRuntimeObjectScopeViewController {
             return NSSize(width: NSView.noIntrinsicMetric, height: rowStackView.fittingSize.height)
         }
 
-        func apply(state: RuntimeObjectScope.PropertyState) {
-            switch state {
+        func apply(scope: RuntimeObjectScope) {
+            switch scope[property] {
             case .any: segmented.selectedSegment = 0
             case .only: segmented.selectedSegment = 1
             case .exclude: segmented.selectedSegment = 2
             }
+        }
+    }
+}
+
+// MARK: - Property labels
+
+extension RuntimeObjectScope.Property {
+    /// The row's title in the scope popover.
+    fileprivate var scopePopoverTitle: String {
+        switch self {
+        case .generic: return "Generic"
+        case .specialized: return "Specialized"
+        case .objcImplementation: return "@objc @implementation"
+        case .bridgedSwiftClass: return "Bridged Swift Class"
+        case .bridgedSwiftProtocol: return "Bridged Swift Protocol"
+        case .swiftDefined: return "Defined in Swift"
+        case .localType: return "Local"
+        case .positionNamedLocalType: return "Position-Named Local"
+        case .notExported: return "Not Exported"
+        }
+    }
+
+    /// What the row selects, shown over its title.
+    fileprivate var scopePopoverToolTip: String {
+        switch self {
+        case .generic:
+            return "Generic types"
+        case .specialized:
+            return "Generic types specialized with concrete type arguments"
+        case .objcImplementation:
+            return "Objective-C classes implemented in Swift through @objc @implementation, and the Swift extensions implementing them"
+        case .bridgedSwiftClass:
+            return "Swift classes the Objective-C runtime also lists, both as Objective-C classes and as Swift classes"
+        case .bridgedSwiftProtocol:
+            return "@objc protocols defined in Swift, both as Objective-C protocols and as Swift protocols"
+        case .swiftDefined:
+            return "Objective-C classes and protocols defined in Swift; their Swift entries are not included"
+        case .localType:
+            return "Swift types declared in a function or closure"
+        case .positionNamedLocalType:
+            return "Local types whose function or closure the binary does not name; their names carry the address of the anonymous context around them"
+        case .notExported:
+            return "Swift types and protocols, and Objective-C classes, their image does not export; extensions, categories, and declarations whose export cannot be judged, are not included"
         }
     }
 }
@@ -564,6 +625,11 @@ extension RuntimeObjectKind {
         case .swift(.type(let kind)): return swiftKindBase(kind)
         case .swift(.extension(let kind)): return "\(swiftKindBase(kind)) Extension"
         case .swift(.conformance(let kind)): return "\(swiftKindBase(kind)) Conformance"
+        case .cPlusPlus(.class): return "Class"
+        // Never drawn: class template nodes have no checkbox
+        // (`RuntimeObjectScope.allRepresentableKinds`).
+        case .cPlusPlus(.classTemplate): return "Class Template"
+        case .cPlusPlus(.namespace): return "Namespace"
         }
     }
 }

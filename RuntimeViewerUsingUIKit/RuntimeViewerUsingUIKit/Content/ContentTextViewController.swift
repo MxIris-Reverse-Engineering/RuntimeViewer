@@ -11,6 +11,9 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel> {
 
     let runtimeObjectClicked = PublishRelay<RuntimeObject>()
 
+    /// Each interface once its text is in the text view.
+    private let interfaceDisplayedRelay = PublishRelay<ContentInterface.ID>()
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -35,11 +38,29 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel> {
 
     override func setupBindings(for viewModel: ContentTextViewModel) {
         super.setupBindings(for: viewModel)
-        let input = ContentTextViewModel.Input(runtimeObjectClicked: runtimeObjectClicked.asSignal(), runtimeObjectOpenedInNewTab: .empty())
+        let input = ContentTextViewModel.Input(runtimeObjectClicked: runtimeObjectClicked.asSignal(), runtimeObjectOpenedInNewTab: .empty(), interfaceDisplayed: interfaceDisplayedRelay.asSignal())
         let output = viewModel.transform(input)
 
-        output.attributedString.drive(textView.rx.attributedText).disposed(by: rx.disposeBag)
-        output.selectedRuntimeObjectName.drive(navigationItem.rx.title).disposed(by: rx.disposeBag)
+        // Themed here in the settings' theme, which the Theme settings page edits; reported displayed
+        // once set, which ends the view model's loading for it.
+        let renderer = ContentTextRenderer(interfaces: output.interface)
+        renderer.renderedText.driveOnNext { [weak self] renderedText in
+            guard let self else { return }
+            textView.attributedText = renderedText.attributedString
+            interfaceDisplayedRelay.accept(renderedText.interface.id)
+        }
+        .disposed(by: rx.disposeBag)
+        // The theme's background too, as the macOS pane does: a dark preset on a light background
+        // would be unreadable. The view's own as well as the text view's: the text view stays inside
+        // the safe area, and what lies outside it — behind the navigation bar, beside the home
+        // indicator — would otherwise show the split view's background.
+        renderer.theme.driveOnNext { [weak self] theme in
+            guard let self else { return }
+            view.backgroundColor = theme.backgroundColor
+            textView.backgroundColor = theme.backgroundColor
+        }
+        .disposed(by: rx.disposeBag)
+        output.runtimeObjectName.drive(navigationItem.rx.title).disposed(by: rx.disposeBag)
     }
 }
 

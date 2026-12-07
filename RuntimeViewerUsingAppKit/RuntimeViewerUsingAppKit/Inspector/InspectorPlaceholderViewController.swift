@@ -3,15 +3,15 @@ import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-final class InspectorPlaceholderViewController: UXEffectViewController<InspectorPlaceholderViewModel> {
+final class InspectorPlaceholderViewController: BaseEffectViewController<InspectorPlaceholderViewModel> {
     private let placeholderLabel = Label("No Selection")
 
-    override var contentViewUsingSafeArea: Bool { true }
+    override var containerViewUsingSafeArea: Bool { true }
     
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        contentView.hierarchy {
+        containerView.hierarchy {
             placeholderLabel
         }
 

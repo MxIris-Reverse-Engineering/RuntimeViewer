@@ -4,7 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-final class ExportingConfigurationViewController: UXKitViewController<ExportingConfigurationViewModel>, ExportingStepViewController {
+final class ExportingConfigurationViewController: BaseViewController<ExportingConfigurationViewModel>, ExportingStepViewController {
 
     override var shouldDisplayCommonLoading: Bool { true }
 
@@ -15,6 +15,9 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
 
     private let swiftSingleFileRadio = RadioButton()
     private let swiftDirectoryRadio = RadioButton()
+
+    private let cPlusPlusSingleFileRadio = RadioButton()
+    private let cPlusPlusDirectoryRadio = RadioButton()
 
     private let includeMetadataCheckbox = CheckboxButton()
 
@@ -46,15 +49,34 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
         $0.textColor = .tertiaryLabelColor
     }
 
+    private let cPlusPlusTitleLabel = Label("C++:").then {
+        $0.font = .systemFont(ofSize: 13, weight: .medium)
+    }
+
+    private let cPlusPlusSingleFileDescriptionLabel = Label("Combine all C++ interfaces into one .hpp file").then {
+        $0.font = .systemFont(ofSize: 11)
+        $0.textColor = .tertiaryLabelColor
+    }
+
+    private let cPlusPlusDirectoryDescriptionLabel = Label("Individual .hpp files in CPlusPlusHeaders/ subdirectory").then {
+        $0.font = .systemFont(ofSize: 11)
+        $0.textColor = .tertiaryLabelColor
+    }
+
     private let metadataDesc = Label("Write README.md with RuntimeViewer, module, date, license, and dump option details").then {
         $0.font = .systemFont(ofSize: 11)
         $0.textColor = .tertiaryLabelColor
     }
 
+    /// The page scrolls once its groups are taller than the sheet: an image with Objective-C, Swift and
+    /// C++ objects shows all three, which do not fit.
+    private let pageScrollView = ScrollView()
+
     private lazy var contentStack = VStackView(alignment: .leading, spacing: 16) {
         summaryLabel
         objcStack
         swiftStack
+        cPlusPlusStack
         metadataStack
     }
 
@@ -79,6 +101,18 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
         VStackView(alignment: .leading, spacing: 4) {
             swiftDirectoryRadio
             swiftDirDesc
+        }
+    }
+
+    private lazy var cPlusPlusStack = VStackView(alignment: .leading, spacing: 12) {
+        cPlusPlusTitleLabel
+        VStackView(alignment: .leading, spacing: 4) {
+            cPlusPlusSingleFileRadio
+            cPlusPlusSingleFileDescriptionLabel
+        }
+        VStackView(alignment: .leading, spacing: 4) {
+            cPlusPlusDirectoryRadio
+            cPlusPlusDirectoryDescriptionLabel
         }
     }
 
@@ -115,17 +149,48 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
             $0.font = .systemFont(ofSize: 13)
         }
 
+        cPlusPlusSingleFileRadio.do {
+            $0.title = "Single File (.hpp)"
+            $0.font = .systemFont(ofSize: 13)
+        }
+
+        cPlusPlusDirectoryRadio.do {
+            $0.title = "Directory Structure"
+            $0.font = .systemFont(ofSize: 13)
+        }
+
         includeMetadataCheckbox.do {
             $0.title = "Include README metadata"
             $0.font = .systemFont(ofSize: 13)
         }
 
-        contentView.hierarchy {
+        pageScrollView.do {
+            $0.hasVerticalScroller = true
+            $0.hasHorizontalScroller = false
+            $0.autohidesScrollers = true
+            $0.borderType = .noBorder
+        }
+
+        let documentView = DocumentView()
+        documentView.hierarchy {
             contentStack
+        }
+        pageScrollView.documentView = documentView
+        containerView.hierarchy {
+            pageScrollView
+        }
+
+        pageScrollView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+
+        documentView.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.width.equalTo(pageScrollView.contentView)
         }
 
         contentStack.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview().inset(20)
+            make.edges.equalToSuperview().inset(20)
         }
     }
 
@@ -143,6 +208,10 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
                 swiftSingleFileRadio.rx.click.asSignal().map { ExportFormat.singleFile.rawValue },
                 swiftDirectoryRadio.rx.click.asSignal().map { ExportFormat.directory.rawValue }
             ),
+            cPlusPlusFormatSelected: Signal.merge(
+                cPlusPlusSingleFileRadio.rx.click.asSignal().map { ExportFormat.singleFile.rawValue },
+                cPlusPlusDirectoryRadio.rx.click.asSignal().map { ExportFormat.directory.rawValue }
+            ),
             includeMetadataSelected: includeMetadataCheckbox.rx.state.asSignal().map { $0 == .on }
         )
 
@@ -152,6 +221,8 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
         output.objcFormat.map { $0 == .directory }.drive(objcDirectoryRadio.rx.isCheck).disposed(by: rx.disposeBag)
         output.swiftFormat.map { $0 == .singleFile }.drive(swiftSingleFileRadio.rx.isCheck).disposed(by: rx.disposeBag)
         output.swiftFormat.map { $0 == .directory }.drive(swiftDirectoryRadio.rx.isCheck).disposed(by: rx.disposeBag)
+        output.cPlusPlusFormat.map { $0 == .singleFile }.drive(cPlusPlusSingleFileRadio.rx.isCheck).disposed(by: rx.disposeBag)
+        output.cPlusPlusFormat.map { $0 == .directory }.drive(cPlusPlusDirectoryRadio.rx.isCheck).disposed(by: rx.disposeBag)
         output.includeMetadata.drive(includeMetadataCheckbox.rx.isCheck).disposed(by: rx.disposeBag)
 
         output.hasObjC.driveOnNext { [weak self] hasObjC in
@@ -166,14 +237,28 @@ final class ExportingConfigurationViewController: UXKitViewController<ExportingC
         }
         .disposed(by: rx.disposeBag)
 
-        Driver.combineLatest(output.objcCount, output.swiftCount, output.imageName)
-            .driveOnNext { [weak self] objcCount, swiftCount, imageName in
+        output.hasCPlusPlus.driveOnNext { [weak self] hasCPlusPlus in
+            guard let self else { return }
+            cPlusPlusStack.isHidden = !hasCPlusPlus
+        }
+        .disposed(by: rx.disposeBag)
+
+        Driver.combineLatest(output.objcCount, output.swiftCount, output.cPlusPlusCount, output.imageName)
+            .driveOnNext { [weak self] objcCount, swiftCount, cPlusPlusCount, imageName in
                 guard let self else { return }
                 var parts = ["Image: \(imageName)"]
                 if objcCount > 0 { parts.append("\(objcCount) ObjC") }
                 if swiftCount > 0 { parts.append("\(swiftCount) Swift") }
+                if cPlusPlusCount > 0 { parts.append("\(cPlusPlusCount) C++") }
                 summaryLabel.stringValue = parts.joined(separator: " · ")
             }
             .disposed(by: rx.disposeBag)
+    }
+}
+
+extension ExportingConfigurationViewController {
+    /// The page's document view: laid out from the top down.
+    private final class DocumentView: NSView {
+        override var isFlipped: Bool { true }
     }
 }

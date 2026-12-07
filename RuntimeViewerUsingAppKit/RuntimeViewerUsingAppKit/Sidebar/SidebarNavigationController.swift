@@ -1,39 +1,13 @@
 import AppKit
+import AppKitPlus
 import RuntimeViewerUI
 
-final class SidebarNavigationController: UXKitNavigationController, UXNavigationControllerDelegate {
-    override func viewDidLoad() {
-        super.viewDidLoad()
-
-        delegate = self
-    }
-
-    func navigationController(_ navigationController: UXNavigationController, willShow viewController: UXViewController) {
-        if #available(macOS 26.0, *) {
-            guard let coordinator = navigationController.transitionCoordinator,
-                  let fromViewController = coordinator.viewController(forKey: .from),
-                  let toViewController = coordinator.viewController(forKey: .to)
-            else { return }
-
-            let fromOriginalBackgroundColor = fromViewController.uxView.backgroundColor
-            let toOriginalBackgroundColor = toViewController.uxView.backgroundColor
-            coordinator.animate(alongsideTransition: { context in
-                fromViewController.uxView.backgroundColor = .windowBackgroundColor
-                toViewController.uxView.backgroundColor = .windowBackgroundColor
-            }, completion: { context in
-                fromViewController.uxView.backgroundColor = fromOriginalBackgroundColor
-                toViewController.uxView.backgroundColor = toOriginalBackgroundColor
-            })
-        }
-    }
-
-    func navigationController(_ navigationController: UXNavigationController, didShow viewController: UXViewController) {
-        if #available(macOS 26.0, *) {
-            navigationController.view.needsDisplay = true
-        }
-    }
-}
-
-extension SidebarNavigationController {
-    
-}
+/// The sidebar's navigation stack.
+///
+/// Its pages are transparent from macOS 26 on and sit on the split view item's glass. While a push or
+/// pop slides one page over the other, AppKitPlus clips the page underneath to the part the sliding
+/// page does not cover (`coveredPageClipping`, left at `.automatic`, which turns it on because this
+/// controller's view lies inside the sidebar's `NSGlassEffectView`, or its `NSVisualEffectView`
+/// before macOS 26), so the sliding page shows the glass itself rather than the other page.
+/// Background: `Documentations/ResolvedIssues/2026-09-18-sidebar-transition-backdrop-glass-replica.md`.
+final class SidebarNavigationController: BaseNavigationController {}

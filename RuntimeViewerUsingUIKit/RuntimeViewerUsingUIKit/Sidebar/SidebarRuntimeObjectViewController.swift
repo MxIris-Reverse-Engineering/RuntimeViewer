@@ -62,8 +62,12 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 imageNotLoadedView.loadImageButton.rx.tap.asSignal(),
                 imageLoadErrorView.loadImageButton.rx.tap.asSignal()
             ).merge(),
-            searchString: imageLoadedView.searchBar.rx.text.asDriver().filterNil(),
-            isSearchCaseInsensitive: .just(false)
+            filter: imageLoadedView.searchBar.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes(),
+            // No Match Case control on iOS, so pin it off: case-insensitive
+            // search, the platform default. This constant has to flip with
+            // any change to the flag's polarity — it was missed the last
+            // time (PR #88 review) and shipped iOS a case-sensitive search.
+            isSearchCaseSensitive: .just(false)
         )
 
         let output = viewModel.transform(input)
@@ -87,8 +91,8 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             { (_: UICollectionView, _: IndexPath, viewModel: SidebarRuntimeObjectCellViewModel, cell: UICollectionViewListCell) in
                 var content = cell.defaultContentConfiguration()
                 content.textProperties.allowsDefaultTighteningForTruncation = false
-                content.attributedText = viewModel.title
-                content.image = viewModel.primaryIcon
+                content.attributedText = viewModel.appearance.title.attributedString(in: .list)
+                content.image = viewModel.appearance.primaryIcon?.image
                 cell.contentConfiguration = content
             }
         )

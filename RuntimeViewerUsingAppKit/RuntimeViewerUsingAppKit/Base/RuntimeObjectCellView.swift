@@ -1,4 +1,5 @@
 import AppKit
+import AppKitPlus
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
@@ -14,6 +15,27 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
 
     private let subtitleLabel = Label()
 
+    /// The appearance's tags, after the title: one `TagButton` each, rebuilt
+    /// only when the tags change.
+    private let tagStackView = HStackView(spacing: 4) {}
+
+    private var tagButtons: [TagButton] = []
+
+    private var appliedTags: [RuntimeObjectCellTag] = []
+
+    /// Clicks on the buttons of the tags currently applied; replaced with them.
+    private var tagButtonDisposeBag = DisposeBag()
+
+    /// The tag buttons are rebuilt with the row's data, so their clicks are
+    /// gathered here rather than exposed one control at a time.
+    private let tagClickedRelay = PublishRelay<RuntimeObjectCellTag.Identifier>()
+
+    /// The identifier of each clickable tag a click lands on. The list's view
+    /// controller pairs it with the row it bound this cell to.
+    var tagClicked: Signal<RuntimeObjectCellTag.Identifier> {
+        tagClickedRelay.asSignal()
+    }
+
     let contentInsets: NSEdgeInsets
 
     let minimumHeight: CGFloat?
@@ -21,7 +43,7 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
     convenience init() {
         self.init(contentInsets: .init())
     }
-    
+
     init(contentInsets: NSEdgeInsets, minimumHeight: CGFloat? = nil) {
         self.contentInsets = contentInsets
         self.minimumHeight = minimumHeight
@@ -63,6 +85,16 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
             .contentHugging(h: .defaultLow)
             .box
             .contentCompressionResistance(h: .defaultLow)
+        // After a title that takes the slack, so tags line up at the row's
+        // trailing edge; the title truncates before a tag does. A stack view
+        // has no intrinsic size, so content hugging does nothing for it: it
+        // hugs its views with its own hugging priority, which defaults to
+        // `.defaultLow` — the text stack's too. With the two equal, Auto
+        // Layout widened either one, and a row whose tag stack it widened
+        // showed the tag right after the title.
+        tagStackView
+            .box
+            .hugging(h: NSLayoutConstraint.Priority.defaultHigh.rawValue)
     }
 
     override func setup() {
@@ -93,31 +125,98 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
         titleLabel.do {
             $0.alignment = .left
             $0.maximumNumberOfLines = 1
-            $0.syncStringValueToolTip = true
         }
 
         subtitleLabel.do {
             $0.alignment = .left
             $0.maximumNumberOfLines = 1
             $0.isHidden = true
-            $0.syncStringValueToolTip = true
+        }
+
+        tagStackView.isHidden = true
+
+        let viewsWithTooltip: [NSView] = [primaryIconImageView, secondaryIconImageView, tertiaryIconImageView, titleLabel, subtitleLabel]
+        for viewWithTooltip in viewsWithTooltip {
+            viewWithTooltip.customTooltipStyle = .runtimeObjectCell
         }
     }
 
     func bind(to viewModel: ViewModel) {
         rx.disposeBag = DisposeBag()
 
-        viewModel.primaryIconDriver.drive(primaryIconImageView.rx.image).disposed(by: rx.disposeBag)
+        viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
+            guard let self else { return }
+            apply(appearance)
+        }
+        .disposed(by: rx.disposeBag)
+    }
 
-        viewModel.secondaryIconDriver.drive(secondaryIconImageView.rx.image).disposed(by: rx.disposeBag)
-        viewModel.secondaryIconDriver.map { $0 == nil }.drive(secondaryIconImageView.rx.isHidden).disposed(by: rx.disposeBag)
+    private func apply(_ appearance: RuntimeObjectCellAppearance) {
+        primaryIconImageView.image = appearance.primaryIcon?.image
+        primaryIconImageView.toolTip = appearance.primaryTooltip
 
-        viewModel.tertiaryIconDriver.drive(tertiaryIconImageView.rx.image).disposed(by: rx.disposeBag)
-        viewModel.tertiaryIconDriver.map { $0 == nil }.drive(tertiaryIconImageView.rx.isHidden).disposed(by: rx.disposeBag)
+        secondaryIconImageView.image = appearance.secondaryIcon?.image
+        secondaryIconImageView.toolTip = appearance.secondaryTooltip
+        secondaryIconImageView.isHidden = appearance.secondaryIcon == nil
 
-        viewModel.titleDriver.drive(titleLabel.rx.attributedStringValue).disposed(by: rx.disposeBag)
+        tertiaryIconImageView.image = appearance.tertiaryIcon?.image
+        tertiaryIconImageView.toolTip = appearance.tertiaryTooltip
+        tertiaryIconImageView.isHidden = appearance.tertiaryIcon == nil
 
-        viewModel.subtitleDriver.map { $0 ?? NSAttributedString() }.drive(subtitleLabel.rx.attributedStringValue).disposed(by: rx.disposeBag)
-        viewModel.subtitleDriver.map { $0 == nil }.drive(subtitleLabel.rx.isHidden).disposed(by: rx.disposeBag)
+        titleLabel.attributedStringValue = appearance.title.attributedString(in: .list)
+
+        subtitleLabel.attributedStringValue = appearance.subtitle?.attributedString(in: .list) ?? NSAttributedString()
+        subtitleLabel.isHidden = appearance.subtitle == nil
+
+        apply(appearance.tags)
+    }
+
+    private func apply(_ tags: [RuntimeObjectCellTag]) {
+        guard tags != appliedTags else { return }
+        appliedTags = tags
+        tagButtonDisposeBag = DisposeBag()
+        while tagButtons.count < tags.count {
+            let tagButton = TagButton()
+            tagButton.customTooltipStyle = .runtimeObjectCell
+            tagButtons.append(tagButton)
+        }
+        let shownTagButtons = Array(tagButtons.prefix(tags.count))
+        for (tagButton, tag) in zip(shownTagButtons, tags) {
+            tagButton.title = tag.title
+            tagButton.toolTip = tag.toolTip
+            tagButton.isClickable = tag.isClickable
+            tagButton.rx.click
+                .asSignal()
+                .map { tag.identifier }
+                .emit(to: tagClickedRelay)
+                .disposed(by: tagButtonDisposeBag)
+        }
+        tagStackView.setViews(shownTagButtons, in: .leading)
+        tagStackView.isHidden = tags.isEmpty
+    }
+
+    /// The button showing the tag `identifier` names, for a popover to anchor at.
+    func tagView(for identifier: RuntimeObjectCellTag.Identifier) -> NSView? {
+        zip(tagButtons, appliedTags).first { _, tag in tag.identifier == identifier }?.0
+    }
+
+    /// The primary icon's frame in the cell's own coordinates, for a row view
+    /// that draws beside it: the Class page's hierarchy runs its timeline
+    /// through the middle of each level's icon.
+    var primaryIconFrame: NSRect {
+        convert(primaryIconImageView.bounds, from: primaryIconImageView)
+    }
+}
+
+extension ToolTipStyle {
+    /// Every tooltip in a runtime-object cell: the three icons, both labels
+    /// and the tags. Built on `.default`, not `.system`: a corner radius makes
+    /// UIFoundation swap the system's blurred background for a plain layer,
+    /// and a style without a colour of its own would then have that layer
+    /// filled with AppKit's private `toolTipColor`, which is made to go with
+    /// the blur. `.default` brings a solid background, a hairline border and a
+    /// light shadow.
+    fileprivate static let runtimeObjectCell = ToolTipStyle.default.with {
+        $0.cornerRadius = 8
     }
 }

@@ -32,6 +32,10 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
         let swiftFormat: String
         let objcInterfaceCount: Int
         let swiftInterfaceCount: Int
+        /// The C++ format and interface count, `nil` when the export did not
+        /// ask for C++ objects.
+        var cPlusPlusFormat: String? = nil
+        var cPlusPlusInterfaceCount: Int? = nil
         let succeeded: Int
         let failed: Int
         let dumpOptions: DumpOptionsInfo
@@ -64,6 +68,7 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
         module: ModuleInfo? = nil,
         objcInterfaceCount: Int,
         swiftInterfaceCount: Int,
+        cPlusPlusInterfaceCount: Int = 0,
         succeeded: Int,
         failed: Int,
         generatedAt: Date = Date()
@@ -77,6 +82,8 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
                 swiftFormat: configuration.swiftFormat.displayName,
                 objcInterfaceCount: objcInterfaceCount,
                 swiftInterfaceCount: swiftInterfaceCount,
+                cPlusPlusFormat: configuration.includesCPlusPlusObjects ? configuration.cPlusPlusFormat.displayName : nil,
+                cPlusPlusInterfaceCount: configuration.includesCPlusPlusObjects ? cPlusPlusInterfaceCount : nil,
                 succeeded: succeeded,
                 failed: failed,
                 dumpOptions: .describe(configuration.generationOptions)
@@ -126,8 +133,14 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
             "- Generated at: \(Self.isoString(from: export.generatedAt))",
             "- ObjC format: \(export.objcFormat)",
             "- Swift format: \(export.swiftFormat)",
+        ]
+        appendOptional("- C++ format", export.cPlusPlusFormat, to: &lines)
+        lines += [
             "- ObjC interfaces: \(export.objcInterfaceCount)",
             "- Swift interfaces: \(export.swiftInterfaceCount)",
+        ]
+        appendOptional("- C++ interfaces", export.cPlusPlusInterfaceCount.map(String.init), to: &lines)
+        lines += [
             "- Succeeded: \(export.succeeded)",
             "- Failed: \(export.failed)"
         ]
@@ -167,12 +180,12 @@ extension RuntimeInterfaceExportMetadata.DumpOptionsInfo {
             option(
                 "Strip protocol conformance",
                 options.stripProtocolConformance,
-                "Omits protocol conformance lists from generated Objective-C declarations."
+                "Omits the properties and methods the adopted protocols declare, keeping the protocol list, as a hand-written header does."
             ),
             option(
                 "Strip overrides",
                 options.stripOverrides,
-                "Omits method override markers from generated Objective-C declarations."
+                "Omits methods and properties that merely override a superclass member."
             ),
             option(
                 "Strip synthesized ivars",
@@ -263,6 +276,11 @@ extension RuntimeInterfaceExportMetadata.DumpOptionsInfo {
                 "Synthesize opaque types",
                 options.synthesizeOpaqueType,
                 "Synthesizes placeholder declarations for opaque Swift types when needed."
+            ),
+            option(
+                "Break long types",
+                options.breaksLongTypes,
+                "Breaks a type that runs past \(options.maximumLineWidth) columns, not counting indentation, over several lines at its brackets."
             ),
             .init(
                 name: "Member sort order",
@@ -389,15 +407,15 @@ extension RuntimeInterfaceExportMetadata.DumpOptionsInfo {
 
 private extension RuntimeInterfaceExportMetadata.RuntimeViewerInfo {
     static var current: Self {
-        let info = Bundle.main.infoDictionary ?? [:]
+        let informationDictionary = Bundle.main.infoDictionary ?? [:]
         return .init(
-            name: Self.normalized(info["CFBundleName"], fallback: "RuntimeViewer"),
-            bundleIdentifier: Self.normalized(info["CFBundleIdentifier"]),
-            version: Self.normalized(info["CFBundleShortVersionString"]),
-            build: Self.normalized(info["CFBundleVersion"]),
-            gitCommit: Self.normalized(info["RuntimeViewerGitCommit"]),
-            gitBranch: Self.normalized(info["RuntimeViewerGitBranch"]),
-            buildDate: Self.normalized(info["RuntimeViewerBuildDate"])
+            name: Self.normalized(informationDictionary["CFBundleName"], fallback: "RuntimeViewer"),
+            bundleIdentifier: Self.normalized(informationDictionary["CFBundleIdentifier"]),
+            version: Self.normalized(informationDictionary["CFBundleShortVersionString"]),
+            build: Self.normalized(informationDictionary["CFBundleVersion"]),
+            gitCommit: Self.normalized(informationDictionary["RuntimeViewerGitCommit"]),
+            gitBranch: Self.normalized(informationDictionary["RuntimeViewerGitBranch"]),
+            buildDate: Self.normalized(informationDictionary["RuntimeViewerBuildDate"])
         )
     }
 

@@ -1,6 +1,5 @@
 import Foundation
 import OrderedCollections
-import Demangling
 
 /// Cross-image relationship resolver backing the Inspector's Relationships tab.
 ///
@@ -14,12 +13,13 @@ import Demangling
 /// and owns the cross-image union. `RuntimeEngine.relationships(for:)` keeps
 /// only the thin local/remote dispatch wrapper and delegates the actual work
 /// here, so the engine file carries no relationship logic of its own.
-actor RuntimeRelationshipsResolver {
-    private let objcSectionFactory: RuntimeObjCSectionFactory
+actor RuntimeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeRelationshipsResolving {
+    typealias MachO = Reading.MachO
+    private let objcSectionFactory: RuntimeObjCSectionFactory<Reading>
 
-    private let swiftSectionFactory: RuntimeSwiftSectionFactory
+    private let swiftSectionFactory: RuntimeSwiftSectionFactory<Reading>
 
-    init(objcSectionFactory: RuntimeObjCSectionFactory, swiftSectionFactory: RuntimeSwiftSectionFactory) {
+    init(objcSectionFactory: RuntimeObjCSectionFactory<Reading>, swiftSectionFactory: RuntimeSwiftSectionFactory<Reading>) {
         self.objcSectionFactory = objcSectionFactory
         self.swiftSectionFactory = swiftSectionFactory
     }
@@ -58,8 +58,8 @@ actor RuntimeRelationshipsResolver {
         //
         // For ObjC class/protocol targets, `object.name` is the raw ObjC
         // class/protocol name (the same string used as the key in
-        // `RuntimeObjCInterfaceIndexer.classes`/`.protocols` and as the
-        // `superclassByClassName` key in `RuntimeObjCInterfaceIndexer`).
+        // `ObjCInterfaceIndexer.classes`/`.protocols` and as the
+        // `superclassByClassName` key in `ObjCInterfaceIndexer`).
         //
         // For Swift class targets, `object.name` is the mangled string
         // produced by `mangleAsString(typeName.node)`, which is the
@@ -78,103 +78,112 @@ actor RuntimeRelationshipsResolver {
         var subclasses: OrderedSet<RuntimeObject> = []
         var conformers: OrderedSet<RuntimeObject> = []
 
-        for imagePath in await indexedImagePaths() {
-            if wantsSubclasses {
-                if let objcKey {
-                    if let objcSection = await objcSectionFactory.existingSection(for: imagePath) {
-                        for reference in objcSection.objcIndexer.subclasses(of: objcKey) {
-                            if let runtimeObject = await materializeRelationshipReference(reference) {
-                                subclasses.append(runtimeObject)
-                            }
-                        }
-                    }
-                }
-                if let swiftMangledKey {
-                    if let swiftSection = await swiftSectionFactory.existingSection(for: imagePath) {
-                        for childMangled in swiftSection.indexer.subclasses(of: swiftMangledKey) {
-                            if let runtimeObject = await swiftSection.makeRuntimeObject(forMangledTypeName: childMangled) {
-                                subclasses.append(runtimeObject)
-                            }
-                        }
+        // One query per side, not one per image.
+        //
+        // Each factory's `indexer` is the cross-image aggregate every per-image
+        // indexer registers with, so a single call already spans every loaded
+        // image. This used to walk `indexedImagePaths()` and ask each image
+        // separately — hundreds of iterations and two actor hops apiece to get
+        // "nothing" from almost all of them — because Evolution 0007 had removed
+        // the ObjC aggregate. 0008 restores it and reads it from here.
+        //
+        // No `await` on the aggregate reads: both factories hold their `indexer`
+        // as a `Sendable let`, which is implicitly nonisolated, and the query
+        // methods are synchronous. So these cross no actor boundary at all —
+        // which is the point, and is why the indexers guard themselves with
+        // `@Mutex` rather than by being actors. The `await`s that remain are on
+        // `materializeXxxReference`, which does hop, because it has to reach the
+        // section actor that owns the image.
+        if wantsSubclasses {
+            if let objcKey {
+                for reference in objcSectionFactory.indexer.subclasses(of: objcKey) {
+                    if let runtimeObject = await materializeObjCReference(reference) {
+                        subclasses.append(runtimeObject)
                     }
                 }
             }
-
-            if wantsConformers {
-                if isObjCProtocol {
-                    if let objcSection = await objcSectionFactory.existingSection(for: imagePath) {
-                        for reference in objcSection.objcIndexer.conformingClasses(toProtocol: object.name) {
-                            if let runtimeObject = await materializeRelationshipReference(reference) {
-                                conformers.append(runtimeObject)
-                            }
-                        }
-                    }
-                }
-                if isSwiftProtocol {
-                    if let swiftSection = await swiftSectionFactory.existingSection(for: imagePath) {
-                        // Swift protocols are stored in the indexer under their demangled name
-                        // (e.g. "Foundation.LocalizedError"); RuntimeObject.displayName carries
-                        // exactly that string.
-                        for mangled in swiftSection.indexer.conformingTypes(of: object.displayName) {
-                            if let runtimeObject = await swiftSection.makeRuntimeObject(forMangledTypeName: mangled) {
-                                conformers.append(runtimeObject)
-                            }
-                        }
+            if let swiftMangledKey {
+                for reference in swiftSectionFactory.indexer.subclasses(of: swiftMangledKey) {
+                    if let runtimeObject = await materializeSwiftReference(reference) {
+                        subclasses.append(runtimeObject)
                     }
                 }
             }
         }
 
-        let sortedSubclasses = Array(subclasses).sorted { lhs, rhs in
-            lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        if wantsConformers {
+            if isObjCProtocol {
+                for reference in objcSectionFactory.indexer.conformingClasses(toProtocol: object.name) {
+                    if let runtimeObject = await materializeObjCReference(reference) {
+                        conformers.append(runtimeObject)
+                    }
+                }
+            }
+            if isSwiftProtocol {
+                // Swift protocols are stored in the indexer under their demangled name
+                // (e.g. "Foundation.LocalizedError"). Recover it from the mangled `name`
+                // rather than reading `displayName`: one protocol arrives here under more
+                // than one printed name — the sidebar lists a protocol nested in a type by
+                // its own short name — and only the qualified one is a key in that table.
+                let qualifiedProtocolName = swiftSectionFactory.indexer.protocolName(forMangledName: object.name)?.name ?? object.displayName
+                for reference in swiftSectionFactory.indexer.conformingTypes(of: qualifiedProtocolName) {
+                    if let runtimeObject = await materializeSwiftReference(reference) {
+                        conformers.append(runtimeObject)
+                    }
+                }
+            }
         }
-        let sortedConformers = Array(conformers).sorted { lhs, rhs in
-            lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+
+        let sortedSubclasses = Array(subclasses).sorted { leftObject, rightObject in
+            leftObject.displayName.localizedCaseInsensitiveCompare(rightObject.displayName) == .orderedAscending
+        }
+        let sortedConformers = Array(conformers).sorted { leftObject, rightObject in
+            leftObject.displayName.localizedCaseInsensitiveCompare(rightObject.displayName) == .orderedAscending
         }
         return RuntimeRelationships(subclasses: sortedSubclasses, conformingTypes: sortedConformers)
     }
 
-    /// Every image path with *both* an ObjC and a Swift section cached —
-    /// the indexed-image universe a relationships query unions over. This
-    /// is the set form of the per-path predicate
-    /// `RuntimeEngine.isImageIndexed(path:)` evaluates: an image counts as
-    /// indexed only once both sections exist.
-    ///
-    /// Both factories key their caches by the dyld-canonical path (every
-    /// `section(for:)` call site patches the path first), so the two key
-    /// sets intersect directly with no further normalization. Deriving the
-    /// set here is what lets `relationships(for:)` drop its
-    /// `loadedImagePaths` parameter — the resolver no longer depends on the
-    /// engine to enumerate loaded images.
-    private func indexedImagePaths() async -> Set<String> {
-        let objcImagePaths = await objcSectionFactory.cachedImagePaths
-        let swiftImagePaths = await swiftSectionFactory.cachedImagePaths
-        return objcImagePaths.intersection(swiftImagePaths)
-    }
-
-    /// Materialize a per-image `ObjCClassReference` into the `RuntimeObject`
+    /// Materialize an `RuntimeObjCClassReference` into the `RuntimeObject`
     /// the relationships query should surface. Bridged classes
     /// (`isSwiftStable == true`) are materialized as Swift `RuntimeObject`s
-    /// (`kind == .swift(.type(.class))`) per AC6, by demangling the raw
-    /// ObjC class name (`_TtC<n>module<m>name` form) and looking the
-    /// corresponding Swift type definition up in the same image's Swift
-    /// section. When that lookup fails (e.g. an `@objc(customName)` class
-    /// whose raw name isn't a Swift mangling), the entry is dropped rather
-    /// than fall back to `.objc(.type(.class))`.
-    private func materializeRelationshipReference(_ reference: ObjCClassReference) async -> RuntimeObject? {
+    /// (`kind == .swift(.type(.class))`) per AC6, through the same image's
+    /// Swift section, which pairs each of its bridged class objects with the
+    /// Swift type it belongs to — `@objc(customName)` classes included. When
+    /// that lookup fails, the entry is dropped rather than fall back to
+    /// `.objc(.type(.class))`.
+    ///
+    /// Note the indexed-image predicate this no longer applies. The walk this
+    /// replaced unioned over images with *both* sections cached, so an image
+    /// holding only one contributed nothing; an aggregate query instead sees
+    /// every indexer that registered. In practice `RuntimeEngine` creates the
+    /// two sections together, so the sets coincide — and where they would not,
+    /// dropping a relationship the user can see for a bookkeeping reason was
+    /// never the intent. The equivalence snapshot covers the practical case.
+    private func materializeObjCReference(_ reference: RuntimeObjCClassReference) async -> RuntimeObject? {
         if reference.isSwiftStable {
-            // `demangleAsNode` / `mangleAsString` each ship a sync and an async
-            // overload; the compiler picks the async one inside this `async`
-            // context, so the `try?` needs an `await` for the implicit choice.
-            if let node = try? await demangleAsNode(reference.className, isType: false),
-               let swiftMangled = try? await mangleAsString(node),
-               let swiftSection = await swiftSectionFactory.existingSection(for: reference.imagePath),
-               let runtimeObject = await swiftSection.makeRuntimeObject(forMangledTypeName: swiftMangled) {
-                return runtimeObject
-            }
-            return nil
+            // The Swift section pairs its bridged classes in one place, which
+            // the sidebar's jump between a class's two faces goes through as
+            // well.
+            guard let swiftSection = await swiftSectionFactory.existingSection(for: reference.imagePath) else { return nil }
+            return await swiftSection.makeRuntimeObject(forObjCRuntimeClassName: reference.className)
         }
         guard let objcSection = await objcSectionFactory.existingSection(for: reference.imagePath) else { return nil }
         return await objcSection.makeRuntimeObject(forClassName: reference.className)
+    }
+
+    /// Materialize a `RuntimeSwiftTypeReference` through the section for the
+    /// image that named the type.
+    ///
+    /// Routing through `reference.imagePath` is what keeps the aggregate query
+    /// honest: `RuntimeSwiftSection.makeRuntimeObject(forMangledTypeName:)`
+    /// stamps its *own* `imagePath` onto the object it builds, so materializing
+    /// a cross-image result through the wrong section would label the type with
+    /// an image that does not define it. The per-image walk this replaced got
+    /// that right implicitly by only ever asking an image about its own types;
+    /// the reference now carries the image so it stays right explicitly.
+    /// Mirrors `materializeObjCReference(_:)`.
+    private func materializeSwiftReference(_ reference: RuntimeSwiftTypeReference) async -> RuntimeObject? {
+        guard let swiftSection = await swiftSectionFactory.existingSection(for: reference.imagePath) else { return nil }
+        return await swiftSection.makeRuntimeObject(forMangledTypeName: reference.mangledName)
     }
 }

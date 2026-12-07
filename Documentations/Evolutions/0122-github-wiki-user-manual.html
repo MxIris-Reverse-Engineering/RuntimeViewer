@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0122 - GitHub Wiki 用户手册</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0122</span></p>
+  <h1><span class="proposal-number">0122</span> GitHub Wiki 用户手册</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-06</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>0122-github-wiki-user-manual.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你做</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#pages">页面</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>给 RuntimeViewer 写一套英文的用户手册，发布在仓库的 GitHub Wiki 上。Wiki 的源文件放在主仓库 <code>next</code> 分支的 <code>Documentations/Wiki/</code>，由新增的 <code>.github/workflows/wiki.yml</code> 在每次推送到 <code>next</code> 时整体同步到 Wiki 仓库，这样手册能和改动它所描述功能的代码同批提交。范围只有用户手册：安装与更新、各种运行时来源、浏览与阅读接口、查找与交叉引用、索引、导出、命令行工具、MCP、设置与排障；不写从源码构建与架构说明。手册按 3.0（当前 beta）写。</p>
+  <h3>非目标</h3>
+  <ul>
+    <li>不写从源码构建、贡献指南、架构说明。</li>
+    <li>不写 iOS / visionOS / 越狱 iOS 版：发布产物里只有 iOS 模拟器版，功能还在对齐 macOS。</li>
+    <li>不写 2.x；不新拍截图；不处理根 <code>AGENTS.md</code> 超过 64 KiB 的既有问题；不引入第三方 Wiki action。</li>
+  </ul>
+</section>
+
+<section id="decide">
+  <h2>要你做</h2>
+  <div class="callout">
+    <p class="callout-title">发布前在网页上各做一次</p>
+    <ol>
+      <li>在仓库的 Wiki 标签里点 <em>Create the first page</em> 并保存（内容随意，第一次发布会覆盖它）。不建这一页，Wiki 的 git 仓库就不存在，workflow 无处推送。</li>
+      <li>建议在 <strong>Settings › General › Features › Wikis</strong> 勾选 <em>Restrict editing to collaborators only</em>：公开仓库的 Wiki 默认任何人可编辑，而网页上的修改会被下一次发布覆盖。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 300" role="img" aria-label="What changes">
+    <rect class="group" x="10" y="10" width="640" height="280" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewer (branch next)</text>
+    <rect class="box-changed" x="25" y="44" width="190" height="44" rx="6"/><text x="35" y="62">README.md</text><text class="caption" x="35" y="79">link to the wiki</text>
+    <rect class="box-changed" x="25" y="98" width="190" height="44" rx="6"/><text x="35" y="116">AGENTS.md</text><text class="caption" x="35" y="133">rule: update the page too</text>
+    <rect class="group" x="235" y="40" width="200" height="110" rx="8"/>
+    <text class="group-label" x="245" y="58">.github/workflows/</text>
+    <rect class="box-kept" x="245" y="66" width="180" height="30" rx="6"/><text x="255" y="86">release.yml</text>
+    <rect class="box-added" x="245" y="104" width="180" height="38" rx="6"/><text x="255" y="120">wiki.yml</text><text class="caption" x="255" y="135">check links, mirror</text>
+    <rect class="group" x="25" y="160" width="610" height="118" rx="8"/>
+    <text class="group-label" x="37" y="178">Documentations/</text>
+    <rect class="box-changed" x="37" y="188" width="170" height="34" rx="6"/><text x="47" y="210">README.md (index)</text>
+    <rect class="box-kept" x="37" y="232" width="170" height="38" rx="6"/><text x="47" y="248">Guides/</text><text class="caption" x="47" y="263">internal, source material</text>
+    <rect class="box-added" x="225" y="188" width="400" height="82" rx="6"/><text x="237" y="208">Wiki/</text><text class="caption" x="237" y="226">Home.md, _Sidebar.md, _Footer.md</text><text class="caption" x="237" y="242">16 pages: Runtime-Sources.md, Editor.md, ...</text><text class="caption" x="237" y="258">English user manual, file name = page name</text>
+    <rect class="box-added" x="730" y="150" width="250" height="60" rx="6"/><text x="742" y="172">RuntimeViewer.wiki.git</text><text class="caption" x="742" y="190">mirror of Documentations/Wiki/</text><text class="caption" x="742" y="203">never edited by hand</text>
+    <path class="arrow arrow-weak" d="M 520 188 L 430 146"/>
+    <path class="arrow" d="M 425 123 L 730 170"/>
+  </svg>
+  </div>
+  <p class="figure-caption">源文件与代码在同一个分支；workflow 读 <code>Documentations/Wiki/</code>，写到 Wiki 仓库。</p>
+  <div class="figure">
+  <svg viewBox="0 0 1000 150" role="img" aria-label="Publishing flow">
+    <rect class="box-kept" x="10" y="50" width="160" height="48" rx="6"/><text x="20" y="70">git push next</text><text class="caption" x="20" y="88">touches Wiki/ or wiki.yml</text>
+    <rect class="box-added" x="200" y="50" width="150" height="48" rx="6"/><text x="210" y="70">checkout</text><text class="caption" x="210" y="88">actions/checkout@v4</text>
+    <rect class="box-added" x="380" y="50" width="190" height="48" rx="6"/><text x="390" y="70">check links</text><text class="caption" x="390" y="88">[..](Page) needs Page.md</text>
+    <rect class="box-added" x="600" y="20" width="200" height="108" rx="6"/><text x="610" y="40">publish</text><text class="caption" x="610" y="60">clone .wiki.git (GITHUB_TOKEN)</text><text class="caption" x="610" y="78">rsync --delete Wiki/ → clone</text><text class="caption" x="610" y="96">nothing staged → exit 0</text><text class="caption" x="610" y="114">else commit and push</text>
+    <rect class="box-added" x="830" y="50" width="160" height="48" rx="6"/><text x="840" y="70">GitHub Wiki</text><text class="caption" x="840" y="88">pages updated</text>
+    <path class="arrow" d="M 170 74 L 200 74"/>
+    <path class="arrow" d="M 350 74 L 380 74"/>
+    <path class="arrow" d="M 570 74 L 600 74"/>
+    <path class="arrow" d="M 800 74 L 830 74"/>
+    <text class="caption" x="380" y="122">broken link → job fails, wiki untouched</text>
+  </svg>
+  </div>
+  <p class="figure-caption">发布流程：链接检查不过就停，Wiki 保持原样。</p>
+</section>
+
+<section id="pages">
+  <h2>页面</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>页面文件</th><th>内容</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>Home.md</code></td><td>是什么、手册对应哪个版本、页面导航、系统要求</td><td class="numeric">1、6</td></tr>
+      <tr><td><code>Installation-and-Updates.md</code></td><td>下载安装、Sparkle 自动更新与 beta 通道、设置与数据存放位置、卸载</td><td class="numeric">2</td></tr>
+      <tr><td><code>Runtime-Sources.md</code></td><td>来源切换器：My Mac、My Mac (Mac Catalyst)、附加的进程、Bonjour 设备与转发的 engine、文件；Load Frameworks…</td><td class="numeric">2</td></tr>
+      <tr><td><code>Attaching-to-Processes.md</code></td><td>Helper Service 安装与重装、SIP 要求、Attach Process、沙盒 App、重启后自动重连</td><td class="numeric">2</td></tr>
+      <tr><td><code>Opening-Files.md</code></td><td>文件模式：能打开什么、依赖的 shared cache 怎么配对与更换、不支持什么</td><td class="numeric">2</td></tr>
+      <tr><td><code>Browsing-Images-and-Objects.md</code></td><td>侧栏镜像树、Load now、镜像页、对象列表、过滤 token、Filter Scope、书签、Inspector、Open Quickly</td><td class="numeric">3</td></tr>
+      <tr><td><code>Editor.md</code></td><td>分栏、标签、每个标签的前进后退、Jump Bar、起始页、右键菜单、代码折叠、Minimap</td><td class="numeric">3</td></tr>
+      <tr><td><code>Reading-Interfaces.md</code></td><td>Objective-C 头文件、Swift 接口与布局注释、C++ 类、Generated Interface、泛型特化、Generation Options、Transformers</td><td class="numeric">3</td></tr>
+      <tr><td><code>Find-and-Cross-References.md</code></td><td>Find 导航器与查询写法、可搜索接口从哪来、Callers / Callees / Type References</td><td class="numeric">4</td></tr>
+      <tr><td><code>Indexing-and-Derived-Data.md</code></td><td>后台索引、Always Index、Report 导航器、内存上限、派生数据</td><td class="numeric">4</td></tr>
+      <tr><td><code>Exporting-Interfaces.md</code></td><td>导出向导、单文件与多文件、导出的 C++ 头文件（App 的导出总是包含 C++，没有开关）</td><td class="numeric">4</td></tr>
+      <tr><td><code>Naming-Word-Cloud.md</code></td><td>打开方式、统计口径、复合词、交互与导出</td><td class="numeric">4</td></tr>
+      <tr><td><code>Command-Line-Interface.md</code></td><td>安装、子命令一览、来源选择、JSON 与退出码、后台 host、Agent 插件</td><td class="numeric">5</td></tr>
+      <tr><td><code>MCP-Integration.md</code></td><td>开启、端口与配置 JSON、提供的工具、Debug 与正式版并存</td><td class="numeric">5</td></tr>
+      <tr><td><code>Settings-Reference.md</code></td><td>逐页列出设置项及含义（含主题）</td><td class="numeric">6</td></tr>
+      <tr><td><code>Keyboard-Shortcuts.md</code></td><td>从主菜单整理的快捷键表</td><td class="numeric">6</td></tr>
+      <tr><td><code>Troubleshooting.md</code></td><td>常见问题与对策</td><td class="numeric">6</td></tr>
+      <tr><td><code>_Sidebar.md</code> / <code>_Footer.md</code></td><td>侧栏导航；页脚写明源文件位置、网页上的修改会被覆盖</td><td class="numeric">1、6</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>.github/workflows/wiki.yml</code></td><td><span class="tag tag-added">新增</span></td><td>推送到 <code>next</code> 时检查页面链接、同步到 Wiki 仓库</td><td>手册与代码同批提交、自动发布</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/Wiki/_Sidebar.md</code></td><td><span class="tag tag-added">新增</span></td><td>全部页面的分组导航</td><td>Wiki 侧栏</td><td class="numeric">1、6</td></tr>
+      <tr><td><code>Documentations/Wiki/_Footer.md</code></td><td><span class="tag tag-added">新增</span></td><td>源文件位置、「网页上的修改会被覆盖」</td><td>防止有人在网页上改</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/Wiki/Home.md</code></td><td><span class="tag tag-added">新增</span></td><td>首页</td><td>Wiki 入口</td><td class="numeric">1、6</td></tr>
+      <tr><td><code>Documentations/Wiki/&lt;16 个页面&gt;.md</code></td><td><span class="tag tag-added">新增</span></td><td>见「页面」一节</td><td>用户手册</td><td class="numeric">2–6</td></tr>
+      <tr><td><code>AGENTS.md</code> · <em>Where the Rules Live</em></td><td><span class="tag tag-changed">修改</span></td><td>加一段：Wiki 源文件在哪、改功能同批改页面、命名与链接写法；<em>Documentation</em> 一节只留一行指过去</td><td>让后续改动顺手维护手册；放在文件开头，Codex 只读前 64 KiB</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新增「用户手册（Wiki）」一节，登记目录</td><td>文档索引规则</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>提案索引规则</td><td class="numeric">1</td></tr>
+      <tr><td><code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>Getting Started 前加一句指向 Wiki</td><td>让用户找到手册</td><td class="numeric">6</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary><code>wiki.yml</code></summary>
+    <div class="details-body">
+<pre><code>name: Publish Wiki
+
+on:
+  push:
+    branches: [next]
+    paths:
+      - 'Documentations/Wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check links between pages
+        working-directory: Documentations/Wiki
+        run: |
+          missing=0
+          for target in $(grep -ohE '\]\([^)#]+' *.md | sed 's/^](//' | grep -vE '^(https?|mailto):' | sort -u); do
+            if [[ ! -f "$target.md" ]]; then
+              echo "::error::No page named $target"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          wiki="$RUNNER_TEMP/wiki"
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$wiki"
+          rsync -a --delete --exclude .git Documentations/Wiki/ "$wiki/"
+          cd "$wiki"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Publish ${GITHUB_SHA::7} from next"
+          git push</code></pre>
+      <ul>
+        <li><code>workflow_dispatch</code> 留着：跑过一次之后也许能用 <code>gh workflow run wiki.yml --ref next</code> 手动重发，不能用也无害。job 只在 <code>refs/heads/next</code> 上运行，从别的分支手动触发不会把还没合进 <code>next</code> 的页面发布出去。</li>
+        <li><code>concurrency</code> 不取消进行中的运行；每次都是整目录覆盖，最后一次运行的内容就是最新的。</li>
+        <li>用户建的占位 <code>Home.md</code> 会被第一次发布覆盖。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>页面写法</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>链接</strong>：页面之间写 <code>[Runtime Sources](Runtime-Sources)</code>（不带 <code>.md</code>），链到小节写 <code>[Filter tokens](Browsing-Images-and-Objects#filter-tokens)</code>。在主仓库里浏览源文件时这些链接打不开，可以接受。</li>
+        <li><strong>界面名称</strong>：菜单、按钮、设置项用粗体，路径用 <code> › </code> 分隔，与界面上的文字逐字一致。粗体只用于界面文字；列表项开头的引导语等强调用斜体。</li>
+        <li><strong>版本</strong>：<code>Home.md</code> 写明手册描述 3.0（beta 阶段跟随最新 beta）。</li>
+        <li><strong>每页结构</strong>：一句话说明这页讲什么 → 怎么打开 / 怎么用 → 要知道的限制 → 相关页面。不写实现细节。</li>
+        <li><strong>体例</strong>：美式英语；标题用 Title Case；代码、命令、路径用代码格式。</li>
+        <li><strong>截图</strong>：只复用 <code>Resources/Screenshots/</code> 现有的 7 张，用 <code>raw.githubusercontent.com/…/next/Resources/Screenshots/&lt;名字&gt;.png</code> 引用。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>核对命令（每批页面写完后运行）</summary>
+    <div class="details-body">
+      <p>链接检查——与 workflow 里那一步相同，在本地以 bash 运行：</p>
+<pre><code>cd Documentations/Wiki &amp;&amp; bash -c 'missing=0; for target in $(grep -ohE "\]\([^)#]+" *.md | sed "s/^](//" | grep -vE "^(https?|mailto):" | sort -u); do [[ -f "$target.md" ]] || { echo "missing: $target"; missing=1; }; done; exit $missing'</code></pre>
+      <p>图片地址检查：</p>
+<pre><code>cd Documentations/Wiki &amp;&amp; grep -ohE 'https://raw\.githubusercontent\.com/[^) "]+' *.md | sort -u | while read -r url; do curl -sfIo /dev/null "$url" || echo "unreachable: $url"; done</code></pre>
+      <p>界面名称核对——把粗体里的每一段到源码与字符串表里找，列出找不到的，逐条人工判断：</p>
+<pre><code>grep -ohE '\*\*[^*]+\*\*' Documentations/Wiki/&lt;页面&gt;.md | perl -CS -Mutf8 -pe 's/\*\*//g; s/ › /\n/g' | sort -u | while IFS= read -r term; do grep -rqF --include='*.swift' --include='*.xcstrings' -- "$term" RuntimeViewerUsingAppKit RuntimeViewerPackages/Sources RuntimeViewerCore/Sources RuntimeViewerMCP/Sources RuntimeViewerCommandLine/Sources || echo "not found: $term"; done</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>动机与前期调研</summary>
+    <div class="details-body">
+      <h3>动机</h3>
+      <ul>
+        <li><strong>README 已经装不下</strong>：Highlights 把二十多个功能各压成一段；过滤 token、Filter Scope、分栏、Jump Bar、Report 导航器、交叉引用等功能，用户只能读到一句话。</li>
+        <li><strong>现有的使用指南是内部文档</strong>：<code>Documentations/Guides/</code> 是中文、面向维护者与 agent 的，夹着实现细节。</li>
+        <li><strong>Wiki 开关原先是关的</strong>：已按用户批准打开；Wiki 仓库要等第一页在网页上建好才存在。</li>
+        <li><strong>项目变化快</strong>：beta.8 到 beta.12 只用了一个多月，手册只写在 Wiki 仓库里会很快过时。</li>
+      </ul>
+      <h3>前期调研</h3>
+      <ul>
+        <li><strong>Wiki 的存储方式</strong>：独立的 git 仓库，页面是根目录下的 Markdown 文件，文件名里的连字符显示成空格；<code>_Sidebar.md</code>、<code>_Footer.md</code> 为全站共用。</li>
+        <li><strong>用 <code>GITHUB_TOKEN</code> 推送 Wiki 可行</strong>：<code>Andrew-Chen-Wang/github-wiki-action</code> 的 README 写明 <code>contents: write</code> 时 <code>github.token</code> 可推送本仓库的 <code>.wiki.git</code>，并要求先手工建一页。</li>
+        <li><strong>默认分支是 <code>main</code></strong>：<code>main</code> 只承载 Sparkle feed、不接受别的改动，所以 workflow 只放在 <code>next</code>；推送事件按被推送 commit 里的 workflow 运行。<code>workflow_dispatch</code> 能否手动触发是推测、未实测。</li>
+        <li><strong>现有 workflow 的写法</strong>：<code>release.yml</code> 用 <code>actions/checkout@v4</code>、<code>permissions</code> 写在 job 上，新 workflow 照这个风格。</li>
+        <li><strong>根 <code>AGENTS.md</code> 已超上限</strong>：77150 字节，超过它自己要求的 64 KiB；新规则在文件末尾，Codex 看不到。既有问题，不在本提案处理。</li>
+        <li><strong>内容来源</strong>：主菜单 <code>MainMenuController.swift</code>；设置页 <code>RuntimeViewerSettingsUI/Components/</code>（13 页，Developer 页不写）；各功能在 <code>RuntimeViewerAppCore/</code> 与 App target 的同名目录；内部指南 <code>CommandLineInterface.md</code>、<code>FileMode.md</code>、<code>DerivedData.md</code>；MCP 工具在 <code>MCPBridgeServer.swift</code>。</li>
+        <li><strong>验证过什么</strong>：没有做小实验。唯一的技术未知（<code>GITHUB_TOKEN</code> 推送）只能在合进 <code>next</code> 后验证，放在步骤 7；失败时退路是用户加一个令牌 secret。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>5 条，均已否决</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>直接在 Wiki 仓库里写</strong>：最省事，但改功能的 commit 碰不到它，会过时；用户选了放主仓库。</li>
+        <li><strong>用 <code>github-wiki-action</code></strong>：能改写 <code>.md</code> 链接，但多一个拿着 <code>contents: write</code> 的第三方依赖；同步只有十几行 shell。</li>
+        <li><strong>GitHub Pages 或文档站生成器</strong>：<code>main</code> 的 <code>/docs</code> 已用来发 appcast，再加站点要动发布结构；用户要的是 Wiki。</li>
+        <li><strong>扩写 README</strong>：已经很长，手册需要分页与侧栏。</li>
+        <li><strong>把内部指南译成英文当 Wiki</strong>：读者不同，只取用户能用到的部分重写。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见</strong>：Wiki 标签出现 17 个英文页面加侧栏；App 本身不变。</li>
+    <li><strong>可发现性</strong>：Wiki 标签；<code>next</code> 的 README 加一句指向 Wiki，<code>main</code> 的 README 不改。</li>
+    <li><strong>数据与配置、平台</strong>：无变化。</li>
+    <li><strong>发布</strong>：与 <code>release.yml</code>、公证、Sparkle 无关；前置条件见「要你做」。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>搭骨架与发布通道</strong>（<code>wiki.yml</code>、<code>_Sidebar</code>、<code>_Footer</code>、<code>Home</code> 骨架、<code>AGENTS.md</code>、两份索引）。验收：workflow 的 YAML 能解析；用户建好第一页后，在 agent 目录克隆 Wiki、照 workflow 跑 <code>rsync</code> 与 <code>git add -A</code> 不推送，只列出 Wiki 目录里的文件；链接检查对故意写错的链接报 <code>missing:</code> 且退出码 1。</li>
+    <li><strong>入门页面</strong>：Installation and Updates、Runtime Sources、Attaching to Processes、Opening Files。验收：三项核对通过、每条 not found 有说明；独立审阅 subagent 对照代码无未处理的事实错误。</li>
+    <li><strong>浏览与阅读页面</strong>：Browsing Images and Objects、Editor、Reading Interfaces。验收同 2。</li>
+    <li><strong>查找与分析页面</strong>：Find and Cross References、Indexing and Derived Data、Exporting Interfaces、Naming Word Cloud。验收同 2。</li>
+    <li><strong>自动化页面</strong>：Command Line Interface、MCP Integration。验收同 2，另外每条 CLI 示例的子命令与参数在 <code>--help</code> 里都存在。</li>
+    <li><strong>参考页面与收尾</strong>：Settings Reference、Keyboard Shortcuts、Troubleshooting，补全 Home 与侧栏，README。验收同 2，另外快捷键逐个对上主菜单、设置项逐个对上设置页。</li>
+    <li><strong>检查点 C1：整套手册自洽</strong>。验收：全部页面三项核对通过；侧栏覆盖每个页面文件；新 subagent 通读找矛盾与遗漏，无未处理项。</li>
+    <li><strong>发布到 Wiki</strong>（合进 <code>next</code> 并推送之后）。验收：<code>gh run list --workflow wiki.yml</code> 为 success；Wiki 仓库 HEAD 是新的发布提交；Wiki 页面可访问。403 时停下，请用户加令牌 secret。</li>
+  </ol>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>2 条，最近一条：档位取轻量档</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-06</td><td>Created as Draft</td><td>用户要给 RuntimeViewer 写 GitHub Wiki。一轮澄清定下：源文件放主仓库、由 GitHub Action 同步到 Wiki；范围只写用户手册；由 agent 打开仓库的 Wiki 开关（已打开），用户在网页上建第一页</td></tr>
+          <tr><td class="numeric">2026-12-06</td><td>档位</td><td>轻量档：只加文档与一个发布 workflow，不改 App；新增 workflow 是否算「工作流变更」拿不准，按规矩取低档</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

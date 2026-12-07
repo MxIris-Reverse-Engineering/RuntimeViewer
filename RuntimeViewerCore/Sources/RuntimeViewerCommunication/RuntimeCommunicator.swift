@@ -1,32 +1,9 @@
-public import Foundation
+import Foundation
 public import FoundationToolbox
 
 #if os(macOS)
 import HelperCommunication
 #endif
-
-public enum RuntimeCommunicatorError: Error, LocalizedError, Sendable {
-    case localConnectionNotSupported
-    case remoteConnectionNotSupportedOnThisPlatform
-    case bonjourClientRequiresEndpoint
-    case directTCPClientRequiresHost
-    case directTCPNotSupportedOnThisPlatform
-
-    public var errorDescription: String? {
-        switch self {
-        case .localConnectionNotSupported:
-            return "Local connection is not supported"
-        case .remoteConnectionNotSupportedOnThisPlatform:
-            return "Remote connection is not supported on this platform"
-        case .bonjourClientRequiresEndpoint:
-            return "Bonjour client connection requires an endpoint"
-        case .directTCPClientRequiresHost:
-            return "Direct TCP client connection requires a host"
-        case .directTCPNotSupportedOnThisPlatform:
-            return "Direct TCP connection is not supported on this platform"
-        }
-    }
-}
 
 /// Factory for creating runtime connections based on the specified source.
 ///
@@ -56,7 +33,9 @@ public final class RuntimeCommunicator {
     ///   - source: The runtime source to connect to.
     ///   - credential: Session-scoped credential resolved at connect time. Required for
     ///     `.bonjour` + `.client` (the discovered `NWEndpoint`); optional for `.remote` + `.client`
-    ///     (a previously-handshaked XPC peer endpoint enables direct reconnect). See
+    ///     (a previously-handshaked XPC peer endpoint enables direct reconnect, and an embedded
+    ///     XPC service replaces the helper daemon altogether); the only way `.local` gets a
+    ///     connection at all (`.xpcService(target)`, the embedded service). See
     ///     `RuntimeConnectionCredential` for the full matrix.
     ///   - waitForConnection: For `.directTCP` server only — whether to block until the first
     ///     client connects.
@@ -72,25 +51,60 @@ public final class RuntimeCommunicator {
         #log(.info, "Connecting to source: \(String(describing: source), privacy: .public)")
         switch source {
         case .local:
+            #if os(macOS)
+            // `.local` is an identity, not a transport. The one connection it
+            // can have is to the embedded XPC service, and which service that
+            // is arrives as the credential — see `RuntimeLocalService` in RuntimeViewerCore.
+            if case .xpcService(let target) = credential {
+                #log(.debug, "Creating XPC service client connection: \(String(describing: target), privacy: .public)")
+                let connection = try await RuntimeXPCServiceClientConnection(target: target, modifier: modifier)
+                #log(.info, "XPC service client connection established")
+                return connection
+            }
+            #endif
             #log(.error, "Local connection is not supported")
+            throw RuntimeCommunicatorError.localConnectionNotSupported
+
+        case .file, .frameworkInstance:
+            #if os(macOS)
+            // Like `.local`, an identity: the file is read, or the frameworks
+            // are loaded, in-process, or by the process of its own the
+            // credential names.
+            if case .xpcService(let target) = credential {
+                #log(.debug, "Creating XPC service client connection for a file: \(String(describing: target), privacy: .public)")
+                let connection = try await RuntimeXPCServiceClientConnection(target: target, modifier: modifier)
+                #log(.info, "XPC service client connection established")
+                return connection
+            }
+            #endif
+            #log(.error, "A file or a framework instance has no connection without a credential")
             throw RuntimeCommunicatorError.localConnectionNotSupported
 
         case .remote(_, let identifier, let role):
             #if os(macOS)
             if role.isServer {
                 #log(.debug, "Creating XPC server connection with identifier: \(String(describing: identifier), privacy: .public)")
-                let connection = try await RuntimeXPCServerConnection(identifier: identifier, modifier: modifier)
+                let connection = try await RuntimeXPCMachServiceServerConnection(identifier: identifier, modifier: modifier)
                 #log(.info, "XPC server connection established")
                 return connection
             } else {
                 if case .xpcServer(let serverEndpoint) = credential {
                     #log(.debug, "Creating XPC client connection (direct reconnect) with identifier: \(String(describing: identifier), privacy: .public)")
-                    let connection = try await RuntimeXPCClientConnection(identifier: identifier, serverEndpoint: serverEndpoint, modifier: modifier)
+                    let connection = try await RuntimeXPCMachServiceClientConnection(identifier: identifier, serverEndpoint: serverEndpoint, modifier: modifier)
                     #log(.info, "XPC client direct reconnection established")
+                    return connection
+                } else if case .xpcService(let target) = credential {
+                    // The peer is an XPC service embedded in this process's
+                    // bundle — the app's Mac Catalyst runtime — so there is no
+                    // daemon to go through: the source names the peer, the
+                    // credential names the service that runs it.
+                    #log(.debug, "Creating XPC service client connection for identifier \(String(describing: identifier), privacy: .public): \(String(describing: target), privacy: .public)")
+                    let connection = try await RuntimeXPCServiceClientConnection(target: target, modifier: modifier)
+                    #log(.info, "XPC service client connection established")
                     return connection
                 } else {
                     #log(.debug, "Creating XPC client connection with identifier: \(String(describing: identifier), privacy: .public)")
-                    let connection = try await RuntimeXPCClientConnection(identifier: identifier, modifier: modifier)
+                    let connection = try await RuntimeXPCMachServiceClientConnection(identifier: identifier, modifier: modifier)
                     #log(.info, "XPC client connection established")
                     return connection
                 }
@@ -153,6 +167,31 @@ public final class RuntimeCommunicator {
                 let runtimeConnection = try await RuntimeLocalSocketClientConnection(identifier: identifier.rawValue)
                 try await modifier?(runtimeConnection)
                 #log(.info, "Local socket client connection established")
+                return runtimeConnection
+            }
+
+        case .injectedTCP(_, let host, let port, let identifier, let role):
+            // The same inversion `localSocket` performs, over a route that
+            // leaves the machine. The business client binds because the business
+            // server is an injected payload whose target sandbox denies
+            // `network-bind` — measured on four of seven iOS daemons. See
+            // `RuntimeSource.injectedTCP`.
+            if role.isClient {
+                #log(.debug, "Creating injected TCP server connection (business client) on \(host, privacy: .public):\(port, privacy: .public)")
+                let runtimeConnection = RuntimeLocalSocketServerConnection(bindAddress: host, port: port)
+                try await runtimeConnection.start()
+                try await modifier?(runtimeConnection)
+                #log(.info, "Injected TCP server connection established")
+                return runtimeConnection
+            } else {
+                #log(.debug, "Creating injected TCP client connection (business server) to \(host, privacy: .public):\(port, privacy: .public)")
+                let runtimeConnection = try await RuntimeLocalSocketClientConnection(
+                    host: host,
+                    port: port,
+                    identifier: identifier.rawValue,
+                )
+                try await modifier?(runtimeConnection)
+                #log(.info, "Injected TCP client connection established")
                 return runtimeConnection
             }
 

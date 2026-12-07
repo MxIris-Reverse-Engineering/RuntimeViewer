@@ -2,6 +2,7 @@ import AppKit
 import RxAppKit
 import RuntimeViewerUI
 import RuntimeViewerMCPBridge
+import RuntimeViewerSettings
 
 final class MainToolbarController: NSObject, NSToolbarDelegate {
     protocol Delegate: AnyObject {}
@@ -99,101 +100,91 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
         }
     }
 
-    class TitleToolbarItem: NSToolbarItem {
-        private let imageView = NSImageView()
-        private let titleLabel = NSTextField(labelWithString: "")
-        private let subtitleLabel = NSTextField(labelWithString: "")
-        private let textStackView = NSStackView()
-        private let containerStackView = NSStackView()
-
-        var displayTitle: String {
-            get { titleLabel.stringValue }
-            set { titleLabel.stringValue = newValue }
-        }
-
-        var displaySubtitle: String {
-            get { subtitleLabel.stringValue }
-            set {
-                let hadSubtitle = !subtitleLabel.stringValue.isEmpty
-                let hasSubtitle = !newValue.isEmpty
-                subtitleLabel.stringValue = newValue
-                subtitleLabel.isHidden = newValue.isEmpty
-                if hadSubtitle != hasSubtitle {
-                    updateTitleFont()
-                }
-            }
-        }
-
-        var displayImage: NSImage? {
-            get { imageView.image }
-            set {
-                imageView.image = newValue
-                imageView.isHidden = newValue == nil
-            }
-        }
-
-        var insets: NSEdgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 0) {
-            didSet { containerStackView.edgeInsets = insets }
-        }
-
-        init() {
-            super.init(itemIdentifier: .Main.title)
-            isNavigational = true
-            isBordered = false
-
-            imageView.imageScaling = .scaleProportionallyDown
-            imageView.isHidden = true
-            imageView.setContentHuggingPriority(.required, for: .horizontal)
-
-            titleLabel.textColor = .labelColor
-            titleLabel.lineBreakMode = .byTruncatingTail
-            titleLabel.alignment = .left
-            titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-            subtitleLabel.font = .systemFont(ofSize: 11, weight: .regular)
-            subtitleLabel.textColor = .secondaryLabelColor
-            subtitleLabel.lineBreakMode = .byTruncatingTail
-            subtitleLabel.alignment = .left
-            subtitleLabel.isHidden = true
-            subtitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-            textStackView.setViews([titleLabel, subtitleLabel], in: .center)
-            textStackView.orientation = .vertical
-            textStackView.alignment = .leading
-            textStackView.spacing = 0
-
-            containerStackView.setViews([imageView, textStackView], in: .center)
-            containerStackView.orientation = .horizontal
-            containerStackView.alignment = .centerY
-            containerStackView.spacing = 10
-            containerStackView.edgeInsets = insets
-
-            updateTitleFont()
-
-            view = containerStackView
-        }
-
-        private func updateTitleFont() {
-            let hasSubtitle = !subtitleLabel.isHidden
-            if hasSubtitle {
-                titleLabel.font = .systemFont(ofSize: 13, weight: .bold)
-            } else {
-                titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
-            }
-        }
-    }
-
     class MCPStatusToolbarItem: IconButtonToolbarItem {
         init() {
             super.init(itemIdentifier: .Main.mcpStatus, icon: .serverRack)
         }
     }
 
-    class SwitchSourceToolbarItem: NSToolbarItem {
-        let popUpButton = NSPopUpButton()
+    /// Xcode 27.2's Add Editor toolbar item (`IDEAddEditorToolbarViewController`): a pull-down button
+    /// with no action of its own that opens its menu on mouse-down — Tab, then Editor Pane On Right and
+    /// Editor Pane Below, with the File menu's shortcuts — whose items go up the responder chain to the
+    /// key window's `MainWindowController`, as the File menu's do. Image, label, tooltip and items are
+    /// Xcode's (`makeAddEditorButton()`, IDEKit 27.2 0xA66004; RE notes "Editor panes — visuals" §1).
+    final class AddEditorToolbarItem: NSMenuToolbarItem {
+        init() {
+            super.init(itemIdentifier: .Main.addEditor)
+            label = "Add Editor"
+            paletteLabel = "Add Editor"
+            toolTip = "Add Editor Tabs or Editor Panes"
+            showsIndicator = false
+            image = NSImage(systemSymbolName: "plus.rectangle.on.rectangle", accessibilityDescription: "Add Editor")
+            menu = NSMenu {
+                NSMenuItem("Tab", action: #selector(MainWindowController.newTab(_:)), keyEquivalent: "t", modifiers: [.command])
+                    .image(SFSymbols(name: RuntimeViewerSymbols.tabbarTopRectangle).nsImage)
+                NSMenuItem.separator()
+                NSMenuItem("Editor Pane On Right", action: #selector(MainWindowController.newEditorPaneOnRight(_:)), keyEquivalent: "t", modifiers: [.control, .command])
+                    .image(NSImage(systemSymbolName: "inset.filled.righthalf.rectangle", accessibilityDescription: nil))
+                NSMenuItem("Editor Pane Below", action: #selector(MainWindowController.newEditorPaneBelow(_:)), keyEquivalent: "t", modifiers: [.control, .option, .command])
+                    .image(NSImage(systemSymbolName: "inset.filled.bottomhalf.rectangle", accessibilityDescription: nil))
+            }
+        }
+    }
+
+    /// The activity capsule in the middle of the toolbar in Xcode 26's style — its Activity View,
+    /// which Xcode 27 replaced with the window title's progress ring. It holds the runtime source
+    /// picker at its leading edge, where Xcode 26 holds its scheme picker.
+    final class ActivityToolbarItem: NSToolbarItem {
+        let activityView = ToolbarActivityView(showsSourcePicker: true)
+
+        init() {
+            super.init(itemIdentifier: .Main.activity)
+            view = activityView
+            label = "Activity"
+            visibilityPriority = .high
+        }
+    }
+
+    /// The capsule's share of the toolbar's width — Xcode's `IDEActivityViewProportionalWidthPercentage`
+    /// of 40.
+    static let activityCapsuleWidthRatio: CGFloat = 0.4
+
+    /// No preference for the centered item's width, the value a toolbar starts with: the runtime source
+    /// picker in the middle keeps its own width.
+    static let noCenteredItemWidthRatio: CGFloat = -1
+
+    /// The style the toolbar is in — the one the user's setting stands for on this system, never
+    /// `automatic` — which `apply(activityStyle:)` changes.
+    private(set) var activityStyle = Settings.ToolbarActivityStyle.automatic.resolved
+
+    /// Whether the toolbar has asked for its items. Until it has, a change of style needs nothing
+    /// but the next answer.
+    private var hasProvidedItems = false
+
+    /// The runtime source picker in the middle of the toolbar in Xcode 27's style, where Xcode 27 puts
+    /// its scheme and run destination; Xcode 26's style shows the picker in the activity capsule
+    /// instead. Xcode wraps the item in a one-item group, which changes nothing that shows.
+    final class SwitchSourceToolbarItem: NSToolbarItem {
+        let pickerView = RuntimeSourcePickerToolbarView()
+
+        var picker: RuntimeSourcePicker {
+            pickerView.picker
+        }
 
         init() {
             super.init(itemIdentifier: .Main.switchSource)
+            view = pickerView
+            visibilityPriority = .high
+        }
+    }
+
+    /// The runtime source in the classic toolbar, the one RuntimeViewer had before it followed Xcode: a
+    /// pop-up button before the trailing buttons, whose menu `RuntimeSourceMenuAdapter` fills.
+    final class SwitchSourcePopUpToolbarItem: NSToolbarItem {
+        let popUpButton = NSPopUpButton()
+
+        init() {
+            super.init(itemIdentifier: .Main.switchSourcePopUp)
             view = popUpButton
             popUpButton.controlSize = .large
             popUpButton.bezelStyle = .toolbar
@@ -210,7 +201,16 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
 
     let navigationItem = NavigationToolbarItem()
 
-    let titleItem = TitleToolbarItem()
+    /// The title in Xcode 26's style, where the capsule shows the activity.
+    let titleItem = TitleToolbarItem(itemIdentifier: .Main.title)
+
+    /// The title in Xcode 27's style, which shows the activity where Xcode 27 does: in place of its icon.
+    let activityTitleItem = TitleToolbarItem(itemIdentifier: .Main.activityTitle, showsActivity: true)
+
+    /// Both titles, for what each shows in either style.
+    var titleItems: [TitleToolbarItem] {
+        [titleItem, activityTitleItem]
+    }
 
     let attachItem = IconButtonToolbarItem(itemIdentifier: .Main.attach, icon: .inject).then {
         $0.label = "Attach Process"
@@ -224,19 +224,17 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
         $0.label = "Runtime Source"
     }
 
+    let switchSourcePopUpItem = SwitchSourcePopUpToolbarItem().then {
+        $0.label = "Runtime Source"
+    }
+
+    /// The Generation Options of the image on screen, in a popover (proposal
+    /// `generation-options-toolbar-popover`); the global options are in Settings › Generation Options.
     let generationOptionsItem = IconButtonToolbarItem(itemIdentifier: .Main.generationOptions, icon: .ellipsisCurlybraces).then {
         $0.label = "Generation Options"
     }
 
     let sharingServicePickerItem = NSSharingServicePickerToolbarItem(itemIdentifier: .Main.share)
-
-    let fontSizeSmallerItem = IconButtonToolbarItem(itemIdentifier: .Main.fontSizeSmaller, icon: .textformatSizeSmaller).then {
-        $0.label = "Font Size Smaller"
-    }
-
-    let fontSizeLargerItem = IconButtonToolbarItem(itemIdentifier: .Main.fontSizeLarger, icon: .textformatSizeLarger).then {
-        $0.label = "Font Size Larger"
-    }
 
     let loadFrameworksItem = IconButtonToolbarItem(itemIdentifier: .Main.loadFrameworks, icon: .latch2Case).then {
         $0.label = "Load Frameworks"
@@ -250,8 +248,14 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
         $0.label = "MCP Status"
     }
 
-    let backgroundIndexingItem = BackgroundIndexingToolbarItem().then {
-        $0.label = "Background Indexing"
+    let addEditorItem = AddEditorToolbarItem()
+
+    let activityItem = ActivityToolbarItem()
+
+    /// The runtime source pickers of both styles — the one in the middle of the toolbar and the one in
+    /// the activity capsule — which show the same source and open the same list.
+    var runtimeSourcePickers: [RuntimeSourcePicker] {
+        [switchSourceItem.picker] + (activityItem.activityView.sourcePicker.map { [$0] } ?? [])
     }
 
     init(delegate: Delegate) {
@@ -263,31 +267,80 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         toolbar.allowsDisplayModeCustomization = false
+        // Before the toolbar goes into the window: the capsule's width ratio takes effect at the
+        // toolbar's next layout, and lays nothing out by itself.
+        updateCenteredItem()
     }
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [
+    /// Shows the toolbar in the style `activityStyle` stands for on this system, changing over the
+    /// items of a toolbar already in a window.
+    func apply(activityStyle: Settings.ToolbarActivityStyle) {
+        let resolvedStyle = activityStyle.resolved
+        guard resolvedStyle != self.activityStyle else { return }
+        self.activityStyle = resolvedStyle
+        updateCenteredItem()
+        // Diffed by AppKit against the items already there, so the ones both styles have stay put.
+        if hasProvidedItems {
+            toolbar.itemIdentifiers = defaultItemIdentifiers
+        }
+    }
+
+    /// The capsule in the middle, as wide as Xcode 26 makes it; the runtime source picker at its own
+    /// width, where Xcode 27 puts its scheme and run destination; or, in the classic toolbar, nothing
+    /// in the middle.
+    private func updateCenteredItem() {
+        switch activityStyle {
+        case .capsule:
+            toolbar.centeredItemIdentifiers = [.Main.activity]
+            toolbar.box.preferredCenteredItemWidthRatio = Self.activityCapsuleWidthRatio
+        case .windowTitle:
+            toolbar.centeredItemIdentifiers = [.Main.switchSource]
+            toolbar.box.preferredCenteredItemWidthRatio = Self.noCenteredItemWidthRatio
+        case .classic, .automatic:
+            // `automatic` never gets here: the style is resolved.
+            toolbar.centeredItemIdentifiers = []
+            toolbar.box.preferredCenteredItemWidthRatio = Self.noCenteredItemWidthRatio
+        }
+    }
+
+    /// In Xcode's styles the centered item stands between two flexible spaces: the capsule, which holds
+    /// the runtime source picker as Xcode 26's holds its scheme picker, or in Xcode 27's style the picker
+    /// itself. The classic toolbar is the one from before them: the title, then the runtime source
+    /// pop-up just before the trailing buttons.
+    private var defaultItemIdentifiers: [NSToolbarItem.Identifier] {
+        let middleIdentifiers: [NSToolbarItem.Identifier] = switch activityStyle {
+        case .capsule:
+            [.Main.title, .flexibleSpace, .Main.activity, .flexibleSpace]
+        case .windowTitle:
+            [.Main.activityTitle, .flexibleSpace, .Main.switchSource, .flexibleSpace]
+        case .classic, .automatic:
+            [.Main.title, .flexibleSpace, .Main.switchSourcePopUp]
+        }
+        return [
             .toggleSidebar,
             .Main.sidebarBack,
             .flexibleSpace,
             .sidebarTrackingSeparator,
             .Main.navigation,
-            .Main.title,
-            .flexibleSpace,
-            .Main.switchSource,
+        ] + middleIdentifiers + [
             .Main.attach,
             .Main.loadFrameworks,
-            .Main.fontSizeSmaller,
-            .Main.fontSizeLarger,
             .Main.generationOptions,
             .Main.save,
             .Main.share,
             .Main.mcpStatus,
-            .Main.backgroundIndexing,
+            // Last in the editor area's part of the toolbar, where Xcode 27.2's default toolbar puts its
+            // Add Editor item: after it Xcode has only EditorOptions and EditorMode, which RuntimeViewer has not.
+            .Main.addEditor,
             .inspectorTrackingSeparator,
             .flexibleSpace,
             .toggleInspector,
         ]
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        hasProvidedItems = true
+        return defaultItemIdentifiers
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -295,6 +348,7 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
             .Main.sidebarBack,
             .Main.navigation,
             .Main.title,
+            .Main.activityTitle,
             .flexibleSpace,
             .toggleSidebar,
             .sidebarTrackingSeparator,
@@ -303,13 +357,13 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
             .Main.share,
             .Main.save,
             .Main.switchSource,
+            .Main.switchSourcePopUp,
             .Main.generationOptions,
-            .Main.fontSizeSmaller,
-            .Main.fontSizeLarger,
             .Main.loadFrameworks,
             .Main.attach,
             .Main.mcpStatus,
-            .Main.backgroundIndexing,
+            .Main.activity,
+            .Main.addEditor,
         ]
     }
 
@@ -321,18 +375,18 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
             return navigationItem
         case .Main.title:
             return titleItem
+        case .Main.activityTitle:
+            return activityTitleItem
         case .Main.share:
             return sharingServicePickerItem
         case .Main.save:
             return saveItem
         case .Main.switchSource:
             return switchSourceItem
+        case .Main.switchSourcePopUp:
+            return switchSourcePopUpItem
         case .Main.generationOptions:
             return generationOptionsItem
-        case .Main.fontSizeSmaller:
-            return fontSizeSmallerItem
-        case .Main.fontSizeLarger:
-            return fontSizeLargerItem
         case .Main.loadFrameworks:
             return loadFrameworksItem
         case .Main.installHelper:
@@ -341,8 +395,10 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
             return attachItem
         case .Main.mcpStatus:
             return mcpStatusItem
-        case .Main.backgroundIndexing:
-            return backgroundIndexingItem
+        case .Main.activity:
+            return activityItem
+        case .Main.addEditor:
+            return addEditorItem
         default:
             return nil
         }
@@ -362,17 +418,18 @@ extension NSToolbarItem.Identifier {
         static let navigationPrevious: NSToolbarItem.Identifier = "navigationPrevious"
         static let navigationNext: NSToolbarItem.Identifier = "navigationNext"
         static let title: NSToolbarItem.Identifier = "title"
+        static let activityTitle: NSToolbarItem.Identifier = "activityTitle"
         static let share: NSToolbarItem.Identifier = "share"
         static let save: NSToolbarItem.Identifier = "save"
         static let switchSource: NSToolbarItem.Identifier = "switchSource"
+        static let switchSourcePopUp: NSToolbarItem.Identifier = "switchSourcePopUp"
         static let generationOptions: NSToolbarItem.Identifier = "generationOptions"
-        static let fontSizeSmaller: NSToolbarItem.Identifier = "fontSizeSmaller"
-        static let fontSizeLarger: NSToolbarItem.Identifier = "fontSizeLarger"
         static let loadFrameworks: NSToolbarItem.Identifier = "loadFrameworks"
         static let installHelper: NSToolbarItem.Identifier = "installHelper"
         static let helperStatus: NSToolbarItem.Identifier = "helperStatus"
         static let attach: NSToolbarItem.Identifier = "attach"
         static let mcpStatus: NSToolbarItem.Identifier = "mcpStatus"
-        static let backgroundIndexing: NSToolbarItem.Identifier = "backgroundIndexing"
+        static let activity: NSToolbarItem.Identifier = "activity"
+        static let addEditor: NSToolbarItem.Identifier = "addEditor"
     }
 }

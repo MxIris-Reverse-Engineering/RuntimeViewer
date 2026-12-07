@@ -1,0 +1,181 @@
+import RuntimeViewerCore
+
+// The commands run in the process that serves the engine: the analysis reads
+// that process's own images, and the dyld shared cache it maps. A host asking
+// a remote engine gets the far process's answer through the connection.
+extension RuntimeCrossReferences {
+    /// What one function references.
+    struct CalleesCommand: RuntimeEngineCommand {
+        let subject: RuntimeCrossReferenceSubject
+        let options: RuntimeCrossReferenceQueryOptions
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceCallees.commandName }
+
+        /// The image of the function decoded — which is also where its callees'
+        /// names are read from.
+        var subjectImagePath: String? {
+            switch subject {
+            case .function(let imagePath, _):
+                imagePath
+            case .member(let member):
+                member.object.imagePath.isEmpty ? nil : member.object.imagePath
+            case .selector:
+                nil
+            }
+        }
+
+        func perform(on engine: RuntimeEngine) async throws -> RuntimeCrossReferenceQueryResult {
+            try await CrossReferenceQuery(engine: engine).callees(of: subject, options: options)
+        }
+    }
+
+    /// Who references a function, a member or a selector.
+    struct CallersCommand: RuntimeEngineProgressCommand {
+        typealias Response = RuntimeCrossReferenceQueryResult
+        typealias Progress = RuntimeCrossReferenceQueryProgress
+
+        let subject: RuntimeCrossReferenceSubject
+        let scope: RuntimeCrossReferenceScope
+        let options: RuntimeCrossReferenceQueryOptions
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceCallers.commandName }
+
+        /// New with this module, so every peer that serves it also knows
+        /// `cancelRequest`: cancelling a caller stops the scan where it runs.
+        static var cancelsAcrossConnections: Bool { true }
+
+        /// The image scanned when the scope names one; a scan of every indexed
+        /// image has no single subject.
+        var subjectImagePath: String? { scope.scannedImagePath }
+
+        func perform(
+            on engine: RuntimeEngine,
+            reportProgress: @escaping @Sendable (RuntimeCrossReferenceQueryProgress) async -> Void
+        ) async throws -> RuntimeCrossReferenceQueryResult {
+            try await CrossReferenceQuery(engine: engine).callers(of: subject, in: scope, options: options, reportProgress: reportProgress)
+        }
+    }
+
+    /// Which functions reference a type.
+    struct TypeReferencesCommand: RuntimeEngineProgressCommand {
+        typealias Response = RuntimeCrossReferenceQueryResult
+        typealias Progress = RuntimeCrossReferenceQueryProgress
+
+        let object: RuntimeObject
+        let scope: RuntimeCrossReferenceScope
+        let options: RuntimeCrossReferenceQueryOptions
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName }
+
+        /// New with this module, like the callers: every peer that serves it
+        /// also knows `cancelRequest`.
+        static var cancelsAcrossConnections: Bool { true }
+
+        /// Like the callers': the image scanned when the scope names one.
+        var subjectImagePath: String? { scope.scannedImagePath }
+
+        func perform(
+            on engine: RuntimeEngine,
+            reportProgress: @escaping @Sendable (RuntimeCrossReferenceQueryProgress) async -> Void
+        ) async throws -> RuntimeCrossReferenceQueryResult {
+            try await CrossReferenceQuery(engine: engine).typeReferences(to: object, in: scope, options: options, reportProgress: reportProgress)
+        }
+    }
+
+    /// Prepares an image's cross references ahead of the queries.
+    struct PrepareCommand: RuntimeEngineProgressCommand {
+        typealias Response = RuntimeCrossReferencePreparationOutcome
+        typealias Progress = RuntimeCrossReferencePreparationProgress
+
+        let imagePath: String
+        let options: RuntimeCrossReferencePreparationOptions
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferencePrepare.commandName }
+
+        /// New with the preparation, so every peer that serves it also knows
+        /// `cancelRequest`: a host that stops waiting stops the preparation
+        /// where it runs, unless a query still waits for it.
+        static var cancelsAcrossConnections: Bool { true }
+
+        var subjectImagePath: String? { imagePath }
+
+        func perform(
+            on engine: RuntimeEngine,
+            reportProgress: @escaping @Sendable (RuntimeCrossReferencePreparationProgress) async -> Void
+        ) async throws -> RuntimeCrossReferencePreparationOutcome {
+            do {
+                return .prepared(try await CrossReferenceQuery(engine: engine).prepare(imageAt: imagePath, options: options, reportProgress: reportProgress))
+            } catch is CancellationError {
+                return .cancelled
+            } catch RuntimeCrossReferenceError.imageNotIndexed {
+                return .imageNotIndexed
+            }
+        }
+    }
+
+    /// Sets how many bytes of prepared cross references the process keeps.
+    struct SetPreparedByteLimitCommand: RuntimeEngineCommand {
+        let byteLimit: Int
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceSetPreparedByteLimit.commandName }
+
+        func perform(on engine: RuntimeEngine) async throws -> RuntimeEngineEmpty {
+            CrossReferenceQuery(engine: engine).setPreparedByteLimit(byteLimit)
+            return RuntimeEngineEmpty()
+        }
+    }
+
+    /// How many bytes of prepared cross references the process keeps now.
+    struct PreparedByteCountCommand: RuntimeEngineCommand {
+        static var commandName: String { RuntimeEngine.CommandName.crossReferencePreparedByteCount.commandName }
+
+        func perform(on engine: RuntimeEngine) async throws -> Int {
+            CrossReferenceQuery(engine: engine).preparedByteCount
+        }
+    }
+
+    /// What each unslid address is.
+    struct SymbolicateCommand: RuntimeEngineCommand {
+        let addresses: [UInt64]
+        /// The image whose addresses these are; `nil` reads each in the first
+        /// image that maps it, the shared cache first.
+        let imagePath: String?
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceSymbolicate.commandName }
+
+        /// The image named, whose owner answers; without one, the serving
+        /// process alone, which maps the whole shared cache.
+        var subjectImagePath: String? { imagePath }
+
+        func perform(on engine: RuntimeEngine) async throws -> [RuntimeAddressSymbolication] {
+            try CrossReferenceQuery(engine: engine).symbolicate(addresses, inImageAt: imagePath)
+        }
+    }
+
+    /// Where the images of the serving process define a symbol.
+    ///
+    /// No image of its own: the serving process alone answers, from every
+    /// image it maps — the whole shared cache and the images it loaded — the
+    /// same images its callers and callees are read from.
+    struct LocateSymbolCommand: RuntimeEngineCommand {
+        let name: String
+
+        static var commandName: String { RuntimeEngine.CommandName.crossReferenceLocateSymbol.commandName }
+
+        func perform(on engine: RuntimeEngine) async throws -> [RuntimeSymbolLocation] {
+            try CrossReferenceQuery(engine: engine).locations(ofSymbolNamed: name)
+        }
+    }
+}
+
+private extension RuntimeCrossReferenceScope {
+    /// The one image a query in this scope scans, if it scans one.
+    var scannedImagePath: String? {
+        switch self {
+        case .image(let path):
+            path
+        case .indexedImages:
+            nil
+        }
+    }
+}

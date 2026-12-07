@@ -7,8 +7,8 @@ extension Settings {
     /// Each theme is a ``Preset`` carrying a light + dark color for every
     /// editable slot, so a single theme adapts to the system appearance (the
     /// rendering layer resolves slots through `NSUIColor(light:dark:)`). The
-    /// font size is stored globally here rather than per theme so the toolbar
-    /// size controls survive theme switches.
+    /// font size is stored globally here rather than per theme so the View
+    /// menu's font-size commands survive theme switches.
     @Codable
     @MemberInit
     public struct Theme: Sendable {
@@ -26,6 +26,12 @@ extension Settings {
         /// ``builtinPresets`` instead of being persisted here.
         @Default([])
         public var customPresets: [Settings.Theme.Preset]
+
+        /// Whether an editor pane without the focus draws its interface dimmed, as Xcode 27.2's
+        /// "Dim unfocused editor panes" does (proposal `dim-unfocused-editor-panes`). On by
+        /// default, as there.
+        @Default(true)
+        public var dimsUnfocusedEditorPanes: Bool
 
         public static let `default` = Self()
 
@@ -64,6 +70,15 @@ extension Settings.Theme {
         // enclosing scope).
         public var background: Settings.Theme.Style
         public var selection: Settings.Theme.Style
+
+        /// Fill behind the line the caret is on.
+        ///
+        /// Carries a default, unlike the slots above, because presets saved before this slot
+        /// existed must keep decoding — a required slot here would make every stored custom
+        /// preset fail to load. The default is Xcode's own pair, which reads as a barely
+        /// lifted background rather than a band.
+        @Default(Settings.Theme.Style.xcodeCurrentLineHighlight)
+        public var currentLineHighlight: Settings.Theme.Style
         public var text: Settings.Theme.Style
         public var keyword: Settings.Theme.Style
         public var typeName: Settings.Theme.Style
@@ -71,6 +86,14 @@ extension Settings.Theme {
         public var comment: Settings.Theme.Style
         public var number: Settings.Theme.Style
         public var error: Settings.Theme.Style
+
+        /// Preprocessor macros in an Objective-C header — `NS_SWIFT_NAME`,
+        /// `NS_REFINED_FOR_SWIFT` — which Xcode colours apart from keywords.
+        ///
+        /// Carries a default for the reason `currentLineHighlight` does: presets saved before
+        /// this slot existed must keep decoding. The default is Xcode's own macro colour pair.
+        @Default(Settings.Theme.Style.xcodeMacro)
+        public var macro: Settings.Theme.Style
     }
 
     /// A color slot: a light + dark color plus optional font traits. The trait
@@ -151,6 +174,7 @@ extension Settings.Theme.Preset {
             light: .rgb(0.780392, 0.858824, 1),
             dark: .rgb(0.3904261589, 0.4343567491, 0.5144847631)
         ),
+        currentLineHighlight: .xcodeCurrentLineHighlight,
         text: .adaptive(
             light: .rgb(0, 0, 0),
             dark: .rgb(1, 1, 1)
@@ -176,6 +200,27 @@ extension Settings.Theme.Preset {
             light: .rgb(0.01564520039, 0.2087542713, 1),
             dark: .rgb(1, 0.9160019755, 0.5006220341)
         ),
-        error: .solid(.rgb(0.831372549, 0.1019607843, 0.1019607843))
+        error: .solid(.rgb(0.831372549, 0.1019607843, 0.1019607843)),
+        macro: .xcodeMacro
+    )
+}
+
+extension Settings.Theme.Style {
+    /// Xcode's preprocessor-macro colours, used as the default for presets that predate the slot:
+    /// `xcode.syntax.identifier.macro.system` in Xcode's Default (Light) and Default (Dark)
+    /// themes, the key Xcode colours an SDK header's `NS_SWIFT_NAME` and `NS_REFINED_FOR_SWIFT`
+    /// with. Regular weight, as Xcode sets it, unlike the bold keywords.
+    public static let xcodeMacro = Settings.Theme.Style.adaptive(
+        light: .rgb(0.391471, 0.220311, 0.124457),
+        dark: .rgb(0.991311, 0.560764, 0.246107)
+    )
+
+    /// Xcode's own current-line fill, used as the default for presets that predate the slot.
+    ///
+    /// Both values sit a hair off their matching background rather than being a distinct
+    /// colour: the point is to locate the caret's line, not to draw attention to it.
+    public static let xcodeCurrentLineHighlight = Settings.Theme.Style.adaptive(
+        light: .rgb(0.909804, 0.94902, 1),
+        dark: .rgb(0.138526, 0.146864, 0.169283)
     )
 }

@@ -1,4 +1,5 @@
 import AppKit
+import AppKitPlus
 import RuntimeViewerCore
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
@@ -6,10 +7,10 @@ import RuntimeViewerApplication
 import SnapKit
 
 /// Popover content for choosing a concrete type for a generic parameter.
-final class SpecializationTypePickerViewController: UXKitViewController<SpecializationTypePickerViewModel> {
+final class SpecializationTypePickerViewController: BaseViewController<SpecializationTypePickerViewModel> {
     // MARK: - Subviews
 
-    private let searchField = NSSearchField()
+    private let searchField = NSFilterSearchField()
 
     private let (scrollView, tableView): (ScrollView, SingleColumnTableView) = SingleColumnTableView.scrollableTableView()
 
@@ -18,7 +19,7 @@ final class SpecializationTypePickerViewController: UXKitViewController<Speciali
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        contentView.hierarchy {
+        containerView.hierarchy {
             searchField
             scrollView
         }
@@ -82,8 +83,9 @@ final class SpecializationTypePickerViewController: UXKitViewController<Speciali
         // Lazy cellViewModel: built inside the cell builder closure so
         // popover open does not pay 10k×~50µs construction cost when an
         // unconstrained generic parameter brings in the full image type
-        // universe. See CLAUDE.md §9 "Lazy Cell ViewModel for large data
-        // sets" and `Documentations/Plans/specialization-typepicker-perf-r2.md`.
+        // universe. See "Lazy cell ViewModels for large data sets" in
+        // RuntimeViewerUsingAppKit/AGENTS.md and
+        // `Documentations/Plans/specialization-typepicker-perf-r2.md`.
         output.filteredRows
             .drive(tableView.rx.items) { (tableView: NSTableView, _: NSTableColumn?, _: Int, row: CandidateBox) -> NSView? in
                 let cellView = tableView.box.makeView(ofClass: RuntimeObjectCellView<SpecializationTypePickerCellViewModel>.self) { .init(contentInsets: .init(top: 4, left: 4, bottom: 4, right: 4)) }

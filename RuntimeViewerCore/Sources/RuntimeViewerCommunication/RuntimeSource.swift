@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension RuntimeSource {
     /// The business role in the communication.
@@ -28,6 +28,16 @@ extension RuntimeSource {
             self.init(rawValue: value)
         }
     }
+}
+
+extension RuntimeSource.Identifier {
+    /// The Mac Catalyst helper's XPC identity.
+    ///
+    /// Lives here rather than in `RuntimeViewerCatalystExtensions` because the
+    /// connection layer keys a decision on it: an XPC server carrying this
+    /// identity must not announce itself to the injected-endpoint registry —
+    /// see `RuntimeXPCMachServiceServerConnection.shouldAnnounceListenerEndpoint(identifier:)`.
+    public static let macCatalyst: Self = "com.RuntimeViewer.RuntimeSource.MacCatalyst"
 }
 
 /// Represents different sources for runtime inspection.
@@ -103,6 +113,65 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
     ///   - role: Whether this endpoint is client or server.
     case directTCP(name: String, host: String?, port: UInt16, role: Role)
 
+    /// A payload injected into a process on another machine, connecting *out* to
+    /// the host that injected it.
+    ///
+    /// This is `localSocket` with the address unpinned, and it exists for one
+    /// measured reason: on a real iOS device the payload inherits the target
+    /// process's sandbox, and the kernel denies `network-bind` to most iOS
+    /// daemons — four of seven targets measured on one device. So the payload
+    /// cannot listen, and the inversion `localSocket` already performs is the
+    /// only shape that works; all that was missing is that `localSocket` dials
+    /// `127.0.0.1`, which does not reach the host from a device.
+    ///
+    /// | Role | Business role | Socket role | Runs in |
+    /// |------|---------------|-------------|---------|
+    /// | `.client` | Client (queries) | **Server** (bind/listen) | The host, Runtime Viewer |
+    /// | `.server` | Server (handles) | **Client** (connect) | The injected payload |
+    ///
+    /// Not ``directTCP``, whose roles are *not* inverted: its server binds, and
+    /// binding is precisely what the target's sandbox refuses.
+    ///
+    /// - Parameters:
+    ///   - name: Display name for the connection.
+    ///   - host: The host's address, as reached from the device. Carried by both
+    ///     sides, and not optional: the business client binds exactly this
+    ///     address rather than every interface, so an address the device could
+    ///     not have reached fails loudly at the host instead of silently at the
+    ///     payload.
+    ///   - port: The port the host listens on. Chosen by the host and handed to
+    ///     the payload, not derived from the identifier the way `localSocket`'s
+    ///     is — the two sides here cannot agree on a hash, because the host must
+    ///     be listening before the payload exists.
+    ///   - identifier: The claim token the host issued for this injection.
+    ///   - role: Whether this endpoint is business client or business server.
+    case injectedTCP(name: String, host: String, port: UInt16, identifier: Identifier, role: Role)
+
+    /// A Mach-O file, a bundle or a dyld shared cache on disk, read without
+    /// running it — file mode.
+    ///
+    /// The identity is `url` alone, standardized when the file is opened;
+    /// `name` is what menus show, and like every other case's it takes no part
+    /// in equality. Where the file's dependencies come from and which slice of
+    /// a fat file is read are configuration, not identity, and travel to the
+    /// process reading it in its launch payload instead.
+    ///
+    /// No transport and no role: an engine on this source reads the file in its
+    /// own process, or — in the app — forwards to the process that does, which
+    /// a credential names.
+    case file(name: String, url: URL)
+
+    /// Frameworks the user loaded into an instance of the framework service of
+    /// their own — Load Frameworks. Unlike a file's, these are loaded and run:
+    /// the instance `dlopen`s them, constructors and all.
+    ///
+    /// The identity is `identifier` alone — every Load Frameworks starts an
+    /// instance of its own, the same frameworks included; `name` is what menus
+    /// show, and `frameworkURL`, the first framework chosen, is what bookmarks
+    /// are filed under. No transport and no role: in the app an engine on this
+    /// source forwards to the instance, which a credential names.
+    case frameworkInstance(name: String, frameworkURL: URL, identifier: Identifier)
+
     public var description: String {
         switch self {
         case .local: return "My Mac"
@@ -110,6 +179,9 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
         case .bonjour(let name, _, _): return name
         case .localSocket(let name, _, _): return name
         case .directTCP(let name, _, _, _): return name
+        case .injectedTCP(let name, _, _, _, _): return name
+        case .file(let name, _): return name
+        case .frameworkInstance(let name, _, _): return name
         }
     }
 
@@ -122,11 +194,12 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
 
     public var remoteRole: Role? {
         switch self {
-        case .local: return nil
+        case .local, .file, .frameworkInstance: return nil
         case .remote(_, _, let role),
              .bonjour(_, _, let role),
              .localSocket(_, _, let role),
-             .directTCP(_, _, _, let role):
+             .directTCP(_, _, _, let role),
+             .injectedTCP(_, _, _, _, let role):
             return role
         }
     }
@@ -143,18 +216,24 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
 }
 
 extension RuntimeSource: Equatable {
-    public static func == (lhs: RuntimeSource, rhs: RuntimeSource) -> Bool {
-        switch (lhs, rhs) {
+    public static func == (leftSource: RuntimeSource, rightSource: RuntimeSource) -> Bool {
+        switch (leftSource, rightSource) {
         case (.local, .local):
             return true
-        case (.remote(_, let lId, let lRole), .remote(_, let rId, let rRole)):
-            return lId == rId && lRole == rRole
-        case (.bonjour(_, let lId, let lRole), .bonjour(_, let rId, let rRole)):
-            return lId == rId && lRole == rRole
-        case (.localSocket(_, let lId, let lRole), .localSocket(_, let rId, let rRole)):
-            return lId == rId && lRole == rRole
-        case (.directTCP(_, let lHost, let lPort, let lRole), .directTCP(_, let rHost, let rPort, let rRole)):
-            return lHost == rHost && lPort == rPort && lRole == rRole
+        case (.remote(_, let leftIdentifier, let leftRole), .remote(_, let rightIdentifier, let rightRole)):
+            return leftIdentifier == rightIdentifier && leftRole == rightRole
+        case (.bonjour(_, let leftIdentifier, let leftRole), .bonjour(_, let rightIdentifier, let rightRole)):
+            return leftIdentifier == rightIdentifier && leftRole == rightRole
+        case (.localSocket(_, let leftIdentifier, let leftRole), .localSocket(_, let rightIdentifier, let rightRole)):
+            return leftIdentifier == rightIdentifier && leftRole == rightRole
+        case (.directTCP(_, let leftHost, let leftPort, let leftRole), .directTCP(_, let rightHost, let rightPort, let rightRole)):
+            return leftHost == rightHost && leftPort == rightPort && leftRole == rightRole
+        case (.injectedTCP(_, let leftHost, let leftPort, let leftIdentifier, let leftRole), .injectedTCP(_, let rightHost, let rightPort, let rightIdentifier, let rightRole)):
+            return leftHost == rightHost && leftPort == rightPort && leftIdentifier == rightIdentifier && leftRole == rightRole
+        case (.file(_, let leftURL), .file(_, let rightURL)):
+            return leftURL == rightURL
+        case (.frameworkInstance(_, _, let leftIdentifier), .frameworkInstance(_, _, let rightIdentifier)):
+            return leftIdentifier == rightIdentifier
         default:
             return false
         }
@@ -183,11 +262,54 @@ extension RuntimeSource: Hashable {
             hasher.combine(host)
             hasher.combine(port)
             hasher.combine(role)
+        case .injectedTCP(_, let host, let port, let identifier, let role):
+            hasher.combine(5)
+            hasher.combine(host)
+            hasher.combine(port)
+            hasher.combine(identifier)
+            hasher.combine(role)
+        case .file(_, let url):
+            hasher.combine(6)
+            hasher.combine(url)
+        case .frameworkInstance(_, _, let identifier):
+            hasher.combine(7)
+            hasher.combine(identifier)
         }
     }
 }
 
 extension RuntimeSource {
+    /// Whether an engine on this source may be advertised to mirror peers.
+    ///
+    /// **This is a wire-compatibility rule, not a policy about usefulness.**
+    /// `engineList` sends `[RuntimeRemoteEngineDescriptor]` as one array, each
+    /// carrying its engine's source, and the source's `Codable` is synthesized
+    /// — so a case added here encodes as a key an older peer has no match for,
+    /// and that peer's decode of the *whole array* throws. Its heartbeat then
+    /// counts the failure as a dead link and stops the engine, so it loses
+    /// every engine mirrored from this Mac, not just the one it could not read.
+    /// Already-shipped peers cannot be fixed, which leaves the sending side.
+    ///
+    /// So a new case starts out **not** mirrorable, and becomes mirrorable only
+    /// once peers that can read it are the only ones left.
+    /// `injectedTCP` is the case this rule was written for: it was added after
+    /// mirroring shipped, so every released peer fails on it. Mirroring an
+    /// injected device process was never a verified path anyway — the engine is
+    /// reachable through its device's own engine, which peers can already see.
+    public var isMirrorableToPeers: Bool {
+        switch self {
+        case .local, .remote, .bonjour, .localSocket, .directTCP:
+            return true
+        // `file` for the same reason, and because a file is opened by the app
+        // that shows it: another Mac has no use for the engine, and reading the
+        // file there would need the file.
+        // `frameworkInstance` too: the frameworks run in an instance this app
+        // started for one of its windows, and end with it.
+        case .injectedTCP, .file, .frameworkInstance:
+            return false
+        }
+    }
+
     /// A stable string identifier for this runtime source, suitable for use as a notification or storage key.
     public var identifier: String {
         switch self {
@@ -195,12 +317,24 @@ extension RuntimeSource {
             return "local"
         case .remote(_, let id, _):
             return id.rawValue
-        case .bonjour(let name, let id, let role):
-            return role.isClient ? "bonjour.\(name)" : "bonjourServer.\(id.rawValue)"
+        case .bonjour(_, let id, let role):
+            // Keyed by the identifier, never the name: a Bonjour client's name
+            // is the peer's *process* display name, which two processes on one
+            // device can share. The identifier carries the process-level key.
+            return role.isClient ? "bonjour.\(id.rawValue)" : "bonjourServer.\(id.rawValue)"
         case .localSocket(_, let id, let role):
             return role.isClient ? id.rawValue : "localSocketServer.\(id.rawValue)"
         case .directTCP(let name, let host, let port, let role):
             return role.isClient ? "tcp.\(name).\(host ?? "").\(port)" : "tcpServer.\(name).\(port)"
+        case .injectedTCP(_, _, _, let claimToken, let role):
+            // Prefixed on both sides, unlike `localSocket`, whose business
+            // client returns the bare identifier because a caller parses a pid
+            // back out of it. Nothing parses this one — it is a claim token.
+            return role.isClient ? "injectedTCP.\(claimToken.rawValue)" : "injectedTCPServer.\(claimToken.rawValue)"
+        case .file(_, let url):
+            return "file.\(url.path)"
+        case .frameworkInstance(_, _, let identifier):
+            return "frameworkInstance.\(identifier.rawValue)"
         }
     }
 }

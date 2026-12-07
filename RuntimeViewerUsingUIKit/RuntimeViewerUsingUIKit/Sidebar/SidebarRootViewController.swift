@@ -65,15 +65,16 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
     override func setupBindings(for viewModel: ViewModel) {
         super.setupBindings(for: viewModel)
 
-        let input = ViewModel.Input(clickedNode: collectionView.rx.modelSelected(SidebarRootCellViewModel.self).asSignal(), selectedNode: .never(), searchString: searchBar.rx.text.asSignalOnErrorJustComplete().filterNil())
+        let input = ViewModel.Input(clickedNode: collectionView.rx.modelSelected(SidebarRootCellViewModel.self).asSignal(), selectedNode: .never(), filter: searchBar.rx.text.asSignalOnErrorJustComplete().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes())
 
         let output = viewModel.transform(input)
 
         output.nodes.drive(collectionView.rx.nodes(source:)) { (collectionView: UICollectionView, indexPath: IndexPath, viewModel: SidebarRootCellViewModel, cell: UICollectionViewListCell) in
             var content = cell.defaultContentConfiguration()
             content.textProperties.allowsDefaultTighteningForTruncation = false
-            content.attributedText = viewModel.name
-            content.image = viewModel.icon
+            content.attributedText = viewModel.appearance.name.attributedString(in: .list)
+            content.image = viewModel.appearance.icon?.image
+            content.imageProperties.tintColor = viewModel.appearance.iconColor.color
             cell.contentConfiguration = content
             cell.indentationWidth = 8
         }

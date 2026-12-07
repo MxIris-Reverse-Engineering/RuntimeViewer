@@ -8,8 +8,30 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
     
     override var isReorderable: Bool { true }
     
-    private let removeBookmarkRelay = PublishRelay<Int>()
-    
+    private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    /// Edit ▸ Copy (⌘C): the selected row's name.
+    @objc func copy(_ sender: Any?) {
+        copySelectedRowName()
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        if aSelector == #selector(copy(_:)) {
+            return canCopySelectedRowName
+        }
+        return super.responds(to: aSelector)
+    }
+
+    /// Delete removes the selected bookmark, as its context menu's Remove
+    /// Bookmark does — only on a bookmark row, not on a specialization
+    /// listed below one.
+    override func handleKeyDown(_ event: NSEvent) -> Bool {
+        guard event.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil
+        else { return super.handleKeyDown(event) }
+        removeBookmarkRelay.accept(selectedCellViewModel)
+        return true
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -23,7 +45,7 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
         super.setupBindings(for: viewModel)
         
         let input = SidebarRuntimeObjectBookmarkViewModel.Input(
-            moveBookmark: outlineView.rx.nodeMoved().asSignal(),
+            moveBookmark: outlineView.rx.nodeMoved().asSignal().compactMap { ListMove($0) },
             removeBookmark: removeBookmarkRelay.asSignal(),
         )
         
@@ -36,36 +58,18 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
         imageLoadedView.emptyLabel.stringValue = "No Bookmarks"
     }
     
-    override func contextMenuItems(for cellViewModel: SidebarRuntimeObjectCellViewModel, clickedRow: Int) -> [SidebarRuntimeObjectMenuItem] {
+    override func contextMenuItems(for cellViewModel: SidebarRuntimeObjectCellViewModel, clickedRow: Int) -> [ContextMenuItem] {
         var items = super.contextMenuItems(for: cellViewModel, clickedRow: clickedRow)
         // Only root-level bookmark rows can be removed; nested specialization
         // children have no standalone bookmark to delete.
-        if outlineView.parent(forItem: cellViewModel) == nil, let index = outlineView.rootIndex(forRow: clickedRow) {
+        if outlineView.parent(forItem: cellViewModel) == nil {
             items.append(
-                SidebarRuntimeObjectMenuItem(title: "Remove Bookmark", image: SFSymbols(systemName: .bookmark).nsuiImgae) { [weak self] in
+                ContextMenuItem(title: "Remove Bookmark", image: SFSymbols(systemName: .bookmark).nsuiImage) { [weak self] in
                     guard let self else { return }
-                    removeBookmarkRelay.accept(index)
+                    removeBookmarkRelay.accept(cellViewModel)
                 }
             )
         }
         return items
-    }
-}
-
-extension NSOutlineView {
-    func rootIndex(forRow row: Int) -> Int? {
-        guard row >= 0, let initialItem = self.item(atRow: row) else {
-            return nil
-        }
-        
-        var currentItem = initialItem
-        
-        while let parent = self.parent(forItem: currentItem) {
-            currentItem = parent
-        }
-        
-        let index = self.childIndex(forItem: currentItem)
-        
-        return index != -1 ? index : nil
     }
 }

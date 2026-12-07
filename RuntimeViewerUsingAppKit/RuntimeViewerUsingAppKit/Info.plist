@@ -18,6 +18,24 @@
 			<key>NSDocumentClass</key>
 			<string>$(PRODUCT_MODULE_NAME).Document</string>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Mach-O File or Bundle</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.unix-executable</string>
+				<string>com.apple.mach-o-binary</string>
+				<string>com.apple.mach-o-dylib</string>
+				<string>com.apple.bundle</string>
+				<string>public.folder</string>
+			</array>
+			<key>NSDocumentClass</key>
+			<string>$(PRODUCT_MODULE_NAME).Document</string>
+		</dict>
 	</array>
 	<key>NSBonjourServices</key>
 	<array>
@@ -30,10 +48,18 @@
 	</dict>
 	<key>RuntimeViewerBuildDate</key>
 	<string>$(RUNTIME_VIEWER_BUILD_DATE)</string>
+	<key>RuntimeViewerCatalystServiceBundleIdentifier</key>
+	<string>$(RUNTIME_VIEWER_CATALYST_SERVICE_BUNDLE_IDENTIFIER)</string>
 	<key>RuntimeViewerGitBranch</key>
 	<string>$(RUNTIME_VIEWER_GIT_BRANCH)</string>
 	<key>RuntimeViewerGitCommit</key>
 	<string>$(RUNTIME_VIEWER_GIT_COMMIT)</string>
+	<key>RuntimeViewerLocalServiceBundleIdentifier</key>
+	<string>$(RUNTIME_VIEWER_LOCAL_SERVICE_BUNDLE_IDENTIFIER)</string>
+	<key>RuntimeViewerFileServiceBundleIdentifier</key>
+	<string>$(RUNTIME_VIEWER_FILE_SERVICE_BUNDLE_IDENTIFIER)</string>
+	<key>RuntimeViewerFrameworkServiceBundleIdentifier</key>
+	<string>$(RUNTIME_VIEWER_FRAMEWORK_SERVICE_BUNDLE_IDENTIFIER)</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>

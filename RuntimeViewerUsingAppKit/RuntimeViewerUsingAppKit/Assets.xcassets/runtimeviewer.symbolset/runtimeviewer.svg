@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 3300 2200">
+ <!--RuntimeViewer's own symbol, after Xcode 27's project icon (`doc-project`, which the window title
+      shows as a frame with a hammer in it): the same frame with the app icon's magnifier in place of
+      the hammer.
+      - The frame is doc-project's two outer contours, unchanged, from the Xcode 27 template exported
+        into XCOrganizer (XCOrganizerUICore/Resources/XcodeSymbols.xcassets/doc-project.symbolset).
+        doc-project's filled inner plate and hammer are left out: the title draws its frame hollow.
+      - The magnifier keeps the app icon's proportions (Resources/AppIcon.icon: handle at 45 degrees,
+        its tip 2.19 lens radii from the lens centre), centred in the frame. Lens radius and stroke:
+        20.5 and 2.25 ultralight, 20 and 6.6 regular, 19.5 and 9.5 black.
+      - The margins are symmetric, unlike doc-project's, so that the title centres the frame.
+      Each master is one path with the same commands in the same order, so that actool can
+      interpolate the weights: the frame's outer and inner contours (opposite directions), the
+      magnifier as one outline (lens and handle merged, so no fill rule is needed), the lens's hole.
+      The template's layout is the one Private Symbols writes (its fixture.frame).-->
+ <style>.SFSymbolsPreviewWireframe {fill:none;opacity:1.0;stroke:black;stroke-width:0.5}</style>
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+  <text id="descriptive-name" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1969)">Generated from runtimeviewer</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.541" y2="1055.541"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.541" y2="1485.541"/>
+  <line id="right-margin-Black-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="2992.14" x2="2992.14" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Black-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="2874.659" x2="2874.659" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1507.594" x2="1507.594" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1392.094" x2="1392.094" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Ultralight-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="616.401" x2="616.401" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Ultralight-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="503.022" x2="503.022" y1="600.785" y2="720.121"/>
+ </g>
+ <g id="Symbols">
+  <g id="Black-S" transform="matrix(1 0 0 1 2874.659 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M39.4040 11.0842L78.0760 11.0842C93.9450 11.0842 105.0300 0.0002 105.0300 -15.8688L105.0300 -54.5408C105.0300 -70.4098 93.9450 -81.4938 78.0760 -81.4938L39.4040 -81.4938C23.5350 -81.4938 12.4510 -70.4098 12.4510 -54.5408L12.4510 -15.8688C12.4510 0.0002 23.5350 11.0842 39.4040 11.0842ZM78.0760 -0.1468L39.4040 -0.1468C29.1500 -0.1468 23.6810 -5.6158 23.6810 -15.8698L23.6810 -54.5418C23.6810 -64.7958 29.1500 -70.2648 39.4040 -70.2648L78.0760 -70.2648C88.3300 -70.2648 93.7990 -64.7958 93.7990 -54.5418L93.7990 -15.8698C93.7990 -5.6158 88.3300 -0.1468 78.0760 -0.1468ZM69.428 -31.234L82.893 -17.769C84.748 -15.914 84.748 -12.907 82.893 -11.052C81.038 -9.197 78.031 -9.197 76.176 -11.052L62.711 -24.517C54.264 -19.461 43.374 -21.494 37.32 -29.257C31.266 -37.019 31.947 -48.077 38.908 -55.038C45.869 -61.998 56.926 -62.679 64.689 -56.625C72.451 -50.571 74.484 -39.681 69.428 -31.234ZM52.696 -51.249C47.174 -51.249 42.696 -46.772 42.696 -41.249C42.696 -35.726 47.174 -31.249 52.696 -31.249C58.219 -31.249 62.696 -35.726 62.696 -41.249C62.696 -46.772 58.219 -51.249 52.696 -51.249Z"/>
+  </g>
+  <g id="Regular-S" transform="matrix(1 0 0 1 1392.094 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M34.5000 10.1000L81.1000 10.1000C94.7000 10.1000 103.0000 1.7000 103.0000 -11.7000L103.0000 -58.7000C103.0000 -72.1000 94.7000 -80.5000 81.1000 -80.5000L34.5000 -80.5000C20.8000 -80.5000 12.5000 -72.1000 12.5000 -58.7000L12.5000 -11.7000C12.5000 1.7000 20.8000 10.1000 34.5000 10.1000ZM81.1000 3.1000L34.5000 3.1000C24.4000 3.1000 19.5000 -1.8000 19.5000 -11.7000L19.5000 -58.7000C19.5000 -68.7000 24.4000 -73.4000 34.5000 -73.4000L81.1000 -73.4000C91.2000 -73.4000 96.0000 -68.7000 96.0000 -58.7000L96.0000 -11.7000C96.0000 -1.8000 91.2000 3.1000 81.1000 3.1000ZM68.063 -29.554L82.752 -14.865C84.041 -13.576 84.041 -11.486 82.752 -10.198C81.464 -8.909 79.374 -8.909 78.085 -10.198L63.396 -24.887C54.926 -18.845 43.239 -20.306 36.517 -28.246C29.794 -36.186 30.282 -47.954 37.639 -55.311C44.996 -62.668 56.764 -63.156 64.704 -56.433C72.644 -49.711 74.105 -38.024 68.063 -29.554ZM51.781 -54.569C44.38 -54.569 38.381 -48.57 38.381 -41.169C38.381 -33.768 44.38 -27.769 51.781 -27.769C59.182 -27.769 65.181 -33.768 65.181 -41.169C65.181 -48.57 59.182 -54.569 51.781 -54.569Z"/>
+  </g>
+  <g id="Ultralight-S" transform="matrix(1 0 0 1 503.022 696)">
+   <path class="SFSymbolsPreviewWireframe" d="M29.1500 9.1312L84.2770 9.1312C94.9700 9.1312 100.9280 2.9792 100.9280 -7.5188L100.9280 -62.6948C100.9280 -73.1928 94.9710 -79.3448 84.2770 -79.3448L29.1500 -79.3448C18.4080 -79.3448 12.4510 -73.3878 12.4510 -62.6948L12.4510 -7.5188C12.4510 3.1262 18.4080 9.1312 29.1500 9.1312ZM84.2770 6.9342L29.1500 6.9342C19.9700 6.9342 14.6480 1.6122 14.6480 -7.5188L14.6480 -62.6948C14.6480 -71.8748 19.9700 -77.1478 29.1500 -77.1478L84.2770 -77.1478C93.4570 -77.1478 98.7300 -71.7768 98.7300 -62.6948L98.7300 -7.5188C98.7300 1.5142 93.4570 6.9342 84.2770 6.9342ZM66.171 -27.216L82.648 -10.74C83.087 -10.3 83.087 -9.588 82.648 -9.149C82.208 -8.709 81.496 -8.709 81.057 -9.149L64.58 -25.625C56.311 -18.217 43.646 -18.739 36.014 -26.802C28.382 -34.865 28.556 -47.539 36.406 -55.39C44.257 -63.241 56.931 -63.415 64.994 -55.782C73.058 -48.15 73.579 -35.486 66.171 -27.216ZM50.902 -59.144C40.823 -59.144 32.652 -50.974 32.652 -40.894C32.652 -30.815 40.823 -22.644 50.902 -22.644C60.981 -22.644 69.152 -30.815 69.152 -40.894C69.152 -50.974 60.981 -59.144 50.902 -59.144Z"/>
+  </g>
+ </g>
+</svg>

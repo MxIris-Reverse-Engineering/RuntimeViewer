@@ -1,9 +1,10 @@
 #if os(macOS)
 
 import SwiftUI
+import Combine
 import Dependencies
 import RuntimeViewerSettings
-import RuntimeViewerUI
+import UIFoundationSettingsUI
 
 struct UpdateSettingsView: View {
     @Dependency(\.updaterClient) private var updaterClient
@@ -21,13 +22,27 @@ struct UpdateSettingsView: View {
             Section {
                 LabeledContent("Current Version", value: updaterClient.currentVersionDisplay)
                 LabeledContent("Last Check",
-                               value: Self.lastCheckDisplay(updaterClient.lastCheckDate, now: now))
-                if let error = updaterClient.lastCheckError {
-                    LabeledContent("Last Check Error") {
-                        Text(error.localizedDescription)
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
-                            .multilineTextAlignment(.trailing)
+                               value: UpdaterClient.lastCheckDisplay(for: updaterClient.lastCheckDate, relativeTo: now))
+                if let result = updaterClient.lastCheckResult {
+                    LabeledContent("Result") {
+                        switch result {
+                        case .upToDate:
+                            Label {
+                                Text("Up to date")
+                            } icon: {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.green)
+                            }
+                        case .failed(let message):
+                            Label {
+                                Text(message)
+                                    .textSelection(.enabled)
+                                    .multilineTextAlignment(.trailing)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.orange)
+                            }
+                        }
                     }
                 }
                 HStack {
@@ -71,13 +86,6 @@ struct UpdateSettingsView: View {
             }
         }
         .onReceive(ticker) { now = $0 }
-    }
-
-    private static func lastCheckDisplay(_ date: Date?, now: Date) -> String {
-        guard let date else { return "Never" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: now)
     }
 }
 

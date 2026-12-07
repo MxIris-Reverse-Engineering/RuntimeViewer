@@ -2,21 +2,6 @@
 <Workspace
    version = "1.0">
    <FileRef
-      location = "container:../MachOKit">
-   </FileRef>
-   <FileRef
-      location = "container:../MachOObjCSection">
-   </FileRef>
-   <FileRef
-      location = "container:../MachOSwiftSection">
-   </FileRef>
-   <FileRef
-      location = "container:../swift-demangling">
-   </FileRef>
-   <FileRef
-      location = "container:../swift-semantic-string">
-   </FileRef>
-   <FileRef
       location = "group:RuntimeViewerCore">
    </FileRef>
    <FileRef
@@ -24,6 +9,9 @@
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerMCP">
+   </FileRef>
+   <FileRef
+      location = "group:RuntimeViewerCommandLine">
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit.xcodeproj">

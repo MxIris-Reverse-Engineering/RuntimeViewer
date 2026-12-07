@@ -1,0 +1,16 @@
+# The release of the reconstructed SourceEditor frameworks that official builds of RuntimeViewer
+# carry. They are a rebuild of Xcode 26.6's frameworks of the same names, released as xcframeworks in
+# the private repository github.com/Mx-Iris/SourceEditor.
+#
+# FetchSourceEditorScript.sh downloads this release into Frameworks/ beside this file, and the app's
+# Embed SourceEditor Frameworks build phase copies it into the app. A build without them shows
+# interfaces in the built-in text view.
+#
+# To move to another release, run ./UpdateSourceEditorScript.sh [<version>]. It writes the version
+# and the four SHA-256 values, each the checksum that release's own Package.swift gives for the
+# framework's zip, and downloads the release.
+version 27.2.1
+SourceEditor 5edb28b20beeb2f4509442db393b9ae5a24de54443fed23359df50dd04f318e8
+SourceModel 371da637e81571e913722012f399cb17953c454e4a3b873fef666d9221073c2b
+SourceModelSupport 0ef0baf3ab80fc6e175ccfc4c7c9934a305efc349e08afab9ccb8bbda96bfb2d
+_CodeCompletionFoundation 108c894adc8f5ddf446e74f1fb44f6be8571f4ddc02f690e9d2d44d0ce046505

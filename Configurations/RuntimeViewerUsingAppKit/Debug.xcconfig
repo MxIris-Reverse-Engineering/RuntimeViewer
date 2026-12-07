@@ -1,15 +1,51 @@
 #include "../CodeSigning.xcconfig"
-//#include "../Shared/Debug.xcconfig"
+#include "Shared.xcconfig"
+
+// RUNTIME_VIEWER_SERVICE_NAME, the privileged helper daemon's name; the file explains who reads it.
+#include "../ServiceName/Debug.xcconfig"
+
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+ONLY_ACTIVE_ARCH = YES
+PRODUCT_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_APP_DEBUG_BUNDLE_IDENTIFIER)
+PRODUCT_NAME = RuntimeViewer-Debug
+SWIFT_OPTIMIZATION_LEVEL = -Onone
 
 SMPrivilegedExecutable = $(RUNTIME_VIEWER_DEBUG_SM_PRIVILEGED_EXECUTABLE)
 
-// LaunchDaemon helper identity for Debug builds. (Debug-arm64e overrides this in the app
-// target's Debug-arm64e build settings with dev.arm64e.mxiris.runtimeviewer.service.)
-// Single build-time source consumed by the merged service target's PRODUCT_NAME, the
-// build-time-generated launchd plist (name / Label / MachServices / EnvironmentVariables),
-// and the app Info.plist RuntimeViewerServiceName key. At runtime RuntimeViewerMachServiceName
-// reads it back: launchd env for the daemon, Info.plist for the app.
-RUNTIME_VIEWER_SERVICE_NAME = dev.mxiris.runtimeviewer.service
+// Which of the Icon Composer documents under Resources/ the app ships, along two axes.
+//
+// The configuration and the release channel pick the base name. This configuration — and
+// Debug-arm64e, which includes this file — takes AppIconDebug, the app icon with a DEBUG badge, so
+// a development build is told apart from an installed release; Release.xcconfig takes AppIcon.
+// ArchiveScript.sh overrides RUNTIME_VIEWER_APP_ICON_BASE_NAME with AppIconBeta on the beta / RC
+// channel, whatever the configuration. It goes through a variable rather than overriding
+// ASSETCATALOG_COMPILER_APPICON_NAME on the xcodebuild command line, because a command-line
+// override reaches every target in the scheme — including RuntimeViewerCatalystHelper, whose icon
+// is its own CatalystHelperIcon document and has neither a beta nor a debug variant to switch to.
+//
+// The toolchain then picks the variant: Xcode 26's actool cannot open an Icon Composer 27
+// document at all — a top-level "features" key makes it fail with `Could not open` and write no
+// output whatsoever — so a build under Xcode 26 gets the generated AppIconXcode26 /
+// AppIconBetaXcode26 / AppIconDebugXcode26 documents. An undefined
+// RUNTIME_VIEWER_APP_ICON_VARIANT_<version> expands to nothing, so Xcode 27 and everything after
+// it get the Icon Composer 27 originals.
+// Regenerate the variants with Resources/AppIconTools/GenerateXcode26IconDocuments.swift.
+RUNTIME_VIEWER_APP_ICON_BASE_NAME = AppIconDebug
+RUNTIME_VIEWER_APP_ICON_VARIANT_2600 = Xcode26
+RUNTIME_VIEWER_APP_ICON_NAME = $(RUNTIME_VIEWER_APP_ICON_BASE_NAME)$(RUNTIME_VIEWER_APP_ICON_VARIANT_$(XCODE_VERSION_MAJOR))
+
+// The local XPC service this configuration embeds; feeds the app Info.plist key
+// RuntimeViewerLocalServiceBundleIdentifier. (Debug-arm64e overrides it.)
+RUNTIME_VIEWER_LOCAL_SERVICE_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_LOCAL_SERVICE_DEBUG_BUNDLE_IDENTIFIER)
+
+// The Mac Catalyst XPC service this configuration embeds; feeds the app Info.plist key
+// RuntimeViewerCatalystServiceBundleIdentifier. (Debug-arm64e overrides it.)
+RUNTIME_VIEWER_CATALYST_SERVICE_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_CATALYST_SERVICE_DEBUG_BUNDLE_IDENTIFIER)
+
+// The file XPC service this configuration embeds; feeds the app Info.plist key
+// RuntimeViewerFileServiceBundleIdentifier. (Debug-arm64e overrides it.)
+RUNTIME_VIEWER_FILE_SERVICE_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_FILE_SERVICE_DEBUG_BUNDLE_IDENTIFIER)
+RUNTIME_VIEWER_FRAMEWORK_SERVICE_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_FRAMEWORK_SERVICE_DEBUG_BUNDLE_IDENTIFIER)
 
 RUNTIME_VIEWER_BUILD_DATE = unknown
 RUNTIME_VIEWER_GIT_BRANCH = unknown
@@ -19,3 +55,4 @@ RUNTIME_VIEWER_GIT_COMMIT = unknown
 // comment rule makes URL values awkward to express here.
 // Matching EdDSA private key lives in the login Keychain; see Documentations/SparkleRelease.md.
 SPARKLE_PUBLIC_ED_KEY = jlL11Arlrn0YtrQn66hxwUZeBI6dFxP2Wluq6eEYzss=
+

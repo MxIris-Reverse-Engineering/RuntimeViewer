@@ -7,6 +7,7 @@ import RuntimeViewerCore
 private enum Anchors {
     static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Foundation"
     static let swiftUIPath = "/System/Library/Frameworks/SwiftUI.framework/SwiftUI"
+    static let appKitPath = "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
     static let libobjcPath = "/usr/lib/libobjc.A.dylib"
 }
 
@@ -194,6 +195,54 @@ struct RelationshipsTests {
         }
     }
 
+    /// The dedup above holds just as well when a bridged subclass is dropped
+    /// altogether — which every one was: the lookup remangled the whole
+    /// `_TtC…` demangling, a type mangling (`$s…CD`), against keys that are
+    /// the bare type (`…C`), so no bridged class ever materialized. Foundation's
+    /// Swift half has classes deriving straight from `NSObject`; they reach the
+    /// Objective-C class list as bridged classes and must come back as their
+    /// Swift selves.
+    @Test("Bridged subclasses surface as their Swift classes")
+    func bridgedSubclassesSurface() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "test-rel-bridged-surface")
+        try await engine.connect()
+        try await engine.loadAndAwaitIndexed(Anchors.libobjcPath)
+        try await engine.loadAndAwaitIndexed(Anchors.foundationPath)
+
+        let nsObject = try await engine.findNSObject()
+        let relationships = try await engine.relationships(for: nsObject)
+
+        // An `NSObject` target takes only the Objective-C arm, so every Swift
+        // class here came through the bridged lookup.
+        #expect(relationships.subclasses.contains { $0.kind == .swift(.type(.class)) }, "no bridged Swift subclass of NSObject surfaced")
+    }
+
+    /// `NSScrollPocket` is AppKit's Swift class declared `@objc(NSScrollPocket)`:
+    /// a bridged subclass of `NSView` whose runtime name is no Swift mangling.
+    /// It must come back as its Swift class like any other bridged subclass,
+    /// not drop out of the list.
+    @Test(
+        "A bridged subclass renamed with @objc(…) surfaces as its Swift class",
+        .enabled(
+            if: ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)),
+            "NSScrollPocket ships with macOS 26's AppKit"
+        )
+    )
+    func renamedBridgedSubclassSurfaces() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "test-rel-renamed-bridged-surface")
+        try await engine.connect()
+        try await engine.loadAndAwaitIndexed(Anchors.appKitPath)
+
+        let objects = try await engine.objects(in: Anchors.appKitPath)
+        let nsView = try #require(objects.first { $0.name == "NSView" && $0.kind == .objc(.type(.class)) })
+        let relationships = try await engine.relationships(for: nsView)
+
+        #expect(
+            relationships.subclasses.contains { $0.kind == .swift(.type(.class)) && $0.displayName == "AppKit.NSScrollPocket" },
+            "NSScrollPocket did not surface as a Swift subclass of NSView"
+        )
+    }
+
     // MARK: - Test 7: Transitive exclusion
 
     @Test("Transitive protocol conformance is not synthesized")
@@ -231,12 +280,12 @@ struct RelationshipsTests {
         try await engine.connect()
         try await engine.loadAndAwaitIndexed(Anchors.foundationPath)
 
-        // Find any Swift class with secondaryKind that signals it's bridged
+        // Find any Swift class marked `.isSwiftClass`, which signals it's bridged
         // to ObjC, AND has a same-image subclass (so the three-layer chain
         // exists). If no such anchor is available, skip.
         let allObjects = try await engine.objects(in: Anchors.foundationPath)
         let bridgedSwiftClasses = allObjects.filter {
-            $0.kind == .swift(.type(.class)) || ($0.kind == .objc(.type(.class)) && $0.secondaryKind == .swift(.type(.class)))
+            $0.kind == .swift(.type(.class)) || ($0.kind == .objc(.type(.class)) && $0.properties.contains(.isSwiftClass))
         }
         var anchor: RuntimeObject?
         for candidate in bridgedSwiftClasses {
@@ -277,5 +326,43 @@ struct RelationshipsTests {
         let relationships = try await engine.relationships(for: category)
         #expect(relationships.subclasses.isEmpty)
         #expect(relationships.conformingTypes.isEmpty)
+    }
+
+    // MARK: - Test 9: Swift conformers follow the protocol, not its printed name
+
+    /// One protocol reaches `relationships(for:)` under more than one printed
+    /// name: the sidebar lists a protocol nested in a type by its own short
+    /// name, while a jump materializes it under its qualified one. Both name
+    /// the same protocol and must find the same conformers. The short form is
+    /// built from a root protocol by swapping its `displayName`, because
+    /// Foundation declares no nested protocol to take one from.
+    @Test("Swift protocol conformers do not depend on the name the protocol is printed under")
+    func swiftProtocolConformersIgnoreDisplayName() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "test-rel-9")
+        try await engine.connect()
+        try await engine.loadAndAwaitIndexed(Anchors.foundationPath)
+
+        let allObjects = try await engine.objects(in: Anchors.foundationPath)
+        var anchor: (qualifiedForm: RuntimeObject, conformers: [RuntimeObject])?
+        for candidate in allObjects where candidate.kind == .swift(.type(.protocol)) && candidate.displayName.contains(".") {
+            let conformers = try await engine.relationships(for: candidate).conformingTypes
+            if !conformers.isEmpty {
+                anchor = (candidate, conformers)
+                break
+            }
+        }
+        let (qualifiedForm, expectedConformers) = try #require(anchor, "No Swift protocol with conformers found in Foundation.")
+        let shortForm = RuntimeObject(
+            name: qualifiedForm.name,
+            displayName: qualifiedForm.displayName.components(separatedBy: ".").last ?? qualifiedForm.displayName,
+            kind: qualifiedForm.kind,
+            imagePath: qualifiedForm.imagePath,
+            children: qualifiedForm.children,
+            properties: qualifiedForm.properties
+        )
+
+        let conformers = try await engine.relationships(for: shortForm).conformingTypes
+
+        #expect(conformers.map(\.name) == expectedConformers.map(\.name))
     }
 }
