@@ -24,6 +24,11 @@ open class StatefulOutlineView: OutlineView {
     /// runtime-object lists, whose view models keep their cells across reloads, turn it on.
     open var preservesSelectedItemAcrossReloads = false
 
+    /// The cell views on screen when the last `reloadData()` started, by identifier, taken off
+    /// their rows and handed out again by `makeView(withIdentifier:owner:)` before AppKit makes new
+    /// ones; dropped once the next display is over. See *Reusing the Cells on Screen*.
+    private var cellViewsKeptAcrossReload: [NSUserInterfaceItemIdentifier: [NSView]] = [:]
+
     // MARK: - Expansion Autosave Configuration
     //
     // Manual replacement for NSOutlineView's `autosaveExpandedItems`. The
@@ -335,6 +340,7 @@ open class StatefulOutlineView: OutlineView {
             nil
         }
 
+        keepCellViewsOnScreen()
         dataStructureVersion &+= 1
         super.reloadData()
 
@@ -355,6 +361,54 @@ open class StatefulOutlineView: OutlineView {
                 deselectAll(nil)
             } else if rowAfterReload != selectedRow {
                 selectRowIndexes(IndexSet(integer: rowAfterReload), byExtendingSelection: false)
+            }
+        }
+    }
+
+    // MARK: - Reusing the Cells on Screen
+
+    /// Hands out a cell kept from the cells on screen when the last `reloadData()` started, ahead
+    /// of AppKit's own reuse queue. Do not remove it, nor the call in `reloadData()` that keeps
+    /// the cells.
+    ///
+    /// AppKit's `reloadData()` throws away the cells on screen and makes a new one for every row
+    /// the next layout shows: the sidebar's object list made 37 cells, each laid out four or five
+    /// times, on every keystroke in its filter field — about 39 ms of the 48 to 74 ms a keystroke
+    /// took, whatever the number of rows. Handed back, the same cells are only rebound and laid out
+    /// twice, and a reload took about half as long (proposal
+    /// `sidebar-outline-refresh-performance`). Every list reaches this through
+    /// `box.makeView(ofClass:)`, which asks the table first. A kept cell goes out only under the
+    /// identifier it had, after `prepareForReuse()`, as one from AppKit's queue would; a cell's
+    /// binding must therefore replace everything the previous row set, as it must for scrolling.
+    /// `StatefulOutlineViewCellReuseTests` fails if a reload makes new cells again.
+    open override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
+        if let keptCellView = cellViewsKeptAcrossReload[identifier]?.popLast() {
+            keptCellView.prepareForReuse()
+            return keptCellView
+        }
+        return super.makeView(withIdentifier: identifier, owner: owner)
+    }
+
+    /// Drops the kept cells no row took. The rows ask for their cells while the window lays out or
+    /// prepares to draw after a reload, so by the end of this the cells still kept have no row; a
+    /// window that does not draw keeps them until the next reload replaces them.
+    open override func viewWillDraw() {
+        super.viewWillDraw()
+        cellViewsKeptAcrossReload.removeAll()
+    }
+
+    /// Takes the cells on screen off their rows and keeps them by identifier. They come off their
+    /// rows because AppKit may hand the discarded row views out again, and a cell left on one would
+    /// make a second cell on that row; a cell without an identifier could not be handed back under
+    /// the right one, so it stays where it is.
+    private func keepCellViewsOnScreen() {
+        enumerateAvailableRowViews { rowView, _ in
+            for columnIndex in 0 ..< rowView.numberOfColumns {
+                guard let cellView = rowView.view(atColumn: columnIndex) as? NSView,
+                      let identifier = cellView.identifier
+                else { continue }
+                cellView.removeFromSuperview()
+                cellViewsKeptAcrossReload[identifier, default: []].append(cellView)
             }
         }
     }

@@ -1,6 +1,6 @@
 # Draft - 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-07
 - **最后更新**: 2026-12-07
@@ -296,17 +296,17 @@ if !supportsSections {
 
 ## 落地步骤
 
-1. **刷新时复用屏幕上的 cell** —— 改动地图第 1、2 行
+1. **刷新时复用屏幕上的 cell**（已完成）—— 改动地图第 1、2 行
    - 依赖：无
    - 行为：
      - `reloadDataHandsTheCellsOnScreenToTheReloadedRows`
      - `aReusedCellShowsTheRowItWasHandedTo`
-     - `aReloadLeavesOneCellPerRow`
-     - `cellsNotHandedOutAreReleasedAfterTheNextDisplay`
+     - `aReusedCellIsPreparedForReuseFirst`
+     - `aReloadLeavesOneCellPerRow`（刷新后 200 行与 5 行两种：每行恰好一个 cell，没发出去的不留在列表里）
      - `aCellIsNeverHandedOutUnderAnotherIdentifier`
      - `scrollingStillReusesCellsAsBefore`
    - 验收：先跑新测试看它在改动前失败，再跑 `StatefulOutlineView` 的全部测试（`--filter StatefulOutlineView`）全绿；然后在 MacBook 上跑基准测试 `cells built per operation` 与 `loading the list and reloading it` → 「reload through the adapter」一行 `new cells 0`，`reload | sidebar | rows 20000` 中位不高于 45 ms（基线 64 ms）
-   - 证据：（实现时填）
+   - 证据：MacBook Pro（M2 Pro），`swift test -c release -Xswiftc -enable-testing`。改动前 `--filter StatefulOutlineViewCellReuseTests` 退出码 1，只有 `a reload hands the cells on screen to the reloaded rows` 失败（`createdCellCount == 0` 与 `isSubset(of:)` 两处）。改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，7 个 suite、26 个测试全过。基准测试退出码 0：`cells built | reload through the adapter | rows 20000 | cells 37 | new cells 0 | cell layout passes 74`（改动前 `new cells 37`、`148`），`filter cleared` 也是 `new cells 0`；`reload | sidebar | rows 20000 | median 41.72 ms`（基线 64.49），`rows 2000` 23.54 ms（基线 47.55）。
 
 2. **展开合并进一次批量更新** —— 改动地图第 3、4 行
    - 依赖：无
@@ -350,3 +350,4 @@ C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
 | 2026-12-07 | 范围 | 用户决定 cell 布局重写不放进本提案，落地后再测；cell 复用只放在 RV 的 `StatefulOutlineView`，不搬进 UIFoundation。 |
 | 2026-12-07 | Accepted | 用户批准，开始实现。功能分支先并入最新的 `next`（函数清单与注解反汇编那批提交）。 |
 | 2026-12-07 | 实现方式 | 带验收；在当前会话里实现，没有每步交给 subagent。 |
+| 2026-12-07 | 第 1 步行为清单 | 「没发出去的 cell 在下一次绘制后释放」改为观察列表里留下的 cell：刷新到 5 行后，列表里的 cell 数等于屏幕上的行数（`aReloadLeavesOneCellPerRow` 的第二种参数）；释放与否取决于 AppKit 是否还持有被丢弃的行视图，测不准。另加 `aReusedCellIsPreparedForReuseFirst`，与 AppKit 自己的复用队列一致。 |
