@@ -142,24 +142,47 @@ open class StatefulOutlineView: OutlineView {
     }
 
     private func restoreExpansionState() {
-        collapseItem(nil, collapseChildren: true)
-
-        var rowIndex = 0
-
-        while rowIndex < numberOfRows {
-            guard let item = item(atRow: rowIndex) else {
-                rowIndex += 1
-                continue
-            }
-
-            if let hashableItem = item as? AnyHashable, savedExpandedItems.contains(hashableItem) {
-                expandItem(item)
-            }
-
-            rowIndex += 1
+        performInOneRowUpdate {
+            collapseItem(nil, collapseChildren: true)
         }
-
+        expandLevelByLevel(savedExpandedItems)
         savedExpandedItems.removeAll()
+    }
+
+    // MARK: - Expanding Many Rows
+
+    /// Runs `changes` — expansions and collapses — as one update of the row table. Do not unwrap
+    /// the calls that go through it.
+    ///
+    /// Outside an update every `expandItem(_:)` rebuilds the rows below the item it expands, so
+    /// expanding many rows one by one grows with the rows times the expansions: 540 expansions in a
+    /// 20,000-row list took 85 ms one at a time and 9.8 ms inside one update (proposal
+    /// `sidebar-outline-refresh-performance`). A filter reload expands every row it shows, and
+    /// ending a filter or restoring from autosave expands every saved row.
+    private func performInOneRowUpdate(_ changes: () -> Void) {
+        beginUpdates()
+        changes()
+        endUpdates()
+    }
+
+    /// Expands `items`, parents first, in one row update per level of the tree. An item can be
+    /// expanded only once it has a row, which a nested item gets when the row above it expands, so
+    /// each pass expands the items that have a row now; an item that never gets one — gone from the
+    /// tree — is left out.
+    private func expandLevelByLevel(_ items: Set<AnyHashable>) {
+        var itemsLeftToExpand = items
+        while !itemsLeftToExpand.isEmpty {
+            let itemsWithRows = (0 ..< numberOfRows)
+                .compactMap { item(atRow: $0) as? AnyHashable }
+                .filter { itemsLeftToExpand.contains($0) }
+            guard !itemsWithRows.isEmpty else { break }
+            performInOneRowUpdate {
+                for item in itemsWithRows {
+                    expandItem(item)
+                }
+            }
+            itemsLeftToExpand.subtract(itemsWithRows)
+        }
     }
 
     // MARK: - Selection State
@@ -348,7 +371,9 @@ open class StatefulOutlineView: OutlineView {
         case .idle:
             break
         case .filtering:
-            expandItem(nil, expandChildren: true)
+            performInOneRowUpdate {
+                expandItem(nil, expandChildren: true)
+            }
         case .pendingRestore:
             restoreExpansionState()
             restoreSelectedItem()
@@ -546,10 +571,19 @@ open class StatefulOutlineView: OutlineView {
         isApplyingExpansionAutosave = true
         defer { isApplyingExpansionAutosave = false }
 
+        var hashableItems = Set<AnyHashable>()
+        var otherItems: [Any] = []
         for object in persistentObjects {
-            if let item = itemForExpansionPersistentObject(object) {
-                expandItem(item)
+            guard let item = itemForExpansionPersistentObject(object) else { continue }
+            if let hashableItem = item as? AnyHashable {
+                hashableItems.insert(hashableItem)
+            } else {
+                otherItems.append(item)
             }
+        }
+        expandLevelByLevel(hashableItems)
+        for item in otherItems {
+            expandItem(item)
         }
     }
 

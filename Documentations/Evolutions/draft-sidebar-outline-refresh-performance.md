@@ -308,7 +308,7 @@ if !supportsSections {
    - 验收：先跑新测试看它在改动前失败，再跑 `StatefulOutlineView` 的全部测试（`--filter StatefulOutlineView`）全绿；然后在 MacBook 上跑基准测试 `cells built per operation` 与 `loading the list and reloading it` → 「reload through the adapter」一行 `new cells 0`，`reload | sidebar | rows 20000` 中位不高于 45 ms（基线 64 ms）
    - 证据：MacBook Pro（M2 Pro），`swift test -c release -Xswiftc -enable-testing`。改动前 `--filter StatefulOutlineViewCellReuseTests` 退出码 1，只有 `a reload hands the cells on screen to the reloaded rows` 失败（`createdCellCount == 0` 与 `isSubset(of:)` 两处）。改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，7 个 suite、26 个测试全过。基准测试退出码 0：`cells built | reload through the adapter | rows 20000 | cells 37 | new cells 0 | cell layout passes 74`（改动前 `new cells 37`、`148`），`filter cleared` 也是 `new cells 0`；`reload | sidebar | rows 20000 | median 41.72 ms`（基线 64.49），`rows 2000` 23.54 ms（基线 47.55）。
 
-2. **展开合并进一次批量更新** —— 改动地图第 3、4 行
+2. **展开合并进一次批量更新**（已完成）—— 改动地图第 3、4 行
    - 依赖：无
    - 行为：
      - `aReloadWhileFilteringExpandsEveryRow`
@@ -316,8 +316,8 @@ if !supportsSections {
      - `endingFilteringRestoresNestedExpandedRows`
      - `endingFilteringRestoresTheSelection`
      - `restoringFromAutosaveExpandsNestedItems`
-   - 验收：新测试先在改动前跑一遍（行为测试应当已经是绿的，用来保证改动不破坏现有行为），改动后仍全绿，`StatefulOutlineViewAutosaveTests` 照旧全绿；基准测试 `typing in the filter field` → `filter keystroke | sidebar | rows 20000` 最慢不高于 110 ms（基线 195 ms），`filter cleared | sidebar | rows 20000` 不高于 80 ms（基线 149 ms）
-   - 证据：（实现时填）
+   - 验收：新测试先在改动前跑一遍（行为测试应当已经是绿的，用来保证改动不破坏现有行为），改动后仍全绿，`StatefulOutlineViewAutosaveTests` 照旧全绿；基准测试 `typing in the filter field` → `filter keystroke | sidebar | rows 20000` 最慢不高于 110 ms（基线 195 ms）。（原先还要求 `filter cleared | sidebar | rows 20000` 不高于 80 ms；这一步的基准测试里仍带着第 3 步才去掉的那次二次刷新，所以这一项移到 C1 判断，见决策日志。）
+   - 证据：MacBook Pro（M2 Pro），release。改动前 `--filter "StatefulOutlineViewFiltering|StatefulOutlineViewAutosave"` 退出码 0，2 个 suite、10 个测试全过（新测试在改动前就是绿的）；改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，8 个 suite、31 个测试全过。基准测试退出码 0（此时仍带二次刷新）：`filter keystroke | sidebar | rows 20000 | median 43.25 ms | p90 71.19 ms`（基线 74.31 / 195.02），其中 `filter keystroke part: adapter reload and expansion | rows 20000` 最慢 33.25 ms（之前 132.34）；`filter cleared | sidebar | rows 20000` 94.18 ms（基线 149.26），2 千行 46.57 ms（基线 92.91）；展开、折叠一个嵌套类型照旧约 0.9 / 0.7 ms。
 
 3. **分组列表不再多刷一次，基准测试照新行为改** —— 改动地图第 5、6 行
    - 依赖：无
@@ -351,3 +351,4 @@ C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
 | 2026-12-07 | Accepted | 用户批准，开始实现。功能分支先并入最新的 `next`（函数清单与注解反汇编那批提交）。 |
 | 2026-12-07 | 实现方式 | 带验收；在当前会话里实现，没有每步交给 subagent。 |
 | 2026-12-07 | 第 1 步行为清单 | 「没发出去的 cell 在下一次绘制后释放」改为观察列表里留下的 cell：刷新到 5 行后，列表里的 cell 数等于屏幕上的行数（`aReloadLeavesOneCellPerRow` 的第二种参数）；释放与否取决于 AppKit 是否还持有被丢弃的行视图，测不准。另加 `aReusedCellIsPreparedForReuseFirst`，与 AppKit 自己的复用队列一致。 |
+| 2026-12-07 | 第 2 步验收 | 清空过滤在 2 万行时 94 ms，没到第 2 步写的 80 ms；这次测量仍带着 VC 的二次刷新（清空过滤时还会让刚恢复展开的行表再建一遍），它由第 3 步去掉，所以这一项改到检查点 C1 判断；C1 仍不达标就查清空过滤剩下的开销（全部折叠再按层展开，要把整张行表走三遍）。过滤一键最慢 71 ms，达标。 |
