@@ -300,6 +300,36 @@ struct SidebarOutlinePerformanceTests {
         }
     }
 
+    /// A filter keystroke in its three parts: the adapter's reload with the expansion that follows
+    /// it, the view controller's own reload on `didChangeFiltering`, and the layout and display at
+    /// the end of the run loop turn, which builds the cells.
+    @Test("where a filter keystroke spends its time", arguments: rowCounts)
+    func filterKeystrokeParts(rowCount: Int) {
+        Self.withIconRendering(.live) { measureFilterKeystrokeParts(rowCount: rowCount) }
+    }
+
+    private func measureFilterKeystrokeParts(rowCount: Int) {
+        let fixture = Fixture(variant: .sidebar, rowCount: rowCount)
+        defer { fixture.tearDown() }
+        fixture.apply(fixture.allSections)
+        fixture.layoutAndDisplay()
+
+        fixture.outlineView.beginFiltering()
+        var adapterReloads: [Duration] = []
+        var viewControllerReloads: [Duration] = []
+        var layoutsAndDisplays: [Duration] = []
+        for fraction in [0.6, 0.2, 0.05, 0.01, 0.05, 0.2, 0.6] {
+            let sections = fixture.sections(keepingFraction: fraction)
+            adapterReloads.append(Self.measure { fixture.apply(sections) })
+            viewControllerReloads.append(Self.measure { fixture.outlineView.reloadData() })
+            layoutsAndDisplays.append(Self.measure { fixture.layoutAndDisplay() })
+        }
+        Self.report("filter keystroke part: adapter reload and expansion", variant: .sidebar, rowCount: rowCount, durations: adapterReloads)
+        Self.report("filter keystroke part: view controller's reload", variant: .sidebar, rowCount: rowCount, durations: viewControllerReloads)
+        Self.report("filter keystroke part: layout and display", variant: .sidebar, rowCount: rowCount, durations: layoutsAndDisplays)
+        #expect(fixture.outlineView.numberOfRows > 0)
+    }
+
     // MARK: - Measuring
 
     /// What draws the objects' icons. A test gets blank images by default — the test value of
@@ -341,6 +371,8 @@ struct SidebarOutlinePerformanceTests {
             operation,
             "rows \(rowCount)",
             "cells \(fixture.buildCounter.cellBuildCount)",
+            "new cells \(fixture.buildCounter.cellCreationCount)",
+            "cell layout passes \(fixture.buildCounter.cellLayoutCount)",
             "section headers \(fixture.buildCounter.sectionHeaderBuildCount)",
             "rows on screen \(visibleRowCount)",
         ]
@@ -461,17 +493,27 @@ extension SidebarOutlinePerformanceTests {
         }
     }
 
-    /// Counts the views the fixture's providers build, reset before each counted operation.
+    /// Counts the views the fixture's providers build, reset before each counted operation: how
+    /// often a cell was asked for, how many of those were new instances rather than reused ones,
+    /// and how many layout passes the sidebar's cells ran.
     final class BuildCounter {
         private(set) var cellBuildCount = 0
+        private(set) var cellCreationCount = 0
+        private(set) var cellLayoutCount = 0
         private(set) var sectionHeaderBuildCount = 0
 
         func countCellBuild() { cellBuildCount += 1 }
+
+        func countCellCreation() { cellCreationCount += 1 }
+
+        func countCellLayout() { cellLayoutCount += 1 }
 
         func countSectionHeaderBuild() { sectionHeaderBuildCount += 1 }
 
         func reset() {
             cellBuildCount = 0
+            cellCreationCount = 0
+            cellLayoutCount = 0
             sectionHeaderBuildCount = 0
         }
     }
@@ -536,7 +578,10 @@ extension SidebarOutlinePerformanceTests {
                     return cellView
                 case .sidebar, .withoutTooltips, .withoutRxBinding, .plainTitle, .withoutIcons, .blankIcons, .bitmapIcons:
                     // As `SidebarRuntimeObjectViewController`'s cell provider does.
-                    let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self, viewBuilder: { SidebarCellView(cellKind: effectiveCellKind) })
+                    let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self, viewBuilder: {
+                        buildCounter.countCellCreation()
+                        return SidebarCellView(cellKind: effectiveCellKind, buildCounter: buildCounter)
+                    })
                     cellView.bind(to: cellViewModel)
                     cellView.tagClicked
                         .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: $0) }
@@ -805,9 +850,17 @@ extension SidebarOutlinePerformanceTests {
     final class SidebarCellView: TableCellView {
         private let cellKind: CellKind
 
-        init(cellKind: CellKind) {
+        private let buildCounter: BuildCounter
+
+        init(cellKind: CellKind, buildCounter: BuildCounter) {
             self.cellKind = cellKind
+            self.buildCounter = buildCounter
             super.init(frame: .zero)
+        }
+
+        override func layout() {
+            buildCounter.countCellLayout()
+            super.layout()
         }
 
         @available(*, unavailable)
