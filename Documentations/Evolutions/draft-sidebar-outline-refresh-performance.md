@@ -319,14 +319,14 @@ if !supportsSections {
    - 验收：新测试先在改动前跑一遍（行为测试应当已经是绿的，用来保证改动不破坏现有行为），改动后仍全绿，`StatefulOutlineViewAutosaveTests` 照旧全绿；基准测试 `typing in the filter field` → `filter keystroke | sidebar | rows 20000` 最慢不高于 110 ms（基线 195 ms）。（原先还要求 `filter cleared | sidebar | rows 20000` 不高于 80 ms；这一步的基准测试里仍带着第 3 步才去掉的那次二次刷新，所以这一项移到 C1 判断，见决策日志。）
    - 证据：MacBook Pro（M2 Pro），release。改动前 `--filter "StatefulOutlineViewFiltering|StatefulOutlineViewAutosave"` 退出码 0，2 个 suite、10 个测试全过（新测试在改动前就是绿的）；改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，8 个 suite、31 个测试全过。基准测试退出码 0（此时仍带二次刷新）：`filter keystroke | sidebar | rows 20000 | median 43.25 ms | p90 71.19 ms`（基线 74.31 / 195.02），其中 `filter keystroke part: adapter reload and expansion | rows 20000` 最慢 33.25 ms（之前 132.34）；`filter cleared | sidebar | rows 20000` 94.18 ms（基线 149.26），2 千行 46.57 ms（基线 92.91）；展开、折叠一个嵌套类型照旧约 0.9 / 0.7 ms。
 
-3. **分组列表不再多刷一次，基准测试照新行为改** —— 改动地图第 5、6 行
+3. **分组列表不再多刷一次，基准测试照新行为改**（已完成）—— 改动地图第 5、6 行
    - 依赖：无
    - 行为：
      - 分组的对象列表每收到一个过滤结果只整表刷新一次（VC 在 App target 里，包级测试够不到，由目视验收）
      - 书签列表（不分组）过滤后照旧由 VC 刷新
      - 基准测试的「过滤一键」照修改后的行为只刷新一次，并留一个两次刷新的对照
-   - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`，`Debug-arm64e`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
-   - 证据：（实现时填）
+   - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
+   - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。要你看：上面那两项目视，尚未做。
 
 C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
@@ -352,3 +352,4 @@ C1. **检查点：过滤一键的总耗时** —— 依赖：步骤 1、2、3
 | 2026-12-07 | 实现方式 | 带验收；在当前会话里实现，没有每步交给 subagent。 |
 | 2026-12-07 | 第 1 步行为清单 | 「没发出去的 cell 在下一次绘制后释放」改为观察列表里留下的 cell：刷新到 5 行后，列表里的 cell 数等于屏幕上的行数（`aReloadLeavesOneCellPerRow` 的第二种参数）；释放与否取决于 AppKit 是否还持有被丢弃的行视图，测不准。另加 `aReusedCellIsPreparedForReuseFirst`，与 AppKit 自己的复用队列一致。 |
 | 2026-12-07 | 第 2 步验收 | 清空过滤在 2 万行时 94 ms，没到第 2 步写的 80 ms；这次测量仍带着 VC 的二次刷新（清空过滤时还会让刚恢复展开的行表再建一遍），它由第 3 步去掉，所以这一项改到检查点 C1 判断；C1 仍不达标就查清空过滤剩下的开销（全部折叠再按层展开，要把整张行表走三遍）。过滤一键最慢 71 ms，达标。 |
+| 2026-12-07 | 第 3 步验收 | App 照项目的做法用 Tuist workspace 编 `Debug` 验证能编过（`Debug-arm64e` 只用于 `RunScript.sh` 运行，要另 warm 一套缓存），没编原生工程的 `Debug-arm64e`。 |

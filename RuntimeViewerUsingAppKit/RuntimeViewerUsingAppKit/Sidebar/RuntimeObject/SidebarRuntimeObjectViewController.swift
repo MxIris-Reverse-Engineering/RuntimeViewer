@@ -270,11 +270,18 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         }
         .disposed(by: rx.disposeBag)
 
-        output.didChangeFiltering.emitOnNext { [weak self] in
-            guard let self else { return }
-            imageLoadedView.outlineView.reloadData()
+        // The flat list's adapter skips a list whose top level did not change, and a filter may
+        // have changed only the rows under a row, so the flat list reloads here as well. The
+        // sections adapter reloads on every list it gets: a second reload of a sectioned list
+        // only repeated the first, at up to 20 ms a keystroke in a 20,000-row list (proposal
+        // `sidebar-outline-refresh-performance`).
+        if !supportsSections {
+            output.didChangeFiltering.emitOnNext { [weak self] in
+                guard let self else { return }
+                imageLoadedView.outlineView.reloadData()
+            }
+            .disposed(by: rx.disposeBag)
         }
-        .disposed(by: rx.disposeBag)
 
         output.didEndFilteringByText.emitOnNext { [weak self] in
             guard let self else { return }

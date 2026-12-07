@@ -26,7 +26,16 @@ import RuntimeViewerUI
 ///
 /// Off unless `RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE` is set: timings say nothing on a loaded
 /// machine, and a normal run should not wait for them. One line is printed per measurement,
-/// starting with `[SIDEBAR-OUTLINE-BENCHMARK]`.
+/// starting with `[SIDEBAR-OUTLINE-BENCHMARK]`. Measure an optimized build, as users run one —
+/// RxSwift and the adapters are several times slower unoptimized — on a machine with no other
+/// build going:
+///
+/// ```
+/// RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE=1 queued-build swift test -c release -Xswiftc -enable-testing \
+///     --scratch-path <scratch> --filter SidebarOutlinePerformanceTests
+/// ```
+///
+/// Proposal `sidebar-outline-refresh-performance` records the numbers before and after it.
 @Suite(
     "Sidebar outline cost",
     .serialized,
@@ -131,39 +140,43 @@ struct SidebarOutlinePerformanceTests {
         let fractionsKept = [0.6, 0.2, 0.05, 0.01, 0.05, 0.2, 0.6]
         let filteredSections = fractionsKept.map { fixture.sections(keepingFraction: $0) }
 
-        // As the view controller does it: the adapter reloads on the new sections, and
-        // `didChangeFiltering`, which follows the same `filteredNodes`, reloads once more.
+        // As the view controller does it: the sections adapter reloads on the new sections, and
+        // the view controller leaves `didChangeFiltering` to the flat list.
         fixture.outlineView.beginFiltering()
         var keystrokes: [Duration] = []
         for sections in filteredSections {
             keystrokes.append(Self.measure {
                 fixture.apply(sections)
-                fixture.outlineView.reloadData()
                 fixture.layoutAndDisplay()
             })
         }
         let clearing = Self.measure {
             fixture.outlineView.endFiltering()
             fixture.apply(fixture.allSections)
-            fixture.outlineView.reloadData()
             fixture.layoutAndDisplay()
         }
         Self.report("filter keystroke", variant: variant, rowCount: rowCount, durations: keystrokes)
         Self.report("filter cleared", variant: variant, rowCount: rowCount, durations: [clearing])
 
-        // The same keystrokes without the view controller's second reload.
+        // For comparison, the second reload the view controller made on `didChangeFiltering`
+        // before proposal `sidebar-outline-refresh-performance` left it to the flat list.
         fixture.outlineView.beginFiltering()
-        var keystrokesWithOneReload: [Duration] = []
+        var keystrokesWithASecondReload: [Duration] = []
         for sections in filteredSections {
-            keystrokesWithOneReload.append(Self.measure {
+            keystrokesWithASecondReload.append(Self.measure {
                 fixture.apply(sections)
+                fixture.outlineView.reloadData()
                 fixture.layoutAndDisplay()
             })
         }
-        fixture.outlineView.endFiltering()
-        fixture.apply(fixture.allSections)
-        fixture.layoutAndDisplay()
-        Self.report("filter keystroke, one reload", variant: variant, rowCount: rowCount, durations: keystrokesWithOneReload)
+        let clearingWithASecondReload = Self.measure {
+            fixture.outlineView.endFiltering()
+            fixture.apply(fixture.allSections)
+            fixture.outlineView.reloadData()
+            fixture.layoutAndDisplay()
+        }
+        Self.report("filter keystroke, with a second reload", variant: variant, rowCount: rowCount, durations: keystrokesWithASecondReload)
+        Self.report("filter cleared, with a second reload", variant: variant, rowCount: rowCount, durations: [clearingWithASecondReload])
 
         #expect(fixture.outlineView.numberOfRows >= rowCount)
     }
@@ -280,17 +293,13 @@ struct SidebarOutlinePerformanceTests {
         fixture.outlineView.beginFiltering()
         for fraction in [0.6, 0.05] {
             let sections = fixture.sections(keepingFraction: fraction)
-            Self.countCellBuilds("filter keystroke keeping \(fraction), adapter", in: fixture, rowCount: rowCount) {
+            Self.countCellBuilds("filter keystroke keeping \(fraction)", in: fixture, rowCount: rowCount) {
                 fixture.apply(sections)
-            }
-            Self.countCellBuilds("filter keystroke keeping \(fraction), the view controller's reload", in: fixture, rowCount: rowCount) {
-                fixture.outlineView.reloadData()
             }
         }
         Self.countCellBuilds("filter cleared", in: fixture, rowCount: rowCount) {
             fixture.outlineView.endFiltering()
             fixture.apply(fixture.allSections)
-            fixture.outlineView.reloadData()
         }
 
         let node = try #require(fixture.collapsedNodesWithNestedTypes(startingAtFractionOfRows: 0.66, count: 1).first)
@@ -300,9 +309,10 @@ struct SidebarOutlinePerformanceTests {
         }
     }
 
-    /// A filter keystroke in its three parts: the adapter's reload with the expansion that follows
-    /// it, the view controller's own reload on `didChangeFiltering`, and the layout and display at
-    /// the end of the run loop turn, which builds the cells.
+    /// A filter keystroke in its parts: the adapter's reload with the expansion that follows it,
+    /// and the layout and display at the end of the run loop turn, which builds the cells. The
+    /// second reload the view controller made before proposal `sidebar-outline-refresh-performance`
+    /// is measured on its own, for comparison.
     @Test("where a filter keystroke spends its time", arguments: rowCounts)
     func filterKeystrokeParts(rowCount: Int) {
         Self.withIconRendering(.live) { measureFilterKeystrokeParts(rowCount: rowCount) }
@@ -325,7 +335,7 @@ struct SidebarOutlinePerformanceTests {
             layoutsAndDisplays.append(Self.measure { fixture.layoutAndDisplay() })
         }
         Self.report("filter keystroke part: adapter reload and expansion", variant: .sidebar, rowCount: rowCount, durations: adapterReloads)
-        Self.report("filter keystroke part: view controller's reload", variant: .sidebar, rowCount: rowCount, durations: viewControllerReloads)
+        Self.report("filter keystroke part: a second reload, no longer made", variant: .sidebar, rowCount: rowCount, durations: viewControllerReloads)
         Self.report("filter keystroke part: layout and display", variant: .sidebar, rowCount: rowCount, durations: layoutsAndDisplays)
         #expect(fixture.outlineView.numberOfRows > 0)
     }
