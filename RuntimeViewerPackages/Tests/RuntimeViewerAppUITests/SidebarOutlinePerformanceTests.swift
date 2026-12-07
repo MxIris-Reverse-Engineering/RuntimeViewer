@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Testing
 import AppKitPlus
+import Dependencies
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
 import RuntimeViewerUI
@@ -19,8 +20,9 @@ import RuntimeViewerUI
 /// sections adapter to `SidebarRuntimeObjectSection`s of real `SidebarRuntimeObjectCellViewModel`s,
 /// with a selection predicate and a forward delegate on the delegate proxy, and cells laid out and
 /// bound as `RuntimeObjectCellView` is — that view lives in the app target, so this suite carries a
-/// copy of its layout and its `bind(to:)`. Each variant changes one thing, so its difference from
-/// `sidebar` is what that one thing costs.
+/// copy of its layout and its `bind(to:)`. The icons are drawn as the app draws them, with
+/// `NSIcon` (`withIconRendering(_:_:)`): a test otherwise gets blank images. Each variant changes
+/// one thing, so its difference from `sidebar` is what that one thing costs.
 ///
 /// Off unless `RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE` is set: timings say nothing on a loaded
 /// machine, and a normal run should not wait for them. One line is printed per measurement,
@@ -36,6 +38,10 @@ struct SidebarOutlinePerformanceTests {
 
     @Test("loading the list and reloading it", arguments: Variant.allCases, rowCounts)
     func loadingAndReloading(variant: Variant, rowCount: Int) {
+        Self.withIconRendering(.live) { measureLoadingAndReloading(variant: variant, rowCount: rowCount) }
+    }
+
+    private func measureLoadingAndReloading(variant: Variant, rowCount: Int) {
         let fixture = Fixture(variant: variant, rowCount: rowCount)
         defer { fixture.tearDown() }
 
@@ -59,6 +65,10 @@ struct SidebarOutlinePerformanceTests {
 
     @Test("scrolling", arguments: Variant.allCases, rowCounts)
     func scrolling(variant: Variant, rowCount: Int) {
+        Self.withIconRendering(.live) { measureScrolling(variant: variant, rowCount: rowCount) }
+    }
+
+    private func measureScrolling(variant: Variant, rowCount: Int) {
         let fixture = Fixture(variant: variant, rowCount: rowCount)
         defer { fixture.tearDown() }
         fixture.apply(fixture.allSections)
@@ -107,6 +117,10 @@ struct SidebarOutlinePerformanceTests {
 
     @Test("typing in the filter field", arguments: Variant.allCases, rowCounts)
     func typingInTheFilterField(variant: Variant, rowCount: Int) {
+        Self.withIconRendering(.live) { measureTypingInTheFilterField(variant: variant, rowCount: rowCount) }
+    }
+
+    private func measureTypingInTheFilterField(variant: Variant, rowCount: Int) {
         let fixture = Fixture(variant: variant, rowCount: rowCount)
         defer { fixture.tearDown() }
         fixture.apply(fixture.allSections)
@@ -156,6 +170,10 @@ struct SidebarOutlinePerformanceTests {
 
     @Test("expanding and collapsing a type with nested types", arguments: Variant.allCases, rowCounts)
     func expandingAndCollapsing(variant: Variant, rowCount: Int) throws {
+        try Self.withIconRendering(.live) { try measureExpandingAndCollapsing(variant: variant, rowCount: rowCount) }
+    }
+
+    private func measureExpandingAndCollapsing(variant: Variant, rowCount: Int) throws {
         let fixture = Fixture(variant: variant, rowCount: rowCount)
         defer { fixture.tearDown() }
         fixture.apply(fixture.allSections)
@@ -189,6 +207,15 @@ struct SidebarOutlinePerformanceTests {
     /// row count, so one size is enough.
     @Test("what each part of the sidebar's cell costs", arguments: CellKind.allCases)
     func cellCost(cellKind: CellKind) {
+        let iconRendering: IconRendering = switch cellKind {
+        case .blankIcons: .blank
+        case .bitmapIcons: .bitmap
+        default: .live
+        }
+        Self.withIconRendering(iconRendering) { measureCellCost(cellKind: cellKind) }
+    }
+
+    private func measureCellCost(cellKind: CellKind) {
         let rowCount = 2_000
         let fixture = Fixture(variant: .sidebar, rowCount: rowCount, cellKind: cellKind)
         defer { fixture.tearDown() }
@@ -228,6 +255,10 @@ struct SidebarOutlinePerformanceTests {
     /// many more cells than there are rows on screen builds some of them more than once.
     @Test("cells built per operation", arguments: rowCounts)
     func cellsBuiltPerOperation(rowCount: Int) throws {
+        try Self.withIconRendering(.live) { try countCellsBuiltPerOperation(rowCount: rowCount) }
+    }
+
+    private func countCellsBuiltPerOperation(rowCount: Int) throws {
         let fixture = Fixture(variant: .sidebar, rowCount: rowCount)
         defer { fixture.tearDown() }
 
@@ -270,6 +301,29 @@ struct SidebarOutlinePerformanceTests {
     }
 
     // MARK: - Measuring
+
+    /// What draws the objects' icons. A test gets blank images by default — the test value of
+    /// `runtimeObjectIconRendering` — while the app draws them with `NSIcon`.
+    enum IconRendering {
+        case live
+        case blank
+        case bitmap
+    }
+
+    private static func withIconRendering<Result>(_ iconRendering: IconRendering, _ body: () throws -> Result) rethrows -> Result {
+        try withDependencies {
+            switch iconRendering {
+            case .live:
+                $0.runtimeObjectIconRendering = NSIconRuntimeObjectIconRenderer()
+            case .blank:
+                $0.runtimeObjectIconRendering = BlankRuntimeObjectIconRenderer()
+            case .bitmap:
+                $0.runtimeObjectIconRendering = BitmapRuntimeObjectIconRenderer()
+            }
+        } operation: {
+            try body()
+        }
+    }
 
     private static func measure(_ work: () -> Void) -> Duration {
         let start = ContinuousClock.now
@@ -359,8 +413,52 @@ extension SidebarOutlinePerformanceTests {
         /// The same icons, title and binding, laid out by frame in `layout()` instead of through
         /// nested stack views and Auto Layout.
         case manualLayout
+        /// The sidebar's cell with the blank icons a test gets unless it asks for the live ones.
+        case blankIcons
+        /// The sidebar's cell with the live icons drawn once into a bitmap each.
+        case bitmapIcons
 
         var testDescription: String { rawValue }
+    }
+
+    /// The live icons, each drawn once into a bitmap at two pixels a point, the way a cache of
+    /// rendered icons would hold them: an image view shows a bitmap without drawing anything. Drawn
+    /// in the appearance current when first asked for, so it does not follow a change of appearance.
+    final class BitmapRuntimeObjectIconRenderer: RuntimeObjectIconRendering {
+        private static let pixelsPerPoint: CGFloat = 2
+
+        private let liveRenderer = NSIconRuntimeObjectIconRenderer()
+
+        private let imageCache = RuntimeObjectIconImageCache()
+
+        func image(for glyph: RuntimeObjectIcon.Glyph) -> NSImage {
+            imageCache.image(for: glyph) { [liveRenderer] glyph in
+                let liveImage = liveRenderer.image(for: glyph)
+                let pointSize = liveImage.size
+                guard let bitmap = NSBitmapImageRep(
+                    bitmapDataPlanes: nil,
+                    pixelsWide: Int(pointSize.width * Self.pixelsPerPoint),
+                    pixelsHigh: Int(pointSize.height * Self.pixelsPerPoint),
+                    bitsPerSample: 8,
+                    samplesPerPixel: 4,
+                    hasAlpha: true,
+                    isPlanar: false,
+                    colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0,
+                    bitsPerPixel: 0
+                ), let bitmapContext = NSGraphicsContext(bitmapImageRep: bitmap) else {
+                    return liveImage
+                }
+                bitmap.size = pointSize
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = bitmapContext
+                liveImage.draw(in: NSRect(origin: .zero, size: pointSize))
+                NSGraphicsContext.restoreGraphicsState()
+                let bitmapImage = NSImage(size: pointSize)
+                bitmapImage.addRepresentation(bitmap)
+                return bitmapImage
+            }
+        }
     }
 
     /// Counts the views the fixture's providers build, reset before each counted operation.
@@ -436,7 +534,7 @@ extension SidebarOutlinePerformanceTests {
                     let cellView = outlineView.box.makeView(ofClass: ManualLayoutCellView.self)
                     cellView.bind(to: cellViewModel)
                     return cellView
-                case .sidebar, .withoutTooltips, .withoutRxBinding, .plainTitle, .withoutIcons:
+                case .sidebar, .withoutTooltips, .withoutRxBinding, .plainTitle, .withoutIcons, .blankIcons, .bitmapIcons:
                     // As `SidebarRuntimeObjectViewController`'s cell provider does.
                     let cellView = outlineView.box.makeView(ofClass: SidebarCellView.self, viewBuilder: { SidebarCellView(cellKind: effectiveCellKind) })
                     cellView.bind(to: cellViewModel)
