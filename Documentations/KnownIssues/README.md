@@ -361,3 +361,11 @@ when picking up follow-up work.
   15; for the user to judge) and `R3.5` (the Mac Catalyst service crashed on
   macOS 15 when swift-demangling's macOS 26 check came out true in a Catalyst
   process; worked around at plugin load).
+- [2026-12-07-sidebar-outline-refresh-review-findings.md](2026-12-07-sidebar-outline-refresh-review-findings.md) —
+  multi-round self-review of `feature/sidebar-outline-performance` (proposal
+  `sidebar-outline-refresh-performance`: `StatefulOutlineView` reuses the
+  cells on screen across a reload and expands rows in one update; the
+  sectioned object list reloads once per filtered list). `SO.1`–`SO.4` from
+  the first round, all fixed: the proposal's web page out of date, comments
+  that did not match the code, a contract test for the sections adapter, and
+  the autosave restore tested in both orders.

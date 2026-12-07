@@ -110,12 +110,14 @@
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/StatefulOutlineViewFilteringTests.swift` · `StatefulOutlineViewFilteringTests` | 新增 | 过滤时刷新展开每一行；过滤结束恢复展开（含嵌套项）与选中；自动保存的恢复展开嵌套项 | 批量展开改的是这三条路径，现有测试没覆盖 | 2 |
 | `StatefulOutlineView.swift` · `StatefulOutlineView` | 修改 | 新增私有方法在一次 `beginUpdates`/`endUpdates` 里展开；`reloadData()` 的过滤分支、`restoreExpansionState()`、`restoreExpansionFromAutosave()` 改用它，后两处按层进行 | 逐个展开每次重建行表，2 万行最坏 132 ms | 2 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift` · `setupBindings(for:)` | 修改 | 只在 `!supportsSections` 时订阅 `didChangeFiltering` 并 `reloadData()`；注释说明分组适配器每次都会刷新 | 分组列表过滤时少一次整表刷新 | 3 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SectionedOutlineReloadContractTests.swift` · `SectionedOutlineReloadContractTests` | 新增 | 钉住 RxAppKit 分组适配器对「只有行内子项变了」的列表也会刷新 | 第 3 步让分组列表只靠适配器刷新，靠的就是这一点；VC 本身包级测试够不到（自审 SO.3） | 3 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SidebarOutlinePerformanceTests.swift` · `SidebarOutlinePerformanceTests` | 修改 | 「过滤一键」照修改后的 VC 只刷新一次，留一个两次刷新的对照；文档注释写明怎么运行、为什么要覆盖图标依赖 | 留作验收与防退化的度量 | 3 |
 | `RuntimeViewerPackages/Sources/AGENTS.md` | 修改 | 「Several types in `RuntimeViewerUI/` carry behaviour that looks removable」一句加上 `StatefulOutlineView` 的 cell 复用重写 | 防止以后被当成多余代码删掉 | 4 |
 | `RuntimeViewerUsingAppKit/AGENTS.md` | 修改 | *Tables and Outlines*：`StatefulOutlineView` 刷新时复用可见 cell，cell 的 `bind(to:)` 必须重置上一行的全部状态；分组列表不要在适配器之外再刷新 | 新写的列表和 cell 要守这条契约 | 4 |
 | `RuntimeViewerPackages/Tests/AGENTS.md` | 修改 | 侧边栏基准测试的开关与运行方式；在测试里计时要用 `withDependencies` 覆盖热路径上的依赖 | 下一个测性能的人不再踩同一个坑 | 4 |
 | `Documentations/Evolutions/draft-sidebar-outline-refresh-performance.md` / `.html` | 新增 | 本提案与网页版 | 提案制 | — |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | — |
+| `Documentations/KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md`、`Documentations/KnownIssues/README.md` | 新增 / 修改 | 自审的发现与裁决 | 已裁决清单 | — |
 
 ## 架构图
 
@@ -185,7 +187,7 @@ open class StatefulOutlineView: OutlineView {
 
     open override func viewWillDraw() {
         super.viewWillDraw()
-        dropCellViewsKeptAcrossReload()
+        cellViewsKeptAcrossReload.removeAll()
     }
 
     private func keepCellViewsOnScreen() {
@@ -199,17 +201,13 @@ open class StatefulOutlineView: OutlineView {
             }
         }
     }
-
-    private func dropCellViewsKeptAcrossReload() {
-        cellViewsKeptAcrossReload.removeAll()
-    }
 }
 ```
 
 - **为什么从行上取下**：被丢弃的行视图可能进入 AppKit 自己的行视图复用池；cell 留在旧行上，旧行再被用时就可能出现一行两个 cell。取下后池里的 cell 是游离的，没发出去的直接释放。
-- **为什么在 `viewWillDraw()` 之后清池**：`reloadData()` 本身不建 cell，cell 是在随后的布局或绘制里经 `outlineView(_:viewFor:item:)` 要的。清在 `viewWillDraw()` 调用 `super` 之后，不论 AppKit 在布局还是在绘制前建行，都已经用完了池。窗口不可见、没有绘制时，池留到下一次刷新再换掉。
+- **为什么在 `viewWillDraw()` 之后清池**：`reloadData()` 本身不建 cell，cell 是在随后的布局或绘制里经 `outlineView(_:viewFor:item:)` 要的。清在 `viewWillDraw()` 调用 `super` 之后，不论 AppKit 在布局还是在绘制前建行，都已经用完了池。列表没有绘制（隐藏或不在窗口里）时，池留到它下一次绘制，最多是它屏幕上曾有的那些 cell。
 - **只按 `identifier` 发**：没有 `identifier` 的 cell 不收；不同 `identifier` 的 cell 绝不混发。UIFoundation 的 `box.makeView(ofClass:)` 按类名设 `identifier`，与 AppKit 的复用规则一致。
-- **重入**：`reloadData()` 已有 `isReloadingData` 防重入；连着两次刷新（例如现在的 VC 二次刷新）时，第二次收不到 cell（旧行已不在），池里保留第一次收的那批，行为正确。
+- **重入与连续刷新**：`reloadData()` 已有 `isReloadingData` 防重入。下一次绘制之前又刷新时，新收的 cell 追加进池、不替换原有的：同一轮里连着两次刷新（书签列表在适配器之后还会因 `didChangeFiltering` 再刷一次）时第二次收不到 cell（旧行已不在），替换就会丢掉第一次收的那批。`twoReloadsBeforeTheNextLayoutStillHandTheCellsBack` 钉住这一点。
 - **选中项保持**：`preservesSelectedItemAcrossReloads` 的逻辑不变，复用的是 cell，不是行。
 
 ### 批量展开
@@ -307,6 +305,7 @@ if !supportsSections {
      - `aReloadLeavesOneCellPerRow`（刷新后 200 行与 5 行两种：每行恰好一个 cell，没发出去的不留在列表里）
      - `aCellIsNeverHandedOutUnderAnotherIdentifier`
      - `scrollingStillReusesCellsAsBefore`
+     - `twoReloadsBeforeTheNextLayoutStillHandTheCellsBack`（自审 SO.2 后加：同一轮里连着两次刷新，cell 照样全部复用）
    - 验收：先跑新测试看它在改动前失败，再跑 `StatefulOutlineView` 的全部测试（`--filter StatefulOutlineView`）全绿；然后在 MacBook 上跑基准测试 `cells built per operation` 与 `loading the list and reloading it` → 「reload through the adapter」一行 `new cells 0`，`reload | sidebar | rows 20000` 中位不高于 45 ms（基线 64 ms）
    - 证据：MacBook Pro（M2 Pro），`swift test -c release -Xswiftc -enable-testing`。改动前 `--filter StatefulOutlineViewCellReuseTests` 退出码 1，只有 `a reload hands the cells on screen to the reloaded rows` 失败（`createdCellCount == 0` 与 `isSubset(of:)` 两处）。改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，7 个 suite、26 个测试全过。基准测试退出码 0：`cells built | reload through the adapter | rows 20000 | cells 37 | new cells 0 | cell layout passes 74`（改动前 `new cells 37`、`148`），`filter cleared` 也是 `new cells 0`；`reload | sidebar | rows 20000 | median 41.72 ms`（基线 64.49），`rows 2000` 23.54 ms（基线 47.55）。
 
@@ -317,15 +316,16 @@ if !supportsSections {
      - `endingFilteringRestoresTheRowsExpandedBeforeIt`
      - `endingFilteringRestoresNestedExpandedRows`
      - `endingFilteringRestoresTheSelection`
-     - `restoringFromAutosaveExpandsNestedItems`
+     - `restoringFromAutosaveExpandsNestedItems`（自审 SO.4 后加上「子在前」的持久化顺序）
    - 验收：新测试先在改动前跑一遍（行为测试应当已经是绿的，用来保证改动不破坏现有行为），改动后仍全绿，`StatefulOutlineViewAutosaveTests` 照旧全绿；基准测试 `typing in the filter field` → `filter keystroke | sidebar | rows 20000` 最慢不高于 110 ms（基线 195 ms）。（原先还要求 `filter cleared | sidebar | rows 20000` 不高于 80 ms；这一步的基准测试里仍带着第 3 步才去掉的那次二次刷新，所以这一项移到 C1 判断，见决策日志。）
    - 证据：MacBook Pro（M2 Pro），release。改动前 `--filter "StatefulOutlineViewFiltering|StatefulOutlineViewAutosave"` 退出码 0，2 个 suite、10 个测试全过（新测试在改动前就是绿的）；改动后 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0，8 个 suite、31 个测试全过。基准测试退出码 0（此时仍带二次刷新）：`filter keystroke | sidebar | rows 20000 | median 43.25 ms | p90 71.19 ms`（基线 74.31 / 195.02），其中 `filter keystroke part: adapter reload and expansion | rows 20000` 最慢 33.25 ms（之前 132.34）；`filter cleared | sidebar | rows 20000` 94.18 ms（基线 149.26），2 千行 46.57 ms（基线 92.91）；展开、折叠一个嵌套类型照旧约 0.9 / 0.7 ms。
 
-3. **分组列表不再多刷一次，基准测试照新行为改**（已完成）—— 改动地图第 5、6 行
+3. **分组列表不再多刷一次，基准测试照新行为改**（已完成）—— 改动地图第 5、6、7 行
    - 依赖：无
    - 行为：
      - 分组的对象列表每收到一个过滤结果只整表刷新一次（VC 在 App target 里，包级测试够不到，由目视验收）
      - 书签列表（不分组）过滤后照旧由 VC 刷新
+     - `sectionsAdapterReloadsAListChangedOnlyUnderARow`（自审 SO.3 后加：分组适配器对只改了行内子项的列表也刷新，这是分组列表不再由 VC 刷新的前提）
      - 基准测试的「过滤一键」照修改后的行为只刷新一次，并留一个两次刷新的对照
    - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
    - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。要你看：上面那两项目视，尚未做。
@@ -334,7 +334,7 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
    - 证据：第一次（第 3 步之后）完整基准退出码 0，`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms` 达标，`filter cleared | sidebar | rows 20000 | median 62.57 ms` 未达标。修复：`restoreExpansionState()` 改为只折叠过滤展开的行（见详细设计），行为测试 `--filter "StatefulOutlineView|ReportOutlineBindingTests|FindResultsOutlineTests|SidebarSelectionAcrossEngineReloadTests"` 退出码 0、8 个 suite 31 个测试全过。重跑完整基准退出码 0、7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 28.91 ms | p90 38.34 ms`（基线 74.31 / 195.02）；`filter cleared | sidebar | rows 20000 | median 51.84 ms`（基线 149.26），2 千行 24.22 ms（基线 92.91），清空过滤建的 cell 从 74 个降到 37 个；`reload | sidebar | rows 20000` 40.40 ms（基线 64.49）；滚动 `scroll 40 pt, middle` 0.26 ms、`scroll a page, middle` 3.90 ms、`scroll jump` 4.94 ms（基线 0.25 / 3.74 / 4.91），`expand, first Swift section` 0.94 ms（基线 0.95），都与基线持平。
 
-4. **文档**（已完成）—— 改动地图第 7、8、9 行
+4. **文档**（已完成）—— 改动地图第 8、9、10 行
    - 依赖：步骤 1、2、3
    - 行为：三份 `AGENTS.md` 写明 `StatefulOutlineView` 复用 cell 的契约、分组列表不要在适配器之外刷新、在测试里计时要覆盖依赖
    - 验收：只有文档 → 审阅 diff
@@ -356,3 +356,4 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
 | 2026-12-07 | 第 2 步验收 | 清空过滤在 2 万行时 94 ms，没到第 2 步写的 80 ms；这次测量仍带着 VC 的二次刷新（清空过滤时还会让刚恢复展开的行表再建一遍），它由第 3 步去掉，所以这一项改到检查点 C1 判断；C1 仍不达标就查清空过滤剩下的开销（全部折叠再按层展开，要把整张行表走三遍）。过滤一键最慢 71 ms，达标。 |
 | 2026-12-07 | 第 3 步验收 | App 照项目的做法用 Tuist workspace 编 `Debug` 验证能编过（`Debug-arm64e` 只用于 `RunScript.sh` 运行，要另 warm 一套缓存），没编原生工程的 `Debug-arm64e`。 |
 | 2026-12-07 | C1 未过，修复 | 清空过滤 62.57 ms，超过 60 ms。原因是恢复展开先把每一行（包括各个分组）折叠、再展开保存过的行，行表建了两遍。改为只折叠过滤展开、用户原本没展开的最上层的行，保存过的行不动；重跑 51.84 ms，C1 全部达标。私有方法定名 `performInOneRowUpdate(_:)`（提案原写 `performExpansionsInOneUpdate`），因为折叠也经它。 |
+| 2026-12-07 | 实现完成，自审第 1 轮 | 四个落地步骤与 C1 完成。第 1 轮独立审查 4 条（1 一般、3 建议），全部修掉，记进 [已裁决清单](../KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md)（SO.1–SO.4）。完整包级测试（`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests`，debug）356 个里 2 个红：`TitleActivityIndicatorTests` 的悬停那条在基线上必红；`ContentImageViewModelTests:35` 是满载偶发，单独重跑全过。 |

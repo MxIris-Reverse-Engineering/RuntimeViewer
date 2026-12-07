@@ -26,7 +26,8 @@ open class StatefulOutlineView: OutlineView {
 
     /// The cell views on screen when the last `reloadData()` started, by identifier, taken off
     /// their rows and handed out again by `makeView(withIdentifier:owner:)` before AppKit makes new
-    /// ones; dropped once the next display is over. See *Reusing the Cells on Screen*.
+    /// ones; dropped once the next display is over, and added to by a reload before it. See
+    /// *Reusing the Cells on Screen*.
     private var cellViewsKeptAcrossReload: [NSUserInterfaceItemIdentifier: [NSView]] = [:]
 
     // MARK: - Expansion Autosave Configuration
@@ -146,9 +147,10 @@ open class StatefulOutlineView: OutlineView {
     /// expanded is left alone. Collapsing everything and expanding the saved rows again rebuilt the
     /// row table twice over — in the sidebar, every section of a 20,000-row list — which kept
     /// ending a filter at 63 ms after everything else had been made fast. The saved rows include
-    /// every expanded row above a saved one (`saveExpansionState()` reads only rows on screen,
-    /// and `saveSelectedItemDuringFiltering()` adds the selection's ancestors), so no saved row
-    /// sits under a row that collapses.
+    /// every row above a saved one (`saveExpansionState()` reads the row table, which has a row
+    /// for an item only while every row above it is expanded, and
+    /// `saveSelectedItemDuringFiltering()` adds the selection's ancestors), so no saved row sits
+    /// under a row that collapses.
     private func restoreExpansionState() {
         var topmostRowsToCollapse: [Any] = []
         var levelOfTheLastRowToCollapse: Int?
@@ -438,8 +440,12 @@ open class StatefulOutlineView: OutlineView {
     }
 
     /// Drops the kept cells no row took. The rows ask for their cells while the window lays out or
-    /// prepares to draw after a reload, so by the end of this the cells still kept have no row; a
-    /// window that does not draw keeps them until the next reload replaces them.
+    /// prepares to draw after a reload, so by the end of this the cells still kept have no row.
+    /// Until then the cells stay kept, and a second reload adds the cells on screen to them rather
+    /// than replacing them: two reloads in one run loop turn — the flat object list reloads again
+    /// on `didChangeFiltering` — find no cell on screen the second time, and would otherwise lose
+    /// the first reload's. A list that does not draw, hidden or out of its window, keeps at most
+    /// the cells it had on screen until it next does.
     open override func viewWillDraw() {
         super.viewWillDraw()
         cellViewsKeptAcrossReload.removeAll()

@@ -69,16 +69,19 @@ struct StatefulOutlineViewFilteringTests {
         #expect(selectedItem === selectedNode, "selected \(selectedItem?.title ?? "nothing"), not \(selectedNode.title)")
     }
 
-    @Test("restoring the expansion from autosave expands nested rows")
-    func restoringFromAutosaveExpandsNestedItems() {
+    /// Rows are persisted in row order, a parent before the rows under it, but nothing guarantees
+    /// that order to the reader: a nested row read before its parent is expanded on the pass after
+    /// the parent's.
+    @Test("restoring the expansion from autosave expands nested rows", arguments: [false, true])
+    func restoringFromAutosaveExpandsNestedItems(isNestedRowPersistedFirst: Bool) {
         let fixture = Fixture()
         let autosaveName = "StatefulOutlineViewFilteringTests-\(UUID().uuidString)"
         let userDefaultsKey = "NSOutlineView Items \(autosaveName)"
         defer { UserDefaults.standard.removeObject(forKey: userDefaultsKey) }
         let parent = fixture.parents[5]
         let nestedNode = parent.children[0]
-        // Rows are persisted in row order, a parent before the rows under it.
-        UserDefaults.standard.set([parent.title, nestedNode.title], forKey: userDefaultsKey)
+        let persistedTitles = isNestedRowPersistedFirst ? [nestedNode.title, parent.title] : [parent.title, nestedNode.title]
+        UserDefaults.standard.set(persistedTitles, forKey: userDefaultsKey)
         let nodesByTitle = Dictionary(uniqueKeysWithValues: fixture.allNodes.map { ($0.title, $0) })
         fixture.outlineView.persistentObjectForExpansion = { ($0 as? Node)?.title }
         fixture.outlineView.itemForExpansionPersistentObject = { nodesByTitle[$0] }

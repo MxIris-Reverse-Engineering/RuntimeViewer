@@ -29,6 +29,22 @@ struct StatefulOutlineViewCellReuseTests {
         #expect(cellsAfterReload.isSubset(of: cellsBeforeReload))
     }
 
+    /// The flat object list reloads twice in one run loop turn, once through its adapter and once
+    /// on `didChangeFiltering`; the second reload finds no cell on screen.
+    @Test("two reloads before the next layout still hand the cells on screen to the rows")
+    func twoReloadsBeforeTheNextLayoutStillHandTheCellsBack() throws {
+        let fixture = Fixture(items: Fixture.makeItems(count: 200, prefix: "First"))
+        defer { fixture.tearDown() }
+        try #require(fixture.cellViewsOnScreen().count > 10)
+
+        fixture.creationCounter.reset()
+        fixture.replaceItemsWithoutLayout(with: Fixture.makeItems(count: 200, prefix: "Second"))
+        fixture.replaceItemsWithoutLayout(with: Fixture.makeItems(count: 200, prefix: "Third"))
+        fixture.layoutAndDisplay()
+
+        #expect(fixture.creationCounter.createdCellCount == 0, "the reloads made \(fixture.creationCounter.createdCellCount) new cells")
+    }
+
     @Test("a reused cell shows the row it was handed to")
     func aReusedCellShowsTheRowItWasHandedTo() throws {
         let fixture = Fixture(items: Fixture.makeItems(count: 200, prefix: "First"))
@@ -151,9 +167,13 @@ extension StatefulOutlineViewCellReuseTests {
         }
 
         func replaceItems(with items: [Item]) {
+            replaceItemsWithoutLayout(with: items)
+            layoutAndDisplay()
+        }
+
+        func replaceItemsWithoutLayout(with items: [Item]) {
             dataSource.items = items
             outlineView.reloadData()
-            layoutAndDisplay()
         }
 
         func scroll(toOriginY originY: CGFloat) {
