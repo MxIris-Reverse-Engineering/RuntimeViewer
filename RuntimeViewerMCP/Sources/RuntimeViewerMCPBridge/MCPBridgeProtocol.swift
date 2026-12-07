@@ -605,3 +605,115 @@ public struct MCPSymbolicateResponse: Codable, Sendable {
         self.symbolications = symbolications
     }
 }
+
+// MARK: - Functions and Disassembly
+
+/// A function a context names: the fields of the command line's `--json`
+/// (`RuntimeFunctionRow.Mention`)
+@Schema
+public struct MCPFunctionMentionInfo: Codable, Sendable {
+    /// The function's first instruction, unslid
+    public let address: String
+    /// Its display name; nil when nothing names it either
+    public let name: String?
+
+    public init(_ mention: RuntimeFunctionRow.Mention) {
+        self.address = mention.address
+        self.name = mention.name
+    }
+}
+
+/// Who calls a function nothing names, and where its address is taken, found
+/// in its own image: the fields of the command line's `--json`
+/// (`RuntimeFunctionRow.Context`)
+@Schema
+public struct MCPFunctionContextInfo: Codable, Sendable {
+    /// "only called from -[NSCache initWithName:]", "address taken in -[NSOperation start]", "no caller found"
+    public let summary: String
+    /// The functions that call or tail-call it, in address order
+    public let callers: [MCPFunctionMentionInfo]
+    /// The functions that build its address, in address order
+    public let addressTakers: [MCPFunctionMentionInfo]
+
+    public init(_ context: RuntimeFunctionRow.Context) {
+        self.summary = context.summary
+        self.callers = context.callers.map(MCPFunctionMentionInfo.init)
+        self.addressTakers = context.addressTakers.map(MCPFunctionMentionInfo.init)
+    }
+}
+
+/// One function of an image: the fields of the command line's `--json` rows
+/// (`RuntimeFunctionRow`), every address a hexadecimal string
+@Schema
+public struct MCPFunctionInfo: Codable, Sendable {
+    public let imagePath: String
+    /// The image's file name without extension
+    public let imageName: String
+    /// The first instruction, unslid
+    public let address: String
+    /// Bytes up to the next function's start
+    public let size: Int
+    /// The name as the image spells it: a symbol (_CFRelease, _$s…), a method as -[Class selector], a Swift name rebuilt from metadata ($s…); nil when nothing names the function
+    public let name: String?
+    /// symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata); nil when nothing names the function
+    public let nameSource: String?
+    /// The name as printed: a Swift name demangled with its module, a C symbol with its leading underscore; nil when nothing names the function
+    public let displayName: String?
+    /// For a function nothing names, who calls it and where its address is taken; nil for a named one
+    public let context: MCPFunctionContextInfo?
+
+    public init(_ row: RuntimeFunctionRow) {
+        self.imagePath = row.imagePath
+        self.imageName = row.imageName
+        self.address = row.address
+        self.size = row.size
+        self.name = row.name
+        self.nameSource = row.nameSource
+        self.displayName = row.displayName
+        self.context = row.context.map(MCPFunctionContextInfo.init)
+    }
+}
+
+/// The functions a Functions call listed
+@Schema
+public struct MCPFunctionsResponse: Codable, Sendable {
+    /// In address order
+    public let functions: [MCPFunctionInfo]
+    /// How many functions matched, before limit cut the list
+    public let matchedCount: Int
+    /// False when limit left functions out
+    public let isComplete: Bool
+    /// Why the list is incomplete, and what to do about it
+    public let note: String?
+    /// Error message if the operation failed
+    public let error: String?
+
+    public init(functions: [MCPFunctionInfo], matchedCount: Int, isComplete: Bool, note: String?, error: String?) {
+        self.functions = functions
+        self.matchedCount = matchedCount
+        self.isComplete = isComplete
+        self.note = note
+        self.error = error
+    }
+}
+
+/// The function a Disassemble call picked, and its annotated disassembly
+@Schema
+public struct MCPDisassembleResponse: Codable, Sendable {
+    /// The function: where it starts, its size, what names it — or, for one nothing names, its context
+    public let function: MCPFunctionInfo
+    /// The annotated disassembly, as swift-section disassemble prints it: a heading line, then one line per instruction
+    public let text: String
+    /// Error message if the operation failed
+    public let error: String?
+
+    public init(function: MCPFunctionInfo, text: String, error: String?) {
+        self.function = function
+        self.text = text
+        self.error = error
+    }
+
+    public init(_ disassembly: RuntimeFunctionDisassembly) {
+        self.init(function: MCPFunctionInfo(disassembly.function), text: disassembly.text, error: nil)
+    }
+}

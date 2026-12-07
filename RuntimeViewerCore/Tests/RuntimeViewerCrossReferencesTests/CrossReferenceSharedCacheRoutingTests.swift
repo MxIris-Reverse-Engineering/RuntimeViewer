@@ -76,4 +76,15 @@ struct CrossReferenceSharedCacheRoutingTests {
         #expect(locate.subjectImagePath == nil)
         #expect(!Self.spansImages(locate))
     }
+
+    @Test("Listing an image's functions and disassembling one of them are the image's owner's work")
+    func functionCatalogRouting() {
+        let functions = RuntimeCrossReferences.FunctionsCommand(imagePath: Self.imagePath, options: .init())
+        let disassemble = RuntimeCrossReferences.DisassembleCommand(function: .name("_objc_release"), imagePath: Self.imagePath)
+
+        #expect(functions.subjectImagePath == Self.imagePath)
+        #expect(!Self.spansImages(functions))
+        #expect(disassemble.subjectImagePath == Self.imagePath)
+        #expect(!Self.spansImages(disassemble))
+    }
 }

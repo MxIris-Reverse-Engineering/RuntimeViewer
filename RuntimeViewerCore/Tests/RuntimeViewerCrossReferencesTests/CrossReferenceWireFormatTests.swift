@@ -14,6 +14,8 @@ struct CrossReferenceWireFormatTests {
         #expect(RuntimeEngine.CommandName.crossReferenceCallees.commandName == prefix + "crossReferenceCallees")
         #expect(RuntimeEngine.CommandName.crossReferenceCallers.commandName == prefix + "crossReferenceCallers")
         #expect(RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName == prefix + "crossReferenceTypeReferences")
+        #expect(RuntimeEngine.CommandName.crossReferenceFunctions.commandName == prefix + "crossReferenceFunctions")
+        #expect(RuntimeEngine.CommandName.crossReferenceDisassemble.commandName == prefix + "crossReferenceDisassemble")
     }
 
     @Test("Request types name their own command")
@@ -25,6 +27,50 @@ struct CrossReferenceWireFormatTests {
         #expect(RuntimeCrossReferences.CallersCommand.cancelsAcrossConnections)
         #expect(RuntimeCrossReferences.TypeReferencesCommand.commandName == RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName)
         #expect(RuntimeCrossReferences.TypeReferencesCommand.cancelsAcrossConnections)
+        #expect(RuntimeCrossReferences.FunctionsCommand.commandName == RuntimeEngine.CommandName.crossReferenceFunctions.commandName)
+        #expect(RuntimeCrossReferences.DisassembleCommand.commandName == RuntimeEngine.CommandName.crossReferenceDisassemble.commandName)
+    }
+
+    @Test("A function list request and a disassembly request survive a round trip")
+    func functionRequestsRoundTrip() throws {
+        let functions = RuntimeCrossReferences.FunctionsCommand(
+            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            options: RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", resultLimit: 20)
+        )
+        let decodedFunctions = try roundTrip(functions)
+        #expect(decodedFunctions.imagePath == functions.imagePath)
+        #expect(decodedFunctions.options == functions.options)
+
+        for selector: RuntimeFunctionSelector in [.address(0x1_80BF_F334), .name("-[NSOperation start]")] {
+            let disassemble = RuntimeCrossReferences.DisassembleCommand(function: selector, imagePath: functions.imagePath)
+            let decodedDisassemble = try roundTrip(disassemble)
+            #expect(decodedDisassemble.function == selector)
+            #expect(decodedDisassemble.imagePath == disassemble.imagePath)
+        }
+    }
+
+    @Test("A function list and a disassembly survive a round trip, a context and every optional field included")
+    func functionResultsRoundTrip() throws {
+        let imagePath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        let named = RuntimeFunctionRow(imagePath: imagePath, address: "0x180bff334", size: 1344, name: "-[NSOperation start]", nameSource: "symbol", displayName: "-[NSOperation start]", context: nil)
+        let unnamed = RuntimeFunctionRow(
+            imagePath: imagePath,
+            address: "0x180bcf260",
+            size: 76,
+            name: nil,
+            nameSource: nil,
+            displayName: nil,
+            context: RuntimeFunctionRow.Context(
+                summary: "only called from -[NSOperation start]",
+                callers: [RuntimeFunctionRow.Mention(address: "0x180bff334", name: "-[NSOperation start]")],
+                addressTakers: [RuntimeFunctionRow.Mention(address: "0x180bc0000", name: nil)]
+            )
+        )
+        #expect(named.imageName == "Foundation")
+        let list = RuntimeFunctionList(functions: [named, unnamed], matchedCount: 2279, isComplete: false)
+        #expect(try roundTrip(list) == list)
+        let disassembly = RuntimeFunctionDisassembly(function: unnamed, text: "0x180bcf260  Foundation  76 bytes  (no name; only called from -[NSOperation start])\n0x180bcf260  ret\n")
+        #expect(try roundTrip(disassembly) == disassembly)
     }
 
     @Test("A type references request survives a round trip")
@@ -118,6 +164,8 @@ struct CrossReferenceWireFormatTests {
             (.addressNeedsImage(address: 0x1880a1000), ["0x1880a1000", "image"]),
             (.targetNotFound("_nowhere"), ["_nowhere"]),
             (.ambiguousTarget("_twice", imagePaths: ["/usr/lib/libA.dylib", "/usr/lib/libB.dylib"]), ["_twice", "libA", "libB"]),
+            (.functionNameNotFound(name: "-[NSNothing nothing]", imagePath: "/usr/lib/libA.dylib"), ["-[NSNothing nothing]", "libA"]),
+            (.ambiguousFunctionName(name: "Foundation.Data.init(_:)", imagePath: "/usr/lib/libA.dylib", addresses: [0x3f00, 0x3f80]), ["Foundation.Data.init(_:)", "libA", "0x3f00", "0x3f80", "address"]),
         ]
         for (error, mentions) in errors {
             let description = error.errorDescription ?? ""

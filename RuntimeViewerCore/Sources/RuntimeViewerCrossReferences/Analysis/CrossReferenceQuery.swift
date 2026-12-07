@@ -1014,3 +1014,137 @@ extension CrossReferenceQuery {
         "\"" + characters.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: "\\n") + "\""
     }
 }
+
+// MARK: - Functions and disassembly
+
+extension CrossReferenceQuery {
+    /// The functions of the image at `imagePath`, in address order, as
+    /// `swift-section functions` lists them: the contexts of the functions
+    /// nothing names are found only when one of them is listed, since that
+    /// takes a scan of the whole image's code.
+    func functions(inImageAt imagePath: String, options: RuntimeFunctionListOptions) async throws -> RuntimeFunctionList {
+        let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
+        guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
+        let list = try await session.perform {
+            Self.functionList(ofImageAt: imageIndex, imagePath: imagePath, options: options, analyzer: analyzer)
+        }
+        session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
+        return list
+    }
+
+    private static func functionList(ofImageAt imageIndex: Int, imagePath: String, options: RuntimeFunctionListOptions, analyzer: CrossReferenceAnalyzer) -> RuntimeFunctionList {
+        var selected: [(function: CodeFunction, displayName: String?)] = []
+        for function in analyzer.functions(inImageAt: imageIndex) {
+            if options.listsOnlyUnnamedFunctions, function.name != nil { continue }
+            // Names are spelled only when the filter reads them; the rest
+            // are spelled once the limit has cut the list.
+            guard let displayNameSubstring = options.displayNameSubstring else {
+                selected.append((function, nil))
+                continue
+            }
+            guard let displayName = function.name?.displayName(), displayName.contains(displayNameSubstring) else { continue }
+            selected.append((function, displayName))
+        }
+        let matchedCount = selected.count
+        let isComplete = options.resultLimit.map { matchedCount <= $0 } ?? true
+        if let resultLimit = options.resultLimit, !isComplete {
+            selected = Array(selected.prefix(max(0, resultLimit)))
+        }
+
+        let contexts = selected.contains { $0.function.name == nil } ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
+        let rows = selected.map { function, displayName in
+            RuntimeFunctionRow(function, imagePath: imagePath, displayName: displayName, context: Self.context(of: function, in: contexts))
+        }
+        return RuntimeFunctionList(functions: rows, matchedCount: matchedCount, isComplete: isComplete)
+    }
+
+    /// One function of the image at `imagePath`, decoded and annotated as
+    /// `swift-section disassemble` prints it.
+    func disassembly(of selector: RuntimeFunctionSelector, inImageAt imagePath: String) async throws -> RuntimeFunctionDisassembly {
+        let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
+        guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
+        do {
+            let (disassembly, namedImageIndices) = try await session.perform {
+                let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
+                let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
+                let context = Self.context(of: function, in: contexts)
+                let functionDisassembly = try analyzer.disassembly(of: function)
+                let disassembly = RuntimeFunctionDisassembly(
+                    function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
+                    text: functionDisassembly.annotatedText(context: context)
+                )
+                return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
+            }
+            session.noteFunctionTables(ofImagesAt: namedImageIndices.union([imageIndex]), generation: generation)
+            return disassembly
+        } catch {
+            // Looking for the function built the image's table whether one
+            // was found or not, and the library throws before it names a
+            // function in another image: a name tried again and again must
+            // not keep a table outside the budget each time.
+            session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
+            throw error
+        }
+    }
+
+    /// The images whose function tables symbolicating `disassembly` built:
+    /// those of the functions its operand addresses land in, and of the
+    /// functions its references, stubs and pointer slots lead to.
+    private static func imageIndices(namedFunctionsIn disassembly: FunctionDisassembly) -> Set<Int> {
+        var imageIndices = Set(disassembly.referencedFunctions.keys.map(\.imageIndex))
+        func insert(_ target: CodeReferenceTarget) {
+            if case .function(let location) = target { imageIndices.insert(location.imageIndex) }
+        }
+        for instruction in disassembly.instructions {
+            instruction.references.forEach { insert($0.target) }
+            guard let operandAddress = instruction.operandAddress else { continue }
+            if let function = operandAddress.function {
+                imageIndices.insert(function.location.imageIndex)
+            }
+            switch operandAddress.symbolication.meaning {
+            case .function(let start, _, _):
+                imageIndices.insert(start.imageIndex)
+            case .stub(_, let target), .pointerSlot(_, let target):
+                insert(target)
+            default:
+                break
+            }
+        }
+        return imageIndices
+    }
+
+    /// The function an address lies in, or the one a name — as the image
+    /// spells it, or as it prints demangled — names alone.
+    private static func function(selectedBy selector: RuntimeFunctionSelector, inImageAt imageIndex: Int, imagePath: String, analyzer: CrossReferenceAnalyzer) throws -> CodeFunction {
+        switch selector {
+        case .address(let address):
+            guard let function = analyzer.function(containing: CodeLocation(imageIndex: imageIndex, address: address)) else {
+                throw RuntimeCrossReferenceError.functionNotFound(imagePath: imagePath, address: address)
+            }
+            return function
+        case .name(let name):
+            // An Objective-C method's name prints as it is spelled, and no
+            // demangled Swift name starts as one does.
+            let looksForDemangledName = !name.hasPrefix("-[") && !name.hasPrefix("+[")
+            let matches = analyzer.functions(inImageAt: imageIndex).filter { function in
+                guard let functionName = function.name else { return false }
+                if functionName.spelling == name { return true }
+                return looksForDemangledName && functionName.displayName() == name
+            }
+            guard let function = matches.first else {
+                throw RuntimeCrossReferenceError.functionNameNotFound(name: name, imagePath: imagePath)
+            }
+            guard matches.count == 1 else {
+                throw RuntimeCrossReferenceError.ambiguousFunctionName(name: name, imagePath: imagePath, addresses: matches.map(\.location.address))
+            }
+            return function
+        }
+    }
+
+    /// A function nothing names has a context, empty when nothing was
+    /// found; a named one has none.
+    private static func context(of function: CodeFunction, in contexts: [CodeLocation: UnnamedFunctionContext]) -> UnnamedFunctionContext? {
+        guard function.name == nil else { return nil }
+        return contexts[function.location] ?? UnnamedFunctionContext(callers: [], addressTakers: [])
+    }
+}

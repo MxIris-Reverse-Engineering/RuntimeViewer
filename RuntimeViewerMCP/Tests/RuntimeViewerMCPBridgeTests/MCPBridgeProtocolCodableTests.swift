@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerCrossReferences
 @testable import RuntimeViewerMCPBridge
 
 @Suite("MCPProtocol Codable round-trips")
@@ -276,5 +277,66 @@ struct MCPBridgeProtocolCodableTests {
         #expect(decoded.typeName == "NSView")
         #expect(decoded.kind == "Objective-C Class")
         #expect(decoded.matchingLines.count == 2)
+    }
+
+    // MARK: - MCPFunctionsResponse
+
+    @Test("MCPFunctionsResponse Codable round-trip, a named function and one nothing names")
+    func functionsResponseCodable() throws {
+        let original = MCPFunctionsResponse(
+            functions: [
+                MCPFunctionInfo(RuntimeFunctionRow(imagePath: "/usr/lib/libobjc.A.dylib", address: "0x180000000", size: 96, name: "_objc_storeStrong", nameSource: "symbol", displayName: "_objc_storeStrong", context: nil)),
+                MCPFunctionInfo(RuntimeFunctionRow(
+                    imagePath: "/usr/lib/libobjc.A.dylib",
+                    address: "0x180000060",
+                    size: 32,
+                    name: nil,
+                    nameSource: nil,
+                    displayName: nil,
+                    context: RuntimeFunctionRow.Context(
+                        summary: "only called from _objc_storeStrong",
+                        callers: [RuntimeFunctionRow.Mention(address: "0x180000000", name: "_objc_storeStrong")],
+                        addressTakers: []
+                    )
+                )),
+            ],
+            matchedCount: 10,
+            isComplete: false,
+            note: "Listed the first 2 of 10 functions.",
+            error: nil
+        )
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(MCPFunctionsResponse.self, from: data)
+        #expect(decoded.functions.map(\.address) == ["0x180000000", "0x180000060"])
+        #expect(decoded.functions[0].name == "_objc_storeStrong")
+        #expect(decoded.functions[0].nameSource == "symbol")
+        #expect(decoded.functions[0].imageName == "libobjc.A")
+        #expect(decoded.functions[0].context == nil)
+        #expect(decoded.functions[1].name == nil)
+        #expect(decoded.functions[1].context?.summary == "only called from _objc_storeStrong")
+        #expect(decoded.functions[1].context?.callers.map(\.name) == ["_objc_storeStrong"])
+        #expect(decoded.functions[1].context?.addressTakers.isEmpty == true)
+        #expect(decoded.matchedCount == 10)
+        #expect(decoded.isComplete == false)
+        #expect(decoded.note == original.note)
+        #expect(decoded.error == nil)
+    }
+
+    // MARK: - MCPDisassembleResponse
+
+    @Test("MCPDisassembleResponse Codable round-trip")
+    func disassembleResponseCodable() throws {
+        let text = "_objc_storeStrong  libobjc.A  0x180000000  96 bytes  (symbol)\n0x180000000  ret\n"
+        let original = MCPDisassembleResponse(RuntimeFunctionDisassembly(
+            function: RuntimeFunctionRow(imagePath: "/usr/lib/libobjc.A.dylib", address: "0x180000000", size: 96, name: "_objc_storeStrong", nameSource: "symbol", displayName: "_objc_storeStrong", context: nil),
+            text: text
+        ))
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(MCPDisassembleResponse.self, from: data)
+        #expect(decoded.function.address == "0x180000000")
+        #expect(decoded.function.size == 96)
+        #expect(decoded.function.displayName == "_objc_storeStrong")
+        #expect(decoded.text == text)
+        #expect(decoded.error == nil)
     }
 }

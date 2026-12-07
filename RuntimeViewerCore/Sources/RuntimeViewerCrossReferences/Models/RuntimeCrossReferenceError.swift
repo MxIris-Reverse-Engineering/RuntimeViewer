@@ -22,6 +22,12 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
     case targetNotFound(String)
     /// Several images define a symbol of this name.
     case ambiguousTarget(String, imagePaths: [String])
+    /// No function of the image has this name, spelled as the image spells
+    /// it or as it prints demangled.
+    case functionNameNotFound(name: String, imagePath: String)
+    /// Several functions of the image have this name: picked by address
+    /// instead, one of them is disassembled.
+    case ambiguousFunctionName(name: String, imagePath: String, addresses: [UInt64])
 
     public var errorDescription: String? {
         switch self {
@@ -43,6 +49,10 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
             "Nothing named \(target) — no method of a loaded class, no member of a loaded type, no symbol of an image the engine's process maps."
         case .ambiguousTarget(let target, let imagePaths):
             "\(target) is defined in \(imagePaths.count) images (\(imagePaths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))): name the image."
+        case .functionNameNotFound(let name, let imagePath):
+            "No function of \((imagePath as NSString).lastPathComponent) is named \(name), as its image spells it or demangled."
+        case .ambiguousFunctionName(let name, let imagePath, let addresses):
+            "\(addresses.count) functions of \((imagePath as NSString).lastPathComponent) are named \(name) (\(addresses.map { "0x\(String($0, radix: 16))" }.joined(separator: ", "))): pick one by address."
         case .typeNotFound(let objectName):
             "\(objectName) is not an Objective-C class or a Swift struct, enum or class its image defines, so its references cannot be found."
         }
