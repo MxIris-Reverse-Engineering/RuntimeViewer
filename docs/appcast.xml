@@ -12,11 +12,11 @@
         <language>en</language>
         <item>
             <title>3.0.0</title>
-            <pubDate>Mon, 07 Dec 2026 04:12:44 +0000</pubDate>
-            <sparkle:version>20261207.02.42</sparkle:version>
+            <pubDate>Mon, 07 Dec 2026 08:33:56 +0000</pubDate>
+            <sparkle:version>20261207.07.00</sparkle:version>
             <sparkle:shortVersionString>3.0.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases/download/v3.0.0/RuntimeViewer-macOS.zip" length="144689404" type="application/octet-stream" sparkle:edSignature="jtnofvsF243MkqJ+1zvetYosZ9555dUlUns+Fo3f9x1XfGD9g84h7Ek8O6L56+IOTyAidVIVu1kTgvIkwnHJDA=="/>
+            <enclosure url="https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases/download/v3.0.0/RuntimeViewer-macOS.zip" length="143655604" type="application/octet-stream" sparkle:edSignature="i3zwJhP5CuCrTzyIo5Nc2iQ0iyCRv+3EoBKrbiwDJHG7f/7417/l+OnSX/MXgz6pBtHWwOid4WhGpJrJFsHjDw=="/>
         </item>
         <item>
             <title>3.0.0</title>
