@@ -154,6 +154,38 @@ struct FindCorpusCoordinatorSearchPreparationTests {
         await engine.stop()
     }
 
+    /// An image a preparation left indexed — a batch's root, or a dependency while Keep Indexes of
+    /// Dependencies is on — is rebuilt by the corpus coordinator itself, from its index: with
+    /// background indexing off, no batch is dispatched again to prepare it.
+    @Test("a transformer change asks for a build of an image prepared for search that kept its index")
+    func transformerRebuildRequestsImagesPreparedWithTheirIndex() async throws {
+        let fixture = try DerivedDataFixture()
+        let environment = ViewModelTestEnvironment()
+        environment.settings.search.isCorpusEnabled = true
+        let engine = try await fixture.makeEngine("FindCorpusCoordinatorSearchPreparationTests.transformerKeepingIndex")
+        let coordinator = environment.make { FindCorpusCoordinator(engine: engine) }
+        defer { withExtendedLifetime(coordinator) {} }
+        try await waitUntil(timeout: 30) { !coordinator.hasWorkUnderWay }
+        let result = try await engine.prepareImageForSearch(at: TestImages.libobjc, transformer: environment.settings.transformer, keepsIndex: true)
+        #expect(result.isIndexed)
+        _ = try await nextValue(from: coordinator.$buildStatesByImagePath.asDriver(), timeout: 10) { $0[TestImages.libobjc]?.isBuilt == true }
+        try await settleMainQueue()
+        try await waitUntil(timeout: 10) { !coordinator.hasWorkUnderWay }
+        let recorder = Recorder(coordinator)
+        defer { recorder.dispose() }
+        var rebuildCount = 0
+        let rebuiltSubscription = coordinator.corporaRebuilt.emitOnNext { rebuildCount += 1 }
+        defer { rebuiltSubscription.dispose() }
+
+        environment.settings.transformer.objc.cType.isEnabled.toggle()
+
+        try await waitUntil(timeout: Double(FindCorpusCoordinator.transformerRebuildDelayNanoseconds) / 1e9 + 10) { rebuildCount == 1 }
+        try await settleMainQueue()
+        #expect(recorder.hasFollowed(TestImages.libobjc), "the rebuild asked for no corpus of an image that kept its index")
+        _ = try await nextValue(from: coordinator.$buildStatesByImagePath.asDriver(), timeout: 60) { $0[TestImages.libobjc]?.isBuilt == true }
+        await engine.stop()
+    }
+
     // MARK: - Support
 
     private static func imagePath(of node: FindResultNode) -> String? {

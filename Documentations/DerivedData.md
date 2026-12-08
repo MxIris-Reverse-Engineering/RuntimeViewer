@@ -136,8 +136,10 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
 - `restore(imagePaths:transformer:)` 只读不打印，给还没索引的镜像用：Always Index 的镜像在批次派发时就读回，
   启动后马上可搜。按给定的顺序一个一个读，放得下的整份读进内存，装满之后只读摘要。构建请求对没建索引的镜像走不到读盘那一步，引擎直接回「没建索引」，所以协调器记下请它读回过的
   镜像（`FindCorpusCoordinator` 的 `requestedRestoreImagePaths`）：语料开关重新打开时把它们再读一次；改
-  Transformer 后的重建照旧发构建请求，被拒的改为读回。为搜索准备过、索引已放掉的镜像不在重建清单里：语料协调器
-  重建完（`corporaRebuilt`）之后，由后台索引协调器按新设置重新派发为搜索准备的批次。
+  Transformer 后的重建照旧发构建请求，被拒的改为读回。为搜索准备过、保留了索引的镜像（结果的 `isIndexed` 为
+  true）也在重建清单里，构建请求能直接从索引重印；索引已放掉的不在清单里：语料协调器重建完（`corporaRebuilt`）
+  之后，由后台索引协调器按新设置重新派发为搜索准备的批次。后台索引总开关、或到达它们的 Heuristic Discovery 与
+  Always Index 关着时没有批次可派，这些镜像就从文本与成员搜索里消失，直到下次派发批次或被打开——这是放掉索引的代价。
 - **为搜索准备**（`RuntimeEngine.prepareImageForSearch(at:transformer:keepsIndex:)`，提案
   [依赖镜像为搜索建完语料就放掉索引](Evolutions/draft-corpus-first-search-indexing.md)）是后台索引为搜索准备的批次
   （`RuntimeIndexingBatchMode.search`）对每个镜像发的一条命令，在服务进程里一次做完，**先查可搜、读回即止**：

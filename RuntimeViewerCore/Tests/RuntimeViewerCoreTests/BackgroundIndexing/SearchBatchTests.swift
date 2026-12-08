@@ -246,6 +246,44 @@ import Testing
         #expect(engine.searchPreparationCalls().isEmpty)
     }
 
+    @Test("A search walk whose images are all prepared starts no batch for the dependencies it cannot resolve or open")
+    func searchBatchOfFailedItemsOnlyStartsNoBatch() async {
+        let engine = makeChainEngine()
+        engine.program(path: "/App", .init(isIndexed: true, dependencies: [("A", "/A"), ("Missing", nil)]))
+        for path in ["/App", "/A", "/B"] {
+            engine.makeSearchable(path, transformer: Self.transformer)
+        }
+        let manager = keep(RuntimeBackgroundIndexingManager(engine: engine))
+
+        let identifier = await manager.startBatch(rootImagePath: "/App", depth: 2, maxConcurrency: 1, reason: .appLaunch, mode: Self.searchMode)
+        let severalRootsIdentifier = await manager.startBatch(
+            roots: [RuntimeIndexingBatchRoot(imagePath: "/App", depth: 2)],
+            maxConcurrency: 1, reason: .manual, mode: Self.searchMode
+        )
+
+        #expect(identifier == nil)
+        #expect(severalRootsIdentifier == nil)
+        #expect(engine.searchPreparationCalls().isEmpty)
+        #expect(engine.reloadDataCount() == 0)
+    }
+
+    @Test("A search batch with an image to prepare lists the dependencies it cannot resolve as failed beside it")
+    func searchBatchListsFailedItemsBesideWork() async throws {
+        let engine = makeChainEngine()
+        engine.program(path: "/App", .init(dependencies: [("A", "/A"), ("Missing", nil)]))
+        for path in ["/A", "/B"] {
+            engine.makeSearchable(path, transformer: Self.transformer)
+        }
+        let manager = keep(RuntimeBackgroundIndexingManager(engine: engine))
+
+        let batch = try #require(await runBatch(on: manager) {
+            await $0.startBatch(rootImagePath: "/App", depth: 2, maxConcurrency: 1, reason: .appLaunch, mode: Self.searchMode)
+        })
+
+        #expect(Set(batch.items.map(\.id)) == ["/App", "Missing"])
+        #expect(batch.items.first { $0.id == "Missing" }?.state == .failed(message: "path unresolved"))
+    }
+
     @Test("An index batch — the default — loads every image and stops at indexed ones, as before")
     func indexBatchBehavesAsBefore() async throws {
         let engine = keep(MockBackgroundIndexingEngine())

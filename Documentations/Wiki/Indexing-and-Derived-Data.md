@@ -87,9 +87,13 @@ Always Index. That switch, like turning **Keep Interfaces Searchable** off, keep
 
 Changing the switch takes effect the next time indexing starts: the images already let go are not
 indexed again, and those already kept are not let go. Changing the
-[Transformer settings](Settings-Reference#transformer) makes the dependencies searchable again under
-the new settings, indexing and letting go of the ones whose interfaces derived data does not hold
-under them.
+[Transformer settings](Settings-Reference#transformer) while background indexing is on — with the
+Heuristic Discovery or Always Index rows that reached them on too — makes the dependencies searchable
+again under the new settings, indexing and letting go of the ones whose interfaces derived data does
+not hold under them. The images that kept their index are made searchable again either way. With
+background indexing off, a dependency without an index drops out of Find's searches after a change to
+the Transformer settings, until indexing next runs — at the next launch, or once you turn it back
+on — or you open the image.
 
 ## The Report Navigator
 

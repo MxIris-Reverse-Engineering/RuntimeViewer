@@ -383,3 +383,5 @@ when picking up follow-up work.
   release and rebuild. `CF.5`–`CF.9` from the second round, all fixed: a handed-over
   image losing its index, a borrower's search batches not dispatched again after a
   transformer change, foreground requests recorded too late, and two wording fixes.
+  `CF.10`–`CF.13` from the third and last round: two fixed (a search batch of failed
+  items only, roots kept indexed left out of the transformer rebuild), two not.

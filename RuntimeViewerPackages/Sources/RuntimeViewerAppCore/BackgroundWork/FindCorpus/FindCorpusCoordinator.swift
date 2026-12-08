@@ -162,8 +162,12 @@ public final class FindCorpusCoordinator {
     private var transformerRebuildTask: Task<Void, Never>?
 
     /// Images the coordinator asked to build of the engine's process, so a
-    /// transformer change knows what to rebuild. Never an image prepared for
-    /// search, which the indexing coordinator prepares again instead.
+    /// transformer change knows what to rebuild — and the images a search
+    /// preparation left indexed, whose corpus a build request prints again
+    /// from that index whether or not background indexing dispatches anything.
+    /// Never an image a preparation left without an index: a build request
+    /// would find nothing to print from, and the indexing coordinator
+    /// prepares it again instead.
     private var requestedImagePaths: Set<String> = []
 
     /// Images the coordinator was asked to read from the derived data of the
@@ -1019,6 +1023,9 @@ public final class FindCorpusCoordinator {
         guard isEnabled, !isCorpusUnsupportedByEngine else { return }
         let imagePath = canonicalImagePath(reportedImagePath)
         guard !engine.borrowsSharedCacheImage(at: imagePath) else { return }
+        if result.isIndexed {
+            requestedImagePaths.insert(imagePath)
+        }
         switch result {
         case .restored(let restoredImage, _):
             guard buildStatesByImagePath[imagePath]?.isBuilt != true else { return }

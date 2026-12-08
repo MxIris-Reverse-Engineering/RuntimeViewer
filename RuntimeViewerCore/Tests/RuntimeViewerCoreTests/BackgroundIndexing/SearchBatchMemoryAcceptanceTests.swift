@@ -324,6 +324,15 @@ enum SearchBatchMemoryAcceptance {
 
     /// What derived data the app's local service keeps, rooted at `url`: only
     /// shared cache images, as there.
+    ///
+    /// Not a `DerivedDataTestDirectory`, as `RuntimeViewerCore/Tests/AGENTS.md`
+    /// asks of other tests: run 3 reads back what run 2 stored, and each run is
+    /// a process of its own, so the store has to outlive a test — it lives in
+    /// the directory `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` names, which
+    /// only someone running the three by hand sets. It still never reaches the
+    /// real location: the application URL and the root are both under that
+    /// directory, and `cleansUpOnFirstUse` is off, so nothing outside it is
+    /// touched.
     private static func derivedDataStore(at url: URL) -> RuntimeDerivedDataStore {
         RuntimeDerivedDataStore(
             location: RuntimeDerivedDataLocation(applicationURL: url.appendingPathComponent("RuntimeViewer.app", isDirectory: true), rootURL: url),

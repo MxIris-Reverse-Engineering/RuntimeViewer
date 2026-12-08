@@ -359,7 +359,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><code>runSingleIndex</code>：<code>.search</code> 且闸门为 true 时调准备命令，根传 <code>keepsIndex: true</code>，依赖传设置里的 <code>keepsDependencyIndexes</code>；任务状态照旧。借用的镜像交给所有者的 Manager 时 <code>mode</code> 跟着交过去。</li>
         <li>设置 <code>Settings.Indexing.keepsDependencyIndexes</code> 默认 <code>false</code>；它在顶层的 <code>indexing</code> 之内，<code>accessPersistedValues()</code> 与 <code>SettingsPersistenceTests</code> 的顶层键清单都不用改。</li>
         <li>后台索引协调器：语料开关开着时，Heuristic Discovery 与勾了 Recursive 的 Always Index 批次用 <code>.search</code>，否则 <code>.index</code>；没勾 Recursive 的行照旧 <code>.index</code>；Transformer 设置变化（两秒静止后）重新派发为搜索准备的批次。</li>
-        <li>语料协调器：订阅 <code>imageDidBecomeSearchablePublisher</code>，<code>.restored</code> 记入读回清单，<code>.built</code> 记成已建好并进历史，都发 <code>corpusBuilt</code>、刷新覆盖情况；不另发构建请求，也不把它们记进 Transformer 重建的请求清单。</li>
+        <li>语料协调器：订阅 <code>imageDidBecomeSearchablePublisher</code>，<code>.restored</code> 记入读回清单，<code>.built</code> 记成已建好并进历史，都发 <code>corpusBuilt</code>、刷新覆盖情况；不另发构建请求；保留了索引的（<code>isIndexed</code> 为 true）记进 Transformer 重建的请求清单，放掉索引的不记、由重新派发负责。</li>
         <li>Find 的范围选择器：列出两份清单的并集；可搜清单失败（旧对端）时只列已索引的。</li>
       </ul>
     </div>

@@ -249,7 +249,7 @@ public actor RuntimeBackgroundIndexingManager {
             return existingId
         }
 
-        guard !items.isEmpty else { return nil }
+        guard Self.givesWork(items, toBatchIn: walkMode) else { return nil }
 
         return launchBatch(rootImagePath: rootImagePath, depth: depth, reason: reason, mode: walkMode, items: items, indexKeepingImagePaths: [rootImagePath])
     }
@@ -296,8 +296,19 @@ public actor RuntimeBackgroundIndexingManager {
         // Re-read after the suspensions: a batch started meanwhile may have
         // taken some of the images.
         let items = handedOverItems.filter { $0.state.isTerminal || !isUnderWay($0.id, keepingIndex: indexKeepingImagePaths.contains($0.id)) }
-        guard !items.isEmpty else { return nil }
+        guard Self.givesWork(items, toBatchIn: walkMode) else { return nil }
         return launchBatch(rootImagePath: firstRoot.imagePath, depth: remainingRoots.map(\.depth).max() ?? 0, reason: reason, mode: walkMode, items: items, indexKeepingImagePaths: indexKeepingImagePaths)
+    }
+
+    /// Whether `items` give a batch in `mode` anything to do. A search walk
+    /// goes on below every prepared image, so on each dispatch it lists again
+    /// the dependencies it cannot resolve or open, as failed: a search batch
+    /// of failed items only — a root with everything in reach prepared — is
+    /// not started, as an index batch is not for an indexed root, whose walk
+    /// stops there. Failed items go along with any image still to run.
+    private static func givesWork(_ items: [RuntimeIndexingTaskItem], toBatchIn mode: RuntimeIndexingBatchMode) -> Bool {
+        guard case .search = mode else { return !items.isEmpty }
+        return items.contains { !$0.state.isTerminal }
     }
 
     /// `mode` as this manager's engine can run it: a search batch on an engine

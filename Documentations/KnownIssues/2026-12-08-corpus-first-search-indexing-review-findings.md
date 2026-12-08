@@ -29,3 +29,14 @@ diff 范围、提案、agent 指令文件与本清单。每条发现按四问核
 | CF.7（R2-3） | 前台请求等 section 与对象列表取完才记进保留集合，中间的空档里镜像可能被放掉 | Minor | 竞态本身复现不了（section 在工厂 actor 里建，没有卡点）；「请求进行中时集合里已有镜像」的两条测试修复前失败 | 已修：请求一开始就记入 | 引擎里新加取 section 的前台入口时，要在取之前记入 |
 | CF.8（R2-4） | 提案行为清单里的测试名与代码对不上 | Minor | 是文字问题 | 已修 | — |
 | CF.9（R2-5） | 根 `AGENTS.md` 本已超过 64 KiB 上限，本分支又加了内容 | Minor | 基线上就约 79 KB | 已修：本分支加的内容压成一句指针；超出上限是既有问题，提案索引里已有后续项 | — |
+
+## 第三轮
+
+复核：CF.5–CF.9 确认修好。本轮是最后一轮，下面修掉的几条没有经过下一轮复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| CF.10（R3-1） | `.search` 展开一路走到底，依赖里有解析不了或打不开的镜像时，每次派发都起一个只装失败项的批次，Report 多一行、批次结束多一次重载 | Minor | 能：`searchBatchOfFailedItemsOnlyStartsNoBatch` 修复前起了批次 | 已修：`.search` 下至少有一个待处理项才起批次 | — |
+| CF.11（R3-2） | 经准备而保留索引的镜像不在语料协调器的重建清单里：后台索引关着时改 Transformer，主程序与 Always Index 的根从搜索里消失 | Major | 能：`transformerRebuildRequestsImagesPreparedWithTheirIndex` 修复前不发构建请求 | 已修：`isIndexed` 为 true 的准备结果记进 `requestedImagePaths`；放掉索引的依赖在这种情况下掉出搜索是设计代价，手册写明 | — |
+| CF.12（R3-3） | 两个不经同一 Manager 去重的准备同时处理同一镜像时，报告的索引状态可能与实际不符 | Minor | 推测：现实里只有 Manager 调准备，内部按在途批次去重 | **不修** | 出现第二个直接调用准备命令的地方时 |
+| CF.13（R3-4） | 验收测试的派生数据不用 `DerivedDataTestDirectory`，字面上偏离 `RuntimeViewerCore/Tests/AGENTS.md` | Minor | 只在手动设了环境变量时跑，`cleansUpOnFirstUse: false`，碰不到真实位置 | **不改做法**：三个 exit test 进程要共用同一目录；加注释说明 | — |
