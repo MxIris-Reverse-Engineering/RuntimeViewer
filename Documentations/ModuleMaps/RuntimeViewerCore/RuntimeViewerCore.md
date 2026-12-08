@@ -1,13 +1,13 @@
 # RuntimeViewerCore（target）模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: `RuntimeViewerCore/Sources/AGENTS.md`（一个顶层类型一个文件、目录按功能分、每个命令声明路由）、`RuntimeViewerCore/Tests/AGENTS.md`、根目录 `AGENTS.md` 的 *Derived data* 一节与 Development Guidelines 第 7、8、9 条
 - **术语**: 命令扩展、内置命令、归属 engine、借用、Find 语料、派生数据、系统身份、生产者身份、读取标记、类型索引、C++ 对象见 [术语表](../../Glossary.md)
 
 ## 这是什么
 
-包里最大的 target（238 个文件、28,835 行）。核心是 actor `RuntimeEngine`：App 里每个来源——My Mac、Mac Catalyst、一个文件、一个注入的进程——对应一个引擎。引擎有两种角色：**转发方**只把请求发给另一个进程；**服务方**在自己的进程里 dlopen 镜像、建索引、打印接口。两边是同一份代码，靠一张命令表连起来。
+包里最大的 target（238 个文件、28,827 行）。核心是 actor `RuntimeEngine`：App 里每个来源——My Mac、Mac Catalyst、一个文件、一个注入的进程——对应一个引擎。引擎有两种角色：**转发方**只把请求发给另一个进程；**服务方**在自己的进程里 dlopen 镜像、建索引、打印接口。两边是同一份代码，靠一张命令表连起来。
 
 下文按读代码的顺序分三部分：
 
@@ -27,14 +27,14 @@
 | swift-demangling | demangle | Catalyst 进程里的运行时开关 |
 | swift-type-indexing（只在 macOS） | SDK 类型索引：`__C.X` 的模块与 Swift 名，ObjC 头文件的 `NS_SWIFT_NAME` | 何时请求、要不要等（`TypeNames/`） |
 
-`ObjCDeclarationRendering`、`ObjCIndexing` 与三个 Transformer 模块由 Core re-export（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:19`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Transformer/Transformer.swift:13`），App 不必另外 import。
+`ObjCDeclarationRendering`、`ObjCIndexing` 与三个 Transformer 模块由 Core re-export（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:18`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Transformer/Transformer.swift:13`），App 不必另外 import。
 
 ## 代码在哪
 
 ```
 RuntimeViewerCore/Sources/RuntimeViewerCore/
 │ 一、引擎骨架
-├── Engine/                 RuntimeEngine（1,793 行）；Core 大部分命令的 struct（RuntimeEngine+Commands.swift）；host 信息、数据变化事件、路径规范化
+├── Engine/                 RuntimeEngine（1,790 行）；Core 大部分命令的 struct（RuntimeEngine+Commands.swift）；host 信息、数据变化事件、路径规范化
 │   ├── Commands/           命令机制：协议、命令名、registrar、内置命令表、命令扩展、进度信封、跨连接取消
 │   └── Serving/            把引擎提供给别的进程：连接服务端、经 TCP 共享的 proxy server、远端引擎描述
 ├── SharedCache/            借用 shared cache 镜像：owner、把单镜像请求交给 owner、合并跨镜像命令的答案
@@ -67,12 +67,12 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 ### 1. App 的「My Mac」请求转发进本地 service
 
-1. `RuntimeEngine.local` 一建好就去连本地 service — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift:58`
+1. `RuntimeEngine.local` 一建好就去连本地 service — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift:55`
 2. 凭证只有 App 拿得到：读 `Bundle.main` 的 `RuntimeViewerLocalServiceBundleIdentifier`，service、CLI host、测试进程的 Info.plist 都没有这个键 — `RuntimeViewerCore/Sources/RuntimeViewerCore/LocalService/RuntimeLocalService.swift:30`
-3. 带凭证的 `.local` 置 `forwardsToServiceProcess`，以客户端身份连上 — `RuntimeEngine.swift:443`
+3. 带凭证的 `.local` 置 `forwardsToServiceProcess`，以客户端身份连上 — `RuntimeEngine.swift:440`
 4. service 进程：插件入口做完一次性调用，建一个进程内的 `.local` 引擎（它没有那个键，所以不转发）— `RuntimeViewerUsingAppKit/RuntimeViewerServicePlugin/ServicePluginEntry.swift:129`
 5. 宿主先装好命令表与推送转发，才接受连接 — `RuntimeViewerCore/Sources/RuntimeViewerCore/LocalService/RuntimeLocalServiceHost.swift:52`
-6. App 调公开 API（如 `objects(in:)`），最后都到 `dispatch`；没有 owner、也不是跨镜像命令，就进 `dispatchToServingProcess`，由转发方发出去 — `RuntimeEngine.swift:1168`、`:1181`
+6. App 调公开 API（如 `objects(in:)`），最后都到 `dispatch`；没有 owner、也不是跨镜像命令，就进 `dispatchToServingProcess`，由转发方发出去 — `RuntimeEngine.swift:1165`、`:1178`
 7. service 一侧，registrar 装的 handler 解码命令，调**服务方引擎**的 `dispatch`，最后落到命令的 `perform(on:)` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/Commands/RuntimeEngineCommandRegistrar.swift:71`
 8. 镜像列表、数据变化、镜像加载等推送经连接服务端转回 App — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/Serving/RuntimeEngineConnectionServer.swift:63`
 
@@ -98,7 +98,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 ### 4. 打开一个文件
 
 1. App 侧先建引擎、列进窗口，再去连 — `RuntimeEngineManager.swift:2190`
-2. `.file` 与 `.frameworkInstance` 引擎从建立起就转发；还没连上时请求直接失败，不会拿 App 自己的镜像来答 — `RuntimeEngine.swift:359`
+2. `.file` 与 `.frameworkInstance` 引擎从建立起就转发；还没连上时请求直接失败，不会拿 App 自己的镜像来答 — `RuntimeEngine.swift:356`
 3. 凭证是专属实例 `.xpcService(.dedicatedInstance(…))`，启动载荷是 JSON 编码的 `RuntimeFile`：一个文件一个 service 实例 — `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFileService.swift:34`
 4. service 入口装好两个扩展，打开类型索引和文件专用的派生数据 — `ServicePluginEntry.swift:152`
 5. 第一个 `hello` 带着载荷到达：宿主提高文件描述符上限，用 `RuntimeEngine(reading:)` 读文件，配上这份 cache 的派生数据 store，装好命令表后才回答；读不出来就让 `hello` 失败 — `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFileServiceHost.swift:56`
@@ -106,9 +106,9 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 ### 地标
 
-- `RuntimeEngine`（`RuntimeEngine.swift:51`）：引擎的全部状态与公开 API。
-- `dispatch(_:)` / `dispatchToServingProcess(_:)`（`RuntimeEngine.swift:1168`、`:1181`）：一切请求的路由点。
-- `credentialMovesWorkOutOfProcess(for:)`（`RuntimeEngine.swift:313`）：哪些来源带上凭证就意味着在别的进程里干活。
+- `RuntimeEngine`（`RuntimeEngine.swift:48`）：引擎的全部状态与公开 API。
+- `dispatch(_:)` / `dispatchToServingProcess(_:)`（`RuntimeEngine.swift:1165`、`:1178`）：一切请求的路由点。
+- `credentialMovesWorkOutOfProcess(for:)`（`RuntimeEngine.swift:310`）：哪些来源带上凭证就意味着在别的进程里干活。
 - `RuntimeEngineCommandRegistrar`（`RuntimeEngineCommandRegistrar.swift:17`）：往一条连接上装命令的唯一入口，也管重名。
 - `RuntimeEngineConnectionServer`（`RuntimeEngineConnectionServer.swift:17`）：各 service 宿主与 proxy server 共用的「提供一个引擎」。
 - `RuntimeLocalServiceHost`（`RuntimeLocalServiceHost.swift:29`）：本地、Catalyst、文件、框架四种 service 最终都靠它对外。
@@ -118,31 +118,31 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 ### 5. 加载镜像、列出对象
 
-1. `objects(in:includesCPlusPlusObjects:)` 发 `ObjectsInImageCommand`：单镜像命令，标了前台加载与索引；C++ 的两个字段只在为 true 时才编码 — `RuntimeEngine.swift:1460`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift:161`
-2. 服务方：前台加载包在 `performingForegroundLoad` 里，后台索引暂停发新任务 — `RuntimeEngine.swift:1510`
-3. 先规范化路径（模拟器的 `DYLD_ROOT_PATH`）— `RuntimeEngine.swift:1568`
-4. ObjC section：factory 有缓存就返回，没有就由 `RuntimeSectionBuild` 建一次，后到的请求也收到进度 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSectionFactory.swift:70`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeSectionBuild.swift:30`
-5. ObjC 对象按 C struct、union、class、protocol、category 的顺序产出 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:98`
+1. `objects(in:includesCPlusPlusObjects:)` 发 `ObjectsInImageCommand`：单镜像命令，标了前台加载与索引；C++ 的两个字段只在为 true 时才编码 — `RuntimeEngine.swift:1457`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift:161`
+2. 服务方：前台加载包在 `performingForegroundLoad` 里，后台索引暂停发新任务 — `RuntimeEngine.swift:1507`
+3. 先规范化路径（模拟器的 `DYLD_ROOT_PATH`）— `RuntimeEngine.swift:1565`
+4. ObjC section：factory 有缓存就返回，没有就由 `RuntimeSectionBuild` 建一次，后到的请求也收到进度 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSectionFactory.swift:69`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeSectionBuild.swift:30`
+5. ObjC 对象按 C struct、union、class、protocol、category 的顺序产出 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:97`
 6. Swift section 同理，拼出根类型、协议、`@objc` 协议、extension 与 conformance — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:285`
-7. 没要 C++ 就到此为止；要了才建 C++ section — `RuntimeEngine.swift:1584`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift:40`
-8. 请求方不认识 C++ 类模板时，模板节点摊平成各个特化 — `RuntimeEngine.swift:862`
+7. 没要 C++ 就到此为止；要了才建 C++ section — `RuntimeEngine.swift:1581`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift:40`
+8. 请求方不认识 C++ 类模板时，模板节点摊平成各个特化 — `RuntimeEngine.swift:859`
 
 ### 6. 打印一个对象的接口
 
-1. `interface(for:options:)` 发 `InterfaceCommand` — `RuntimeEngine.swift:1446`、`RuntimeEngine+Commands.swift:212`
-2. `_interface` 按种类分派 — `RuntimeEngine.swift:869`
+1. `interface(for:options:)` 发 `InterfaceCommand` — `RuntimeEngine.swift:1443`、`RuntimeEngine+Commands.swift:212`
+2. `_interface` 按种类分派 — `RuntimeEngine.swift:866`
 3. Swift：先等打印闸门（一次只打印一种配置），再映射选项（配置变了清缓存），打印并按对象缓存 — `RuntimeSwiftSection.swift:475`、`:1916`
-4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder` — `RuntimeObjCSection.swift:149`
-5. 本镜像里没有定义时去别的镜像找：Swift 按 mangled 名、ObjC 按类名或协议名、C++ 按 typeinfo — `RuntimeEngine.swift:888`、`:902`、`:928`
+4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder` — `RuntimeObjCSection.swift:148`
+5. 本镜像里没有定义时去别的镜像找：Swift 按 mangled 名、ObjC 按类名或协议名、C++ 按 typeinfo — `RuntimeEngine.swift:885`、`:899`、`:925`
 6. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
 7. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`
 
 ### 7. Inspector 的关系
 
-1. `relationships(for:)` 是跨镜像命令，各方结果合并去重 — `RuntimeEngine.swift:1666`
+1. `relationships(for:)` 是跨镜像命令，各方结果合并去重 — `RuntimeEngine.swift:1663`
 2. C++ 只问本镜像的派生类；ObjC 与 Swift 的类和协议走 `RuntimeRelationshipsResolver`，同步读 factory 上跨镜像的聚合索引 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipsResolver.swift:46`
 3. 父类链与协议继承树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeTypeRelationshipsResolver.swift:45`
-4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1693`
+4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1690`
 
 ### 地标
 
@@ -178,7 +178,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 ### 10. 导出一个镜像
 
-1. 取对象（C++ 默认不要）、逐个打印：直连引擎，不经 App 的接口缓存 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Export/RuntimeEngine+Export.swift:15`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Export/RuntimeInterfaceExportConfiguration.swift:21`
+1. 取对象（C++ 默认不要）、逐个打印：直连引擎，不经 App 的接口缓存 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Export/RuntimeEngine+Export.swift:14`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Export/RuntimeInterfaceExportConfiguration.swift:21`
 2. 按 ObjC / Swift / C++ 分组写成单文件或目录，文件名不分大小写去重；写成功才算成功 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Export/RuntimeInterfaceExportWriter.swift:13`
 
 ### 地标
@@ -195,12 +195,12 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **加一个命令扩展模块**：照 [RuntimeViewerInjection.md](RuntimeViewerInjection.md) 的「常见改动」。
 - **加一个生成选项**：Swift 选项加在 `RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/SwiftGenerationOptions.swift`，带 `@Default`（旧对端缺这个键也能解），在 `applySwitches` 里映射（`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/SwiftDeclarationPrintConfiguration+GenerationOptions.swift:27`）；打印器要新开关就是上游 MachOSwiftSection 的改动。ObjC 选项定义在上游 MachOObjCSection：先改上游、发版、抬版本。测试：`GenerationOptionsTests`、`SwiftSectionPrinterConfigurationTests`，碰到线上格式加 `RuntimeObjectInterfaceWireCompatibilityTests`。App 侧照根 `AGENTS.md` 第 7 条。
 - **加一个 `RuntimeObject.Properties` 标志**：`Flag` 加下一个位置（现在是 10），永不复用；静态成员用 `Self(.xxx)` 构造 → 在对应 section 里打上标志 → 在 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeObjectTests.swift:268` 的位值表里手写新位 → App 侧补 Filter Scope 的一行，不补编译不过（根 `AGENTS.md` 第 9 条）。
-- **加一种对象种类**：`RuntimeObjectKind` 按 case 名编码，旧对端解不了新 case。照 C++ 类模板的做法：请求里加一个可选字段声明「我认识它」，没声明就降级（`RuntimeEngine+Commands.swift:182`、`RuntimeEngine.swift:862`）；不要为此开新命令。`RuntimeObjectTests.swift:438` 断言共 24 种。
+- **加一种对象种类**：`RuntimeObjectKind` 按 case 名编码，旧对端解不了新 case。照 C++ 类模板的做法：请求里加一个可选字段声明「我认识它」，没声明就降级（`RuntimeEngine+Commands.swift:182`、`RuntimeEngine.swift:859`）；不要为此开新命令。`RuntimeObjectTests.swift:438` 断言共 24 种。
 - **改接口的打印**：先判断改哪里。ObjC 头文件的内容在上游 `ObjCInterfaceBuilder`；Swift 声明在上游打印器，RuntimeViewer 只做选项映射、拼接、拆行；C++ 全在 RuntimeViewer。改 RuntimeViewer 一侧时记得 Find 语料用的是同一套选项映射。
 - **加一种派生数据**：先读 [`DerivedData.md`](../../DerivedData.md) 第七节。`RuntimeDerivedDataKind` 加常量（只许 ASCII 字母与数字）→ 变体字符串写进系统与生产者之外一切影响内容的东西 → 用容器的 Builder 编码，`decode` 里做完全部检查 → 只为 shared cache 镜像存。测试照 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/DerivedDataStorage/` 写，store 用 `DerivedDataTestIdentities.store(in:)`。
 - **改语料的内容**：打印方式变了不用管，生产者身份跟着代码变；改成员排序或文件结构要改 `memberOrderName` 或变体（`RuntimeInterfaceCorpusSnapshot.swift:27`、`:32`）；Transformer 加了字典型字段，要排序后再进摘要（`RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/Transformer+DerivedDataDigest.swift:22`）。
 - **加 Find 匹配方式或导出格式**：匹配方式的 raw value 是线上格式；导出改动了 CLI 的输出，就同批更新 `AgentPlugins/runtime-viewer/` 的 skill 并抬插件版本，再更新 Wiki。
-- **加一种在别的进程里干活的来源**：`RuntimeSource` 加 case（在 [Communication](RuntimeViewerCommunication.md)）→ 更新 `credentialMovesWorkOutOfProcess` 与 `RuntimeEngine.swift:359` 的预设转发 → 新目录建 `XxxService`（键、凭证、载荷）与 `XxxServiceHost` → 插件加 `runXxxService()`，做总览表里的一次性调用 → App 的 Info.plist 键与 xcconfig（`Configurations/AGENTS.md`），同批更新 Tuist 描述 → 决定它借不借 shared cache。测试照 `RuntimeFileServiceHostTests` 用匿名 listener 写。
+- **加一种在别的进程里干活的来源**：`RuntimeSource` 加 case（在 [Communication](RuntimeViewerCommunication.md)）→ 更新 `credentialMovesWorkOutOfProcess` 与 `RuntimeEngine.swift:356` 的预设转发 → 新目录建 `XxxService`（键、凭证、载荷）与 `XxxServiceHost` → 插件加 `runXxxService()`，做总览表里的一次性调用 → App 的 Info.plist 键与 xcconfig（`Configurations/AGENTS.md`），同批更新 Tuist 描述 → 决定它借不借 shared cache。测试照 `RuntimeFileServiceHostTests` 用匿名 listener 写。
 
 ## 测试
 
@@ -221,10 +221,10 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 **引擎骨架**
 
 - **`.local` 看 Info.plist 决定在哪干活**（`RuntimeLocalService.swift:30`）：launchd 只在调用者自己的 bundle 里找内嵌 service，所以 bundle 本身就是配置。别为此加开关。提案 0037。
-- **文件与框架实例引擎从建立起就转发**（`RuntimeEngine.swift:359`）：窗口在文件读完之前就开了，这时的请求必须失败，不能用 App 自己的镜像作答。提案 0069。
+- **文件与框架实例引擎从建立起就转发**（`RuntimeEngine.swift:356`）：窗口在文件读完之前就开了，这时的请求必须失败，不能用 App 自己的镜像作答。提案 0069。
 - **框架实例的启动载荷不写框架名**（`RuntimeViewerCore/Sources/RuntimeViewerCore/FrameworkInstance/RuntimeFrameworkInstance.swift:8`）：实例崩溃后会用同一份载荷重启，写了就会把导致崩溃的框架再加载一遍。提案 0098。
-- **XPC 上没有 handler 的命令会被丢掉、不回答**：所以等不起的请求用带超时的 `dispatchToServingProcess(_:timeout:)`（`RuntimeEngine.swift:1194`）；文件引擎对注入与交叉引用命令就地作答、不发出去。
-- **连接状态事件必须按到达顺序处理**（`RuntimeEngine.swift:111`）：以前每个事件起一个 Task，快速的断开加重连会乱序，引擎卡在 `.disconnected`。
+- **XPC 上没有 handler 的命令会被丢掉、不回答**：所以等不起的请求用带超时的 `dispatchToServingProcess(_:timeout:)`（`RuntimeEngine.swift:1191`）；文件引擎对注入与交叉引用命令就地作答、不发出去。
+- **连接状态事件必须按到达顺序处理**（`RuntimeEngine.swift:108`）：以前每个事件起一个 Task，快速的断开加重连会乱序，引擎卡在 `.disconnected`。
 - **推送转发重装前先清旧订阅**（`RuntimeEngineConnectionServer.swift:31`）：否则每次重连多叠一层，一次数据变化发 N 遍。
 - **文件 service 要主动提高文件描述符上限**（`RuntimeFileServiceHost.swift:80`）：launchd 只给 256。见 `ResolvedIssues/2026-11-05-file-service-ran-out-of-file-descriptors.md`。
 
@@ -232,7 +232,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 - **相等只看身份**（`RuntimeObject.swift:195`）：`displayName`、`children`、`properties` 都不参与。按类型查找用 `name`，不要用 `displayName`。提案 0021。
 - **标志位是线上格式**：不重排、不复用。提案 0049。
-- **C++ section 只在要时才建**（`RuntimeEngine.swift:1584`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
+- **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
 - **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1960`）。
 - **关系只算已建好 section 的镜像**（`RuntimeRelationshipsResolver.swift:33`）：只加载、还没索引的镜像什么也不贡献。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。

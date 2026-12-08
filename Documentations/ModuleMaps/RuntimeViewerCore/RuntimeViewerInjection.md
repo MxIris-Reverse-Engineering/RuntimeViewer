@@ -1,6 +1,6 @@
 # RuntimeViewerInjection 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: 根目录 `AGENTS.md` 的 *Injection commands* 一节与 Development Guideline 第 8 条、`RuntimeViewerCore/Sources/AGENTS.md`（每个命令声明路由）
 - **提案**: [0047-open-command-registry-and-injection-module](../../Evolutions/0047-open-command-registry-and-injection-module.md)（命令表对外开放、注入搬出 Core）；越狱真机注入 0043、载荷反向连接 0044、阻止进程被挂起 0045
@@ -66,7 +66,7 @@ RuntimeViewerCore/Sources/RuntimeViewerInjection/
 ## 常见改动怎么下手
 
 - **加一条注入相关的命令**：`+CommandNames.swift` 加短名（保留 Core 的前缀）→ `+Commands.swift` 加 struct → `install()` 里登记 → `RuntimeEngine+Injection.swift` 加调用方 API。对端可能是旧版本，调用方要把发送失败当成「不支持」，照 `injectionAvailability()` 与 `applicationIcons` 不抛错的写法。要服务提供新能力，就给 `RuntimeInjectionService` 加方法并在扩展里给默认实现（`RuntimeInjectionService.swift:91`），免得不注入的平台被迫实现。测试：`InjectionCommandWireFormatTests`；`RuntimeInjectionInstallationTests` 的命令清单要手动加。
-- **写一个新的命令扩展模块**：照这个模块的五个文件分工——`<Module>.swift`（`install()`）、`+CommandNames.swift`、`+Commands.swift`、`RuntimeEngine+<Module>.swift`、线上类型——再加路由测试与安装测试；然后在根 `AGENTS.md` 的 *Injection commands* 表里列出的每个入口加 `install()`，并更新那张表。
+- **写一个新的命令扩展模块**：照这个模块的五个文件分工——`<Module>.swift`（`install()`）、`+CommandNames.swift`、`+Commands.swift`、`RuntimeEngine+<Module>.swift`、线上类型——再加路由测试与安装测试，照交叉引用模块的写法，让它们与 `install()` 实际装上的命令集合比对，漏登记就失败（这个模块的 `RuntimeInjectionInstallationTests` 还是手写清单）；然后在根 `AGENTS.md` 的 *Injection commands* 表里列出的每个入口加 `install()`，并更新那张表。
 - **让新平台能注入**：在那个平台的 App 层实现 `RuntimeInjectionService`（参照 `RuntimeDeviceInjectionService`），在入口用 `install(service:)` 交进来（参照 `InjectionServiceRegistrar`）；再检查 `withoutInjectionService` 的平台分支与 `injectionTargetsRunOnThisMachine`。测试：`InjectionTargetLocationTests`。
 - **新增一个服务引擎的进程**：入口先调 `RuntimeInjection.install()`，紧接着调 `RuntimeCrossReferences.install()`，并在根 `AGENTS.md` 的表里补一行。
 

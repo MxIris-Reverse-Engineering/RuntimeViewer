@@ -1,13 +1,13 @@
 # RuntimeViewerUtilities 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 
 ## 这是什么
 
-放在通信层之下、与具体服务无关的小工具（4 个文件、148 行）。单独做成一个产品，`RuntimeViewerCommunication`、引擎管理和注入的载荷都能用。
+放在通信层之下、与具体服务无关的小工具（2 个文件、117 行）。单独做成一个产品，`RuntimeViewerCommunication`、引擎管理和注入的载荷都能用。
 
-- **依赖**：`RuntimeViewerObjC`（`sandbox_check` 的包装）、swift-mobile-gestalt（取设备 UDID）、LaunchServicesPrivate（`LSBundleProxy`）。见 `RuntimeViewerCore/Package.swift:396`。
+- **依赖**：`RuntimeViewerObjC`（`sandbox_check` 的包装）、swift-mobile-gestalt（取设备 UDID）。见 `RuntimeViewerCore/Package.swift:386`。
 - **谁用它**：
   - `RuntimeViewerCore/Sources/RuntimeViewerCommunication/Connections/Network/RuntimeNetworkBonjour+LocalIdentity.swift:3`：Bonjour 广播里的本机设备标识。
   - `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeProcessAttacher.swift:96`：注入 Mac 进程前，判断目标的沙盒是否挡住 helper 的 Mach service。
@@ -17,10 +17,8 @@
 
 ```
 RuntimeViewerCore/Sources/RuntimeViewerUtilities/
-├── DeviceIdentifier.swift                        设备 UDID：先问 MobileGestalt，问不到就用钥匙串里存的一个 UUID
-├── SandboxProbe.swift                            （macOS、Catalyst）某个 pid 的沙盒会不会拒绝查找某个 Mach service
-├── LSBundleProxy+Sandbox.swift                   （macOS、Catalyst）isSandbox
-└── NSRunningApplication+ApplicationProxy.swift   （macOS）applicationProxy、isSandbox
+├── DeviceIdentifier.swift   设备 UDID：先问 MobileGestalt，问不到就用钥匙串里存的一个 UUID
+└── SandboxProbe.swift       （macOS、Catalyst）某个 pid 的沙盒会不会拒绝查找某个 Mach service
 ```
 
 ## 地标
@@ -41,7 +39,7 @@ RuntimeViewerCore/Sources/RuntimeViewerUtilities/
 
 - **钥匙串副作用**：MobileGestalt 没有答案时，`DeviceIdentifier.uniqueDeviceID` 会往钥匙串写一项。在注入的进程里，这一项会写进**目标进程**的钥匙串。现在有两道互不相干的门挡着这条路（模拟器上先返回 `SIMULATOR_UDID`；MobileGestalt 先于钥匙串答出），拆掉任何一道，载荷的「在注入进程里」标志就得把它也管起来（`RuntimeNetworkBonjour+LocalIdentity.swift:30` 的注释）。
 - **探测失败按「没被挡」处理**：`sandbox_check` 出错返回 `-1`，只有正数才算拒绝，保持默认走 XPC。
-- **`NSRunningApplication.applicationProxy` 与两个 `isSandbox` 在仓库里没有调用方**，LaunchServicesPrivate 依赖也只被这两个文件用到。删之前先确认 Xcode 工程与 Tuist 描述里没有引用。
+- **不再按 entitlement 判断沙盒**：以前的 `NSRunningApplication.applicationProxy` 与两个 `isSandbox` 看的是 App Sandbox 的 entitlement，没有调用方，已连同 LaunchServicesPrivate 依赖删掉。要知道目标的沙盒挡不挡路，问 `SandboxProbe`：带 seatbelt 配置的 daemon 没有那个 entitlement，看 entitlement 会漏掉它们。
 
 ## 相关文档
 
