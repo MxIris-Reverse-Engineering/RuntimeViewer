@@ -15,6 +15,12 @@ import RuntimeViewerUI
 /// the narrower one. Background:
 /// `Documentations/ResolvedIssues/2026-10-02-long-toolbar-title-pushed-items-into-overflow.md`.
 ///
+/// The main window's own title in Xcode 26's style and the classic toolbar turned that around: it keeps
+/// its text whole and has the buttons go into the overflow menu instead (`prefersWholeText`), and is cut
+/// short only when its text is wider than the room left with every button gone — for which it answers
+/// AppKit's `compressedMinSize`, so that it is not moved into the overflow menu itself. Background:
+/// `Documentations/ResolvedIssues/2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md`.
+///
 /// The fixture is shaped like the main window's toolbar: the title item, a flexible space, then a
 /// row of buttons, in a unified toolbar. Whether a label is cut short is read off the label itself —
 /// its frame against its intrinsic width — rather than off a measurement of the item, which the
@@ -68,13 +74,14 @@ struct TitleToolbarItemOverflowTests {
         #expect(gap < 40, "\(gap) pt left empty between the cut-short title and the first button")
     }
 
-    @Test("a title that fits is shown at its full width and no wider")
-    func fittingTitleTakesItsTextWidth() throws {
-        let fixture = Fixture()
+    @Test("a title that fits is shown at its full width and no wider", arguments: [false, true])
+    func fittingTitleTakesItsTextWidth(prefersWholeText: Bool) throws {
+        let fixture = Fixture(prefersWholeText: prefersWholeText)
         defer { fixture.tearDown() }
 
         fixture.show(title: "AppKit", subtitle: "NSControl")
 
+        #expect(fixture.buttonIdentifiersInTheOverflowMenu().isEmpty)
         let shownLabels = fixture.shownTitleLabels()
         let cutShortLabels = shownLabels.filter { label in
             label.frame.width < label.intrinsicContentSize.width - 0.5
@@ -94,6 +101,105 @@ struct TitleToolbarItemOverflowTests {
             "the title is \(titleContentWidth) pt wide for \(textWidth) pt of text"
         )
     }
+
+    @Test("a title that prefers its whole text keeps it whole and moves buttons into the overflow menu")
+    func wholeTextTitleMovesButtonsIntoTheOverflowMenu() throws {
+        let fixture = Fixture(prefersWholeText: true)
+        defer { fixture.tearDown() }
+
+        // The room the title has beside every button, measured, and a title 40 points wider: too wide
+        // for every button to stay, narrow enough to be shown whole once some have gone.
+        fixture.show(title: "AppKit", subtitle: "NSControl")
+        let roomBesideEveryButton = try #require(fixture.titleItemFrame()).width
+        let titleFont = try #require(fixture.shownTitleLabels().first { $0.stringValue == "AppKit" }?.font)
+        let longTitle = Self.text(atLeast: roomBesideEveryButton + 40, wideIn: titleFont)
+        try #require(Self.width(of: longTitle, in: titleFont) < Fixture.windowWidth - 200, "the title is too wide to be shown whole")
+
+        fixture.show(title: longTitle, subtitle: "NSControl")
+
+        #expect(!fixture.buttonIdentifiersInTheOverflowMenu().isEmpty, "every button stayed beside a title wider than the room they leave")
+        #expect(fixture.isTitleItemOnTheToolbar(), "the title went into the overflow menu")
+        let titleLabel = try #require(fixture.shownTitleLabels().first { $0.stringValue == longTitle })
+        #expect(
+            titleLabel.frame.width >= titleLabel.intrinsicContentSize.width - 0.5,
+            "cut short: \(titleLabel.frame.width) pt shown of \(titleLabel.intrinsicContentSize.width) pt"
+        )
+    }
+
+    @Test("a title that prefers its whole text but is wider than the window stays on the toolbar, cut short", arguments: LongLabel.allCases)
+    func wholeTextTitleWiderThanTheWindowStaysCutShort(longLabel: LongLabel) throws {
+        let fixture = Fixture(prefersWholeText: true)
+        defer { fixture.tearDown() }
+
+        let texts = Self.texts(withLong: longLabel)
+        fixture.show(title: texts.title, subtitle: texts.subtitle)
+
+        #expect(fixture.isTitleItemOnTheToolbar(), "the title went into the overflow menu")
+        #expect(
+            fixture.buttonIdentifiersInTheOverflowMenu() == Fixture.buttonItemIdentifiers.map(\.rawValue),
+            "on the toolbar beside a title wider than the window: \(Fixture.buttonItemIdentifiers.map(\.rawValue).filter { !fixture.buttonIdentifiersInTheOverflowMenu().contains($0) })"
+        )
+        let longTextLabel = try #require(fixture.shownTitleLabels().first { $0.stringValue == Self.textWiderThanTheWindow })
+        #expect(
+            longTextLabel.frame.width > 0 && longTextLabel.frame.width < longTextLabel.intrinsicContentSize.width,
+            "\(longTextLabel.frame.width) pt shown of \(longTextLabel.intrinsicContentSize.width) pt"
+        )
+        let titleItemFrame = try #require(fixture.titleItemFrame())
+        #expect(titleItemFrame.height > 0, "the title is laid out \(titleItemFrame.height) pt high")
+        // The room the buttons left goes to the title: it reaches past the middle of the window.
+        #expect(titleItemFrame.maxX > Fixture.windowWidth / 2, "the title ends at \(titleItemFrame.maxX) pt")
+    }
+
+    @Test("an item of high visibility priority after a title that prefers its whole text stays on the toolbar")
+    func highPriorityItemStaysBesideAWholeTextTitle() {
+        let highPriorityIdentifier = Fixture.buttonItemIdentifiers[0]
+        let fixture = Fixture(prefersWholeText: true, highPriorityButtonIdentifiers: [highPriorityIdentifier])
+        defer { fixture.tearDown() }
+
+        fixture.show(title: Self.textWiderThanTheWindow, subtitle: "NSControl")
+
+        #expect(fixture.isTitleItemOnTheToolbar(), "the title went into the overflow menu")
+        #expect(
+            !fixture.buttonIdentifiersInTheOverflowMenu().contains(highPriorityIdentifier.rawValue),
+            "the item of high visibility priority went into the overflow menu"
+        )
+    }
+
+    /// The buttons in the main window's toolbar send their actions through a target the window sets
+    /// on the button, not through the toolbar item; the overflow menu has to reach it.
+    @Test("a button the toolbar moved into the overflow menu sends its action from its menu item")
+    func overflowedButtonSendsItsActionFromItsMenuItem() throws {
+        let fixture = Fixture(prefersWholeText: true)
+        defer { fixture.tearDown() }
+
+        fixture.show(title: Self.textWiderThanTheWindow, subtitle: "NSControl")
+
+        let identifier = try #require(Fixture.buttonItemIdentifiers.last)
+        try #require(fixture.buttonIdentifiersInTheOverflowMenu().contains(identifier.rawValue))
+        let item = try #require(fixture.toolbar.items.first { $0.itemIdentifier == identifier })
+        let menuItem = try #require(item.menuFormRepresentation, "the item has no menu item for the overflow menu")
+        let action = try #require(menuItem.action, "the menu item has no action")
+        let target = try #require(
+            menuItem.target as? NSObject,
+            "the menu item sends \(action) to \(menuItem.target.map { "\(type(of: $0))" } ?? "the responder chain")"
+        )
+        _ = target.perform(action, with: menuItem)
+
+        #expect(fixture.pressCount(of: identifier) == 1, "\(action) to \(type(of: target)) pressed the button \(fixture.pressCount(of: identifier)) times")
+    }
+
+    /// A class name repeated until the text is at least `width` wide in `font`.
+    private static func text(atLeast width: CGFloat, wideIn font: NSFont) -> String {
+        var text = ""
+        while Self.width(of: text, in: font) < width {
+            text += "NSToolbarItemViewer "
+        }
+        return text
+    }
+
+    private static func width(of text: String, in font: NSFont) -> CGFloat {
+        NSAttributedString(string: text, attributes: [.font: font]).size().width
+    }
 }
 
 // MARK: - Fixture
@@ -107,19 +213,30 @@ extension TitleToolbarItemOverflowTests {
 
         static let buttonItemIdentifiers = (1 ... 6).map { NSToolbarItem.Identifier("button\($0)") }
 
+        static let windowWidth: CGFloat = 800
+
         let window: NSWindow
         let toolbar = NSToolbar()
         let titleItem = TitleToolbarItem(itemIdentifier: Fixture.titleItemIdentifier)
 
-        override init() {
+        /// The buttons that get `NSToolbarItem.VisibilityPriority.high`, as the classic toolbar's
+        /// runtime source pop-up does.
+        private let highPriorityButtonIdentifiers: Set<NSToolbarItem.Identifier>
+
+        /// Each button's target, which counts the button's presses.
+        private var buttonPressCounters: [NSToolbarItem.Identifier: ButtonPressCounter] = [:]
+
+        init(prefersWholeText: Bool = false, highPriorityButtonIdentifiers: Set<NSToolbarItem.Identifier> = []) {
+            self.highPriorityButtonIdentifiers = highPriorityButtonIdentifiers
             window = NSWindow(
-                contentRect: NSRect(x: -6000, y: -6000, width: 800, height: 400),
+                contentRect: NSRect(x: -6000, y: -6000, width: Self.windowWidth, height: 400),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false
             )
             super.init()
 
+            titleItem.prefersWholeText = prefersWholeText
             toolbar.delegate = self
             toolbar.displayMode = .iconOnly
             toolbar.allowsUserCustomization = false
@@ -170,6 +287,22 @@ extension TitleToolbarItemOverflowTests {
             shownTitleLabels().first { $0.stringValue == titleItem.displayTitle }?.superview?.superview
         }
 
+        /// Whether the toolbar shows the title item rather than listing it in the overflow menu.
+        func isTitleItemOnTheToolbar() -> Bool {
+            (toolbar.visibleItems ?? []).contains { $0 === titleItem }
+        }
+
+        /// The title item's view in window coordinates; `nil` when it is not in the window.
+        func titleItemFrame() -> NSRect? {
+            guard let titleView = titleItem.view, titleView.window === window else { return nil }
+            return titleView.convert(titleView.bounds, to: nil)
+        }
+
+        /// How many times the button of `identifier` has sent its action.
+        func pressCount(of identifier: NSToolbarItem.Identifier) -> Int {
+            buttonPressCounters[identifier]?.pressCount ?? 0
+        }
+
         /// The empty width between the title item's view and the first button, in window
         /// coordinates; `nil` when either of them is not in the window.
         func gapBetweenTitleAndFirstButton() -> CGFloat? {
@@ -206,11 +339,26 @@ extension TitleToolbarItemOverflowTests {
             }
             let buttonItem = NSToolbarItem(itemIdentifier: itemIdentifier)
             buttonItem.label = itemIdentifier.rawValue
-            let button = NSButton(title: "", target: nil, action: nil)
+            if highPriorityButtonIdentifiers.contains(itemIdentifier) {
+                buttonItem.visibilityPriority = .high
+            }
+            // The target is set on the button, as the main window's bindings set theirs, not on the item.
+            let pressCounter = ButtonPressCounter()
+            buttonPressCounters[itemIdentifier] = pressCounter
+            let button = NSButton(title: "", target: pressCounter, action: #selector(ButtonPressCounter.buttonPressed(_:)))
             button.image = NSImage(systemSymbolName: "square", accessibilityDescription: nil)
             button.bezelStyle = .toolbar
             buttonItem.view = button
             return buttonItem
+        }
+    }
+
+    /// A button's target, counting the button's presses.
+    final class ButtonPressCounter: NSObject {
+        private(set) var pressCount = 0
+
+        @objc func buttonPressed(_ sender: Any?) {
+            pressCount += 1
         }
     }
 }

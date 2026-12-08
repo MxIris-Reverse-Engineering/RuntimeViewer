@@ -179,12 +179,15 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
     }
 
     /// The runtime source in the classic toolbar, the one RuntimeViewer had before it followed Xcode: a
-    /// pop-up button before the trailing buttons, whose menu `RuntimeSourceMenuAdapter` fills.
+    /// pop-up button before the trailing buttons, whose menu `RuntimeSourceMenuAdapter` fills. Of high
+    /// visibility priority, as the centered items of the other styles are: the title before it keeps its
+    /// text whole, and moves only the buttons into the overflow menu.
     final class SwitchSourcePopUpToolbarItem: NSToolbarItem {
         let popUpButton = NSPopUpButton()
 
         init() {
             super.init(itemIdentifier: .Main.switchSourcePopUp)
+            visibilityPriority = .high
             view = popUpButton
             popUpButton.controlSize = .large
             popUpButton.bezelStyle = .toolbar
@@ -201,10 +204,15 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
 
     let navigationItem = NavigationToolbarItem()
 
-    /// The title in Xcode 26's style, where the capsule shows the activity.
-    let titleItem = TitleToolbarItem(itemIdentifier: .Main.title)
+    /// The title in Xcode 26's style, where the capsule shows the activity, and in the classic toolbar.
+    /// It keeps its text whole: the capsule narrows and moves aside for it first, then the buttons go
+    /// into the overflow menu (`TitleToolbarItem.prefersWholeText`).
+    let titleItem = TitleToolbarItem(itemIdentifier: .Main.title).then {
+        $0.prefersWholeText = true
+    }
 
     /// The title in Xcode 27's style, which shows the activity where Xcode 27 does: in place of its icon.
+    /// It is cut short instead, so that the runtime source picker in the middle keeps its place.
     let activityTitleItem = TitleToolbarItem(itemIdentifier: .Main.activityTitle, showsActivity: true)
 
     /// Both titles, for what each shows in either style.

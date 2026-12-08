@@ -16,6 +16,12 @@ import Testing
 /// buttons after it. Background:
 /// `Documentations/ResolvedIssues/2026-11-05-long-toolbar-title-pushed-the-centered-item-aside.md`.
 ///
+/// That still holds in Xcode 27's style. In Xcode 26's the main window's title keeps its text whole
+/// instead (`TitleToolbarItem.prefersWholeText`): a long title narrows the activity capsule and moves it
+/// aside, down to the capsule's narrowest, then moves the buttons into the overflow menu, and is cut
+/// short only when it is wider than the room left with every button gone. Background:
+/// `Documentations/ResolvedIssues/2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md`.
+///
 /// The fixture is shaped like the main window: a sidebar, the content and an inspector, and above the
 /// content the navigation control, the title, a flexible space, the centered item, a flexible space and
 /// four buttons, in a unified toolbar.
@@ -28,7 +34,8 @@ struct ToolbarCenteredItemTests {
         /// its own width.
         case windowTitle
 
-        /// Xcode 26's: the plain title, and the activity capsule in the middle at 40 % of the toolbar.
+        /// Xcode 26's: the plain title, which keeps its text whole, and the activity capsule in the middle
+        /// at 40 % of the toolbar.
         case activityCapsule
 
         var testDescription: String {
@@ -74,8 +81,8 @@ struct ToolbarCenteredItemTests {
     }
 
     @Test(
-        "a long title or subtitle leaves the centered item where a short one does and is cut short before it",
-        arguments: Style.allCases, LongLabel.allCases
+        "in Xcode 27's style a long title or subtitle leaves the centered item where a short one does and is cut short before it",
+        arguments: [Style.windowTitle], LongLabel.allCases
     )
     func longLabelLeavesTheCenteredItemInPlace(style: Style, longLabel: LongLabel) throws {
         let fixture = Fixture(style: style)
@@ -129,6 +136,110 @@ struct ToolbarCenteredItemTests {
         let hitViewDescription = hitView.map { "\(type(of: $0))" } ?? "nothing"
         #expect(hitView.map { !$0.isDescendant(of: titleItemView) } ?? true, "the click hit \(hitViewDescription), in the title item")
         #expect(hitView.map { !$0.isDescendant(of: fixture.centeredItemView) } ?? true, "the click hit \(hitViewDescription), in the centered item")
+    }
+
+    @Test("in Xcode 26's style a title wider than the room beside the capsule is shown whole, and the capsule narrows for it")
+    func titleWiderThanTheRoomBesideTheCapsuleNarrowsIt() throws {
+        let fixture = Fixture(style: .activityCapsule)
+        defer { fixture.tearDown() }
+
+        let shortTitleRoom = try fixture.measureShortTitleRoom()
+        // 60 points more than the room beside the capsule at its share of the toolbar: far less than the
+        // capsule can give up.
+        let longTitle = Self.text(atLeast: shortTitleRoom.besideTheCenteredItem + 60, wideIn: shortTitleRoom.titleFont)
+
+        fixture.show(title: longTitle, subtitle: Self.shortSubtitle)
+
+        #expect(fixture.buttonIdentifiersInTheOverflowMenu().isEmpty, "the capsule had room to give, yet buttons went into the overflow menu")
+        let titleLabel = try #require(fixture.shownTitleLabels().first { $0.stringValue == longTitle })
+        #expect(
+            titleLabel.frame.width >= titleLabel.intrinsicContentSize.width - 0.5,
+            "cut short: \(titleLabel.frame.width) pt shown of \(titleLabel.intrinsicContentSize.width) pt"
+        )
+        let capsuleFrame = try #require(fixture.centeredItemFrame())
+        #expect(
+            capsuleFrame.width < shortTitleRoom.centeredItemFrame.width - 0.5,
+            "the capsule stayed \(capsuleFrame.width) pt wide beside a longer title"
+        )
+        #expect(capsuleFrame.width >= ToolbarActivityView.minimumWidth - 0.5, "the capsule is \(capsuleFrame.width) pt wide")
+        let titleContentFrame = try #require(fixture.titleContentFrame())
+        #expect(
+            titleContentFrame.maxX <= capsuleFrame.minX,
+            "the title runs to \(titleContentFrame.maxX) pt, past the capsule's leading edge at \(capsuleFrame.minX) pt"
+        )
+    }
+
+    @Test("in Xcode 26's style a title too wide for the capsule at its narrowest is shown whole, with buttons in the overflow menu")
+    func titleTooWideForTheNarrowestCapsuleMovesButtonsAway() throws {
+        let fixture = Fixture(style: .activityCapsule)
+        defer { fixture.tearDown() }
+
+        let shortTitleRoom = try fixture.measureShortTitleRoom()
+        // Wider than all the room the title could have with the capsule at its narrowest and every button
+        // still there, by less than the buttons take.
+        let roomBesideTheNarrowestCapsule = shortTitleRoom.besideTheCenteredItem
+            + (shortTitleRoom.centeredItemFrame.width - ToolbarActivityView.minimumWidth)
+            + shortTitleRoom.afterTheCenteredItem
+        let longTitle = Self.text(atLeast: roomBesideTheNarrowestCapsule + 20, wideIn: shortTitleRoom.titleFont)
+        try #require(
+            Self.width(of: longTitle, in: shortTitleRoom.titleFont) < roomBesideTheNarrowestCapsule + 100,
+            "the title is too wide to be shown whole"
+        )
+
+        fixture.show(title: longTitle, subtitle: Self.shortSubtitle)
+
+        #expect(!fixture.buttonIdentifiersInTheOverflowMenu().isEmpty, "every button stayed beside a title wider than the room they leave")
+        #expect(fixture.isTitleItemOnTheToolbar(), "the title went into the overflow menu")
+        let titleLabel = try #require(fixture.shownTitleLabels().first { $0.stringValue == longTitle })
+        #expect(
+            titleLabel.frame.width >= titleLabel.intrinsicContentSize.width - 0.5,
+            "cut short: \(titleLabel.frame.width) pt shown of \(titleLabel.intrinsicContentSize.width) pt"
+        )
+        let capsuleFrame = try #require(fixture.centeredItemFrame(), "the capsule went into the overflow menu")
+        #expect(
+            abs(capsuleFrame.width - ToolbarActivityView.minimumWidth) <= 1,
+            "the capsule is \(capsuleFrame.width) pt wide, not at its narrowest"
+        )
+    }
+
+    @Test("in Xcode 26's style a title or subtitle wider than the window is cut short beside the capsule, with every button in the overflow menu", arguments: LongLabel.allCases)
+    func textWiderThanTheWindowIsCutShortBesideTheCapsule(longLabel: LongLabel) throws {
+        let fixture = Fixture(style: .activityCapsule)
+        defer { fixture.tearDown() }
+
+        let texts = Self.texts(withLong: longLabel)
+        fixture.show(title: texts.title, subtitle: texts.subtitle)
+
+        #expect(fixture.isTitleItemOnTheToolbar(), "the title went into the overflow menu")
+        #expect(
+            fixture.buttonIdentifiersInTheOverflowMenu() == Fixture.buttonItemIdentifiers.map(\.rawValue),
+            "in the overflow menu: \(fixture.buttonIdentifiersInTheOverflowMenu())"
+        )
+        let capsuleFrame = try #require(fixture.centeredItemFrame(), "the capsule went into the overflow menu")
+        let longTextLabel = try #require(fixture.shownTitleLabels().first { $0.stringValue == Self.textWiderThanTheWindow })
+        #expect(
+            longTextLabel.frame.width > 0 && longTextLabel.frame.width < longTextLabel.intrinsicContentSize.width,
+            "\(longTextLabel.frame.width) pt shown of \(longTextLabel.intrinsicContentSize.width) pt"
+        )
+        let titleContentFrame = try #require(fixture.titleContentFrame())
+        #expect(titleContentFrame.height > 0, "the title is laid out \(titleContentFrame.height) pt high")
+        #expect(
+            titleContentFrame.maxX <= capsuleFrame.minX,
+            "the title runs to \(titleContentFrame.maxX) pt, past the capsule's leading edge at \(capsuleFrame.minX) pt"
+        )
+    }
+
+    /// A class name repeated until the text is at least `width` wide in `font`.
+    private static func text(atLeast width: CGFloat, wideIn font: NSFont) -> String {
+        var text = ""
+        while Self.width(of: text, in: font) < width {
+            text += "UITextFormattingViewController "
+        }
+        return text
+    }
+
+    private static func width(of text: String, in font: NSFont) -> CGFloat {
+        NSAttributedString(string: text, attributes: [.font: font]).size().width
     }
 
     /// Before macOS 26 the capsule draws a textured button behind it. Pinned to the capsule's edges, the
@@ -210,7 +321,10 @@ extension ToolbarCenteredItemTests {
                 pickerView.picker.title = Self.sourceTitle
                 centeredItemView = pickerView
             case .activityCapsule:
-                titleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier)
+                // As `MainToolbarController` makes the title of this style.
+                let wholeTextTitleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier)
+                wholeTextTitleItem.prefersWholeText = true
+                titleItem = wholeTextTitleItem
                 let activityView = ToolbarActivityView(showsSourcePicker: true, usesGlassDesign: capsuleUsesGlassDesign)
                 activityView.sourcePicker?.title = Self.sourceTitle
                 centeredItemView = activityView
@@ -277,6 +391,58 @@ extension ToolbarCenteredItemTests {
         func centeredItemFrame() -> NSRect? {
             guard centeredItemView.window === window else { return nil }
             return centeredItemView.convert(centeredItemView.bounds, to: nil)
+        }
+
+        /// The room the title has with a short title and subtitle on show, measured in window coordinates.
+        struct ShortTitleRoom {
+            /// The centered item's view.
+            let centeredItemFrame: NSRect
+
+            /// From where the title's text starts to the centered item's leading edge.
+            let besideTheCenteredItem: CGFloat
+
+            /// From the centered item's trailing edge to the first button's leading edge.
+            let afterTheCenteredItem: CGFloat
+
+            /// The title's font with a subtitle on show.
+            let titleFont: NSFont
+        }
+
+        /// Shows the short title and subtitle and measures the room around them.
+        func measureShortTitleRoom() throws -> ShortTitleRoom {
+            show(title: ToolbarCenteredItemTests.shortTitle, subtitle: ToolbarCenteredItemTests.shortSubtitle)
+            let centeredItemFrame = try #require(centeredItemFrame())
+            let titleLabel = try #require(shownTitleLabels().first { $0.stringValue == ToolbarCenteredItemTests.shortTitle })
+            let titleFont = try #require(titleLabel.font)
+            let titleTextStart = titleLabel.convert(titleLabel.bounds, to: nil).minX
+            let firstButtonFrame = try #require(buttonFrame(of: Self.buttonItemIdentifiers[0]))
+            return ShortTitleRoom(
+                centeredItemFrame: centeredItemFrame,
+                besideTheCenteredItem: centeredItemFrame.minX - titleTextStart,
+                afterTheCenteredItem: firstButtonFrame.minX - centeredItemFrame.maxX,
+                titleFont: titleFont
+            )
+        }
+
+        /// The view of the button of `identifier` in window coordinates; `nil` when it is not in the window.
+        func buttonFrame(of identifier: NSToolbarItem.Identifier) -> NSRect? {
+            guard let buttonView = toolbar.items.first(where: { $0.itemIdentifier == identifier })?.view,
+                  buttonView.window === window
+            else { return nil }
+            return buttonView.convert(buttonView.bounds, to: nil)
+        }
+
+        /// The buttons the toolbar does not show, in toolbar order.
+        func buttonIdentifiersInTheOverflowMenu() -> [String] {
+            let visibleIdentifiers = Set((toolbar.visibleItems ?? []).map(\.itemIdentifier))
+            return Self.buttonItemIdentifiers
+                .filter { identifier in !visibleIdentifiers.contains(identifier) }
+                .map(\.rawValue)
+        }
+
+        /// Whether the toolbar shows the title item rather than listing it in the overflow menu.
+        func isTitleItemOnTheToolbar() -> Bool {
+            (toolbar.visibleItems ?? []).contains { $0 === titleItem }
         }
 
         /// Midway between the sidebar's trailing edge and the inspector's leading edge, in window

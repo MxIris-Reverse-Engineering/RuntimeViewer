@@ -106,27 +106,27 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
                 .route(on: inspectorCoordinator, to: .placeholder),
             )
         case .imageGenerationOptions(let imagePath):
-            guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
+            guard let anchor = popoverAnchor(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
             let viewController = ImageGenerationOptionsViewController()
             // A popover taller than the room below its button is moved off the button: it stops
             // short of the screen's bottom edge, leaving room for its arrow, and scrolls its options
             // instead.
-            if let window = anchorView.window, let screen = window.screen {
-                let anchorFrameOnScreen = window.convertToScreen(anchorView.convert(anchorView.bounds, to: nil))
+            if let window = anchor.view.window, let screen = window.screen {
+                let anchorFrameOnScreen = window.convertToScreen(anchor.view.convert(anchor.rect, to: nil))
                 viewController.maximumContentHeight = max(240, anchorFrameOnScreen.minY - screen.visibleFrame.minY - 40)
             }
             let viewModel = ImageGenerationOptionsViewModel(imagePath: imagePath, documentState: documentState, router: self)
             viewController.loadViewIfNeeded()
             viewController.setupBindings(for: viewModel)
-            return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+            return .popover(viewController, relativeTo: anchor.rect, of: anchor.view, preferredEdge: anchor.preferredEdge, behavior: .transient)
         case .closePopover:
             return .closePopover()
         case .mcpStatus:
-            guard let anchorView = popoverAnchorView(of: rootWindowController.toolbarController.mcpStatusItem) else { return .none() }
+            guard let anchor = popoverAnchor(of: rootWindowController.toolbarController.mcpStatusItem) else { return .none() }
             let viewController = MCPStatusPopoverViewController()
             let viewModel = MCPStatusPopoverViewModel(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
-            return .popover(viewController, relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient)
+            return .popover(viewController, relativeTo: anchor.rect, of: anchor.view, preferredEdge: anchor.preferredEdge, behavior: .transient)
         case .attachToProcess:
             // Which machine's processes the sheet offers follows the selected engine. The
             // host case is the one that already worked and keeps enumerating locally; a
@@ -229,13 +229,39 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
         Array(namingWordCloudCoordinators.values).forEach { $0.closeWindow() }
     }
 
-    /// The button a popover about `toolbarItem` anchors at, looked up here so
-    /// that neither the route nor the view model carries a view. `nil` while
-    /// the item sits in the toolbar's overflow menu, where its button is in no
-    /// window and cannot anchor anything.
-    private func popoverAnchorView(of toolbarItem: MainToolbarController.IconButtonToolbarItem) -> NSView? {
+    /// Where a popover about a toolbar button points from.
+    private struct ToolbarPopoverAnchor {
+        let view: NSView
+        let rect: NSRect
+        let preferredEdge: NSRectEdge
+    }
+
+    /// How far in from the editor area's trailing edge a popover points while its button is in the
+    /// toolbar's overflow menu: about where the overflow button is.
+    private static let overflowPopoverTrailingInset: CGFloat = 44
+
+    /// Where a popover about `toolbarItem` points from, looked up here so that neither the route nor
+    /// the view model carries a view: below the item's button while the button is on the toolbar. The
+    /// title keeps its text whole and moves the buttons into the overflow menu when the toolbar is
+    /// short of room, and there the button is in no window and cannot anchor anything; the popover then
+    /// points from the toolbar's bottom edge near the trailing end of the editor area, below the
+    /// overflow button the item was chosen from. `nil` only while the window has no content view.
+    private func popoverAnchor(of toolbarItem: MainToolbarController.IconButtonToolbarItem) -> ToolbarPopoverAnchor? {
         let button = toolbarItem.button
-        return button.window != nil ? button : nil
+        if button.window != nil {
+            return ToolbarPopoverAnchor(view: button, rect: button.bounds, preferredEdge: .maxY)
+        }
+        let window = rootWindowController.contentWindow
+        guard let contentView = window.contentView else { return nil }
+        let contentLayoutRect = contentView.convert(window.contentLayoutRect, from: nil)
+        let editorAreaMaxX = rootWindowController.splitViewController.splitViewItems[safe: 1].map { editorAreaItem in
+            let editorAreaView = editorAreaItem.viewController.view
+            return contentView.convert(editorAreaView.bounds, from: editorAreaView).maxX
+        } ?? contentLayoutRect.maxX
+        // A one-point rect just inside the content layout rect, under the toolbar, opening away from it.
+        let toolbarBottomY = contentView.isFlipped ? contentLayoutRect.minY : contentLayoutRect.maxY - 1
+        let rect = NSRect(x: editorAreaMaxX - Self.overflowPopoverTrailingInset, y: toolbarBottomY, width: 1, height: 1)
+        return ToolbarPopoverAnchor(view: contentView, rect: rect, preferredEdge: contentView.isFlipped ? .maxY : .minY)
     }
 
     override func completeTransition(for route: MainRoute) {

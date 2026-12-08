@@ -5,8 +5,10 @@ import AppKit
 /// A toolbar item showing a title, an optional subtitle below it and an optional image beside
 /// them, for a window that hides its own title.
 ///
-/// A text too long for the toolbar is cut short with an ellipsis: it never pushes the items after
-/// it into the overflow menu, nor the toolbar's centered item aside. NSToolbar does not size an item
+/// By default a text too long for the toolbar is cut short with an ellipsis: it never pushes the
+/// items after it into the overflow menu, nor the toolbar's centered item aside. With
+/// `prefersWholeText` the item does the opposite and keeps its text whole for as long as the toolbar
+/// can make room for it; see that property. NSToolbar does not size an item
 /// from its view's frame: it solves the view in a layout engine of its own, once pulled to zero width
 /// at priority 200 for the minimum width and once to 10,000 points at priority 200 for the maximum
 /// (`-[NSToolbarItem _itemViewMinSize:maxSize:stretchesContent:]`, the same on macOS 26.6 and 27.0); it
@@ -46,6 +48,17 @@ public final class TitleToolbarItem: NSToolbarItem {
     /// measures the item: at 200 or more the pull would hold the item's view to the container's width
     /// and give the item a widest again.
     private static let containerFillPriority = NSLayoutConstraint.Priority(150)
+
+    /// How hard `prefersWholeText` holds the title's container at the width of its whole text: above
+    /// 200, so that the toolbar's minimum-width measurement keeps the whole text, and below 997, the
+    /// priority at which the toolbar pins an item's view to the width it lays the item out at, so that
+    /// the width the toolbar gives a compressed item (`compressedMinSize`) still wins.
+    private static let wholeTextPriority = NSLayoutConstraint.Priority(300)
+
+    /// What the toolbar adds to an item's view on each side, which an item's own `compressedMinSize`
+    /// has to include: `-[NSToolbarItemViewer compressedMinSize]` hands on the item's answer as it is,
+    /// while the item's minimum size it compares it with carries the padding (macOS 15.5, 26.6 and 27.2).
+    private static let toolbarItemViewerHorizontalPadding: CGFloat = 4
 
     /// Xcode 27's `.padding(.horizontal, 10)` around the icon slot and the text.
     private static let activityHorizontalPadding: CGFloat = 10
@@ -89,6 +102,46 @@ public final class TitleToolbarItem: NSToolbarItem {
     /// With the text stack hugging its labels below 200, nothing else does: the container would
     /// stretch over all the room the toolbar gives the item, and take the pointer over all of it.
     private lazy var maximumWidthConstraint = containerStackView.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
+
+    /// The whole text's width, as the title's container's narrowest while `prefersWholeText` is on:
+    /// the same width as `maximumWidthConstraint`, at `wholeTextPriority`.
+    private lazy var wholeTextWidthConstraint = containerStackView.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+
+    /// Whether the item keeps its text whole and has the toolbar move the items after it into the
+    /// overflow menu first. Off by default, when the text is cut short before any other item is moved
+    /// or pushed aside.
+    ///
+    /// On, the item's minimum width is its whole text's, so the toolbar shrinks a centered item that
+    /// can shrink and slides it aside to make room for the text (`-[NSBarLayout
+    /// _centerRectGivenItems:leadingItems:trailingItems:inRect:]` gives every item its minimum width
+    /// first), and once even that is not enough, moves the items after the title that are not of a
+    /// higher visibility priority into the overflow menu. The text is cut short only when it is wider
+    /// than the room left with all of them moved: the item answers `compressedMinSize`, which the
+    /// toolbar falls back on for an item whose minimum width does not fit, so the item stays on the
+    /// toolbar, at the width left over, instead of following those items into the overflow menu.
+    public var prefersWholeText = false {
+        didSet {
+            guard prefersWholeText != oldValue else { return }
+            wholeTextWidthConstraint.isActive = prefersWholeText
+            updateWidthLimits()
+        }
+    }
+
+    /// The narrowest the toolbar may lay the item out at when its minimum width does not fit: the
+    /// title's narrowest, its insets and an ellipsis, and the toolbar's padding around the view.
+    ///
+    /// Not an `NSToolbarItem` property: AppKit asks an item for it when the item answers
+    /// (`-[NSToolbarItemViewer respondsToSelector:]` passes the question on to the item), as
+    /// `NSSearchToolbarItem` does, and treats an item that does not answer as one that cannot be
+    /// compressed (the same on macOS 15.5, 26.6 and 27.2). An item kept on the toolbar this way moves
+    /// every item the toolbar counts after it into the overflow menu, and the toolbar then lays the
+    /// section's items out one after another at their minimum widths, giving what is left over to the
+    /// compressed item, up to its minimum width. Only the width counts: the toolbar works out the
+    /// item's height itself. With `prefersWholeText` off the item's minimum width is this narrowest
+    /// already, so answering changes nothing.
+    @objc public var compressedMinSize: NSSize {
+        NSSize(width: minimumWidthConstraint.constant + Self.toolbarItemViewerHorizontalPadding * 2, height: 0)
+    }
 
     /// The subtitle the owner sets; the activity text stands in for it while the pointer is over
     /// an item that shows activity.
@@ -208,6 +261,7 @@ public final class TitleToolbarItem: NSToolbarItem {
         containerStackView.edgeInsets = insets
 
         maximumWidthConstraint.priority = .defaultLow
+        wholeTextWidthConstraint.priority = Self.wholeTextPriority
         NSLayoutConstraint.activate([minimumWidthConstraint, maximumWidthConstraint])
 
         itemView.hierarchy {
@@ -299,7 +353,9 @@ public final class TitleToolbarItem: NSToolbarItem {
         }
         let subtitleWidth = subtitleLabel.isHidden ? 0 : subtitleLabel.intrinsicContentSize.width
         minimumWidthConstraint.constant = insetsWidth + leadingWidth + ellipsisLabel.intrinsicContentSize.width
-        var maximumWidth = insetsWidth + leadingWidth + max(titleLabel.intrinsicContentSize.width, subtitleWidth)
+        let wholeTextWidth = insetsWidth + leadingWidth + max(titleLabel.intrinsicContentSize.width, subtitleWidth)
+        wholeTextWidthConstraint.constant = wholeTextWidth
+        var maximumWidth = wholeTextWidth
         if activityIndicator != nil, isPointerInside, activityText != nil {
             maximumWidth = max((maximumWidth / Self.activityWidthIncrement).rounded(.up) * Self.activityWidthIncrement, hoverMaximumWidth)
             hoverMaximumWidth = maximumWidth

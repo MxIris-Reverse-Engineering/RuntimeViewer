@@ -7,6 +7,11 @@
 **后续（2026-11-05）：** 下文的四项设置原样保留，但改为作用在标题容器上；item 的视图换成一个不设宽度上限的外层视图，
 否则长标题会把工具栏正中的居中项挤到右边。见
 [`2026-11-05-long-toolbar-title-pushed-the-centered-item-aside.md`](2026-11-05-long-toolbar-title-pushed-the-centered-item-aside.md)
+**后续（2026-12-08）：** 方向反过来了一半。Xcode 26 样式与 Classic 样式的标题（`.Main.title`）改为保住全文
+（`prefersWholeText`）：最小宽度是全文宽，空间不够时胶囊先缩窄，再由右侧按钮进 `»`；全文比按钮全部收走后的空间还宽时，
+靠 `compressedMinSize` 留在工具栏上截断，不会自己也进 `»`。Classic 样式的来源弹出按钮因此设为高可见优先级，本文当初的
+主要症状（来源切换进了 `»`）不会再出现。Xcode 27 样式的标题照旧按本文的四项设置让位。见
+[`2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md`](2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md)
 **所属分支：** `next`。这个类在 `main` 上与 `next` 逐字相同；但 `main` 的 `RuntimeViewerApplicationTests` 不直接依赖
 `RuntimeViewerUI`，测试搬过去要补这条依赖
 **Severity：** Major —— 标题一长，Runtime Source 切换和其后所有按钮都进了 `»` 溢出菜单，每次都要多点一层
