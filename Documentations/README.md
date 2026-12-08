@@ -9,6 +9,7 @@
 | [`Guides/`](Guides/) | **使用指南** —— 面向调用方：怎么用、必须遵守的契约、已知的坑 |
 | [`Wiki/`](Wiki/) | **用户手册** —— 面向 App 使用者的英文手册，推送到 `next` 时由 `.github/workflows/wiki.yml` 同步到 GitHub Wiki |
 | [`FeatureMaps/`](FeatureMaps/) | **功能地图** —— 一个功能的代码在哪：文件树、关键流程（每步一个 `file:line`）、地标、测试、复杂度热点；头部记着核对时的 commit，对账从那里开始 |
+| [`ModuleMaps/`](ModuleMaps/) | **模块地图** —— 给接手维护的开发者：一个 target 做什么、代码在哪、关键流程、常见改动怎么下手、测试与坑；按包分子目录，格式与功能地图相同，同样记着核对时的 commit |
 | [`Plans/`](Plans/) | 提案制确立前的设计与实现计划，同一件事常拆成 `-design` / `-plan` 两份。保留归档，不再新增 |
 | [`ResolvedIssues/`](ResolvedIssues/) | 已定位并修复的疑难问题纪要，含根因与验证过程 |
 | [`KnownIssues/`](KnownIssues/) | 代码审查发现但当时未修的问题快照，见 [子索引](KnownIssues/README.md) |
@@ -33,6 +34,17 @@
 ## 功能地图（FeatureMaps）
 
 - [`EditorJumpBar.md`](FeatureMaps/EditorJumpBar.md) —— 编辑栏路径栏（jump bar）与附带的 Report「Manual Loading」：代码按层分在哪些文件，路径怎么跟着标签变、选一个未索引镜像时从菜单到镜像页再到索引完成的九步，两条栏怎么摆，六个手动加载入口，测试覆盖什么，以及路径项身份、读对象竞态等难懂处。核对基准 `2ecf759e`。
+
+## 模块地图（ModuleMaps）
+
+`RuntimeViewerCore` 包的七个 target 各一份，核对基准 `4d227675`。从总览读起：
+
+- [`RuntimeViewerCore/README.md`](ModuleMaps/RuntimeViewerCore/README.md) —— 包总览：七个 target 各做什么、依赖方向、跑在哪些进程以及每个进程入口必须做的一次性调用、改动前要知道的五件事、阅读顺序、构建与测试、怎么对账。
+- [`RuntimeViewerCore/RuntimeViewerCore.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md) —— 引擎本身，分三部分：引擎骨架（命令表、`.local` 转发进 service、借用系统镜像、打开文件）、从镜像到接口（三种 section、对象身份、接口打印、Inspector 关系）、搜索与后台工作（后台索引、Find 语料、派生数据、导出）；上游库分工与十类常见改动的步骤。
+- [`RuntimeViewerCore/RuntimeViewerCommunication.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCommunication.md) —— 传输层：每种来源走哪种传输、建连与 `hello`、一次请求的往返、XPC service 断开后的重连、线上兼容的坑，以及 [`CommunicationAndEngineArchitecture.md`](CommunicationAndEngineArchitecture.md) 落后于代码的几处。
+- [`RuntimeViewerCore/RuntimeViewerCrossReferences.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCrossReferences.md) —— 交叉引用的十条命令：一次查询怎么预筛与扫描、预建引用表、每条命令的路由声明。
+- [`RuntimeViewerCore/RuntimeViewerInjection.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerInjection.md) —— 注入的五条命令，命令扩展的样板：安装与登记、本机与远端两条注入路径、怎么写新的命令扩展模块。
+- [`RuntimeViewerCore/RuntimeViewerUtilities.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerUtilities.md)、[`RuntimeViewerObjC.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerObjC.md)、[`RuntimeViewerService.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerService.md) —— 三个小 target：设备标识与沙盒探测、只能用 C 写的几个调用、特权 helper daemon 的入口。
 
 ## 使用指南（Guides）
 

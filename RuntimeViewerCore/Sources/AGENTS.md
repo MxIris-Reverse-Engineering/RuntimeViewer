@@ -3,6 +3,10 @@
 Where a file goes in this package's six Swift targets, and what every engine command declares.
 Background: `Documentations/Evolutions/0073-core-source-layout.md`.
 
+New to this package? Its module maps — what each target does, where its code is, its key flows, how
+to make the common changes, its tests and traps — start at
+`Documentations/ModuleMaps/RuntimeViewerCore/README.md`.
+
 ## Every command says how it is routed
 
 An engine that borrows shared cache images hands a request about one of them to the image's owner
