@@ -163,6 +163,43 @@ struct RuntimeBackgroundIndexingSearchModeTests {
         await engine.stop()
     }
 
+    /// An engine whose serving process is of another build — an injected process — runs the
+    /// batches dispatched for search as index batches, and hands its shared cache images to their
+    /// owners for search. A transformer change has to cancel those batches too: a dispatch that got
+    /// one back would not hand the images over again under the new transformer. Asked of the
+    /// predicate itself: no engine of another build can be made in a test process.
+    @Test("a transformer change cancels the batches dispatched for search on the engine, whatever mode they run in, and only search batches under another transformer at an owner")
+    func transformerChangeCancelsBatchesDispatchedForSearchWhateverTheirMode() {
+        let oldTransformer = Transformer.Configuration()
+        var newTransformer = oldTransformer
+        newTransformer.objc.cType.isEnabled.toggle()
+        let recursiveRows: Set<String> = [Self.foundation]
+        func batch(_ reason: RuntimeIndexingBatchReason, _ mode: RuntimeIndexingBatchMode) -> RuntimeIndexingBatch {
+            RuntimeIndexingBatch(id: RuntimeIndexingBatchID(), rootImagePath: "/Root", depth: 1, reason: reason, items: [], isCancelled: false, isFinished: false, mode: mode)
+        }
+        func isCancelled(_ batch: RuntimeIndexingBatch, onThisEngine isOnThisEngine: Bool) -> Bool {
+            RuntimeBackgroundIndexingCoordinator.isCancelledOnTransformerChange(batch, transformer: newTransformer, recursiveRowIdentifiers: recursiveRows, isOnThisEngine: isOnThisEngine)
+        }
+        let oldSearch = RuntimeIndexingBatchMode.search(transformer: oldTransformer, keepsDependencyIndexes: false)
+        let newSearch = RuntimeIndexingBatchMode.search(transformer: newTransformer, keepsDependencyIndexes: false)
+
+        // Dispatched for search, run as index batches by an engine of another build.
+        #expect(isCancelled(batch(.appLaunch, .index), onThisEngine: true))
+        #expect(isCancelled(batch(.settingsEnabled, .index), onThisEngine: true))
+        #expect(isCancelled(batch(.alwaysIndex(identifier: Self.foundation), .index), onThisEngine: true))
+        // Not dispatched for search: a row that is not Recursive, a borrower's, a specialization's.
+        #expect(!isCancelled(batch(.alwaysIndex(identifier: Self.libobjc), .index), onThisEngine: true))
+        #expect(!isCancelled(batch(.borrowed(borrowerName: "Finder", reason: .appLaunch), .index), onThisEngine: true))
+        #expect(!isCancelled(batch(.specializationCandidates, .index), onThisEngine: true))
+        // Search batches, here and at an owner: only those under another transformer.
+        #expect(isCancelled(batch(.appLaunch, oldSearch), onThisEngine: true))
+        #expect(!isCancelled(batch(.appLaunch, newSearch), onThisEngine: true))
+        #expect(isCancelled(batch(.borrowed(borrowerName: "Finder", reason: .appLaunch), oldSearch), onThisEngine: false))
+        #expect(!isCancelled(batch(.borrowed(borrowerName: "Finder", reason: .appLaunch), newSearch), onThisEngine: false))
+        // An owner's index batches are its own coordinator's.
+        #expect(!isCancelled(batch(.appLaunch, .index), onThisEngine: false))
+    }
+
     @Test("turning Keep Indexes of Dependencies on dispatches nothing, and reaches the next batch dispatched")
     func toggleTakesEffectOnTheNextDispatch() async throws {
         let engine = try await TestRuntimeEngine.makeConnected(engineID: "RuntimeBackgroundIndexingSearchModeTests.toggle")

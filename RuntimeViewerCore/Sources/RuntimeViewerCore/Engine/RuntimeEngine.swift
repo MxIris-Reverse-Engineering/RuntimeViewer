@@ -141,12 +141,14 @@ public actor RuntimeEngine {
     /// is never asked for them on behalf of search. An image is recorded by
     /// every load that keeps its index — a request made for the user
     /// (`loadImage(at:)`, `objects(in:)` and their progress-bearing forms,
-    /// once it succeeds, whether it built the sections or found them built),
-    /// a background load (`loadImageForBackgroundIndexing(at:)`, which an
-    /// `.index` batch, a search walk loading a root to read its dependencies
-    /// and a specialization's candidates make) and a search preparation that
-    /// keeps the index — before it loads, so a preparation deciding whether
-    /// to remove the index sees a load under way. A search preparation that
+    /// whether it builds the sections or finds them built), a background load
+    /// (`loadImageForBackgroundIndexing(at:)`, which an `.index` batch, a
+    /// search walk loading a root to read its dependencies and a
+    /// specialization's candidates make) and a search preparation that keeps
+    /// the index — each as it starts, before it touches the sections, so a
+    /// preparation deciding whether to remove the index sees a load under
+    /// way. A load that fails leaves the image recorded, which only spares an
+    /// index that some other load built. A search preparation that
     /// does not keep the index records nothing. Canonical paths.
     var indexKeepingImagePaths: Set<String> = []
 
@@ -881,6 +883,9 @@ public actor RuntimeEngine {
     func _objects(in image: String, includesCPlusPlusObjects: Bool = false, includesCPlusPlusClassTemplates: Bool = false) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections: a search preparation deciding meanwhile
+        // whether to remove the image's index sees this request.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image)
@@ -888,7 +893,6 @@ public actor RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
-        indexKeepingImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
@@ -1430,6 +1434,8 @@ extension RuntimeEngine {
     /// that is not cached yet.
     func _loadImage(at path: String, progressContinuation: LoadingEventContinuation? = nil) async throws {
         let canonical = imageCatalog.canonicalImagePath(path)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(canonical)
         do {
             try imageCatalog.prepareImage(at: canonical)
         } catch {
@@ -1443,7 +1449,6 @@ extension RuntimeEngine {
         _ = try await swiftSectionFactory.section(for: canonical, progressContinuation: progressContinuation)
         reloadLocalData(isReloadImageNodes: imageCatalog.rootNodesFollowLoads)
         loadedImagePaths.insert(canonical)
-        indexKeepingImagePaths.insert(canonical)
         imageDidLoadSubject.send(canonical)
         sendRemoteImageDidLoadIfNeeded(path: canonical)
     }
@@ -1614,6 +1619,8 @@ extension RuntimeEngine {
     ) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects with progress in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image, progressContinuation: continuation)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image, progressContinuation: continuation)
@@ -1621,7 +1628,6 @@ extension RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
-        indexKeepingImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects with progress")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++

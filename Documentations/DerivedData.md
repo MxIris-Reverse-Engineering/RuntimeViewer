@@ -151,7 +151,7 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
 - **放不放索引，以语料确实存进了派生数据为准**（仓库的 `hasStoredCorpus(for:transformer:)`），不按「是共享缓存
   镜像」「进程开着派生数据」推断：第五节里不存的语料（打印出本进程地址的）放掉索引就再也读不回来。另外三种情形
   也不放：`keepsIndex` 为 true（批次的根，或设置 `keepsDependencyIndexes` 开着）；调用前已索引；镜像在
-  `indexKeepingImagePaths` 里。凡是要保留索引的加载都记进这个集合：前台加载命令成功后记入；后台加载命令
+  `indexKeepingImagePaths` 里。凡是要保留索引的加载都记进这个集合：前台加载命令一开始、取 section 之前就记入；后台加载命令
   （`.index` 批次、展开时为读依赖先加载的根、泛型特化候选）和 `keepsIndex` 为 true 的准备，在加载前经
   `_loadImageForBackgroundIndexing(at:keepsIndex: true)` 记入；`keepsIndex` 为 false 的准备不记。这个判断放在最后
   一次等待之后读，准备途中被用户打开、或被并发的 `.index` 批次加载的也算；放完再查一次，放的途中进来的就重建索引。

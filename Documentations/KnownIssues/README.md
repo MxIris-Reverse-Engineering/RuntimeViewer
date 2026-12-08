@@ -380,4 +380,6 @@ when picking up follow-up work.
   indexed, and a search batch releasing an index an index batch kept.
   `CF.3`–`CF.4` not fixed: a Report row that may show an image in two groups,
   and sections built on demand across images that a later preparation may
-  release and rebuild.
+  release and rebuild. `CF.5`–`CF.9` from the second round, all fixed: a handed-over
+  image losing its index, a borrower's search batches not dispatched again after a
+  transformer change, foreground requests recorded too late, and two wording fixes.

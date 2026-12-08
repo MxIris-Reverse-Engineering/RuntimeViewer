@@ -469,15 +469,13 @@ extension RuntimeBackgroundIndexingCoordinator {
     /// transformer; the rows that are not Recursive index, and the corpus
     /// coordinator prints their corpora again itself.
     ///
-    /// The batches still preparing under another transformer are cancelled
-    /// first, here and at the engine's shared cache owners, which run the
-    /// images this engine handed them: the manager hands a request for a root
-    /// under way the batch running it whatever its mode, so the new dispatch
-    /// would only get the old batch back. Only batches under another
-    /// transformer go, so a borrower's batch handed over under the new one
-    /// before an owner got here is left alone. Nothing happens while the
-    /// corpora are off — the batches index then — or before a document opened
-    /// on the engine.
+    /// The batches still under way are cancelled first, here and at the
+    /// engine's shared cache owners, which run the images this engine handed
+    /// them: the manager hands a request for a root under way the batch
+    /// running it whatever its mode, so the new dispatch would only get the
+    /// old batch back. Which go: `isCancelledOnTransformerChange(_:transformer:recursiveRowIdentifiers:isOnThisEngine:)`.
+    /// Nothing happens while the corpora are off — the batches index then —
+    /// or before a document opened on the engine.
     func redispatchSearchBatches() {
         guard !isClosed, hasStarted, settings.search.isCorpusEnabled else { return }
         let indexing = settings.indexing
@@ -489,10 +487,12 @@ extension RuntimeBackgroundIndexingCoordinator {
                 .map(\.identifier)
         )
         Task { [weak self, engine, connectionGeneration] in
-            for cancellingEngine in [engine] + (engine.sharedCacheOwners?.engines ?? []) {
-                await cancellingEngine.backgroundIndexingManager.cancelBatches { batch in
-                    guard case .search(let batchTransformer, _) = batch.mode else { return false }
-                    return batchTransformer != transformer
+            await engine.backgroundIndexingManager.cancelBatches { batch in
+                Self.isCancelledOnTransformerChange(batch, transformer: transformer, recursiveRowIdentifiers: recursiveRowIdentifiers, isOnThisEngine: true)
+            }
+            for owner in engine.sharedCacheOwners?.engines ?? [] {
+                await owner.backgroundIndexingManager.cancelBatches { batch in
+                    Self.isCancelledOnTransformerChange(batch, transformer: transformer, recursiveRowIdentifiers: recursiveRowIdentifiers, isOnThisEngine: false)
                 }
             }
             guard let self, self.isCurrent(connectionGeneration) else { return }
@@ -504,6 +504,41 @@ extension RuntimeBackgroundIndexingCoordinator {
             if indexing.custom.isEnabled {
                 self.dispatchedAlwaysIndexIdentifiers.subtract(recursiveRowIdentifiers)
                 self.startAlwaysIndexBatches()
+            }
+        }
+    }
+
+    /// Whether a change to `transformer` cancels `batch` before the batches
+    /// that prepare for search are dispatched again.
+    ///
+    /// A search batch goes unless it prepares under `transformer` already —
+    /// at an owner, a borrower's batch handed over under the new transformer
+    /// before the owner got here stays. On this coordinator's own engine
+    /// (`isOnThisEngine`), every batch it dispatched for search goes too —
+    /// Heuristic Discovery's and a Recursive row's, the ones whose identifier
+    /// is among `recursiveRowIdentifiers` — whatever mode it runs in: an
+    /// engine whose serving process cannot prepare images runs them as index
+    /// batches, and a dispatch that got such a batch back would hand its
+    /// borrowed images to their owners under the new transformer no more. An
+    /// owner's index batches are its own coordinator's.
+    nonisolated static func isCancelledOnTransformerChange(
+        _ batch: RuntimeIndexingBatch,
+        transformer: Transformer.Configuration,
+        recursiveRowIdentifiers: Set<String>,
+        isOnThisEngine: Bool
+    ) -> Bool {
+        switch batch.mode {
+        case .search(let batchTransformer, _):
+            return batchTransformer != transformer
+        case .index:
+            guard isOnThisEngine else { return false }
+            switch batch.reason {
+            case .appLaunch, .settingsEnabled:
+                return true
+            case .alwaysIndex(let identifier):
+                return recursiveRowIdentifiers.contains(identifier)
+            case .manual, .borrowed, .specializationCandidates:
+                return false
             }
         }
     }
