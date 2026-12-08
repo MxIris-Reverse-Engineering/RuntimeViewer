@@ -32,6 +32,11 @@ protocol RuntimeSwiftSectionProviding: Actor {
     /// record of `runtimeName` belongs to, among the images indexed right now.
     func imagePath(declaringObjCProtocolNamed runtimeName: String) -> String?
 
+    /// Drops the image's section, which leaves the image unindexed, with
+    /// what the cross-image tables recorded for it. The image itself stays
+    /// in the process.
+    func removeSection(for imagePath: String)
+
     func removeAllSections()
 }
 

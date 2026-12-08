@@ -137,6 +137,14 @@ public actor RuntimeEngine {
 
     public internal(set) var loadedImagePaths: Set<String> = []
 
+    /// The images a request made for the user has indexed or listed in this
+    /// process — `loadImage(at:)`, `objects(in:)` and their progress-bearing
+    /// forms, whether they built the sections or found them built — which
+    /// keep their index: `removeIndex(ofImageAt:)` is never asked for them on
+    /// behalf of search. Background indexing records nothing here.
+    /// Canonical paths.
+    private(set) var userIndexedImagePaths: Set<String> = []
+
     private nonisolated let imageNodesSubject = CurrentValueSubject<[RuntimeImageNode], Never>([])
 
     public nonisolated var imageNodes: [RuntimeImageNode] {
@@ -614,6 +622,23 @@ public actor RuntimeEngine {
         }
     }
 
+    /// Drops the image's Swift, Objective-C and C++ sections, so the image is
+    /// no longer indexed and its parsed index is freed; a later request for
+    /// it builds the sections again, as for an image never indexed.
+    ///
+    /// The image stays in the process — a system framework cannot be closed —
+    /// and so stays in `loadedImagePaths`. Its corpus is not touched: the
+    /// corpus is text, which a search reads without the sections. Whether an
+    /// image may lose its index is the caller's decision; see
+    /// `userIndexedImagePaths`.
+    func removeIndex(ofImageAt path: String) async {
+        let imagePath = imageCatalog.canonicalImagePath(path)
+        await swiftSectionFactory.removeSection(for: imagePath)
+        await objcSectionFactory.removeSection(for: imagePath)
+        await cPlusPlusSectionFactory.removeSection(for: imagePath)
+        #log(.debug, "Removed the index of: \(imagePath, privacy: .public)")
+    }
+
     /// Defensive backstop for paths that drop an engine without calling `stop()`.
     ///
     /// The primary teardown is the explicit `stop()` above (invoked by
@@ -846,6 +871,7 @@ public actor RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
+        userIndexedImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
@@ -1400,6 +1426,7 @@ extension RuntimeEngine {
         _ = try await swiftSectionFactory.section(for: canonical, progressContinuation: progressContinuation)
         reloadLocalData(isReloadImageNodes: imageCatalog.rootNodesFollowLoads)
         loadedImagePaths.insert(canonical)
+        userIndexedImagePaths.insert(canonical)
         imageDidLoadSubject.send(canonical)
         sendRemoteImageDidLoadIfNeeded(path: canonical)
     }
@@ -1577,6 +1604,7 @@ extension RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
+        userIndexedImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects with progress")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++

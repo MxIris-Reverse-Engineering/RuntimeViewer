@@ -1,6 +1,6 @@
 # Draft - 依赖镜像为搜索建完语料就放掉索引（语料优先）
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-08
 - **最后更新**: 2026-12-08
@@ -298,11 +298,11 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
 
 ## 落地步骤
 
-1. **放掉一个镜像的索引，并记下用户用过的镜像** —— 改动地图第 1–3 行
+1. [x] **放掉一个镜像的索引，并记下用户用过的镜像** —— 改动地图第 1–3 行
    - 依赖：无
    - 行为：`removingTheIndexRemovesBothSectionsOfTheImage`；`imageIsNoLongerIndexedOnceItsIndexIsRemoved`；`removingOneIndexLeavesOtherImagesIndexed`；`foregroundLoadRecordsTheImageAsUserIndexed`；`objectsOfAnImageRecordItAsUserIndexed`；`foregroundLoadIndexesAnImageWhoseIndexWasRemoved`
    - 验收：`queued-build swift test --filter 'IndexRemoval'`（Ultra）→ 全部通过；另跑一个 exit test：建 Foundation 与 AppKit 的索引后只放 AppKit，malloc 在用量降幅不少于建 AppKit 时增幅的 80%
-   - 证据：
+   - 证据：Ultra，Debug，`RuntimeViewerCore` 下 `QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/RuntimeViewer-CorpusFirstSearchIndexing-Core --filter IndexRemoval` → 退出码 0，`Test run with 7 tests in 2 suites passed`；内存 exit test（`IndexRemovalMemoryTests`）输出 `after indexing AppKit: 66 MB in use (+35 MB)` / `after removing its index: 32 MB in use (-34 MB, 97% given back)`。实现前先推只含测试的代码编译，报 `no member 'removeIndex'` / `'userIndexedImagePaths'`，确认测试先红。相关既有套件（IndexAggregateLifecycle、SectionFactoryConcurrentRequest、RuntimeEngineIndexState、RuntimeEngineImageDidIndex、CPlusPlusSection、ForegroundLoadDuringBackgroundIndexing）56 个测试通过。
 
 2. **为搜索准备一个镜像** —— 改动地图第 4–8 行（新命令 `prepareImageForSearch`）
    - 依赖：步骤 1
@@ -363,3 +363,5 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 接口改用 Apple 常用的词：`RuntimeSearchPreparationOutcome` → `RuntimeSearchPreparationResult`，`indexRetention:`（`.keep` / `.releaseAfterStoring`）→ `keepsIndex: Bool`，`isIndexRetained` → `isIndexed`，`retainedImagePaths` → `userIndexedImagePaths`，`releaseIndex(ofImageAt:)` → `removeIndex(ofImageAt:)`，`RuntimeIndexingBatchPurpose` → `RuntimeIndexingBatchMode` | 用户指出 outcome、retention 这类词在 Apple API 里少见。先例：结果类型叫 `…Result`（`NSTextCheckingResult`）；布尔参数照 `allowsCellularAccess`、`wantsLayer` 的「动词 + s」命名，不给默认值；移除照 `removeSection(for:)`；种类叫 `…Mode`。retain、release 在 Apple 的语境里指引用计数，也避开。 |
 | 2026-12-08 | 用户批准，开始实现；状态改为 Accepted | 实现分支 `feature/corpus-first-search-indexing`，从 `next` 切出。 |
 | 2026-12-08 | 开工时的可选工序：每步交给 subagent，照提案跑验收并写证据 | 实现横跨 Core 与 AppCore，当前会话已很长，换上下文防漂移；验收在写提案时已定好。 |
+| 2026-12-08 | 第 1 步完成；状态改为 In Progress | 实现者自己定的细节：前台请求只要成功就记入 `userIndexedImagePaths`，不论 section 是这次建的、早已建好还是加入了进行中的构建，于是「准备途中被用户打开」也记得下；`removeIndex(ofImageAt:)` 不改这个集合，能不能放由调用方（第 2 步）判断；C++ 工厂的 `removeSection(for:)` 连同 `CPlusPlusClassIndexStore` 一起清；内存验收的 exit test 默认就跑（约 50 秒）。 |
+| 2026-12-08 | 第 2 步的约束：只在构建结束后放掉 | 三个工厂的 `removeSection(for:)` 只移除已登记的 section，镜像还在构建中时调用，构建完成后会被登记回去。准备命令在「建完 → 打印 → 存盘」之后才调 `removeIndex`，不会遇到；以后若有调用方要在构建途中放掉，要先处理这一点。 |
