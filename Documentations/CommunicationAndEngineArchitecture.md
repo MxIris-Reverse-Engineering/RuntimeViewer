@@ -30,15 +30,16 @@
                         │   switch source → 具体 Connection │
                         └───────────────┬─────────────────┘
                                         │ 返回 any RuntimeConnection
-        ┌───────────────┬───────────────┼───────────────┬────────────────┐
-        ▼               ▼               ▼               ▼                ▼
-  ┌───────────┐  ┌────────────┐  ┌─────────────┐ ┌────────────┐  ┌────────────┐
-  │  XPC      │  │  Network   │  │ LocalSocket │ │ DirectTCP  │  │   Stdio    │
-  │ Connection│  │ Connection │  │ Connection  │ │ Connection │  │ Connection │
-  └─────┬─────┘  └──────┬─────┘  └──────┬──────┘ └─────┬──────┘  └─────┬──────┘
-        │               │               │              │               │
-    HelperPeer      NWConnection     BSD socket     NWConnection    FileHandle
-    (Mach XPC)      + Bonjour        (127.0.0.1)    (host:port)     (pipe)
+     ┌──────────────┬──────────────┬────────┴─────┬──────────────┬──────────────┐
+     ▼              ▼              ▼              ▼              ▼              ▼
+┌──────────┐  ┌───────────┐  ┌──────────┐  ┌─────────────┐ ┌───────────┐  ┌──────────┐
+│ XPC Mach │  │ XPC       │  │ Network  │  │ LocalSocket │ │ DirectTCP │  │  Stdio   │
+│ Service  │  │ service   │  │          │  │             │ │           │  │（仅测试） │
+└────┬─────┘  └─────┬─────┘  └────┬─────┘  └──────┬──────┘ └─────┬─────┘  └────┬─────┘
+     │              │             │                │              │             │
+ HelperPeer     SwiftyXPC    NWConnection      BSD socket    NWConnection   FileHandle
+ (经 daemon)   (内嵌 .xpc)    + Bonjour       (127.0.0.1 /   (host:port)     (pipe)
+                                              宿主指定地址)
 ```
 
 ### 传输选型对照
@@ -49,9 +50,11 @@
 | `.remote` client + `.xpcService` 凭证 | 内嵌 XPC service（同下） | App 的「My Mac (Mac Catalyst)」引擎 | ✅ | service 随 App 打包 |
 | `.bonjour` | Bonjour + NWConnection | iOS/visionOS 设备 ↔ Mac（局域网自动发现） | ❌ | `NSBonjourServices` |
 | `.localSocket` | TCP `127.0.0.1` | 注入到**沙盒** App | ✅ | 无 |
+| `.injectedTCP` | TCP，宿主在指定地址上监听、载荷反向拨入 | 越狱真机注入（§3.3） | ✅ | 宿主签发地址与认领令牌 |
 | `.directTCP` | 直连 TCP `host:port` | 已知地址直连 / 引擎镜像代理 | ✅ | 无 |
-| `.stdio` | stdin/stdout 管道 | CLI 工具、Language Server | ✅ | 无 |
 | `.local` + `.xpcService` 凭证 | 内嵌 XPC service（SwiftyXPC 直连，无 daemon） | App 的「My Mac」引擎：dlopen 与索引搬出 App 进程 | ✅ | service 随 App 打包 |
+| `.file` / `.frameworkInstance` + `.xpcService(.dedicatedInstance)` 凭证 | 内嵌 XPC service 的专属实例 | 读磁盘上的文件；Load Frameworks（§3.6） | ✅ | service 随 App 打包 |
+| （没有 source） | stdin/stdout 管道（Stdio） | 没有任何 `RuntimeSource` case 走它，工厂也不建；只有测试在用（§3.5） | ✅ | 无 |
 
 > `.local` 描述的是身份（这台 Mac），不是传输。不带凭证时 `RuntimeCommunicator.connect(to: .local)` 仍抛 `localConnectionNotSupported`——进程内执行的本地引擎不走连接层，直接在 `RuntimeEngine` 内联；App 进程里的 `RuntimeEngine.local` 以 `credential: .xpcService(target)` 建连（凭证来自 `RuntimeLocalService.embeddedServiceCredential`，由进程自己的 `Info.plist` 决定），见 §2.4、§3.6 与提案 [0037-local-runtime-xpc-service](Evolutions/0037-local-runtime-xpc-service.md)。
 
@@ -92,7 +95,7 @@ func stop()
 
 ### 2.3 `RuntimeSource`（`RuntimeSource.swift`）—— 连接的"身份"
 
-`RuntimeSource` 是一个 `Codable` / `Hashable` 的枚举，描述**连接目标的身份**（稳定、可持久化、可做等值/哈希）。五个 case 对应五种传输，每个都带 `role: .client / .server`。
+`RuntimeSource` 是一个 `Codable` / `Hashable` 的枚举，描述**连接目标的身份**（稳定、可持久化、可做等值/哈希），共八个 case。`.remote`、`.bonjour`、`.localSocket`、`.directTCP`、`.injectedTCP` 五个对应传输，都带 `role: .client / .server`；`.local`、`.file`、`.frameworkInstance` 是身份而不是传输，没有 role，要不要连、连到哪个进程由凭证（§2.4）决定。
 
 关键设计——**Business Role（业务角色）≠ Socket Role（套接字角色）**：
 
@@ -101,7 +104,7 @@ func stop()
 | `.client` | 客户端（发查询） | **Server**（bind/listen） | 主 App |
 | `.server` | 服务端（处理查询） | **Client**（connect） | 被注入代码 |
 
-这个反转是 `localSocket` 的核心（详见 §3.3）。
+这个反转是 `localSocket` 的核心（详见 §3.3），`injectedTCP` 也一样。
 
 > **连接身份 ≠ 落盘身份。** `RuntimeSource` 回答「往哪里连、以什么角色连」，不适合当持久化键：
 > `.bonjour` 客户端的 `Identifier` 是 `{deviceID}-{processIdentifier}`，对端每次重启就换一个；
@@ -126,6 +129,7 @@ func stop()
 | `.remote` + `.client`（重连） | `.xpcServer(HelperPeerEndpoint)` | 可选（直连重连已注入进程） |
 | `.remote` + `.client` 在 XPC service 里执行 | `.xpcService(RuntimeXPCServiceTarget)` | 可选——带上它就连内嵌 service、不经 daemon（App 的 Mac Catalyst 引擎，凭证来自 `MacCatalystRuntimeService.embeddedServiceCredential`） |
 | `.local` 在 XPC service 里执行 | `.xpcService(RuntimeXPCServiceTarget)` | 必需——没有它 `.local` 根本没有连接（bundle ID 指向 App 内嵌的 service，匿名端点供测试） |
+| `.file` / `.frameworkInstance` | `.xpcService(.dedicatedInstance(bundleIdentifier:launchPayload:))` | 必需——每个文件、每次 Load Frameworks 各拉起一个专属的 service 实例，载荷告诉实例它是谁（§3.6） |
 | 其它 | `nil` | — |
 
 ### 2.5 `RuntimeCommunicator`（`RuntimeCommunicator.swift`）—— 工厂
@@ -197,7 +201,7 @@ init lib peer → super.init → modifier(装业务处理器) → peer.activate(
 ```
 `peer.activate()` 才会激活 listener / 发 `ServerLaunched`。若把握手塞进 lib peer 的 init，对端会在本侧处理器就位**之前**就开始发业务请求——这正是 Catalyst 连接与代码注入回归 bug 的根因，靠两阶段拆分修复。
 
-XPC 独特点：**不可重连**（SwiftyXPC 限制），只能销毁重建；`sendMessage(timeout:)` 忽略超时。
+XPC 独特点：连接对象断开后**自己不会重连**，只能销毁、重建一条——上面的「直连重连」也是新建一条连接，只是跳过 broker 握手；`sendMessage(timeout:)` 忽略超时。
 
 ---
 
@@ -218,7 +222,7 @@ XPC 独特点：**不可重连**（SwiftyXPC 限制），只能销毁重建；`s
 底层 `RuntimeNetworkConnection` 包一个 `NWConnection`：
 - TCP keepalive（idle 2s / interval 2s / count 3）+ `noDelay`，`includePeerToPeer = true`（启用 AWDL 点对点），`serviceClass = .responsiveData`。
 - **`.waiting` 容忍窗口**：本地网络权限弹窗 / DNS 解析 / 网络切换期间会短暂进入 `.waiting`，代码给 10 秒容忍再判失败，避免误杀。
-- 服务发现与广播在 `Network/`：`RuntimeNetworkBrowser`（`NWBrowser`）+ Bonjour TXT 记录（携带 `localInstanceID`、hostName、机型、系统版本、是否模拟器）。
+- 服务发现与广播在 `Network/`：`RuntimeNetworkBrowser`（`NWBrowser`）+ Bonjour TXT 记录（携带 `localInstanceID`、hostName、机型、系统版本、是否模拟器，以及设备 ID `rv-device-id`、广播进程的显示名 `rv-proc-name` 与 pid `rv-proc-pid`：同一台设备上的引擎靠设备 ID 归到一组，设备 ID 加 pid 是去重的键）。
 - 服务类型 `_runtimeviewer._tcp`。`localInstanceID` 持久化在 UserDefaults，用于**过滤自己**和镜像时的环路检测。
 
 两个子类：`RuntimeNetworkClientConnection`（用发现到的 `NWEndpoint` 主动连）、`RuntimeNetworkServerConnection`（起 `NWListener` 广播 + accept）。
@@ -257,7 +261,9 @@ XPC 独特点：**不可重连**（SwiftyXPC 限制），只能销毁重建；`s
 - `.client`（业务） → `RuntimeLocalSocketServerConnection`（套接字 server）
 - `.server`（业务） → `RuntimeLocalSocketClientConnection`（套接字 client）
 
-**端口发现——确定性哈希，零文件 IO**：沙盒隔离无法共享 `/tmp`，于是两端各自用 djb2 哈希从 identifier 算出**同一个**端口：
+**`.injectedTCP` 也走这两个类**，用于越狱真机注入：载荷继承目标的沙盒，多数目标不许监听端口，所以同样是宿主监听、载荷拨入，只是地址由宿主指定——宿主用 `RuntimeLocalSocketServerConnection.init(bindAddress:port:)` 在指定地址上监听，载荷按载荷旁边 rendezvous 文件里的地址、端口与认领令牌，用 `RuntimeLocalSocketClientConnection.init(host:port:identifier:)` 拨入，前 10 秒内反复尝试。端口由宿主发给载荷，不靠下面的哈希。为什么这样设计见 [`DevicePayloadReverseConnection.md`](DevicePayloadReverseConnection.md)。
+
+**端口发现——确定性哈希，零文件 IO**（`.localSocket`）：沙盒隔离无法共享 `/tmp`，于是两端各自用 djb2 哈希从 identifier 算出**同一个**端口：
 ```
 port = djb2(identifier) % 16383 + 49152   // 动态端口区 49152–65535
 ```
@@ -317,15 +323,16 @@ port = djb2(identifier) % 16383 + 49152   // 动态端口区 49152–65535
 
 ### 3.6 XPC service 连接（`Connections/XPCService/`，仅 macOS）
 
-**用途**：主 App ↔ 随 App 打包的三个 service。前两个不对应新的 `RuntimeSource` case，引擎身份不变，凭证决定传输；第三个服务 `.file` 来源：
+**用途**：主 App ↔ 随 App 打包的四个 service。前两个不对应新的 `RuntimeSource` case，引擎身份不变，凭证决定传输；后两个分别服务 `.file` 与 `.frameworkInstance` 来源：
 
 - `RuntimeViewerLocalService.xpc`——「My Mac」引擎的执行进程。引擎的 `source` 仍是 `.local`；`RuntimeEngine.local` 用 `RuntimeLocalService.embeddedServiceCredential` 连接——进程自己的 `Info.plist` 里有 `RuntimeViewerLocalServiceBundleIdentifier` 就是 `.xpcService(.bundleIdentifier(id))`，走 client 路径，否则为 `nil`、留在进程内——工厂的 `.local` 分支只在带这个凭证时才交出连接。设计与取舍见提案 [0037-local-runtime-xpc-service](Evolutions/0037-local-runtime-xpc-service.md)。
 - `RuntimeViewerCatalystService.xpc`——「My Mac (Mac Catalyst)」引擎的执行进程，一个 Mac Catalyst 平台的 XPC service。引擎的 `source` 仍是 `.macCatalystClient`（`.remote` client）；管理器用 `MacCatalystRuntimeService.embeddedServiceCredential`（`RuntimeViewerCatalystExtensions`，键 `RuntimeViewerCatalystServiceBundleIdentifier`）连接，工厂的 `.remote` client 分支见到 `.xpcService` 凭证就建本节的连接、不经 daemon。没有这个键的进程（CLI 独立 host）凭证为 `nil`，照旧经 daemon 拉起 helper App（§3.1）。设计与取舍见提案 [0051-catalyst-xpc-service](Evolutions/0051-catalyst-xpc-service.md)。
 - `RuntimeViewerFileService.xpc`——文件的执行进程，**每个文件一个进程**：`Info.plist` 声明 `_MultipleInstances`，引擎用 `RuntimeFileService.credential(for:)` 连接，凭证是 `.xpcService(.dedicatedInstance(bundleIdentifier:launchPayload:))`，每条连接拉起一个只属于它的实例，载荷是编码后的 `RuntimeFile`。设计与取舍见提案 [0069-file-mode](Evolutions/0069-file-mode.md)。
+- `RuntimeViewerFrameworkService.xpc`——Load Frameworks 在 My Mac 上加载并运行框架的进程，**每次 Load Frameworks 一个实例**：同样声明 `_MultipleInstances`，引擎用 `RuntimeFrameworkService.credential(for:)` 连接，凭证同为 `.xpcService(.dedicatedInstance(…))`。载荷只说是哪个实例、**不写框架名**：专属实例死后会用同一份载荷重启，写了就会把导致崩溃的框架再加载一遍。设计与取舍见提案 [0098-isolated-framework-loading](Evolutions/0098-isolated-framework-loading.md)。
 
 **与 §3.1 的区别**：不经特权 daemon。App 侧一条 `XPCConnection(type: .remoteService(bundleID:))`，launchd 在**调用进程自己的 bundle** 里找到 service 并按需拉起；service 侧一个 `XPCListener(type: .service)`。所以只有 App 能用它——测试进程与 CLI 独立 host 都拿不到 App 包里的 `.xpc`：它们的本地引擎留在进程内，Catalyst 引擎继续经 daemon 拉 helper App。
 
-**服务端都在服务插件里**：三个 service 和 Catalyst helper App 的可执行文件都只是外壳，`main.swift` 从 App 的 `Contents/PlugIns` 加载同一份 `RuntimeViewerServicePlugin`（macOS bundle），调用各自的入口：local service 是 `runLocalService()`，file service 是 `runFileService()`，Catalyst service 是 `runCatalystService()`。这样这四个进程共用插件里的一份 RuntimeViewerCore（App 与内嵌 CLI 仍各自静态链一份）；外壳不链接任何包。
+**服务端都在服务插件里**：四个 service 和 Catalyst helper App 的可执行文件都只是外壳，`main.swift` 从 App 的 `Contents/PlugIns` 加载同一份 `RuntimeViewerServicePlugin`（macOS bundle），调用各自的入口：local service 是 `runLocalService()`，file service 是 `runFileService()`，framework service 是 `runFrameworkService()`，Catalyst service 是 `runCatalystService()`，helper App 是 `launchCatalystHelper()`。这样这五个进程共用插件里的一份 RuntimeViewerCore（App 与内嵌 CLI 仍各自静态链一份）；外壳不链接任何包。
 
 **Catalyst service 的服务端**：`runCatalystService()` 先 `dlopen` 一次 UIKit——service 里没有 UIKit 应用，不补的话镜像列表比 helper App 少一大截——再把一台进程内 `.local` 引擎交给 `RuntimeLocalServiceHost`，挂在 `embeddedService()` 的 listener 上，与本地引擎 service 是同一套服务端。管理器这一侧（§7.1）：不拉 helper、不做握手轮询（连上时 `hello` 已经往返过）、不观察引擎状态，所以 service 退出后与 `.local` 一样由连接自己重连，引擎留在列表里。
 
@@ -387,7 +394,7 @@ port = djb2(identifier) % 16383 + 49152   // 动态端口区 49152–65535
 
 - 非 macOS：`RuntimeRequest: Codable & Sendable`，带 `associatedtype Response: RuntimeResponse` 与 `static var identifier`。
 - macOS：`RuntimeRequest` **refine** `HelperCommunication.Request`，于是任何 daemon-bound 业务请求能直接挂到 `HelperService` / `HelperPeer` 上。
-- 同文件还定义了跨进程共享的 Mach 服务名 `RuntimeViewerMachServiceName`（Debug 下按 arm64e 变体切换）与协议版本 `RuntimeViewerServiceVersion`。
+- 跨进程共享的 Mach 服务名与协议版本不在这里，在 `HelperService/RuntimeViewerMachService.swift`：Mach 服务名 `RuntimeViewerMachServiceName`（Debug 下按 arm64e 变体切换）与协议版本 `RuntimeViewerServiceVersion`。
 
 ### 4.4 改已有命令的载荷形状
 

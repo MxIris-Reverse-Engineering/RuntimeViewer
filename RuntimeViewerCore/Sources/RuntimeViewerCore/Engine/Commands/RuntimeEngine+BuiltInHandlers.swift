@@ -5,8 +5,8 @@ extension RuntimeEngine {
     /// extension module's.
     ///
     /// Adding a command to Core is one line here plus the matching command
-    /// struct in `RuntimeEngine+Commands.swift` /
-    /// `RuntimeEngine+GenericSpecialization.swift` / `RuntimeEngine+Search.swift`.
+    /// struct in its feature's `RuntimeEngine+<Feature>.swift` — most are in
+    /// `RuntimeEngine+Commands.swift`, others in `+Search` and `+BackgroundIndexing`.
     /// A command belonging to another module does not come here at all — see
     /// ``addCommandExtension(named:install:)``.
     static func registerBuiltInHandlers(into registrar: RuntimeEngineCommandRegistrar) {

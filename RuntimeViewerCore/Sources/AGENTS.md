@@ -68,7 +68,7 @@ that several features use live in `Objects/`, `Interfaces/` and `Images/`.
 | `Images/` | Where an engine's images come from and how they are read: reading modes, catalogs, the image index, image nodes, dyld helpers |
 | `Objects/` | `RuntimeObject`, its kinds and counterparts, member addresses, private declarations, loading progress |
 | `Interfaces/` | `RuntimeObjectInterface`, its wire response, comment structure, text ranges, Swift generation options |
-| `Sections/`, `Sections/ObjC/`, `Sections/Swift/` | An image's Objective-C and Swift sections, their factories and interface indexers, and the protocols the engine holds them through |
+| `Sections/`, `Sections/ObjC/`, `Sections/Swift/`, `Sections/CPlusPlus/` | An image's Objective-C, Swift and C++ sections, their factories, the Objective-C and Swift interface indexers, the C++ object tree builder and interface printer, and the protocols the engine holds them through |
 | `Search/`, `Search/Corpus/`, `Search/Matching/` | Find: query and result models; building, keeping and snapshotting the corpora; text and member matching |
 | `Relationships/` | The Inspector's relationship rows and the Find navigator's relationship trees |
 | `Specialization/` | Generic specialization |
@@ -78,6 +78,7 @@ that several features use live in `Objects/`, `Interfaces/` and `Images/`.
 | `FrameworkInstance/` | Load Frameworks' instances of the framework service: the instance, its key, credential and launch payload, the host the service runs and the catalog that lists what was loaded into it |
 | `ImageLoadDiagnosis/` | Why dyld refused an image: its message read apart, its search retraced in the process that tried, and what to load first |
 | `LocalService/` | The local XPC service's key, credential and the host its services run |
+| `TypeNames/` | The SDK type index: the per-process switch (`RuntimeTypeNames`), the index, where its cache lives, its status on the wire and the engine's side of it |
 | `Transformer/` | `Transformer.Configuration` and the transformer modules it re-exports |
 | `Extensions/` | Standard library extensions |
 

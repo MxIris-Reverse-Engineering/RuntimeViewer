@@ -157,7 +157,7 @@ public actor RuntimeBackgroundIndexingManager {
     ///
     /// Each successful boost emits `.taskPrioritized(batchID:path:)`. Tested
     /// for event emission (not load order, which depends on scheduler timing)
-    /// by `test_prioritize_emitsTaskPrioritizedEvent`.
+    /// by `prioritizeEmitsTaskPrioritizedEvent`.
     public func prioritize(imagePath: String) {
         for (id, var state) in activeBatches {
             if let itemIndex = state.batch.items.firstIndex(where: {

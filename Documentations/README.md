@@ -41,7 +41,7 @@
 
 - [`RuntimeViewerCore/README.md`](ModuleMaps/RuntimeViewerCore/README.md) —— 包总览：七个 target 各做什么、依赖方向、跑在哪些进程以及每个进程入口必须做的一次性调用、改动前要知道的五件事、阅读顺序、构建与测试、怎么对账。
 - [`RuntimeViewerCore/RuntimeViewerCore.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md) —— 引擎本身，分三部分：引擎骨架（命令表、`.local` 转发进 service、借用系统镜像、打开文件）、从镜像到接口（三种 section、对象身份、接口打印、Inspector 关系）、搜索与后台工作（后台索引、Find 语料、派生数据、导出）；上游库分工与十类常见改动的步骤。
-- [`RuntimeViewerCore/RuntimeViewerCommunication.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCommunication.md) —— 传输层：每种来源走哪种传输、建连与 `hello`、一次请求的往返、XPC service 断开后的重连、线上兼容的坑，以及 [`CommunicationAndEngineArchitecture.md`](CommunicationAndEngineArchitecture.md) 落后于代码的几处。
+- [`RuntimeViewerCore/RuntimeViewerCommunication.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCommunication.md) —— 传输层：每种来源走哪种传输、建连与 `hello`、一次请求的往返、XPC service 断开后的重连、线上兼容的坑。
 - [`RuntimeViewerCore/RuntimeViewerCrossReferences.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCrossReferences.md) —— 交叉引用的十条命令：一次查询怎么预筛与扫描、预建引用表、每条命令的路由声明。
 - [`RuntimeViewerCore/RuntimeViewerInjection.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerInjection.md) —— 注入的五条命令，命令扩展的样板：安装与登记、本机与远端两条注入路径、怎么写新的命令扩展模块。
 - [`RuntimeViewerCore/RuntimeViewerUtilities.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerUtilities.md)、[`RuntimeViewerObjC.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerObjC.md)、[`RuntimeViewerService.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerService.md) —— 三个小 target：设备标识与沙盒探测、只能用 C 写的几个调用、特权 helper daemon 的入口。

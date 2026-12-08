@@ -48,13 +48,13 @@ extension RuntimeSource.Identifier {
 ///
 /// ## Source Types
 ///
-/// | Source | Description | Use Case |
-/// |--------|-------------|----------|
-/// | `local` | Direct local access | Same process inspection |
-/// | `remote` | XPC-based connection | Cross-process on same machine |
-/// | `bonjour` | Network discovery | iOS device to Mac |
-/// | `localSocket` | TCP localhost | Code injection into sandboxed apps |
-/// | `directTCP` | Direct TCP connection | Known host:port connection |
+/// Five name a transport and carry a role: `remote` (XPC through the helper
+/// daemon, same machine), `bonjour` (network discovery, a device to a Mac),
+/// `localSocket` (TCP localhost, injected into a sandboxed app), `injectedTCP`
+/// (a device payload dialing the address the host gave it) and `directTCP`
+/// (a known host:port). Three name an identity and carry none — `local` (this
+/// Mac), `file` and `frameworkInstance` — and a credential decides whether and
+/// where another process does their work.
 ///
 /// ## Local Socket: Business Role vs Socket Role
 ///
@@ -66,7 +66,7 @@ extension RuntimeSource.Identifier {
 /// | `.client` | Client (queries) | **Server** (bind/listen) | Main app |
 /// | `.server` | Server (handles) | **Client** (connect) | Injected code |
 ///
-/// This inversion is necessary because sandboxed apps cannot call `bind()`.
+/// This inversion, which `injectedTCP` shares, is there because sandboxed code cannot `bind()`.
 /// See `RuntimeLocalSocketConnection` documentation for detailed explanation.
 public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
     /// Local runtime inspection (same process).

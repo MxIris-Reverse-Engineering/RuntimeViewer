@@ -11,12 +11,12 @@ public import HelperCommunication
 ///
 /// ## Implementations
 ///
-/// | Implementation | Transport | Use Case |
-/// |----------------|-----------|----------|
-/// | `RuntimeXPCMachServiceConnection` | XPC Mach Service | Cross-process on macOS (requires privileged helper) |
-/// | `RuntimeNetworkConnection` | Bonjour/TCP | iOS device to Mac via local network |
-/// | `RuntimeLocalSocketConnection` | TCP localhost | Code injection into sandboxed apps |
-/// | `RuntimeStdioConnection` | stdin/stdout | CLI tools, language servers |
+/// `RuntimeXPCMachServiceConnection` (XPC Mach service, through the privileged
+/// helper), `RuntimeXPCServiceConnection` (an XPC service embedded in the app),
+/// `RuntimeNetworkConnection` (Bonjour/TCP, a device to a Mac),
+/// `RuntimeLocalSocketConnection` (TCP to localhost or a host-given address, for
+/// injected code), `RuntimeDirectTCPConnection` (a known host:port) and
+/// `RuntimeStdioConnection` (stdin/stdout pipes, used only by tests).
 ///
 /// ## Message Patterns
 ///

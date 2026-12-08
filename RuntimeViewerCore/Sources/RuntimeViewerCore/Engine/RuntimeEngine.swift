@@ -97,8 +97,8 @@ public actor RuntimeEngine {
 
     /// Whether requests leave this process: a client of a remote source, the
     /// `.local` engine handing its work to the process that runs this Mac's
-    /// runtime, or a file's engine handing it to the process that
-    /// reads the file. Everything that used to test
+    /// runtime, or a file's or a framework instance's engine handing it to
+    /// its own service instance. Everything that used to test
     /// `source.remoteRole?.isClient` tests this instead.
     public var forwardsRequests: Bool {
         source.remoteRole?.isClient == true || forwardsToServiceProcess
@@ -301,15 +301,15 @@ public actor RuntimeEngine {
             ?? .unknown(reason: "this engine has no connection")
     }
 
-    /// `connect(credential:)` was given a credential for the `.local` or a
-    /// `.file` source: this engine's work happens in another process, and
-    /// `connection` leads there. Set from the start for a `.file` engine that
-    /// reads its file elsewhere, before it has a connection.
+    /// `connect(credential:)` was given a credential for the `.local`, a `.file`
+    /// or a `.frameworkInstance` source: this engine's work happens in another
+    /// process, and `connection` leads there. Set from the start for the last
+    /// two when `init(source:…)` makes them, before they have a connection.
     private var forwardsToServiceProcess: Bool
 
     /// Whether a credential moves `source`'s work into another process. Only
-    /// `.local` and `.file` are identities rather than transports; every
-    /// other source names its transport through `remoteRole`.
+    /// `.local`, `.file` and `.frameworkInstance` are identities rather than
+    /// transports; every other source names its transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
         case .local, .file, .frameworkInstance:

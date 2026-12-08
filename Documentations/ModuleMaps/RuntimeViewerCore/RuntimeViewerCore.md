@@ -251,7 +251,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 ## 相关文档
 
 - [`CommunicationAndEngineArchitecture.md`](../../CommunicationAndEngineArchitecture.md)：§2.3–2.5 来源、凭证与工厂；§4.4–4.6 载荷兼容、跨连接取消、镜像路径的两种写法；§7.4 共用系统镜像的路由；§9 proxy server。
-- [`SwiftObjectTreeWalkthrough.md`](../../SwiftObjectTreeWalkthrough.md)：侧栏里一个镜像的 Swift 条目怎么来的（文中行号截至 2026-10-01）。
+- [`SwiftObjectTreeWalkthrough.md`](../../SwiftObjectTreeWalkthrough.md)：侧栏里一个镜像的 Swift 条目怎么来的（行号已对照核对基准更新，例子是 2026-10-01 实测的）。
 - [`DerivedData.md`](../../DerivedData.md)：派生数据每个形状的理由，改那部分代码前必读。
 - [`EngineMirroringWalkthrough.md`](../../EngineMirroringWalkthrough.md)：引擎跨机器共享的走读。
 - 提案（`Documentations/Evolutions/`）：0002 后台索引、0003 泛型特化、0021 对象身份、0027 后台索引给前台让路、0029 Find 导航页、0037 本地 XPC service、0047 开放命令表、0061 派生数据、0065 / 0066 常驻内存与按需语料、0069 文件模式、0073 Core 源码分目录、0079 共享服务插件、0081 系统镜像跨引擎共享、0098 独立框架实例、0103 / 0107 C++ 对象与导出。

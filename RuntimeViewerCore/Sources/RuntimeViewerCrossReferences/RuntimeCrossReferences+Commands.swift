@@ -113,7 +113,7 @@ extension RuntimeCrossReferences {
         }
     }
 
-    /// Sets how many bytes of prepared cross references the process keeps.
+    /// Sets how many bytes of prepared cross references the serving process keeps; about that process, no image.
     struct SetPreparedByteLimitCommand: RuntimeEngineCommand {
         let byteLimit: Int
 
@@ -125,7 +125,7 @@ extension RuntimeCrossReferences {
         }
     }
 
-    /// How many bytes of prepared cross references the process keeps now.
+    /// How many bytes of prepared cross references the serving process keeps now; about that process, no image.
     struct PreparedByteCountCommand: RuntimeEngineCommand {
         static var commandName: String { RuntimeEngine.CommandName.crossReferencePreparedByteCount.commandName }
 

@@ -9,10 +9,10 @@ import Foundation
 /// (2) registering it — one line in `RuntimeEngine.registerBuiltInHandlers(into:)`
 /// for a command of Core's own, or a `RuntimeEngineCommandRegistrar.register(_:)`
 /// call inside `RuntimeEngine.addCommandExtension(named:install:)` for one
-/// belonging to another module. Both server entry points pick the new handler up
-/// automatically — no more parallel edits between `RuntimeEngine` and
-/// `RuntimeEngineProxyServer`, and nothing in Core to edit for a command that
-/// is not Core's.
+/// belonging to another module. (Core alone can also install one with
+/// `registerAnsweredInThisProcess(_:)`, for an answer that belongs to the serving
+/// process rather than to the images' owner.) Both server entry points pick the
+/// new handler up automatically, and nothing in Core changes for another module's.
 public protocol RuntimeEngineCommand: Codable & Sendable {
     associatedtype Response: Codable & Sendable
 

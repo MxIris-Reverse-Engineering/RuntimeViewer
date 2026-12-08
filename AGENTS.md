@@ -395,7 +395,8 @@ The project uses three Swift Package Manager packages:
 - `RuntimeViewerCrossReferences` — cross references (callers, callees and type references) read
   from arm64 machine code, as a RuntimeEngine command extension over MachOSwiftSection's
   `CrossReferenceAnalysis`: the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
-  …), the three commands and the engine-side on-demand scan. Same obligation as the injection module:
+  …), its ten commands (the three queries, preparation, symbolication, symbol lookup, function list,
+  disassembly) and the engine-side on-demand scan. Same obligation as the injection module:
   `RuntimeCrossReferences.install()` once at every serving process's entry point; see
   *Injection commands* below. Background: `Documentations/Evolutions/0056-cross-references.md`
 - `RuntimeViewerService` — the privileged helper daemon's entry point: the helper server and the
@@ -403,7 +404,8 @@ The project uses three Swift Package Manager packages:
   that declares swift-helper-service and swift-injection-peer: their version floors and local candidates
   live in this manifest alone, and `RuntimeViewerPackages`' `RuntimeViewerHelperClient` imports their
   client modules through `RuntimeViewerCommunication` without naming them
-- `RuntimeViewerCoreObjC` — Objective-C interop utilities (internal target)
+- `RuntimeViewerUtilities` — `DeviceIdentifier` and `SandboxProbe`, below the communication layer
+- `RuntimeViewerObjC` — the few calls only C can emit (`sandbox_check`); internal target
 
 **RuntimeViewerPackages** (`RuntimeViewerPackages/`):
 - `RuntimeViewerArchitectures` — MVVM + Coordinator pattern with RxSwift
@@ -712,7 +714,7 @@ The five injection commands (`injectionCapability`, `processList`, `applicationI
 **Every process that serves a `RuntimeEngine` and links `RuntimeViewerInjection` must call
 `RuntimeInjection.install()` exactly once at its entry point, before any engine connects** —
 including the processes that cannot inject anything. The rule has no exceptions to reason about:
-*linked it ⇒ call it*. The twelve places that do, today:
+*linked it ⇒ call it*. The places that do, today:
 
 | Process | Where |
 |---------|-------|
@@ -724,7 +726,7 @@ including the processes that cannot inject anything. The rule has no exceptions 
 | Mac Catalyst helper | `ServicePluginEntry.launchCatalystHelper()` |
 | `runtime-viewer-cli` (both entry points) | `RuntimeViewerCommandLineMain.main()` |
 | iOS / visionOS / jailbroken iOS apps | `InjectionServiceRegistrar.registerIfAvailable()` |
-| Injected payload (`RuntimeViewerServer` / `RuntimeViewerMobileServer`) | `RuntimeViewerServer.main()` |
+| Injected payload (`RuntimeViewerServer` / `RuntimeViewerMobileServer` / `RuntimeViewerSimulatorServer`, one source folder) | `RuntimeViewerServer.main()` |
 
 The file service (`RuntimeViewerFileService`) makes both calls only because the service plugin
 it runs links both modules. Nothing asks it: an engine reading a file (`.file` source) answers the injection capability query and every cross-reference command itself, without

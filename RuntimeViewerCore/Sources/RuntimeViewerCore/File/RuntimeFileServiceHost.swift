@@ -6,7 +6,7 @@ public import RuntimeViewerCommunication
 
 /// The file service's whole job: read the file the app names, and serve it.
 ///
-/// The service's `main.swift` builds one of these around
+/// The service plugin's `runFileService()` builds one of these around
 /// `RuntimeXPCServiceListenerConnection.embeddedService()` and calls
 /// `activate()`. Nothing is read before the app attaches: its first `hello`
 /// carries the file (``RuntimeFileService``), and before that `hello` is

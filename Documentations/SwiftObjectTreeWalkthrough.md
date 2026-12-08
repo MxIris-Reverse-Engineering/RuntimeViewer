@@ -1,11 +1,11 @@
 # Swift Object Tree Walkthrough
 
 侧栏里一个镜像的 Swift 条目是怎么来的、点开一个条目看到的 interface 又是怎么拼出来的。两件事都在
-`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift`：`allObjects()`（`:206`）决定列出哪些节点、
-每个节点挂哪些子节点，`interface(for:)`（`:341`）决定节点的文本。它们读的是 MachOSwiftSection 的
+`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift`：`allObjects()`（`:285`）决定列出哪些节点、
+每个节点挂哪些子节点，`interface(for:)`（`:475`）决定节点的文本。它们读的是 MachOSwiftSection 的
 `SwiftDeclarationIndexer`（`Sources/Declaration/SwiftIndexing/SwiftDeclarationIndexer.swift`，下文简称「索引器」）建好的几张表。
 
-行号指 2026-10-01 的 `next`。例子都是在 macOS 27 上实测得到的（`runtime-viewer-cli types` / `interface` 与
+行号对照 2026-12-08 的 `next`（`4d227675`）更新过；例子与数量是 2026-10-01 在 macOS 27 上实测得到的，之后没有重测（`runtime-viewer-cli types` / `interface` 与
 `swift-section dump`）。系统更新后名字和数量会变，规则不变。
 
 ## 1. 先看编译器：嵌套类型的父级记成什么
@@ -101,7 +101,7 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 
 ## 4. 每个节点的 interface
 
-节点对应什么记在 `InterfaceDefinitionName`（`:140`），`interface(for:)` 按它拼文本：
+节点对应什么记在 `InterfaceDefinitionName`（`:211`），`interface(for:)` 按它拼文本：
 
 | 节点 | interface |
 |---|---|
@@ -116,7 +116,7 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 
 ## 5. 每个节点的子节点
 
-类型节点（`makeRuntimeObject(for: TypeDefinition…)`，`:259`）：
+类型节点（`makeRuntimeObject(for: TypeDefinition…)`，`:376`）：
 
 ```
 children = typeChildren
@@ -209,10 +209,10 @@ Conformance、8 个 Struct Conformance。
   所以成了 Protocol Extension 节点。
 - **typealias 扩展**：`__C.NSPasteboardType`、`__C.NSNotificationName` 等 6 个。
 
-## 7. 索引配置：`RuntimeSwiftSection.indexConfiguration`
+## 7. 索引配置：`RuntimeSwiftSection.indexConfiguration(dependencySearchPaths:)`
 
-`SwiftDeclarationIndexConfiguration(showCImportedTypes: true)`，定义在 `:84`。section 自己的 indexer 和
-`RuntimeSwiftSectionFactory` 的汇总 indexer 创建时都传它；`RuntimeSwiftInterfaceIndexer` 的初始化器要求调用方显式传入，自己不做决定。
+`SwiftDeclarationIndexConfiguration(showCImportedTypes: true)` 加上依赖的查找路径，定义在 `:50`。`RuntimeSwiftSectionFactory`
+按镜像填好查找路径（`RuntimeSwiftSectionFactory.swift:106`），section 自己的 indexer 和 factory 的汇总 indexer 创建时都用它；`RuntimeSwiftInterfaceIndexer` 的初始化器要求调用方显式传入，自己不做决定。
 
 **它在 indexer 的生命周期内不能变。** 对象列表（`allObjectsCache`）、节点到定义名的映射（`interfaceDefinitionNameByObject`）、
 关系反查表都只在 section 创建时建一次。2026-10-01 之前，`updateConfiguration(using:transformer:)` 每次生成 interface 时都会再套一份

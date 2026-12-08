@@ -3,7 +3,7 @@
 - **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: 根目录 `AGENTS.md` 的 `RuntimeViewerLocalService` 一节（XPC 代码只放在几个点名的地方）、`RuntimeViewerCore/Sources/AGENTS.md`（这个模块的目录）
-- **详细架构**: [`CommunicationAndEngineArchitecture.md`](../../CommunicationAndEngineArchitecture.md) 第一部分讲每种传输的实现；本页只讲读代码前该知道的事，与它不一致处见文末
+- **详细架构**: [`CommunicationAndEngineArchitecture.md`](../../CommunicationAndEngineArchitecture.md) 第一部分讲每种传输的实现；本页只讲读代码前该知道的事
 
 ## 这是什么
 
@@ -144,7 +144,3 @@ RuntimeViewerCore/Sources/RuntimeViewerCommunication/
 - [`DevicePayloadReverseConnection.md`](../../DevicePayloadReverseConnection.md)、[`EngineMirroringWalkthrough.md`](../../EngineMirroringWalkthrough.md)。
 - 提案：0000 Bonjour 可靠性、0014 模拟器注入、0037 本地 XPC service、0043 越狱 iOS 注入、0044 真机载荷反向连接、0051 Catalyst XPC service、0069 文件模式、0098 独立框架实例。
 - `Documentations/KnownIssues/2026-10-07-pr121-review-findings.md`：通道死锁、迟到回复、未知命令断连等审查记录。
-
-## 与现有文档不一致的地方
-
-截至核对基准，`CommunicationAndEngineArchitecture.md` 有几处落后于代码，读它时以本页为准：选型表里有一个不存在的 `.stdio` 来源，缺 `.injectedTCP`、`.file`、`.frameworkInstance`；§2.3 说「五个 case」，实际 8 个；§3.6 没有框架 service；§4.3 说服务名与版本定义在 `RuntimeRequest.swift`，实际在 `HelperService/RuntimeViewerMachService.swift`。
