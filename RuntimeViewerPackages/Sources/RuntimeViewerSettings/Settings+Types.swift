@@ -260,6 +260,20 @@ extension Settings {
         @Default(Heuristic.default)
         public var heuristic: Heuristic
 
+        /// Whether the images a batch reaches below its roots — the main
+        /// executable's dependencies, a Recursive Always Index row's — keep
+        /// their index. Off, a batch that follows dependencies prepares its
+        /// images for search while the corpora are on
+        /// (`Settings.Search.isCorpusEnabled`): an image whose corpus derived
+        /// data holds is read back without being indexed, any other is
+        /// indexed, printed, stored and let go of its index. Text and member
+        /// searches still find them; Open Quickly's object search,
+        /// relationship searches and cross references do not until the image
+        /// is opened. The roots keep their index either way. Read as a batch
+        /// is dispatched, so a change reaches the batches dispatched after it.
+        @Default(false)
+        public var keepsDependencyIndexes: Bool
+
         /// One engine an always-index entry is limited to. `key` is what the
         /// entry matches an engine by — see `key(for:)`. `name` and
         /// `hostName` are what the engine was called when the user picked

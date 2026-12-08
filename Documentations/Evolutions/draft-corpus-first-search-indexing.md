@@ -249,7 +249,7 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
 ### App 一侧
 
 - **设置**：`Settings.Indexing.keepsDependencyIndexes`，默认 `false`。它在顶层的 `indexing` 之内，`accessPersistedValues()` 已读到 `indexing`，不需要改；`SettingsPersistenceTests` 的顶层键清单不变。
-- **后台索引协调器**：派发 Heuristic Discovery 与勾了 Recursive 的 Always Index 批次时，语料开关开着就用 `.search(transformer: currentTransformer, keepsDependencyIndexes: settings.indexing.keepsDependencyIndexes)`，否则 `.index`；没勾 Recursive 的 Always Index 行（深度 0，只有根）照旧 `.index`。Transformer 设置在两秒的静止后变化（与语料协调器同一个节拍）时，重新派发为搜索准备的批次。开关的改变只影响之后派发的批次。
+- **后台索引协调器**：派发 Heuristic Discovery 与勾了 Recursive 的 Always Index 批次时，语料开关开着就用 `.search(transformer: currentTransformer, keepsDependencyIndexes: settings.indexing.keepsDependencyIndexes)`，否则 `.index`；没勾 Recursive 的 Always Index 行（深度 0，只有根）照旧 `.index`。Transformer 设置变化后，挂在语料协调器的 `corporaRebuilt` 上重新派发（接线在 `RuntimeEngineBackgroundWork`）：语料协调器的重建会清掉已登记的存盘语料，各自计时的话这次清理可能把新批次刚准备好的镜像也清掉。重新派发前先取消 Transformer 不同的 `.search` 批次（本引擎与它的 shared cache 所有者各取消一遍，借用方用新设置交过去的批次不受影响），因为 Manager 按根去重不看 `mode`；主程序批次的 reason 用 `.appLaunch`（与引擎重连时重派相同），勾了 Recursive 的行先移出「已派发」集合再走 `startAlwaysIndexBatches()`。开关的改变只影响之后派发的批次。设置页上开关放在 Heuristic Discovery 一节、紧跟 Depth，只在总开关关着时变灰（它同样作用于勾了 Recursive 的 Always Index 行）。
 - **语料协调器**：订阅 `imageDidBecomeSearchablePublisher`：`.restored` 记入 `restoredImagesByImagePath`，`.built` 记 `buildStatesByImagePath[path] = .built(summary)` 并进 `finishedBuilds`，两者都发 `corpusBuilt`（Find 的搜索在跑时随之扩大范围）、刷新覆盖情况；不为这些镜像另发构建请求，也不把它们记进 Transformer 重建要请求的镜像（那由后台索引协调器重新派发）。
 - **Find 的范围选择器**：列出两份清单的并集；`searchableImagePathList` 失败（旧对端）时只列已索引的。
 
@@ -329,11 +329,11 @@ C1. [x] **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖�
    - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、结束时不超过 (a) 的 20%（原写「全程」，见决策日志）；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步。根：TextEdit 主程序在测试进程里 dlopen 不了，改用它直接链接的 24 个库作多根批次的根、深度 4（闭包相同）；它们在真实场景里是依赖，所以 (b) 按放掉这 24 个根的索引之后的读数比较
    - 证据：Ultra（macOS 27.2.1，load 低、无别的构建），Release 加 `-enable-testing`，`SearchBatchMemoryAcceptanceTests` 的三个测试各自 `swift test --skip-build -c release … --filter SearchBatchMemoryAcceptanceTests/<测试名>`，`RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` 指向新目录，三个原始退出码都是 0。批次都是 457 个镜像、0 失败。(a) `.index`：12.4 秒，结束 malloc 364.6 MB、footprint 379.0 MB。(b) `.search` 建与印：96.5 秒，433 个建完放掉索引、24 个根保留；结束 205.3 MB，放掉 24 个根的索引后 97.0 MB，比值 0.266（保留根时 0.563），过线；峰值 334.2 MB。(c) `.search` 全部读回：0.4 秒，457 个读回、0 个打印、新 dlopen 0 个、批次后已索引 0 个；结束 71.6 MB（footprint 135.0 MB），比值 0.196，过线；批次中峰值 200.2 MB（0.549），是读回最大一份语料（AppKit）时的瞬时开销，见决策日志。(b)、(c) 之后搜 `NSWindow` 都是 717 条命中、扫过 457 个镜像。
 
-5. **设置开关与后台索引协调器** —— 改动地图第 14–16 行
+5. [x] **设置开关与后台索引协调器** —— 改动地图第 14–16 行
    - 依赖：步骤 4
-   - 行为：`keepsDependencyIndexesDefaultsToOff`；`settingsWithoutTheKeyDecodeAsOff`；`heuristicBatchIsDispatchedForSearchWhenCorporaAreOn`；`batchIsDispatchedForIndexingWhenCorporaAreOff`；`nonRecursiveAlwaysIndexRowIsDispatchedForIndexing`；`transformerChangeRedispatchesSearchBatches`；`toggleTakesEffectOnTheNextDispatch`
+   - 行为：`keepsDependencyIndexesDefaultsToOff`；`settingsWithoutTheKeyDecodeAsOff`；`heuristicBatchIsDispatchedForSearchWhenCorporaAreOn`；`batchIsDispatchedForIndexingWhenCorporaAreOff`；`nonRecursiveAlwaysIndexRowIsDispatchedForIndexing`；`transformerChangeRedispatchesSearchBatches`；`toggleTakesEffectOnTheNextDispatch`；另加 `recursiveAlwaysIndexRowIsDispatchedForSearchWhenCorporaAreOn`、`transformerChangeCancelsTheSearchBatchUnderWay` 与设置读写来回一条
    - 验收：AppCore 测试通过（`RuntimeViewerAppCoreTests`，Ultra）；设置页的开关只有单元测试，界面要你看：Settings › Indexing 里开关的位置与说明
-   - 证据：
+   - 证据：Ultra，Debug，`RuntimeViewerPackages` 下 `swift test --skip-build … --filter "RuntimeBackgroundIndexingSearchModeTests|KeepIndexesOfDependenciesSettingTests|SettingsPersistenceTests|AppCoreBoundaryTests"` → 退出码 0（两轮汇总 `15 tests in 2 suites passed`、`14 tests in 2 suites passed`）。先红：只推测试时编译报 `no member 'keepsDependencyIndexes'`。变异检查：去掉「重新派发前先取消旧批次」后 `transformerChangeCancelsTheSearchBatchUnderWay` 超时失败（退出码 1）。回归：设置持久化、AppCore 与 App target 边界守卫、跨平台源码守卫、后台索引协调器与 Always Index、派生数据读回、全部 `FindCorpusCoordinator*`、借用 shared cache 等 13 个套件 88 个测试通过。界面：要你看 Settings › Indexing 里「Keep Indexes of Dependencies」紧跟 Depth 的位置与说明文字（本机编不了 App，留给 C2 一起看）。
 
 6. **语料协调器与 Find 的范围选择器** —— 改动地图第 17–18 行
    - 依赖：步骤 3、5
@@ -376,3 +376,4 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 检查点 C1 通过；(c) 的验收从「全程」改成「结束时」 | 第一次跑 (c) 结束时 19.7% 过线，但批次中的 0.5 秒冲到 52%。在峰值处抓内存图查明：那是读回最大一份语料（AppKit）时解压出的容器分段约 41 MB 加正在解码的语料约 57 MB，属于派生数据原有的读回路径（0061、0066），搜索读回 AppKit 时一样会出现，读完即放；与本提案无关，且只要上限是 64 MB，「全程不超过 20%」就达不到。本提案要降的是常驻量，所以验收按结束时判定，峰值照记。 |
 | 2026-12-08 | C1 的口径与范围 | 测试进程 dlopen 不了 TextEdit 主程序，改用它直接链接的 24 个库作根、深度 4；它们在真实场景里是依赖，(b) 按放掉这 24 个根的索引后比较。引擎实际展开出 457 个镜像（写提案时 `dyld_info` 数出 556 个：展开只走打得开的镜像、跳过弱依赖），对照组 (a) 因此是 364.6 MB 而不是约 570 MB。打印 433 份语料后比全部读回只多约 27 MB，与 0083 的约 25 MB 同量级，「前期调研」里那条推测由此排除。 |
 | 2026-12-08 | 后续项：读回语料的两处既有开销 | 不在本提案范围，第 7 步写进提案索引的「暂缓的后续项」：派生数据容器打开时一次解压全部分段（`RuntimeDerivedDataContainer.swift`），改成按需解压、读完即放，每次读回大语料少约 41 MB；并发的几次读回各自看到同样的剩余空间、开读前不预留（`RuntimeInterfaceCorpusStore.continueRead`），可能短暂超出上限。 |
+| 2026-12-08 | 第 5 步完成；Transformer 变化后的重新派发挂在 `corporaRebuilt` 上 | 原设想是索引协调器自己按两秒静止计时。语料协调器重建时调 `evictInterfaceCorpus(for: nil)` 清掉已登记的存盘语料，各自计时可能把新批次刚准备好的镜像也清掉，所以改为等语料协调器重建完再派发；派发前只取消 Transformer 不同的 `.search` 批次。已知的小重复：重新派发正好碰上一轮 Always Index 派发时同一行可能派两次，Manager 按根去重拿回同一批次，与既有的条目变化分支相同，不改。设计一节已按实际改写。 |

@@ -282,7 +282,9 @@ public final class FindCorpusCoordinator {
     /// Every corpus was dropped to be printed again under a new transformer,
     /// and the rebuilds are requested. A search on screen read the old
     /// prints, and the images being rebuilt are ones it has already read, so
-    /// it has to run again rather than widen.
+    /// it has to run again rather than widen. The engine's indexing
+    /// coordinator then dispatches the batches that prepare images for search
+    /// again, under the new transformer (`RuntimeEngineBackgroundWork`).
     var corporaRebuilt: Signal<Void> {
         corporaRebuiltRelay.asSignal()
     }
