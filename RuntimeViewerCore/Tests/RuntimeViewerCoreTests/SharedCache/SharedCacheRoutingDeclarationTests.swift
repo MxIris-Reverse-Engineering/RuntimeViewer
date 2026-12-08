@@ -84,6 +84,8 @@ struct SharedCacheRoutingDeclarationTests {
         Declaration(RuntimeEngine.BuildInterfaceCorpusCommand(imagePath: imagePath, transformer: .init(), isPrioritized: false), .subjectImageOwner),
         Declaration(RuntimeEngine.PrioritizeInterfaceCorpusCommand(imagePath: imagePath), .subjectImageOwner),
         Declaration(RuntimeEngine.RestoreInterfaceCorporaCommand(imagePaths: [imagePath], transformer: .init()), .everyParticipant),
+        // The owner indexes, prints and keeps the corpus of a borrowed image.
+        Declaration(RuntimeEngine.PrepareImageForSearchCommand(imagePath: imagePath, transformer: .init(), keepsIndex: false), .subjectImageOwner),
         Declaration(RuntimeEngine.SearchInterfacesCommand(query: .init(text: "NSObject")), .everyParticipant),
         Declaration(RuntimeEngine.SearchMembersCommand(query: .init(text: "init")), .everyParticipant),
         Declaration(RuntimeEngine.CorpusMembersCommand(imagePath: imagePath, options: nil), .subjectImageOwner),

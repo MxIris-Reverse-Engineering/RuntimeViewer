@@ -121,6 +121,10 @@ extension RuntimeEngine.CommandName {
     static let prioritizeInterfaceCorpus = Self("prioritizeInterfaceCorpus")
     /// Reads stored corpora without printing; see `RuntimeEngine.restoreInterfaceCorpora(for:transformer:)`.
     static let restoreInterfaceCorpora = Self("restoreInterfaceCorpora")
+    /// Makes one image searchable, indexing it only when no corpus of it is
+    /// at hand; sent only to engines of this build
+    /// (`RuntimeEngine.preparesImagesForSearch`).
+    static let prepareImageForSearch = Self("prepareImageForSearch")
     static let searchInterfaces = Self("searchInterfaces")
     static let searchMembers = Self("searchMembers")
     /// Every member of one image's corpus, object by object; see

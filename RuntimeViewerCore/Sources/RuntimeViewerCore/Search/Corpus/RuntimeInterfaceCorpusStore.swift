@@ -856,6 +856,31 @@ actor RuntimeInterfaceCorpusStore {
         return restoredImagesByImagePath
     }
 
+    /// The image's corpus under `transformer` when one is at hand without
+    /// printing: in memory, held by derived data, or read from derived data
+    /// now — `restore(imagePaths:transformer:)` for this one image. `nil`
+    /// when the image would have to be printed: nothing is stored for it, the
+    /// store keeps no derived data, or its build is printing it at the
+    /// moment, which a caller joins by building it.
+    ///
+    /// A corpus this process printed reads as restored in no time: what the
+    /// caller learns is that the image needs no printing.
+    func searchableCorpus(forImageAt imagePath: String, transformer: Transformer.Configuration) async -> RuntimeInterfaceCorpusRestoredImage? {
+        if let corpus = corpora[imagePath], corpus.transformer == transformer {
+            return restoredImages[imagePath] ?? RuntimeInterfaceCorpusRestoredImage(summary: corpus.summary, duration: 0)
+        }
+        if let storedCorpus = storedCorpora[imagePath], storedCorpus.transformer == transformer {
+            return restoredImages[imagePath] ?? RuntimeInterfaceCorpusRestoredImage(summary: storedCorpus.summary, duration: 0)
+        }
+        return await restore(imagePath: imagePath, transformer: transformer)
+    }
+
+    /// Whether derived data holds the image's corpus under `transformer`, so
+    /// that a search reads it back whatever happens to the image's sections.
+    func hasStoredCorpus(for imagePath: String, transformer: Transformer.Configuration) -> Bool {
+        storedCorpora[imagePath]?.transformer == transformer
+    }
+
     private func restore(imagePath: String, transformer: Transformer.Configuration) async -> RuntimeInterfaceCorpusRestoredImage? {
         guard canRead(imagePath: imagePath) else { return nil }
         if let corpus = corpora[imagePath] {

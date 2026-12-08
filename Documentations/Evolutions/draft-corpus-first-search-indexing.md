@@ -214,7 +214,7 @@ let result = try await engine.prepareImageForSearch(at: path, transformer: trans
 let imagePaths = try await Set(engine.indexedImagePathList()).union(engine.searchableImagePathList())
 ```
 
-- **命令与路由**：`PrepareImageForSearchCommand` 关于一个镜像（`subjectImagePath` = 路径，`indexesSubjectImage` = true），借用的 shared cache 镜像交给所有者回答；`SearchableImagePathListCommand` 是跨镜像命令，参与者的答案取并集。两条都登记进 `SharedCacheRoutingDeclarationTests`。
+- **命令与路由**：`PrepareImageForSearchCommand` 关于一个镜像（`subjectImagePath` = 路径；`indexesSubjectImage` 不标——它承诺「请求返回时两个 section 都在」，而准备可能只读回、也可能建完又放掉，所以由 `prepareImageForSearch` 按结果发通知、记借用方的已索引镜像），借用的 shared cache 镜像交给所有者回答；它是不报进度、只为能撤回的进度命令（`cancelsAcrossConnections`，照 `RestoreInterfaceCorporaCommand`），批次取消时服务进程里的语料构建一并撤回；`SearchableImagePathListCommand` 是跨镜像命令，参与者的答案取并集。两条都登记进 `SharedCacheRoutingDeclarationTests`。
 - **闸门**：`preparesImagesForSearch` 对本地、文件、框架实例与 Mac Catalyst 引擎（服务进程是 App 内嵌的同一版本）为 true，其余为 false。Mac Catalyst 引擎在 `RuntimeSource` 上不是单独的 case，按 `RuntimeSource.macCatalystClient` 的标识认，实现时核对。闸门为 false 的引擎，Manager 照旧调 `loadImageForBackgroundIndexing(at:)`。
 - **本地实现 `_prepareImageForSearch`**：
   1. 规范化路径；`interfaceCorpusStore.searchableCorpus(forImageAt:transformer:)` 有答案就回 `.restored`（读摘要、放得下整份读进内存，与 `restore(imagePaths:transformer:)` 同一套）。
@@ -304,11 +304,11 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
    - 验收：`queued-build swift test --filter 'IndexRemoval'`（Ultra）→ 全部通过；另跑一个 exit test：建 Foundation 与 AppKit 的索引后只放 AppKit，malloc 在用量降幅不少于建 AppKit 时增幅的 80%
    - 证据：Ultra，Debug，`RuntimeViewerCore` 下 `QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/RuntimeViewer-CorpusFirstSearchIndexing-Core --filter IndexRemoval` → 退出码 0，`Test run with 7 tests in 2 suites passed`；内存 exit test（`IndexRemovalMemoryTests`）输出 `after indexing AppKit: 66 MB in use (+35 MB)` / `after removing its index: 32 MB in use (-34 MB, 97% given back)`。实现前先推只含测试的代码编译，报 `no member 'removeIndex'` / `'userIndexedImagePaths'`，确认测试先红。相关既有套件（IndexAggregateLifecycle、SectionFactoryConcurrentRequest、RuntimeEngineIndexState、RuntimeEngineImageDidIndex、CPlusPlusSection、ForegroundLoadDuringBackgroundIndexing）56 个测试通过。
 
-2. **为搜索准备一个镜像** —— 改动地图第 4–8 行（新命令 `prepareImageForSearch`）
+2. [x] **为搜索准备一个镜像** —— 改动地图第 4–8 行（新命令 `prepareImageForSearch`）
    - 依赖：步骤 1
    - 行为：`preparingAnImageWithAStoredCorpusDoesNotIndexIt`；`preparingAnImageWithoutACorpusIndexesPrintsAndStoresIt`；`preparationWithoutKeepingTheIndexRemovesTheIndexItBuilt`；`preparationKeepsAnImageIndexedBeforeTheRequest`；`preparationKeepsAnImageOpenedMeanwhile`；`preparationKeepsAnImageOutsideTheSharedCache`；`keepingTheIndexLeavesTheImageIndexed`；`preparationIsRoutedToTheOwnerOfABorrowedImage`；`onlyEnginesOfThisBuildPrepareImagesForSearch`
    - 验收：Core 测试里用临时派生数据目录（`DerivedDataTestDirectory`）跑上述测试 → 全过；`SharedCacheRoutingDeclarationTests` 通过
-   - 证据：
+   - 证据：Ultra，Debug，`swift test --skip-build … --filter "ImageSearchPreparationTests|SharedCacheRoutingDeclarationTests|IndexRemoval"` → 退出码 0，`Test run with 18 tests in 4 suites passed`（其中路由声明 42 个用例）。先红：只推测试时 `swift build --build-tests` 退出码 1，报 `no member 'PrepareImageForSearchCommand'`。回归：语料仓库、派生数据、语料快照、远端语料构建、搜索、后台索引 Manager、shared cache 交接与路由、命令注册表、未知命令、交叉引用的所有者路由等 16 个套件 153 个测试通过。
 
 3. **按「有语料」列出可搜的镜像** —— 改动地图第 9–10 行
    - 依赖：步骤 2
@@ -365,3 +365,6 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 开工时的可选工序：每步交给 subagent，照提案跑验收并写证据 | 实现横跨 Core 与 AppCore，当前会话已很长，换上下文防漂移；验收在写提案时已定好。 |
 | 2026-12-08 | 第 1 步完成；状态改为 In Progress | 实现者自己定的细节：前台请求只要成功就记入 `userIndexedImagePaths`，不论 section 是这次建的、早已建好还是加入了进行中的构建，于是「准备途中被用户打开」也记得下；`removeIndex(ofImageAt:)` 不改这个集合，能不能放由调用方（第 2 步）判断；C++ 工厂的 `removeSection(for:)` 连同 `CPlusPlusClassIndexStore` 一起清；内存验收的 exit test 默认就跑（约 50 秒）。 |
 | 2026-12-08 | 第 2 步的约束：只在构建结束后放掉 | 三个工厂的 `removeSection(for:)` 只移除已登记的 section，镜像还在构建中时调用，构建完成后会被登记回去。准备命令在「建完 → 打印 → 存盘」之后才调 `removeIndex`，不会遇到；以后若有调用方要在构建途中放掉，要先处理这一点。 |
+| 2026-12-08 | 第 2 步完成；偏离一处：准备命令不标 `indexesSubjectImage` | 这个标记承诺请求返回时两个 section 都在，准备却可能只读回、或建完又放掉；标上会让所有者误报已索引、借用方误记。改由 `prepareImageForSearch` 按结果在所有者与调用方各发一次 `imageDidBecomeSearchable`，结果是保留了索引的 `.built` 时再各发 `imageDidIndex`，借用方记进 `borrowedIndexedImagePaths`。 |
+| 2026-12-08 | 第 2 步实现者自己定的细节 | Mac Catalyst 在 Core 里认得出（`.remote` 加 `RuntimeSource.Identifier.macCatalyst`），已进闸门；闸门看实际回答的引擎（借用镜像看所有者），关着就直接抛 `unknownCommand`、不发命令；放不放以语料确实写进派生数据为准（语料仓库加 `hasStoredCorpus(for:transformer:)`），「用户打开过」放在最后一次等待之后读；`searchableCorpus` 对内存里或已存盘的同设置语料回 `.restored`、否则对单个镜像调现有的 `restore`，正在打印时回 `nil` 让准备加入那次构建；为让「准备途中被打开」能确定性复现，引擎加了内部的 `useInterfaceCorpusStore(_:)` 供测试换仓库。 |
+| 2026-12-08 | 接受一个小空档，不加防护 | 判定能放、开始移除 section 的那一刻恰好到达的前台请求，可能拿到正被移除的 section；结果只是那个镜像再被打开时重建索引（内容区取不到接口时会前台加载重取，`DerivedData.md`「有语料不等于已索引」），代价远小于给引擎加锁。 |

@@ -239,6 +239,10 @@ public actor RuntimeEngine {
     // from RuntimeEngine+BackgroundIndexing.swift.
     nonisolated let imageDidIndexSubject = PassthroughSubject<String, Never>()
 
+    // Internal, not private: `prepareImageForSearch(at:transformer:keepsIndex:)`
+    // emits it, and declares its publisher, in RuntimeEngine+SearchPreparation.swift.
+    nonisolated let imageDidBecomeSearchableSubject = PassthroughSubject<(imagePath: String, result: RuntimeSearchPreparationResult), Never>()
+
     /// In-flight progress routes keyed by the per-round-trip token minted in
     /// `dispatch(_:onProgress:)`. Inbound `progressEvent` pushes look up
     /// their token here and forward the decoded payload to the awaiting
@@ -335,8 +339,16 @@ public actor RuntimeEngine {
     /// by the Find navigator; `lazy` for the same reason as
     /// `backgroundIndexingManager`. It reads and writes the process's derived
     /// data when the process turned it on — see `RuntimeDerivedData` — and a
-    /// test gives it a store of its own through `useDerivedDataStore(_:)`.
+    /// test gives it a store of its own through `useDerivedDataStore(_:)`, or
+    /// puts a store of its own in its place through `useInterfaceCorpusStore(_:)`.
     private(set) lazy var interfaceCorpusStore: RuntimeInterfaceCorpusStore = .init(builder: self, derivedData: Self.processDerivedDataStore)
+
+    /// Puts `store` in place of the engine's corpus store — a test's own, one
+    /// that holds a build where the test wants it. Before the engine builds or
+    /// restores anything: what the replaced store holds is gone.
+    func useInterfaceCorpusStore(_ store: RuntimeInterfaceCorpusStore) {
+        interfaceCorpusStore = store
+    }
 
     /// An engine for `source` whose images, when it reads any itself, are
     /// this process's own.
