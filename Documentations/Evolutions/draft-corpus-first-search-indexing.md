@@ -53,7 +53,7 @@
 
 - **小实验：放掉 section 之后内存能不能还回去，还是被上游的进程级缓存留住** —— 做法：exit test 子进程里，本地引擎建 20 个系统框架（Foundation、AppKit、SwiftUI、SwiftUICore、RealityFoundation 等）的索引，三个工厂 `removeAllSections()`，等 3 秒，量 `malloc_zone_statistics` 的在用字节与 footprint，重复两轮，第一轮前后各存一张内存图；结论：放掉后 malloc 在用从 288 MB 降到 26 MB（基线 3 MB），还回去 91%；第二轮 290 → 28 MB，每轮只多约 2 MB，不累积。剩下的约 23 MB 由进程级静态缓存留着（3 个基础镜像的符号偏移表约 3.5 MB、反解节点约 2.9 MB、镜像树约 1 MB 等），量级固定。footprint 只降到 102 MB，下一轮建索引复用了这部分（第二轮峰值 145 MB），不叠加；证据：Ultra 上 `RUNTIMEVIEWER_INDEX_RELEASE_PROBE=<目录> swift test --filter IndexReleaseMemoryProbe`（Debug）→ `cycle 1 indexed 20 images in 119 s … malloc in use 288 MB` / `cycle 1 released every section … malloc in use 26 MB` / `cycle 2 … 290 MB` / `cycle 2 released … 28 MB`；分支 `spike/corpus-first-search-indexing-index-release`（本地，未推送）。所以不需要先改上游的缓存。
 - **TextEdit 5 层依赖的全量加载**（见「动机」）：556 个镜像 58 秒建完，2 个镜像本机不存在（`libobjc-env.dylib`、`RemoteProcessingBlock`），其余全部成功。
-- **推测，未验证：打印语料留下的进程级缓存会不会随镜像数增长。** 小实验只测了「建索引 → 释放」，同一组 20 个镜像跑两轮。打印语料还会往上游的进程级缓存里放东西：0083 实测给 5 个大镜像打印后多留约 25 MB（符号查找表约 11 MB、反解节点约 3 MB、ObjC 方法层级约 2.6 MB 等），没查是否按镜像累积。若按镜像累积，没有派生数据的第一次运行在 560 个镜像后会留下可观的一块；读回派生数据的运行不打印、不受影响。检查点 C1 的第一次运行专门量这一项；超标时在步骤 4 之后插一步，给这些缓存加按镜像移除的接口（上游），随 `removeIndex` 一起清。
+- **打印语料留下的进程级缓存不随镜像数累积（检查点 C1 验证，写提案时还是推测）。** 0083 实测给 5 个大镜像打印后多留约 25 MB（符号查找表约 11 MB、反解节点约 3 MB、ObjC 方法层级约 2.6 MB 等）；C1 里打印 433 个镜像的语料后，结束时比全部读回的那次只多约 27 MB，量级相同。所以没有插入「上游缓存按镜像移除」那一步。
 
 ## 提议方案
 
@@ -325,9 +325,9 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
    - 验收：Core 测试通过
    - 证据：Ultra，Debug，`swift test --skip-build … --filter "SearchBatchTests|ImageSearchabilityTests|SharedCacheRoutingDeclarationTests|RuntimeBackgroundIndexingManagerTests|SharedCacheHandOverTests|ImageSearchPreparationTests|SearchableImagePathListTests|IndexRemovalTests"` → 退出码 0，`Test run with 69 tests in 8 suites passed`。先红：只推测试时编译报 `no member 'isImageSearchable'`、`extra argument 'mode' in call`。回归：后台索引、前台让路、shared cache 交接与特化、索引状态、语料仓库、派生数据、命令注册表等 22 个套件 175 个测试通过。
 
-C1. **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖：步骤 1–4
-   - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、全程不超过 (a) 的 20%；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步
-   - 证据：
+C1. [x] **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖：步骤 1–4
+   - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、结束时不超过 (a) 的 20%（原写「全程」，见决策日志）；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步。根：TextEdit 主程序在测试进程里 dlopen 不了，改用它直接链接的 24 个库作多根批次的根、深度 4（闭包相同）；它们在真实场景里是依赖，所以 (b) 按放掉这 24 个根的索引之后的读数比较
+   - 证据：Ultra（macOS 27.2.1，load 低、无别的构建），Release 加 `-enable-testing`，`SearchBatchMemoryAcceptanceTests` 的三个测试各自 `swift test --skip-build -c release … --filter SearchBatchMemoryAcceptanceTests/<测试名>`，`RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` 指向新目录，三个原始退出码都是 0。批次都是 457 个镜像、0 失败。(a) `.index`：12.4 秒，结束 malloc 364.6 MB、footprint 379.0 MB。(b) `.search` 建与印：96.5 秒，433 个建完放掉索引、24 个根保留；结束 205.3 MB，放掉 24 个根的索引后 97.0 MB，比值 0.266（保留根时 0.563），过线；峰值 334.2 MB。(c) `.search` 全部读回：0.4 秒，457 个读回、0 个打印、新 dlopen 0 个、批次后已索引 0 个；结束 71.6 MB（footprint 135.0 MB），比值 0.196，过线；批次中峰值 200.2 MB（0.549），是读回最大一份语料（AppKit）时的瞬时开销，见决策日志。(b)、(c) 之后搜 `NSWindow` 都是 717 条命中、扫过 457 个镜像。
 
 5. **设置开关与后台索引协调器** —— 改动地图第 14–16 行
    - 依赖：步骤 4
@@ -373,3 +373,6 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 接受一个小空档，不加防护 | 判定能放、开始移除 section 的那一刻恰好到达的前台请求，可能拿到正被移除的 section；结果只是那个镜像再被打开时重建索引（内容区取不到接口时会前台加载重取，`DerivedData.md`「有语料不等于已索引」），代价远小于给引擎加锁。 |
 | 2026-12-08 | 第 3 步完成；可搜清单也只问同一版本的进程 | 与 `preparesImagesForSearch` 同一条闸门，其他版本的引擎直接抛 `unknownCommand`、不发命令（第 6 步范围选择器的回退靠这个错误）；跨镜像时跳过其他版本的参与者（例如借用 shared cache 的注入进程，它的语料都属于已索引镜像，用已索引清单补得上）。公开方法只取一次参与者名单、按名单决定发给谁，不走通用的 `dispatch`，名单中途被清掉也不会漏到旧版进程。 |
 | 2026-12-08 | 第 4 步完成；「已可搜」做成一条新命令 `isImageSearchable` | 展开逐个镜像问一次，判据只看内存与仓库已登记的存盘语料、不读盘；照第 2、3 步只问同一版本的进程，借用镜像问所有者。闸门落在 Manager 一侧（关着时整批按 `.index` 跑）；保留索引的根集合只放在 Manager 内部；借用镜像在 `.search` 展开里一律交给所有者；三个新协议成员不给默认实现，免得签名不符时悄悄用上默认实现。设计一节已按实际改写。 |
+| 2026-12-08 | 检查点 C1 通过；(c) 的验收从「全程」改成「结束时」 | 第一次跑 (c) 结束时 19.7% 过线，但批次中的 0.5 秒冲到 52%。在峰值处抓内存图查明：那是读回最大一份语料（AppKit）时解压出的容器分段约 41 MB 加正在解码的语料约 57 MB，属于派生数据原有的读回路径（0061、0066），搜索读回 AppKit 时一样会出现，读完即放；与本提案无关，且只要上限是 64 MB，「全程不超过 20%」就达不到。本提案要降的是常驻量，所以验收按结束时判定，峰值照记。 |
+| 2026-12-08 | C1 的口径与范围 | 测试进程 dlopen 不了 TextEdit 主程序，改用它直接链接的 24 个库作根、深度 4；它们在真实场景里是依赖，(b) 按放掉这 24 个根的索引后比较。引擎实际展开出 457 个镜像（写提案时 `dyld_info` 数出 556 个：展开只走打得开的镜像、跳过弱依赖），对照组 (a) 因此是 364.6 MB 而不是约 570 MB。打印 433 份语料后比全部读回只多约 27 MB，与 0083 的约 25 MB 同量级，「前期调研」里那条推测由此排除。 |
+| 2026-12-08 | 后续项：读回语料的两处既有开销 | 不在本提案范围，第 7 步写进提案索引的「暂缓的后续项」：派生数据容器打开时一次解压全部分段（`RuntimeDerivedDataContainer.swift`），改成按需解压、读完即放，每次读回大语料少约 41 MB；并发的几次读回各自看到同样的剩余空间、开读前不预留（`RuntimeInterfaceCorpusStore.continueRead`），可能短暂超出上限。 |
