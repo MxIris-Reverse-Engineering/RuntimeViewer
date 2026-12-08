@@ -88,6 +88,57 @@ struct SearchableImagePathListTests {
         #expect(try await !removing.isImageIndexed(path: Self.libobjcPath))
     }
 
+    @Test("a search limited to indexed images skips an image searchable without its index, and reads the indexed ones")
+    func searchLimitedToIndexedImagesSkipsImagesWithoutIndex() async throws {
+        let directory = try DerivedDataTestDirectory()
+        let engine = try await Self.makeEngine("limited-to-indexed", derivedData: DerivedDataTestIdentities.store(in: directory))
+        defer { Task { await engine.stop() } }
+        let libobjcImagePath = engine.canonicalImagePath(Self.libobjcPath)
+        let ownImagePath = engine.canonicalImagePath(Self.ownImagePath)
+        let libobjcResult = try await engine.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: false)
+        let ownImageResult = try await engine.prepareImageForSearch(at: Self.ownImagePath, transformer: .default, keepsIndex: true)
+        guard case .built(_, isIndexed: false) = libobjcResult, case .built(_, isIndexed: true) = ownImageResult else {
+            Issue.record("expected libobjc to lose its index and the executable to keep it, got \(libobjcResult) and \(ownImageResult)")
+            return
+        }
+
+        let everyImage = try await Self.search(RuntimeInterfaceSearchQuery(text: "NSObject"), on: engine)
+        let indexedImages = try await Self.search(RuntimeInterfaceSearchQuery(text: "NSObject", isLimitedToIndexedImages: true), on: engine)
+        // A scope naming an image without its index leaves nothing to read.
+        let pickedImageWithoutIndex = try await Self.search(RuntimeInterfaceSearchQuery(text: "NSObject", imagePaths: [Self.libobjcPath], isLimitedToIndexedImages: true), on: engine)
+        let everyImageMembers = try await engine.searchMembers(RuntimeMemberSearchQuery(text: "init")) { _ in }
+        let indexedImageMembers = try await engine.searchMembers(RuntimeMemberSearchQuery(text: "init", isLimitedToIndexedImages: true)) { _ in }
+
+        #expect(Set(everyImage.summary.scannedImagePaths) == [libobjcImagePath, ownImagePath])
+        #expect(everyImage.summary.totalMatchCount > 0)
+        #expect(indexedImages.summary.scannedImagePaths == [ownImagePath])
+        #expect(indexedImages.matches.allSatisfy { $0.object.imagePath == ownImagePath })
+        #expect(pickedImageWithoutIndex.summary.scannedImagePaths.isEmpty)
+        #expect(pickedImageWithoutIndex.summary.totalMatchCount == 0)
+        // Every indexed image has its corpus, so none is reported unbuilt.
+        #expect(indexedImages.summary.unbuiltIndexedImagePaths.isEmpty)
+        #expect(Set(everyImageMembers.scannedImagePaths) == [libobjcImagePath, ownImagePath])
+        #expect(indexedImageMembers.scannedImagePaths == [ownImagePath])
+    }
+
+    /// A peer of an earlier build sends a query without the key and ignores it in one it receives:
+    /// it makes no image searchable without its index, so all it searches is indexed anyway.
+    @Test("a query encoded without the indexed-images limit decodes unlimited, an unlimited one encodes no key, and a limited one round-trips")
+    func indexedImagesLimitKeepsTheWireFormat() throws {
+        let unlimited = RuntimeInterfaceSearchQuery(text: "value")
+        let unlimitedObject = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(unlimited)) as? [String: Any])
+        #expect(unlimitedObject["isLimitedToIndexedImages"] == nil)
+        #expect(try JSONDecoder().decode(RuntimeInterfaceSearchQuery.self, from: JSONSerialization.data(withJSONObject: unlimitedObject)) == unlimited)
+
+        let limited = RuntimeInterfaceSearchQuery(text: "value", isLimitedToIndexedImages: true)
+        #expect(try JSONDecoder().decode(RuntimeInterfaceSearchQuery.self, from: JSONEncoder().encode(limited)).isLimitedToIndexedImages == true)
+
+        let limitedMembers = RuntimeMemberSearchQuery(text: "value", isLimitedToIndexedImages: true)
+        let unlimitedMembersObject = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(RuntimeMemberSearchQuery(text: "value"))) as? [String: Any])
+        #expect(unlimitedMembersObject["isLimitedToIndexedImages"] == nil)
+        #expect(try JSONDecoder().decode(RuntimeMemberSearchQuery.self, from: JSONEncoder().encode(limitedMembers)).isLimitedToIndexedImages == true)
+    }
+
     @Test("an engine served by a process of another build is not asked")
     func searchableImagePathsAreAskedOnlyOfEnginesOfThisBuild() async throws {
         let engine = RuntimeEngine(
