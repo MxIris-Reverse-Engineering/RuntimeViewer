@@ -1,6 +1,6 @@
 # 2026-12-07 侧边栏刷新与过滤提速的自审
 
-来由：提案 [`draft-sidebar-outline-refresh-performance`](../Evolutions/draft-sidebar-outline-refresh-performance.md)
+来由：提案 [0123 `sidebar-outline-refresh-performance`](../Evolutions/0123-sidebar-outline-refresh-performance.md)
 实现完成后，对 `feature/sidebar-outline-performance` 相对 `next`（`a2ab4d8ac0`）的全部改动做多轮独立审查：每轮新开一个
 审查者，只给 diff 范围、提案、agent 指令文件与本清单。每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、
 以前修过没有。所有涉及的代码与文档都是这条分支新写的，所以「`next` 上有没有」一律是没有，「以前修过没有」一律是没修过

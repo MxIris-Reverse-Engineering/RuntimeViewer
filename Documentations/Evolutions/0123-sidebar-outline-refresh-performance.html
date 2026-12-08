@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 侧边栏刷新与过滤提速</title>
+<title>0123 - 侧边栏刷新与过滤提速</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0123</span></p>
+  <h1><span class="proposal-number">0123</span> 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-07</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-08</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-sidebar-outline-refresh-performance.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0123-sidebar-outline-refresh-performance.md</code></dd></div>
   </dl>
 </header>
 
@@ -301,7 +301,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeViewerPackages/Sources/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「looks removable」那句加上 <code>StatefulOutlineView</code> 的 cell 复用重写</td><td>防止以后被当成多余代码删掉</td><td class="numeric">4</td></tr>
       <tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td><em>Tables and Outlines</em>：刷新时复用可见 cell，cell 的 <code>bind(to:)</code> 必须重置上一行的全部状态；分组列表不要在适配器之外再刷新</td><td>新写的列表和 cell 要守这条契约</td><td class="numeric">4</td></tr>
       <tr><td><code>RuntimeViewerPackages/Tests/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>侧边栏基准测试的开关与运行方式；在测试里计时要用 <code>withDependencies</code> 覆盖热路径上的依赖</td><td>下一个测性能的人不再踩同一个坑</td><td class="numeric">4</td></tr>
-      <tr><td><code>Documentations/Evolutions/draft-sidebar-outline-refresh-performance.md</code> / <code>.html</code></td><td><span class="tag tag-added">新增</span></td><td>本提案与网页版</td><td>提案制</td><td class="numeric">—</td></tr>
+      <tr><td><code>Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md</code> / <code>.html</code></td><td><span class="tag tag-added">新增</span></td><td>本提案与网页版</td><td>提案制</td><td class="numeric">—</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">—</td></tr>
       <tr><td><code>Documentations/KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md</code>、<code>Documentations/KnownIssues/README.md</code></td><td><span class="tag tag-added">新增</span></td><td>自审的发现与裁决</td><td>已裁决清单</td><td class="numeric">—</td></tr>
     </tbody>
@@ -555,7 +555,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <ul>
         <li>行为：分组的对象列表每个过滤结果只整表刷新一次（由目视验收）；书签列表过滤后照旧由 VC 刷新；基准测试的「过滤一键」只刷新一次并留对照；<code>sectionsAdapterReloadsAListChangedOnlyUnderARow</code>（自审 SO.3 后加）、<code>sectionsAdapterReloadsThroughReloadData</code>（自审 SO.7 后加）</li>
         <li>验收：在 Ultra 上编译 App 通过，基准测试全部通过。要你看：在大镜像的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；书签页过滤，子项被过滤掉的行照样刷新</li>
-        <li>证据：Ultra 上 Tuist workspace 的 <code>RuntimeViewer macOS</code>（Debug）<code>** BUILD SUCCEEDED ** [498.644 sec]</code>；基准测试 7 个全过，<code>filter keystroke | sidebar | rows 20000</code> 29.17 / 39.00 ms（对照两次刷新 42.97 / 67.68）。要你看的两项尚未做。</li>
+        <li>证据：Ultra 上 Tuist workspace 的 <code>RuntimeViewer macOS</code>（Debug）<code>** BUILD SUCCEEDED ** [498.644 sec]</code>；基准测试 7 个全过，<code>filter keystroke | sidebar | rows 20000</code> 29.17 / 39.00 ms（对照两次刷新 42.97 / 67.68）。两项目视交给了用户，用户随后要求正式收尾。</li>
       </ul>
     </li>
     <li><strong>检查点 C1：过滤一键的总耗时</strong>（已通过，中间修了一次；依赖：步骤 1、2、3）
@@ -597,6 +597,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-07</td><td>自审第 2 轮</td><td>4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 <code>reloadData()</code> 刷新。这一轮没有改产品代码。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>自审第 3 轮，结束</td><td>结论 clean，上一轮的处理全部确认。两条建议：SO.9 改正受影响列表的名单；SO.10（带 identifier 的行视图被复用时可能留下空行）写成测试 <code>reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell</code>，两种行视图都通过，判为疑似误报。这两处没有第四轮复审。自审共三轮、10 条发现：7 条已修，3 条误报或疑似误报（测试留作护栏）。</td></tr>
           <tr><td class="numeric">2026-12-07</td><td>实现完成，待用户看过后收尾</td><td>文档：三份 <code>AGENTS.md</code> 已随实现更新；用户手册（Wiki）不涉及；新术语没有。要不要另写实现说明留到正式收尾判断。还差第 3 步的两项目视。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>Implemented</td><td>用户要求正式收尾，落地为 0123 并合进 <code>next</code>；合并后只多了文档提交，沿用 2026-12-07 的验证结果。不配使用指南与实现说明：契约已写进 <code>RuntimeViewerUsingAppKit/AGENTS.md</code>，来龙去脉在 <code>StatefulOutlineView</code> 的文档注释与本提案里。没有新术语。真 App 里的滚动、展开卡顿采样与 <code>RuntimeObjectCellView</code> 的布局重写记进提案索引的「暂缓的后续项」。</td></tr>
         </tbody>
       </table>
       </div>

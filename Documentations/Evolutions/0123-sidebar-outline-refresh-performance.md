@@ -1,13 +1,13 @@
-# Draft - 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新
+# 0123 - 侧边栏刷新与过滤提速：刷新时复用 cell、批量展开、去掉多余的刷新
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-07
-- **最后更新**: 2026-12-07
+- **最后更新**: 2026-12-08
 - **所属愿景**: 无
 - **关联提案**: 无
 - **实现分支 / PR**: `feature/sidebar-outline-performance`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: 无 —— 契约写在 `RuntimeViewerUsingAppKit/AGENTS.md` 的 *Tables and Outlines*，来龙去脉写在 `StatefulOutlineView` 的文档注释与本提案（见决策日志 2026-12-08）
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -115,7 +115,7 @@
 | `RuntimeViewerPackages/Sources/AGENTS.md` | 修改 | 「Several types in `RuntimeViewerUI/` carry behaviour that looks removable」一句加上 `StatefulOutlineView` 的 cell 复用重写 | 防止以后被当成多余代码删掉 | 4 |
 | `RuntimeViewerUsingAppKit/AGENTS.md` | 修改 | *Tables and Outlines*：`StatefulOutlineView` 刷新时复用可见 cell，cell 的 `bind(to:)` 必须重置上一行的全部状态；分组列表不要在适配器之外再刷新 | 新写的列表和 cell 要守这条契约 | 4 |
 | `RuntimeViewerPackages/Tests/AGENTS.md` | 修改 | 侧边栏基准测试的开关与运行方式；在测试里计时要用 `withDependencies` 覆盖热路径上的依赖 | 下一个测性能的人不再踩同一个坑 | 4 |
-| `Documentations/Evolutions/draft-sidebar-outline-refresh-performance.md` / `.html` | 新增 | 本提案与网页版 | 提案制 | — |
+| `Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md` / `.html` | 新增 | 本提案与网页版 | 提案制 | — |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | — |
 | `Documentations/KnownIssues/2026-12-07-sidebar-outline-refresh-review-findings.md`、`Documentations/KnownIssues/README.md` | 新增 / 修改 | 自审的发现与裁决 | 已裁决清单 | — |
 
@@ -331,7 +331,7 @@ if !supportsSections {
      - `sectionsAdapterReloadsThroughReloadData`（自审 SO.7 后加：分组适配器经 `reloadData()` 刷新，过滤时的全部展开只在那里发生）
      - 基准测试的「过滤一键」照修改后的行为只刷新一次，并留一个两次刷新的对照
    - 验收：在 Ultra 上编译 App（`RuntimeViewer macOS`）通过；基准测试全部用例通过。要你看：在一个大镜像（例如 SwiftUI）的对象列表里输入、删除过滤词，结果、展开和选中与改动前一致；在书签页过滤，子项被过滤掉的行照样刷新
-   - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。要你看：上面那两项目视，尚未做。
+   - 证据：Ultra 上 `./TuistScript.sh install` 与 `warm` 退出码 0，`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build -workspace RuntimeViewer-Tuist.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug … CODE_SIGNING_ALLOWED=NO` 退出码 0，`** BUILD SUCCEEDED ** [498.644 sec]`。MacBook 上完整的基准测试（`--filter SidebarOutlinePerformanceTests`，release）退出码 0，7 个测试全过：`filter keystroke | sidebar | rows 20000 | median 29.17 ms | p90 39.00 ms`，对照 `filter keystroke, with a second reload` 42.97 / 67.68 ms。两项目视交给了用户，用户随后要求正式收尾。
 
 C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）—— 依赖：步骤 1、2、3
    - 验收：在 MacBook 上完整跑一遍基准测试 → `filter keystroke | sidebar | rows 20000` 中位不高于 40 ms、最慢不高于 60 ms（基线 74 / 195 ms）；`filter cleared | sidebar | rows 20000` 不高于 60 ms（基线 149 ms）；滚动与展开各项不比基线差
@@ -363,3 +363,4 @@ C1. **检查点：过滤一键的总耗时**（已通过，中间修了一次）
 | 2026-12-07 | 自审第 2 轮 | 4 条：SO.5（过滤中手动折叠的行，下面的行在恢复后会意外展开）写成两条测试，在当前代码上就通过，判为误报，测试留作护栏；SO.6、SO.8 是提案文字与网页版数字，已改；SO.7 加了契约测试，钉住分组适配器经 `reloadData()` 刷新。这一轮没有改产品代码。 |
 | 2026-12-07 | 自审第 3 轮，结束 | 结论 clean，上一轮的处理全部确认。两条建议：SO.9 改正受影响列表的名单；SO.10（带 identifier 的行视图被复用时可能留下空行）写成测试 `reloadsThatReuseRowViewsLeaveEveryRowItsOwnCell`，两种行视图都通过，判为疑似误报。这两处没有第四轮复审。自审共三轮、10 条发现：7 条已修，3 条误报或疑似误报（测试留作护栏）。 |
 | 2026-12-07 | 实现完成，待用户看过后收尾 | 文档：三份 `AGENTS.md` 已随实现更新；用户手册（Wiki）不涉及，没有界面变化；新术语没有。要不要另写实现说明（`StatefulOutlineView` 的 cell 复用与批量展开的来龙去脉，现在写在代码注释与本提案里）留到正式收尾判断。还差第 3 步的两项目视。 |
+| 2026-12-08 | Implemented | 用户要求正式收尾，落地为 0123 并合进 `next`。合并后 `next` 只多了 README 截图与 Wiki 的文档提交，沿用 2026-12-07 的验证结果（完整包级测试在第 1 轮修复后跑过，之后只加了测试，加的测试都跑过并通过）。不配使用指南与实现说明：调用方要守的契约（cell 的 `bind(to:)` 要设全上一行设过的状态、分组列表不在适配器之外再刷新）已写进 `RuntimeViewerUsingAppKit/AGENTS.md`，「为什么不走更简单的路」在 `StatefulOutlineView` 的文档注释与本提案的替代方案里，另写一份只会复述。没有新术语。两项没做的事记进提案索引的「暂缓的后续项」：真 App 里的滚动、展开卡顿采样，`RuntimeObjectCellView` 的布局重写。 |
