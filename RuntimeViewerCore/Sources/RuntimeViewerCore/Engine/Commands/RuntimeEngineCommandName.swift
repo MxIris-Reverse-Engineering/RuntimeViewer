@@ -67,6 +67,10 @@ extension RuntimeEngine.CommandName {
     static let diagnoseImageLoad = Self("diagnoseImageLoad")
     static let isImageLoaded = Self("isImageLoaded")
     static let isImageIndexed = Self("isImageIndexed")
+    /// Whether an image has a corpus under a transformer, for a search
+    /// batch's walk; sent only to engines of this build
+    /// (`RuntimeEngine.preparesImagesForSearch`).
+    static let isImageSearchable = Self("isImageSearchable")
     static let mainExecutablePath = Self("mainExecutablePath")
     static let loadImageForBackgroundIndexing = Self("loadImageForBackgroundIndexing")
     static let canOpenImage = Self("canOpenImage")

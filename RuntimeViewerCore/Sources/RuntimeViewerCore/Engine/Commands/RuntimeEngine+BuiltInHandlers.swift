@@ -23,6 +23,7 @@ extension RuntimeEngine {
         registrar.register(CanOpenImageCommand.self)
         registrar.register(RpathsCommand.self)
         registrar.register(DependenciesCommand.self)
+        registrar.register(IsImageSearchableCommand.self)
         registrar.register(ImageNameOfObjectCommand.self)
         registrar.register(ExportModuleInfoCommand.self)
         registrar.registerProgress(ObjectsInImageCommand.self)

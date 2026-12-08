@@ -14,6 +14,26 @@ extension RuntimeEngine {
         return hasObjC && hasSwift
     }
 
+    /// Whether the image at `path` has a corpus under `transformer` — in
+    /// memory or in derived data — in the process that serves this engine,
+    /// or, for a shared cache image this engine borrows, in its owner's. What
+    /// a search batch's walk leaves an image out by
+    /// (`RuntimeIndexingBatchMode.search`), asked once per image the walk
+    /// reaches, so it reads nothing: a corpus derived data holds counts once
+    /// the serving process has read or written it.
+    ///
+    /// `false` without asking when `preparesImagesForSearch` is false for the
+    /// engine that would answer: a process of another build may not know the
+    /// question, and its images are indexed the way they always were.
+    public func isImageSearchable(path: String, transformer: Transformer.Configuration) async throws -> Bool {
+        guard (sharedCacheOwner(forImageAt: path) ?? self).preparesImagesForSearch else { return false }
+        return try await dispatch(IsImageSearchableCommand(path: path, transformer: transformer))
+    }
+
+    func _isImageSearchable(path: String, transformer: Transformer.Configuration) async -> Bool {
+        await interfaceCorpusStore.hasCorpus(for: imageCatalog.canonicalImagePath(path), transformer: transformer)
+    }
+
     /// Path of the target process's main executable.
     ///
     /// `imageNames().first` is unreliable under `DYLD_INSERT_LIBRARIES`
@@ -172,6 +192,18 @@ extension RuntimeEngine {
         static var commandName: String { CommandName.canOpenImage.commandName }
         func perform(on engine: RuntimeEngine) async throws -> Bool {
             await engine._canOpenImage(at: path)
+        }
+    }
+
+    /// About one image: the owner of a borrowed shared cache image keeps its
+    /// corpus. Sent only where `preparesImagesForSearch` holds.
+    struct IsImageSearchableCommand: RuntimeEngineCommand {
+        let path: String
+        let transformer: Transformer.Configuration
+        static var commandName: String { CommandName.isImageSearchable.commandName }
+        var subjectImagePath: String? { path }
+        func perform(on engine: RuntimeEngine) async throws -> Bool {
+            await engine._isImageSearchable(path: path, transformer: transformer)
         }
     }
 

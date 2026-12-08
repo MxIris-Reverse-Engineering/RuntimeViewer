@@ -52,6 +52,8 @@ struct SharedCacheRoutingDeclarationTests {
         // added by the engine itself.
         Declaration(RuntimeEngine.IsImageLoadedCommand(path: imagePath), .servingEngine),
         Declaration(RuntimeEngine.IsImageIndexedCommand(path: imagePath), .subjectImageOwner),
+        // The owner's corpus store has the borrowed image's corpus.
+        Declaration(RuntimeEngine.IsImageSearchableCommand(path: imagePath, transformer: .init()), .subjectImageOwner),
         Declaration(RuntimeEngine.MainExecutablePathCommand(), .servingEngine),
         Declaration(RuntimeEngine.LoadImageCommand(path: imagePath), .subjectImageOwner),
         // A refused load is retraced in the process that tried, with its own

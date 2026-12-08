@@ -881,6 +881,14 @@ actor RuntimeInterfaceCorpusStore {
         return await restore(imagePath: imagePath, transformer: transformer)
     }
 
+    /// Whether the image's corpus under `transformer` is in memory or held by
+    /// derived data — what this store knows without reading anything: a
+    /// corpus derived data held before this process read or wrote it is not
+    /// counted until it is.
+    func hasCorpus(for imagePath: String, transformer: Transformer.Configuration) -> Bool {
+        builtSummary(of: imagePath, transformer: transformer) != nil
+    }
+
     /// Whether derived data holds the image's corpus under `transformer`, so
     /// that a search reads it back whatever happens to the image's sections.
     func hasStoredCorpus(for imagePath: String, transformer: Transformer.Configuration) -> Bool {

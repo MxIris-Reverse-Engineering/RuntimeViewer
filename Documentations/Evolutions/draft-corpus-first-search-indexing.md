@@ -238,10 +238,13 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
 }
 ```
 
-- `startBatch(rootImagePath:depth:maxConcurrency:reason:)` 与多根的那个重载各加 `mode:` 参数，默认 `.index`（现有调用不变）；批次记下根镜像集合。
-- `expandDependencyGraph(roots:mode:)`：`.search` 下，已索引的镜像照样读依赖往下走；`engine.isImageSearchable(path:transformer:)` 为 true 的镜像不进 items（它的依赖仍往下走）。`.index` 下行为不变。
-- `runSingleIndex`：`.search` 且 `engine.preparesImagesForSearch` 时调 `prepareImageForSearch`，根传 `keepsIndex: true`，依赖传 `keepsDependencyIndexes`；否则照旧。任务状态照旧 `.completed` / `.failed` / `.cancelled`。
-- 借用 shared cache 镜像的引擎（本机附加的进程）把这些镜像交给所有者的 Manager（`handingOverBorrowedImages`），`mode` 跟着交过去。
+- `startBatch(rootImagePath:depth:maxConcurrency:reason:)` 与多根的那个重载各加 `mode:` 参数，默认 `.index`（现有调用不变）；`RuntimeIndexingBatch` 记下实际跑的 `mode`。保留索引的根集合只存在 Manager 内部的批次状态里（`indexKeepingImagePaths`），不进公开的批次结构：交给所有者的镜像在所有者的批次里都是根，只有借用方原来的根才保留索引，所以交接走一个私有的 `startBatch(roots:…:indexKeepingImagePaths:)`；公开的多根重载把每个根都当作保留索引的根。
+- **闸门在 Manager 一侧**：引擎的 `preparesImagesForSearch` 为 false 时，`.search` 批次整批按 `.index` 跑（展开也照 `.index` 的规则），`batch.mode` 记为 `.index`；交给所有者的借用镜像仍按 `.search` 交过去，由所有者的进程准备。
+- `expandDependencyGraph(roots:mode:)`：`.search` 下，已索引的镜像照样读依赖往下走；`engine.isImageSearchable(path:transformer:)` 为 true 的镜像不进 items（它的依赖仍往下走），问的时候抛错当作不可搜；借用镜像不问，一律交给所有者，由所有者的展开决定。`.index` 下行为不变。
+- `isImageSearchable(path:transformer:)` 是一条新命令（关于一个镜像，借用镜像问所有者；只问同一版本的进程，闸门关着就当不可搜）：同一 Transformer 设置的语料在内存里、或在语料仓库已登记的存盘语料里（`hasCorpus(for:transformer:)`），不读盘。进程启动后还没读过的派生数据因此不算可搜，这些镜像照样进批次，由准备命令便宜地读回。
+- `runSingleIndex`：`.search` 时调 `prepareImageForSearch`，根传 `keepsIndex: true`，依赖传 `keepsDependencyIndexes`；否则照旧。任务状态照旧 `.completed` / `.failed` / `.cancelled`。
+- 借用 shared cache 镜像的引擎（本机附加的进程）把这些镜像交给所有者的 Manager（`handingOverBorrowedImages`），`mode` 跟着交过去；泛型特化候选镜像的交接行为不变。
+- **去重不看 `mode`**（现有的 `findActiveBatchID`）：根上已有批次在跑时，再请求 `.search` 只拿回旧批次的标识。所以第 5 步改 Transformer 设置后重新派发前，先取消旧的为搜索准备的批次。
 
 ### App 一侧
 
@@ -316,11 +319,11 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
    - 验收：Core 测试通过；其中最后一条在放掉索引后对该镜像的类型名做文本搜索，命中数与放掉前相同
    - 证据：Ultra，Debug，`swift test --skip-build … --filter "SearchableImagePathListTests|SharedCacheSpanningTests|SharedCacheRoutingDeclarationTests|ImageSearchPreparationTests|IndexRemoval"` → 退出码 0，`Test run with 29 tests in 6 suites passed`。`searchFindsAnImageWhoseIndexWasRemoved`：一个引擎放掉 libobjc 的索引、另一个保留，各搜 `NSObject`，命中总数与命中集合相同且大于 0；把前者的内存语料清掉、从派生数据读回重搜，结果仍相同，镜像始终没有重新建索引。先红：只推测试时编译报 `no member 'searchableImagePathList'`。回归：语料仓库、搜索、派生数据、语料快照、成员、远端语料构建、未知命令、命令注册表、shared cache 路由、交叉引用的所有者路由、请求撤回等 15 个套件 118 个测试通过。
 
-4. **后台索引的「为搜索准备」批次** —— 改动地图第 11–13 行
+4. [x] **后台索引的「为搜索准备」批次** —— 改动地图第 11–13 行
    - 依赖：步骤 2
-   - 行为：`searchBatchPreparesEveryItemInsteadOfLoadingIt`；`searchBatchKeepsTheRootIndexed`；`searchBatchRemovesDependencyIndexesByDefault`；`searchBatchKeepsDependenciesWhenAsked`；`searchExpansionWalksThroughIndexedImages`；`searchExpansionSkipsImagesAlreadySearchable`；`indexBatchBehavesAsBefore`；`searchBatchFallsBackToLoadingOnAnEngineOfAnotherBuild`
+   - 行为：`searchBatchPreparesEveryItemInsteadOfLoadingIt`；`searchBatchKeepsTheRootIndexed`；`searchBatchRemovesDependencyIndexesByDefault`；`searchBatchKeepsDependenciesWhenAsked`；`searchExpansionWalksThroughIndexedImages`；`searchExpansionSkipsImagesAlreadySearchable`；`indexBatchBehavesAsBefore`；`searchBatchFallsBackToLoadingOnAnEngineOfAnotherBuild`；另加 `searchBatchOfSeveralRootsKeepsEveryRootIndexed`、`searchBatchOfSearchableImagesStartsNoBatch`、`searchBatchHandsBorrowedImagesOverForSearch`、`searchBatchOnALocalEngineRemovesOnlyTheDependencyIndexes`（真实本地引擎），以及 `isImageSearchable` 的四条（判据、已索引但无语料、闸门、借用镜像问所有者）
    - 验收：Core 测试通过
-   - 证据：
+   - 证据：Ultra，Debug，`swift test --skip-build … --filter "SearchBatchTests|ImageSearchabilityTests|SharedCacheRoutingDeclarationTests|RuntimeBackgroundIndexingManagerTests|SharedCacheHandOverTests|ImageSearchPreparationTests|SearchableImagePathListTests|IndexRemovalTests"` → 退出码 0，`Test run with 69 tests in 8 suites passed`。先红：只推测试时编译报 `no member 'isImageSearchable'`、`extra argument 'mode' in call`。回归：后台索引、前台让路、shared cache 交接与特化、索引状态、语料仓库、派生数据、命令注册表等 22 个套件 175 个测试通过。
 
 C1. **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖：步骤 1–4
    - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、全程不超过 (a) 的 20%；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步
@@ -369,3 +372,4 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 第 2 步实现者自己定的细节 | Mac Catalyst 在 Core 里认得出（`.remote` 加 `RuntimeSource.Identifier.macCatalyst`），已进闸门；闸门看实际回答的引擎（借用镜像看所有者），关着就直接抛 `unknownCommand`、不发命令；放不放以语料确实写进派生数据为准（语料仓库加 `hasStoredCorpus(for:transformer:)`），「用户打开过」放在最后一次等待之后读；`searchableCorpus` 对内存里或已存盘的同设置语料回 `.restored`、否则对单个镜像调现有的 `restore`，正在打印时回 `nil` 让准备加入那次构建；为让「准备途中被打开」能确定性复现，引擎加了内部的 `useInterfaceCorpusStore(_:)` 供测试换仓库。 |
 | 2026-12-08 | 接受一个小空档，不加防护 | 判定能放、开始移除 section 的那一刻恰好到达的前台请求，可能拿到正被移除的 section；结果只是那个镜像再被打开时重建索引（内容区取不到接口时会前台加载重取，`DerivedData.md`「有语料不等于已索引」），代价远小于给引擎加锁。 |
 | 2026-12-08 | 第 3 步完成；可搜清单也只问同一版本的进程 | 与 `preparesImagesForSearch` 同一条闸门，其他版本的引擎直接抛 `unknownCommand`、不发命令（第 6 步范围选择器的回退靠这个错误）；跨镜像时跳过其他版本的参与者（例如借用 shared cache 的注入进程，它的语料都属于已索引镜像，用已索引清单补得上）。公开方法只取一次参与者名单、按名单决定发给谁，不走通用的 `dispatch`，名单中途被清掉也不会漏到旧版进程。 |
+| 2026-12-08 | 第 4 步完成；「已可搜」做成一条新命令 `isImageSearchable` | 展开逐个镜像问一次，判据只看内存与仓库已登记的存盘语料、不读盘；照第 2、3 步只问同一版本的进程，借用镜像问所有者。闸门落在 Manager 一侧（关着时整批按 `.index` 跑）；保留索引的根集合只放在 Manager 内部；借用镜像在 `.search` 展开里一律交给所有者；三个新协议成员不给默认实现，免得签名不符时悄悄用上默认实现。设计一节已按实际改写。 |
