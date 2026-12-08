@@ -9,7 +9,7 @@ cross-reference queries.
 
 The Find navigator is the magnifying-glass tab at the top of the sidebar. These open it too:
 
-- **Edit › Find › Find in Indexed Images…** (⇧⌘F) shows it and puts the cursor in its search field.
+- **Edit › Find › Find in Searchable Images…** (⇧⌘F) shows it and puts the cursor in its search field.
 - **Find in This Image…** in an image's right-click menu in the image list shows it with the search
   limited to that image.
 - The cross-reference commands — **Find Call Hierarchy**, **Find Callees** and
@@ -26,7 +26,7 @@ The top of the navigator has three rows:
    the accent color. The **Aa** button at the end of the row (**Case Sensitive**) tells upper from
    lower case.
 2. *The search field.* Type and press Return to search.
-3. *The scope*, `In Indexed Images`; see [Scope](#scope).
+3. *The scope*, `In Searchable Images`; see [Scope](#scope).
 
 ### Modes
 
@@ -119,12 +119,15 @@ The scope button under the search field limits a search to some images. Its menu
 
 | Choice | Searches |
 |---|---|
-| **Indexed Images** | Every indexed or searchable image of the window's source. The default. |
+| **Searchable Images** | Every image of the window's source that Find can search: the indexed images, and the dependencies [searchable without an index](Indexing-and-Derived-Data#dependencies-searchable-without-an-index). The default. |
+| **Indexed Images** | Only the images indexed when the search runs, without the dependencies searchable without an index. |
 | **Current Image** | The image the sidebar has open, as it is when the search runs. Shows the image's name; dimmed while the sidebar is at its image list. |
 | **Current Find Results** | The images the results on screen come from. |
 | **Custom Scopes…** | A sheet listing the indexed images and the images searchable without an index: select any number, then click **OK**. The filter field narrows the list by name. |
 
-A scope other than **Indexed Images** is drawn in the accent color. Choosing a scope moves its images
+The type modes and cross references read an image's index, so under either of the first two they read
+the indexed images; the two differ for **Text**, **Regular Expression** and **Members**. A scope other
+than **Searchable Images** is drawn in the accent color. Choosing a scope moves its images
 to the front of the queue of images being made searchable, so they are ready sooner.
 
 ## Cross References
@@ -193,7 +196,7 @@ values finish sooner, lower ones leave more of the Mac to other apps. See
 For a quick look, the Inspector's References tab shows one level of **Callers** and **Callees** of the
 method or property at the insertion point, and the **Type References** of the type on screen, read
 from the object's own image only and up to 200 rows each. Click a row to open it. Each section's
-**Show in Find Navigator** button runs the full query across every indexed image in the Find navigator.
+**Show in Find Navigator** button runs the full query in the Find navigator, across every indexed image.
 
 ## Limits
 

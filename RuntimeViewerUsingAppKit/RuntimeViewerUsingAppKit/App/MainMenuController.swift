@@ -155,7 +155,7 @@ final class MainMenuController {
         MainMenu.edit { builder in
             builder.item(for: .Edit.Find.find)?.action = #selector(NSResponder.performTextFinderAction(_:))
             builder.insertItems(after: .Edit.Find.find) {
-                findInIndexedImagesItem()
+                findInSearchableImagesItem()
                 findCallHierarchyItem()
                 findCalleesItem()
                 findTypeReferencesItem()
@@ -163,11 +163,11 @@ final class MainMenuController {
         }
     }
 
-    /// Xcode's Find in Workspace, shortcut included; the Find navigator searches every indexed
-    /// image of the document's engine.
-    private func findInIndexedImagesItem() -> NSMenuItem {
+    /// Xcode's Find in Workspace, shortcut included; the Find navigator searches every searchable
+    /// image of the document's engine unless its scope says otherwise.
+    private func findInSearchableImagesItem() -> NSMenuItem {
         NSMenuItem(
-            "Find in Indexed Images…",
+            "Find in Searchable Images…",
             action: #selector(MainWindowController.showFindNavigator(_:)),
             keyEquivalent: "F",
             modifiers: [.shift, .command],

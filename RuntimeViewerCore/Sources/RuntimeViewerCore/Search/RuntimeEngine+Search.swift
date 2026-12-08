@@ -233,7 +233,9 @@ extension RuntimeEngine {
         var query = query
         query.imagePaths = query.imagePaths.map { Set($0.map(imageCatalog.canonicalImagePath)) }
         query.generationOptionsByImagePath = query.generationOptionsByImagePath.map { canonicalizingImagePaths($0) }
-        return try await interfaceCorpusStore.searchInterfaces(query, indexedImagePaths: await indexedImagePaths(), onProgress: reportProgress)
+        let indexedImagePaths = await indexedImagePaths()
+        query.imagePaths = Self.searchedImagePaths(of: query.imagePaths, isLimitedToIndexedImages: query.isLimitedToIndexedImages, indexedImagePaths: indexedImagePaths)
+        return try await interfaceCorpusStore.searchInterfaces(query, indexedImagePaths: indexedImagePaths, onProgress: reportProgress)
     }
 
     func _searchMembers(
@@ -243,7 +245,17 @@ extension RuntimeEngine {
         var query = query
         query.imagePaths = query.imagePaths.map { Set($0.map(imageCatalog.canonicalImagePath)) }
         query.generationOptionsByImagePath = query.generationOptionsByImagePath.map { canonicalizingImagePaths($0) }
-        return try await interfaceCorpusStore.searchMembers(query, indexedImagePaths: await indexedImagePaths(), onProgress: reportProgress)
+        let indexedImagePaths = await indexedImagePaths()
+        query.imagePaths = Self.searchedImagePaths(of: query.imagePaths, isLimitedToIndexedImages: query.isLimitedToIndexedImages, indexedImagePaths: indexedImagePaths)
+        return try await interfaceCorpusStore.searchMembers(query, indexedImagePaths: indexedImagePaths, onProgress: reportProgress)
+    }
+
+    /// The images a text or member search reads, of those with a corpus: the
+    /// query's, and of them only the indexed ones when it is limited to those
+    /// — the Find navigator's Indexed Images scope. `nil` reads them all.
+    private static func searchedImagePaths(of imagePaths: Set<String>?, isLimitedToIndexedImages: Bool?, indexedImagePaths: Set<String>) -> Set<String>? {
+        guard isLimitedToIndexedImages == true else { return imagePaths }
+        return imagePaths.map { $0.intersection(indexedImagePaths) } ?? indexedImagePaths
     }
 
     /// A query's per-image options keyed the way the corpus store keys its

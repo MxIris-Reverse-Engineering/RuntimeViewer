@@ -27,6 +27,9 @@ public struct RuntimeMemberSearchQuery: Hashable, Codable, Sendable {
     /// The images to search, of those with a corpus; `nil` searches all of
     /// them. See `RuntimeInterfaceSearchQuery.imagePaths`.
     public var imagePaths: Set<String>?
+    /// Whether only the images indexed when the search runs are read. See
+    /// `RuntimeInterfaceSearchQuery.isLimitedToIndexedImages`.
+    public var isLimitedToIndexedImages: Bool?
 
     public init(
         text: String,
@@ -36,7 +39,8 @@ public struct RuntimeMemberSearchQuery: Hashable, Codable, Sendable {
         resultLimit: Int = 1000,
         generationOptions: RuntimeObjectInterface.GenerationOptions? = nil,
         generationOptionsByImagePath: [String: RuntimeObjectInterface.GenerationOptions]? = nil,
-        imagePaths: Set<String>? = nil
+        imagePaths: Set<String>? = nil,
+        isLimitedToIndexedImages: Bool = false
     ) {
         self.text = text
         self.matchMode = matchMode
@@ -46,6 +50,7 @@ public struct RuntimeMemberSearchQuery: Hashable, Codable, Sendable {
         self.generationOptions = generationOptions
         self.generationOptionsByImagePath = generationOptionsByImagePath
         self.imagePaths = imagePaths
+        self.isLimitedToIndexedImages = isLimitedToIndexedImages ? true : nil
     }
 
     /// The options the image at `imagePath` is read under: its own when the

@@ -178,10 +178,10 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
     }
 
     /// The images a scope holds as the sheet opens: the picked ones, the image
-    /// the sidebar lists, or none for every indexed image.
+    /// the sidebar lists, or none for every searchable or indexed image.
     static func imagePaths(of scope: FindScope, currentImagePath: String?) -> Set<String> {
         switch scope {
-        case .allIndexedImages:
+        case .allSearchableImages, .allIndexedImages:
             []
         case .currentImage:
             currentImagePath.map { [$0] } ?? []

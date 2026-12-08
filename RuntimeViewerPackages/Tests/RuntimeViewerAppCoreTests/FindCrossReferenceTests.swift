@@ -647,7 +647,7 @@ struct FindViewModelCrossReferenceTests {
         let query = try await nextValue(from: output.query) { $0.mode == .callHierarchy }
         #expect(query.crossReferenceRoot == .member(member, declaration: declaration))
         #expect(query.term.plainText == "-[NSMutableString appendString:]")
-        #expect(query.scope == .allIndexedImages)
+        #expect(query.scope == .allSearchableImages)
     }
 
     @Test("clicking a caller that implements a member goes to its type")

@@ -218,12 +218,14 @@ comment tags need SourceEditor. See [Editor](Editor#code-folding-and-display-opt
 
 ### Find Does Not Find Something You Can See
 
-*Why:* Find searches only indexed images. **Text**, **Regular Expression** and **Members** also need
-an image to be made searchable first, which takes a while for a large framework; the summary above the
-results lists the images still being made searchable.
+*Why:* Find searches only the images Runtime Viewer has read. **Text**, **Regular Expression** and
+**Members** also need an image to be made searchable first, which takes a while for a large framework;
+the summary above the results lists the images still being made searchable. Under the **Indexed Images**
+scope they also leave out the dependencies searchable without an index.
 
 *What to do:* Open the image, or turn on **Settings › Indexing › Enable Background Indexing**. Check
-that **Settings › Search › Keep Interfaces Searchable** is on. See
+that **Settings › Search › Keep Interfaces Searchable** is on and that the scope is
+**Searchable Images**. See
 [Where Results Come From](Find-and-Cross-References#where-results-come-from).
 
 ### A Report Row Says “Turned off in Settings”
@@ -247,7 +249,8 @@ silicon.
 *Why:* Cross references read only indexed images, within the scope of the search. A level lists at most
 10,000 references; the summary then says *Some rows show only their first 10000 references*.
 
-*What to do:* Index the images where you expect callers, and set the scope to **Indexed Images**. See
+*What to do:* Index the images where you expect callers, and set the scope to **Searchable Images** or
+**Indexed Images**. See
 [What Cross References Read](Find-and-Cross-References#what-cross-references-read).
 
 ### Opening an Image Is Slow While Background Indexing Runs

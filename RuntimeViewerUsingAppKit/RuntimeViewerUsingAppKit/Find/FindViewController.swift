@@ -310,7 +310,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             $0.bezelStyle = .regularSquare
             $0.isBordered = false
             $0.menu?.font = .systemFont(ofSize: 11)
-            $0.setScopeTitle(FindScope.allIndexedImages.title, isAccented: false)
+            $0.setScopeTitle(FindScope.allSearchableImages.title, isAccented: false)
             // A long scope title gives way to the member kinds.
             $0.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }

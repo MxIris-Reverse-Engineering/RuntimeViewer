@@ -173,7 +173,7 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
     </td>
     <td width="50%" valign="top">
       <img src="Resources/Screenshots/Find.png" alt="The Find navigator listing matches for scrollPocket across AppKit, with the selected match highlighted in NSWindow">
-      <p><b>Find</b><br>Search the interfaces of every indexed image at once, then step through each match with the editor's find bar.</p>
+      <p><b>Find</b><br>Search the interfaces of every searchable image at once, then step through each match with the editor's find bar.</p>
     </td>
   </tr>
   <tr>

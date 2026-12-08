@@ -69,12 +69,13 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
         public let query: Driver<FindQuery>
         /// `Find ▸ Text ▸ Containing`: the components the mode path shows for the query.
         public let modePath: Driver<[FindModePathComponent]>
-        /// `In Indexed Images`, `In Current Image`, `In Foundation`, `In 3 Images`.
+        /// `In Searchable Images`, `In Indexed Images`, `In Current Image`,
+        /// `In Foundation`, `In 3 Images`.
         public let scopeTitle: Driver<String>
         /// Whether the scope button draws its title in the accent colour.
         public let isScopeAccented: Driver<Bool>
         /// The images a scope names, or what the sidebar lists for the current
-        /// image; `nil` for every indexed image.
+        /// image; `nil` for every searchable or indexed image.
         public let scopeToolTip: Driver<String?>
         /// The scope button's menu, as it is now. The page builds the menu
         /// from the latest value each time it opens, as Xcode rebuilds its own.
@@ -351,6 +352,8 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
     /// like the mode path's choices — Return searches — or the chooser.
     private func choose(_ choice: FindScopeMenuChoice) {
         switch choice {
+        case .allSearchableImages:
+            session.update { $0.scope = .allSearchableImages }
         case .allIndexedImages:
             session.update { $0.scope = .allIndexedImages }
         case .currentImage:
@@ -386,10 +389,10 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
 
     /// The scope button's tool tip: the names of the images a scope picks,
     /// one per line, or the image the sidebar lists; nothing for every
-    /// indexed image, which the title already says.
+    /// searchable or indexed image, which the title already says.
     static func toolTip(for scope: FindScope, currentImagePath: String?) -> String? {
         switch scope {
-        case .allIndexedImages:
+        case .allSearchableImages, .allIndexedImages:
             return nil
         case .currentImage:
             return currentImagePath.map(FindScope.imageName(of:)) ?? "No image is open in the sidebar"
