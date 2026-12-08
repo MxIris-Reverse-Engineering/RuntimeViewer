@@ -1,5 +1,5 @@
 {
-  "originHash" : "6db167071b1285c6a4f2f2c459635f41dafea154988e2b54b943d483b359e3ba",
+  "originHash" : "e6c599d38709d3e7b33f011d954b00b79931f48af6445f3504f0a48efab84d0c",
   "pins" : [
     {
       "identity" : "associatedobject",
@@ -35,15 +35,6 @@
       "state" : {
         "revision" : "25cc660fcad421bcac885a764ee3f1f4e1b6b116",
         "version" : "0.21.0"
-      }
-    },
-    {
-      "identity" : "launchservicesprivate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-      "state" : {
-        "revision" : "ee6dbcf2f13176c005337b37ba88431d40458a2b",
-        "version" : "0.1.0"
       }
     },
     {
@@ -368,15 +359,6 @@
       "state" : {
         "revision" : "17ed2f811a127fd8b2b766be762ed1c5aaed7072",
         "version" : "0.5.106"
-      }
-    },
-    {
-      "identity" : "version",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mxcl/Version",
-      "state" : {
-        "revision" : "3043fcd2a50375db76d89ff206a612471833d1c2",
-        "version" : "2.2.1"
       }
     },
     {

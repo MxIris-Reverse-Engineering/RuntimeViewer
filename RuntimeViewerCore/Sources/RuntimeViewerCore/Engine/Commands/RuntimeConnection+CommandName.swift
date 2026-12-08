@@ -1,6 +1,5 @@
 import MachOKit
 import FoundationToolbox
-import RuntimeViewerObjC
 import Foundation
 import Combine
 import RuntimeViewerCommunication

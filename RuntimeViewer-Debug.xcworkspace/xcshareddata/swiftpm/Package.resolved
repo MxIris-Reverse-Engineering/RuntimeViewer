@@ -127,15 +127,6 @@
       }
     },
     {
-      "identity" : "launchservicesprivate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-      "state" : {
-        "revision" : "ee6dbcf2f13176c005337b37ba88431d40458a2b",
-        "version" : "0.1.0"
-      }
-    },
-    {
       "identity" : "lookinside-release",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LookInsideApp/LookInside-Release",
@@ -754,15 +745,6 @@
       "state" : {
         "revision" : "9bd89e31e5928884811ab8021b0ccf94a0974418",
         "version" : "0.53.1"
-      }
-    },
-    {
-      "identity" : "version",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mxcl/Version",
-      "state" : {
-        "revision" : "3043fcd2a50375db76d89ff206a612471833d1c2",
-        "version" : "2.2.1"
       }
     },
     {

@@ -24,7 +24,8 @@ declares which kind it is:
   answer for this engine (its dependencies, its rpaths).
 
 `SharedCacheRoutingDeclarationTests` lists every built-in command with its kind and fails on one it
-does not list; a command extension's module tests its own (`CrossReferenceSharedCacheRoutingTests`).
+does not list; a command extension's module tests its own the same way, against what its `install()`
+puts on a connection (`CrossReferenceSharedCacheRoutingTests`).
 Never make a payload answer a new command before it can work: an injected payload of an earlier
 release drops the connection on a command it does not know (PR121.73). Background:
 `Documentations/Evolutions/0081-shared-cache-images-across-engines.md`.

@@ -8,14 +8,29 @@ import RuntimeViewerCore
 /// form are a contract, not an implementation detail.
 @Suite("Cross-reference command wire format")
 struct CrossReferenceWireFormatTests {
+    /// Every command this module installs, with the short name it goes by on
+    /// the wire. `RuntimeCrossReferencesInstallationTests` checks this list
+    /// against what `install()` puts on a connection, so a new command fails
+    /// there until its name is written down here.
+    static let documentedCommandNames: [(commandName: RuntimeEngine.CommandName, shortName: String)] = [
+        (.crossReferenceCallees, "crossReferenceCallees"),
+        (.crossReferenceCallers, "crossReferenceCallers"),
+        (.crossReferenceTypeReferences, "crossReferenceTypeReferences"),
+        (.crossReferencePrepare, "crossReferencePrepare"),
+        (.crossReferenceSetPreparedByteLimit, "crossReferenceSetPreparedByteLimit"),
+        (.crossReferencePreparedByteCount, "crossReferencePreparedByteCount"),
+        (.crossReferenceSymbolicate, "crossReferenceSymbolicate"),
+        (.crossReferenceLocateSymbol, "crossReferenceLocateSymbol"),
+        (.crossReferenceFunctions, "crossReferenceFunctions"),
+        (.crossReferenceDisassemble, "crossReferenceDisassemble"),
+    ]
+
     @Test("Command names are the documented strings")
     func commandNames() {
         let prefix = "com.RuntimeViewer.RuntimeViewerCore.RuntimeEngine."
-        #expect(RuntimeEngine.CommandName.crossReferenceCallees.commandName == prefix + "crossReferenceCallees")
-        #expect(RuntimeEngine.CommandName.crossReferenceCallers.commandName == prefix + "crossReferenceCallers")
-        #expect(RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName == prefix + "crossReferenceTypeReferences")
-        #expect(RuntimeEngine.CommandName.crossReferenceFunctions.commandName == prefix + "crossReferenceFunctions")
-        #expect(RuntimeEngine.CommandName.crossReferenceDisassemble.commandName == prefix + "crossReferenceDisassemble")
+        for (commandName, shortName) in Self.documentedCommandNames {
+            #expect(commandName.commandName == prefix + shortName)
+        }
     }
 
     @Test("Request types name their own command")

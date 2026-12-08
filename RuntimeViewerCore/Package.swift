@@ -270,20 +270,12 @@ let package = Package(
             from: "0.6.0",
         ),
         .package(
-            url: "https://github.com/mxcl/Version",
-            from: "2.2.1",
-        ),
-        .package(
             url: "https://github.com/SwiftyLab/MetaCodable",
             from: "1.6.0",
         ),
         .package(
             url: "https://github.com/MxIris-Library-Forks/swift-mobile-gestalt",
             from: "0.5.0",
-        ),
-        .package(
-            url: "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-            from: "0.1.0",
         ),
     ],
     targets: [
@@ -320,6 +312,7 @@ let package = Package(
                 .product(name: "ObjCTypeIndexing", package: "MachOObjCSection", condition: .when(platforms: [.macOS])),
                 .product(name: "SwiftTypeNameResolution", package: "MachOSwiftSection", condition: .when(platforms: [.macOS])),
                 .product(name: "MetaCodable", package: "MetaCodable"),
+                .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "Semaphore", package: "Semaphore"),
                 .product(name: "DequeModule", package: "swift-collections"),
             ],
@@ -341,10 +334,7 @@ let package = Package(
                 .product(name: "InjectedEndpointRegistryServiceInterface", package: "swift-injection-peer", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "SwiftyXPC", package: "SwiftyXPC", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "Semaphore", package: "Semaphore"),
-                .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
-                .product(name: "Version", package: "Version"),
                 .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
-                .product(name: "MetaCodable", package: "MetaCodable"),
             ],
             swiftSettings: [
                 .internalImportsByDefault,
@@ -398,7 +388,6 @@ let package = Package(
             dependencies: [
                 "RuntimeViewerObjC",
                 .product(name: "SwiftMobileGestalt", package: "swift-mobile-gestalt"),
-                .product(name: "LaunchServicesPrivate", package: "LaunchServicesPrivate"),
             ],
         ),
         .testTarget(
