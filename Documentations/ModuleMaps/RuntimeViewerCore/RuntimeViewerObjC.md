@@ -34,6 +34,7 @@ RuntimeViewerCore/Sources/RuntimeViewerObjC/
 ## 坑
 
 - `sandbox_check` 带了 `NO_REPORT` 标志，否则每次探测都会在系统日志里记一条沙盒违规。返回 `0` 是允许、正数是拒绝、`-1` 是出错，调用方只把正数当拒绝。
+
 ## 相关文档
 
 - `Documentations/ResolvedIssues/2026-07-14-seatbelt-daemon-injection-socket-fallback.md`：`RVSandboxCheckGlobalName` 的由来。
