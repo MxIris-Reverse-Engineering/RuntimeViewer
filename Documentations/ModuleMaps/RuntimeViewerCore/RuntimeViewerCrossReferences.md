@@ -1,6 +1,6 @@
 # RuntimeViewerCrossReferences 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: 根目录 `AGENTS.md` 的 *Injection commands* 一节（交叉引用命令同样适用）与 Development Guideline 第 8 条（命令扩展）、`RuntimeViewerCore/Sources/AGENTS.md`（每个命令声明路由）
 - **提案**: [0056-cross-references](../../Evolutions/0056-cross-references.md)；常驻内存与按需预建见 0065、0066
@@ -41,8 +41,8 @@ RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/
 
 1. Find 导航页发起 — `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Find/FindSession.swift:1019`
 2. 引擎侧 API 先确认不是 `.file` 引擎，再把 `CallersCommand` 交给带进度的 `dispatch` — `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/RuntimeEngine+CrossReferences.swift:30`
-3. `dispatch` 依次判断：有没有 owner、要不要跨 owner 合并、交给服务进程 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift:1223`
-4. 这条命令能跨连接撤回：调用方一取消，对端的扫描也停 — `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift:45`、`RuntimeEngine.swift:1244`
+3. `dispatch` 依次判断：有没有 owner、要不要跨 owner 合并、交给服务进程 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift:1220`
+4. 这条命令能跨连接撤回：调用方一取消，对端的扫描也停 — `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift:45`、`RuntimeEngine.swift:1241`
 5. 服务进程里用本进程唯一的那份 session 建查询 — `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/Analysis/CrossReferenceSession.swift:750`
 6. 取已索引镜像、当前的 analyzer，解析查询对象 — `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/Analysis/CrossReferenceQuery.swift:134`
 7. 预筛：按导入的名字、链接关系与 selector 引用，剔掉不可能引用它的镜像 — `CrossReferenceQuery.swift:179`
@@ -74,19 +74,19 @@ RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/
 
 ## 常见改动怎么下手
 
-- **加一条查询命令**：`+CommandNames.swift` 加短名（保留 Core 的前缀，这是线上契约）→ `+Commands.swift` 加 struct，按上面三类声明路由；带进度、可取消的加 `cancelsAcrossConnections = true` → 关于全部镜像的，在 `+SpanningCommands.swift` 写合并 → `install()` 里登记 → `RuntimeEngine+CrossReferences.swift` 加公开 API，开头先调 `checkCrossReferencesAreServed` → 在 `CrossReferenceSharedCacheRoutingTests`、`CrossReferenceWireFormatTests`、`RuntimeCrossReferencesInstallationTests` 里各加一条。**这三个测试都是逐条手写的，漏列新命令不会失败**，要自己记得。新命令在能工作之前不要让注入的载荷回答。
+- **加一条查询命令**：`+CommandNames.swift` 加短名（保留 Core 的前缀，这是线上契约）→ `+Commands.swift` 加 struct，按上面三类声明路由；带进度、可取消的加 `cancelsAcrossConnections = true` → 关于全部镜像的，在 `+SpanningCommands.swift` 写合并 → `install()` 里登记 → `RuntimeEngine+CrossReferences.swift` 加公开 API，开头先调 `checkCrossReferencesAreServed` → 在 `CrossReferenceSharedCacheRoutingTests` 的声明表里写明它的路由，在 `CrossReferenceWireFormatTests` 的 `documentedCommandNames` 里写下它的线上名。两张表都与 `install()` 实际装上的命令集合比对，漏了哪张，路由测试或安装测试就失败。新命令在能工作之前不要让注入的载荷回答。
 - **加一种查询对象或目标**：线上类型在 `Models/`；`CrossReferenceQuery` 里对目标的几处 switch；文字写法在 `RuntimeCrossReferenceTargetResolution.swift`。测试：`CrossReferenceWireFormatTests` 里列举全部对象与目标的两条。
 - **改常驻内存的行为**：`CrossReferenceSession` 与 App 侧的 `CrossReferencePreparationCoordinator`。测试：`CrossReferencePreparationTests`、`CrossReferencePreparedByteCountTests`。
 - **在 CLI 或 MCP 暴露新能力**：同一次提交更新 `AgentPlugins/runtime-viewer/` 的 skill 并抬插件版本（根 `AGENTS.md`），再更新 Wiki 对应页面。
 
 ## 测试
 
-`RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/`，9 个文件、2,032 行：
+`RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/`，11 个文件、2,076 行：
 
 - `CrossReferenceQueryTests`：三种查询的结果、预筛只扫该扫的、未索引镜像被拒、结果上限、取消、扫描缓存的复用与预算、并发宽度。
 - `CrossReferencePreparationTests`：预建表与现扫结果一致、字节上限与淘汰、analyzer 换代时预建表的去留、与旧对端的兼容。
 - `CrossReferenceFunctionCatalogTests`：函数清单与反汇编。`CrossReferenceMatchingTests`：ObjC 发送匹配、成员行匹配、显示名。
-- `CrossReferenceSharedCacheRoutingTests`、`CrossReferenceWireFormatTests`、`RuntimeCrossReferencesInstallationTests`：路由声明、线上格式、安装。
+- `CrossReferenceSharedCacheRoutingTests`、`CrossReferenceWireFormatTests`、`RuntimeCrossReferencesInstallationTests`：路由声明、线上格式、安装。路由的声明表与线上名的清单都与 `install()` 实际装上的命令比对，那个集合由 `InstalledCrossReferenceCommands.swift` 给出：在一条记录用的连接（`RecordingConnection.swift`）上装好全部命令，再减去 Core 的内置命令。
 - `CrossReferencePreparedByteCountTests`：占用估算误差不超过 10%，用 `withKnownIssue` 标着上游估算偏低约 12% 的已知问题。
 - `FileEngineCrossReferencesTests`：`.file` 引擎答「未知命令」。
 

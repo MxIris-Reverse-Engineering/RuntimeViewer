@@ -37,7 +37,7 @@
 
 ## 模块地图（ModuleMaps）
 
-`RuntimeViewerCore` 包的七个 target 各一份，核对基准 `4d227675`。从总览读起：
+`RuntimeViewerCore` 包的七个 target 各一份，核对基准 `be8e9fd5`。从总览读起：
 
 - [`RuntimeViewerCore/README.md`](ModuleMaps/RuntimeViewerCore/README.md) —— 包总览：七个 target 各做什么、依赖方向、跑在哪些进程以及每个进程入口必须做的一次性调用、改动前要知道的五件事、阅读顺序、构建与测试、怎么对账。
 - [`RuntimeViewerCore/RuntimeViewerCore.md`](ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md) —— 引擎本身，分三部分：引擎骨架（命令表、`.local` 转发进 service、借用系统镜像、打开文件）、从镜像到接口（三种 section、对象身份、接口打印、Inspector 关系）、搜索与后台工作（后台索引、Find 语料、派生数据、导出）；上游库分工与十类常见改动的步骤。

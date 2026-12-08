@@ -1,6 +1,6 @@
 # RuntimeViewerService 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **术语**: helper daemon 见 [术语表](../../Glossary.md)
 
@@ -13,11 +13,11 @@
 | `ApplicationsService`、`InjectionService`、`FilesService` | swift-helper-service |
 | `InjectedEndpointRegistryService` | swift-injection-peer |
 
-服务的实现都在这两个上游库里，这个 target 只负责把它们装在一起。它放在 Core 包里而不是 `RuntimeViewerPackages`，是因为这两个库的版本下限只在 Core 的清单里声明，daemon 也不链接 `RuntimeViewerPackages` 的任何东西（`RuntimeViewerCore/Package.swift:96` 的注释）。
+服务的实现都在这两个上游库里，这个 target 只负责把它们装在一起。它放在 Core 包里而不是 `RuntimeViewerPackages`，是因为这两个库的版本下限只在 Core 的清单里声明，daemon 也不链接 `RuntimeViewerPackages` 的任何东西（`RuntimeViewerCore/Package.swift:97` 的注释）。
 
 ## 边界
 
-- **依赖**：`RuntimeViewerCommunication`（Mach 服务名 `RuntimeViewerMachServiceName` 与协议版本 `RuntimeViewerServiceVersion`），以及上面两个库的服务端产品（`RuntimeViewerCore/Package.swift:379`）。
+- **依赖**：`RuntimeViewerCommunication`（Mach 服务名 `RuntimeViewerMachServiceName` 与协议版本 `RuntimeViewerServiceVersion`），以及上面两个库的服务端产品（`RuntimeViewerCore/Package.swift:369`）。
 - **谁用它**：只有两个 daemon target 的 `main.swift`——`RuntimeViewerUsingAppKit/RuntimeViewerService/main.swift` 与旧的 `RuntimeViewerUsingAppKit/com.JH.RuntimeViewerService/main.swift`。
 
 ## 常见改动怎么下手

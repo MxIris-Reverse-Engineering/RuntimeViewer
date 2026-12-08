@@ -1,11 +1,11 @@
 # RuntimeViewerObjC 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 
 ## 这是什么
 
-一个 Objective-C target（2 个文件、59 行），放 Swift 里写不了、只能交给 C 编译器的几个调用。它不是包的产品，只被包内两个 target 依赖（`RuntimeViewerCore/Package.swift:290`）。提案 0033 之前叫 `RuntimeViewerCoreObjC`。
+一个 Objective-C target（2 个文件、59 行），放 Swift 里写不了、只能交给 C 编译器的几个调用。它不是包的产品，只被包内两个 target 依赖（`RuntimeViewerCore/Package.swift:282`）。提案 0033 之前叫 `RuntimeViewerCoreObjC`。
 
 | 函数 | 做什么 | 谁用 |
 |------|------|------|
@@ -34,8 +34,6 @@ RuntimeViewerCore/Sources/RuntimeViewerObjC/
 ## 坑
 
 - `sandbox_check` 带了 `NO_REPORT` 标志，否则每次探测都会在系统日志里记一条沙盒违规。返回 `0` 是允许、正数是拒绝、`-1` 是出错，调用方只把正数当拒绝。
-- Core 里除了 `MachOImage+RuntimeObjCName.swift`，另有几个文件 `import RuntimeViewerObjC` 却没用它的符号，看着像多余的 import，删之前编一遍确认。
-
 ## 相关文档
 
 - `Documentations/ResolvedIssues/2026-07-14-seatbelt-daemon-injection-socket-fallback.md`：`RVSandboxCheckGlobalName` 的由来。

@@ -5,7 +5,6 @@ import ObjCDeclarationRendering
 import ObjCDump
 import ObjCTypeDecodeKit
 import OrderedCollections
-private import RuntimeViewerObjC
 import Semantic
 import SwiftInspection
 import SwiftObjCInterop

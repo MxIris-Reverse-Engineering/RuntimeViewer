@@ -1,6 +1,6 @@
 # RuntimeViewerCommunication 模块地图
 
-- **核对基准**: `4d227675`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
+- **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: 根目录 `AGENTS.md` 的 `RuntimeViewerLocalService` 一节（XPC 代码只放在几个点名的地方）、`RuntimeViewerCore/Sources/AGENTS.md`（这个模块的目录）
 - **详细架构**: [`CommunicationAndEngineArchitecture.md`](../../CommunicationAndEngineArchitecture.md) 第一部分讲每种传输的实现；本页只讲读代码前该知道的事
@@ -14,7 +14,7 @@ RuntimeViewer 的传输层（68 个文件、7,726 行）：把一个 `RuntimeSou
 
 ## 上游库分工
 
-`RuntimeViewerCore/Package.swift:331` 起。标「macOS」的只在 macOS 上链接。
+`RuntimeViewerCore/Package.swift:324` 起。标「macOS」的只在 macOS 上链接。
 
 | 依赖 | 这里用它做什么 |
 |------|------|
@@ -24,8 +24,6 @@ RuntimeViewer 的传输层（68 个文件、7,726 行）：把一个 `RuntimeSou
 | Semaphore | 把消息通道的写入串行化（`RuntimeViewerCore/Sources/RuntimeViewerCommunication/Messaging/RuntimeMessageChannel.swift:89`） |
 | FrameworkToolbox（`FoundationToolbox`） | `@Loggable` / `#log`、`Mutex`、`LogCategory` |
 | `RuntimeViewerUtilities`（包内） | Bonjour 本机身份要用的设备标识（`RuntimeViewerCore/Sources/RuntimeViewerCommunication/Connections/Network/RuntimeNetworkBonjour+LocalIdentity.swift:3`） |
-| MemberwiseInit、Version、MetaCodable | 清单里声明了，源码里没有一处 `import` |
-
 ## 代码在哪
 
 ```
