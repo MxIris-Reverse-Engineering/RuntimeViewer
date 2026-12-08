@@ -343,13 +343,13 @@ C1. [x] **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖�
 
 C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
    - 验收：要你看。在本机编 Debug 版 App（在本机看效果的例外），Settings › Indexing 打开 Background Indexing、Depth 5，开 My Mac 窗口等批次跑完；记本地 service 的 `vmmap --summary` malloc 在用量（对照同一步骤下打开开关的数值）；Find 搜一个依赖镜像里的类型名能命中，点开结果能看到接口；Report 里批次与 Searchable Interfaces 两行正常
-   - 证据：
+   - 证据：要你看（RuntimeViewer 在公司那台不编译，agent 没有在本机启动 App）：合进常驻检出后，照上面的验收在 App 里走一遍，另看 Settings › Indexing 里「Keep Indexes of Dependencies」紧跟 Depth 的位置与说明文字（第 5 步留下的界面验收）。
 
-7. **文档** —— 改动地图第 22–23 行
+7. [x] **文档** —— 改动地图第 22–23 行
    - 依赖：步骤 6
-   - 行为：用户手册三页、`DerivedData.md`、根 `AGENTS.md` 的后台工作一段、术语表与提案索引的两条后续项都与实现一致
+   - 行为：用户手册三页、`DerivedData.md`、根 `AGENTS.md` 的后台工作一段、术语表与提案索引的后续项都与实现一致
    - 验收：`.github/workflows/wiki.yml` 的链接检查在本地跑一遍 → 无断链
-   - 证据：
+   - 证据：在 `Documentations/Wiki` 下用 `/bin/bash` 原样跑 workflow 里「Check links between pages」的脚本 → 退出码 0；那段脚本不查锚点，新用到的 `#dependencies-searchable-without-an-index`、`#what-cross-references-read`、`Settings-Reference#transformer` 已逐个对照标题核对。手册 Indexing 页新增「Dependencies Searchable Without an Index」一节（附 C1 的实测数字），Memory 与 Derived Data 两节补充；Settings Reference 加开关一行；Find 页的搜索范围与交叉引用两处改写；`DerivedData.md` 第六节补准备路径；根 `AGENTS.md` 的后台工作一段加三句并把「已索引的根不起批次」限定为建索引的批次；术语表登记「为搜索准备」；提案索引「暂缓的后续项」加四行。
 
 **收尾时判断**：要不要配套专题文章（「为搜索准备」的保留规则是调用方契约，倾向写进 `DerivedData.md` 的一节而非另写）；有没有新术语（「为搜索准备 / search preparation」，倾向登记）。结论写进决策日志。
 
@@ -378,3 +378,4 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 后续项：读回语料的两处既有开销 | 不在本提案范围，第 7 步写进提案索引的「暂缓的后续项」：派生数据容器打开时一次解压全部分段（`RuntimeDerivedDataContainer.swift`），改成按需解压、读完即放，每次读回大语料少约 41 MB；并发的几次读回各自看到同样的剩余空间、开读前不预留（`RuntimeInterfaceCorpusStore.continueRead`），可能短暂超出上限。 |
 | 2026-12-08 | 第 5 步完成；Transformer 变化后的重新派发挂在 `corporaRebuilt` 上 | 原设想是索引协调器自己按两秒静止计时。语料协调器重建时调 `evictInterfaceCorpus(for: nil)` 清掉已登记的存盘语料，各自计时可能把新批次刚准备好的镜像也清掉，所以改为等语料协调器重建完再派发；派发前只取消 Transformer 不同的 `.search` 批次。已知的小重复：重新派发正好碰上一轮 Always Index 派发时同一行可能派两次，Manager 按根去重拿回同一批次，与既有的条目变化分支相同，不改。设计一节已按实际改写。 |
 | 2026-12-08 | 第 6 步完成 | 实现者自己定的细节：引擎在同一次调用里先发「可搜」再发「已索引」，两路都按顺序转到主队列，所以保留索引的 `.built` 不会再触发构建请求、历史只记一条；协调器正好有同一镜像的请求开着时，取走它的进度标记，避免请求结束时再记一条；已记成 built 的镜像再收到 `.restored`（引擎对内存里已有的语料也回 `.restored`）不处理，免得打印出的语料被列进「读回」组；`.built(isIndexed: false)` 顺手从 Transformer 重建清单里去掉，免得重建时对没有索引的镜像发注定被拒的请求；范围选择器的私有属性改名 `engineImagePaths`，两份清单并行取、可搜清单失败按空集。接受一个小空档：改 Transformer 时旧批次里还在进行的准备可能在语料被清掉之后才回来，协调器会短暂把它记成 built，直到新批次重新准备完覆盖（准备结果不带 Transformer，分不出新旧）。 |
+| 2026-12-08 | 第 7 步完成；改动地图第 7 步多出的几处 | 「删除派生数据」那句原写可搜的都不会失效，已改正为只存在盘上的依赖镜像会掉出搜索、直到下次批次重新准备或被打开；根 `AGENTS.md` 里「已索引的根不起批次」对搜索批次已不成立，改为只对建索引的批次成立。根 `AGENTS.md` 在 next 上本已约 79 KB、超过它自己写的 64 KiB 上限（提案索引已有「根 `AGENTS.md` 压回 64 KiB 以内」一条后续项），这次只加三句并指向 `DerivedData.md`。几处文档里指向本提案的链接写的是 `draft-…`，落地取号时一并改名。 |

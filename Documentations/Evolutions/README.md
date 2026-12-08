@@ -232,6 +232,10 @@
 | 去掉 IssueReporting 的 `-Onone` 例外 | [0120](0120-optimized-debug-dependencies.md)「后续项」 | 小 | Swift 6.4.2 在 `-O` 加 `DEBUG` 下编 swift-issue-reporting 的 Swift Testing 对接代码会崩；换了工具链后在覆盖文件与 `Tuist/Package.swift` 里一起试着去掉 |
 | 侧边栏滚动、展开卡顿在真 App 里采样 | [0123](0123-sidebar-outline-refresh-performance.md)「非目标」 | 待查 | 用户报过行数多时滚动、展开掉帧，离屏基准测试里滚动每帧 0.25–5 ms、展开约 1 ms，复现不出来；要在真 App 的大镜像里用 `sample` 或 signpost 找原因 |
 | `RuntimeObjectCellView` 的布局重写 | [0123](0123-sidebar-outline-refresh-performance.md)「非目标」 | 中 | 去掉嵌套栈视图，实测刷新可再减一半；它被侧边栏、Inspector 的四个页面和特化类型选择器共用，又在 App target 里、包级测试碰不到，用户定了等 0123 落地再测后另议 |
+| Open Quickly 的对象搜索覆盖放掉了索引的镜像 | [draft](draft-corpus-first-search-indexing.md)「非目标」 | 中 | 后台索引为搜索准备时，依赖镜像建完语料就放掉索引，Open Quickly 的对象只取已索引镜像，这些镜像要等被打开才出现；要把每个镜像的对象名单也存进派生数据，读回即可列出（Find 的文本搜索已能按类型名找到它们） |
+| 关系搜索与交叉引用覆盖放掉了索引的镜像 | [draft](draft-corpus-first-search-indexing.md)「非目标」 | 大 | 子类、遵循等关系搜索、Inspector 的关系列表与交叉引用都要读 section，放掉索引的依赖镜像因此不在其中；要另存一份紧凑的关系表，或在查询时按需建索引 |
+| 派生数据容器按需解压分段、读完即放 | [draft](draft-corpus-first-search-indexing.md) 决策日志（检查点 C1） | 小 | 打开容器时一次解压全部分段（`RuntimeDerivedDataContainer.swift`）；改成按需解压、读完即放，每次读回大语料（如 AppKit）的瞬时开销少约 41 MB |
+| 并发读回开读前预留空间 | [draft](draft-corpus-first-search-indexing.md) 决策日志（检查点 C1） | 小 | 并发的几次读回各自看到同样的剩余空间、开读前不预留（`RuntimeInterfaceCorpusStore.continueRead`），可能短暂超出语料的常驻上限 |
 
 ## 与 `Plans/` 的关系
 

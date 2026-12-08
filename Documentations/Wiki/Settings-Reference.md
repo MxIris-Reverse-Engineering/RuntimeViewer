@@ -168,6 +168,7 @@ See [Indexing and Derived Data](Indexing-and-Derived-Data) for how background in
 |---|---|---|
 | **Discover from Main Executable** | On | Indexes the main executable of the source's process and the images it links. |
 | **Depth** | 1 | How many levels of links to follow, from 1 to 5. |
+| **Keep Indexes of Dependencies** | Off | Applies to the images Heuristic Discovery and the **Recursive** Always Index rows reach by following links. Off, a dependency's index is let go once its searchable interface is saved as derived data, and one whose interface derived data holds already is not indexed at all, which saves memory. Find's **Text**, **Regular Expression** and **Members** searches still find these images; Open Quickly's object search, the Inspector's subclass and conformance lists, Find's type modes and cross references reach one only once you open it. On, every image stays indexed. The main executable, the Always Index images themselves, images you opened and images outside a dyld shared cache keep their index either way, and so does every image while **Keep Interfaces Searchable** is off. Takes effect the next time indexing starts; dimmed while **Enable Background Indexing** is off. See [Indexing and Derived Data](Indexing-and-Derived-Data#dependencies-searchable-without-an-index). |
 
 ### Always Index
 
@@ -194,7 +195,7 @@ See [Find and Cross References](Find-and-Cross-References) for what these do to 
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Keep Interfaces Searchable** | On | Makes indexed images searchable for Find's **Text**, **Regular Expression** and **Members** modes. Off, those modes find nothing, and the naming word cloud cannot count member names. |
+| **Keep Interfaces Searchable** | On | Makes indexed images searchable for Find's **Text**, **Regular Expression** and **Members** modes. Off, those modes find nothing, the naming word cloud cannot count member names, and background indexing keeps every image indexed (see **Keep Indexes of Dependencies**). |
 | **Resident Limit (MB)** | 64 | How much of the searchable interfaces stays in memory, from 32 to 4096 MB in steps of 32. See [Indexing and Derived Data](Indexing-and-Derived-Data#memory). |
 
 ### Cross References
