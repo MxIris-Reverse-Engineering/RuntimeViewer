@@ -48,6 +48,7 @@ extension RuntimeEngine {
         registrar.registerProgress(TypeRelationshipsCommand.self)
         registrar.register(InterfaceCorpusCoverageCommand.self)
         registrar.register(IndexedImagePathsCommand.self)
+        registrar.register(SearchableImagePathListCommand.self)
         registrar.register(EvictInterfaceCorpusCommand.self)
         registrar.register(SetInterfaceCorpusResidentByteLimitCommand.self)
         registrar.registerAnsweredInThisProcess(DyldRootPathCommand.self)

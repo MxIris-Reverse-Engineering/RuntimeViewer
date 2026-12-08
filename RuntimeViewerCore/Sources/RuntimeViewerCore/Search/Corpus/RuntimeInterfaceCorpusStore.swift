@@ -280,6 +280,12 @@ actor RuntimeInterfaceCorpusStore {
         Set(storedCorpora.keys)
     }
 
+    /// The images a search reads: their corpus in memory, or held by
+    /// derived data — under whichever configuration.
+    var searchableImagePaths: Set<String> {
+        Set(corpora.keys).union(storedCorpora.keys)
+    }
+
     /// The image's corpus, if it is in memory.
     func corpus(for imagePath: String) -> ImageCorpus? {
         corpora[imagePath]

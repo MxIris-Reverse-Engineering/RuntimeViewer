@@ -91,6 +91,7 @@ struct SharedCacheRoutingDeclarationTests {
         Declaration(RuntimeEngine.CorpusMembersCommand(imagePath: imagePath, options: nil), .subjectImageOwner),
         Declaration(RuntimeEngine.TypeRelationshipsCommand(query: .init(text: "NSObject", relationship: .descendants)), .everyParticipant),
         Declaration(RuntimeEngine.IndexedImagePathsCommand(), .everyParticipant),
+        Declaration(RuntimeEngine.SearchableImagePathListCommand(), .everyParticipant),
         // Each engine's corpus coverage and budget are its own.
         Declaration(RuntimeEngine.InterfaceCorpusCoverageCommand(), .servingEngine),
         Declaration(RuntimeEngine.EvictInterfaceCorpusCommand(imagePath: imagePath, keepsStoredCorpora: nil), .subjectImageOwner),

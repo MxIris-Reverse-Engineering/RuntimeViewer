@@ -133,6 +133,9 @@ extension RuntimeEngine.CommandName {
     static let typeRelationships = Self("typeRelationships")
     static let interfaceCorpusCoverage = Self("interfaceCorpusCoverage")
     static let indexedImagePaths = Self("indexedImagePaths")
+    /// Every image with a corpus in memory or in derived data; sent only to
+    /// engines of this build (`RuntimeEngine.preparesImagesForSearch`).
+    static let searchableImagePathList = Self("searchableImagePathList")
     static let evictInterfaceCorpus = Self("evictInterfaceCorpus")
     static let setInterfaceCorpusResidentByteLimit = Self("setInterfaceCorpusResidentByteLimit")
     /// The `DYLD_ROOT_PATH` of the process that owns the peer's images;

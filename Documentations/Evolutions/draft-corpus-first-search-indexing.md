@@ -310,11 +310,11 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
    - 验收：Core 测试里用临时派生数据目录（`DerivedDataTestDirectory`）跑上述测试 → 全过；`SharedCacheRoutingDeclarationTests` 通过
    - 证据：Ultra，Debug，`swift test --skip-build … --filter "ImageSearchPreparationTests|SharedCacheRoutingDeclarationTests|IndexRemoval"` → 退出码 0，`Test run with 18 tests in 4 suites passed`（其中路由声明 42 个用例）。先红：只推测试时 `swift build --build-tests` 退出码 1，报 `no member 'PrepareImageForSearchCommand'`。回归：语料仓库、派生数据、语料快照、远端语料构建、搜索、后台索引 Manager、shared cache 交接与路由、命令注册表、未知命令、交叉引用的所有者路由等 16 个套件 153 个测试通过。
 
-3. **按「有语料」列出可搜的镜像** —— 改动地图第 9–10 行
+3. [x] **按「有语料」列出可搜的镜像** —— 改动地图第 9–10 行
    - 依赖：步骤 2
-   - 行为：`searchableImagePathsListResidentAndStoredCorpora`；`searchableImagePathsCombineTheOwnersAnswers`；`searchFindsAnImageWhoseIndexWasRemoved`
+   - 行为：`searchableImagePathsListResidentAndStoredCorpora`；`searchableImagePathsCombineTheOwnersAnswers`；`searchFindsAnImageWhoseIndexWasRemoved`；另加 `searchableImagePathsAreAskedOnlyOfEnginesOfThisBuild`、`searchableImagePathsSkipAParticipantOfAnotherBuild`
    - 验收：Core 测试通过；其中最后一条在放掉索引后对该镜像的类型名做文本搜索，命中数与放掉前相同
-   - 证据：
+   - 证据：Ultra，Debug，`swift test --skip-build … --filter "SearchableImagePathListTests|SharedCacheSpanningTests|SharedCacheRoutingDeclarationTests|ImageSearchPreparationTests|IndexRemoval"` → 退出码 0，`Test run with 29 tests in 6 suites passed`。`searchFindsAnImageWhoseIndexWasRemoved`：一个引擎放掉 libobjc 的索引、另一个保留，各搜 `NSObject`，命中总数与命中集合相同且大于 0；把前者的内存语料清掉、从派生数据读回重搜，结果仍相同，镜像始终没有重新建索引。先红：只推测试时编译报 `no member 'searchableImagePathList'`。回归：语料仓库、搜索、派生数据、语料快照、成员、远端语料构建、未知命令、命令注册表、shared cache 路由、交叉引用的所有者路由、请求撤回等 15 个套件 118 个测试通过。
 
 4. **后台索引的「为搜索准备」批次** —— 改动地图第 11–13 行
    - 依赖：步骤 2
@@ -368,3 +368,4 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 第 2 步完成；偏离一处：准备命令不标 `indexesSubjectImage` | 这个标记承诺请求返回时两个 section 都在，准备却可能只读回、或建完又放掉；标上会让所有者误报已索引、借用方误记。改由 `prepareImageForSearch` 按结果在所有者与调用方各发一次 `imageDidBecomeSearchable`，结果是保留了索引的 `.built` 时再各发 `imageDidIndex`，借用方记进 `borrowedIndexedImagePaths`。 |
 | 2026-12-08 | 第 2 步实现者自己定的细节 | Mac Catalyst 在 Core 里认得出（`.remote` 加 `RuntimeSource.Identifier.macCatalyst`），已进闸门；闸门看实际回答的引擎（借用镜像看所有者），关着就直接抛 `unknownCommand`、不发命令；放不放以语料确实写进派生数据为准（语料仓库加 `hasStoredCorpus(for:transformer:)`），「用户打开过」放在最后一次等待之后读；`searchableCorpus` 对内存里或已存盘的同设置语料回 `.restored`、否则对单个镜像调现有的 `restore`，正在打印时回 `nil` 让准备加入那次构建；为让「准备途中被打开」能确定性复现，引擎加了内部的 `useInterfaceCorpusStore(_:)` 供测试换仓库。 |
 | 2026-12-08 | 接受一个小空档，不加防护 | 判定能放、开始移除 section 的那一刻恰好到达的前台请求，可能拿到正被移除的 section；结果只是那个镜像再被打开时重建索引（内容区取不到接口时会前台加载重取，`DerivedData.md`「有语料不等于已索引」），代价远小于给引擎加锁。 |
+| 2026-12-08 | 第 3 步完成；可搜清单也只问同一版本的进程 | 与 `preparesImagesForSearch` 同一条闸门，其他版本的引擎直接抛 `unknownCommand`、不发命令（第 6 步范围选择器的回退靠这个错误）；跨镜像时跳过其他版本的参与者（例如借用 shared cache 的注入进程，它的语料都属于已索引镜像，用已索引清单补得上）。公开方法只取一次参与者名单、按名单决定发给谁，不走通用的 `dispatch`，名单中途被清掉也不会漏到旧版进程。 |
