@@ -6,7 +6,7 @@ extension RuntimeEngine {
     ///
     /// Adding a command to Core is one line here plus the matching command
     /// struct in its feature's `RuntimeEngine+<Feature>.swift` — most are in
-    /// `RuntimeEngine+Commands.swift`, others in `+Search` and `+BackgroundIndexing`.
+    /// `RuntimeEngine+Commands.swift`, others in `+Search`, `+SearchPreparation` and `+BackgroundIndexing`.
     /// A command belonging to another module does not come here at all — see
     /// ``addCommandExtension(named:install:)``.
     static func registerBuiltInHandlers(into registrar: RuntimeEngineCommandRegistrar) {
@@ -23,6 +23,7 @@ extension RuntimeEngine {
         registrar.register(CanOpenImageCommand.self)
         registrar.register(RpathsCommand.self)
         registrar.register(DependenciesCommand.self)
+        registrar.register(IsImageSearchableCommand.self)
         registrar.register(ImageNameOfObjectCommand.self)
         registrar.register(ExportModuleInfoCommand.self)
         registrar.registerProgress(ObjectsInImageCommand.self)
@@ -41,12 +42,14 @@ extension RuntimeEngine {
         registrar.registerProgress(BuildInterfaceCorpusCommand.self)
         registrar.register(PrioritizeInterfaceCorpusCommand.self)
         registrar.registerProgress(RestoreInterfaceCorporaCommand.self)
+        registrar.registerProgress(PrepareImageForSearchCommand.self)
         registrar.registerProgress(SearchInterfacesCommand.self)
         registrar.registerProgress(SearchMembersCommand.self)
         registrar.register(CorpusMembersCommand.self)
         registrar.registerProgress(TypeRelationshipsCommand.self)
         registrar.register(InterfaceCorpusCoverageCommand.self)
         registrar.register(IndexedImagePathsCommand.self)
+        registrar.register(SearchableImagePathListCommand.self)
         registrar.register(EvictInterfaceCorpusCommand.self)
         registrar.register(SetInterfaceCorpusResidentByteLimitCommand.self)
         registrar.registerAnsweredInThisProcess(DyldRootPathCommand.self)

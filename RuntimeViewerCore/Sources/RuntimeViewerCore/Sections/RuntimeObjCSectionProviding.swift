@@ -18,6 +18,11 @@ protocol RuntimeObjCSectionProviding: Actor {
     /// catalog knows of none.
     func section(for name: RuntimeObjCName) async throws -> Section?
 
+    /// Drops the image's section, which leaves the image unindexed, and
+    /// detaches it from the cross-image aggregate. The image itself stays in
+    /// the process.
+    func removeSection(for imagePath: String)
+
     func removeAllSections()
 }
 

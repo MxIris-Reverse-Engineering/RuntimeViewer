@@ -808,6 +808,15 @@ import RuntimeViewerCommunication
         func reloadDataAfterBackgroundIndexing() async {
             await base.reloadDataAfterBackgroundIndexing()
         }
+        var preparesImagesForSearch: Bool {
+            base.preparesImagesForSearch
+        }
+        func isImageSearchable(path: String, transformer: Transformer.Configuration) async throws -> Bool {
+            try await base.isImageSearchable(path: path, transformer: transformer)
+        }
+        func prepareImageForSearch(at path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async throws -> RuntimeSearchPreparationResult {
+            try await base.prepareImageForSearch(at: path, transformer: transformer, keepsIndex: keepsIndex)
+        }
     }
 
     /// Holds every background load until `releaseLoad()`, whether or not the
@@ -851,6 +860,15 @@ import RuntimeViewerCommunication
         }
         func reloadDataAfterBackgroundIndexing() async {
             await base.reloadDataAfterBackgroundIndexing()
+        }
+        var preparesImagesForSearch: Bool {
+            base.preparesImagesForSearch
+        }
+        func isImageSearchable(path: String, transformer: Transformer.Configuration) async throws -> Bool {
+            try await base.isImageSearchable(path: path, transformer: transformer)
+        }
+        func prepareImageForSearch(at path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async throws -> RuntimeSearchPreparationResult {
+            try await base.prepareImageForSearch(at: path, transformer: transformer, keepsIndex: keepsIndex)
         }
     }
 }

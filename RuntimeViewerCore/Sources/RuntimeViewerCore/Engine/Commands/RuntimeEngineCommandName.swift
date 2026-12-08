@@ -67,6 +67,10 @@ extension RuntimeEngine.CommandName {
     static let diagnoseImageLoad = Self("diagnoseImageLoad")
     static let isImageLoaded = Self("isImageLoaded")
     static let isImageIndexed = Self("isImageIndexed")
+    /// Whether an image has a corpus under a transformer, for a search
+    /// batch's walk; sent only to engines of this build
+    /// (`RuntimeEngine.preparesImagesForSearch`).
+    static let isImageSearchable = Self("isImageSearchable")
     static let mainExecutablePath = Self("mainExecutablePath")
     static let loadImageForBackgroundIndexing = Self("loadImageForBackgroundIndexing")
     static let canOpenImage = Self("canOpenImage")
@@ -121,6 +125,10 @@ extension RuntimeEngine.CommandName {
     static let prioritizeInterfaceCorpus = Self("prioritizeInterfaceCorpus")
     /// Reads stored corpora without printing; see `RuntimeEngine.restoreInterfaceCorpora(for:transformer:)`.
     static let restoreInterfaceCorpora = Self("restoreInterfaceCorpora")
+    /// Makes one image searchable, indexing it only when no corpus of it is
+    /// at hand; sent only to engines of this build
+    /// (`RuntimeEngine.preparesImagesForSearch`).
+    static let prepareImageForSearch = Self("prepareImageForSearch")
     static let searchInterfaces = Self("searchInterfaces")
     static let searchMembers = Self("searchMembers")
     /// Every member of one image's corpus, object by object; see
@@ -129,6 +137,9 @@ extension RuntimeEngine.CommandName {
     static let typeRelationships = Self("typeRelationships")
     static let interfaceCorpusCoverage = Self("interfaceCorpusCoverage")
     static let indexedImagePaths = Self("indexedImagePaths")
+    /// Every image with a corpus in memory or in derived data; sent only to
+    /// engines of this build (`RuntimeEngine.preparesImagesForSearch`).
+    static let searchableImagePathList = Self("searchableImagePathList")
     static let evictInterfaceCorpus = Self("evictInterfaceCorpus")
     static let setInterfaceCorpusResidentByteLimit = Self("setInterfaceCorpusResidentByteLimit")
     /// The `DYLD_ROOT_PATH` of the process that owns the peer's images;

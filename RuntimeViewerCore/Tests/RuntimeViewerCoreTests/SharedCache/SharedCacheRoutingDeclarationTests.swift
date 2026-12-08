@@ -52,6 +52,8 @@ struct SharedCacheRoutingDeclarationTests {
         // added by the engine itself.
         Declaration(RuntimeEngine.IsImageLoadedCommand(path: imagePath), .servingEngine),
         Declaration(RuntimeEngine.IsImageIndexedCommand(path: imagePath), .subjectImageOwner),
+        // The owner's corpus store has the borrowed image's corpus.
+        Declaration(RuntimeEngine.IsImageSearchableCommand(path: imagePath, transformer: .init()), .subjectImageOwner),
         Declaration(RuntimeEngine.MainExecutablePathCommand(), .servingEngine),
         Declaration(RuntimeEngine.LoadImageCommand(path: imagePath), .subjectImageOwner),
         // A refused load is retraced in the process that tried, with its own
@@ -84,11 +86,14 @@ struct SharedCacheRoutingDeclarationTests {
         Declaration(RuntimeEngine.BuildInterfaceCorpusCommand(imagePath: imagePath, transformer: .init(), isPrioritized: false), .subjectImageOwner),
         Declaration(RuntimeEngine.PrioritizeInterfaceCorpusCommand(imagePath: imagePath), .subjectImageOwner),
         Declaration(RuntimeEngine.RestoreInterfaceCorporaCommand(imagePaths: [imagePath], transformer: .init()), .everyParticipant),
+        // The owner indexes, prints and keeps the corpus of a borrowed image.
+        Declaration(RuntimeEngine.PrepareImageForSearchCommand(imagePath: imagePath, transformer: .init(), keepsIndex: false), .subjectImageOwner),
         Declaration(RuntimeEngine.SearchInterfacesCommand(query: .init(text: "NSObject")), .everyParticipant),
         Declaration(RuntimeEngine.SearchMembersCommand(query: .init(text: "init")), .everyParticipant),
         Declaration(RuntimeEngine.CorpusMembersCommand(imagePath: imagePath, options: nil), .subjectImageOwner),
         Declaration(RuntimeEngine.TypeRelationshipsCommand(query: .init(text: "NSObject", relationship: .descendants)), .everyParticipant),
         Declaration(RuntimeEngine.IndexedImagePathsCommand(), .everyParticipant),
+        Declaration(RuntimeEngine.SearchableImagePathListCommand(), .everyParticipant),
         // Each engine's corpus coverage and budget are its own.
         Declaration(RuntimeEngine.InterfaceCorpusCoverageCommand(), .servingEngine),
         Declaration(RuntimeEngine.EvictInterfaceCorpusCommand(imagePath: imagePath, keepsStoredCorpora: nil), .subjectImageOwner),

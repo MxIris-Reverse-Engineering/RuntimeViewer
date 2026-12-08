@@ -550,7 +550,9 @@ The project uses three Swift Package Manager packages:
   cancelled while another document is on the engine — and the last one leaving cancels the engine's work
   and drops its Report; Cancel, Cancel All and Clear History speak for every window on the engine.
   **Never give a document indexing or corpus state of its own again.** A root already indexed starts no
-  batch at all. **What the engine's process keeps — the Find corpora, the prepared cross references — is
+  index batch at all. A dependency a search batch prepares may be searchable without an index
+  (`Documentations/DerivedData.md` §6).
+  **What the engine's process keeps — the Find corpora, the prepared cross references — is
   never dropped on its own**, not even when the last window leaves (that was tried and reverted: a window
   reopened at once rebuilt everything). The Report navigator's Searchable Interfaces and Cross
   References rows show its size and eject it (`ejectCorpora()`, `ejectPreparations()`), and it comes

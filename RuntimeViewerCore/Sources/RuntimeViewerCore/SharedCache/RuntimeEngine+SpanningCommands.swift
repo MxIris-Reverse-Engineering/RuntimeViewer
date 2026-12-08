@@ -36,6 +36,22 @@ extension RuntimeEngine.IndexedImagePathsCommand: RuntimeEngineSpanningCommand {
     }
 }
 
+// MARK: - Searchable images
+
+extension RuntimeEngine.SearchableImagePathListCommand: RuntimeEngineSpanningCommand {
+    /// A participant served by a process of another build is not asked — it
+    /// may not know the command — and adds nothing: without derived data, a
+    /// corpus it holds is of an image it has indexed, which
+    /// `indexedImagePathList()` lists.
+    func response(across participants: [RuntimeSharedCacheParticipant]) async throws -> [String] {
+        let parts = try await participants.concurrentResults { participant -> [String] in
+            guard participant.engine.preparesImagesForSearch else { return [] }
+            return try await participant.dispatch(self).filter(participant.includesImage)
+        }
+        return Set(parts.joined()).sorted()
+    }
+}
+
 // MARK: - Restoring corpora
 
 extension RuntimeEngine.RestoreInterfaceCorporaCommand: RuntimeEngineSpanningProgressCommand {

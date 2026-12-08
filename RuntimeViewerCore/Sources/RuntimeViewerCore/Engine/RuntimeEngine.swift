@@ -137,6 +137,21 @@ public actor RuntimeEngine {
 
     public internal(set) var loadedImagePaths: Set<String> = []
 
+    /// The images whose index stays in this process: `removeIndex(ofImageAt:)`
+    /// is never asked for them on behalf of search. An image is recorded by
+    /// every load that keeps its index — a request made for the user
+    /// (`loadImage(at:)`, `objects(in:)` and their progress-bearing forms,
+    /// whether it builds the sections or finds them built), a background load
+    /// (`loadImageForBackgroundIndexing(at:)`, which an `.index` batch, a
+    /// search walk loading a root to read its dependencies and a
+    /// specialization's candidates make) and a search preparation that keeps
+    /// the index — each as it starts, before it touches the sections, so a
+    /// preparation deciding whether to remove the index sees a load under
+    /// way. A load that fails leaves the image recorded, which only spares an
+    /// index that some other load built. A search preparation that
+    /// does not keep the index records nothing. Canonical paths.
+    var indexKeepingImagePaths: Set<String> = []
+
     private nonisolated let imageNodesSubject = CurrentValueSubject<[RuntimeImageNode], Never>([])
 
     public nonisolated var imageNodes: [RuntimeImageNode] {
@@ -230,6 +245,10 @@ public actor RuntimeEngine {
     // Internal, not private: `loadImageForBackgroundIndexing(at:)` emits it
     // from RuntimeEngine+BackgroundIndexing.swift.
     nonisolated let imageDidIndexSubject = PassthroughSubject<String, Never>()
+
+    // Internal, not private: `prepareImageForSearch(at:transformer:keepsIndex:)`
+    // emits it, and declares its publisher, in RuntimeEngine+SearchPreparation.swift.
+    nonisolated let imageDidBecomeSearchableSubject = PassthroughSubject<(imagePath: String, result: RuntimeSearchPreparationResult), Never>()
 
     /// In-flight progress routes keyed by the per-round-trip token minted in
     /// `dispatch(_:onProgress:)`. Inbound `progressEvent` pushes look up
@@ -327,8 +346,16 @@ public actor RuntimeEngine {
     /// by the Find navigator; `lazy` for the same reason as
     /// `backgroundIndexingManager`. It reads and writes the process's derived
     /// data when the process turned it on — see `RuntimeDerivedData` — and a
-    /// test gives it a store of its own through `useDerivedDataStore(_:)`.
+    /// test gives it a store of its own through `useDerivedDataStore(_:)`, or
+    /// puts a store of its own in its place through `useInterfaceCorpusStore(_:)`.
     private(set) lazy var interfaceCorpusStore: RuntimeInterfaceCorpusStore = .init(builder: self, derivedData: Self.processDerivedDataStore)
+
+    /// Puts `store` in place of the engine's corpus store — a test's own, one
+    /// that holds a build where the test wants it. Before the engine builds or
+    /// restores anything: what the replaced store holds is gone.
+    func useInterfaceCorpusStore(_ store: RuntimeInterfaceCorpusStore) {
+        interfaceCorpusStore = store
+    }
 
     /// An engine for `source` whose images, when it reads any itself, are
     /// this process's own.
@@ -614,6 +641,23 @@ public actor RuntimeEngine {
         }
     }
 
+    /// Drops the image's Swift, Objective-C and C++ sections, so the image is
+    /// no longer indexed and its parsed index is freed; a later request for
+    /// it builds the sections again, as for an image never indexed.
+    ///
+    /// The image stays in the process — a system framework cannot be closed —
+    /// and so stays in `loadedImagePaths`. Its corpus is not touched: the
+    /// corpus is text, which a search reads without the sections. Whether an
+    /// image may lose its index is the caller's decision; see
+    /// `indexKeepingImagePaths`.
+    func removeIndex(ofImageAt path: String) async {
+        let imagePath = imageCatalog.canonicalImagePath(path)
+        await swiftSectionFactory.removeSection(for: imagePath)
+        await objcSectionFactory.removeSection(for: imagePath)
+        await cPlusPlusSectionFactory.removeSection(for: imagePath)
+        #log(.debug, "Removed the index of: \(imagePath, privacy: .public)")
+    }
+
     /// Defensive backstop for paths that drop an engine without calling `stop()`.
     ///
     /// The primary teardown is the explicit `stop()` above (invoked by
@@ -839,6 +883,9 @@ public actor RuntimeEngine {
     func _objects(in image: String, includesCPlusPlusObjects: Bool = false, includesCPlusPlusClassTemplates: Bool = false) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections: a search preparation deciding meanwhile
+        // whether to remove the image's index sees this request.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image)
@@ -1387,6 +1434,8 @@ extension RuntimeEngine {
     /// that is not cached yet.
     func _loadImage(at path: String, progressContinuation: LoadingEventContinuation? = nil) async throws {
         let canonical = imageCatalog.canonicalImagePath(path)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(canonical)
         do {
             try imageCatalog.prepareImage(at: canonical)
         } catch {
@@ -1570,6 +1619,8 @@ extension RuntimeEngine {
     ) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects with progress in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image, progressContinuation: continuation)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image, progressContinuation: continuation)

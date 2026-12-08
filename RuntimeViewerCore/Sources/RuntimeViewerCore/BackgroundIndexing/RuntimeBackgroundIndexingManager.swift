@@ -14,6 +14,10 @@ public actor RuntimeBackgroundIndexingManager {
         /// The batch loads its images in the serving process, borrowed ones
         /// included; see `indexInServingProcess(imagePaths:reason:)`.
         var loadsInServingProcess = false
+        /// The images of a `.search` batch that keep their index: the roots
+        /// it was asked for — of a batch run for a borrower, the borrower's
+        /// roots among the images handed over.
+        var indexKeepingImagePaths: Set<String> = []
     }
 
     /// A batch waiting for its turn to start one more background load.
@@ -175,8 +179,8 @@ public actor RuntimeBackgroundIndexingManager {
     ///
     /// A batch already under way for the same root is not started twice: its
     /// identifier comes back instead. A root found to be indexed already
-    /// leaves nothing to do — the walk does not look past an indexed image —
-    /// so no batch is started: nothing is announced, the engine is not
+    /// leaves an `.index` batch nothing to do — its walk does not look past an
+    /// indexed image — so no batch is started: nothing is announced, the engine is not
     /// reloaded, and `nil` comes back. Every document on an engine hears every
     /// batch, so such a batch used to land in each one's Report as a row of 0
     /// images whenever the rows were dispatched again — a second window
@@ -187,11 +191,19 @@ public actor RuntimeBackgroundIndexingManager {
     /// background loads of every batch together, not of this one alone; the
     /// value passed last is the one in force. Lowering it lets running loads
     /// finish and holds new ones back until the count is under it.
+    ///
+    /// `mode` says what the batch does with each image: `.index` loads and
+    /// indexes it, `.search` prepares it for search, the root keeping its
+    /// index — and then the walk goes on below an indexed image, and the
+    /// batch is started for a root already searchable and indexed whenever
+    /// something below it is not. A batch under way for the root is handed
+    /// back whatever its mode.
     public func startBatch(
         rootImagePath: String,
         depth: Int,
         maxConcurrency: Int,
-        reason: RuntimeIndexingBatchReason
+        reason: RuntimeIndexingBatchReason,
+        mode: RuntimeIndexingBatchMode = .index
     ) async -> RuntimeIndexingBatchID? {
         backgroundLoadLimit = max(1, maxConcurrency)
         grantBackgroundLoadSlots()
@@ -212,7 +224,8 @@ public actor RuntimeBackgroundIndexingManager {
             return existingId
         }
 
-        let graph = await expandDependencyGraph(roots: [RuntimeIndexingBatchRoot(imagePath: rootImagePath, depth: depth)])
+        let walkMode = effectiveMode(mode)
+        let graph = await expandDependencyGraph(roots: [RuntimeIndexingBatchRoot(imagePath: rootImagePath, depth: depth)], mode: walkMode, indexKeepingImagePaths: [rootImagePath])
 
         // Re-check after the suspension: actor reentrancy means another
         // `startBatch` call for the same root could have raced us through
@@ -231,47 +244,115 @@ public actor RuntimeBackgroundIndexingManager {
         }
 
         // The borrowed images the walk reached are their owners' to index.
-        let items = await handingOverBorrowedImages(of: graph, maxConcurrency: maxConcurrency, reason: reason)
+        let items = await handingOverBorrowedImages(of: graph, rootImagePaths: [rootImagePath], maxConcurrency: maxConcurrency, reason: reason, mode: mode)
         if let existingId = findActiveBatchID(forRootImagePath: rootImagePath) {
             return existingId
         }
 
-        guard !items.isEmpty else { return nil }
+        guard Self.givesWork(items, toBatchIn: walkMode) else { return nil }
 
-        return launchBatch(rootImagePath: rootImagePath, depth: depth, reason: reason, items: items)
+        return launchBatch(rootImagePath: rootImagePath, depth: depth, reason: reason, mode: walkMode, items: items, indexKeepingImagePaths: [rootImagePath])
     }
 
     /// Starts indexing several roots, each with its own depth, as one batch —
     /// what an engine that borrows shared cache images hands this manager,
     /// its engine being their owner. A root or an image another batch is
     /// indexing already is left to that batch, so the borrowers of one image
-    /// never index it twice at once; `nil` comes back when nothing is left.
-    /// The batch is listed under the first root that is left.
+    /// never index it twice at once — unless the image is to keep its index
+    /// and that batch no longer can leave it indexed; `nil` comes back when
+    /// nothing is left.
+    /// The batch is listed under the first root that is left. Every root of a
+    /// `.search` batch keeps its index.
     public func startBatch(
         roots: [RuntimeIndexingBatchRoot],
         maxConcurrency: Int,
-        reason: RuntimeIndexingBatchReason
+        reason: RuntimeIndexingBatchReason,
+        mode: RuntimeIndexingBatchMode = .index
+    ) async -> RuntimeIndexingBatchID? {
+        await startBatch(roots: roots, maxConcurrency: maxConcurrency, reason: reason, mode: mode, indexKeepingImagePaths: Set(roots.map(\.imagePath)))
+    }
+
+    /// `startBatch(roots:maxConcurrency:reason:mode:)` keeping the index of
+    /// `indexKeepingImagePaths` only: an owner runs the images a borrower's
+    /// walk handed over as roots, and only the borrower's own roots among
+    /// them keep their index. Tests use it in place of a root a test process
+    /// cannot load, such as an app's main executable: the libraries it links
+    /// directly are passed as roots that keep no index, as its dependencies.
+    func startBatch(
+        roots: [RuntimeIndexingBatchRoot],
+        maxConcurrency: Int,
+        reason: RuntimeIndexingBatchReason,
+        mode: RuntimeIndexingBatchMode,
+        indexKeepingImagePaths: Set<String>
     ) async -> RuntimeIndexingBatchID? {
         backgroundLoadLimit = max(1, maxConcurrency)
         grantBackgroundLoadSlots()
 
-        let remainingRoots = roots.filter { !isUnderWay($0.imagePath) }
+        let remainingRoots = roots.filter { !isUnderWay($0.imagePath, keepingIndex: indexKeepingImagePaths.contains($0.imagePath)) }
         guard let firstRoot = remainingRoots.first else { return nil }
-        let graph = await expandDependencyGraph(roots: remainingRoots)
-        let handedOverItems = await handingOverBorrowedImages(of: graph, maxConcurrency: maxConcurrency, reason: reason)
+        let walkMode = effectiveMode(mode)
+        let graph = await expandDependencyGraph(roots: remainingRoots, mode: walkMode, indexKeepingImagePaths: indexKeepingImagePaths)
+        let handedOverItems = await handingOverBorrowedImages(of: graph, rootImagePaths: indexKeepingImagePaths, maxConcurrency: maxConcurrency, reason: reason, mode: mode)
         // Re-read after the suspensions: a batch started meanwhile may have
         // taken some of the images.
-        let items = handedOverItems.filter { $0.state.isTerminal || !isUnderWay($0.id) }
-        guard !items.isEmpty else { return nil }
-        return launchBatch(rootImagePath: firstRoot.imagePath, depth: remainingRoots.map(\.depth).max() ?? 0, reason: reason, items: items)
+        let items = handedOverItems.filter { $0.state.isTerminal || !isUnderWay($0.id, keepingIndex: indexKeepingImagePaths.contains($0.id)) }
+        guard Self.givesWork(items, toBatchIn: walkMode) else { return nil }
+        return launchBatch(rootImagePath: firstRoot.imagePath, depth: remainingRoots.map(\.depth).max() ?? 0, reason: reason, mode: walkMode, items: items, indexKeepingImagePaths: indexKeepingImagePaths)
+    }
+
+    /// Whether `items` give a batch in `mode` anything to do. A search walk
+    /// goes on below every prepared image, so on each dispatch it lists again
+    /// the dependencies it cannot resolve or open, as failed: a search batch
+    /// of failed items only — a root with everything in reach prepared — is
+    /// not started, as an index batch is not for an indexed root, whose walk
+    /// stops there. Failed items go along with any image still to run.
+    private static func givesWork(_ items: [RuntimeIndexingTaskItem], toBatchIn mode: RuntimeIndexingBatchMode) -> Bool {
+        guard case .search = mode else { return !items.isEmpty }
+        return items.contains { !$0.state.isTerminal }
+    }
+
+    /// `mode` as this manager's engine can run it: a search batch on an engine
+    /// whose serving process cannot prepare images for search indexes them,
+    /// and walks the way an index batch does.
+    private func effectiveMode(_ mode: RuntimeIndexingBatchMode) -> RuntimeIndexingBatchMode {
+        guard case .search = mode, !engine.preparesImagesForSearch else { return mode }
+        return .index
     }
 
     /// Whether an active batch is indexing `imagePath` already, as its root or
-    /// as an image still to load.
-    private func isUnderWay(_ imagePath: String) -> Bool {
-        activeBatches.values.contains { state in
-            !state.batch.isFinished && !state.batch.isCancelled
-                && (state.batch.rootImagePath == imagePath || state.batch.items.contains { $0.id == imagePath && !$0.state.isTerminal })
+    /// as an image still to load — and, when `keepsIndex` is true, will leave
+    /// it indexed.
+    ///
+    /// A search batch that has the image as a dependency not started yet is
+    /// told to keep its index, and so takes it. One already preparing it
+    /// without keeping the index, or done with it, does not count: the image
+    /// is run again in a batch that keeps it, whose preparation records it as
+    /// keeping its index before loading — so the other preparation leaves the
+    /// index alone, or the new one builds it again. An owner meets this when a
+    /// borrower hands over, as a root keeping its index, an image a search
+    /// batch of the owner's reached as a dependency.
+    private func isUnderWay(_ imagePath: String, keepingIndex keepsIndex: Bool) -> Bool {
+        for (identifier, state) in activeBatches where !state.batch.isFinished && !state.batch.isCancelled {
+            let unfinishedItem = state.batch.items.first { $0.id == imagePath && !$0.state.isTerminal }
+            guard state.batch.rootImagePath == imagePath || unfinishedItem != nil else { continue }
+            guard keepsIndex, !Self.keepsIndex(of: imagePath, in: state) else { return true }
+            if unfinishedItem?.state == .pending {
+                activeBatches[identifier]?.indexKeepingImagePaths.insert(imagePath)
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Whether the batch of `state` leaves `imagePath` indexed once it has run
+    /// it: an index batch always, a search batch when the image keeps its
+    /// index there.
+    private static func keepsIndex(of imagePath: String, in state: BatchState) -> Bool {
+        switch state.batch.mode {
+        case .index:
+            true
+        case .search(_, let keepsDependencyIndexes):
+            keepsDependencyIndexes || state.indexKeepingImagePaths.contains(imagePath)
         }
     }
 
@@ -281,10 +362,17 @@ public actor RuntimeBackgroundIndexingManager {
     /// batch has, marked as borrowed by this engine. An owner walks below
     /// them itself: its process can read the dependencies of an image the
     /// serving process here never loaded.
+    ///
+    /// They go over in the `mode` this batch was asked for — `.search` even
+    /// when this engine runs it as `.index`, the owner's process preparing
+    /// images for search where this one cannot — and the ones among
+    /// `rootImagePaths` keep their index there, as they would have here.
     private func handingOverBorrowedImages(
         of graph: DependencyGraph,
+        rootImagePaths: Set<String>,
         maxConcurrency: Int,
-        reason: RuntimeIndexingBatchReason
+        reason: RuntimeIndexingBatchReason,
+        mode: RuntimeIndexingBatchMode
     ) async -> [RuntimeIndexingTaskItem] {
         var keptItems: [RuntimeIndexingTaskItem] = []
         var handOvers: [ObjectIdentifier: (manager: RuntimeBackgroundIndexingManager, roots: [RuntimeIndexingBatchRoot])] = [:]
@@ -300,7 +388,8 @@ public actor RuntimeBackgroundIndexingManager {
         await engine.recordHandedOverImages(handOvers.values.flatMap { $0.roots.map(\.imagePath) })
         let borrowedReason = RuntimeIndexingBatchReason.borrowed(borrowerName: engine.borrowerName, reason: reason)
         for handOver in handOvers.values {
-            _ = await handOver.manager.startBatch(roots: handOver.roots, maxConcurrency: maxConcurrency, reason: borrowedReason)
+            let handedOverRootImagePaths = Set(handOver.roots.map(\.imagePath)).intersection(rootImagePaths)
+            _ = await handOver.manager.startBatch(roots: handOver.roots, maxConcurrency: maxConcurrency, reason: borrowedReason, mode: mode, indexKeepingImagePaths: handedOverRootImagePaths)
         }
         return keptItems
     }
@@ -317,7 +406,7 @@ public actor RuntimeBackgroundIndexingManager {
             .filter { seenImagePaths.insert($0).inserted }
             .map { RuntimeIndexingTaskItem(id: $0, resolvedPath: $0, state: .pending, hasPriorityBoost: false) }
         guard let firstItem = items.first else { return }
-        let id = launchBatch(rootImagePath: firstItem.id, depth: 0, reason: reason, items: items, loadsInServingProcess: true)
+        let id = launchBatch(rootImagePath: firstItem.id, depth: 0, reason: reason, mode: .index, items: items, loadsInServingProcess: true)
         await activeBatches[id]?.drivingTask?.value
     }
 
@@ -325,16 +414,19 @@ public actor RuntimeBackgroundIndexingManager {
         rootImagePath: String,
         depth: Int,
         reason: RuntimeIndexingBatchReason,
+        mode: RuntimeIndexingBatchMode,
         items: [RuntimeIndexingTaskItem],
+        indexKeepingImagePaths: Set<String> = [],
         loadsInServingProcess: Bool = false
     ) -> RuntimeIndexingBatchID {
         let id = RuntimeIndexingBatchID()
         let batch = RuntimeIndexingBatch(
             id: id, rootImagePath: rootImagePath, depth: depth,
             reason: reason, items: items,
-            isCancelled: false, isFinished: false
+            isCancelled: false, isFinished: false,
+            mode: mode
         )
-        let state = BatchState(batch: batch, startOrder: nextBatchStartOrder, loadsInServingProcess: loadsInServingProcess)
+        let state = BatchState(batch: batch, startOrder: nextBatchStartOrder, loadsInServingProcess: loadsInServingProcess, indexKeepingImagePaths: indexKeepingImagePaths)
         nextBatchStartOrder &+= 1
         activeBatches[id] = state
         emit(.batchStarted(batch))
@@ -394,9 +486,9 @@ public actor RuntimeBackgroundIndexingManager {
         var remainingDepthsByImagePath: [String: Int] = [:]
     }
 
-    func expandDependencyGraph(rootPath: String, depth: Int)
+    func expandDependencyGraph(rootPath: String, depth: Int, mode: RuntimeIndexingBatchMode = .index)
         async -> [RuntimeIndexingTaskItem] {
-        await expandDependencyGraph(roots: [RuntimeIndexingBatchRoot(imagePath: rootPath, depth: depth)]).items
+        await expandDependencyGraph(roots: [RuntimeIndexingBatchRoot(imagePath: rootPath, depth: depth)], mode: mode, indexKeepingImagePaths: [rootPath]).items
     }
 
     /// The walk from every root at once, one visited set for all of them.
@@ -408,7 +500,24 @@ public actor RuntimeBackgroundIndexingManager {
     /// owner walks them. A root of the shared cache no process loaded yet — an
     /// Always Index row now resolves against every shared cache image — is
     /// loaded before its dependencies are read, when it has any to follow.
-    func expandDependencyGraph(roots: [RuntimeIndexingBatchRoot]) async -> DependencyGraph {
+    ///
+    /// An `.index` walk stops at an image indexed already, below which
+    /// everything was indexed with it. A `.search` walk goes through indexed
+    /// images — indexed is not searchable — and leaves out an image already
+    /// searchable under its transformer while still walking below it: what
+    /// lies below was not necessarily made searchable with it. An image among
+    /// `indexKeepingImagePaths` — a root that keeps its index — is left out
+    /// only when it is indexed too, or it would stay without the index its
+    /// batch promises: its corpus is read back on a later launch, its index
+    /// is not. A borrowed image is listed whether or not it is searchable,
+    /// for its owner's walk to decide, and to go below it where this process
+    /// cannot.
+    func expandDependencyGraph(
+        roots: [RuntimeIndexingBatchRoot],
+        mode: RuntimeIndexingBatchMode = .index,
+        indexKeepingImagePaths: Set<String>
+    ) async -> DependencyGraph {
+        let searchTransformer: Transformer.Configuration? = if case .search(let transformer, _) = mode { transformer } else { nil }
         var visited: Set<String> = []
         var graph = DependencyGraph()
         let rootPaths = Set(roots.map(\.imagePath))
@@ -439,7 +548,7 @@ public actor RuntimeBackgroundIndexingManager {
             // treat the image as unindexed; loadImageForBackgroundIndexing will
             // surface a real failure later. This matches Evolution 0002 Alt D:
             // failure ≠ indexed.
-            if (try? await engine.isImageIndexed(path: path)) == true { continue }
+            if searchTransformer == nil, (try? await engine.isImageIndexed(path: path)) == true { continue }
 
             let isRoot = rootPaths.contains(path)
             // Non-root paths that can't be opened as MachO go straight to
@@ -461,9 +570,13 @@ public actor RuntimeBackgroundIndexingManager {
                 }
             }
 
-            graph.items.append(.init(id: path, resolvedPath: path,
-                                     state: .pending, hasPriorityBoost: false))
-            graph.remainingDepthsByImagePath[path] = remainingDepth
+            if let searchTransformer, await isPrepared(path, transformer: searchTransformer, keepsIndex: indexKeepingImagePaths.contains(path)) {
+                // Prepared already: no item, but its dependencies are walked.
+            } else {
+                graph.items.append(.init(id: path, resolvedPath: path,
+                                         state: .pending, hasPriorityBoost: false))
+                graph.remainingDepthsByImagePath[path] = remainingDepth
+            }
             guard remainingDepth > 0 else { continue }
 
             if isRoot, engine.isOwnedSharedCacheImage(path), !(await engine.canOpenImage(at: path)) {
@@ -500,6 +613,19 @@ public actor RuntimeBackgroundIndexingManager {
             }
         }
         return graph
+    }
+
+    /// Whether a search walk leaves `path` out: searchable under `transformer`,
+    /// indexed too when it keeps its index, and not borrowed. A borrowed image
+    /// goes to its owner, whose walk decides — and goes below it.
+    private func isPrepared(_ path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async -> Bool {
+        guard await engine.ownerBackgroundIndexingManager(forImageAt: path) == nil else { return false }
+        // `try?`: an image whose answer fails is prepared, which reads its
+        // corpus back when there is one, and indexes it when it keeps its
+        // index.
+        guard (try? await engine.isImageSearchable(path: path, transformer: transformer)) == true else { return false }
+        guard keepsIndex else { return true }
+        return (try? await engine.isImageIndexed(path: path)) == true
     }
 
     private func runBatch(id: RuntimeIndexingBatchID) async {
@@ -626,8 +752,12 @@ public actor RuntimeBackgroundIndexingManager {
         emit(.taskStarted(batchID: batchID, path: path))
         do {
             try Task.checkCancellation()
-            if activeBatches[batchID]?.loadsInServingProcess == true {
+            let state = activeBatches[batchID]
+            if state?.loadsInServingProcess == true {
                 try await engine.loadImageForBackgroundIndexingInServingProcess(at: path)
+            } else if case .search(let transformer, let keepsDependencyIndexes)? = state?.batch.mode, engine.preparesImagesForSearch {
+                let keepsIndex = keepsDependencyIndexes || state?.indexKeepingImagePaths.contains(path) == true
+                _ = try await engine.prepareImageForSearch(at: path, transformer: transformer, keepsIndex: keepsIndex)
             } else {
                 try await engine.loadImageForBackgroundIndexing(at: path)
             }

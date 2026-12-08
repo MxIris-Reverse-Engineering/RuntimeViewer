@@ -111,6 +111,56 @@ import Testing
         #expect(engines.owner.loadedOrder().filter { $0 == "/System/E" }.count == 1)
     }
 
+    private static let searchMode = RuntimeIndexingBatchMode.search(transformer: .default, keepsDependencyIndexes: false)
+
+    @Test("An image handed over to keep its index, that a search batch of the owner has as a dependency not started yet, keeps its index there")
+    func handedOverImageKeepsItsIndexInAnOwnerBatchNotAtItYet() async throws {
+        let engines = makeEngines()
+        engines.owner.program(path: "/App", .init(dependencies: [("X", "/System/X")]))
+        engines.owner.program(path: "/System/X", .init())
+        engines.borrower.program(path: "/System/X", .init())
+        engines.borrower.borrow("/System/X", from: engines.ownerManager)
+        // The owner's batch stays on its root, /System/X pending behind it.
+        engines.owner.holdNextSearchPreparation(of: "/App")
+        let ownerBatch = await engines.ownerManager.startBatch(rootImagePath: "/App", depth: 1, maxConcurrency: 1, reason: .appLaunch, mode: Self.searchMode)
+        #expect(ownerBatch != nil)
+        #expect(await waitUntil { engines.owner.isSearchPreparationHeld(of: "/App") })
+
+        // The borrower's Always Index row, a root keeping its index.
+        _ = await engines.borrowerManager.startBatch(
+            roots: [RuntimeIndexingBatchRoot(imagePath: "/System/X", depth: 0)],
+            maxConcurrency: 1, reason: .alwaysIndex(identifier: "X"), mode: Self.searchMode
+        )
+        engines.owner.releaseHeldSearchPreparation(of: "/App")
+
+        #expect(await waitUntil { engines.owner.searchPreparationCalls().contains { $0.path == "/System/X" } })
+        #expect(await waitUntil { engines.owner.searchPreparationCalls().filter { $0.path == "/System/X" }.contains { $0.keepsIndex } })
+        #expect(await engines.owner.isImageIndexed(path: "/System/X"))
+    }
+
+    @Test("An image handed over to keep its index, that a search batch of the owner is preparing without keeping it, is prepared again keeping it")
+    func handedOverImageIsPreparedAgainWhenTheOwnerBatchIsAtIt() async throws {
+        let engines = makeEngines()
+        engines.owner.program(path: "/App", .init(dependencies: [("X", "/System/X")]))
+        engines.owner.program(path: "/System/X", .init())
+        engines.borrower.program(path: "/System/X", .init())
+        engines.borrower.borrow("/System/X", from: engines.ownerManager)
+        engines.owner.holdNextSearchPreparation(of: "/System/X")
+        let ownerBatch = await engines.ownerManager.startBatch(rootImagePath: "/App", depth: 1, maxConcurrency: 2, reason: .appLaunch, mode: Self.searchMode)
+        #expect(ownerBatch != nil)
+        #expect(await waitUntil { engines.owner.isSearchPreparationHeld(of: "/System/X") })
+
+        _ = await engines.borrowerManager.startBatch(
+            roots: [RuntimeIndexingBatchRoot(imagePath: "/System/X", depth: 0)],
+            maxConcurrency: 2, reason: .alwaysIndex(identifier: "X"), mode: Self.searchMode
+        )
+        #expect(await waitUntil { engines.owner.searchPreparationCalls().filter { $0.path == "/System/X" }.contains { $0.keepsIndex } })
+        engines.owner.releaseHeldSearchPreparation(of: "/System/X")
+
+        #expect(await waitUntil { engines.owner.searchPreparationCalls().filter { $0.path == "/System/X" }.count == 2 })
+        #expect(await engines.owner.isImageIndexed(path: "/System/X"))
+    }
+
     @Test("An owner loads a shared cache root no process has loaded before it reads the root's dependencies")
     func ownerLoadsAnUnloadedRootFirst() async throws {
         let engines = makeEngines()

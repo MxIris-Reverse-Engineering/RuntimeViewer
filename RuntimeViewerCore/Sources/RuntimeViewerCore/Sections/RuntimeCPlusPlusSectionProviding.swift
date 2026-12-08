@@ -20,6 +20,10 @@ protocol RuntimeCPlusPlusSectionProviding: Actor {
     /// keeps a hidden copy of.
     func section(definingClassWithMangledTypeName mangledTypeName: String) async throws -> Section?
 
+    /// Drops the image's section and what the process's C++ stores keep for
+    /// the image.
+    func removeSection(for imagePath: String)
+
     func removeAllSections()
 }
 

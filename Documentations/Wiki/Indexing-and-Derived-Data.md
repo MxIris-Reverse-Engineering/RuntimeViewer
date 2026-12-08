@@ -12,12 +12,17 @@ Objective-C and Swift metadata, so that its classes and types are known. An imag
 - when you open it — in the sidebar, the jump bar, Open Quickly or the start page;
 - when you click **Load now**, load it with **Load Frameworks**, or include it in
   **Export Multiple Images…**;
-- when background indexing reaches it.
+- when background indexing reaches it — though the images it reaches by following links may only be
+  made searchable; see [Dependencies Searchable Without an Index](#dependencies-searchable-without-an-index).
 
 Once indexed, an image's objects are found by Open Quickly, its classes take part in the Inspector's
 subclass and conformance lists and in Find's type queries, and its interfaces are made searchable for
 Find's text and member searches; see
 [Find and Cross References](Find-and-Cross-References#where-results-come-from).
+
+An image can be *searchable* without being indexed: Find's **Text**, **Regular Expression** and
+**Members** searches read a printed copy of its interfaces, which can be read back from
+[derived data](#derived-data) without loading the image. Everything else listed above needs the index.
 
 ## Background Indexing
 
@@ -46,6 +51,49 @@ values finish sooner, but an image you open meanwhile loads more slowly; no new 
 while it loads.
 
 Turning **Enable Background Indexing** off cancels the indexing under way.
+
+### Dependencies Searchable Without an Index
+
+Following links to a depth of 5 reaches hundreds of images, and an image's index stays in the memory
+of the source's process for as long as the process runs — tens of megabytes for a large framework such
+as SwiftUI. Those dependencies are mostly indexed so that Find can search them, and Find's text and
+member searches need only their searchable interfaces. So while
+**Settings › Search › Keep Interfaces Searchable** is on, the images that Heuristic Discovery and the
+**Recursive** Always Index rows reach by following links are made searchable instead of kept indexed:
+
+- A dependency whose searchable interface is in [derived data](#derived-data) already is read back
+  from disk. It is not loaded or indexed at all, so with derived data in place a batch of hundreds of
+  images ends in moments.
+- Any other dependency is indexed, its interface printed and saved as derived data, and then its index
+  is let go.
+
+These images keep their index all the same:
+
+- the main executable and each Always Index image itself — a **Recursive** row lets go of the images
+  it links, not of its own;
+- the images you open, load or have indexed, including one you open while background indexing is
+  working on it;
+- the images derived data cannot hold, so their index is all there is: images outside a dyld shared
+  cache, such as an app's own frameworks, and the images of a source derived data does not cover;
+- the images that were indexed already.
+
+A dependency without an index is still found by **Text**, **Regular Expression** and **Members**
+searches, and is listed by Find's scope chooser. Open Quickly's object search, the Inspector's subclass
+and conformance lists, Find's type modes and cross references reach it only once you open it, which
+indexes it again — under a second for a small image, a few seconds for a framework the size of
+SwiftUI — and it then stays indexed. To have the dependencies covered everywhere from the start, turn
+on **Settings › Indexing › Keep Indexes of Dependencies**, under **Depth**, or add the images to
+Always Index. That switch, like turning **Keep Interfaces Searchable** off, keeps every image indexed.
+
+Changing the switch takes effect the next time indexing starts: the images already let go are not
+indexed again, and those already kept are not let go. Changing the
+[Transformer settings](Settings-Reference#transformer) while background indexing is on — with the
+Heuristic Discovery or Always Index rows that reached them on too — makes the dependencies searchable
+again under the new settings, indexing and letting go of the ones whose interfaces derived data does
+not hold under them. The images that kept their index are made searchable again either way. With
+background indexing off, a dependency without an index drops out of Find's searches after a change to
+the Transformer settings, until indexing next runs — at the next launch, or once you turn it back
+on — or you open the image.
 
 ## The Report Navigator
 
@@ -117,6 +165,14 @@ default:
 - *Cross references* — **Keep Cross References Ready** reads images until the limit is full, and leaves
   the rest to the queries that need them; a query drops the images queried least recently.
 
+The indexes take memory too, and no limit or eject button applies to them: an image stays indexed for
+as long as the source's process runs. That is why background indexing lets go of the dependencies'
+indexes by default; see
+[Dependencies Searchable Without an Index](#dependencies-searchable-without-an-index). In one
+measurement, the 457 images TextEdit links to a depth of 5 left about 365 MB in the process with every
+index kept, about 100 MB with the dependencies' indexes let go, and about 70 MB once derived data held
+all their interfaces.
+
 ## Derived Data
 
 The searchable interfaces of the images in a dyld shared cache are saved on disk once printed, so that
@@ -127,6 +183,11 @@ outside a cache, and a file read alone, keep nothing. The Always Index images ar
 before they are indexed, so they are searchable at once; the Report lists them under
 **Restored from Derived Data**.
 
+An image whose interfaces are read back is searchable without an index. Background indexing relies on
+that for the dependencies it reaches: one whose interfaces derived data holds is read back instead of
+loaded and indexed, and one it has to index is let go of once its interfaces are saved; see
+[Dependencies Searchable Without an Index](#dependencies-searchable-without-an-index).
+
 What is saved belongs to the system version and to the build of Runtime Viewer that saved it: a system
 update or another build of the app starts over, and what nothing has used for 14 days is removed. A file
 paired with this Mac's cache shares this Mac's saved interfaces. A dyld shared cache you open as a
@@ -135,12 +196,15 @@ they are removed only when you delete the derived data.
 
 **Settings › Indexing › Derived Data** shows the **Location** — `~/Library/Caches/com.JH.RuntimeViewer/DerivedData`
 — and **Size**, with **Show in Finder** and **Delete Derived Data…**; **RuntimeViewer › Delete Derived Data…**
-does the same. Deleting asks first, and removes the SDK index of imported type names as well. Nothing
-searchable now stops being searchable; what was deleted is made again the next time it is needed.
+does the same. Deleting asks first, and removes the SDK index of imported type names as well. What was
+deleted is made again the next time it is needed. A dependency whose index was let go, though, cannot
+be printed again until it is indexed: one whose interfaces were only on disk drops out of Find's text
+and member searches — the Report marks it failed — until background indexing next reaches it, at the
+next launch for example, or until you open it.
 
 ## Related Pages
 
-- [Find and Cross References](Find-and-Cross-References) — searching what is indexed.
+- [Find and Cross References](Find-and-Cross-References) — searching what is indexed or searchable.
 - [Installation and Updates](Installation-and-Updates#where-runtime-viewer-keeps-its-data) — where
   Runtime Viewer keeps its other data.
 - [Runtime Sources](Runtime-Sources) — what a source is, and Load Frameworks.

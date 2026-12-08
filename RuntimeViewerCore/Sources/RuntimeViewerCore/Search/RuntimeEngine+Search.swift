@@ -125,6 +125,32 @@ extension RuntimeEngine {
         try await dispatch(IndexedImagePathsCommand())
     }
 
+    /// Every image a text or member search reads: the corpora in memory and
+    /// the ones derived data holds, under whichever transformer they were
+    /// printed with. An image can be here without being indexed — its index
+    /// removed once its corpus was stored
+    /// (`prepareImageForSearch(at:transformer:keepsIndex:)`) — and indexed
+    /// without being here, before its corpus is built.
+    ///
+    /// Asked only of engines served by a process of this build
+    /// (`preparesImagesForSearch`): throws
+    /// `RuntimeNetworkRequestError.unknownCommand(named:)` without asking for
+    /// any other. An engine that borrows shared cache images is answered by
+    /// those of its participants that are: its owners, and itself when it is.
+    public func searchableImagePathList() async throws -> [String] {
+        let command = SearchableImagePathListCommand()
+        // What `dispatch(_:)` does for a request about every image, with the
+        // gate in between: the participants are taken once, so the request
+        // never reaches a serving process the gate kept it from.
+        if let participants = spanningParticipants() {
+            return try await command.response(across: participants)
+        }
+        guard preparesImagesForSearch else {
+            throw RuntimeNetworkRequestError.unknownCommand(named: SearchableImagePathListCommand.commandName)
+        }
+        return try await dispatchToServingProcess(command)
+    }
+
     /// Drops one image's corpus, or every corpus when `imagePath` is `nil` —
     /// the one in memory and the one derived data holds alike, which a search
     /// no longer reads back until the image is asked for again. A build under
@@ -258,6 +284,10 @@ extension RuntimeEngine {
 
     func _setInterfaceCorpusResidentByteLimit(_ byteLimit: Int) async {
         await interfaceCorpusStore.setResidentByteLimit(byteLimit)
+    }
+
+    func _searchableImagePaths() async -> Set<String> {
+        await interfaceCorpusStore.searchableImagePaths
     }
 
     /// Every image with both sections cached — the same predicate as
@@ -498,6 +528,15 @@ extension RuntimeEngine {
         static var commandName: String { CommandName.indexedImagePaths.commandName }
         func perform(on engine: RuntimeEngine) async throws -> [String] {
             await engine.indexedImagePaths().sorted()
+        }
+    }
+
+    /// About every image: each participant lists the corpora its own store
+    /// holds. Sent only where `preparesImagesForSearch` holds.
+    struct SearchableImagePathListCommand: RuntimeEngineCommand {
+        static var commandName: String { CommandName.searchableImagePathList.commandName }
+        func perform(on engine: RuntimeEngine) async throws -> [String] {
+            await engine._searchableImagePaths().sorted()
         }
     }
 

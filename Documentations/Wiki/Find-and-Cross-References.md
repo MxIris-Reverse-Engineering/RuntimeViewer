@@ -82,17 +82,25 @@ expand them.
 
 ### Where Results Come From
 
-Find searches only the images that have been *indexed* — loaded and read, so that their classes and
-types are known. An image is indexed when you open it in the sidebar, load it, export it, or when
-background indexing reaches it. Background indexing is off until you turn it on; see
+Find searches the images Runtime Viewer has read. An image is *indexed* — loaded and read, so that its
+classes and types are known — when you open it in the sidebar, load it, export it, or when background
+indexing reaches it. Background indexing is off until you turn it on; see
 [Indexing and Derived Data](Indexing-and-Derived-Data).
 
-**Text**, **Regular Expression** and **Members** need one more step: the image's interfaces are printed
-once into a *searchable* form. This starts by itself for every indexed image, one image at a time, and
-takes from a moment for a small image to a while for a large framework. Until it is done, the image is
-left out of these searches; the summary says so, for example *2 images being made searchable ·
-building AppKit 37%*, and each image's results join the list as soon as it is ready, without running
-the search again. **Call Hierarchy** and **Callees** need it too when you type a name, to find the method
+**Text**, **Regular Expression** and **Members** search the images that are *searchable*: their
+interfaces printed once into a form these searches read. This starts by itself for every indexed image,
+one image at a time, and takes from a moment for a small image to a while for a large framework. Until
+it is done, the image is left out of these searches; the summary says so, for example *2 images being
+made searchable · building AppKit 37%*, and each image's results join the list as soon as it is ready,
+without running the search again.
+
+A searchable image need not be indexed. The images background indexing reaches by following links are
+made searchable and then let go of their index, or read back from derived data without being indexed
+at all; see
+[Dependencies Searchable Without an Index](Indexing-and-Derived-Data#dependencies-searchable-without-an-index).
+Those images are found by **Text**, **Regular Expression** and **Members**, but not by the three type
+modes or the [cross references](#what-cross-references-read), which read the index; they join those
+searches once you open them. **Call Hierarchy** and **Callees** need it too when you type a name, to find the method
 the name means; the three type modes, **Type References**, and a call query started from a menu
 command or a result row do not.
 
@@ -111,10 +119,10 @@ The scope button under the search field limits a search to some images. Its menu
 
 | Choice | Searches |
 |---|---|
-| **Indexed Images** | Every indexed image of the window's source. The default. |
+| **Indexed Images** | Every indexed or searchable image of the window's source. The default. |
 | **Current Image** | The image the sidebar has open, as it is when the search runs. Shows the image's name; dimmed while the sidebar is at its image list. |
 | **Current Find Results** | The images the results on screen come from. |
-| **Custom Scopes…** | A sheet listing the indexed images: select any number, then click **OK**. The filter field narrows the list by name. |
+| **Custom Scopes…** | A sheet listing the indexed images and the images searchable without an index: select any number, then click **OK**. The filter field narrows the list by name. |
 
 A scope other than **Indexed Images** is drawn in the accent color. Choosing a scope moves its images
 to the front of the queue of images being made searchable, so they are ready sooner.
@@ -166,8 +174,9 @@ Click a row to go to the method or type it stands for. Right-click it to start a
 
 ### What Cross References Read
 
-Cross references read the indexed images only: an image that is not indexed is not searched for
-callers or references. The scope limits where callers and references are looked for; **Callees**
+Cross references read the indexed images only: an image that is not indexed — including a dependency
+that background indexing made searchable and let go of its index — is not searched for callers or
+references until you open it. The scope limits where callers and references are looked for; **Callees**
 reads only the one function a row stands for, so it ignores the scope.
 
 Reading an image's machine code takes a moment for each image. To keep queries fast,
