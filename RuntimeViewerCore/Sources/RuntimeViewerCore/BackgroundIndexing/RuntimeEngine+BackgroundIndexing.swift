@@ -64,6 +64,11 @@ extension RuntimeEngine {
     /// `_loadImage(at:)` byte-for-byte sans `reloadData` / `imageDidLoad`
     /// emission. See `_loadImage(at:)` for the canonicalization rationale.
     ///
+    /// `keepsIndex` records the image in `indexKeepingImagePaths` before it
+    /// is loaded: true for the background loading command, and for a search
+    /// preparation that keeps the index; a preparation that may remove the
+    /// index it builds passes false.
+    ///
     /// Skips `dlopen` when dyld already has the image mapped. The indexer's
     /// dependency-graph BFS can reach the host process's own main executable
     /// (which `dlopen` refuses to re-open by definition) and, on iOS
@@ -78,8 +83,11 @@ extension RuntimeEngine {
     /// progress). See Changelogs/v2.1.0-beta.4.md for the full failure
     /// description. Section caching below is idempotent on already-loaded
     /// images so the rest of the indexing pipeline still runs.
-    func _loadImageForBackgroundIndexing(at path: String) async throws {
+    func _loadImageForBackgroundIndexing(at path: String, keepsIndex: Bool) async throws {
         let canonical = imageCatalog.canonicalImagePath(path)
+        if keepsIndex {
+            indexKeepingImagePaths.insert(canonical)
+        }
         if !imageList.contains(canonical) {
             try imageCatalog.prepareImage(at: canonical)
         }

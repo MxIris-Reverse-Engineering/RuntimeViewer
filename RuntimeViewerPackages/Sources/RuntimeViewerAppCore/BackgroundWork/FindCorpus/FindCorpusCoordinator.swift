@@ -1020,7 +1020,7 @@ public final class FindCorpusCoordinator {
         let imagePath = canonicalImagePath(reportedImagePath)
         guard !engine.borrowsSharedCacheImage(at: imagePath) else { return }
         switch result {
-        case .restored(let restoredImage):
+        case .restored(let restoredImage, _):
             guard buildStatesByImagePath[imagePath]?.isBuilt != true else { return }
             if buildRequests[imagePath] == nil {
                 buildStatesByImagePath[imagePath] = .built(restoredImage.summary)

@@ -142,17 +142,24 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
   [依赖镜像为搜索建完语料就放掉索引](Evolutions/draft-corpus-first-search-indexing.md)）是后台索引为搜索准备的批次
   （`RuntimeIndexingBatchMode.search`）对每个镜像发的一条命令，在服务进程里一次做完，**先查可搜、读回即止**：
   仓库的 `searchableCorpus(forImageAt:transformer:)` 对内存里或已登记存盘的同设置语料直接给摘要，否则对这一个
-  镜像走 `restore` 读盘，读到就回 `.restored`，**不 dlopen、不建 section**；正在打印时回 `nil`，准备加入那次构建。
-  都没有才建 section、打印、存盘，回 `.built(summary, isIndexed:)`。打印照旧排在仓库的队列里、一次一个，命令一直
+  镜像走 `restore` 读盘，读到就不打印：`keepsIndex` 为 false 时**不 dlopen、不建 section**，回
+  `.restored(_, isIndexed:)`（`isIndexed` 报镜像此刻是否已索引）；为 true 时照样加载并建 section，回
+  `.restored(_, isIndexed: true)`，所以批次的根在语料从派生数据读回时也有索引。正在打印时回 `nil`，准备加入那次
+  构建。都没有才建 section、打印、存盘，回 `.built(summary, isIndexed:)`。两种结果都带计算属性 `isIndexed`，
+  为 true 时引擎也发 `imageDidIndexPublisher`。打印照旧排在仓库的队列里、一次一个，命令一直
   等到它结束，所以同时被建着的索引不超过批次的并发数。
 - **放不放索引，以语料确实存进了派生数据为准**（仓库的 `hasStoredCorpus(for:transformer:)`），不按「是共享缓存
   镜像」「进程开着派生数据」推断：第五节里不存的语料（打印出本进程地址的）放掉索引就再也读不回来。另外三种情形
   也不放：`keepsIndex` 为 true（批次的根，或设置 `keepsDependencyIndexes` 开着）；调用前已索引；镜像在
-  `userIndexedImagePaths` 里（前台加载命令成功就记入，这个判断放在最后一次等待之后读，准备途中被用户打开的也算）。
+  `indexKeepingImagePaths` 里。凡是要保留索引的加载都记进这个集合：前台加载命令成功后记入；后台加载命令
+  （`.index` 批次、展开时为读依赖先加载的根、泛型特化候选）和 `keepsIndex` 为 true 的准备，在加载前经
+  `_loadImageForBackgroundIndexing(at:keepsIndex: true)` 记入；`keepsIndex` 为 false 的准备不记。这个判断放在最后
+  一次等待之后读，准备途中被用户打开、或被并发的 `.index` 批次加载的也算；放完再查一次，放的途中进来的就重建索引。
   放掉的是三个工厂里这个镜像的 section（`removeIndex(ofImageAt:)`），不 dlclose，`loadedImagePaths` 不变。只能在
   构建结束后放：`removeSection(for:)` 只移除已登记的 section，构建途中移除的会在构建完成时被登记回去。
-- 批次展开依赖时跳过的判据是 `isImageSearchable(path:transformer:)`，**只看内存与已登记的存盘语料、不读盘**：进程
-  启动后还没读过的派生数据不算可搜，这些镜像照样进批次，由准备命令便宜地读回。已索引的镜像照样往下展开。
+- 批次展开依赖时跳过的判据是 Manager 的 `isPrepared(_:transformer:keepsIndex:)`：`isImageSearchable(path:transformer:)`
+  为 true，**只看内存与已登记的存盘语料、不读盘**；保留索引的根还要已索引，否则根会一直停在「可搜但没索引」。
+  进程启动后还没读过的派生数据不算可搜，这些镜像照样进批次，由准备命令便宜地读回。已索引的镜像照样往下展开。
 - 读回中的镜像在仓库里也是一个构建，覆盖情况把它报成 `.pending`；协调器并入覆盖情况时跳过正在读回的镜像，
   否则 Report 会把它们列进排队中。
 
@@ -161,7 +168,7 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
 （`Settings.Indexing.keepsDependencyIndexes` 默认关），派生数据里已有语料的根本不建；Find 的范围选择器因此列出
 `indexedImagePathList()` 与 `searchableImagePathList()` 的并集，而 Open Quickly 的对象、关系搜索、交叉引用只
 覆盖已索引的镜像。所以凡是要用 section 的地方，都必须先走 `RuntimeEngine.indexImageIfNeeded(at:)`：镜像没加载就
-`loadImage`，加载了就只建索引（经前台命令建的索引记进 `userIndexedImagePaths`，之后一直保留）。只调
+`loadImage`，加载了就只建索引（经前台命令建的索引记进 `indexKeepingImagePaths`，之后一直保留）。只调
 `objectsWithProgress` 不够。目前有这几处：
 
 - 内容区（`ContentTextViewModel.interface(of:fetchingWith:runtimeEngine:)`）：接口取到 `nil` 时先前台加载，

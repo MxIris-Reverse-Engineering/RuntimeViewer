@@ -182,9 +182,59 @@ import Testing
         #expect(Set(engine.searchPreparationCalls().map(\.path)) == ["/App", "/B", "/Other"])
     }
 
-    @Test("A search walk whose every image is searchable starts no batch")
+    @Test("A search batch prepares a root that is searchable but not indexed, which leaves it indexed")
+    func searchBatchPreparesARootSearchableButNotIndexed() async throws {
+        let engine = makeChainEngine()
+        // A recursive Always Index row on a later launch: the root's corpus
+        // is in derived data, its index is not built yet.
+        engine.makeSearchable("/App", transformer: Self.transformer)
+        let manager = keep(RuntimeBackgroundIndexingManager(engine: engine))
+
+        let batch = try #require(await runBatch(on: manager) {
+            await $0.startBatch(rootImagePath: "/App", depth: 2, maxConcurrency: 1, reason: .appLaunch, mode: Self.searchMode)
+        })
+
+        #expect(Set(batch.items.map(\.id)) == ["/App", "/A", "/B"])
+        let rootCall = try #require(engine.searchPreparationCalls().first { $0.path == "/App" })
+        #expect(rootCall.keepsIndex)
+        #expect(await engine.isImageIndexed(path: "/App"))
+    }
+
+    @Test("A search walk leaves out a root that is searchable and indexed, and walks below it")
+    func searchExpansionLeavesOutARootSearchableAndIndexed() async throws {
+        let engine = makeChainEngine()
+        engine.program(path: "/App", .init(isIndexed: true, dependencies: [("A", "/A")]))
+        engine.makeSearchable("/App", transformer: Self.transformer)
+        let manager = keep(RuntimeBackgroundIndexingManager(engine: engine))
+
+        let batch = try #require(await runBatch(on: manager) {
+            await $0.startBatch(rootImagePath: "/App", depth: 2, maxConcurrency: 1, reason: .appLaunch, mode: Self.searchMode)
+        })
+
+        #expect(Set(batch.items.map(\.id)) == ["/A", "/B"])
+        #expect(!engine.searchPreparationCalls().contains { $0.path == "/App" })
+    }
+
+    @Test("A search walk leaves out a dependency that is searchable but not indexed: only a root keeps its index")
+    func searchExpansionLeavesOutADependencySearchableButNotIndexed() async throws {
+        let engine = makeChainEngine()
+        engine.makeSearchable("/A", transformer: Self.transformer)
+        let manager = keep(RuntimeBackgroundIndexingManager(engine: engine))
+
+        let batch = try #require(await runBatch(on: manager) {
+            await $0.startBatch(
+                rootImagePath: "/App", depth: 2, maxConcurrency: 1, reason: .appLaunch,
+                mode: .search(transformer: Self.transformer, keepsDependencyIndexes: true)
+            )
+        })
+
+        #expect(Set(batch.items.map(\.id)) == ["/App", "/B"])
+    }
+
+    @Test("A search walk whose every image is searchable, its root indexed too, starts no batch")
     func searchBatchOfSearchableImagesStartsNoBatch() async {
         let engine = makeChainEngine()
+        engine.program(path: "/App", .init(isIndexed: true, dependencies: [("A", "/A")]))
         for path in ["/App", "/A", "/B"] {
             engine.makeSearchable(path, transformer: Self.transformer)
         }

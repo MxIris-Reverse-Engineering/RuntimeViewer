@@ -8,9 +8,11 @@ import RuntimeViewerCommunication
 /// `RuntimeEngine.prepareImageForSearch(at:transformer:keepsIndex:)`: an
 /// image whose corpus is at hand is made searchable without being indexed;
 /// any other is indexed, printed and stored, and loses the index the request
-/// built when the caller does not keep it — unless it was indexed before,
-/// was opened for the user meanwhile, or has no derived data to read its
-/// corpus back from (proposal `corpus-first-search-indexing`).
+/// built when the caller does not keep it — unless it was indexed before, a
+/// load that keeps its index reached it meanwhile, or it has no derived data
+/// to read its corpus back from. A caller keeping the index has the image
+/// indexed even when its corpus is read back (proposal
+/// `corpus-first-search-indexing`).
 @Suite("Image search preparation", .serialized)
 struct ImageSearchPreparationTests {
     private static let libobjcPath = "/usr/lib/libobjc.A.dylib"
@@ -41,8 +43,8 @@ struct ImageSearchPreparationTests {
 
         let result = try await engine.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: false)
 
-        guard case .restored(let restoredImage) = result else {
-            Issue.record("expected the corpus to be restored, got \(result)")
+        guard case .restored(let restoredImage, isIndexed: false) = result else {
+            Issue.record("expected the corpus to be restored and the image left unindexed, got \(result)")
             return
         }
         #expect(restoredImage.summary == printedSummary)
@@ -147,6 +149,65 @@ struct ImageSearchPreparationTests {
             return
         }
         #expect(try await engine.isImageIndexed(path: Self.libobjcPath))
+    }
+
+    @Test("an image indexed for background indexing while it was being prepared keeps its index")
+    func preparationKeepsAnImageIndexedForBackgroundIndexingMeanwhile() async throws {
+        let directory = try DerivedDataTestDirectory()
+        let derivedData = DerivedDataTestIdentities.store(in: directory)
+        let engine = try await Self.makeEngine("background-indexed-meanwhile", derivedData: nil)
+        defer { Task { await engine.stop() } }
+        // Holds the corpus build once it has printed, before it is stored:
+        // the index is built and the request has not decided yet.
+        let assemblyGate = RuntimeInterfaceCorpusStoreTests.Gate()
+        await engine.useInterfaceCorpusStore(RuntimeInterfaceCorpusStore(
+            builder: engine,
+            derivedData: derivedData,
+            assembleEntries: { prints in
+                await assemblyGate.wait()
+                return RuntimeInterfaceCorpusAssembly.entries(from: prints)
+            }
+        ))
+        let preparation = Task {
+            try await engine.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: false)
+        }
+        try await assemblyGate.waitForWaiters(timeout: 120)
+
+        // An index batch reaching the same image: an Always Index row's
+        // dependency that is also below the main executable.
+        try await engine.loadImageForBackgroundIndexing(at: Self.libobjcPath)
+        assemblyGate.open()
+        let result = try await preparation.value
+
+        guard case .built(_, isIndexed: true) = result else {
+            Issue.record("expected the image to stay indexed, got \(result)")
+            return
+        }
+        #expect(try await engine.isImageIndexed(path: Self.libobjcPath))
+    }
+
+    @Test("keeping the index indexes an image whose corpus derived data holds, and reads the corpus back instead of printing it")
+    func keepingTheIndexIndexesAnImageWhoseCorpusIsStored() async throws {
+        let directory = try DerivedDataTestDirectory()
+        let derivedData = DerivedDataTestIdentities.store(in: directory)
+        let printing = try await Self.makeEngine("stored-kept.printing", derivedData: derivedData)
+        try await printing.loadImage(at: Self.libobjcPath)
+        let printedSummary = try await printing.buildInterfaceCorpus(for: Self.libobjcPath, transformer: .default)
+        await printing.stop()
+
+        let engine = try await Self.makeEngine("stored-kept.restoring", derivedData: derivedData)
+        defer { Task { await engine.stop() } }
+        let indexAnnouncements = Recorder(listeningTo: engine.imageDidIndexPublisher)
+
+        let result = try await engine.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: true)
+
+        guard case .restored(_, isIndexed: true) = result else {
+            Issue.record("expected the corpus to be read back and the image indexed, got \(result)")
+            return
+        }
+        #expect(try await engine.isImageIndexed(path: Self.libobjcPath))
+        #expect(try await engine.interfaceCorpusCoverage().statesByImagePath[engine.canonicalImagePath(Self.libobjcPath)] == .built(printedSummary))
+        #expect(indexAnnouncements.values == [Self.libobjcPath])
     }
 
     @Test("an image outside the shared cache keeps its index: derived data cannot hold its corpus")

@@ -141,7 +141,7 @@ struct RuntimeBackgroundIndexingSearchModeTests {
         let coordinator = try environment.documentState.joinedIndexingCoordinator()
         defer { withExtendedLifetime((environment, coordinator)) {} }
         let runningBatch = try #require(
-            try await nextValue(from: coordinator.batchesObservable, timeout: 60) { batches in
+            try await nextValue(from: coordinator.batchesObservable, timeout: 180) { batches in
                 batches.contains { $0.reason == .alwaysIndex(identifier: Self.foundation) }
             }
             .first { $0.reason == .alwaysIndex(identifier: Self.foundation) }
@@ -155,7 +155,7 @@ struct RuntimeBackgroundIndexingSearchModeTests {
                 && batch.mode == .search(transformer: editedTransformer, keepsDependencyIndexes: false)
         }
         #expect(redispatchedBatch.id != runningBatch.id)
-        let history = try await nextValue(from: coordinator.historyObservable, timeout: 60) { history in
+        let history = try await nextValue(from: coordinator.historyObservable, timeout: 180) { history in
             history.contains { $0.id == runningBatch.id }
         }
         #expect(history.first { $0.id == runningBatch.id }?.isCancelled == true)
@@ -223,7 +223,7 @@ struct RuntimeBackgroundIndexingSearchModeTests {
         in coordinator: RuntimeBackgroundIndexingCoordinator,
         where predicate: @escaping (RuntimeIndexingBatch) -> Bool
     ) async throws -> RuntimeIndexingBatch {
-        let batches = try await nextValue(from: batchesShown(by: coordinator), timeout: 60) { $0.contains(where: predicate) }
+        let batches = try await nextValue(from: batchesShown(by: coordinator), timeout: 180) { $0.contains(where: predicate) }
         return try #require(batches.first(where: predicate))
     }
 
@@ -232,7 +232,7 @@ struct RuntimeBackgroundIndexingSearchModeTests {
         in coordinator: RuntimeBackgroundIndexingCoordinator,
         where predicate: @escaping (RuntimeIndexingBatch) -> Bool
     ) async throws -> RuntimeIndexingBatch {
-        let history = try await nextValue(from: coordinator.historyObservable, timeout: 60) { $0.contains(where: predicate) }
+        let history = try await nextValue(from: coordinator.historyObservable, timeout: 180) { $0.contains(where: predicate) }
         return try #require(history.first(where: predicate))
     }
 

@@ -130,7 +130,7 @@ struct FindCorpusCoordinatorSearchPreparationTests {
         defer { withExtendedLifetime(coordinator) {} }
         try await waitUntil(timeout: 30) { !coordinator.hasWorkUnderWay }
         let result = try await engine.prepareImageForSearch(at: TestImages.libobjc, transformer: environment.settings.transformer, keepsIndex: false)
-        #expect(result.isIndexedAfterwards == false)
+        #expect(!result.isIndexed)
         _ = try await nextValue(from: coordinator.$buildStatesByImagePath.asDriver(), timeout: 10) { $0[TestImages.libobjc]?.isBuilt == true }
         try await waitUntil(timeout: 10) { !coordinator.hasWorkUnderWay }
         let recorder = Recorder(coordinator)
@@ -190,19 +190,6 @@ struct FindCorpusCoordinatorSearchPreparationTests {
 
         func dispose() {
             subscriptions.dispose()
-        }
-    }
-}
-
-extension RuntimeSearchPreparationResult {
-    /// Whether the image is indexed once the preparation is over; `nil` when it read the corpus
-    /// back, which leaves the image as it was.
-    fileprivate var isIndexedAfterwards: Bool? {
-        switch self {
-        case .restored:
-            nil
-        case .built(_, let isIndexed):
-            isIndexed
         }
     }
 }

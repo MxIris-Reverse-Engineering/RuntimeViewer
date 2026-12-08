@@ -137,13 +137,18 @@ public actor RuntimeEngine {
 
     public internal(set) var loadedImagePaths: Set<String> = []
 
-    /// The images a request made for the user has indexed or listed in this
-    /// process — `loadImage(at:)`, `objects(in:)` and their progress-bearing
-    /// forms, whether they built the sections or found them built — which
-    /// keep their index: `removeIndex(ofImageAt:)` is never asked for them on
-    /// behalf of search. Background indexing records nothing here.
-    /// Canonical paths.
-    private(set) var userIndexedImagePaths: Set<String> = []
+    /// The images whose index stays in this process: `removeIndex(ofImageAt:)`
+    /// is never asked for them on behalf of search. An image is recorded by
+    /// every load that keeps its index — a request made for the user
+    /// (`loadImage(at:)`, `objects(in:)` and their progress-bearing forms,
+    /// once it succeeds, whether it built the sections or found them built),
+    /// a background load (`loadImageForBackgroundIndexing(at:)`, which an
+    /// `.index` batch, a search walk loading a root to read its dependencies
+    /// and a specialization's candidates make) and a search preparation that
+    /// keeps the index — before it loads, so a preparation deciding whether
+    /// to remove the index sees a load under way. A search preparation that
+    /// does not keep the index records nothing. Canonical paths.
+    var indexKeepingImagePaths: Set<String> = []
 
     private nonisolated let imageNodesSubject = CurrentValueSubject<[RuntimeImageNode], Never>([])
 
@@ -642,7 +647,7 @@ public actor RuntimeEngine {
     /// and so stays in `loadedImagePaths`. Its corpus is not touched: the
     /// corpus is text, which a search reads without the sections. Whether an
     /// image may lose its index is the caller's decision; see
-    /// `userIndexedImagePaths`.
+    /// `indexKeepingImagePaths`.
     func removeIndex(ofImageAt path: String) async {
         let imagePath = imageCatalog.canonicalImagePath(path)
         await swiftSectionFactory.removeSection(for: imagePath)
@@ -883,7 +888,7 @@ public actor RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
-        userIndexedImagePaths.insert(image)
+        indexKeepingImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
@@ -1438,7 +1443,7 @@ extension RuntimeEngine {
         _ = try await swiftSectionFactory.section(for: canonical, progressContinuation: progressContinuation)
         reloadLocalData(isReloadImageNodes: imageCatalog.rootNodesFollowLoads)
         loadedImagePaths.insert(canonical)
-        userIndexedImagePaths.insert(canonical)
+        indexKeepingImagePaths.insert(canonical)
         imageDidLoadSubject.send(canonical)
         sendRemoteImageDidLoadIfNeeded(path: canonical)
     }
@@ -1616,7 +1621,7 @@ extension RuntimeEngine {
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
-        userIndexedImagePaths.insert(image)
+        indexKeepingImagePaths.insert(image)
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects with progress")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++

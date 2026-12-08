@@ -92,16 +92,16 @@
 |---|---|---|---|---|
 | `RuntimeViewerCore/.../Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift` · `RuntimeCPlusPlusSectionFactory` | 修改 | 加 `removeSection(for:)`（连同 `CPlusPlusSymbolIndexStore.shared` 里这个镜像的条目） | 放掉一个镜像时三个工厂对称；用户看过 C++ 对象的镜像本就保留，这里只为完整 | 1 |
 | `RuntimeViewerCore/.../Sections/RuntimeCPlusPlusSectionProviding.swift`、`RuntimeObjCSectionProviding.swift`、`RuntimeSwiftSectionProviding.swift` | 修改 | 协议加 `removeSection(for:)` 要求 | 引擎经协议持有工厂 | 1 |
-| `RuntimeViewerCore/.../Engine/RuntimeEngine.swift` · `RuntimeEngine` | 修改 | 加 `userIndexedImagePaths`（经前台加载命令建出索引的镜像）；`_loadImage(at:progressContinuation:)` 与 `_objects(in:…)` 建出 section 时记入；加内部的 `removeIndex(ofImageAt:)`：从三个工厂移除、从 `loadedImagePaths` 之外的索引记录里去掉 | 判断「能不能放」与真正放掉 | 1 |
-| `RuntimeViewerCore/.../Search/RuntimeSearchPreparationResult.swift` | 新增 | `RuntimeSearchPreparationResult`（`restored` / `built(summary, isIndexed:)`） | 一次准备的结果，过线 | 2 |
+| `RuntimeViewerCore/.../Engine/RuntimeEngine.swift` · `RuntimeEngine` | 修改 | 加 `indexKeepingImagePaths`（索引要保留的镜像）：前台加载命令（`_loadImage(at:progressContinuation:)`、`_objects(in:…)`）成功后记入，后台加载命令与保留索引的准备在加载前记入；加内部的 `removeIndex(ofImageAt:)`：从三个工厂移除、从 `loadedImagePaths` 之外的索引记录里去掉 | 判断「能不能放」与真正放掉 | 1、2 |
+| `RuntimeViewerCore/.../Search/RuntimeSearchPreparationResult.swift` | 新增 | `RuntimeSearchPreparationResult`（`restored(_, isIndexed:)` / `built(summary, isIndexed:)`，计算属性 `isIndexed`） | 一次准备的结果，过线 | 2 |
 | `RuntimeViewerCore/.../Search/RuntimeEngine+SearchPreparation.swift` | 新增 | `prepareImageForSearch(at:transformer:keepsIndex:)`、本地实现 `_prepareImageForSearch`、`preparesImagesForSearch`（来源闸门）、`imageDidBecomeSearchablePublisher` | 方案第 1、5 条 | 2 |
 | `RuntimeViewerCore/.../Search/Corpus/RuntimeInterfaceCorpusStore.swift` · `RuntimeInterfaceCorpusStore` | 修改 | 加 `searchableCorpus(forImageAt:transformer:)`：内存里或存盘的同设置语料直接给摘要；`restore` 复用于单个镜像 | 准备时先查可搜，查到就不建索引 | 2 |
 | `RuntimeViewerCore/.../Engine/Commands/RuntimeEngineCommandName.swift`、`RuntimeEngine+Commands.swift`、`RuntimeEngine+BuiltInHandlers.swift` | 修改 | 新命令名 `prepareImageForSearch`、`searchableImagePathList`，命令结构与本地处理 | 走现有命令机制 | 2、3 |
 | `RuntimeViewerCore/.../SharedCache/RuntimeEngine+SpanningCommands.swift` | 修改 | `searchableImagePathList` 作为跨镜像命令，参与者的答案取并集 | 借用 shared cache 镜像的引擎要合起所有者的答案 | 3 |
 | `RuntimeViewerCore/.../Search/RuntimeEngine+Search.swift` | 修改 | 加 `searchableImagePathList()` 与本地实现（语料仓库的内存与存盘两部分） | 方案第 4 条 | 3 |
 | `RuntimeViewerCore/.../BackgroundIndexing/RuntimeIndexingBatch.swift`、`RuntimeIndexingBatchMode.swift`（新增） | 修改 / 新增 | 批次带 `mode`：`.index` 或 `.search(transformer:keepsDependencyIndexes:)`，以及根镜像集合 | 两种批次分开 | 4 |
-| `RuntimeViewerCore/.../BackgroundIndexing/RuntimeBackgroundIndexingManager.swift` | 修改 | `startBatch` 收 `mode`；`expandDependencyGraph` 在 `.search` 下穿过已索引的镜像、按「已可搜」跳过；`runSingleIndex` 在 `.search` 下调 `prepareImageForSearch`，根用 `.keep`、依赖按设置 | 方案第 2、3 条 | 4 |
-| `RuntimeViewerCore/.../BackgroundIndexing/RuntimeEngine+BackgroundIndexing.swift` | 修改 | 加 `isImageSearchable(path:transformer:)`（BFS 的跳过判据） | 方案第 3 条 | 4 |
+| `RuntimeViewerCore/.../BackgroundIndexing/RuntimeBackgroundIndexingManager.swift` | 修改 | `startBatch` 收 `mode`；`expandDependencyGraph` 在 `.search` 下穿过已索引的镜像、按「已准备好」跳过（`isPrepared(_:transformer:keepsIndex:)`：可搜，保留索引的根还要已索引）；`runSingleIndex` 在 `.search` 下调 `prepareImageForSearch`，根传 `keepsIndex: true`、依赖按设置 | 方案第 2、3 条 | 4 |
+| `RuntimeViewerCore/.../BackgroundIndexing/RuntimeEngine+BackgroundIndexing.swift` | 修改 | 加 `isImageSearchable(path:transformer:)`（BFS 的跳过判据之一）；本地的 `_loadImageForBackgroundIndexing(at:keepsIndex:)` 由调用方说明是否记进 `indexKeepingImagePaths`（后台加载命令传 true） | 方案第 3 条；后台加载的镜像不被准备命令放掉 | 2、4 |
 | `RuntimeViewerPackages/.../RuntimeViewerSettings/Settings+Types.swift` · `Settings.Indexing` | 修改 | 加 `keepsDependencyIndexes: Bool`，`@Default(false)` | 设置开关 | 5 |
 | `RuntimeViewerPackages/.../RuntimeViewerSettingsUI/Components/IndexingSettingsView.swift` | 修改 | Background Indexing 一节加「Keep Indexes of Dependencies」开关与说明 | 设置开关 | 5 |
 | `RuntimeViewerPackages/.../RuntimeViewerAppCore/BackgroundWork/Indexing/RuntimeBackgroundIndexingCoordinator.swift` | 修改 | 派发批次时按语料开关、引擎闸门与设置选 `mode`；Transformer 设置变化时重新派发为搜索准备的批次 | 方案第 5 条 | 5 |
@@ -127,12 +127,13 @@ RuntimeBackgroundIndexingManager
 -   FindCorpusCoordinator.requestBuild ──────►  corpus store: read derived data, else print + store
 +   engine.prepareImageForSearch(path,
 +       transformer, keepsIndex: false) ──►  corpus store has it (memory or disk)?
-+                                                 yes → mark searchable            (no dlopen, no index)
++                                                 yes → mark searchable            (no dlopen, no index;
++                                                       keepsIndex: true → index it too)
 +                                                 no  → dlopen + build sections
 +                                                       print corpus (throwaway Swift section)
 +                                                       store in derived data
-+                                                       remove sections unless user-indexed
-+   imageDidBecomeSearchableSubject.send ◄────  result: .restored / .built(isIndexed:)
++                                                       remove sections unless in indexKeepingImagePaths
++   imageDidBecomeSearchableSubject.send ◄────  result: .restored(isIndexed:) / .built(isIndexed:)
 +   FindCorpusCoordinator records it (no build request)
 ```
 
@@ -145,12 +146,14 @@ Find scope chooser
 
 expandDependencyGraph(roots), mode == .search
 -   isImageIndexed(path) → skip image and its dependencies
-+   isImageSearchable(path, transformer) → skip image only
++   isPrepared(path, transformer, keepsIndex) → skip image only
++       searchable, and indexed too for a root that keeps its index
 +   indexed images are still walked for their dependencies
 
 Which images keep their index
     batch roots (main executable, Always Index rows)        keep
-    images the user opened (userIndexedImagePaths)              keep
+    images a keeping load reached (indexKeepingImagePaths)    keep
+        (user requests, .index batches, preparations keeping the index)
     images outside the dyld shared cache                      keep
 +   dependencies, Keep Indexes of Dependencies off            remove index after storing
 ```
@@ -162,12 +165,17 @@ Which images keep their index
 ```swift
 /// What preparing an image for search did.
 public enum RuntimeSearchPreparationResult: Codable, Sendable, Hashable {
-    /// The corpus was in memory or in derived data under the transformer; the
-    /// image was neither loaded nor indexed.
-    case restored(RuntimeInterfaceCorpusRestoredImage)
+    /// The corpus was in memory or in derived data under the transformer and
+    /// was taken as it is: nothing was printed. `isIndexed` says whether the
+    /// image is indexed afterwards — always when the caller kept the index,
+    /// which indexes the image; otherwise only when it was indexed already.
+    case restored(RuntimeInterfaceCorpusRestoredImage, isIndexed: Bool)
     /// The image was indexed, its corpus printed and stored. `isIndexed` says
     /// whether the image is still indexed afterwards.
     case built(RuntimeInterfaceCorpusBuildSummary, isIndexed: Bool)
+
+    /// Whether the image is indexed once the preparation is done.
+    public var isIndexed: Bool { get }
 }
 
 extension RuntimeEngine {
@@ -181,11 +189,13 @@ extension RuntimeEngine {
     /// only when no corpus of it is at hand, in the process that serves this
     /// engine — or, for a shared cache image this engine borrows, in its owner's.
     ///
-    /// When `keepsIndex` is false, the index the request builds is removed
-    /// once the corpus is in derived data — unless the image was indexed
-    /// before the request, was indexed for the user meanwhile, or has no
-    /// derived data to read its corpus back from. No default: whether the
-    /// image stays indexed is the caller's decision.
+    /// When `keepsIndex` is true the image is indexed afterwards either way —
+    /// one whose corpus is read back is loaded and indexed too. When it is
+    /// false, the index the request builds is removed once the corpus is in
+    /// derived data — unless the image was indexed before the request, a load
+    /// that keeps its index reached it meanwhile, or it has no derived data to
+    /// read its corpus back from. No default: whether the image stays indexed
+    /// is the caller's decision.
     public func prepareImageForSearch(
         at path: String,
         transformer: Transformer.Configuration,
@@ -217,12 +227,12 @@ let imagePaths = try await Set(engine.indexedImagePathList()).union(engine.searc
 - **命令与路由**：`PrepareImageForSearchCommand` 关于一个镜像（`subjectImagePath` = 路径；`indexesSubjectImage` 不标——它承诺「请求返回时两个 section 都在」，而准备可能只读回、也可能建完又放掉，所以由 `prepareImageForSearch` 按结果发通知、记借用方的已索引镜像），借用的 shared cache 镜像交给所有者回答；它是不报进度、只为能撤回的进度命令（`cancelsAcrossConnections`，照 `RestoreInterfaceCorporaCommand`），批次取消时服务进程里的语料构建一并撤回；`SearchableImagePathListCommand` 是跨镜像命令，参与者的答案取并集。两条都登记进 `SharedCacheRoutingDeclarationTests`。
 - **闸门**：`preparesImagesForSearch` 对本地、文件、框架实例与 Mac Catalyst 引擎（服务进程是 App 内嵌的同一版本）为 true，其余为 false。Mac Catalyst 引擎在 `RuntimeSource` 上不是单独的 case，按 `RuntimeSource.macCatalystClient` 的标识认，实现时核对。闸门为 false 的引擎，Manager 照旧调 `loadImageForBackgroundIndexing(at:)`。
 - **本地实现 `_prepareImageForSearch`**：
-  1. 规范化路径；`interfaceCorpusStore.searchableCorpus(forImageAt:transformer:)` 有答案就回 `.restored`（读摘要、放得下整份读进内存，与 `restore(imagePaths:transformer:)` 同一套）。
-  2. 记下调用前是否已索引；`_loadImage` 的后台版本 dlopen 并建 section（与 `loadImageForBackgroundIndexing` 的本地实现同一段，不发 `imageDidLoad`）。
+  1. 规范化路径；`interfaceCorpusStore.searchableCorpus(forImageAt:transformer:)` 有答案就不打印（读摘要、放得下整份读进内存，与 `restore(imagePaths:transformer:)` 同一套）：`keepsIndex` 为 false 时回 `.restored(_, isIndexed:)`，`isIndexed` 报镜像此刻是否已索引；为 true 时再走 `_loadImageForBackgroundIndexing(at:keepsIndex: true)` 建索引，回 `.restored(_, isIndexed: true)`。批次的根因此在第二次启动、语料从派生数据读回时照样有索引。
+  2. 记下调用前是否已索引；`_loadImageForBackgroundIndexing(at:keepsIndex:)` dlopen 并建 section（与后台加载命令的本地实现同一段，不发 `imageDidLoad`）。`keepsIndex` 照本次请求传：为 true 时加载前就把镜像记进 `indexKeepingImagePaths`，为 false 时什么也不记。
   3. `interfaceCorpusStore.build(...)` 打印并存盘；构建在仓库里排队、一次一个，本命令一直等到它结束，所以同时被建着的索引不超过 Manager 的并发槽位数。
-  4. `keepsIndex` 为 false，且调用前未索引、镜像不在 `userIndexedImagePaths`、有派生数据存放它（shared cache 镜像且进程开着派生数据）时，调 `removeIndex(ofImageAt:)`；回 `.built(summary, isIndexed:)`。
-  5. App 一侧的 `RuntimeEngine` 收到回复后发 `imageDidBecomeSearchableSubject`；`.built` 且保留了索引时也发 `imageDidIndexSubject`（Keep Cross References Ready 与 Open Quickly 照旧认它）。
-- **`userIndexedImagePaths`**：服务进程里，经前台加载命令（`isForegroundLoad` 的命令：`LoadImageCommand`、`LoadImageWithProgressCommand`、`ObjectsInImageCommand` 等）建出或用到 section 的镜像记入。准备途中有前台请求到达同一镜像，它在第 4 步前进入集合，于是不放。
+  4. `keepsIndex` 为 false，且调用前未索引、镜像不在 `indexKeepingImagePaths`（这一步放在最后一次等待之后读）、语料确实存进了派生数据（`hasStoredCorpus(for:transformer:)`）时，调 `removeIndex(ofImageAt:)`。放完再查一次集合：放的途中有要保留索引的加载进来（它可能拿到了还没放掉的 section 就返回了），就重新建索引。回 `.built(summary, isIndexed:)`。
+  5. App 一侧的 `RuntimeEngine` 收到回复后发 `imageDidBecomeSearchableSubject`；结果的 `isIndexed` 为 true（`.restored` 或 `.built` 都算）时也发 `imageDidIndexSubject`（Keep Cross References Ready 与 Open Quickly 照旧认它），借用方还把镜像记进自己的已索引借用镜像。
+- **`indexKeepingImagePaths`**：服务进程里索引要保留的镜像，凡是要保留索引的加载都记入：前台加载命令（`isForegroundLoad` 的命令：`LoadImageCommand`、`LoadImageWithProgressCommand`、`ObjectsInImageCommand` 等）成功后记入，不论 section 是这次建的还是早已建好；后台加载命令（`LoadImageForBackgroundIndexingCommand`，`.index` 批次、展开时为读依赖先加载的根、泛型特化候选都走它）与 `keepsIndex` 为 true 的准备在加载前记入。`keepsIndex` 为 false 的准备不记，否则它会把自己记成「要保留」。准备途中有这些加载到达同一镜像，它在第 4 步前进入集合，于是不放——例如第一次启动时，没勾 Recursive 的 Always Index 行同时落在主程序批次的依赖里，两个批次并发处理它。
 - **`removeIndex(ofImageAt:)`**：依次 `swiftSectionFactory.removeSection(for:)`、`objcSectionFactory.removeSection(for:)`、`cPlusPlusSectionFactory.removeSection(for:)`；不 dlclose（系统框架卸载不了，也不该卸载）；`loadedImagePaths` 保留（镜像仍在进程里）。之后 `isImageIndexed` 为 false，打开它走现有的按需建索引。
 
 ### 后台索引（Manager，App 进程）
@@ -233,14 +243,15 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
     /// Index every image and keep it indexed — today's batches.
     case index
     /// Make every image searchable; the roots keep their index, the dependencies
-    /// keep theirs only when `keepsDependencyIndexes` is true.
+    /// keep theirs only when `keepsDependencyIndexes` is true. An image that
+    /// keeps its index is indexed even when its corpus was read back.
     case search(transformer: Transformer.Configuration, keepsDependencyIndexes: Bool)
 }
 ```
 
 - `startBatch(rootImagePath:depth:maxConcurrency:reason:)` 与多根的那个重载各加 `mode:` 参数，默认 `.index`（现有调用不变）；`RuntimeIndexingBatch` 记下实际跑的 `mode`。保留索引的根集合只存在 Manager 内部的批次状态里（`indexKeepingImagePaths`），不进公开的批次结构：交给所有者的镜像在所有者的批次里都是根，只有借用方原来的根才保留索引，所以交接走一个私有的 `startBatch(roots:…:indexKeepingImagePaths:)`；公开的多根重载把每个根都当作保留索引的根。
 - **闸门在 Manager 一侧**：引擎的 `preparesImagesForSearch` 为 false 时，`.search` 批次整批按 `.index` 跑（展开也照 `.index` 的规则），`batch.mode` 记为 `.index`；交给所有者的借用镜像仍按 `.search` 交过去，由所有者的进程准备。
-- `expandDependencyGraph(roots:mode:)`：`.search` 下，已索引的镜像照样读依赖往下走；`engine.isImageSearchable(path:transformer:)` 为 true 的镜像不进 items（它的依赖仍往下走），问的时候抛错当作不可搜；借用镜像不问，一律交给所有者，由所有者的展开决定。`.index` 下行为不变。
+- `expandDependencyGraph(roots:mode:indexKeepingImagePaths:)`：`.search` 下，已索引的镜像照样读依赖往下走；`isPrepared(_:transformer:keepsIndex:)` 为 true 的镜像不进 items（它的依赖仍往下走）：`engine.isImageSearchable(path:transformer:)` 为 true，且对 `indexKeepingImagePaths` 里的镜像（保留索引的根）还要 `isImageIndexed` 为 true。否则勾了 Recursive 的 Always Index 行在语料已存盘时，根会一直没有索引。问的时候抛错一律当作没准备好；借用镜像不问，一律交给所有者，由所有者的展开决定。依赖不论 `keepsDependencyIndexes` 都只看「可搜」：开关打开后不回填已放掉的索引。`.index` 下行为不变。
 - `isImageSearchable(path:transformer:)` 是一条新命令（关于一个镜像，借用镜像问所有者；只问同一版本的进程，闸门关着就当不可搜）：同一 Transformer 设置的语料在内存里、或在语料仓库已登记的存盘语料里（`hasCorpus(for:transformer:)`），不读盘。进程启动后还没读过的派生数据因此不算可搜，这些镜像照样进批次，由准备命令便宜地读回。
 - `runSingleIndex`：`.search` 时调 `prepareImageForSearch`，根传 `keepsIndex: true`，依赖传 `keepsDependencyIndexes`；否则照旧。任务状态照旧 `.completed` / `.failed` / `.cancelled`。
 - 借用 shared cache 镜像的引擎（本机附加的进程）把这些镜像交给所有者的 Manager（`handingOverBorrowedImages`），`mode` 跟着交过去；泛型特化候选镜像的交接行为不变。
@@ -326,8 +337,8 @@ public enum RuntimeIndexingBatchMode: Sendable, Hashable {
    - 证据：Ultra，Debug，`swift test --skip-build … --filter "SearchBatchTests|ImageSearchabilityTests|SharedCacheRoutingDeclarationTests|RuntimeBackgroundIndexingManagerTests|SharedCacheHandOverTests|ImageSearchPreparationTests|SearchableImagePathListTests|IndexRemovalTests"` → 退出码 0，`Test run with 69 tests in 8 suites passed`。先红：只推测试时编译报 `no member 'isImageSearchable'`、`extra argument 'mode' in call`。回归：后台索引、前台让路、shared cache 交接与特化、索引状态、语料仓库、派生数据、命令注册表等 22 个套件 175 个测试通过。
 
 C1. [x] **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖：步骤 1–4
-   - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、结束时不超过 (a) 的 20%（原写「全程」，见决策日志）；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步。根：TextEdit 主程序在测试进程里 dlopen 不了，改用它直接链接的 24 个库作多根批次的根、深度 4（闭包相同）；它们在真实场景里是依赖，所以 (b) 按放掉这 24 个根的索引之后的读数比较
-   - 证据：Ultra（macOS 27.2.1，load 低、无别的构建），Release 加 `-enable-testing`，`SearchBatchMemoryAcceptanceTests` 的三个测试各自 `swift test --skip-build -c release … --filter SearchBatchMemoryAcceptanceTests/<测试名>`，`RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` 指向新目录，三个原始退出码都是 0。批次都是 457 个镜像、0 失败。(a) `.index`：12.4 秒，结束 malloc 364.6 MB、footprint 379.0 MB。(b) `.search` 建与印：96.5 秒，433 个建完放掉索引、24 个根保留；结束 205.3 MB，放掉 24 个根的索引后 97.0 MB，比值 0.266（保留根时 0.563），过线；峰值 334.2 MB。(c) `.search` 全部读回：0.4 秒，457 个读回、0 个打印、新 dlopen 0 个、批次后已索引 0 个；结束 71.6 MB（footprint 135.0 MB），比值 0.196，过线；批次中峰值 200.2 MB（0.549），是读回最大一份语料（AppKit）时的瞬时开销，见决策日志。(b)、(c) 之后搜 `NSWindow` 都是 717 条命中、扫过 457 个镜像。
+   - 验收：Ultra 上三个 exit test（环境变量打开、默认不跑），本地引擎配临时派生数据目录，以 TextEdit 为根、深度 5：(a) `.index` 批次，记批次结束时的 malloc 在用量作对照；(b) 同一目录的 `.search` 批次（没有派生数据，要建、要印）；(c) 再跑一次 `.search`（全部读回）。成功信号：(b) 结束时不超过 (a) 的 35%；(c) 不 dlopen 任何新镜像、结束时不超过 (a) 的 20%（原写「全程」，见决策日志）；(b)、(c) 之后对 `NSWindow` 的文本搜索都有命中。三组数字记进决策日志；(b) 超标就按「前期调研」里那条推测插入上游缓存的一步。根：TextEdit 主程序在测试进程里 dlopen 不了，改用它直接链接的 24 个库作多根批次的根、深度 4（闭包相同）；它们在真实场景里是依赖，所以 (b)、(c) 经 Manager 模块内的 `startBatch(roots:…:indexKeepingImagePaths: [])` 把它们当作依赖处理、不保留索引，模拟以 TextEdit 主程序为根、深度 5，比较的就是批次结束时的读数
+   - 证据：Ultra（负载约 6），Release 加 `-enable-testing`，`SearchBatchMemoryAcceptanceTests` 的三个测试各自 `swift test --skip-build -c release … --filter SearchBatchMemoryAcceptanceTests/<测试名>`，`RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` 指向新目录，三个原始退出码都是 0；24 个替身作为依赖处理（`indexKeepingImagePaths: []`）。批次都是 457 个镜像、0 失败。(a) `.index`：12.2 秒，结束 malloc 364.1 MB。(b) `.search` 建与印：84.5 秒，457 个建完都放掉索引、结束时 24 个替身都没有索引；结束 100.1 MB，比值 0.275，过线；批次中峰值 225.1 MB。(c) `.search` 全部读回：0.5 秒，457 个读回、0 个打印、批次里的镜像新 dlopen 0 个、结束时已索引 0 个；结束 71.9 MB，比值 0.198，过线（余量很小）；批次中峰值 160.5 MB，是读回最大一份语料（AppKit）时的瞬时开销，见决策日志。(b)、(c) 之后搜 `NSWindow` 都是 717 条命中、扫过 457 个镜像。第一次（修复审查发现 R1-1、R1-2 之前）的读数是 (a) 364.6、(b) 97.0（0.266）、(c) 71.6 MB（0.196）。
 
 5. [x] **设置开关与后台索引协调器** —— 改动地图第 14–16 行
    - 依赖：步骤 4
@@ -379,3 +390,6 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | 第 5 步完成；Transformer 变化后的重新派发挂在 `corporaRebuilt` 上 | 原设想是索引协调器自己按两秒静止计时。语料协调器重建时调 `evictInterfaceCorpus(for: nil)` 清掉已登记的存盘语料，各自计时可能把新批次刚准备好的镜像也清掉，所以改为等语料协调器重建完再派发；派发前只取消 Transformer 不同的 `.search` 批次。已知的小重复：重新派发正好碰上一轮 Always Index 派发时同一行可能派两次，Manager 按根去重拿回同一批次，与既有的条目变化分支相同，不改。设计一节已按实际改写。 |
 | 2026-12-08 | 第 6 步完成 | 实现者自己定的细节：引擎在同一次调用里先发「可搜」再发「已索引」，两路都按顺序转到主队列，所以保留索引的 `.built` 不会再触发构建请求、历史只记一条；协调器正好有同一镜像的请求开着时，取走它的进度标记，避免请求结束时再记一条；已记成 built 的镜像再收到 `.restored`（引擎对内存里已有的语料也回 `.restored`）不处理，免得打印出的语料被列进「读回」组；`.built(isIndexed: false)` 顺手从 Transformer 重建清单里去掉，免得重建时对没有索引的镜像发注定被拒的请求；范围选择器的私有属性改名 `engineImagePaths`，两份清单并行取、可搜清单失败按空集。接受一个小空档：改 Transformer 时旧批次里还在进行的准备可能在语料被清掉之后才回来，协调器会短暂把它记成 built，直到新批次重新准备完覆盖（准备结果不带 Transformer，分不出新旧）。 |
 | 2026-12-08 | 第 7 步完成；改动地图第 7 步多出的几处 | 「删除派生数据」那句原写可搜的都不会失效，已改正为只存在盘上的依赖镜像会掉出搜索、直到下次批次重新准备或被打开；根 `AGENTS.md` 里「已索引的根不起批次」对搜索批次已不成立，改为只对建索引的批次成立。根 `AGENTS.md` 在 next 上本已约 79 KB、超过它自己写的 64 KiB 上限（提案索引已有「根 `AGENTS.md` 压回 64 KiB 以内」一条后续项），这次只加三句并指向 `DerivedData.md`。几处文档里指向本提案的链接写的是 `draft-…`，落地取号时一并改名。 |
+| 2026-12-08 | 整体自审第 1 轮：修 R1-1、R1-2，R1-3 不修 | R1-1：勾了 Recursive 的 Always Index 行，根镜像在已有语料时被直接读回、不建索引（准备命令读回成功就回 `.restored` 不看 `keepsIndex`，展开时可搜的根不进 items），违反「Always Index 的行照旧保留索引」。改为 `keepsIndex: true` 时读回也建索引；保留索引的根要已索引且可搜才跳过（展开的判据改名 `isPrepared(_:transformer:keepsIndex:)`）。R1-2：同一镜像同时被建索引的批次与为搜索准备的批次处理时，后者会放掉前者要保留的索引。改为凡是要保留索引的加载（前台请求、`.index` 批次的后台加载、`keepsIndex: true` 的准备）都记进集合，集合因此改名 `indexKeepingImagePaths`；放掉之后再查一次，有要保留的加载进来就把索引建回来。`RuntimeSearchPreparationResult` 随之改形状：`.restored(_, isIndexed:)`，另有计算属性 `isIndexed`。回归测试：`keepingTheIndexIndexesAnImageWhoseCorpusIsStored`、`searchBatchPreparesARootSearchableButNotIndexed`、`preparationKeepsAnImageIndexedForBackgroundIndexingMeanwhile` 等，均修复前红、修复后绿。横向排查：跨镜像解析接口时按需建的别的镜像的 section 不进集合，之后可能被放掉，但用到时会重建、不影响结果，不修。R1-3（Report 里同一镜像可能同时列在读回与构建两组）要碰上极窄的时序，后果只是显示，不修。三条都记进 `Documentations/KnownIssues/2026-12-08-corpus-first-search-indexing-review-findings.md`。 |
+| 2026-12-08 | C1 改用真实口径重跑 | 修 R1-1 后，作为根的 24 个替身会先建索引再被测试放掉，留下放不掉的进程级缓存，(c) 读数多约 6 MB（21.2%）。替身在真实场景里是 TextEdit 主程序的依赖、根本不建索引，所以测试改为经 Manager 的 `startBatch(roots:…:indexKeepingImagePaths:)`（去掉 `private`，模块内可见）传空集合，把它们完全当依赖处理；不改上限。 |
+| 2026-12-08 | 新测试的等待上限放宽到 180 秒 | 修复前那份代码的 Core 与 Packages 全量里，`transformerChangeCancelsTheSearchBatchUnderWay` 在 Ultra 负载约 25 时等满 60 秒超时，单独连跑三次都过。这组测试要真的索引、打印 Foundation 一类镜像，与项目里同类测试一样给足时间。其余失败都在项目记录的既有红灯里（注入载荷、交叉引用预建、Call Hierarchy、标题栏副标题、图标渲染、Owner 任务等满载偶发）。 |

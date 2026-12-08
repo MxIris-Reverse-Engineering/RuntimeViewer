@@ -32,14 +32,19 @@ extension RuntimeEngine {
     /// engine — or, for a shared cache image this engine borrows, in its
     /// owner's.
     ///
-    /// A corpus in memory or in derived data is taken as it is: the image is
-    /// neither loaded nor indexed (`.restored`). Any other image is loaded and
-    /// indexed, and its corpus printed and written as derived data (`.built`).
-    /// When `keepsIndex` is false, the index the request builds is removed
-    /// once the corpus is in derived data — unless the image was indexed
-    /// before the request, was indexed for the user meanwhile, or has no
-    /// derived data to read its corpus back from. No default: whether the
-    /// image stays indexed is the caller's decision.
+    /// A corpus in memory or in derived data is taken as it is, nothing
+    /// printed (`.restored`); any other image is loaded and indexed, and its
+    /// corpus printed and written as derived data (`.built`). When
+    /// `keepsIndex` is true the image is indexed afterwards either way — a
+    /// restored one is loaded and indexed too — and stays so: the serving
+    /// process records it among the images whose index is kept. When it is
+    /// false, a restored image is neither loaded nor indexed, and the index
+    /// the request builds is removed once the corpus is in derived data —
+    /// unless the image was indexed before the request, a load that keeps
+    /// its index reached it meanwhile (for the user, for an index batch, for
+    /// another preparation keeping it), or it has no derived data to read
+    /// its corpus back from. No default: whether the image stays indexed is
+    /// the caller's decision.
     ///
     /// Announces the image on `imageDidBecomeSearchablePublisher`, and on
     /// `imageDidIndexPublisher` when it is left indexed, in this process — on
@@ -66,7 +71,7 @@ extension RuntimeEngine {
             // indexes its image: the owner's corpus and cross-reference work
             // hears of it, and the image counts as indexed for this engine.
             owner.announceSearchPreparation(ofImageAt: path, result: result)
-            if case .built(_, isIndexed: true) = result {
+            if result.isIndexed {
                 borrowedIndexedImagePaths.insert(canonicalImagePath(path))
             }
         }
@@ -86,7 +91,7 @@ extension RuntimeEngine {
 
     private nonisolated func announceSearchPreparation(ofImageAt imagePath: String, result: RuntimeSearchPreparationResult) {
         imageDidBecomeSearchableSubject.send((imagePath: imagePath, result: result))
-        if case .built(_, isIndexed: true) = result {
+        if result.isIndexed {
             imageDidIndexSubject.send(imagePath)
         }
     }
@@ -96,21 +101,35 @@ extension RuntimeEngine {
 
 extension RuntimeEngine {
     /// Reads the corpus back when it can; otherwise indexes the image the way
-    /// background indexing does (`_loadImageForBackgroundIndexing(at:)`, no
-    /// reload and no `imageDidLoad`), prints its corpus in the store's queue,
-    /// one build at a time, and only then — the corpus written — decides
-    /// whether the index goes: the section factories remove only a section
-    /// they have finished building. Until the build ends the image stays
-    /// indexed, so at most as many indexes are built at once as callers wait
-    /// here.
+    /// background indexing does (`_loadImageForBackgroundIndexing(at:keepsIndex:)`,
+    /// no reload and no `imageDidLoad`), prints its corpus in the store's
+    /// queue, one build at a time, and only then — the corpus written —
+    /// decides whether the index goes: the section factories remove only a
+    /// section they have finished building. Until the build ends the image
+    /// stays indexed, so at most as many indexes are built at once as callers
+    /// wait here.
+    ///
+    /// A request keeping the index records the image in
+    /// `indexKeepingImagePaths` before it loads, and indexes an image whose
+    /// corpus it read back too; one that does not keep it records nothing,
+    /// and removes the index only when no load that keeps it has recorded the
+    /// image by then.
     func _prepareImageForSearch(at path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async throws -> RuntimeSearchPreparationResult {
         let imagePath = imageCatalog.canonicalImagePath(path)
         if let restoredImage = await interfaceCorpusStore.searchableCorpus(forImageAt: imagePath, transformer: transformer) {
-            return .restored(restoredImage)
+            guard keepsIndex else {
+                return .restored(restoredImage, isIndexed: await _isImageIndexed(path: imagePath))
+            }
+            // An image that keeps its index — a search batch's root — is
+            // indexed whether or not its corpus had to be printed, as an
+            // index batch would leave it.
+            try Task.checkCancellation()
+            try await _loadImageForBackgroundIndexing(at: imagePath, keepsIndex: true)
+            return .restored(restoredImage, isIndexed: true)
         }
         try Task.checkCancellation()
         let wasIndexed = await _isImageIndexed(path: imagePath)
-        try await _loadImageForBackgroundIndexing(at: imagePath)
+        try await _loadImageForBackgroundIndexing(at: imagePath, keepsIndex: keepsIndex)
         let summary = try await interfaceCorpusStore.build(imagePath: imagePath, transformer: transformer)
         guard !keepsIndex, !wasIndexed else {
             return .built(summary, isIndexed: true)
@@ -118,12 +137,18 @@ extension RuntimeEngine {
         // Without derived data to read it back from, a corpus the store lets
         // go of could only be printed again from the index.
         let isStored = await interfaceCorpusStore.hasStoredCorpus(for: imagePath, transformer: transformer)
-        // Read after the last wait: a request made for the user while the
-        // corpus was being printed has recorded the image by now.
-        guard isStored, !userIndexedImagePaths.contains(imagePath) else {
+        // Read after the last wait: a load that keeps the index and reached
+        // the image while the corpus was being printed has recorded it by now.
+        guard isStored, !indexKeepingImagePaths.contains(imagePath) else {
             return .built(summary, isIndexed: true)
         }
         await removeIndex(ofImageAt: imagePath)
+        // One that came in while the sections were being removed may have
+        // found them built and returned: index the image again for it.
+        if indexKeepingImagePaths.contains(imagePath),
+           (try? await _loadImageForBackgroundIndexing(at: imagePath, keepsIndex: true)) != nil {
+            return .built(summary, isIndexed: true)
+        }
         return .built(summary, isIndexed: false)
     }
 }

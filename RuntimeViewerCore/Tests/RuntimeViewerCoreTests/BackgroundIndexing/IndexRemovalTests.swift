@@ -3,10 +3,10 @@ import Foundation
 import Testing
 @testable import RuntimeViewerCore
 
-/// `RuntimeEngine.removeIndex(ofImageAt:)` and `userIndexedImagePaths`: an
+/// `RuntimeEngine.removeIndex(ofImageAt:)` and `indexKeepingImagePaths`: an
 /// image made searchable for Find can lose its index once its corpus is
-/// stored, and the engine remembers which images a request made for the user
-/// indexed, which keep theirs (proposal `corpus-first-search-indexing`).
+/// stored, and the engine remembers which images a load that keeps the index
+/// reached, which keep theirs (proposal `corpus-first-search-indexing`).
 @Suite("Index removal")
 struct IndexRemovalTests {
     private static let libobjcPath = "/usr/lib/libobjc.A.dylib"
@@ -64,33 +64,43 @@ struct IndexRemovalTests {
         #expect(try await !engine.objects(in: Self.libobjcPath).isEmpty)
     }
 
-    @Test("loading an image for the user records it as user-indexed; loading it for background indexing does not")
-    func foregroundLoadRecordsTheImageAsUserIndexed() async throws {
-        let engine = RuntimeEngine(source: .local, engineID: "index-removal.foreground-load")
+    @Test("loading an image for the user or for background indexing records it as keeping its index")
+    func loadsRecordTheImageAsKeepingItsIndex() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "index-removal.loads")
         try await engine.connect()
         defer { Task { await engine.stop() } }
 
         try await engine.loadImageForBackgroundIndexing(at: Self.observationPath)
         try await engine.loadImage(at: Self.libobjcPath)
 
-        let userIndexedImagePaths = await engine.userIndexedImagePaths
-        #expect(userIndexedImagePaths.contains(engine.canonicalImagePath(Self.libobjcPath)))
-        #expect(!userIndexedImagePaths.contains(engine.canonicalImagePath(Self.observationPath)))
+        let indexKeepingImagePaths = await engine.indexKeepingImagePaths
+        #expect(indexKeepingImagePaths.contains(engine.canonicalImagePath(Self.libobjcPath)))
+        #expect(indexKeepingImagePaths.contains(engine.canonicalImagePath(Self.observationPath)))
     }
 
-    @Test("listing an image's objects records it as user-indexed, also when background indexing built its sections")
-    func objectsOfAnImageRecordItAsUserIndexed() async throws {
+    @Test("listing an image's objects records it as keeping its index")
+    func objectsOfAnImageRecordItAsKeepingItsIndex() async throws {
         let engine = RuntimeEngine(source: .local, engineID: "index-removal.objects")
         try await engine.connect()
         defer { Task { await engine.stop() } }
-        try await engine.loadImageForBackgroundIndexing(at: Self.observationPath)
 
         _ = try await engine.objects(in: Self.libobjcPath)
-        _ = try await engine.objects(in: Self.observationPath)
 
-        let userIndexedImagePaths = await engine.userIndexedImagePaths
-        #expect(userIndexedImagePaths.contains(engine.canonicalImagePath(Self.libobjcPath)))
-        #expect(userIndexedImagePaths.contains(engine.canonicalImagePath(Self.observationPath)))
+        #expect(await engine.indexKeepingImagePaths.contains(engine.canonicalImagePath(Self.libobjcPath)))
+    }
+
+    @Test("a search preparation records the image as keeping its index only when it keeps it")
+    func searchPreparationRecordsTheImageOnlyWhenItKeepsItsIndex() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "index-removal.preparation")
+        try await engine.connect()
+        defer { Task { await engine.stop() } }
+
+        _ = try await engine.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: true)
+        _ = try await engine.prepareImageForSearch(at: Self.observationPath, transformer: .default, keepsIndex: false)
+
+        let indexKeepingImagePaths = await engine.indexKeepingImagePaths
+        #expect(indexKeepingImagePaths.contains(engine.canonicalImagePath(Self.libobjcPath)))
+        #expect(!indexKeepingImagePaths.contains(engine.canonicalImagePath(Self.observationPath)))
     }
 
     @Test("loading an image whose index was removed indexes it again")

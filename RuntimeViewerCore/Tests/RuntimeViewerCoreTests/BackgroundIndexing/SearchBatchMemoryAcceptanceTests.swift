@@ -18,7 +18,15 @@ import Testing
 ///    derived data: every image indexed, its corpus printed and stored, the
 ///    dependencies' indexes removed.
 /// 3. `searchBatchReadingCorporaBackMemory` — the same `.search` batch again
-///    over the derived data run 2 left: every corpus read back.
+///    over the derived data run 2 left: every corpus read back, nothing
+///    indexed, nothing loaded.
+///
+/// The 24 libraries the batches start from are TextEdit's direct
+/// dependencies: a test process cannot load TextEdit itself. Runs 2 and 3
+/// treat them as dependencies — roots that keep no index
+/// (`startBatch(roots:maxConcurrency:reason:mode:indexKeepingImagePaths:)`
+/// with none) — to stand for a batch rooted at TextEdit, five levels deep, so
+/// their reading at the end of the batch is what is compared with run 1's.
 ///
 /// Run them in this order, one `swift test --filter` each, with
 /// `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` naming one directory for all
@@ -188,6 +196,7 @@ enum SearchBatchMemoryAcceptance {
         try await Task.sleep(for: .seconds(1))
         let before = MemoryReading.now()
         let loadedImageCountBefore = Int(_dyld_image_count())
+        let loadedImagePathsBefore = loadedImagePaths()
         results.record(before, as: "before")
         results.record("dyld-images-before", "\(loadedImageCountBefore)")
 
@@ -208,6 +217,12 @@ enum SearchBatchMemoryAcceptance {
         let peak = sampler.stop()
         let end = MemoryReading.now()
         let loadedImageCountAfter = Int(_dyld_image_count())
+        // Only the batch's images count: indexing an image, as run 1 does,
+        // has the Objective-C runtime load `libobjc-trampolines.dylib` on
+        // first use.
+        let loadedBatchImagePaths = loadedImagePaths()
+            .subtracting(loadedImagePathsBefore)
+            .intersection(batch.items.map(\.id))
         if peakMemoryGraphPoint(for: run, in: directoryURL, results: results) != nil {
             let graphURL = directoryURL.appendingPathComponent("restoring-end.memgraph")
             let status = saveMemoryGraph(to: graphURL)
@@ -228,11 +243,16 @@ enum SearchBatchMemoryAcceptance {
         results.record(peak, as: "peak")
         results.record("dyld-images-after", "\(loadedImageCountAfter)")
         results.record("dyld-images-loaded-by-batch", "\(loadedImageCountAfter - loadedImageCountBefore)")
+        results.record("batch-images-dlopened-by-batch", "\(loadedBatchImagePaths.count)")
+        results.record("batch-images-dlopened-by-batch-paths", loadedBatchImagePaths.isEmpty ? "none" : loadedBatchImagePaths.sorted().joined(separator: ","))
         results.record("prepared-restored", "\(tally.restoredCount)")
         results.record("prepared-built-index-kept", "\(tally.builtKeepingIndexCount)")
         results.record("prepared-built-index-removed", "\(tally.builtRemovingIndexCount)")
-        let indexedImageCount = try await engine.indexedImagePathList().count
-        results.record("indexed-images-after", "\(indexedImageCount)")
+        let indexedImagePaths = try await engine.indexedImagePathList()
+        results.record("indexed-images-after", "\(indexedImagePaths.count)")
+        let canonicalRootPaths = Set(rootPaths.map { engine.canonicalImagePath($0) })
+        let indexedRootCount = indexedImagePaths.filter { canonicalRootPaths.contains($0) }.count
+        results.record("stand-in-images-indexed-at-end", "\(indexedRootCount) of \(rootPaths.count)")
 
         try await Task.sleep(for: .seconds(3))
         let settled = MemoryReading.now()
@@ -243,21 +263,10 @@ enum SearchBatchMemoryAcceptance {
             return
         }
 
-        // A multi-root batch keeps every root's index; TextEdit's batch keeps
-        // only TextEdit's. Removing the 24 roots' indexes reads what a batch
-        // rooted at TextEdit would leave.
+        // The stand-ins are dependencies here: none keeps its index.
+        #expect(indexedRootCount == 0, "\(indexedRootCount) of TextEdit's direct dependencies are still indexed")
         let searchableImagePaths = try await engine.searchableImagePathList()
         results.record("searchable-images", "\(searchableImagePaths.count)")
-        var removedRootCount = 0
-        for rootPath in rootPaths {
-            guard try await engine.isImageIndexed(path: rootPath) else { continue }
-            await engine.removeIndex(ofImageAt: rootPath)
-            removedRootCount += 1
-        }
-        try await Task.sleep(for: .seconds(3))
-        let withoutRootIndexes = MemoryReading.now()
-        results.record("root-indexes-removed", "\(removedRootCount)")
-        results.record(withoutRootIndexes, as: "without-root-indexes")
 
         if run == .searchBuildingCorpora, ProcessInfo.processInfo.environment[memoryGraphEnvironmentKey] == "1" {
             let graphURL = directoryURL.appendingPathComponent("search-building.memgraph")
@@ -280,12 +289,11 @@ enum SearchBatchMemoryAcceptance {
         results.record("index-run-end-malloc-mb", megabytes(reference))
         switch run {
         case .searchBuildingCorpora:
-            let ratio = Double(withoutRootIndexes.mallocBytes) / Double(reference)
-            let ratioWithRoots = Double(end.mallocBytes) / Double(reference)
-            results.record("ratio-without-root-indexes", String(format: "%.3f", ratio))
-            results.record("ratio-at-end-with-root-indexes", String(format: "%.3f", ratioWithRoots))
-            results.record("verdict", ratio <= 0.35 ? "pass (≤ 35%)" : "fail (> 35%)")
-            #expect(ratio <= 0.35, "run 2 leaves \(withoutRootIndexes.mallocBytes) bytes in use, \(Int(ratio * 100))% of the index run's \(reference)")
+            let ratio = Double(end.mallocBytes) / Double(reference)
+            results.record("ratio-at-end", String(format: "%.3f", ratio))
+            results.record("ratio-peak-during-batch", String(format: "%.3f", Double(peak.mallocBytes) / Double(reference)))
+            results.record("verdict", ratio <= 0.35 ? "pass (≤ 35% at the end)" : "fail (> 35% at the end)")
+            #expect(ratio <= 0.35, "run 2 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the index run's \(reference)")
         case .searchReadingCorporaBack:
             // Measured at the end of the batch. While it runs, the reading
             // peaks at what reading back the largest corpus takes — its
@@ -293,11 +301,11 @@ enum SearchBatchMemoryAcceptance {
             // 100 MB for AppKit's — which a search reading that corpus back
             // takes as well; the peak is recorded, not held to the limit.
             let ratio = Double(end.mallocBytes) / Double(reference)
-            results.record("ratio-peak", String(format: "%.3f", Double(peak.mallocBytes) / Double(reference)))
-            results.record("ratio-end", String(format: "%.3f", ratio))
-            results.record("verdict", ratio <= 0.20 && loadedImageCountAfter == loadedImageCountBefore ? "pass (≤ 20% at the end, nothing loaded)" : "fail")
+            results.record("ratio-at-end", String(format: "%.3f", ratio))
+            results.record("ratio-peak-during-batch", String(format: "%.3f", Double(peak.mallocBytes) / Double(reference)))
+            results.record("verdict", ratio <= 0.20 && loadedBatchImagePaths.isEmpty ? "pass (≤ 20% at the end, nothing loaded)" : "fail")
             #expect(ratio <= 0.20, "run 3 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the index run's \(reference)")
-            #expect(loadedImageCountAfter == loadedImageCountBefore, "run 3 loaded \(loadedImageCountAfter - loadedImageCountBefore) images")
+            #expect(loadedBatchImagePaths.isEmpty, "run 3 loaded \(loadedBatchImagePaths.sorted())")
             #expect(tally.builtKeepingIndexCount + tally.builtRemovingIndexCount == 0, "run 3 printed \(tally.builtKeepingIndexCount + tally.builtRemovingIndexCount) corpora instead of reading them back")
         case .index:
             break
@@ -306,6 +314,13 @@ enum SearchBatchMemoryAcceptance {
     }
 
     // MARK: - Pieces
+
+    /// The paths of the images dyld has loaded into this process.
+    private static func loadedImagePaths() -> Set<String> {
+        Set((0..<_dyld_image_count()).compactMap { index in
+            _dyld_get_image_name(index).map { String(cString: $0) }
+        })
+    }
 
     /// What derived data the app's local service keeps, rooted at `url`: only
     /// shared cache images, as there.
@@ -329,7 +344,11 @@ enum SearchBatchMemoryAcceptance {
     ) async throws -> RuntimeIndexingBatch {
         let manager = await engine.backgroundIndexingManager
         let events = await manager.events
-        let identifier = try #require(await manager.startBatch(roots: roots, maxConcurrency: maxConcurrency, reason: .manual, mode: mode))
+        // A search batch treats its roots as dependencies, keeping no index:
+        // they stand in for TextEdit's direct dependencies.
+        let identifier = try #require(await (mode == .index
+            ? manager.startBatch(roots: roots, maxConcurrency: maxConcurrency, reason: .manual, mode: mode)
+            : manager.startBatch(roots: roots, maxConcurrency: maxConcurrency, reason: .manual, mode: mode, indexKeepingImagePaths: [])))
         var finishedTaskCount = 0
         for await event in events {
             switch event {

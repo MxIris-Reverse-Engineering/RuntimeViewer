@@ -1,0 +1,19 @@
+# 2026-12-08 依赖镜像语料优先的自审
+
+来由：提案 [`corpus-first-search-indexing`](../Evolutions/draft-corpus-first-search-indexing.md) 实现完成后，对
+`feature/corpus-first-search-indexing` 相对 `next`（`835ff4d8`）的全部改动做多轮独立审查：每轮新开一个审查者，只给
+diff 范围、提案、agent 指令文件与本清单。每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、以前修过没有。
+涉及的代码都是这条分支新写的，所以「`next` 上有没有」一律是没有，「以前修过没有」一律是没修过。
+
+**约定**
+- ID 为 `CF.<N>`（审查报告里的编号写在括号里）。
+- 修掉一条时在这里注明处理，条目不删。
+
+## 第一轮
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| CF.1（R1-1） | 勾了 Recursive 的 Always Index 行，根镜像在已有语料时被直接读回、不建索引：准备命令读回成功就回 `.restored`、不看 `keepsIndex`；`.search` 展开时可搜的根不进 items。违反提案「Always Index 的行照旧保留索引」 | Major | 能：语料开关开着、shared cache 里的镜像作 Recursive 行，第二次启动（派生数据里已有语料）时根没有索引。`keepingTheIndexIndexesAnImageWhoseCorpusIsStored`、`searchBatchPreparesARootSearchableButNotIndexed` 在修复前都失败 | 已修：`keepsIndex: true` 时读回也建索引（`.restored(_, isIndexed: true)`）；保留索引的根要已索引且可搜才跳过 | — |
+| CF.2（R1-2） | 同一镜像同时被 `.index` 批次（要保留索引）与 `.search` 批次处理时，准备命令会放掉它的索引：「保留」只认前台请求，后台 `.index` 加载不记 | Major | 能：`preparationKeepsAnImageIndexedForBackgroundIndexingMeanwhile` 让准备卡在语料组装阶段、期间做一次后台加载，修复前结果是 `.built(isIndexed: false)` | 已修：凡是要保留索引的加载都记进 `indexKeepingImagePaths`（原 `userIndexedImagePaths`），放掉之后再查一次、有要保留的加载进来就建回来 | 新加一条会建 section 又要保留索引的加载路径时，要让它记进这个集合 |
+| CF.3（R1-3） | Report 里同一镜像可能既列在「读回」组、又进「构建」历史：协调器对它有构建请求开着时，又收到一次准备命令的 `.restored` | Minor | 推测：要协调器的构建请求与准备命令的读回在极窄的时间里先后到达同一镜像；构建请求正在打印时准备命令会加入那次构建、回 `.built` 而不是 `.restored` | **不修**：只影响 Report 的显示，触发窗口极窄 | 用户报 Report 里同一镜像出现两次时 |
+| CF.4（横向排查） | 跨镜像解析接口时（`RuntimeEngine.swift` 约 1039、1046、1087 行）按需建的别的镜像的 section 不进 `indexKeepingImagePaths`，之后可能被准备命令放掉 | Minor | 能，但结果正确：放掉后再用到时会按需重建 | **不修**：重建的代价只在罕见的交叉时机出现，结果不变 | 这些路径的重建代价变得显著时 |

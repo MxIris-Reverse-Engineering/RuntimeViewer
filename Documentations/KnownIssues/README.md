@@ -373,3 +373,11 @@ when picking up follow-up work.
   as two guard tests; two wording fixes and a second sections-adapter contract
   test. `SO.9`–`SO.10` from the third, clean round: a wording fix, and a
   suspected false positive (cells lost on reused row views) kept as a guard test.
+- [2026-12-08-corpus-first-search-indexing-review-findings.md](2026-12-08-corpus-first-search-indexing-review-findings.md) —
+  self-review of `feature/corpus-first-search-indexing` (proposal
+  `corpus-first-search-indexing`). `CF.1`–`CF.2` from the first round, fixed
+  with regression tests: a Recursive Always Index root read back instead of
+  indexed, and a search batch releasing an index an index batch kept.
+  `CF.3`–`CF.4` not fixed: a Report row that may show an image in two groups,
+  and sections built on demand across images that a later preparation may
+  release and rebuild.

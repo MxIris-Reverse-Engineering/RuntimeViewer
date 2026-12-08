@@ -103,7 +103,7 @@ extension RuntimeEngine {
         var subjectImagePath: String? { path }
         static var indexesSubjectImage: Bool { true }
         func perform(on engine: RuntimeEngine) async throws -> RuntimeEngineEmpty {
-            try await engine._loadImageForBackgroundIndexing(at: path)
+            try await engine._loadImageForBackgroundIndexing(at: path, keepsIndex: true)
             return RuntimeEngineEmpty()
         }
     }

@@ -232,9 +232,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
     <rect class="group" x="550" y="10" width="440" height="380" rx="10"/>
     <text class="group-label" x="562" y="32">Service process (local / Catalyst)</text>
-    <rect class="box-added" x="565" y="46" width="410" height="54" rx="6"/><text x="575" y="64">prepareImageForSearch(at:transformer:keepsIndex:)</text><text class="caption" x="575" y="79">corpus at hand → .restored (no dlopen, no index)</text><text class="caption" x="575" y="93">else index → print → store → removeIndex → .built</text>
+    <rect class="box-added" x="565" y="46" width="410" height="54" rx="6"/><text x="575" y="64">prepareImageForSearch(at:transformer:keepsIndex:)</text><text class="caption" x="575" y="79">corpus at hand → .restored (indexed only if keepsIndex)</text><text class="caption" x="575" y="93">else index → print → store → removeIndex → .built</text>
     <rect class="box-changed" x="565" y="112" width="410" height="40" rx="6"/><text x="575" y="130">RuntimeInterfaceCorpusStore</text><text class="caption" x="575" y="145">searchableCorpus(forImageAt:transformer:)</text>
-    <rect class="box-added" x="565" y="164" width="410" height="40" rx="6"/><text x="575" y="182">removeIndex(ofImageAt:) · userIndexedImagePaths</text><text class="caption" x="575" y="197">skips roots, user-opened, non-cache images</text>
+    <rect class="box-added" x="565" y="164" width="410" height="40" rx="6"/><text x="575" y="182">removeIndex(ofImageAt:) · indexKeepingImagePaths</text><text class="caption" x="575" y="197">skips roots, keeping loads, non-cache images</text>
     <rect class="box-changed" x="565" y="216" width="410" height="40" rx="6"/><text x="575" y="234">ObjC / Swift / C++ section factories</text><text class="caption" x="575" y="249">removeSection(for:) on the providing protocols</text>
     <rect class="box-added" x="565" y="268" width="410" height="40" rx="6"/><text x="575" y="286">searchableImagePathList()</text><text class="caption" x="575" y="301">spanning command: corpora in memory + stored</text>
     <rect class="box-kept" x="565" y="320" width="410" height="54" rx="6"/><text x="575" y="338">loadImageForBackgroundIndexing</text><text class="caption" x="575" y="353">.index batches and engines of another build</text>
@@ -253,7 +253,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <div class="figure figure-narrow">
   <svg viewBox="0 0 640 330" role="img" aria-label="Which images keep their index">
     <rect class="box-kept" x="20" y="20" width="290" height="40" rx="6"/><text x="30" y="38">batch roots</text><text class="caption" x="30" y="53">main executable, Always Index rows</text>
-    <rect class="box-kept" x="20" y="72" width="290" height="40" rx="6"/><text x="30" y="90">images the user opened</text><text class="caption" x="30" y="105">userIndexedImagePaths</text>
+    <rect class="box-kept" x="20" y="72" width="290" height="40" rx="6"/><text x="30" y="90">images a keeping load reached</text><text class="caption" x="30" y="105">indexKeepingImagePaths</text>
     <rect class="box-kept" x="20" y="124" width="290" height="40" rx="6"/><text x="30" y="142">images outside the dyld shared cache</text><text class="caption" x="30" y="157">no derived data to read back from</text>
     <rect class="box-kept" x="20" y="176" width="290" height="40" rx="6"/><text x="30" y="194">indexed before the request</text>
     <rect class="box-added" x="20" y="240" width="290" height="54" rx="6"/><text x="30" y="258">dependencies of a search batch</text><text class="caption" x="30" y="273">Keep Indexes of Dependencies off</text><text class="caption" x="30" y="287">(the default)</text>
@@ -278,8 +278,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <tbody>
       <tr><td><code>RuntimeViewerCore/…/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>removeSection(for:)</code>（连同 <code>CPlusPlusSymbolIndexStore.shared</code> 里这个镜像的条目）</td><td>放掉一个镜像时三个工厂对称</td><td class="numeric">1</td></tr>
       <tr><td><code>Runtime{CPlusPlus,ObjC,Swift}SectionProviding.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>协议加 <code>removeSection(for:)</code> 要求</td><td>引擎经协议持有工厂</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/Engine/RuntimeEngine.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>userIndexedImagePaths</code>；<code>_loadImage</code> 与 <code>_objects(in:…)</code> 建出 section 时记入；加内部的 <code>removeIndex(ofImageAt:)</code></td><td>判断「能不能放」与真正放掉</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/Search/RuntimeSearchPreparationResult.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>restored</code> / <code>built(summary, isIndexed:)</code></td><td>一次准备的结果，过线</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Engine/RuntimeEngine.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>indexKeepingImagePaths</code>：前台加载成功后、后台加载与保留索引的准备在加载前记入；加内部的 <code>removeIndex(ofImageAt:)</code></td><td>判断「能不能放」与真正放掉</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Search/RuntimeSearchPreparationResult.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>restored(_, isIndexed:)</code> / <code>built(summary, isIndexed:)</code>，计算属性 <code>isIndexed</code></td><td>一次准备的结果，过线</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerCore/…/Search/RuntimeEngine+SearchPreparation.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>prepareImageForSearch</code>、<code>_prepareImageForSearch</code>、<code>preparesImagesForSearch</code>、<code>imageDidBecomeSearchablePublisher</code></td><td>方案第 1、5 条</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerCore/…/Search/Corpus/RuntimeInterfaceCorpusStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>searchableCorpus(forImageAt:transformer:)</code>；<code>restore</code> 复用于单个镜像</td><td>准备时先查可搜，查到就不建索引</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeEngineCommandName.swift</code>、<code>RuntimeEngine+Commands.swift</code>、<code>RuntimeEngine+BuiltInHandlers.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新命令名、命令结构与本地处理</td><td>走现有命令机制</td><td class="numeric">2、3</td></tr>
@@ -287,7 +287,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeViewerCore/…/Search/RuntimeEngine+Search.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>searchableImagePathList()</code> 与本地实现</td><td>方案第 4 条</td><td class="numeric">3</td></tr>
       <tr><td><code>RuntimeIndexingBatch.swift</code>、<code>RuntimeIndexingBatchMode.swift</code></td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>批次带 <code>mode</code> 与根镜像集合</td><td>两种批次分开</td><td class="numeric">4</td></tr>
       <tr><td><code>RuntimeViewerCore/…/BackgroundIndexing/RuntimeBackgroundIndexingManager.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>startBatch</code> 收 <code>mode</code>；展开在 <code>.search</code> 下穿过已索引的镜像；<code>runSingleIndex</code> 调准备命令</td><td>方案第 2、3 条</td><td class="numeric">4</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/BackgroundIndexing/RuntimeEngine+BackgroundIndexing.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>isImageSearchable(path:transformer:)</code></td><td>展开时的跳过判据</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/BackgroundIndexing/RuntimeEngine+BackgroundIndexing.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>isImageSearchable(path:transformer:)</code>；本地的 <code>_loadImageForBackgroundIndexing(at:keepsIndex:)</code>（后台加载命令传 true，记进 <code>indexKeepingImagePaths</code>）</td><td>展开时的跳过判据；后台加载的镜像不被放掉</td><td class="numeric">2、4</td></tr>
       <tr><td><code>RuntimeViewerSettings/Settings+Types.swift</code> · <code>Settings.Indexing</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>keepsDependencyIndexes</code>，默认 <code>false</code></td><td>设置开关</td><td class="numeric">5</td></tr>
       <tr><td><code>RuntimeViewerSettingsUI/Components/IndexingSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加「Keep Indexes of Dependencies」开关与说明</td><td>设置开关</td><td class="numeric">5</td></tr>
       <tr><td><code>RuntimeViewerAppCore/BackgroundWork/Indexing/RuntimeBackgroundIndexingCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>选 <code>mode</code>；Transformer 变化时重新派发为搜索准备的批次</td><td>方案第 5 条</td><td class="numeric">5</td></tr>
@@ -309,8 +309,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <div class="details-body">
 
 <pre><code><span class="token-keyword">public enum</span> <span class="token-type">RuntimeSearchPreparationResult</span>: <span class="token-type">Codable</span>, <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span> {
-    <span class="token-keyword">case</span> restored(<span class="token-type">RuntimeInterfaceCorpusRestoredImage</span>)
+    <span class="token-keyword">case</span> restored(<span class="token-type">RuntimeInterfaceCorpusRestoredImage</span>, isIndexed: <span class="token-type">Bool</span>)
     <span class="token-keyword">case</span> built(<span class="token-type">RuntimeInterfaceCorpusBuildSummary</span>, isIndexed: <span class="token-type">Bool</span>)
+    <span class="token-keyword">public var</span> isIndexed: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }
 }
 
 <span class="token-keyword">extension</span> <span class="token-type">RuntimeEngine</span> {
@@ -336,13 +337,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <summary>服务进程里的一次准备</summary>
     <div class="details-body">
       <ol>
-        <li>规范化路径；语料仓库里有这个 Transformer 设置下的语料（内存或盘上）就回 <code>.restored</code>（读摘要、放得下整份读进内存）。</li>
-        <li>记下调用前是否已索引；dlopen 并建 section（与后台加载的本地实现同一段，不发 <code>imageDidLoad</code>）。</li>
+        <li>规范化路径；语料仓库里有这个 Transformer 设置下的语料（内存或盘上）就不打印（读摘要、放得下整份读进内存）：<code>keepsIndex</code> 为 false 时回 <code>.restored(_, isIndexed:)</code>；为 true 时再建索引，回 <code>.restored(_, isIndexed: true)</code>，批次的根在语料读回时照样有索引。</li>
+        <li>记下调用前是否已索引；<code>_loadImageForBackgroundIndexing(at:keepsIndex:)</code> dlopen 并建 section（不发 <code>imageDidLoad</code>），<code>keepsIndex</code> 为 true 时加载前记进 <code>indexKeepingImagePaths</code>。</li>
         <li>打印并存盘；构建在仓库里排队、一次一个，本命令等到它结束，所以同时被建着的索引不超过 Manager 的并发槽位数。</li>
-        <li><code>keepsIndex</code> 为 false、调用前未索引、不在 <code>userIndexedImagePaths</code>、有派生数据存放它时，调 <code>removeIndex(ofImageAt:)</code>；回 <code>.built(summary, isIndexed:)</code>。</li>
-        <li>App 一侧收到回复后发 <code>imageDidBecomeSearchableSubject</code>；保留了索引时也发 <code>imageDidIndexSubject</code>。</li>
+        <li><code>keepsIndex</code> 为 false、调用前未索引、不在 <code>indexKeepingImagePaths</code>、语料确实存进了派生数据时，调 <code>removeIndex(ofImageAt:)</code>，放完再查一次集合，放的途中有要保留的加载进来就重建索引；回 <code>.built(summary, isIndexed:)</code>。</li>
+        <li>App 一侧收到回复后发 <code>imageDidBecomeSearchableSubject</code>；结果的 <code>isIndexed</code> 为 true 时也发 <code>imageDidIndexSubject</code>。</li>
       </ol>
-      <p><code>userIndexedImagePaths</code>：经前台加载命令（<code>LoadImageCommand</code>、<code>LoadImageWithProgressCommand</code>、<code>ObjectsInImageCommand</code> 等）建出或用到 section 的镜像记入；准备途中有前台请求到达同一镜像，它在第 4 步前进入集合，于是不放。<code>releaseIndex</code> 依次从三个工厂移除，不 dlclose，<code>loadedImagePaths</code> 保留；之后打开它走现有的按需建索引。</p>
+      <p><code>indexKeepingImagePaths</code>：索引要保留的镜像。前台加载命令（<code>LoadImageCommand</code>、<code>LoadImageWithProgressCommand</code>、<code>ObjectsInImageCommand</code> 等）成功后记入；后台加载命令（<code>.index</code> 批次、展开时先加载的根、泛型特化候选）与 <code>keepsIndex</code> 为 true 的准备在加载前记入；<code>keepsIndex</code> 为 false 的准备不记。准备途中有这些加载到达同一镜像，它在第 4 步前进入集合，于是不放。<code>removeIndex</code> 依次从三个工厂移除，不 dlclose，<code>loadedImagePaths</code> 保留；之后打开它走现有的按需建索引。</p>
     </div>
   </details>
   <details>
@@ -354,7 +355,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 }</code></pre>
       <ul>
         <li><code>startBatch</code> 的两个重载各加 <code>mode:</code>，默认 <code>.index</code>；批次记下根镜像集合。</li>
-        <li>展开在 <code>.search</code> 下：已索引的镜像照样读依赖往下走；已可搜的镜像不进 items（依赖仍往下走）。<code>.index</code> 下不变。</li>
+        <li>展开在 <code>.search</code> 下：已索引的镜像照样读依赖往下走；<code>isPrepared(_:transformer:keepsIndex:)</code> 为 true 的镜像不进 items（依赖仍往下走）：可搜，保留索引的根还要已索引。<code>.index</code> 下不变。</li>
         <li><code>runSingleIndex</code>：<code>.search</code> 且闸门为 true 时调准备命令，根传 <code>keepsIndex: true</code>，依赖传设置里的 <code>keepsDependencyIndexes</code>；任务状态照旧。借用的镜像交给所有者的 Manager 时 <code>mode</code> 跟着交过去。</li>
         <li>设置 <code>Settings.Indexing.keepsDependencyIndexes</code> 默认 <code>false</code>；它在顶层的 <code>indexing</code> 之内，<code>accessPersistedValues()</code> 与 <code>SettingsPersistenceTests</code> 的顶层键清单都不用改。</li>
         <li>后台索引协调器：语料开关开着时，Heuristic Discovery 与勾了 Recursive 的 Always Index 批次用 <code>.search</code>，否则 <code>.index</code>；没勾 Recursive 的行照旧 <code>.index</code>；Transformer 设置变化（两秒静止后）重新派发为搜索准备的批次。</li>
@@ -455,7 +456,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">2</td><td>为搜索准备一个镜像（新命令）</td><td>1</td><td>临时派生数据目录下的 9 条行为测试与路由测试全过</td></tr>
       <tr><td class="numeric">3</td><td>按「有语料」列出可搜的镜像</td><td>2</td><td>放掉索引后对该镜像类型名的文本搜索命中数不变</td></tr>
       <tr><td class="numeric">4</td><td>后台索引的「为搜索准备」批次</td><td>2</td><td>8 条行为测试全过</td></tr>
-      <tr><td class="numeric">C1</td><td>检查点：5 层依赖在引擎进程里的常驻量</td><td>1–4</td><td>TextEdit 深度 5：<code>.search</code> 首次不超过 <code>.index</code> 的 35%，全部读回时不超过 20% 且不 dlopen 新镜像；两次都能搜到 <code>NSWindow</code></td></tr>
+      <tr><td class="numeric">C1</td><td>检查点：5 层依赖在引擎进程里的常驻量</td><td>1–4</td><td>TextEdit 深度 5（测试进程 dlopen 不了它，改用它直接链接的 24 个库，在 <code>.search</code> 两组里当作依赖、不保留索引）：<code>.search</code> 首次结束时不超过 <code>.index</code> 的 35%，全部读回时不超过 20% 且不 dlopen 新镜像；两次都能搜到 <code>NSWindow</code></td></tr>
       <tr><td class="numeric">5</td><td>设置开关与后台索引协调器</td><td>4</td><td>AppCore 测试全过；设置页的开关要你看</td></tr>
       <tr><td class="numeric">6</td><td>语料协调器与 Find 的范围选择器</td><td>3、5</td><td>AppCore 测试全过</td></tr>
       <tr><td class="numeric">C2</td><td>检查点：App 里的 5 层依赖</td><td>5、6</td><td>要你看：本地 service 的 malloc 在用量对照开关两种状态；搜索命中、点开结果、Report 正常</td></tr>
