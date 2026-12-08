@@ -335,11 +335,11 @@ C1. [x] **检查点：5 层依赖在引擎进程里的常驻量** —— 依赖�
    - 验收：AppCore 测试通过（`RuntimeViewerAppCoreTests`，Ultra）；设置页的开关只有单元测试，界面要你看：Settings › Indexing 里开关的位置与说明
    - 证据：Ultra，Debug，`RuntimeViewerPackages` 下 `swift test --skip-build … --filter "RuntimeBackgroundIndexingSearchModeTests|KeepIndexesOfDependenciesSettingTests|SettingsPersistenceTests|AppCoreBoundaryTests"` → 退出码 0（两轮汇总 `15 tests in 2 suites passed`、`14 tests in 2 suites passed`）。先红：只推测试时编译报 `no member 'keepsDependencyIndexes'`。变异检查：去掉「重新派发前先取消旧批次」后 `transformerChangeCancelsTheSearchBatchUnderWay` 超时失败（退出码 1）。回归：设置持久化、AppCore 与 App target 边界守卫、跨平台源码守卫、后台索引协调器与 Always Index、派生数据读回、全部 `FindCorpusCoordinator*`、借用 shared cache 等 13 个套件 88 个测试通过。界面：要你看 Settings › Indexing 里「Keep Indexes of Dependencies」紧跟 Depth 的位置与说明文字（本机编不了 App，留给 C2 一起看）。
 
-6. **语料协调器与 Find 的范围选择器** —— 改动地图第 17–18 行
+6. [x] **语料协调器与 Find 的范围选择器** —— 改动地图第 17–18 行
    - 依赖：步骤 3、5
-   - 行为：`preparedImageIsRecordedAsBuiltWithoutABuildRequest`；`restoredImageIsListedAsRestored`；`preparedImageWidensTheRunningSearch`；`transformerRebuildDoesNotRequestImagesWithoutIndex`；`scopeChooserListsSearchableImagesBesideIndexedOnes`
+   - 行为：`preparedImageIsRecordedAsBuiltWithoutABuildRequest`（`keepsIndex` 取 false 与 true 各一遍）；`restoredImageIsListedAsRestored`；`preparedImageWidensTheRunningSearch`；`transformerRebuildDoesNotRequestImagesWithoutIndex`；`scopeChooserListsSearchableImagesBesideIndexedOnes`；另加 `scopeChooserListsIndexedImagesOfAnEngineOfAnotherBuild`
    - 验收：AppCore 测试通过
-   - 证据：
+   - 证据：Ultra，Debug，`RuntimeViewerPackages` 下 `swift test --skip-build … --filter "FindCorpusCoordinatorSearchPreparationTests|FindScopeChooserViewModelTests|RuntimeBackgroundIndexingSearchModeTests|AppCoreBoundaryTests"` → 退出码 0，`Test run with 32 tests in 4 suites passed`（Ultra 当时 load 约 91，仍全过）。先红：只推测试时五条行为测试等待超时失败、旧对端那条通过。回归：全部 `FindCorpusCoordinator*`、`FindSession*`、`FindViewModelTests`、`FindResultsPresentationTests`、`FindGenerationOptionsTests`、全部 `Report*`、边界守卫、派生数据读回、借用 shared cache、Engine 数据推出等 42 个套件 268 个测试，只有 `FindCrossReferenceTests` 的 Call Hierarchy 一条在 load 约 17 时超时，单独重跑通过（已知的满载偶发，与本步无关）。
 
 C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
    - 验收：要你看。在本机编 Debug 版 App（在本机看效果的例外），Settings › Indexing 打开 Background Indexing、Depth 5，开 My Mac 窗口等批次跑完；记本地 service 的 `vmmap --summary` malloc 在用量（对照同一步骤下打开开关的数值）；Find 搜一个依赖镜像里的类型名能命中，点开结果能看到接口；Report 里批次与 Searchable Interfaces 两行正常
@@ -377,3 +377,4 @@ C2. **检查点：App 里的 5 层依赖** —— 依赖：步骤 5、6
 | 2026-12-08 | C1 的口径与范围 | 测试进程 dlopen 不了 TextEdit 主程序，改用它直接链接的 24 个库作根、深度 4；它们在真实场景里是依赖，(b) 按放掉这 24 个根的索引后比较。引擎实际展开出 457 个镜像（写提案时 `dyld_info` 数出 556 个：展开只走打得开的镜像、跳过弱依赖），对照组 (a) 因此是 364.6 MB 而不是约 570 MB。打印 433 份语料后比全部读回只多约 27 MB，与 0083 的约 25 MB 同量级，「前期调研」里那条推测由此排除。 |
 | 2026-12-08 | 后续项：读回语料的两处既有开销 | 不在本提案范围，第 7 步写进提案索引的「暂缓的后续项」：派生数据容器打开时一次解压全部分段（`RuntimeDerivedDataContainer.swift`），改成按需解压、读完即放，每次读回大语料少约 41 MB；并发的几次读回各自看到同样的剩余空间、开读前不预留（`RuntimeInterfaceCorpusStore.continueRead`），可能短暂超出上限。 |
 | 2026-12-08 | 第 5 步完成；Transformer 变化后的重新派发挂在 `corporaRebuilt` 上 | 原设想是索引协调器自己按两秒静止计时。语料协调器重建时调 `evictInterfaceCorpus(for: nil)` 清掉已登记的存盘语料，各自计时可能把新批次刚准备好的镜像也清掉，所以改为等语料协调器重建完再派发；派发前只取消 Transformer 不同的 `.search` 批次。已知的小重复：重新派发正好碰上一轮 Always Index 派发时同一行可能派两次，Manager 按根去重拿回同一批次，与既有的条目变化分支相同，不改。设计一节已按实际改写。 |
+| 2026-12-08 | 第 6 步完成 | 实现者自己定的细节：引擎在同一次调用里先发「可搜」再发「已索引」，两路都按顺序转到主队列，所以保留索引的 `.built` 不会再触发构建请求、历史只记一条；协调器正好有同一镜像的请求开着时，取走它的进度标记，避免请求结束时再记一条；已记成 built 的镜像再收到 `.restored`（引擎对内存里已有的语料也回 `.restored`）不处理，免得打印出的语料被列进「读回」组；`.built(isIndexed: false)` 顺手从 Transformer 重建清单里去掉，免得重建时对没有索引的镜像发注定被拒的请求；范围选择器的私有属性改名 `engineImagePaths`，两份清单并行取、可搜清单失败按空集。接受一个小空档：改 Transformer 时旧批次里还在进行的准备可能在语料被清掉之后才回来，协调器会短暂把它记成 built，直到新批次重新准备完覆盖（准备结果不带 Transformer，分不出新旧）。 |

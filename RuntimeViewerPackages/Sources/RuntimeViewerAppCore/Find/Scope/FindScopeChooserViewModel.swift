@@ -5,11 +5,13 @@ import MemberwiseInit
 
 /// The Find navigator's scope chooser: the sheet the scope menu's Custom
 /// Scopes… opens, as Xcode's opens `IDEFindNavigatorScopeChooserController`.
-/// It lists the indexed images, any number of which can be selected; OK makes
-/// the selection the scope, Cancel leaves the scope as it was. The images the
-/// scope holds when the sheet opens start out selected.
+/// It lists the images a search can read, any number of which can be
+/// selected; OK makes the selection the scope, Cancel leaves the scope as it
+/// was. The images the scope holds when the sheet opens start out selected.
 ///
-/// The list is the engine's indexed images, asked for when the chooser
+/// The list is the engine's indexed images and the images it has a corpus
+/// of — searchable without an index once a preparation for search removed it
+/// (proposal `corpus-first-search-indexing`) — asked for when the chooser
 /// opens, together with every image the corpus coordinator follows and every
 /// image the scope holds: it is there at once, an image indexed while it is
 /// open turns up, and a picked image the engine does not have stays listed so
@@ -73,9 +75,10 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
 
     private let revealedImagePathRelay = PublishRelay<String>()
 
-    /// The engine's indexed images, as the engine spells them; `nil` until it answers.
+    /// The engine's indexed images and the images it has a corpus of, as the engine spells
+    /// them; `nil` until it answers.
     @RxObserved
-    private var indexedImagePaths: [String]? = nil
+    private var engineImagePaths: [String]? = nil
 
     @RxObserved
     private var allRows: [FindScopeImageCellViewModel] = []
@@ -98,7 +101,7 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
         self.scopeImagePaths = scopeImagePaths
         self.selectedImagePaths = scopeImagePaths
         super.init(documentState: documentState, router: router)
-        loadIndexedImagePaths()
+        loadEngineImagePaths()
     }
 
     public func transform(_ input: Input) -> Output {
@@ -112,14 +115,14 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
                 }
             }
         Observable.combineLatest(
-            $indexedImagePaths.asObservable(),
+            $engineImagePaths.asObservable(),
             buildStates
         )
         .observe(on: MainScheduler.instance)
-        .subscribeOnNext { [weak self] indexedImagePaths, buildStates in
+        .subscribeOnNext { [weak self] engineImagePaths, buildStates in
             guard let self else { return }
             MainActor.assumeIsolated {
-                self.applyListing(indexedImagePaths: indexedImagePaths, buildStates: buildStates)
+                self.applyListing(engineImagePaths: engineImagePaths, buildStates: buildStates)
             }
         }
         .disposed(by: rx.disposeBag)
@@ -189,20 +192,24 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
 
     // MARK: - Rows
 
-    private func loadIndexedImagePaths() {
+    private func loadEngineImagePaths() {
         let engine = documentState.runtimeEngine
         Task { [weak self] in
-            guard let imagePaths = try? await engine.indexedImagePathList() else { return }
+            async let searchableImagePaths = engine.searchableImagePathList()
+            guard let indexedImagePaths = try? await engine.indexedImagePathList() else { return }
+            // An engine served by a process of another build is not asked, and lists its
+            // indexed images only: those are the images its corpora were printed from.
+            let imagePaths = Set(indexedImagePaths).union((try? await searchableImagePaths) ?? [])
             // After the await: the ViewModel is not kept alive while the engine answers.
             guard let self else { return }
             // The engine spells its images with a simulator's root already; spelling them
             // again is a no-op, and keeps an engine that does not in step with the scope.
-            indexedImagePaths = imagePaths.map { engine.canonicalImagePath($0) }
+            engineImagePaths = imagePaths.map { engine.canonicalImagePath($0) }
         }
     }
 
-    private func makeRows(indexedImagePaths: [String]?, buildStates: [String: RuntimeInterfaceCorpusBuildState]) -> [FindScopeImageCellViewModel] {
-        let knownImagePaths = Set(indexedImagePaths ?? []).union(buildStates.keys)
+    private func makeRows(engineImagePaths: [String]?, buildStates: [String: RuntimeInterfaceCorpusBuildState]) -> [FindScopeImageCellViewModel] {
+        let knownImagePaths = Set(engineImagePaths ?? []).union(buildStates.keys)
         let listedImagePaths = knownImagePaths.union(scopeImagePaths)
         if listedImagePaths != sortedImagePathSet {
             sortedImagePaths = listedImagePaths.sorted { leftImagePath, rightImagePath in
@@ -216,7 +223,7 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
             cellViewModelsByImagePath[imagePath] = cellViewModel
             // Only once the engine has answered can an image be said to be
             // missing from it.
-            let isIndexed = indexedImagePaths == nil || knownImagePaths.contains(imagePath)
+            let isIndexed = engineImagePaths == nil || knownImagePaths.contains(imagePath)
             cellViewModel.update(status: Self.status(of: buildStates[imagePath], isIndexed: isIndexed))
             return cellViewModel
         }
@@ -229,13 +236,13 @@ public final class FindScopeChooserViewModel<Route: FindNavigatorRoutable>: View
     /// through the cell's binding — and the scope revealed once the list is complete.
     ///
     /// Internal so a test can stand in for the engine's answer and the coordinator's flushes.
-    func applyListing(indexedImagePaths: [String]?, buildStates: [String: RuntimeInterfaceCorpusBuildState]) {
-        let rows = makeRows(indexedImagePaths: indexedImagePaths, buildStates: buildStates)
+    func applyListing(engineImagePaths: [String]?, buildStates: [String: RuntimeInterfaceCorpusBuildState]) {
+        let rows = makeRows(engineImagePaths: engineImagePaths, buildStates: buildStates)
         if rows.map(\.imagePath) != allRows.map(\.imagePath) {
             allRows = rows
         }
         // The list is complete once the engine has listed its images.
-        if indexedImagePaths != nil {
+        if engineImagePaths != nil {
             revealSelectionOnce(in: rows)
         }
     }

@@ -226,9 +226,9 @@ struct FindScopeChooserViewModelTests {
 
         // Two progress flushes, as the coordinator sends about every 16 ms while corpora
         // build: the same images, other states.
-        viewModel.applyListing(indexedImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .pending])
+        viewModel.applyListing(engineImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .pending])
         #expect(libobjcRow.status == "waiting")
-        viewModel.applyListing(indexedImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .failed(message: "fixture")])
+        viewModel.applyListing(engineImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .failed(message: "fixture")])
         #expect(libobjcRow.status == "failed")
         try await settleMainQueue()
 
@@ -250,9 +250,9 @@ struct FindScopeChooserViewModelTests {
         let subscription = output.revealedImagePath.emitOnNext { laterReveals.append($0) }
         defer { subscription.dispose() }
         let listedImagePaths = try await nextValue(from: output.rows).map(\.imagePath)
-        viewModel.applyListing(indexedImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .pending])
+        viewModel.applyListing(engineImagePaths: listedImagePaths, buildStates: [TestImages.libobjc: .pending])
         selectionChangedRelay.accept([TestImages.libobjc])
-        viewModel.applyListing(indexedImagePaths: listedImagePaths, buildStates: [:])
+        viewModel.applyListing(engineImagePaths: listedImagePaths, buildStates: [:])
         try await settleMainQueue()
         #expect(laterReveals.isEmpty)
         await engine.stop()
@@ -272,17 +272,70 @@ struct FindScopeChooserViewModelTests {
         let canonicalPath = "/sim_root" + TestImages.libobjc
         #expect(try await nextValue(from: output.selectedImagePaths) == [canonicalPath])
         // Listed once, under the engine's spelling.
-        viewModel.applyListing(indexedImagePaths: [canonicalPath], buildStates: [:])
+        viewModel.applyListing(engineImagePaths: [canonicalPath], buildStates: [:])
         let rows = try await nextValue(from: output.rows)
         #expect(rows.filter { $0.name == "libobjc.A.dylib" }.map(\.imagePath) == [canonicalPath])
         await engine.stop()
     }
 
+    // MARK: - Images searchable without an index
+
+    private static let libdispatch = "/usr/lib/system/libdispatch.dylib"
+
+    /// An image prepared for search can have its index removed once its corpus is stored, and
+    /// a search still reads it (proposal `corpus-first-search-indexing`). The document has no
+    /// background work, so no corpus coordinator lists the image: the engine's answer alone has
+    /// to.
+    @Test("an image searchable without an index is listed beside the indexed ones")
+    func scopeChooserListsSearchableImagesBesideIndexedOnes() async throws {
+        let fixture = try DerivedDataFixture()
+        let environment = ViewModelTestEnvironment()
+        let engine = try await fixture.makeEngine("FindScopeChooserViewModelTests.searchable")
+        environment.make { environment.documentState.selectionRouter.trigger(.switchEngine(engine)) }
+        _ = try await engine.prepareImageForSearch(at: TestImages.libobjc, transformer: environment.settings.transformer, keepsIndex: false)
+        #expect(try await !engine.isImageIndexed(path: TestImages.libobjc), "the preparation kept the index; nothing is left to tell the lists apart")
+        try await engine.loadImageForBackgroundIndexing(at: Self.libdispatch)
+        let (viewModel, output) = makeViewModel(in: environment, startsBackgroundWork: false)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        let rows = try await nextValue(from: output.rows, timeout: 30) { rows in
+            rows.contains { $0.imagePath == TestImages.libobjc } && rows.contains { $0.imagePath == Self.libdispatch }
+        }
+
+        let libobjcRow = try #require(rows.first { $0.imagePath == TestImages.libobjc })
+        try await settleMainQueue()
+        #expect(libobjcRow.status != "not indexed", "a searchable image reads as missing from the engine")
+        await engine.stop()
+    }
+
+    #if canImport(Network)
+    /// A peer of another build is not asked for its searchable images: it may not know the
+    /// question (`RuntimeEngine.preparesImagesForSearch`). Its indexed images are listed.
+    @Test("an engine that cannot say which images are searchable lists its indexed images")
+    func scopeChooserListsIndexedImagesOfAnEngineOfAnotherBuild() async throws {
+        let peer = try await ScriptedPeer.make(label: "FindScopeChooserViewModelTests.anotherBuild")
+        peer.serve(.indexedImagePaths) { [Self.alphaImagePath] }
+        let environment = ViewModelTestEnvironment(runtimeEngine: peer.client)
+        let (viewModel, output) = makeViewModel(in: environment, startsBackgroundWork: false)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        let rows = try await nextValue(from: output.rows, timeout: 30) { rows in
+            rows.contains { $0.imagePath == Self.alphaImagePath }
+        }
+
+        #expect(rows.map(\.imagePath) == [Self.alphaImagePath])
+        await peer.stop()
+    }
+    #endif
+
     /// Binds on a document that has started its background work, as every
     /// document in the app has by the time its scope chooser opens: `transform`
-    /// reads the document's corpus coordinator.
-    private func makeViewModel(in environment: ViewModelTestEnvironment) -> (FindScopeChooserViewModel<SidebarRootRoute>, FindScopeChooserViewModel<SidebarRootRoute>.Output) {
-        environment.startBackgroundWork()
+    /// reads the document's corpus coordinator. A test that lists what the
+    /// engine answers alone starts none.
+    private func makeViewModel(in environment: ViewModelTestEnvironment, startsBackgroundWork: Bool = true) -> (FindScopeChooserViewModel<SidebarRootRoute>, FindScopeChooserViewModel<SidebarRootRoute>.Output) {
+        if startsBackgroundWork {
+            environment.startBackgroundWork()
+        }
         return environment.make {
             let viewModel = FindScopeChooserViewModel<SidebarRootRoute>(documentState: environment.documentState, router: router)
             let output = viewModel.transform(.init(

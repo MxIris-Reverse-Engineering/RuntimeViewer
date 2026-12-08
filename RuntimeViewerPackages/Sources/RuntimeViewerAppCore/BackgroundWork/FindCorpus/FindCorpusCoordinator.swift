@@ -36,6 +36,16 @@ import RuntimeViewerSettings
 ///    corpus is printed with them, so all are dropped and rebuilt, and the
 ///    search on screen runs again (`corporaRebuilt`).
 ///
+/// An image the background indexer prepared for search
+/// (`RuntimeEngine.imageDidBecomeSearchablePublisher`, proposal
+/// `corpus-first-search-indexing`) is asked for by none of them: its corpus
+/// is there already, read back or printed by the preparation, which may have
+/// removed the image's index since. The coordinator only records it — a read
+/// among the reads, a print among the builds — and reports it through
+/// `corpusBuilt`. A transformer change does not ask for it either: the
+/// indexing coordinator prepares it again under the new transformer once the
+/// corpora are dropped.
+///
 /// Turning the switch off drops every corpus. The engine coming back with a
 /// new process behind it starts the coordinator over; a build the lost
 /// connection interrupted is not recorded as failed. A document moving to
@@ -105,6 +115,10 @@ public final class FindCorpusCoordinator {
     /// image's corpus.
     private var imageIndexedSubscription: AnyCancellable?
 
+    /// The engine's reports of images prepared for search, each of which is
+    /// recorded as read or built; see `imageDidBecomeSearchable(at:result:)`.
+    private var imageSearchableSubscription: AnyCancellable?
+
     /// The image each document's sidebar lists, as the sidebar spells it, by
     /// document. An image that becomes indexed while a sidebar on the engine
     /// shows it goes to the front of the queue.
@@ -148,7 +162,8 @@ public final class FindCorpusCoordinator {
     private var transformerRebuildTask: Task<Void, Never>?
 
     /// Images the coordinator asked to build of the engine's process, so a
-    /// transformer change knows what to rebuild.
+    /// transformer change knows what to rebuild. Never an image prepared for
+    /// search, which the indexing coordinator prepares again instead.
     private var requestedImagePaths: Set<String> = []
 
     /// Images the coordinator was asked to read from the derived data of the
@@ -909,6 +924,19 @@ public final class FindCorpusCoordinator {
         // indexed — the background indexer's loads, an export's, an image the
         // sidebar opened — so only images another process indexed are left to
         // the catch-up a finished search runs.
+        //
+        // An image prepared for search and left indexed is reported on both
+        // publishers, this one first and from the same call, and both hop to
+        // the main queue in order: by the time its "image indexed" report
+        // arrives the image is built here, and that report asks for nothing.
+        imageSearchableSubscription = engine.imageDidBecomeSearchablePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] report in
+                MainActor.assumeIsolated {
+                    guard let self, !self.isClosed else { return }
+                    self.imageDidBecomeSearchable(at: report.imagePath, result: report.result)
+                }
+            }
         imageIndexedSubscription = engine.imageDidIndexPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] imagePath in
@@ -928,6 +956,7 @@ public final class FindCorpusCoordinator {
     }
 
     private func stopPumps() {
+        imageSearchableSubscription = nil
         imageIndexedSubscription = nil
         alwaysIndexBatchSubscriptionTask?.cancel()
         alwaysIndexBatchSubscriptionTask = nil
@@ -971,6 +1000,51 @@ public final class FindCorpusCoordinator {
             return
         }
         requestBuild(of: imagePath, isPrioritized: isOnScreen)
+    }
+
+    /// An image the engine prepared for search: its corpus is in the engine's
+    /// store already, so nothing is asked for — the preparation may have
+    /// removed the image's index, which a build request needs. A corpus read
+    /// back is listed among the reads, unless the coordinator has it built
+    /// already: the store answers a corpus it holds as read, whether it read
+    /// or printed it. A corpus printed is a build that ended, listed in the
+    /// history once — a request open for the image joined the same print, and
+    /// lands without recording it again. Either is reported through
+    /// `corpusBuilt`, which widens a search on screen. A shared cache image
+    /// the engine borrows is its owner's, whose coordinator hears of it from
+    /// the owner.
+    private func imageDidBecomeSearchable(at reportedImagePath: String, result: RuntimeSearchPreparationResult) {
+        // With the switch off the corpora are being dropped; a report from
+        // a preparation already under way is not a corpus to list.
+        guard isEnabled, !isCorpusUnsupportedByEngine else { return }
+        let imagePath = canonicalImagePath(reportedImagePath)
+        guard !engine.borrowsSharedCacheImage(at: imagePath) else { return }
+        switch result {
+        case .restored(let restoredImage):
+            guard buildStatesByImagePath[imagePath]?.isBuilt != true else { return }
+            if buildRequests[imagePath] == nil {
+                buildStatesByImagePath[imagePath] = .built(restoredImage.summary)
+            }
+            recordRestoredImages([imagePath: restoredImage])
+        case .built(let summary, let isIndexed):
+            if let request = buildRequests[imagePath] {
+                // The request followed this print; its end is this one.
+                _ = progressStaging.takeHasReported(request.identifier)
+            } else {
+                buildStatesByImagePath[imagePath] = .built(summary)
+            }
+            if !isIndexed {
+                // A build request would find no index to print from.
+                requestedImagePaths.remove(imagePath)
+            }
+            recordFinishedBuild(FindCorpusFinishedBuild(imagePath: imagePath, outcome: .built(summary), finishedAt: Date()))
+            if restoredImagesByImagePath[imagePath] != nil {
+                restoredImagesByImagePath[imagePath] = nil
+            }
+            imagePathsListedAsRestored.remove(imagePath)
+        }
+        corpusBuiltRelay.accept(imagePath)
+        refreshCoverage()
     }
 
     // MARK: - The engine coming back
