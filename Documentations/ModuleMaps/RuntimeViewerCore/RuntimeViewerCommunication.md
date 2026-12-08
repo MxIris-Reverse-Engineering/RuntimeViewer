@@ -24,6 +24,7 @@ RuntimeViewer 的传输层（68 个文件、7,726 行）：把一个 `RuntimeSou
 | Semaphore | 把消息通道的写入串行化（`RuntimeViewerCore/Sources/RuntimeViewerCommunication/Messaging/RuntimeMessageChannel.swift:89`） |
 | FrameworkToolbox（`FoundationToolbox`） | `@Loggable` / `#log`、`Mutex`、`LogCategory` |
 | `RuntimeViewerUtilities`（包内） | Bonjour 本机身份要用的设备标识（`RuntimeViewerCore/Sources/RuntimeViewerCommunication/Connections/Network/RuntimeNetworkBonjour+LocalIdentity.swift:3`） |
+
 ## 代码在哪
 
 ```
