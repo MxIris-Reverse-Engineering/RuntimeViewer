@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 依赖镜像为搜索建完语料就放掉索引（语料优先）</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 依赖镜像为搜索建完语料就放掉索引（语料优先）</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-08</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-corpus-first-search-indexing.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>后台索引沿依赖展开出来的镜像，主要是为了让 Find 能搜到它们，可现在每个镜像的完整索引（ObjC 与 Swift 两个 section）建出来就一直留到引擎退出。主程序往下 5 层依赖约 560 个镜像，光索引就在引擎进程里常驻约 570 MB，内存小的 Mac 吃不消。而文本搜索和成员搜索只扫语料（Find 用的接口文本），不读索引，语料又能存进派生数据、从磁盘逐个读回。</p>
+  <p>本提案把「为搜索而做的后台索引」改成语料优先：派生数据里已有这个镜像的语料，就直接读回、不打开也不建索引；没有，就建索引、打印语料、存盘，然后放掉这个镜像的索引。搜索范围改按「有语料」算。批次的根镜像（主程序、Always Index 的行）、用户自己打开过的镜像、不在 dyld shared cache 里的镜像照旧保留索引。Settings › Indexing 加一个「Keep Indexes of Dependencies」开关，默认关，关着就是语料优先。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">看过简报点头即可开工（轻量档）。没有采用前需要拍板的开放问题；下列假设不反对即采用：</p>
+    <ul>
+      <li>派生数据里已有语料的镜像完全不打开、不建索引；第一次没有派生数据的启动照旧要建索引、打印。</li>
+      <li>不在 dyld shared cache 里的镜像（例如 App 自带的框架）保留索引。</li>
+      <li>点开搜索结果时照现有路径按需给那个镜像建索引（Manual Loading），之后一直保留。</li>
+      <li>改 Transformer 设置后，盘上没有新设置对应语料的镜像，重新建索引、打印、再放掉。</li>
+      <li>「读回或建、印、存、放」在服务进程里一次做完，每个镜像只往返一次，同时在建的索引不超过 Max Concurrent Tasks。</li>
+      <li>开关只在下一次派发批次时生效：开着时已放掉的不回填，关掉时已留下的不补放。</li>
+    </ul>
+  </div>
+  <div class="callout callout-warning">
+    <p class="callout-title">未验证的风险</p>
+    <p>打印语料会往上游的进程级缓存里放东西（0083 实测 5 个大镜像约 25 MB），是否随镜像数累积没查。检查点 C1 的第一次运行专门量它；超标就在步骤 4 之后插一步，给这些缓存加按镜像移除的接口。</p>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="App and service processes after the change">
+    <rect class="group" x="10" y="10" width="440" height="380" rx="10"/>
+    <text class="group-label" x="22" y="32">App process</text>
+    <rect class="box-added" x="25" y="46" width="410" height="40" rx="6"/><text x="35" y="64">Settings.Indexing.keepsDependencyIndexes</text><text class="caption" x="35" y="79">default false: dependencies drop their index</text>
+    <rect class="box-changed" x="25" y="98" width="410" height="40" rx="6"/><text x="35" y="116">RuntimeBackgroundIndexingCoordinator</text><text class="caption" x="35" y="131">picks .search / .index, redispatches on transformer change</text>
+    <rect class="box-changed" x="25" y="150" width="410" height="54" rx="6"/><text x="35" y="168">RuntimeBackgroundIndexingManager</text><text class="caption" x="35" y="183">expansion walks through indexed images (.search)</text><text class="caption" x="35" y="197">runSingleIndex → prepareImageForSearch (roots keepsIndex: true)</text>
+    <rect class="box-changed" x="25" y="216" width="410" height="40" rx="6"/><text x="35" y="234">FindCorpusCoordinator</text><text class="caption" x="35" y="249">records prepared images, no build request</text>
+    <rect class="box-changed" x="25" y="268" width="410" height="40" rx="6"/><text x="35" y="286">FindScopeChooserViewModel</text><text class="caption" x="35" y="301">indexed ∪ searchable images</text>
+    <rect class="box-kept" x="25" y="320" width="410" height="54" rx="6"/><text x="35" y="338">Open Quickly · Relationships · Cross References</text><text class="caption" x="35" y="353">still indexed images only (follow-up items)</text><text class="caption" x="35" y="367">Keep Cross References Ready: roots and kept images</text>
+
+    <rect class="group" x="550" y="10" width="440" height="380" rx="10"/>
+    <text class="group-label" x="562" y="32">Service process (local / Catalyst)</text>
+    <rect class="box-added" x="565" y="46" width="410" height="54" rx="6"/><text x="575" y="64">prepareImageForSearch(at:transformer:keepsIndex:)</text><text class="caption" x="575" y="79">corpus at hand → .restored (no dlopen, no index)</text><text class="caption" x="575" y="93">else index → print → store → removeIndex → .built</text>
+    <rect class="box-changed" x="565" y="112" width="410" height="40" rx="6"/><text x="575" y="130">RuntimeInterfaceCorpusStore</text><text class="caption" x="575" y="145">searchableCorpus(forImageAt:transformer:)</text>
+    <rect class="box-added" x="565" y="164" width="410" height="40" rx="6"/><text x="575" y="182">removeIndex(ofImageAt:) · userIndexedImagePaths</text><text class="caption" x="575" y="197">skips roots, user-opened, non-cache images</text>
+    <rect class="box-changed" x="565" y="216" width="410" height="40" rx="6"/><text x="575" y="234">ObjC / Swift / C++ section factories</text><text class="caption" x="575" y="249">removeSection(for:) on the providing protocols</text>
+    <rect class="box-added" x="565" y="268" width="410" height="40" rx="6"/><text x="575" y="286">searchableImagePathList()</text><text class="caption" x="575" y="301">spanning command: corpora in memory + stored</text>
+    <rect class="box-kept" x="565" y="320" width="410" height="54" rx="6"/><text x="575" y="338">loadImageForBackgroundIndexing</text><text class="caption" x="575" y="353">.index batches and engines of another build</text>
+
+    <path class="arrow" d="M 435 177 L 565 73"/>
+    <path class="arrow" d="M 770 100 L 770 112"/>
+    <path class="arrow" d="M 820 100 C 990 120, 990 160, 975 184"/>
+    <path class="arrow" d="M 770 204 L 770 216"/>
+    <path class="arrow arrow-weak" d="M 565 86 L 435 236"/>
+    <path class="arrow" d="M 435 288 L 565 288"/>
+    <path class="arrow arrow-weak" d="M 435 190 L 565 347"/>
+  </svg>
+  </div>
+  <p class="figure-caption">实线是新的调用路径；虚线从服务进程回到 App 的是 <code>imageDidBecomeSearchablePublisher</code>，指向 <code>loadImageForBackgroundIndexing</code> 的是 <code>.index</code> 批次与旧版对端仍走的路径。</p>
+
+  <div class="figure figure-narrow">
+  <svg viewBox="0 0 640 330" role="img" aria-label="Which images keep their index">
+    <rect class="box-kept" x="20" y="20" width="290" height="40" rx="6"/><text x="30" y="38">batch roots</text><text class="caption" x="30" y="53">main executable, Always Index rows</text>
+    <rect class="box-kept" x="20" y="72" width="290" height="40" rx="6"/><text x="30" y="90">images the user opened</text><text class="caption" x="30" y="105">userIndexedImagePaths</text>
+    <rect class="box-kept" x="20" y="124" width="290" height="40" rx="6"/><text x="30" y="142">images outside the dyld shared cache</text><text class="caption" x="30" y="157">no derived data to read back from</text>
+    <rect class="box-kept" x="20" y="176" width="290" height="40" rx="6"/><text x="30" y="194">indexed before the request</text>
+    <rect class="box-added" x="20" y="240" width="290" height="54" rx="6"/><text x="30" y="258">dependencies of a search batch</text><text class="caption" x="30" y="273">Keep Indexes of Dependencies off</text><text class="caption" x="30" y="287">(the default)</text>
+    <rect class="box-kept" x="380" y="90" width="230" height="40" rx="6"/><text x="390" y="114">keep the index</text>
+    <rect class="box-added" x="380" y="247" width="230" height="40" rx="6"/><text x="390" y="271">remove the index after storing</text>
+    <path class="arrow" d="M 310 40 L 380 105"/>
+    <path class="arrow" d="M 310 92 L 380 110"/>
+    <path class="arrow" d="M 310 144 L 380 115"/>
+    <path class="arrow" d="M 310 196 L 380 122"/>
+    <path class="arrow" d="M 310 267 L 380 267"/>
+  </svg>
+  </div>
+  <p class="figure-caption">哪些镜像保留索引。被放掉的镜像以后被打开，照现有路径按需建索引，之后一直保留。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <p>路径里的 <code>…</code> 是 <code>Sources/&lt;Target&gt;</code>。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerCore/…/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>removeSection(for:)</code>（连同 <code>CPlusPlusSymbolIndexStore.shared</code> 里这个镜像的条目）</td><td>放掉一个镜像时三个工厂对称</td><td class="numeric">1</td></tr>
+      <tr><td><code>Runtime{CPlusPlus,ObjC,Swift}SectionProviding.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>协议加 <code>removeSection(for:)</code> 要求</td><td>引擎经协议持有工厂</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Engine/RuntimeEngine.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>userIndexedImagePaths</code>；<code>_loadImage</code> 与 <code>_objects(in:…)</code> 建出 section 时记入；加内部的 <code>removeIndex(ofImageAt:)</code></td><td>判断「能不能放」与真正放掉</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Search/RuntimeSearchPreparationResult.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>restored</code> / <code>built(summary, isIndexed:)</code></td><td>一次准备的结果，过线</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Search/RuntimeEngine+SearchPreparation.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>prepareImageForSearch</code>、<code>_prepareImageForSearch</code>、<code>preparesImagesForSearch</code>、<code>imageDidBecomeSearchablePublisher</code></td><td>方案第 1、5 条</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Search/Corpus/RuntimeInterfaceCorpusStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>searchableCorpus(forImageAt:transformer:)</code>；<code>restore</code> 复用于单个镜像</td><td>准备时先查可搜，查到就不建索引</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeEngineCommandName.swift</code>、<code>RuntimeEngine+Commands.swift</code>、<code>RuntimeEngine+BuiltInHandlers.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新命令名、命令结构与本地处理</td><td>走现有命令机制</td><td class="numeric">2、3</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/SharedCache/RuntimeEngine+SpanningCommands.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>searchableImagePathList</code> 作为跨镜像命令，答案取并集</td><td>借用的引擎要合起所有者的答案</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Search/RuntimeEngine+Search.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>searchableImagePathList()</code> 与本地实现</td><td>方案第 4 条</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeIndexingBatch.swift</code>、<code>RuntimeIndexingBatchMode.swift</code></td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>批次带 <code>mode</code> 与根镜像集合</td><td>两种批次分开</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/BackgroundIndexing/RuntimeBackgroundIndexingManager.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>startBatch</code> 收 <code>mode</code>；展开在 <code>.search</code> 下穿过已索引的镜像；<code>runSingleIndex</code> 调准备命令</td><td>方案第 2、3 条</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/BackgroundIndexing/RuntimeEngine+BackgroundIndexing.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>isImageSearchable(path:transformer:)</code></td><td>展开时的跳过判据</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerSettings/Settings+Types.swift</code> · <code>Settings.Indexing</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>keepsDependencyIndexes</code>，默认 <code>false</code></td><td>设置开关</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerSettingsUI/Components/IndexingSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加「Keep Indexes of Dependencies」开关与说明</td><td>设置开关</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/BackgroundWork/Indexing/RuntimeBackgroundIndexingCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>选 <code>mode</code>；Transformer 变化时重新派发为搜索准备的批次</td><td>方案第 5 条</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/BackgroundWork/FindCorpus/FindCorpusCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>订阅 <code>imageDidBecomeSearchablePublisher</code>，记成已建好或已读回，不另发构建请求</td><td>方案第 5 条</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/Find/Scope/FindScopeChooserViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>列出已索引与可搜两份清单的并集</td><td>方案第 4 条</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/…</code>、<code>SharedCacheRoutingDeclarationTests.swift</code></td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>各步行为的测试；两条新命令登记路由种类；内存验收的 exit test</td><td>每步的行为</td><td class="numeric">1–4、C1</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/…</code></td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>两个协调器与范围选择器的测试</td><td>每步的行为</td><td class="numeric">5、6</td></tr>
+      <tr><td><code>Documentations/Wiki/</code> 三页</td><td><span class="tag tag-changed">修改</span></td><td>新开关、依赖镜像不常驻索引、哪些功能只覆盖有索引的镜像</td><td>用户手册与代码同批</td><td class="numeric">7</td></tr>
+      <tr><td><code>DerivedData.md</code>、根 <code>AGENTS.md</code>、<code>Glossary.md</code>、提案索引</td><td><span class="tag tag-changed">修改</span></td><td>准备路径、后台工作一段、术语、两条后续项</td><td>文档同批</td><td class="numeric">7</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>引擎接口与三个调用点</summary>
+    <div class="details-body">
+
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">RuntimeSearchPreparationResult</span>: <span class="token-type">Codable</span>, <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span> {
+    <span class="token-keyword">case</span> restored(<span class="token-type">RuntimeInterfaceCorpusRestoredImage</span>)
+    <span class="token-keyword">case</span> built(<span class="token-type">RuntimeInterfaceCorpusBuildSummary</span>, isIndexed: <span class="token-type">Bool</span>)
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">RuntimeEngine</span> {
+    <span class="token-keyword">public nonisolated var</span> preparesImagesForSearch: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">public func</span> prepareImageForSearch(at path: <span class="token-type">String</span>, transformer: <span class="token-type">Transformer</span>.<span class="token-type">Configuration</span>, keepsIndex: <span class="token-type">Bool</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeSearchPreparationResult</span>
+    <span class="token-keyword">public func</span> searchableImagePathList() <span class="token-keyword">async throws</span> -&gt; [<span class="token-type">String</span>]
+    <span class="token-keyword">public nonisolated var</span> imageDidBecomeSearchablePublisher: <span class="token-keyword">some</span> <span class="token-type">Publisher</span>&lt;(imagePath: <span class="token-type">String</span>, result: <span class="token-type">RuntimeSearchPreparationResult</span>), <span class="token-type">Never</span>&gt; { <span class="token-keyword">get</span> }
+}
+
+<span class="token-comment">// Background indexing, a dependency of a search batch (the common case)</span>
+<span class="token-keyword">let</span> result = <span class="token-keyword">try await</span> engine.prepareImageForSearch(at: path, transformer: transformer, keepsIndex: false)
+<span class="token-comment">// Background indexing, a batch root, or Keep Indexes of Dependencies on</span>
+<span class="token-keyword">let</span> result = <span class="token-keyword">try await</span> engine.prepareImageForSearch(at: path, transformer: transformer, keepsIndex: true)
+<span class="token-comment">// Find's scope chooser</span>
+<span class="token-keyword">let</span> imagePaths = <span class="token-keyword">try await</span> <span class="token-type">Set</span>(engine.indexedImagePathList()).union(engine.searchableImagePathList())</code></pre>
+      <ul>
+        <li><strong>命令与路由</strong>：准备命令关于一个镜像（借用的 shared cache 镜像交给所有者回答）；可搜清单是跨镜像命令，答案取并集；两条都登记进 <code>SharedCacheRoutingDeclarationTests</code>。</li>
+        <li><strong>闸门</strong>：<code>preparesImagesForSearch</code> 对本地、文件、框架实例与 Mac Catalyst 引擎为 true（服务进程是 App 内嵌的同一版本）；Mac Catalyst 引擎按 <code>RuntimeSource.macCatalystClient</code> 的标识认，实现时核对。闸门为 false 时 Manager 照旧调 <code>loadImageForBackgroundIndexing(at:)</code>。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>服务进程里的一次准备</summary>
+    <div class="details-body">
+      <ol>
+        <li>规范化路径；语料仓库里有这个 Transformer 设置下的语料（内存或盘上）就回 <code>.restored</code>（读摘要、放得下整份读进内存）。</li>
+        <li>记下调用前是否已索引；dlopen 并建 section（与后台加载的本地实现同一段，不发 <code>imageDidLoad</code>）。</li>
+        <li>打印并存盘；构建在仓库里排队、一次一个，本命令等到它结束，所以同时被建着的索引不超过 Manager 的并发槽位数。</li>
+        <li><code>keepsIndex</code> 为 false、调用前未索引、不在 <code>userIndexedImagePaths</code>、有派生数据存放它时，调 <code>removeIndex(ofImageAt:)</code>；回 <code>.built(summary, isIndexed:)</code>。</li>
+        <li>App 一侧收到回复后发 <code>imageDidBecomeSearchableSubject</code>；保留了索引时也发 <code>imageDidIndexSubject</code>。</li>
+      </ol>
+      <p><code>userIndexedImagePaths</code>：经前台加载命令（<code>LoadImageCommand</code>、<code>LoadImageWithProgressCommand</code>、<code>ObjectsInImageCommand</code> 等）建出或用到 section 的镜像记入；准备途中有前台请求到达同一镜像，它在第 4 步前进入集合，于是不放。<code>releaseIndex</code> 依次从三个工厂移除，不 dlclose，<code>loadedImagePaths</code> 保留；之后打开它走现有的按需建索引。</p>
+    </div>
+  </details>
+  <details>
+    <summary>后台索引与 App 一侧</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">RuntimeIndexingBatchMode</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span> {
+    <span class="token-keyword">case</span> index
+    <span class="token-keyword">case</span> search(transformer: <span class="token-type">Transformer</span>.<span class="token-type">Configuration</span>, keepsDependencyIndexes: <span class="token-type">Bool</span>)
+}</code></pre>
+      <ul>
+        <li><code>startBatch</code> 的两个重载各加 <code>mode:</code>，默认 <code>.index</code>；批次记下根镜像集合。</li>
+        <li>展开在 <code>.search</code> 下：已索引的镜像照样读依赖往下走；已可搜的镜像不进 items（依赖仍往下走）。<code>.index</code> 下不变。</li>
+        <li><code>runSingleIndex</code>：<code>.search</code> 且闸门为 true 时调准备命令，根传 <code>keepsIndex: true</code>，依赖传设置里的 <code>keepsDependencyIndexes</code>；任务状态照旧。借用的镜像交给所有者的 Manager 时 <code>mode</code> 跟着交过去。</li>
+        <li>设置 <code>Settings.Indexing.keepsDependencyIndexes</code> 默认 <code>false</code>；它在顶层的 <code>indexing</code> 之内，<code>accessPersistedValues()</code> 与 <code>SettingsPersistenceTests</code> 的顶层键清单都不用改。</li>
+        <li>后台索引协调器：语料开关开着时，Heuristic Discovery 与勾了 Recursive 的 Always Index 批次用 <code>.search</code>，否则 <code>.index</code>；没勾 Recursive 的行照旧 <code>.index</code>；Transformer 设置变化（两秒静止后）重新派发为搜索准备的批次。</li>
+        <li>语料协调器：订阅 <code>imageDidBecomeSearchablePublisher</code>，<code>.restored</code> 记入读回清单，<code>.built</code> 记成已建好并进历史，都发 <code>corpusBuilt</code>、刷新覆盖情况；不另发构建请求，也不把它们记进 Transformer 重建的请求清单。</li>
+        <li>Find 的范围选择器：列出两份清单的并集；可搜清单失败（旧对端）时只列已索引的。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>边界情况</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>第一次没有派生数据</strong>：照旧逐个建索引、打印，与现在相同的 CPU 时间；常驻量变成「同时在准备的几个镜像」加语料的 64 MB 上限。</li>
+        <li><strong>派生数据被删</strong>：存盘的语料读不回，镜像不再可搜，Report 记一条失败（现有行为）；下一次派发批次重新准备。</li>
+        <li><strong>语料开关关掉</strong>：批次之后按 <code>.index</code> 派发；已放掉索引的镜像到下次派发才重建。</li>
+        <li><strong>引擎重启</strong>：照现有路径重新派发，派生数据里有的直接读回。</li>
+        <li><strong>文件引擎</strong>：派生数据只存配对的那份 cache 的镜像；文件里自己的镜像保留索引。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details open>
+    <summary>实测与小实验</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>加载的镜像（3.0.0 Release 的 CLI host）</th><th>个数</th><th>malloc 在用</th><th>footprint</th></tr></thead>
+        <tbody>
+          <tr><td>空 host</td><td class="numeric">0</td><td class="numeric">7 MB</td><td class="numeric">17 MB</td></tr>
+          <tr><td>常用框架</td><td class="numeric">12</td><td class="numeric">214 MB</td><td class="numeric">247 MB</td></tr>
+          <tr><td>TextEdit 主程序往下 5 层依赖</td><td class="numeric">556</td><td class="numeric">574 MB</td><td class="numeric">628 MB</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <ul>
+        <li>5 层依赖的规模：TextEdit 556 个镜像，Xcode 主程序 534 个。单个镜像：SwiftUI +63 MB、SwiftUICore +51 MB、Foundation 约 +40 MB、AppKit +26 MB、RealityFoundation +24 MB。建索引的瞬时峰值不明显。</li>
+        <li>12 个框架的索引（218 MB）里：ObjC 索引 34.5 MB、<code>SwiftSymbolIndexStore</code> 31 MB、<code>NodeStore</code> 27 MB、单行 <code>SymbolTable</code> 12.8 MB、Swift 声明索引约 19 MB，其余分散。</li>
+        <li><strong>小实验：放掉 section 之后内存能不能还回去</strong>（Ultra，Debug，20 个系统框架，exit test）：建完 288 MB → 放掉 26 MB（基线 3 MB），还回去 91%；第二轮 290 → 28 MB，不累积。剩下约 23 MB 由进程级静态缓存留着、量级固定。footprint 只降到 102 MB，下一轮复用、不叠加。分支 <code>spike/corpus-first-search-indexing-index-release</code>（本地，未推送）。</li>
+        <li><strong>推测，未验证</strong>：打印语料留下的进程级缓存是否随镜像数增长（见「要你定」里的风险）。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>现状代码怎么走的</summary>
+    <div class="details-body">
+      <ul>
+        <li>后台索引在 App 进程里调度：<code>RuntimeBackgroundIndexingManager</code>，App 经 <code>engine.backgroundIndexingManager.startBatch(...)</code> 发起批次。</li>
+        <li>依赖展开 <code>expandDependencyGraph(roots:)</code> 遇到已索引的镜像整个跳过、不再往下走。</li>
+        <li>逐个镜像：<code>runSingleIndex</code> 调 <code>loadImageForBackgroundIndexing(at:)</code>，服务进程 dlopen 加建两个 section，回来后发 <code>imageDidIndexSubject</code>。</li>
+        <li>语料：<code>FindCorpusCoordinator</code> 订阅 <code>imageDidIndexPublisher</code> 请求构建；<code>_buildInterfaceCorpus</code> 只接受已索引的镜像。</li>
+        <li>只读回、不打印的 <code>_restoreInterfaceCorpora</code> 不要求已索引，但只有 Always Index 的行在派发时用。</li>
+        <li><code>removeSection(for:)</code> 写好了没人调用；引擎只在停止时 <code>removeAllSections()</code>。</li>
+        <li>文本与成员搜索只扫语料仓库（<code>sourcesToSearch</code>、<code>readBack</code>），不碰 section；范围选择器、Open Quickly、交叉引用按已索引镜像算。</li>
+        <li>新命令只发给同一版本的服务进程，先例 <code>diagnosesImageLoadsOnRequest</code>（PR121.73）。派生数据只在本地、Mac Catalyst、文件三个服务进程里，只收 dyld shared cache 的镜像。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>评估过但放弃的路径（6 条）</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>只瘦身每个镜像的索引</strong>：不改行为约省 15%，ObjC 懒解析再省一截；570 MB 只降到 400 多 MB，仍与层数成正比。用户选择两条都做、先做本篇。</li>
+        <li><strong>给全部镜像一个索引预算、按最近使用淘汰</strong>：打开过的镜像会反复重建，开关与上限都要进设置；用户选只放依赖镜像。</li>
+        <li><strong>Always Index 的行也放</strong>：内存最省，但它本来就是用户点名常驻的；用户选保留。</li>
+        <li><strong>在 App 一侧编排</strong>：每个镜像多两次往返，索引会在建与印之间堆积，读回仍要先建索引；否。</li>
+        <li><strong>在 <code>_buildInterfaceCorpus</code> 里顺手建索引</strong>：绕过前台与后台两个调度器；否。</li>
+        <li><strong>默认关、要用户自己打开</strong>：低内存的 Mac 要先知道有这个开关；用户选默认开。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见</strong>：Settings › Indexing 多「Keep Indexes of Dependencies」开关，默认关。关着时依赖镜像仍能被 Find 的文本与成员搜索找到，但不出现在 Open Quickly 的对象搜索、关系搜索与交叉引用里，直到被打开；替代路径是打开开关，或把它们加进 Always Index。打开一个被放掉索引的镜像要重建索引（小镜像不到 1 秒，SwiftUI 约 4 秒）。Find 的范围选择器多列出只有语料的镜像。有派生数据时后台批次快得多。</li>
+    <li><strong>可发现性</strong>：开关紧挨 Depth；用户手册 Indexing and Derived Data 与 Settings Reference 两页写明。默认省内存，因为目标用户往往不会去找开关。</li>
+    <li><strong>数据与配置兼容</strong>：设置多一个带默认值的字段，旧文件读成 <code>false</code>；派生数据的格式、变体不变；新命令只发给同一版本的服务进程。</li>
+    <li><strong>平台</strong>：不变。只有 macOS 上的本地、Mac Catalyst、文件服务有派生数据；iOS 与 visionOS 行为不变。</li>
+    <li><strong>发布</strong>：不需要新的权限、entitlement 或隐私清单条目；不影响公证与 Sparkle。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>做什么</th><th>依赖</th><th>验收</th></tr></thead>
+    <tbody>
+      <tr><td class="numeric">1</td><td>放掉一个镜像的索引，并记下用户用过的镜像</td><td>无</td><td>测试全过；只放 AppKit 时 malloc 降幅不少于建 AppKit 时增幅的 80%</td></tr>
+      <tr><td class="numeric">2</td><td>为搜索准备一个镜像（新命令）</td><td>1</td><td>临时派生数据目录下的 9 条行为测试与路由测试全过</td></tr>
+      <tr><td class="numeric">3</td><td>按「有语料」列出可搜的镜像</td><td>2</td><td>放掉索引后对该镜像类型名的文本搜索命中数不变</td></tr>
+      <tr><td class="numeric">4</td><td>后台索引的「为搜索准备」批次</td><td>2</td><td>8 条行为测试全过</td></tr>
+      <tr><td class="numeric">C1</td><td>检查点：5 层依赖在引擎进程里的常驻量</td><td>1–4</td><td>TextEdit 深度 5：<code>.search</code> 首次不超过 <code>.index</code> 的 35%，全部读回时不超过 20% 且不 dlopen 新镜像；两次都能搜到 <code>NSWindow</code></td></tr>
+      <tr><td class="numeric">5</td><td>设置开关与后台索引协调器</td><td>4</td><td>AppCore 测试全过；设置页的开关要你看</td></tr>
+      <tr><td class="numeric">6</td><td>语料协调器与 Find 的范围选择器</td><td>3、5</td><td>AppCore 测试全过</td></tr>
+      <tr><td class="numeric">C2</td><td>检查点：App 里的 5 层依赖</td><td>5、6</td><td>要你看：本地 service 的 malloc 在用量对照开关两种状态；搜索命中、点开结果、Report 正常</td></tr>
+      <tr><td class="numeric">7</td><td>文档</td><td>6</td><td>手册链接检查无断链</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>每步的行为清单（测试用例名）见原文。收尾时判断要不要配套专题文章、有没有新术语（「为搜索准备 / search preparation」）。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>9 条，最近一条：开工时的可选工序</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-08</td><td>Created as Draft</td><td>用户反映单个镜像的内存太高、低内存的 Mac 加载十几个镜像就吃不消，用途主要是让 5 层依赖的镜像可搜。实测 5 层依赖约 560 个镜像、索引常驻约 570 MB，而文本与成员搜索不读索引。用户选择两条都做：先写本篇，上游索引瘦身另起一篇。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>可选工序：用了「带验收」「做小实验」，没用「独立方案对比」</td><td>跨 Core 与 AppCore 多个模块、内存效果能直接量出来；轻量档，方向已由用户选定。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>小实验：放掉 section 后 malloc 在用还回去 91%，重复不累积</td><td>不需要先改上游缓存。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>只放沿依赖展开出来的镜像</td><td>用户选择：Always Index 本就是点名常驻；按内存预算淘汰会让打开过的镜像反复重建。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>默认语料优先，「Keep Indexes of Dependencies」默认关</td><td>用户选择默认开：低内存的 Mac 开箱即省。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>Open Quickly 的对象搜索不覆盖被放掉索引的镜像，列为后续项</td><td>用户选择不在本篇里补；Find 的文本搜索照样能按类型名找到。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>接口改用 Apple 常用的词</td><td>用户指出 outcome、retention 这类词在 Apple API 里少见：<code>…Outcome</code> → <code>RuntimeSearchPreparationResult</code>，<code>indexRetention:</code> → <code>keepsIndex: Bool</code>，<code>isIndexRetained</code> → <code>isIndexed</code>，<code>retainedImagePaths</code> → <code>userIndexedImagePaths</code>，<code>releaseIndex(ofImageAt:)</code> → <code>removeIndex(ofImageAt:)</code>，<code>…BatchPurpose</code> → <code>RuntimeIndexingBatchMode</code>。先例：<code>NSTextCheckingResult</code>、<code>allowsCellularAccess</code>、<code>removeSection(for:)</code>；retain、release 在 Apple 语境里指引用计数，也避开。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>用户批准，开始实现；状态改为 Accepted</td><td>实现分支 <code>feature/corpus-first-search-indexing</code>，从 <code>next</code> 切出。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>开工时的可选工序：每步交给 subagent，照提案跑验收并写证据</td><td>实现横跨 Core 与 AppCore，当前会话已很长，换上下文防漂移；验收在写提案时已定好。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
