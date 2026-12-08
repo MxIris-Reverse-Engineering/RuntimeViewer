@@ -200,7 +200,15 @@ public enum FindMemberKindFilter: Hashable, Sendable, Codable {
 
 /// The images a search reads — the scope row's button.
 public enum FindScope: Hashable, Sendable, Codable {
-    /// Every indexed image.
+    /// Every image a text or member search can read: the indexed ones and
+    /// those searchable without their index (proposal
+    /// `corpus-first-search-indexing`). The default. The relationship and
+    /// cross-reference modes read an image's index, so they read the indexed
+    /// images of it.
+    case allSearchableImages
+    /// Every image indexed when the search runs, without the images
+    /// searchable without their index. Stored by every version before
+    /// `allSearchableImages` existed, when the two were the same images.
     case allIndexedImages
     /// The image the sidebar lists, `DocumentState.currentImageNode`, as it
     /// is when the search runs.
@@ -209,12 +217,15 @@ public enum FindScope: Hashable, Sendable, Codable {
     /// screen came from; never empty.
     case images(Set<String>)
 
-    /// `Indexed Images`, `Current Image`, `Foundation`, `3 Images`: the scope
+    /// `Searchable Images`, `Indexed Images`, `Current Image`, `Foundation`,
+    /// `3 Images`: the scope
     /// as the scope menu names it and as the scope button's title says it
     /// after `In`. Xcode takes both from one
     /// `+[IDEBatchFindNamedScope titleForNamedScope:inWorkspace:]`.
     public var name: String {
         switch self {
+        case .allSearchableImages:
+            "Searchable Images"
         case .allIndexedImages:
             "Indexed Images"
         case .currentImage:
@@ -228,14 +239,15 @@ public enum FindScope: Hashable, Sendable, Codable {
         }
     }
 
-    /// `In Indexed Images`, `In Current Image`, `In Foundation`, `In 3 Images`.
+    /// `In Searchable Images`, `In Indexed Images`, `In Current Image`,
+    /// `In Foundation`, `In 3 Images`.
     public var title: String { "In \(name)" }
 
     /// Whether the scope button draws its title in the accent colour: every
     /// scope but the default one, as
     /// `-[IDEFindNavigatorQueryParametersController refreshUserInterface:]`
     /// accents every scope but the workspace.
-    public var isAccented: Bool { self != .allIndexedImages }
+    public var isAccented: Bool { self != .allSearchableImages }
 
     /// An image's name wherever the navigators show one — Find's scope, result rows and summary
     /// bar, and the Report navigator's rows: its file name, extension included.
@@ -258,7 +270,7 @@ public struct FindQuery: Hashable, Sendable, Codable {
     public var memberMatchStyle: FindMemberMatchStyle = .containing
     public var memberKindFilter: FindMemberKindFilter = .any
     public var isCaseSensitive: Bool = false
-    public var scope: FindScope = .allIndexedImages
+    public var scope: FindScope = .allSearchableImages
     /// What a cross-reference mode starts from when a command named it — Find
     /// Call Hierarchy on a member in the content pane or on a result row —
     /// with its name in `term`. `nil` matches `term` against names instead.
@@ -274,7 +286,7 @@ public struct FindQuery: Hashable, Sendable, Codable {
         memberMatchStyle: FindMemberMatchStyle = .containing,
         memberKindFilter: FindMemberKindFilter = .any,
         isCaseSensitive: Bool = false,
-        scope: FindScope = .allIndexedImages,
+        scope: FindScope = .allSearchableImages,
         crossReferenceRoot: FindCrossReferenceRoot? = nil
     ) {
         self.mode = mode
@@ -297,7 +309,7 @@ public struct FindQuery: Hashable, Sendable, Codable {
         var query = self
         query.mode = mode
         query.term = FindQueryTerm(text: root.title)
-        query.scope = .allIndexedImages
+        query.scope = .allSearchableImages
         query.crossReferenceRoot = root
         return query
     }
@@ -310,7 +322,7 @@ public struct FindQuery: Hashable, Sendable, Codable {
         memberMatchStyle: FindMemberMatchStyle = .containing,
         memberKindFilter: FindMemberKindFilter = .any,
         isCaseSensitive: Bool = false,
-        scope: FindScope = .allIndexedImages
+        scope: FindScope = .allSearchableImages
     ) {
         self.init(
             mode: mode,

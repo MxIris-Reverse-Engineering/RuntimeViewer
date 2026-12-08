@@ -79,7 +79,7 @@ struct FindQueryFieldMenuAdapterTests {
         let menu = adapter.makeMenu()
         #expect(titles(of: menu) == [
             "Insert Pattern", "-", "Recent Queries",
-            "In Indexed Images, text containing “NSView”, match case",
+            "In Searchable Images, text containing “NSView”, match case",
             "In Current Image, members matching word “frame”, ignore case",
             "-", "Clear Recents",
         ])

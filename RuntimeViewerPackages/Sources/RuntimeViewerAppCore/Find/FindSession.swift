@@ -120,7 +120,7 @@ public final class FindSession {
     public private(set) var summary: String? = nil
 
     /// Fired when a page should take the keyboard focus into its search
-    /// field — Edit ▸ Find ▸ Find in Indexed Images.
+    /// field — Edit ▸ Find ▸ Find in Searchable Images.
     public let focusSearchFieldRelay = PublishRelay<Void>()
 
     /// Asks the window to show the Find navigator, its results on screen and
@@ -465,12 +465,14 @@ public final class FindSession {
 
     // MARK: - Scope
 
-    /// The images `scope` stands for now: `nil` for every indexed image, and
+    /// The images `scope` stands for now: `nil` for every searchable image,
+    /// and for every indexed image, which the engine tells apart when the
+    /// search runs (`RuntimeInterfaceSearchQuery.isLimitedToIndexedImages`);
     /// an empty set when it is the sidebar's image while the sidebar lists
     /// none.
     private func imagePaths(of scope: FindScope) -> Set<String>? {
         switch scope {
-        case .allIndexedImages:
+        case .allSearchableImages, .allIndexedImages:
             nil
         case .currentImage:
             // A closed document has no sidebar, so no image either.
@@ -482,7 +484,7 @@ public final class FindSession {
 
     /// Moves the images in scope still waiting for their corpus to the front
     /// of the coordinator's queue — one waiting already only moves, one that
-    /// failed is asked for again. A scope of every indexed image has no
+    /// failed is asked for again. A scope of every searchable or indexed image has no
     /// favourites.
     private func prioritizeCorpora(of scopeImagePaths: Set<String>?) {
         guard let scopeImagePaths, let corpusCoordinators else { return }
@@ -513,7 +515,9 @@ public final class FindSession {
         let query: FindQuery
         let generationOptions: FindGenerationOptions
         /// The images the scope stood for when the search ran; `nil` for
-        /// every indexed image. A corpus built later is read only inside it.
+        /// every searchable or every indexed image. A corpus built later is
+        /// read only inside it — and, under Indexed Images, only once its
+        /// image is indexed.
         let scopeImagePaths: Set<String>?
         var searchedImagePaths: Set<String> = []
         var totalMatchCount = 0
@@ -592,6 +596,9 @@ public final class FindSession {
     /// A query with find patterns goes out as a regular expression, the
     /// engine's form for anything that is not literal text; see
     /// `FindQueryTerm.searchText(literalMatchMode:isRegularExpression:)`.
+    /// Text and member searches under Indexed Images leave out the images
+    /// searchable without their index; the relationship searches read indexes
+    /// only, so every scope of all images is the indexed ones to them.
     private func searchRequest(for query: FindQuery, imagePaths: Set<String>?, generationOptions: FindGenerationOptions) -> SearchRequest {
         switch query.mode {
         case .text, .regularExpression:
@@ -604,7 +611,8 @@ public final class FindSession {
                 resultLimit: max(0, Self.resultLimit - textMatchGroups.matchCount),
                 generationOptions: generationOptions.global,
                 generationOptionsByImagePath: generationOptions.queryOptionsByImagePath,
-                imagePaths: imagePaths
+                imagePaths: imagePaths,
+                isLimitedToIndexedImages: query.scope == .allIndexedImages
             ))
         case .members, .callHierarchy, .callees, .typeReferences:
             // The cross-reference modes never come this way — `start(_:)` hands
@@ -618,7 +626,8 @@ public final class FindSession {
                 resultLimit: max(0, Self.resultLimit - memberMatchGroups.matchCount),
                 generationOptions: generationOptions.global,
                 generationOptionsByImagePath: generationOptions.queryOptionsByImagePath,
-                imagePaths: imagePaths
+                imagePaths: imagePaths,
+                isLimitedToIndexedImages: query.scope == .allIndexedImages
             ))
         case .ancestorTypes, .descendantTypes, .conformingTypes:
             let searchText = query.relationshipSearchText

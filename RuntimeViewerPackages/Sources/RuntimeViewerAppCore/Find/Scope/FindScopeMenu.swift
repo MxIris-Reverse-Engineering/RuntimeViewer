@@ -2,7 +2,9 @@ import Foundation
 
 /// A choice the scope button's menu offers.
 public enum FindScopeMenuChoice: Hashable, Sendable {
-    /// Every indexed image — Xcode's Workspace.
+    /// Every searchable image — Xcode's Workspace.
+    case allSearchableImages
+    /// Every indexed image, without the images searchable without their index.
     case allIndexedImages
     /// The image the sidebar lists, as it is when the search runs.
     case currentImage
@@ -36,6 +38,13 @@ public struct FindScopeMenuItem: Hashable, Sendable {
     static func menu(for scope: FindScope, currentImagePath: String?, hasVisibleResults: Bool) -> [FindScopeMenuItem] {
         let currentImageTitle = currentImagePath.map { "\(FindScope.currentImage.name) (\(FindScope.imageName(of: $0)))" } ?? FindScope.currentImage.name
         return [
+            FindScopeMenuItem(
+                choice: .allSearchableImages,
+                title: FindScope.allSearchableImages.name,
+                isEnabled: true,
+                isChecked: scope == .allSearchableImages,
+                isPrecededBySeparator: false
+            ),
             FindScopeMenuItem(
                 choice: .allIndexedImages,
                 title: FindScope.allIndexedImages.name,

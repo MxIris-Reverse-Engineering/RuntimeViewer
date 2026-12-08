@@ -18,7 +18,7 @@ A row of four tabs runs across the top of the sidebar at both levels:
 |---|---|
 | Folder | The image list, or the object list of the image you opened. |
 | Bookmark | Your bookmarked images, or the bookmarked objects of the image you opened. |
-| Magnifying glass | The Find navigator, which searches the interfaces of every indexed image; see [Find and Cross References](Find-and-Cross-References). |
+| Magnifying glass | The Find navigator, which searches the interfaces of every searchable image; see [Find and Cross References](Find-and-Cross-References). |
 | Report | The Report navigator: background indexing and the other work in progress. It is marked while work is running. See [Indexing and Derived Data](Indexing-and-Derived-Data#the-report-navigator). |
 
 ## The Image List

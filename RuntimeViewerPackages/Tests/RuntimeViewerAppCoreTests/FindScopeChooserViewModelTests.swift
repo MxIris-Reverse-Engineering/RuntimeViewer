@@ -78,7 +78,7 @@ struct FindScopeChooserViewModelTests {
         selectionChangedRelay.accept([Self.alphaImagePath, Self.zetaImagePath])
         #expect(try await nextValue(from: output.isOKEnabled) { $0 } == true)
         // Selecting is not applying.
-        #expect(session.query.scope == .allIndexedImages)
+        #expect(session.query.scope == .allSearchableImages)
         #expect(dismissalCount == 0)
 
         okClickedRelay.accept(())

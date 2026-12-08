@@ -78,7 +78,8 @@ These images keep their index all the same:
 - the images that were indexed already.
 
 A dependency without an index is still found by **Text**, **Regular Expression** and **Members**
-searches, and is listed by Find's scope chooser. Open Quickly's object search, the Inspector's subclass
+searches under Find's default scope, **Searchable Images**, and is listed by its scope chooser; the
+**Indexed Images** scope leaves it out. Open Quickly's object search, the Inspector's subclass
 and conformance lists, Find's type modes and cross references reach it only once you open it, which
 indexes it again — under a second for a small image, a few seconds for a framework the size of
 SwiftUI — and it then stays indexed. To have the dependencies covered everywhere from the start, turn
