@@ -130,7 +130,7 @@ ObjC 一侧的完整信息（数组 114 MB 加约 73 MB 字符串）占了总量
 2. **根节点下标改 `[UInt32]`**（swift-demangling、MachOSwiftSection）：swift-demangling 以 `@_spi(Storage)` 公开 `NodeIndex(rawValue:)` 与 `rawValue`；MachOSwiftSection 存 `[UInt32]`、`UInt32.max` 表示没有，读的地方换回 `NodeIndex?`。
 3. **单行符号表一次分配**（MachOKitExtensions、MachOSwiftSection）：`SymbolTable` 加一种单行的存储形态，行与名字字节放在同一块分配里；拆表的语义与 `SymbolTableRetentionTests` 不变。
 4. **按种类的行表收紧容量**（MachOSwiftSection）：冻结时把 `symbolRowsByKind` 的每个数组按元素数重建。
-5. **声明模型的成员盒子**（MachOSwiftSection）：`ExtensionDefinition` 把 `index(in:)` 才填的 10 个成员数组与 `generatingMacro`、`objcImplementation` 装进一个按需分配的 `final class`，`TypeDefinition` 把 9 个成员数组与 2 个 `DemangledSymbol?` 装进同样的盒子；没有盒子时 getter 返回空值，`public package(set)` 的写法保留成计算属性，源码兼容；`DeclarationModelInstanceSizeTests` 的上限跟着收紧。
+5. **声明模型的成员盒子**（MachOSwiftSection）：`ExtensionDefinition` 把 10 个成员数组（8 个成员数组加 `missingSymbolWitnesses`、`orderedMembers`）与 `generatingMacro`、`objcImplementation` 装进一个按需分配的 `final class`，`TypeDefinition` 把 9 个成员数组（8 个加 `orderedMembers`）与 2 个 `DemangledSymbol?` 装进同样的盒子；第一次写入非空值时才分配（扩展的成员有的在 `prepare()` 里就写入，不只 `index(in:)`），没有盒子时 getter 返回空值，`public package(set)` 的写法保留成计算属性，源码兼容；`DeclarationModelInstanceSizeTests` 的上限跟着收紧。
 
 ### 次序与发版
 
@@ -335,20 +335,21 @@ Debug 下 `NodeIndex` 带的来源标签在 `[UInt32]` 里存不下；从原始�
 
 ```swift
 public final class ExtensionDefinition {
-    final class MemberStorage {
+    private final class MemberStorage {
         var allocators: [FunctionDefinition] = []
-        // … the other members index(in:) fills
+        // … the other member arrays, generatingMacro, objcImplementation
     }
     private var memberStorage: MemberStorage?
 
     public package(set) var allocators: [FunctionDefinition] {
         get { memberStorage?.allocators ?? [] }
-        set { storage().allocators = newValue }
+        set { self[memberStorage: \.allocators] = newValue }   // an empty value allocates nothing
+        _modify { yield &self[memberStorage: \.allocators] }   // append in place, no copy
     }
 }
 ```
 
-`TypeDefinition` 同样处理。`merge` 与 `SwiftDeclarationIndexer` 的写入照旧经这些属性。
+`TypeDefinition` 同样处理。`merge` 与 `SwiftDeclarationIndexer` 的写入照旧经这些属性。写入空值不分配盒子；修改经 `_modify` 加 key path 下标落到盒子自己的数组上，`append` 不复制整个数组。扩展的成员不只在 `index(in:)` 里写：indexer 在 `prepare()` 阶段就把一部分成员写进扩展，所以盒子的判据是「有没有写入过成员」，不是「有没有 `index(in:)` 过」。`types`、`protocols`（构建时就写）与 `TypeDefinition` 的 `wrappedProperties`、`objcProtocolNames`、`fields` 留在定义本身。
 
 ### RuntimeViewer
 
@@ -487,3 +488,8 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | `SymbolTable` 由 class 改为包着 `ManagedBuffer` 存储的 struct | 单行表要把名字放进存储的尾部才能一次分配；`ManagedBuffer` 的 `Sendable` 被标成 unavailable、子类继承，`SymbolTable` 不能直接做它的子类。它是 `@_spi(Internals)` 接口，四个仓库里没有依赖引用身份（`===`、`weak`、`ObjectIdentifier`）的用法；复制共享同一存储，语义不变。 |
 | 2026-12-09 | `SweptSymbolTable.rowsByOffset` 直接删除、由 `rowOffsetTable` 取代；`SymbolRowOffsetTable` 另有 `offsets`、`containsRow(_:atOffset:)`、`retainedByteCount` 并遵循 `RandomAccessCollection` | 暂留旧字典就得常驻两份；MachOSwiftSection 第 4 步跟着改（遍历与统计要用这几个成员）。`SymbolRowBucket` 保留：累积阶段与 MachOSwiftSection 的成员索引仍在用。`TableAccumulator` 放宽为 internal 供测试驱动，单行表测试单独放 `StandaloneSymbolTableTests.swift`。 |
 | 2026-12-09 | 后续项：MachOKitExtensions 的 `ImagePointerSlotsTests` 在 Ultra 上基线即失败 | JavaScriptCore 35667 个数据指针里有 4 个，共享缓存读出的 `externalAddress` 与进程内不一致；改动前的 `origin/main` 就失败，与本提案无关。 |
+| 2026-12-09 | 根节点表做成 `RootNodeIndexTable`：内部 `[UInt32]`、`UInt32.max` 表示没有树，遵循元素为 `NodeIndex?` 的 `RandomAccessCollection` | 读的地方与测试照旧按 `NodeIndex?` 取，不用逐处改；写入时先查原始值不会撞上哨兵。 |
+| 2026-12-09 | `compactedToCount()` 是 SwiftSymbols 内部的 `Array` 扩展，只用在 `symbolRowsByKind` 上 | 别的行表或按成员种类分桶、或已是单行形态，按提案只收这一张。 |
+| 2026-12-09 | 成员盒子：写入空值不分配，修改走 `_modify` 加 key path 下标；测试用 `package var hasAllocatedMemberStorageForTesting` 查有没有盒子 | `append` 不复制整个数组；`_modify` 带下划线，因为 `CoroutineAccessors` 在 Swift 6.4 里还是实验特性。实例尺寸上限 336 / 176 B，比实测 312 / 152 B 留三个字段的余量。 |
+| 2026-12-09 | 盒子的判据改为「写入过成员」，详细设计跟着改准 | 第 4 步发现扩展在 `prepare()` 阶段就会被 indexer 写进成员，不只 `index(in:)`。全部索引的 SwiftUI 上约 32% 的扩展没有盒子（「≥ 94% 为空」是 5 层依赖里大多没被索引时量的），所以 C1 的节省主要来自没被索引的依赖。 |
+| 2026-12-09 | 单行符号表一项在 MachOSwiftSection 不改代码 | 拆表的调用点都经 `DemangledSymbol(symbol:)` → `SymbolTable(standaloneSymbol:)`，第 3 步之后已是一次分配；只改了 `DemangledSymbol.swift` 的注释。 |
