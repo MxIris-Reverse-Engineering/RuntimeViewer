@@ -31,3 +31,14 @@ diff 范围、提案、agent 指令文件与本清单。每条发现按四问核
 | DT.9（R2-3） | 检查扫描长期复用的 `Check-*` 构建目录里所有 `.o`，删掉或改名的源文件留下的旧 `.o` 会让它误报，而且报错把人引向 xcconfig | Minor | 能：目录里留一个带 thunk 的旧 `.o`、清单只列干净的，修复前退出码 1 | **已修**：改读各 target 的 `*.LinkFileList`，只留我们 target 自己目标文件目录里的条目；同一场景修复后退出码 0。原生 App 的清单还列着三方包的 `.o`，不过滤时 Ultra 的原生构建误报，过滤后通过 | — |
 | DT.10（R2-4） | 四行是直接赋值、不取较大值，以后声明更高系统的 `RuntimeViewer*` target 在 Debug 下会被压低 | Trivial | 机制成立，当前没有这样的 target | **已处理**：xcconfig 与 `Configurations/AGENTS.md` 写明这样的 target 要在后面单写一行 | 新增声明 macOS 15 / iOS 18 / tvOS 18 / visionOS 2 以上的 `RuntimeViewer*` target 时 |
 
+## 第三轮（最后一轮）
+
+复核：DT.8、DT.9、DT.10 确认修好；DT.7 还差提案「提议方案」里检查的旧描述与改动地图的「三项」，见 DT.11。本轮的修改没有下一轮复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| DT.11（R3-1） | 提案「提议方案」里检查还写着扫描目录里全部 `.o`，改动地图写「这三项」 | Minor | 能：读提案 | **已修**：按实现改写，改为「这四项」 | — |
+| DT.12（R3-2） | 读 `LinkFileList` 排除了删掉的源文件留下的 `.o`，排除不了整个被删或改名的 target 留在 `Check-*` 目录里的清单与 `.o` | Trivial | 推测：要先删掉或改名一个 `RuntimeViewer*` target，又保留修复前编出的 `Check-*` 目录 | **不修**：很少见，报错会列出那个旧 target 的路径；`TuistDevelopment.md` 的报错对照写明删掉 `Check-*` 目录重跑 | 删改 target 后这种误报真的出现、并让人走了弯路 |
+| DT.13（R3-3） | 文档说 import RuntimeViewerCore 的 payload 有两个，漏了越狱版 `RuntimeViewerMobileServer`（不在 Tuist 里，原生构建靠 `[target=RuntimeViewer*]` 覆盖） | Trivial | 能：读工程文件 | **已修**：`Configurations/AGENTS.md` 与提案补上 | 把它加进 Tuist workspace 时，要像另两个 payload 一样写自己的下限 |
+| DT.14（R3-4） | 「Release 保持声明的最低系统」标为完成却没有证据 | Trivial | 能：决策日志里没有 | **已修**：补上原生 Debug 产物的 `minos` 与 `RuntimeViewerServer` 在 Debug / Release 下取到的部署目标 | — |
+

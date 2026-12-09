@@ -395,3 +395,6 @@ when picking up follow-up work.
   `DT.7`–`DT.10` from the second round, all handled: documents brought in line with tvOS and the
   check, the web page regenerated, the check reading the link file lists so stale objects of deleted
   sources cannot trip it, and the floor's lines documented as setting rather than raising a value.
+  `DT.11`–`DT.14` from the third and last round: three fixed (the proposal's check description, the
+  jailbroken payload named, the Release evidence), one not (a whole deleted target left in a `Check-*`
+  directory, which the guide says to delete).

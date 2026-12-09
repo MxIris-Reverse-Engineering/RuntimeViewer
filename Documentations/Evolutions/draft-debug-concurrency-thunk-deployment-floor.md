@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [0120 - Debug 配置下优化编译第三方包](0120-optimized-debug-dependencies.md)
 - **实现分支 / PR**: `fix/background-indexing-task-dealloc-crash`
-- **配套文档**: 待定 —— 落地时登记复盘 `ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`
+- **配套文档**: 复盘 [`ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`](../ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -47,8 +47,8 @@ Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 `fre
 只在 Debug 配置（`Debug`、`Debug-arm64e`）里，把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的版本：
 
 - **原生工作区**：`Configurations/OptimizedDependencies.xcconfig` 里，在「我们自己的 target 恢复调试设置」那一组旁边，给 `RuntimeViewer*` 加上 `MACOSX_DEPLOYMENT_TARGET = 15.0`、`IPHONEOS_DEPLOYMENT_TARGET = 18.0`、`TVOS_DEPLOYMENT_TARGET = 18.0`、`XROS_DEPLOYMENT_TARGET = 2.0`。`runtime-viewer-cli`、两个 helper daemon target 已经是 macOS 15，不用加。
-- **Tuist 工作区**：`Tuist/Package.swift` 的 `debuggableSettings`（四个本地包的 target 及其测试在 Debug 下的设置）加上同样四项。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，而一个 target 不能 import 为更新系统编的模块，所以 import RuntimeViewerCore 的两个 payload（`RuntimeViewerServer`、`RuntimeViewerSimulatorServer`）在自己的 Debug xcconfig 里写上同样的下限。
-- **检查**：`./TuistScript.sh check --build` 两个工作区都编完后，扫描我们 target 的目标文件（`Intermediates.noindex/**/RuntimeViewer*.build/**/*.o`），发现定义了向后部署 thunk 的就报错并列出文件和符号。
+- **Tuist 工作区**：`Tuist/Package.swift` 的 `debuggableSettings`（四个本地包的 target 及其测试在 Debug 下的设置）加上同样四项。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，而一个 target 不能 import 为更新系统编的模块，所以 import RuntimeViewerCore、又在 Tuist 里的两个 payload（`RuntimeViewerServer`、`RuntimeViewerSimulatorServer`）在自己的 Debug xcconfig 里写上同样的下限。第三个 payload、越狱版的 `RuntimeViewerMobileServer`（设置写在 `RuntimeViewerServer.xcodeproj` 里，iOS 15.0）不在 Tuist 里，原生构建靠 `[target=RuntimeViewer*]` 那几行覆盖。
+- **检查**：`./TuistScript.sh check --build` 两个工作区都编完后，按我们 target 各自的 `*.LinkFileList` 取上次链接的目标文件（只留我们 target 自己目标文件目录里的条目），发现定义了异步向后部署 thunk（`…TwBTu`）的就报错并列出文件和符号；步骤见详细设计。
 
 这样我们的目标文件不再定义这类 thunk，镜像里的 thunk 只来自第三方目标文件；按 `-O` 编的各份一致，保持 `-Onone` 的 IssueReporting 是残留的例外（决策日志 2026-12-09「自审第 1 轮」）。
 
@@ -69,7 +69,7 @@ Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 `fre
 | `Configurations/AGENTS.md` · *Optimized third-party packages in the Debug configurations* | 修改 | 加一条：Debug 下我们的 target 以 Swift 6.0 运行时为最低系统，写明原因和代价 | 规则写在它管的目录里 | 1 |
 | `Tuist/Package.swift` · `debuggableSettings` | 修改 | 加同样四项部署目标 | Tuist Debug 构建与原生一致 | 2 |
 | `Configurations/RuntimeViewerServer/Debug.xcconfig`、`Debug-arm64e.xcconfig`、`Configurations/RuntimeViewerSimulatorServer/Shared.xcconfig` | 修改 | Debug 下部署版本写成 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0 | 两个 payload import RuntimeViewerCore，Tuist 下只读自己的 xcconfig；不抬就报「compiling for iOS 15.0, but module 'RuntimeViewerCore' has a minimum deployment target of iOS 18.0」 | 2 |
-| `Documentations/Guides/TuistDevelopment.md` · *已知的坑* | 修改 | 记一条：混合优化级别下向后部署 thunk 合并不一致 | 维护 Tuist 描述时知道为什么有这三项 | 2 |
+| `Documentations/Guides/TuistDevelopment.md` · *已知的坑* | 修改 | 记一条：混合优化级别下向后部署 thunk 合并不一致 | 维护 Tuist 描述时知道为什么有这四项 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/BackgroundIndexing/RuntimeBackgroundIndexingManager.swift` · `runBatch(id:)` | 修改 | 去掉任务组末尾的 `await group.waitForAll()` | `waitForAll()` 被编进调用方、按 Swift 5.1 的可用性编译，抬高部署目标后仍经 thunk 调 `awaitAllRemainingTasks(isolation:)`；任务组本来就会在 `withTaskGroup` 返回前等完子任务 | 2 |
 | `TuistScript.sh` · `check_builds` | 修改 | 两个工作区编完后扫描我们 target 的目标文件 | 防止新代码或新 target 让 thunk 回来 | 3 |
 | `Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md` | 新增 | 复盘：现象、定位过程、根因、证据、修法 | 下次看到同类报错能直接对上 | 4 |
@@ -212,4 +212,6 @@ let debuggableSettings: SettingsDictionary = [
 | 2026-12-09 | 自审第 1 轮 | 6 条发现。已修：不优化依赖时（`TUIST_UNOPTIMIZED_DEPENDENCIES=1`）检查误报，改为跳过；`nm` 读不了目标文件时检查静默通过，改为失败；路径带空格时列表残缺，改用按行尾解析；iOS App 支持 tvOS，补上 tvOS 18.0。不修：IssueReporting（唯一保持 `-Onone` 的三方 target，静态框架）仍定义 `TaskLocal.withValue`/`withValueImpl` 的异步 thunk，与 `-O` 的同名 thunk 并存，当前链接里 AFP 记的大小（0xb0、0x80）够代码用，但取决于链接顺序；要消除就得抬所有 import 它的三方包，或让它按 `-O` 编（编译器会崩），超出本提案，登记进已裁决清单。原生与 Tuist 的设置分在两个提交里，提交已推送，不为此强推。 |
 | 2026-12-09 | 验证（原生） | Ultra 上用原生 `RuntimeViewer-Debug.xcworkspace` 带 `OptimizedDependencies.xcconfig` 编 Debug 成功，检查报 2091 个目标文件都没有异步 thunk；后台索引的 SwiftPM 测试每个反复跑 10 轮，全部通过。 |
 | 2026-12-09 | 自审第 2 轮 | 复核：第 1 轮 6 条的处理全部成立。新发现 4 条：文档没跟上 tvOS 和检查的新写法，已修；网页版过时，按最终提案重新生成；检查会被删掉或改名的源文件留下的旧 `.o` 误报，改为读各 target 的 `*.LinkFileList`，只留我们 target 自己目标文件目录里的条目（原生 App 的清单还列着三方包编出的 `.o`，Ultra 上的原生构建先因此误报，过滤后通过）；四行是直接赋值、不取较大值，在 xcconfig 与 `Configurations/AGENTS.md` 写明更高的 target 要在后面单写一行。 |
-
+| 2026-12-09 | 验证（Release 不变） | 原生 Debug 产物：RuntimeViewerCore 的 macOS 目标文件 `minos 15.0`，模拟器的 `minos 18.0`，模拟器 payload `minos 18.0`。`RuntimeViewerServer` scheme 带 `OptimizedDependencies.xcconfig` 取设置：Debug 为 macOS 15.0 / iOS 18.0 / tvOS 18.0 / visionOS 2.0，Release 为声明的 12.0 / 13.0 / 13.0 / 1.0。 |
+| 2026-12-09 | 自审第 3 轮（最后一轮） | 复核：第 2 轮的网页版、`LinkFileList`、赋值说明三条确认修好；文档那条还差提案「提议方案」里检查的旧描述和改动地图的「三项」，已改。新发现：删掉或改名的整个 target 留在 `Check-*` 目录里的清单仍会被扫到，很少见、报错会列出路径，不修，在指南的报错对照里写明删掉 `Check-*` 目录重跑；越狱版 `RuntimeViewerMobileServer` 也 import Core，文档补上；「Release 不变」补了上面的验证。本轮的修改没有下一轮复审。 |
+| 2026-12-09 | 实现完成，待用户看过后收尾 | 配套文档：复盘已登记在头部；规则写进 `Configurations/AGENTS.md` 与 `TuistDevelopment.md`，不另写使用指南。术语：「向后部署 thunk」只在这份提案、复盘与配置说明里用到，不进术语表。 |

@@ -59,10 +59,11 @@ Background: proposal `optimized-debug-dependencies`.
   `Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`). Only
   RuntimeViewerCore and a few native targets declare lower systems, and Release keeps every declared
   minimum, so a Debug build no longer reports an API missing below those systems: the SwiftPM
-  builds and Release still do. The two payloads that import RuntimeViewerCore, `RuntimeViewerServer`
-  and `RuntimeViewerSimulatorServer`, restate the floor in their own Debug settings, because the Tuist
-  workspace reads no `OptimizedDependencies.xcconfig` and a target cannot import a module built for
-  a later system than its own. The lines set the value rather than raise it, so a target of ours
+  builds and Release still do. The two payloads that import RuntimeViewerCore and are in the Tuist workspace,
+  `RuntimeViewerServer` and `RuntimeViewerSimulatorServer`, restate the floor in their own Debug
+  settings, because that workspace reads no `OptimizedDependencies.xcconfig` and a target cannot
+  import a module built for a later system than its own; the jailbroken `RuntimeViewerMobileServer`,
+  not in it, gets the floor from the lines above. The lines set the value rather than raise it, so a target of ours
   that declares a later system than these gets a line of its own after them (none does today).
   `./TuistScript.sh check --build` fails when an object file of one of our targets defines an async
   back deployment thunk. IssueReporting, the one third-party target left `-Onone` (below), still
