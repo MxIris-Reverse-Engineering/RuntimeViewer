@@ -33,23 +33,6 @@ struct GeneralSettingsView: View {
             } footer: {
                 Text("The Welcome window lists the files you opened recently. It also shows when you click the Dock icon with no window open; when it is off, a new window on My Mac opens instead. With Quit After Closing Last Window on, closing the last window quits the app; otherwise the app keeps running with no window open.")
             }
-
-            Section {
-                LabeledContent("Sidebar Max Expansion Depth") {
-                    Stepper(
-                        "",
-                        value: $settings.sidebarMaxExpansionDepth.asDouble,
-                        in: 1...20,
-                        step: 1,
-                        format: .number.precision(.fractionLength(0))
-                    )
-                    .labelsHidden()
-                }
-            } header: {
-                Text("Sidebar")
-            } footer: {
-                Text("Limits how deep a double-click recursively expands a node in the sidebar. Higher values expand more, but may briefly freeze the main thread on very large subtrees (e.g. the dyld shared cache root).")
-            }
         }
     }
 }
