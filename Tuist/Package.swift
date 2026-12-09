@@ -78,7 +78,19 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
             defaultSettings: thirdPartyDefaultSettings
         )
     }
-    let debuggableSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
+    // The deployment targets are the systems that carry the Swift 6.0 runtime, as in
+    // Configurations/OptimizedDependencies.xcconfig: a local package target below them emits a back
+    // deployment thunk for withTaskGroup and its kin beside the third-party packages' -O ones, and
+    // the linker can pair our -Onone thunk code with their smaller context size (proposal
+    // debug-concurrency-thunk-deployment-floor).
+    let debuggableSettings: SettingsDictionary = [
+        "SWIFT_OPTIMIZATION_LEVEL": "-Onone",
+        "GCC_OPTIMIZATION_LEVEL": "0",
+        "ENABLE_TESTABILITY": "YES",
+        "MACOSX_DEPLOYMENT_TARGET": "15.0",
+        "IPHONEOS_DEPLOYMENT_TARGET": "18.0",
+        "XROS_DEPLOYMENT_TARGET": "2.0",
+    ]
     // A local package target's settings: `base`, and in the Debug configurations what makes it
     // debuggable again. Each configuration also repeats the arm64e setting of `baseSettings` below.
     func localPackageTargetSettings(base: SettingsDictionary) -> Settings {

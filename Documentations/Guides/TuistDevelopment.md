@@ -1,7 +1,7 @@
 # 使用指南：Tuist 开发 workspace
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
-- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)
+- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)；Debug 下我们 target 的部署版本见 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/draft-debug-concurrency-thunk-deployment-floor.md)
 - **最后更新**: 2026-12-03
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
@@ -246,7 +246,8 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 5. **`--build`（可选，慢）**：用两个 workspace 按 `RunScript.sh` 的参数各编一次 App，比较包内文件清单、每个
    Info.plist 的值、每个可执行文件的平台、架构、签名 identifier、entitlements 与定义的 ObjC 类（静态链接漏掉的
    代码不会让链接失败，只会在运行时出事，比的就是这个）。Catalyst 插件版式不同，
-   只比它的可执行文件和关键 Info.plist 键；第三方包的产物按「已知差异」一节放宽。
+   只比它的可执行文件和关键 Info.plist 键；第三方包的产物按「已知差异」一节放宽。Debug 配置下还扫描两份构建里
+   我们自己 target 的目标文件，不许定义任何异步的向后部署 thunk（见「已知的坑」里的部署版本一条）。
 
 常见报错的意思：
 
@@ -261,6 +262,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 | 锁文件不一致 | 用原生锁文件那个 Xcode 跑 `./TuistScript.sh install` |
 | `… is missing from Tuist/Package.swift's targetSettings` | 某个依赖开启了新的 trait 宏，照 Capstone 的写法补进 `targetSettings` |
 | `… lacks -ObjC` / `… leaves out N Objective-C class(es)` | 有 target 没带 `-ObjC`：新 target 走 `targetSettings`、新测试 target 进 `LocalPackages.testTargetNames` 就会带上 |
+| `… define async back deployment thunks` | 我们某个 target 在 Debug 下低于 macOS 15.0 / iOS 18.0 / visionOS 2.0，又调用了向后部署到 Swift 6.0 的并发 API：原生 target 查 `Configurations/OptimizedDependencies.xcconfig` 是否覆盖到它（名字不以 `RuntimeViewer` 开头的要自己加行），本地包 target 查 `Tuist/Package.swift` 的 `debuggableSettings` |
 | `… needs MACOSX_DEPLOYMENT_TARGET 14.0` | 某个本地包把 macOS 最低版本降到了 14 以下：照 Core 的写法在 `localTestTargetSettings` 里给它的测试 target 抬部署版本 |
 
 ## 存放位置
@@ -326,6 +328,14 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
   本地依赖模式下名单里的上游库经 `incrementalUpstreamTargetSettings(base:)`，同样排除这两项，另在 Debug 下写回增量编译）；本地包的 target 照常用 recommended，再由 `localPackageTargetSettings` 写回 Debug 的设置。
   唯一保持 `-Onone` 的三方 target 是 IssueReporting（`unoptimizedDependencyTargets`），Swift 6.4.2 在 `-O` 下编它会崩溃，
   原因见 `Configurations/AGENTS.md`。
+- **本地包 target 的 Debug 设置里写了部署版本**（`Tuist/Package.swift` 的 `debuggableSettings`：macOS 15.0、iOS 18.0、
+  visionOS 2.0）：RuntimeViewerCore 声明的最低系统低于 Swift 6.0 运行时，按 `-Onone` 编时会为 `withTaskGroup` 等向后部署
+  到 Swift 6.0 的并发 API 生成「向后部署 thunk」，按 `-O` 编的三方包也各生成一份同名的。链接器把 thunk 的代码和它的
+  异步函数指针（记着调用方要分配的上下文大小）分开合并，结果 `-Onone` 的代码配上了 `-O` 那份 0x20 的大小，thunk 写出
+  上下文、改坏任务内存分配器的下一块，Debug 版在第一批后台索引结束时崩溃（`freed pointer was not the last
+  allocation`）。抬到这些版本后本地包直接调用系统实现，不再生成 thunk；原生构建由
+  `Configurations/OptimizedDependencies.xcconfig` 做同样的事，`check --build` 扫描两份构建确认没有回来。复盘见
+  `Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`。
 - **`${inherited}` 而不是 `$(inherited)`**（`Project.swift`）：Tuist 会把含 `$(inherited)` 的值和它
   自己推导的值合并成列表（`SDKROOT` 会变成 `$(inherited) macosx`），不含时才整体替换。Xcode 对两种写法
   一视同仁。所以凡是要「交还给 xcconfig」的键都写 `${inherited}`；target 也都不传 `deploymentTargets`，
