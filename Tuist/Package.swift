@@ -89,6 +89,7 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
         "ENABLE_TESTABILITY": "YES",
         "MACOSX_DEPLOYMENT_TARGET": "15.0",
         "IPHONEOS_DEPLOYMENT_TARGET": "18.0",
+        "TVOS_DEPLOYMENT_TARGET": "18.0",
         "XROS_DEPLOYMENT_TARGET": "2.0",
     ]
     // A local package target's settings: `base`, and in the Debug configurations what makes it

@@ -47,7 +47,7 @@ Background: proposal `optimized-debug-dependencies`.
   `com.mxiris.runtimeviewer.service` and `com.JH.RuntimeViewerService`. **A new target of ours whose
   name does not start with `RuntimeViewer` needs lines of its own there**, or it quietly builds
   optimized. Within the file a later assignment wins, so the exceptions follow the general lines.
-- **Our own targets also build for macOS 15.0, iOS 18.0 and visionOS 2.0 in the Debug
+- **Our own targets also build for macOS 15.0, iOS 18.0, tvOS 18.0 and visionOS 2.0 in the Debug
   configurations**, the systems that carry the Swift 6.0 runtime, so that they call the concurrency
   API back-deployed to Swift 6.0 (`withTaskGroup`, `withThrowingTaskGroup`, `TaskGroup.next`,
   `TaskLocal.withValue` and the like) directly. A target below those systems emits a *back

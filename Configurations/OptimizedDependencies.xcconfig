@@ -52,6 +52,7 @@ ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
 // defines such a thunk (proposal debug-concurrency-thunk-deployment-floor).
 MACOSX_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 15.0
 IPHONEOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
+TVOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
 XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 2.0
 
 SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = -Onone
