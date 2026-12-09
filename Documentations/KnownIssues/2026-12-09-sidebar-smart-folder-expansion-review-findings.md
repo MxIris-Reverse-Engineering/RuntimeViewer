@@ -27,6 +27,17 @@
 | ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
 |---|---|---|---|---|---|
 | SE.6 | SE.3 的横向排查漏了两处，仍写嵌套 bundle「收着」：提案「详细设计」代码块里 `smartExpansionItems` 的注释（"which show collapsed"），与提案索引里本提案的摘要 | Minor | 能：读这两处原文 | 已修：两处改成「不顺带展开」，注释与源码一致 | — |
-| SE.7 | `toggleExpansion` 不论这一行最后是收起还是展开，都先算一遍 `smartExpansionItems`；行已展开时这次计算白做，还可能为嵌套 bundle 建下一层 cell ViewModel | Minor | 能，结果正确，只多花时间 | **不修**：行已展开时，它下面的行在上次展开时就已建好 cell ViewModel，这次只是遍历一遍已有对象；嵌套 bundle 的下一层，大纲问它能不能展开时本来也要建。ViewModel 不知道视图里的展开状态，为省这一遍要把判断挪进视图层或多加一个输入，不值得 | 收起大 bundle 时出现可感知的停顿 |
+| SE.7 | `toggleExpansion` 不论这一行最后是收起还是展开，都先算一遍 `smartExpansionItems`；行已展开时这次计算白做，还可能为嵌套 bundle 建下一层 cell ViewModel | Minor | 能，结果正确，只多花时间 | **不修**：结果正确；多花的只是遍历这个 bundle 自己的普通文件夹一遍，行是点展开三角只开了一层时，还会为没显示的那几层建并排序 cell ViewModel（`_children` 是 lazy 的）。量以这个 bundle 的文件夹数为界，与双击展开它时要建的相同。ViewModel 不知道视图里的展开状态，为省这一遍要把判断挪进视图层或多加一个输入，不值得。（第三轮复核指出原理由「下面的行都已建好」与代码不符，理由已按此改写，结论不变） | 收起大 bundle 时出现可感知的停顿 |
 | SE.8 | 测试名写着 "InOnePass"、注释承诺「每层一次行更新」，可测试只断言最终的展开状态；有人把 `expandItems(_:)` 改成逐行 `expandItem(_:)` 时测试照样全过 | Minor | 能：测试只看 `isItemExpanded` 与可见行 | 已修：测试用一个数 `beginUpdates()` 的 `StatefulOutlineView` 子类断言行更新次数（4 层 4 次、同层 1 次），测试改名为 `expandItemsExpandsNestedItemsInOneRowUpdatePerLevel`，另加 `expandItemsExpandsSiblingsInOneRowUpdate`；变异检查见提案决策日志 | AppKit 的 `expandItem(_:)` 自己开始调用 `beginUpdates()` 时，次数会变 |
 | SE.9 | 提案「详细设计」里 `expandItems(_:)` 的注释仍写 "parents first"，实现与测试都改成了任何顺序都行；决策日志只记了签名变化 | Minor | 能：读提案原文 | 已修：注释与源码一致，决策日志写明顺序放宽 | — |
+
+## 第三轮
+
+第一部分 1 条一般、3 条建议。复核：SE.6、SE.8、SE.9 确认修好；SE.7 的「不修」结论成立，但原理由与代码不符，已改写（见上表）。这一轮是最后一轮，下面的修复没有下一轮复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| SE.10 | SE.8 写着「变异检查见提案决策日志」，提案里却没有这条记录 | Minor | 能：两份提案文件里搜不到 | 已修：决策日志补上变异检查：在 Ultra 上把 `expandItems(_:)` 改成逐行 `expandItem(_:)`，`StatefulOutlineViewExpandItemsTests` 3 个测试失败、6 处断言不成立（两处计数，其余是子行没展开），退出码 1；还原后 3 个全过 | — |
+| SE.11 | 嵌套用例的项数正好等于层数（4 项 4 层），单看分不出「每层一次」与「每项一次」；计数从视图创建时算起，没扣基线 | Minor | 能：把实现改成每项各包一次 `beginUpdates()` / `endUpdates()`，这条单独跑仍过（同层那条能分出） | 已修：嵌套用例改成 5 项 4 层，两条计数都扣掉调用前的基线 | — |
+| SE.12 | 提案规则表说根节点一律按普通文件夹展开，可文件模式打开 bundle 时根就叫 `Xcode.app`，按 bundle 展开 | Minor | 能：代码按名字判断种类 | 已修：规则表写明哪些根算普通文件夹、bundle 命名的根算 bundle；新加 `bundleNamedRootExpandsAsABundle` | — |
+| SE.13 | 扩展名表里没有的类 bundle 目录（`.xctoolchain` 等）算普通文件夹，双击文件模式打开的 `Xcode.app` 根会一路展开工具链下的全部文件夹 | Minor | 推测程度的展开量（未实测行数与耗时） | **不修**：工具链按设计算普通文件夹（`RuntimeImageKind.bundleExtensions` 的注释写明它不是 bundle 的布局），双击 bundle 就是要露出它的全部二进制，提案「不设上限」一节接受的正是 `Xcode.app` 这一情形；展开走逐层批量更新 | 有用户报双击大 bundle 卡顿时 |

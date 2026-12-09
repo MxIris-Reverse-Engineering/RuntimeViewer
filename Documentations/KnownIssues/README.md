@@ -380,7 +380,11 @@ when picking up follow-up work.
   binaries; Sidebar Max Expansion Depth removed). `SE.1`–`SE.5` from the first
   round, all fixed. `SE.6`–`SE.9` from the second: three fixed (two places the
   first fix missed, a test that now counts row updates, a comment), and one not
-  fixed (computing the rows to expand before a collapse).
+  fixed (computing the rows to expand before a collapse). `SE.10`–`SE.13` from
+  the third and last round: three fixed (the mutation check recorded, the
+  per-level count test told apart from a per-item one, bundle-named roots
+  covered) without a further round, and one not fixed (folders that only look
+  like bundles, such as toolchains, expand all the way).
 - [2026-12-08-corpus-first-search-indexing-review-findings.md](2026-12-08-corpus-first-search-indexing-review-findings.md) —
   self-review of `feature/corpus-first-search-indexing` (proposal
   `corpus-first-search-indexing`). `CF.1`–`CF.2` from the first round, fixed
