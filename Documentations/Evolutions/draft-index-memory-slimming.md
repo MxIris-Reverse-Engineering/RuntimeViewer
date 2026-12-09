@@ -122,11 +122,11 @@ ObjC 一侧的完整信息（数组 114 MB 加约 73 MB 字符串）占了总量
 ### ObjC：调用方跟上（MachOSwiftSection、RuntimeViewer）
 
 - MachOSwiftSection：删掉没人注册的 `ObjCInterfaceIndexerClassHierarchyProvider` 与 `registerObjCClassHierarchyProvider`（用户决定）；swift-section objc 的 `ObjCAPIRequests`、`ObjCInterfaceSession` 与 `ObjCSuppliedClass+SwiftClassesWithoutClassObjects` 改读记录、批量请求建会话。
-- RuntimeViewer：`RuntimeObjCSection` 的对象列表、`classHierarchy`、`RuntimeTypeRelationshipsResolver` 改读记录与 `superclassNames`；`interface` 与 `memberAddresses` 现解析、不建会话；建语料时由 `RuntimeEngine.InterfaceCorpusPrinting`（每次语料构建一个，`Search/RuntimeEngine+Search.swift:345`）持有一个会话，传给 `RuntimeObjCSection.corpusPrint`，构建结束随它释放；`corpusPrint` 把同一对象的两次取 info 合成一次。
+- RuntimeViewer：`RuntimeObjCSection` 的对象列表、`classHierarchy`、`RuntimeTypeRelationshipsResolver` 改读记录与 `superclassNames`；`memberAddresses` 现解析、不建会话；`interface` 现解析，经所在镜像闲置约 2 秒即释放的会话（第 10 步）；建语料时由 `RuntimeEngine.InterfaceCorpusPrinting`（每次语料构建一个，`Search/RuntimeEngine+Search.swift:345`）持有一个会话，传给 `RuntimeObjCSection.corpusPrint`，构建结束随它释放；`corpusPrint` 经会话让父类与协议每次构建只解析一次（类与 category 自身仍解析两次，见决策日志）。
 
 ### Swift：五项不改行为的存储收紧
 
-1. **符号偏移表平铺**（MachOKitExtensions、MachOSwiftSection）：`[Int: SymbolRowBucket]` 冻结时换成 `SymbolRowOffsetTable`——按偏移排好序的偏移数组、每个偏移在行数组里的起点、连续的行号数组，查找用二分。每个偏移下的行序列原样保留（插入顺序，含「最后一次为准」后留在旧偏移下的行），文件模式下的两份键照旧登记。读者改走 `rows(atOffset:)`，不再碰字典。
+1. **符号偏移表平铺**（MachOKitExtensions、MachOSwiftSection）：`[Int: SymbolRowBucket]` 冻结时换成 `SymbolRowOffsetTable`——按偏移排好序的偏移数组、每个偏移在行号数组里的结束位置（第一个偏移从 0 起）、连续的行号数组，查找用二分。每个偏移下的行序列原样保留（插入顺序，含「最后一次为准」后留在旧偏移下的行），文件模式下的两份键照旧登记。读者改走 `rows(atOffset:)`，不再碰字典。
 2. **根节点下标改 `[UInt32]`**（swift-demangling、MachOSwiftSection）：swift-demangling 以 `@_spi(Storage)` 公开 `NodeIndex(rawValue:)` 与 `rawValue`；MachOSwiftSection 存 `[UInt32]`、`UInt32.max` 表示没有，读的地方换回 `NodeIndex?`。
 3. **单行符号表一次分配**（MachOKitExtensions、MachOSwiftSection）：`SymbolTable` 加一种单行的存储形态，行与名字字节放在同一块分配里；拆表的语义与 `SymbolTableRetentionTests` 不变。
 4. **按种类的行表收紧容量**（MachOSwiftSection）：冻结时把 `symbolRowsByKind` 的每个数组按元素数重建。
@@ -139,7 +139,7 @@ swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）�
 ### 非目标
 
 - **Find 语料自身在内存里的存法**：另起一篇轻量档提案（2026-12-09 实测 AppKit 语料 47 MB：标记 16.8、正文 11.4、成员表 14.1 MB）。
-- **常驻的 ObjC 解析缓存**：用户决定只在批量打印时用一次性会话；交互打开一个类实测 p99 3.2 ms，不需要。
+- **常驻的 ObjC 解析缓存**：用户决定只在批量打印时用一次性会话；交互打开一个类实测 p99 3.2 ms，不需要。第 10 步给单个对象的打印加的会话闲置约 2 秒就释放，不是常驻缓存（见决策日志）。
 - **改 swift-objc-dump 的模型**（字符串改成引用镜像里的原始数据）：破坏性最大，文件模式下映射的寿命难管；按需解析之后完整信息不再常驻，收益也小了。
 - **反解节点存储 `StoreBuffer<CompactNode>`（43 MB）**：`freeze()` 有意不收缩，量不出余量，另行分析。
 - **裁掉 `symbolRowsByKind` 的种类**：会改公开查询的结果。
@@ -147,7 +147,7 @@ swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）�
 - **关系搜索与交叉引用覆盖放掉了索引的镜像**：0124 的后续项，不在本篇。
 - **文件模式下独立文件的父类链**：今天就断，本篇不改。
 - **C++ section**：本来就按需建、不进索引。
-- **导出走一次性会话**：`exportInterfaces` 在调用方进程里逐个对象经命令请求接口，会话跨不了进程；导出的 ObjC 部分按小实验推算会慢一些（AppKit 不缓存的解析约 2.6 s，对比打印约 4.9 s），在检查点 C2 实测并记下，不在本篇另加机制。
+- **导出走一次性会话**：`exportInterfaces` 在调用方进程里逐个对象经命令请求接口，会话跨不了进程；导出的 ObjC 部分按小实验推算会慢一些（AppKit 不缓存的解析约 2.6 s，对比打印约 4.9 s），在检查点 C2 实测并记下，不在本篇另加机制。**这一条后来撤销**：C2 实测导出的 ObjC 部分慢约 75%，用户决定在本篇解决，由第 10 步每个镜像闲置即放的会话处理（改后多 6–13%），见决策日志。
 
 ## 改动地图
 
@@ -156,7 +156,7 @@ swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）�
 | RuntimeViewer `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/IndexOutputSnapshotTests.swift` · `IndexOutputSnapshot` | 新增 | 只在设了 `RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY` 时运行：对固定镜像集（Foundation、AppKit、CoreData、SwiftUI、libswiftCore）把 ObjC 头文件（默认选项与带标记）、Swift 接口、语料成员与正文、ObjC 成员地址、`classHierarchy`、关系表、struct / union 名写进目录 | 每一步对基线逐字节比对 | 1 |
 | swift-demangling `Sources/Demangling/Store/NodeStore.swift` · `NodeIndex` | 修改 | `@_spi(Storage) public init(rawValue:)` 与 `rawValue` | MachOSwiftSection 要把下标存成 `UInt32` | 2 |
 | swift-demangling `Tests/…/NodeIndexRawValueTests.swift` | 新增 | rawValue 往返 | 2 的行为 | 2 |
-| MachOKitExtensions `Sources/Symbols/MachOSymbols/SymbolRowOffsetTable.swift` · `SymbolRowOffsetTable` | 新增 | 排序偏移 + 起点 + 行号的平铺表，`rows(atOffset:)` 二分 | 取代偏移字典 | 3 |
+| MachOKitExtensions `Sources/Symbols/MachOSymbols/SymbolRowOffsetTable.swift` · `SymbolRowOffsetTable` | 新增 | 排序偏移 + 结束位置 + 行号的平铺表，`rows(atOffset:)` 二分 | 取代偏移字典 | 3 |
 | MachOKitExtensions `Sources/Symbols/MachOSymbols/SymbolSweep.swift` · `SweptSymbolTable`、`TableAccumulator` | 修改 | 累积时仍用字典，冻结时转成 `SymbolRowOffsetTable`；`rowsByOffset` 换成 `rowOffsetTable`（`@_spi(Internals)`） | 同上 | 3 |
 | MachOKitExtensions `Sources/Symbols/MachOSymbols/SymbolRowBucket.swift` | 删除或改为内部 | 只剩累积阶段用 | 同上 | 3 |
 | MachOKitExtensions `Sources/Symbols/MachOSymbols/SymbolIndexStore.swift`、`Sources/Symbols/CPlusPlusSymbols/CPlusPlusSymbolIndexStore.swift` | 修改 | 读者改走 `rows(atOffset:)`；`:75` 的旧行过滤照旧 | 同上 | 3 |
@@ -321,7 +321,7 @@ public struct SymbolRowOffsetTable: Sendable {
 }
 ```
 
-- 累积阶段照旧用字典（扫描时要随机插入），冻结时一次转成三个数组；偏移存 `Int`（文件模式的原始值可能超过 32 位），起点与行号存 `UInt32`。
+- 累积阶段照旧用字典（扫描时要随机插入），冻结时一次转成三个数组；偏移存 `Int`（文件模式的原始值可能超过 32 位），结束位置与行号存 `UInt32`。
 - 每个偏移下的行按插入顺序存放，不排序，满足 `SymbolRowBucket.swift` 的「输出逐字节相同」。
 
 ### swift-demangling：`NodeIndex` 的原始值
@@ -379,7 +379,7 @@ public final class ExtensionDefinition {
 
 ### 用户可见变化
 
-没有界面、菜单或设置的变化；ObjC 头文件、Swift 接口、Generated Interface、Find 语料、关系与成员地址逐字节不变。用户感觉到的是引擎进程占的内存少了，第一次为搜索准备依赖时的峰值低了。建语料比今天慢一点（小实验 +7–13%），打开一个 ObjC 类多零点几毫秒。
+没有界面、菜单或设置的变化；Swift 接口、Generated Interface、关系与成员地址逐字节不变，ObjC 头文件与 Find 语料只在 image 模式下被 Swift 运行时改写过的类的 ivar 上不同（见下一段）。用户感觉到的是引擎进程占的内存少了（5 层依赖全部保留索引时约 364 MB 降到约 227 MB），第一次为搜索准备依赖时的峰值低了。速度上 C2 与第 10 步实测：建语料与今天相当（AppKit 多约 5%），导出的 ObjC 部分多 6–13%，打开一个 ObjC 类的中位数多约 0.1 ms。
 
 一处时机上的变化（第 6 步发现，用户接受）：进程里已加载的镜像（image 模式）中，布局要到运行时才定的 Swift 类在第一次被用到时，Swift 运行时会就地改写它的 ivar 列表与偏移。以前 ObjC 头文件反映的是建索引那一刻的样子，现在反映的是打印那一刻的样子——偏移更接近真实，但同一进程里前后两次打印这类类可能不同，内容面板与 Find 语料若在中间那段时间各自打印，ivar 也可能对不上。读磁盘文件（file 模式）不受影响；同一时刻在两个进程里打印，改前改后仍逐字节相同。
 
@@ -389,7 +389,7 @@ public final class ExtensionDefinition {
 
 ### 数据与配置兼容
 
-派生数据里的语料格式不变（打印结果逐字节相同，Transformer digest 不变，已存的语料继续可读）。设置不变。
+派生数据里的语料格式不变（Transformer digest 不变，已存的语料继续可读）；新打印的语料只在 image 模式下被运行时改写过的类的 ivar 上可能与旧语料不同。设置不变。
 
 ### 平台与最低版本
 
@@ -547,3 +547,4 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
 | 2026-12-10 | 用户对第二条语料批次测试「改成固定参照」的决定推及第三条 `searchBatchReadingCorporaBackMemory`（364.1 MB × 20% = 72.8 MB），补进第 10 步行为清单；用户不在，主会话替定 | 自审第 1 轮指出用户只点名了第二条。补跑第三条（Release，`c10-memory`）→ 退出码 0，457 个镜像、0 失败、没加载任何镜像，结束 72.0 MB（≤ 72.8 MB）、峰值 173.2 MB；按同目录索引批次算比值是 0.317，超过 0.20，若不改会和第二条一样因本提案压小了分母而必红。0124 当时读回约 70 MB，本提案没让它变差。 |
 | 2026-12-10 | 后续项（自审第 1 轮）：MachOObjCSection 的 `ObjCEvolutionInterfaceBuilder.addVersion` 两次建 module 之外还有一致性的一半——两次各自现解析，image 模式下运行时改写或解析结果翻转会让渲染与判定不一致；`printExportedDeclarationsOnly` 下没导出的类与 category 先解析整条链再返回空串 | 都记进 MachOObjCSection 的已裁决清单（暂不修，附推翻条件）。前者与已记的「一个版本建两次 module」一起改：从同一个 module 求出快照；后者只费时、结果正确。 |
 | 2026-12-10 | 后续项（自审第 1 轮横向排查）：RuntimeViewer `RuntimeViewerCore/Sources/RuntimeViewerCore/Search/Corpus/RuntimeInterfaceCorpusSnapshot.swift` 的 `Int(UInt32.max)` 在 32 位 `Int` 的平台上同样被折成无条件陷阱 | 基线（`next`）就有，不在本分支改过的文件里；RuntimeViewerCore 声明支持 watchOS 6，另行修。同类写法在 MachOKitExtensions 本分支改过的两处已修（自审记录 IM.9）。 |
+| 2026-12-10 | 自审第 1 轮修 MachOObjCSection 的测试时（提交 `b9ca0c0`），第 5、6 步证据里的几条测试改了名、也收窄了 | `concurrentResolutionMatchesPrepare` 改名 `concurrentResolutionMatchesSequential`，`classInfoChainsMatchPrepare`、`dyldCacheFileMatchesPrepare`、`protocolAndCategoryInfosMatchPrepare`、`suppliedClassInfoChainsMatchPrepare`、`recordsMatchPrepare` 合并改写；比对对象从「`prepare()` 存下的」改为直接读元数据源，image 模式只比链上没有 Swift 类的类，Swift 类在磁盘 dyld cache 的 Foundation（file 模式）上比。第 5、6 步的证据记的是当时的提交，照原样保留。被测的库代码没变，所以第 5 步对两条并发测试做的 TSan 没有重跑。 |

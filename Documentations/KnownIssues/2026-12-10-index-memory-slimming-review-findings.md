@@ -30,3 +30,23 @@ swift-demangling；RuntimeViewer），只给 diff 范围、提案、各仓库的
 | IM.10（R1-S2） | swift-demangling | 已知问题 N5「不修」的前提「`NodeIndex(rawValue:)` 非 public」被本分支的 `@_spi(Storage)` 公开推翻 | Minor | 是文字问题 | 已修：N5 追记前提更新，结论不变，理由改为 SPI 契约加确定性陷阱 | — |
 
 横向排查（IM.4、IM.9）：MachOObjCSection 本分支改过的测试里另有三处同类，已一并改（见 IM.4）；五个仓库本分支改过的源码里，宽无符号常量转 `Int` 只有 IM.9 那两处。基线里另有一处，不在本分支改过的文件里，记为提案的后续项：RuntimeViewer `RuntimeViewerCore/Sources/RuntimeViewerCore/Search/Corpus/RuntimeInterfaceCorpusSnapshot.swift` 的 `Int(UInt32.max)`。
+
+## 第二轮
+
+复核：第一轮 IM.1–IM.10 全部确认，修了的七条确认修好，三条不修的理由成立。
+
+| ID | 仓库 | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|---|
+| IM.11（R2-O1） | MachOObjCSection | `classInfoChain`、`ObjCInterfaceBuilder` 的 DocC、README、命令行指南、实现说明仍承诺「带不带会话输出相同、一轮批量打印内部一致」，image 模式下都不成立 | Minor | 是文字问题；`RuntimeLaidOutClassTests.sessionKeepsTheSuperclassAsItFirstReadIt` 本身就断言两者不同 | 已修：五处改成「文件模式相同；image 模式下会话保留超类的首次读数，类自身每次现读，一轮内部不保证处处一致」 | — |
+| IM.12（R2-O2） | MachOObjCSection、RuntimeViewer | 第 1 轮修测试时改名并收窄了几条测试，提案证据与实现说明没跟上 | Minor | 是记录问题 | 已修：提案决策日志记下改名、收窄与 TSan 未重跑的理由；实现说明那句改成现在的比对方式 | — |
+| IM.13（R2-O3） | MachOObjCSection | `RuntimeLaidOutClassTests` 假定首次读取前没人枚举过全部 ObjC 类，在 Xcode 里与 XCTest 同进程跑时可能不成立 | Minor | 推测 | 不修：见 MachOObjCSection 已裁决清单 2026-12-10 第四行 | 同清单 |
+| IM.14（R2-V1） | RuntimeViewer | `RuntimeObjCIdleResolutionSession` 的释放闭包 `[weak self]` 之后直接 `self?.`，违反根 `AGENTS.md`「Closures & Self Capture」 | Minor | 规则违反，行为无误 | 已修：改成 `guard let self else { return }`；本分支改过的 Swift 文件里没有别的同类写法 | — |
+| IM.15（R2-V2） | RuntimeViewer | 提案正文五处（提议方案、两条非目标、用户可见变化、数据兼容）没跟上第 10 步与「打印时状态」 | Minor | 是文字问题 | 已修：五处逐一改准，「导出走一次性会话」这条非目标注明已撤销 | — |
+| IM.16（R2-V3） | RuntimeViewer | 提案网页版没有随第 10 步更新 | Minor | 是文档问题 | 收尾时按最终提案重新生成 | — |
+| IM.17（R2-V4） | RuntimeViewer、MachOObjCSection | 「共用会话」测试只断言拿到同一个会话，没钉住打印器真的用了它 | Minor | 读代码核实 | 已修：缺口在上游，MachOObjCSection 的 `ResolutionSessionRenderingTests` 新增 `classRenderingsUseTheSession`、`protocolRenderingsUseTheSession`（首次打印后会话里有父类或协议，再打印缓存数不变）与 `categoryRenderingsKeepNothing`（category 按设计不进会话）；变异让类与协议的打印方法传 `nil` → 退出码 1，只有被改的两条红；`ObjCInterfaceBuilder` 的类型文档补上 category 不进会话 | 有人开始缓存 category 时，`categoryRenderingsKeepNothing` 变红，按意图改测试 |
+| IM.18（R2-V5） | RuntimeViewer | `printsMatchWithAndWithoutTheIdleSession` 与 `printsMatchWithAndWithoutSession` 在 image 模式下拿 CoreData 的同一对象前后两次打印比较，同类于 IM.4 | False positive | 推测，构造不出：CoreData 的快照在索引时冻结（基线）、打印时读取（第 8 步）与改后连写两次三份逐字节相同，测试进程里没有观察到 CoreData 的类被改写 | 不修 | 这两条以只差 ivar 的方式变红，或 CoreData 加入运行时定布局的 Swift 类时，照 IM.4 的过滤器改 |
+| IM.19（R2-S1） | swift-demangling | `AGENTS.md` 与 `NodeStoreArena.md` 讲签发 tag 时没写经 SPI 还原的下标只查越界 | Minor | 是文字问题 | 已修：两处补上 | — |
+| IM.20（R2-S2） | MachOKitExtensions | `SymbolTable.storedHeader` 让 `withUnsafeMutablePointerToHeader` 的指针逃出闭包 | Minor | 推测，目前无可观测错误，造不出会变红的测试 | 已修：`storedHeader` 换成只在闭包里给出指针的 `withStoredHeader(_:)`，调用方都只取值；仍不读 `storage.header`（每读一次要做动态独占检查）。MachOKitExtensions 里没有别处把这类指针带出闭包 | — |
+| IM.21（R2-S3） | RuntimeViewer | 提案写平铺表存「起点」，实现存结束位置 | Minor | 是文字问题 | 已修：提案三处改成结束位置 | — |
+| IM.22（R2-S4） | MachOKitExtensions | 冻结时累积字典与平铺表同时存在，扫描收尾的瞬时峰值多约 3 MB | Minor | 推测 | 不修：见 MachOKitExtensions 已裁决清单 A4 | 同清单 |
+| IM.23（R2-S5） | MachOSwiftSection | `ObjCDumpResolutionSessionTests` 的注释写错了提案名 | Minor | 是文字问题 | 已修 | — |

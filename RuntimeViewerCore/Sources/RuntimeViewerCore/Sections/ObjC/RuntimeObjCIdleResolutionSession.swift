@@ -120,7 +120,8 @@ final class RuntimeObjCIdleResolutionSession: Sendable {
         }
         guard let releaseGeneration else { return }
         releaseScheduler(idleDuration) { [weak self] in
-            self?.releaseSession(scheduledAt: releaseGeneration)
+            guard let self else { return }
+            releaseSession(scheduledAt: releaseGeneration)
         }
     }
 
