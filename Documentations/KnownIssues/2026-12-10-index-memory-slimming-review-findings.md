@@ -50,3 +50,23 @@ swift-demangling；RuntimeViewer），只给 diff 范围、提案、各仓库的
 | IM.21（R2-S3） | RuntimeViewer | 提案写平铺表存「起点」，实现存结束位置 | Minor | 是文字问题 | 已修：提案三处改成结束位置 | — |
 | IM.22（R2-S4） | MachOKitExtensions | 冻结时累积字典与平铺表同时存在，扫描收尾的瞬时峰值多约 3 MB | Minor | 推测 | 不修：见 MachOKitExtensions 已裁决清单 A4 | 同清单 |
 | IM.23（R2-S5） | MachOSwiftSection | `ObjCDumpResolutionSessionTests` 的注释写错了提案名 | Minor | 是文字问题 | 已修 | — |
+
+## 第三轮（最后一轮）
+
+复核：第二轮 IM.11–IM.23 中，十二条确认（修好或拒绝成立）；IM.17（R2-V4）在 RuntimeViewer 一侧被判「没修好」：上游测试钉住了打印器会用会话，但 RuntimeViewer 把会话交给打印器的三行接线没有测试——把它们改成传 `nil`，`ObjCIdleResolutionSessionTests` 照样全过。本轮补上（见 IM.36）。第三轮的修复没有第四轮复审。
+
+| ID | 仓库 | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|---|
+| IM.24（R3-O1） | MachOObjCSection | `eventHandler` 的 DocC、README 与实现说明仍说「不装事件处理器就不以任何形式保留继承与协议关系」，可本分支的记录带上了父类名、协议名，`superclassNames(ofClassNamed:)` 也公开 | Major | 是文档与代码不符，调用方会误以为不传 handler 就拿不到关系 | 已修：三处改成「事件只经 handler；记录里另留直接关系的名字」 | — |
+| IM.25（R3-O2） | MachOObjCSection | `objc-section dump` 逐个打印整个镜像却不建会话，按需解析后变慢 | Major | 读代码核实，耗时未测 | 不修：objc-section 命令行按 0010 整体删除，替代它的 swift-section `objc dump` 已共用会话；见 MachOObjCSection 已裁决清单 | 同清单 |
+| IM.26（R3-O3） | MachOObjCSection、RuntimeViewer | 提案写会话缓存「父类与被采纳协议」，实现里类采纳的协议随类就地展开、不经会话 | Major | 读代码核实 | 记为偏离、不改代码：速度验收已满足；提案详细设计、第 10 步行为清单与 MachOObjCSection 术语表改成实际做法 | 批量打印的耗时成为问题时，把采纳协议也接进会话 |
+| IM.27（R3-O4） | MachOObjCSection、RuntimeViewer | 文档写「46 处 `compactMap`」，实际 48 处加 2 个 `for` 循环，共 50 个调用点 | Minor | `git diff` 计数核实 | 已修：实现说明与提案决策日志更正 | — |
+| IM.28（R3-S1） | MachOSwiftSection | 第 4 步缺了该仓库 `AGENTS.md` 规定的三条读取路径渲染 A/B | Major | 是流程缺口 | 已补跑：84 对全部逐字节相同（结果见提案决策日志） | — |
+| IM.29（R3-S2） | swift-demangling | N5 说契约写在 `NodeIndex.rawValue` 的文档里，实际在 `init(rawValue:)` 的 DocC | Minor | 是文字问题 | 已修 | — |
+| IM.30（R3-S3） | MachOSwiftSection | 术语表没登记本批新引入的「成员盒子」 | Minor | 是文档缺口 | 已修：新增 member storage box（成员盒子，`MemberStorage`）一条 | — |
+| IM.31（R3-V1） | RuntimeViewer | 第 10 步证据仍写第三条内存测试「这次没跑」，与决策日志的补跑记录矛盾 | Major | 是记录问题 | 已修 | — |
+| IM.32（R3-V2） | RuntimeViewer | KnownIssues 索引只总结了第一轮 | Minor | 是文档问题 | 已修 | — |
+| IM.33（R3-V3） | RuntimeViewer | 改动地图漏了几个测试文件、模块地图与审查记录 | Minor | 是文档问题 | 已修：补六行 | — |
+| IM.34（R3-V4） | RuntimeViewer | `SearchBatchMemoryAcceptanceTests` 的套件注释与第一条测试名仍说按同目录第一轮比 | Minor | 是文字问题 | 已修：注释与测试显示名改准 | — |
+| IM.35（R3-V5） | RuntimeViewer | 语料条目里一个类的正文与成员来自两次解析，image 模式下两次之间运行时改写了这个类时两者可能对不上，个别成员在 Find 里没有行区间 | Minor | 推测，构造不出；窗口在同一次 `corpusPrint` 调用之内 | 不修：缺行区间的成员有兜底，不会崩；与 IM.6 同类，随「类自身解析两次」的决定一起改 | 观察到语料成员定位不到、且对应类在打印期间被运行时初始化；或给上游打印方法加收解析结果的入口时 |
+| IM.36（R2-V4 复核） | RuntimeViewer | 把会话交给打印器的接线没有测试 | Minor | 能：审查者把三处改成 `nil`，原有测试照过 | 已修：`ObjCIdleResolutionSessionTests` 新增 `classPrintsUseTheIdleSession`、`protocolPrintsUseTheIdleSession`、`categoryPrintsKeepNothingInTheIdleSession`（`@testable import ObjCIndexing` 读会话的缓存数）；变异把类与协议两处改成 `nil` → 退出码 1；顺手把两处从未改动的 `weak var` 改成 `weak let` | — |

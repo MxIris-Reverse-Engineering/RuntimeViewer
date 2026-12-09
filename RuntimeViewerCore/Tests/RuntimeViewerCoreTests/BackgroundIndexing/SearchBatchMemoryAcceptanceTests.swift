@@ -40,8 +40,9 @@ import Testing
 /// Run them in this order, one `swift test --filter` each, with
 /// `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` naming one directory for all
 /// three: runs 2 and 3 keep their derived data in it (`DerivedData`), every run
-/// appends its readings to `results.txt` there, and runs 2 and 3 compare theirs
-/// with run 1's. Without the variable none of them runs: run 2 prints several
+/// appends its readings to `results.txt` there, and runs 2 and 3 record theirs
+/// beside run 1's (a smoke run is held to run 1's). Without the variable none
+/// of them runs: run 2 prints several
 /// hundred corpora. `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_SMOKE=1` runs a small
 /// batch instead, to try the three out; `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_GRAPH=1`
 /// has run 2 save a memory graph (`leaks --forkCorpse`) of what it leaves;
@@ -53,7 +54,7 @@ import Testing
     .enabled(if: SearchBatchMemoryAcceptance.directoryURL != nil, "set RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY to run")
 )
 struct SearchBatchMemoryAcceptanceTests {
-    @Test("an index batch over TextEdit's dependencies: the reference reading")
+    @Test("an index batch over TextEdit's dependencies, recorded beside the search batches")
     func indexBatchMemory() async {
         let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
             try await SearchBatchMemoryAcceptance.measure(.index)

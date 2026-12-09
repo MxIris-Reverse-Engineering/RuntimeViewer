@@ -5,6 +5,7 @@ import MachOKit
 import ObjCInterface
 import Semantic
 import Testing
+@testable import ObjCIndexing
 @testable import RuntimeViewerCore
 
 /// Step 10 of proposal `index-memory-slimming`: the single Objective-C prints
@@ -132,6 +133,67 @@ struct ObjCIdleResolutionSessionTests {
         #expect(idleResolutionSession.madeSessionCount == 1)
     }
 
+    // MARK: - The prints hand the session to the builder
+
+    /// A class print hands the idle session to the builder, which keeps the
+    /// superclasses it parsed there — `NSPersistentStore` and `NSObject` for
+    /// `NSAtomicStore` — and a second print of the class reads them back
+    /// instead of keeping them again. No class of that chain is a Swift
+    /// class, so the runtime does not rewrite one between the two prints.
+    @Test("a class print keeps its superclasses in the idle session and the next print reuses them")
+    func classPrintsUseTheIdleSession() async throws {
+        let releaseScheduler = RecordingReleaseScheduler()
+        let idleResolutionSession = RuntimeObjCIdleResolutionSession(releaseScheduler: releaseScheduler.scheduler)
+        let (section, _, objects) = try await Self.coreDataSection(idleResolutionSession: idleResolutionSession)
+        let atomicStore = try #require(objects.first { $0.kind == .objc(.type(.class)) && $0.name == "NSAtomicStore" })
+        #expect(section.objcIndexer.superclassNames(ofClassNamed: atomicStore.name) == ["NSAtomicStore", "NSPersistentStore", "NSObject"])
+
+        _ = try await Self.print(atomicStore, with: section)
+        let session = try #require(idleResolutionSession.currentSession)
+        #expect(session.cachedValueCount == 2, "the print should have kept both superclasses in the idle session")
+
+        _ = try await Self.print(atomicStore, with: section)
+        #expect(idleResolutionSession.currentSession === session)
+        #expect(session.cachedValueCount == 2, "the second print should have read the superclasses from the session")
+    }
+
+    /// A protocol print hands the idle session to the builder, which keeps
+    /// the protocol there; a second print reads it back.
+    @Test("a protocol print keeps the protocol in the idle session and the next print reuses it")
+    func protocolPrintsUseTheIdleSession() async throws {
+        let releaseScheduler = RecordingReleaseScheduler()
+        let idleResolutionSession = RuntimeObjCIdleResolutionSession(releaseScheduler: releaseScheduler.scheduler)
+        let (section, _, objects) = try await Self.coreDataSection(idleResolutionSession: idleResolutionSession)
+        let someProtocol = try #require(objects.filter { $0.kind == .objc(.type(.protocol)) }.min { $0.name < $1.name })
+
+        _ = try await Self.print(someProtocol, with: section)
+        let session = try #require(idleResolutionSession.currentSession)
+        #expect(session.cachedValueCount == 1, "the print of \(someProtocol.name) should have kept the protocol in the idle session")
+
+        _ = try await Self.print(someProtocol, with: section)
+        #expect(idleResolutionSession.currentSession === session)
+        #expect(session.cachedValueCount == 1, "the second print of \(someProtocol.name) should have read the protocol from the session")
+    }
+
+    /// A category is parsed afresh on every print, a session or not
+    /// (MachOObjCSection's `ObjCInterfaceIndexer.categoryInfo(forName:in:)`),
+    /// so a category print leaves the idle session as it found it.
+    @Test("a category print keeps nothing in the idle session")
+    func categoryPrintsKeepNothingInTheIdleSession() async throws {
+        let releaseScheduler = RecordingReleaseScheduler()
+        let idleResolutionSession = RuntimeObjCIdleResolutionSession(releaseScheduler: releaseScheduler.scheduler)
+        let (section, _, objects) = try await Self.coreDataSection(idleResolutionSession: idleResolutionSession)
+        let someCategory = try #require(objects.filter { $0.kind == .objc(.category(.class)) }.min { $0.name < $1.name })
+
+        _ = try await Self.print(someCategory, with: section)
+        let session = try #require(idleResolutionSession.currentSession)
+        #expect(session.cachedValueCount == 0, "the print of \(someCategory.name) kept something in the idle session")
+
+        _ = try await Self.print(someCategory, with: section)
+        #expect(idleResolutionSession.currentSession === session)
+        #expect(session.cachedValueCount == 0, "the second print of \(someCategory.name) kept something in the idle session")
+    }
+
     @Test("a print reads the same with the idle session as without any", arguments: [false, true])
     func printsMatchWithAndWithoutTheIdleSession(marksCommentStructure: Bool) async throws {
         let releaseScheduler = RecordingReleaseScheduler()
@@ -162,7 +224,7 @@ struct ObjCIdleResolutionSessionTests {
         let someClass = try #require(objects.first { $0.kind == .objc(.type(.class)) })
 
         _ = try await Self.print(someClass, with: section)
-        weak var printedSession = idleResolutionSession.currentSession
+        weak let printedSession = idleResolutionSession.currentSession
         #expect(printedSession != nil)
         #expect(releaseScheduler.pendingReleaseCount == 1)
 
@@ -248,7 +310,7 @@ struct ObjCIdleResolutionSessionTests {
         #expect(releaseScheduler.pendingReleaseCount == 1)
         #expect(idleResolutionSession.currentSession != nil)
 
-        weak var sharedSession = longPrintSession.session
+        weak let sharedSession = longPrintSession.session
         longPrintSession.session = nil
         releaseScheduler.runAllReleases()
         #expect(sharedSession == nil, "the session outlived the last print's idle time")

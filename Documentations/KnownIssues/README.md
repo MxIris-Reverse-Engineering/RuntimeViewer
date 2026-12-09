@@ -416,3 +416,6 @@ when picking up follow-up work.
   round: seven fixed (a 32-bit trap in MachOKitExtensions' symbol offset table, image-mode
   tests in MachOObjCSection comparing classes the Swift runtime may rewrite between reads,
   and wording), three not fixed in MachOObjCSection and recorded in its adjudications.
+  `IM.11`–`IM.23` from the second round: wording across the five repositories, a test
+  pinning that renderings use their session, a pointer kept inside its closure, and the idle
+  session's release closure; three not fixed. `IM.24` onwards from the third and last round.
