@@ -1,0 +1,21 @@
+# 2026-12-09 Debug 构建以 Swift 6.0 运行时为最低系统的自审
+
+来由：提案 [`debug-concurrency-thunk-deployment-floor`](../Evolutions/draft-debug-concurrency-thunk-deployment-floor.md) 实现完成后，对
+`fix/background-indexing-task-dealloc-crash` 相对 `next`（`0cb622c7`）的全部改动做多轮独立审查：每轮新开一个审查者，只给
+diff 范围、提案、agent 指令文件与本清单。每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、以前修过没有。
+涉及的设置与脚本都是这条分支新写的，所以「以前修过没有」一律是没修过；IssueReporting 那条在 `next` 上同样存在（0120 起）。
+
+**约定**
+- ID 为 `DT.<N>`（审查报告里的编号写在括号里）。
+- 修掉一条时在这里注明处理，条目不删。
+
+## 第一轮
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| DT.1（R1-1） | 依赖不优化时（`TUIST_UNOPTIMIZED_DEPENDENCIES=1`）`check --build` 的 thunk 检查必然误报：那时 RuntimeViewerCore 不抬部署目标、照旧定义 thunk，可所有模块都是 `-Onone`、并无风险 | Minor | 能：带这个变量对修复前的构建跑检查函数，退出码 1 | **已修**：这种模式下检查跳过并说明原因；同一场景修复后退出码 0 | — |
+| DT.2（R1-2） | IssueReporting（唯一保持 `-Onone` 的三方 target，Tuist 下是静态框架、原生下静态链接）定义 `TaskLocal.withValue`、`withValueImpl` 的异步 thunk，与 `-O` 的同名 thunk 并存，链接器仍可能把 `-Onone` 的代码配上 `-O` 的上下文大小 | Minor | 部分：`nm` 证实它的归档里有两个 `…TwBTu`；2026-12-09 的链接里两个 AFP 记的大小（0xb0、0x80）够它的 `-Onone` 代码用，没有越界 | **不修**：抬它的部署目标会让所有 import 它的三方包编不过（「compiling for macOS 10.15, but module 'IssueReporting' has a minimum deployment target …」），按 `-O` 编又会让 Swift 6.4.2 崩溃；提案与复盘已改正「只剩 `-O` 那一种 thunk」的说法并写明残留 | Swift 修好 IssueReporting 在 `-O` 下的崩溃、能去掉 `-Onone` 例外时；或某次链接后 Debug 版在 `TaskLocal.withValue` 相关路径上出现同样的报错 |
+| DT.3（R1-3） | 没有设 tvOS：iOS App 的支持平台含 tvOS，在装了 XcodeOverridingBuildSettings 插件的 GUI 里编 tvOS Debug 时与 macOS 上的崩溃条件相同 | Minor | 推测：工程声明支持 tvOS，未实际编过 tvOS | **已修**：Debug 下 `TVOS_DEPLOYMENT_TARGET = 18.0` 加进原生 xcconfig、Tuist 的 `debuggableSettings` 与 `RuntimeViewerServer` 的 Debug xcconfig | — |
+| DT.4（R1-4） | `nm` 的错误被丢弃、管道失败没人检查，`nm` 读不了某个目标文件时检查静默通过 | Minor | 能：放一个非 Mach-O 的 `.o`，修复前退出码 0 | **已修**：检查 `nm` 的退出状态，失败时报出 `nm` 的错误并失败；同一场景修复后退出码 1 | — |
+| DT.5（R1-5） | 按第一个空白切文件路径，路径含空格时列表残缺、前缀也去不掉（判定本身不受影响） | Trivial | 能：带空格的目录下放一个有 thunk 的 `.o`，修复前列成 `/tmp/…/with` | **已修**：按行尾的「地址 类型 符号」解析，路径保持完整 | — |
+| DT.6（R1-6） | 原生 Debug 设置（`OptimizedDependencies.xcconfig`）与 Tuist 描述分在两个提交（`54121443`、`35c05f34`），违反「改原生工程设置的提交同批更新 Tuist 描述」 | Trivial | 能：`git show --stat` | **不修**：两个提交都已推送到功能分支，改只能强推；合进 `next` 时一起落地，中间那个提交只在这条分支上 | — |

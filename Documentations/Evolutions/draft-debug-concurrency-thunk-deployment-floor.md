@@ -14,7 +14,7 @@
 
 Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 `freed pointer was not the last allocation`。原因出在链接上：第三方包（按 `-O` 编）和 RuntimeViewerCore（按 `-Onone` 编）都调用了 `withTaskGroup` 等 Swift 并发 API，部署目标又都低于这些 API 进入系统的版本，于是各自生成一份同名的「向后部署 thunk」（back deployment thunk）。链接器按名字分别合并这些可合并的符号时，thunk 的代码留了 `-Onone` 那份，记录上下文大小的「异步函数指针」（async function pointer，下称 AFP）留了 `-O` 那份。调用方按 AFP 分配的上下文比代码实际用到的小，thunk 越界写坏了任务的内存分配链。
 
-本提案只改 Debug 配置：把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的系统版本（macOS 15.0、iOS 18.0、visionOS 2.0）。这样这些 target 直接调用系统里的实现，不再生成 thunk，镜像里只剩第三方 `-O` 编出的那一种，代码和 AFP 一致。Release 和 Distribution 不变。另在 `./TuistScript.sh check --build` 里加一道检查：Debug 构建完，我们的目标文件里不得定义任何向后部署 thunk。
+本提案只改 Debug 配置：把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的系统版本（macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0）。这样这些 target 直接调用系统里的实现，不再生成 thunk；镜像里的这类 thunk 只剩第三方定义的，其中按 `-O` 编的各份完全一样。唯一的例外是保持 `-Onone` 的 IssueReporting，见决策日志。Release 和 Distribution 不变。另在 `./TuistScript.sh check --build` 里加一道检查：Debug 构建完，我们的目标文件里不得定义任何向后部署 thunk。
 
 ## 动机
 
@@ -46,28 +46,29 @@ Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 `fre
 
 只在 Debug 配置（`Debug`、`Debug-arm64e`）里，把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的版本：
 
-- **原生工作区**：`Configurations/OptimizedDependencies.xcconfig` 里，在「我们自己的 target 恢复调试设置」那一组旁边，给 `RuntimeViewer*` 加上 `MACOSX_DEPLOYMENT_TARGET = 15.0`、`IPHONEOS_DEPLOYMENT_TARGET = 18.0`、`XROS_DEPLOYMENT_TARGET = 2.0`。`runtime-viewer-cli`、两个 helper daemon target 已经是 macOS 15，不用加。
+- **原生工作区**：`Configurations/OptimizedDependencies.xcconfig` 里，在「我们自己的 target 恢复调试设置」那一组旁边，给 `RuntimeViewer*` 加上 `MACOSX_DEPLOYMENT_TARGET = 15.0`、`IPHONEOS_DEPLOYMENT_TARGET = 18.0`、`TVOS_DEPLOYMENT_TARGET = 18.0`、`XROS_DEPLOYMENT_TARGET = 2.0`。`runtime-viewer-cli`、两个 helper daemon target 已经是 macOS 15，不用加。
 - **Tuist 工作区**：`Tuist/Package.swift` 的 `debuggableSettings`（四个本地包的 target 及其测试在 Debug 下的设置）加上同样三项。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，而一个 target 不能 import 为更新系统编的模块，所以 import RuntimeViewerCore 的两个 payload（`RuntimeViewerServer`、`RuntimeViewerSimulatorServer`）在自己的 Debug xcconfig 里写上同样的下限。
 - **检查**：`./TuistScript.sh check --build` 两个工作区都编完后，扫描我们 target 的目标文件（`Intermediates.noindex/**/RuntimeViewer*.build/**/*.o`），发现定义了向后部署 thunk 的就报错并列出文件和符号。
 
-这样我们的目标文件不再定义这类 thunk，镜像里每个 thunk 只来自 `-O` 编的第三方目标文件，代码和 AFP 一致。
+这样我们的目标文件不再定义这类 thunk，镜像里的 thunk 只来自第三方目标文件；按 `-O` 编的各份一致，保持 `-Onone` 的 IssueReporting 是残留的例外（决策日志 2026-12-09「自审第 1 轮」）。
 
 ### 非目标
 
 - 不改 Release 和 Distribution 的任何设置，也不改第三方包的优化级别（0120 的提速保留）。
 - 不为绕开 thunk 去改写调用点；唯一的例外是 `runBatch` 里多余的 `group.waitForAll()`，见改动地图与决策日志。
 - 不给 Swift 官方提 issue（用户决定），只在项目文档里记录。
-- tvOS、watchOS 不在范围内：App 的构建不编这两个平台的 Debug 产物。
+- watchOS 不在范围内：没有哪个 target 编 watchOS 产物。（tvOS 起初也列在这里，自审发现 iOS App 的支持平台含 tvOS，已纳入。）
+- 不处理 IssueReporting 的 thunk：它是唯一保持 `-Onone` 的三方 target（`-O` 下编译器会崩溃），抬它的部署目标会让所有 import 它的三方包编不过。
 - 不改动已经落地的提案 0120；它保持原样，`Configurations/AGENTS.md` 的背景说明同时指向两份提案。
 
 ## 改动地图
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `Configurations/OptimizedDependencies.xcconfig` | 修改 | `[config=Debug*][target=RuntimeViewer*]` 加三条部署目标 | 原生 Debug 构建里我们的 target 不再生成 thunk | 1 |
+| `Configurations/OptimizedDependencies.xcconfig` | 修改 | `[config=Debug*][target=RuntimeViewer*]` 加四条部署目标 | 原生 Debug 构建里我们的 target 不再生成 thunk | 1 |
 | `Configurations/AGENTS.md` · *Optimized third-party packages in the Debug configurations* | 修改 | 加一条：Debug 下我们的 target 以 Swift 6.0 运行时为最低系统，写明原因和代价 | 规则写在它管的目录里 | 1 |
-| `Tuist/Package.swift` · `debuggableSettings` | 修改 | 加同样三项部署目标 | Tuist Debug 构建与原生一致 | 2 |
-| `Configurations/RuntimeViewerServer/Debug.xcconfig`、`Debug-arm64e.xcconfig`、`Configurations/RuntimeViewerSimulatorServer/Shared.xcconfig` | 修改 | Debug 下部署版本写成 macOS 15.0、iOS 18.0、visionOS 2.0 | 两个 payload import RuntimeViewerCore，Tuist 下只读自己的 xcconfig；不抬就报「compiling for iOS 15.0, but module 'RuntimeViewerCore' has a minimum deployment target of iOS 18.0」 | 2 |
+| `Tuist/Package.swift` · `debuggableSettings` | 修改 | 加同样四项部署目标 | Tuist Debug 构建与原生一致 | 2 |
+| `Configurations/RuntimeViewerServer/Debug.xcconfig`、`Debug-arm64e.xcconfig`、`Configurations/RuntimeViewerSimulatorServer/Shared.xcconfig` | 修改 | Debug 下部署版本写成 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0 | 两个 payload import RuntimeViewerCore，Tuist 下只读自己的 xcconfig；不抬就报「compiling for iOS 15.0, but module 'RuntimeViewerCore' has a minimum deployment target of iOS 18.0」 | 2 |
 | `Documentations/Guides/TuistDevelopment.md` · *已知的坑* | 修改 | 记一条：混合优化级别下向后部署 thunk 合并不一致 | 维护 Tuist 描述时知道为什么有这三项 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/BackgroundIndexing/RuntimeBackgroundIndexingManager.swift` · `runBatch(id:)` | 修改 | 去掉任务组末尾的 `await group.waitForAll()` | `waitForAll()` 被编进调用方、按 Swift 5.1 的可用性编译，抬高部署目标后仍经 thunk 调 `awaitAllRemainingTasks(isolation:)`；任务组本来就会在 `withTaskGroup` 返回前等完子任务 | 2 |
 | `TuistScript.sh` · `check_builds` | 修改 | 两个工作区编完后扫描我们 target 的目标文件 | 防止新代码或新 target 让 thunk 回来 | 3 |
@@ -122,6 +123,7 @@ runBatch (driving task)
 // overrun it (proposal debug-concurrency-thunk-deployment-floor).
 MACOSX_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 15.0
 IPHONEOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
+TVOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
 XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 2.0
 ```
 
@@ -136,6 +138,7 @@ let debuggableSettings: SettingsDictionary = [
     // the third-party packages' -O ones (proposal debug-concurrency-thunk-deployment-floor).
     "MACOSX_DEPLOYMENT_TARGET": "15.0",
     "IPHONEOS_DEPLOYMENT_TARGET": "18.0",
+    "TVOS_DEPLOYMENT_TARGET": "18.0",
     "XROS_DEPLOYMENT_TARGET": "2.0",
 ]
 ```
@@ -173,8 +176,8 @@ find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.
 ### 平台与最低版本
 
 - 发布版的最低系统不变（RuntimeViewerCore 仍声明 macOS 10.15、iOS 13、visionOS 1）。
-- Debug 版里我们的 target 要求 macOS 15、iOS 18、visionOS 2：App 本身已要求 macOS 15，所以 macOS 上没有实际限制；Debug 版的注入 payload 不能再注入 iOS 18 以下的设备或模拟器（Xcode 27 已装不上 iOS 18 以下的模拟器运行时）。
-- Debug 构建不再报「用了 macOS 15 / iOS 18 / visionOS 2 以下没有的 API 却没加 `#available`」这类可用性错误；SwiftPM 构建（`swift build` / `swift test`）和 Release 仍按包声明的最低系统编译，照旧会报。
+- Debug 版里我们的 target 要求 macOS 15、iOS 18、tvOS 18、visionOS 2：App 本身已要求 macOS 15，所以 macOS 上没有实际限制；Debug 版的注入 payload 不能再注入 iOS 18 以下的设备或模拟器（Xcode 27 已装不上 iOS 18 以下的模拟器运行时）。
+- Debug 构建不再报「用了 macOS 15 / iOS 18 / tvOS 18 / visionOS 2 以下没有的 API 却没加 `#available`」这类可用性错误；SwiftPM 构建（`swift build` / `swift test`）和 Release 仍按包声明的最低系统编译，照旧会报。
 - Debug 构建里可能多出一些「某 API 在 macOS 15 以前已废弃」的警告。
 
 ### 发布
@@ -207,3 +210,4 @@ find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.
 | 2026-12-09 | 两个 payload 写自己的下限 | Tuist 构建报 `RuntimeViewerSimulatorServer` 以 iOS 15.0 编译、却 import 了 iOS 18.0 的 RuntimeViewerCore。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，所以 `RuntimeViewerServer` 的 `Debug*.xcconfig` 与 `RuntimeViewerSimulatorServer` 的 `Shared.xcconfig`（按配置条件）写上同样的下限；原生构建里它们本来就被 `[target=RuntimeViewer*]` 那几行覆盖。 |
 | 2026-12-09 | 去掉 `runBatch` 里的 `waitForAll()` | 抬高部署目标后，扫描仍在 `RuntimeBackgroundIndexingManager.o` 里找到 `TaskGroup.next(isolation:)` 与 `awaitAllRemainingTasks(isolation:)` 的异步 thunk。它们的截止版本也是 Swift 6.0，来源是 `waitForAll()`：它是 `@_alwaysEmitIntoClient`，函数体按自己声明的 Swift 5.1 可用性编进调用方，于是不论部署目标多高都经 thunk 调用；三方 `-O` 代码里也有同样的 thunk，隐患是真的。`withTaskGroup` 返回前本来就会等完子任务，这一句多余，去掉后我们的目标文件里不再有任何异步 thunk。偏离了「不改 `runBatch`」的非目标，非目标已相应改写。 |
 | 2026-12-09 | 验证 | 本机 Tuist Debug 构建：`check_back_deployment_thunks` 对修复前的构建（用户那份）报出 RuntimeViewerCore 的 4 个目标文件、退出码 1，对空目录也失败；对修复后的构建报「1329 个目标文件都没有」、退出码 0。修复后的构建经 llmdb 启动、开一个 My Mac 窗口，连续 4 批走到 `finalize`，没有崩溃。 |
+| 2026-12-09 | 自审第 1 轮 | 6 条发现。已修：不优化依赖时（`TUIST_UNOPTIMIZED_DEPENDENCIES=1`）检查误报，改为跳过；`nm` 读不了目标文件时检查静默通过，改为失败；路径带空格时列表残缺，改用按行尾解析；iOS App 支持 tvOS，补上 tvOS 18.0。不修：IssueReporting（唯一保持 `-Onone` 的三方 target，静态框架）仍定义 `TaskLocal.withValue`/`withValueImpl` 的异步 thunk，与 `-O` 的同名 thunk 并存，当前链接里 AFP 记的大小（0xb0、0x80）够代码用，但取决于链接顺序；要消除就得抬所有 import 它的三方包，或让它按 `-O` 编（编译器会崩），超出本提案，登记进已裁决清单。原生与 Tuist 的设置分在两个提交里，提交已推送，不为此强推。 |

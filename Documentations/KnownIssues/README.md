@@ -385,3 +385,10 @@ when picking up follow-up work.
   transformer change, foreground requests recorded too late, and two wording fixes.
   `CF.10`–`CF.13` from the third and last round: two fixed (a search batch of failed
   items only, roots kept indexed left out of the transformer rebuild), two not.
+- [2026-12-09-debug-concurrency-thunk-deployment-floor-review-findings.md](2026-12-09-debug-concurrency-thunk-deployment-floor-review-findings.md) —
+  self-review of `fix/background-indexing-task-dealloc-crash` (proposal
+  `debug-concurrency-thunk-deployment-floor`). `DT.1`–`DT.6` from the first round: four fixed (the
+  thunk check skips unoptimized builds, fails when nm cannot read an object, keeps paths with spaces
+  whole; tvOS 18.0 joins the Debug floor), two not (IssueReporting's own -Onone thunks for
+  `TaskLocal.withValue`, which a floor would break its importers for; the native and Tuist settings in
+  two pushed commits).

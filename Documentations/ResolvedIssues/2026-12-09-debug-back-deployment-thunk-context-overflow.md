@@ -2,7 +2,7 @@
 
 **调查日期：** 2026-12-09
 **修复落地：** 分支 `fix/background-indexing-task-dealloc-crash`，提案 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/draft-debug-concurrency-thunk-deployment-floor.md)。
-Debug 配置下我们的 target 构建为 macOS 15.0、iOS 18.0、visionOS 2.0（`Configurations/OptimizedDependencies.xcconfig`、`Tuist/Package.swift`
+Debug 配置下我们的 target 构建为 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0（`Configurations/OptimizedDependencies.xcconfig`、`Tuist/Package.swift`
 的 `debuggableSettings`），`./TuistScript.sh check --build` 扫描我们的目标文件，不许定义异步的向后部署 thunk
 **Severity：** Major —— 只影响 Debug 构建，但开着 Always Index 时每次启动都崩
 **触发场景：** 用户在 Xcode 里运行 Tuist workspace 的 Debug 版，双击侧栏 Dyld Shared Cache 根节点时崩溃，lldb 停在
@@ -44,7 +44,7 @@ Debug 配置下我们的 target 构建为 macOS 15.0、iOS 18.0、visionOS 2.0�
 ## 根因
 
 - **向后部署 thunk。** `withTaskGroup`、`withThrowingTaskGroup` 等是 `@backDeployed(before: SwiftStdlib 6.0)`
-  （`swift/stdlib/public/Concurrency/TaskGroup.swift:49`、`:173`），`SwiftStdlib 6.0` 即 macOS 15.0、iOS 18.0、visionOS 2.0。部署目标
+  （`swift/stdlib/public/Concurrency/TaskGroup.swift:49`、`:173`），`SwiftStdlib 6.0` 即 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0。部署目标
   低于这些版本的模块，在每个调用它们的目标文件里生成一份 thunk：运行时判断系统版本，够新就调系统里的实现，否则调编进
   自己的那份。thunk 是可合并的隐藏弱符号，异步的 thunk 还带一个异步函数指针（符号以 `TwBTu` 结尾），记着调用方要为它
   分配多大的上下文。
@@ -89,9 +89,9 @@ runBatch (driving task)
 
 ## 修复
 
-- Debug 配置下，我们自己的 target 构建为 macOS 15.0、iOS 18.0、visionOS 2.0：原生由 `Configurations/OptimizedDependencies.xcconfig`
+- Debug 配置下，我们自己的 target 构建为 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0：原生由 `Configurations/OptimizedDependencies.xcconfig`
   的 `[config=Debug*][target=RuntimeViewer*]` 三行负责，Tuist 由 `Tuist/Package.swift` 的 `debuggableSettings` 负责。它们直接调用系统
-  里的实现，不再生成 thunk，镜像里每个 thunk 只来自 `-O` 编的三方目标文件，代码和异步函数指针一致。Release 不变。
+  里的实现，不再生成 thunk；镜像里的这类 thunk 只来自三方目标文件，按 `-O` 编的各份一致。Release 不变。
 - `runBatch` 去掉任务组末尾多余的 `await group.waitForAll()`：`waitForAll()` 是 `@_alwaysEmitIntoClient`，函数体按自己声明的
   Swift 5.1 可用性编进调用方，不论部署目标多高都经 thunk 调 `awaitAllRemainingTasks(isolation:)`（抬高部署目标后扫描仍报出它与
   `TaskGroup.next(isolation:)`）；`withTaskGroup` 返回前本来就会等完子任务。
@@ -105,6 +105,13 @@ runBatch (driving task)
 我们这一侧定义异步 thunk 的只有 RuntimeViewerCore 包的 4 个目标文件（`RuntimeBackgroundIndexingManager`、
 `RuntimeInterfaceCorpusStore`、`RuntimeSharedCacheParticipant`、`RuntimeViewerCrossReferences` 的 `CrossReferenceQuery`），macOS 与
 模拟器两份构建都有；修复覆盖它们全部。同步的 thunk（如 `AsyncStream.makeStream`）没有单独记录的大小，各份自洽，不受影响。
+
+## 残留
+
+IssueReporting 是唯一保持 `-Onone` 的三方 target（`-O` 下 Swift 6.4.2 编译它会崩溃，见 `Configurations/AGENTS.md`），作为静态框架
+链进 App，并定义 `TaskLocal.withValue`、`withValueImpl` 的异步 thunk，与 `-O` 的同名 thunk 并存。2026-12-09 的链接里，两者的异步
+函数指针记的大小（0xb0、0x80）够它的 `-Onone` 代码用，没有越界；但这取决于链接顺序。要消除它，得把所有 import IssueReporting 的
+三方包一起抬高部署目标，或者让它按 `-O` 编，都超出这次修复，登记在已裁决清单里。
 
 ## 以后看到同样的报错
 

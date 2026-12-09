@@ -262,7 +262,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 | 锁文件不一致 | 用原生锁文件那个 Xcode 跑 `./TuistScript.sh install` |
 | `… is missing from Tuist/Package.swift's targetSettings` | 某个依赖开启了新的 trait 宏，照 Capstone 的写法补进 `targetSettings` |
 | `… lacks -ObjC` / `… leaves out N Objective-C class(es)` | 有 target 没带 `-ObjC`：新 target 走 `targetSettings`、新测试 target 进 `LocalPackages.testTargetNames` 就会带上 |
-| `… define async back deployment thunks` | 我们某个 target 在 Debug 下低于 macOS 15.0 / iOS 18.0 / visionOS 2.0，又调用了向后部署到 Swift 6.0 的并发 API：原生 target 查 `Configurations/OptimizedDependencies.xcconfig` 是否覆盖到它（名字不以 `RuntimeViewer` 开头的要自己加行），本地包 target 查 `Tuist/Package.swift` 的 `debuggableSettings` |
+| `… define async back deployment thunks` | 我们某个 target 在 Debug 下低于 macOS 15.0 / iOS 18.0 / tvOS 18.0 / visionOS 2.0，又调用了向后部署到 Swift 6.0 的并发 API：原生 target 查 `Configurations/OptimizedDependencies.xcconfig` 是否覆盖到它（名字不以 `RuntimeViewer` 开头的要自己加行），本地包 target 查 `Tuist/Package.swift` 的 `debuggableSettings` |
 | `… needs MACOSX_DEPLOYMENT_TARGET 14.0` | 某个本地包把 macOS 最低版本降到了 14 以下：照 Core 的写法在 `localTestTargetSettings` 里给它的测试 target 抬部署版本 |
 
 ## 存放位置
