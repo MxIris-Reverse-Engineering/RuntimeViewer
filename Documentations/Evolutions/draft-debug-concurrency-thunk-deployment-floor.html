@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-09</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-debug-concurrency-thunk-deployment-floor.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 <code>freed pointer was not the last allocation</code>。第三方包（按 <code>-O</code> 编）和 RuntimeViewerCore（按 <code>-Onone</code> 编）都调用了 <code>withTaskGroup</code> 等 Swift 并发 API，部署目标又都低于这些 API 进入系统的版本，于是各自生成一份同名的「向后部署 thunk」。链接器分别合并这些可合并的符号：thunk 的代码留了 <code>-Onone</code> 那份，记录上下文大小的异步函数指针（AFP）留了 <code>-O</code> 那份。调用方按 AFP 分配的上下文比代码用到的小，thunk 越界写坏了任务的内存分配链。</p>
+  <p>本提案只改 Debug 配置：把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的版本（macOS 15.0、iOS 18.0、visionOS 2.0），直接调用系统实现、不再生成 thunk；<code>./TuistScript.sh check --build</code> 加一道检查，确认我们的目标文件里没有这类 thunk。Release 与 Distribution 不变。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">批准前请确认</p>
+    <ol>
+      <li>是否批准开工？</li>
+      <li>iOS 家族（iOS 18.0、visionOS 2.0）是否一起抬高？一起抬高时，Debug 版的注入 payload 不能再注入 iOS 18 以下的设备；只抬 macOS 时，iOS 的 Debug 构建仍有同样的隐患。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 330" role="img" aria-label="How the thunk is coalesced before and after">
+    <rect class="group" x="10" y="10" width="480" height="310" rx="10"/>
+    <text class="group-label" x="22" y="32">Before (Debug image)</text>
+    <rect class="box-kept" x="25" y="48" width="210" height="58" rx="6"/><text x="35" y="70">RuntimeViewerCore</text><text class="caption" x="35" y="88">-Onone, macOS 10.15</text>
+    <rect class="box-kept" x="260" y="48" width="215" height="58" rx="6"/><text x="270" y="70">third-party objects</text><text class="caption" x="270" y="88">-O, macOS 10.15</text>
+    <rect class="box-removed" x="25" y="150" width="210" height="58" rx="6"/><text x="35" y="172">thunk code</text><text class="caption" x="35" y="190">writes ctx + 0x20</text>
+    <rect class="box-removed" x="260" y="150" width="215" height="58" rx="6"/><text x="270" y="172">thunk AFP</text><text class="caption" x="270" y="190">context size 0x20</text>
+    <path class="arrow" d="M 130 106 L 130 150"/>
+    <path class="arrow" d="M 367 106 L 367 150"/>
+    <rect class="box-removed" x="25" y="250" width="450" height="52" rx="6"/><text x="35" y="272">linked: caller allocates 0x20, code writes past it</text><text class="caption" x="35" y="290">task allocator chain corrupted → abort at batch end</text>
+    <path class="arrow" d="M 130 208 L 200 250"/>
+    <path class="arrow" d="M 367 208 L 300 250"/>
+
+    <rect class="group" x="510" y="10" width="480" height="310" rx="10"/>
+    <text class="group-label" x="522" y="32">After (Debug image)</text>
+    <rect class="box-changed" x="525" y="48" width="210" height="58" rx="6"/><text x="535" y="70">RuntimeViewerCore</text><text class="caption" x="535" y="88">-Onone, macOS 15.0 in Debug</text>
+    <rect class="box-kept" x="760" y="48" width="215" height="58" rx="6"/><text x="770" y="70">third-party objects</text><text class="caption" x="770" y="88">-O, unchanged</text>
+    <rect class="box-kept" x="525" y="150" width="210" height="58" rx="6"/><text x="535" y="172">libswift_Concurrency</text><text class="caption" x="535" y="190">withTaskGroup, called directly</text>
+    <rect class="box-kept" x="760" y="150" width="215" height="58" rx="6"/><text x="770" y="172">thunk code + AFP</text><text class="caption" x="770" y="190">both from -O objects</text>
+    <path class="arrow" d="M 630 106 L 630 150"/>
+    <path class="arrow" d="M 867 106 L 867 150"/>
+    <rect class="box-added" x="525" y="250" width="450" height="52" rx="6"/><text x="535" y="272">TuistScript.sh check --build</text><text class="caption" x="535" y="290">fails if an object of ours defines a back deployment thunk</text>
+  </svg>
+  </div>
+  <p class="figure-caption">左：两个目标文件各生成一份同名 thunk，链接器把代码和 AFP 分开合并。右：Debug 下我们的 target 直接调用系统实现，镜像里只剩 <code>-O</code> 编出的那一种，检查防止它回来。</p>
+<pre><code>runBatch (driving task)
+  swift_task_alloc(AFP.size = 0x20)            -&gt; ctxA
+  back deployment thunk(ctxA)
+    swift_task_alloc(...)                       -&gt; ctxB, header right after ctxA's 0x20 bytes
+    store ctxB at ctxA + 0x20                   -&gt; overwrites ctxB.header.previous   (overflow)
+    -&gt; libswift_Concurrency withTaskGroup ... body ... returns
+    swift_task_dealloc(ctxB)                    -&gt; allocator.lastAllocation = corrupted previous
+  swift_task_dealloc(ctxA)                      -&gt; "freed pointer was not the last allocation", abort</code></pre>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>Configurations/OptimizedDependencies.xcconfig</code></td><td><span class="tag tag-changed">修改</span></td><td><code>[config=Debug*][target=RuntimeViewer*]</code> 加三条部署目标</td><td>原生 Debug 构建里我们的 target 不再生成 thunk</td><td class="numeric">1</td></tr>
+      <tr><td><code>Configurations/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>加一条规则，写明原因与代价</td><td>规则写在它管的目录里</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tuist/Package.swift</code> · <code>debuggableSettings</code></td><td><span class="tag tag-changed">修改</span></td><td>加同样三项部署目标</td><td>Tuist Debug 构建与原生一致</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/Project.swift</code> 等</td><td><span class="tag tag-changed">视核对修改</span></td><td>Tuist 下低于 15 的原生 target 若生成 thunk，同样抬高</td><td>两套工作区结果一致</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Guides/TuistDevelopment.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「已知的坑」记一条</td><td>维护 Tuist 描述时知道为什么有这三项</td><td class="numeric">2</td></tr>
+      <tr><td><code>TuistScript.sh</code> · <code>check_builds</code></td><td><span class="tag tag-changed">修改</span></td><td>编完后扫描我们 target 的目标文件</td><td>防止新代码或新 target 让 thunk 回来</td><td class="numeric">3</td></tr>
+      <tr><td><code>Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md</code></td><td><span class="tag tag-added">新增</span></td><td>复盘：现象、定位、根因、证据、修法</td><td>下次看到同类报错能直接对上</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/README.md</code>、<code>Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记提案与复盘</td><td>索引规则</td><td class="numeric">4</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>原生工作区：<code>OptimizedDependencies.xcconfig</code></summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// Our own targets call the Swift 6.0 concurrency entry points directly in the Debug configurations
+// (proposal debug-concurrency-thunk-deployment-floor).</span>
+MACOSX_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = <span class="token-number">15.0</span>
+IPHONEOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = <span class="token-number">18.0</span>
+XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = <span class="token-number">2.0</span></code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>Tuist 工作区：<code>debuggableSettings</code></summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">let</span> debuggableSettings: <span class="token-type">SettingsDictionary</span> = [
+    <span class="token-string">"SWIFT_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"-Onone"</span>,
+    <span class="token-string">"GCC_OPTIMIZATION_LEVEL"</span>: <span class="token-string">"0"</span>,
+    <span class="token-string">"ENABLE_TESTABILITY"</span>: <span class="token-string">"YES"</span>,
+    <span class="token-string">"MACOSX_DEPLOYMENT_TARGET"</span>: <span class="token-string">"15.0"</span>,
+    <span class="token-string">"IPHONEOS_DEPLOYMENT_TARGET"</span>: <span class="token-string">"18.0"</span>,
+    <span class="token-string">"XROS_DEPLOYMENT_TARGET"</span>: <span class="token-string">"2.0"</span>,
+]</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>检查：<code>check --build</code> 扫描目标文件</summary>
+    <div class="details-body">
+<pre><code>find <span class="token-string">"$derived_data/Build/Intermediates.noindex"</span> -path <span class="token-string">'*RuntimeViewer*.build/*'</span> -name <span class="token-string">'*.o'</span> -print0 |
+    xargs -0 nm -A 2&gt;/dev/null | swift demangle |
+    grep -E <span class="token-string">' [tT] back deployment thunk for '</span></code></pre>
+      <p>符号的匹配方式在第 3 步按实际目标文件定下来，写进决策日志。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>崩溃机制、对照实验与被证伪的假设</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>机制</strong>：<code>runBatch</code> 按 thunk 的 AFP 分配 0x20 字节上下文；AFP 指向的是 <code>-Onone</code> 那份代码，它把下一块上下文的地址存到 +0x20，越界改写了下一块的块头；thunk 释放下一块后，分配器的「最后一块」变成坏指针；<code>runBatch</code> 释放自己那块时报错。</li>
+        <li><strong>对照实验</strong>：同一份全新构建，用调试器把 AFP 的大小改成 0x30，连续 4 批正常结束；不改，第一批结束就崩。</li>
+        <li><strong>影响面</strong>：同一二进制里被多份生成的向后部署 thunk 还有 <code>withThrowingTaskGroup</code>（7 份）、<code>ThrowingTaskGroup.next</code>（5 份）、<code>TaskLocal.withValue</code> 等。</li>
+        <li><strong>截止版本</strong>：<code>withTaskGroup</code>、<code>withThrowingTaskGroup</code> 都是 <code>@backDeployed(before: SwiftStdlib 6.0)</code>，即 macOS 15.0、iOS 18.0、visionOS 2.0。</li>
+        <li><strong>被证伪</strong>：双击根节点触发；驱动任务被提前释放后内存复用（<code>malloc_history</code> 显示只分配过一次）；取消路径；增量构建不一致（全新构建同样崩）；Swift #84793（另一个已修的问题）。</li>
+        <li><strong>测试测不出</strong>：SwiftPM 里所有模块都是 <code>-Onone</code>，各份 thunk 一样；Tuist 测试包链接的模块组合与 App 不同。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>4 条，均已否决</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>第三方包改回 <code>-Onone</code></strong>：撤掉 0120 的提速，索引等回到 Release 的 3.4 倍耗时。</li>
+        <li><strong>只在 <code>runBatch</code> 用 <code>if #available</code> 绕开</strong>：只修一处，其余多份副本的 thunk 仍有隐患。</li>
+        <li><strong>抬高第三方包的部署目标</strong>：要动几十个 target 并让 Tuist 二进制缓存整体重编。</li>
+        <li><strong>向上游报告等修复</strong>：用户决定不报，修复时间也不可控。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li>发布版用户无变化；Debug 版启动后不再在第一批索引结束时崩溃。</li>
+    <li>发布版最低系统不变。Debug 版里我们的 target 要求 macOS 15、iOS 18、visionOS 2：App 本身已要求 macOS 15；Debug 版注入 payload 不能注入 iOS 18 以下的设备。</li>
+    <li>Debug 构建不再报 macOS 15 / iOS 18 / visionOS 2 以下的可用性错误；SwiftPM 构建与 Release 照旧报。Debug 构建可能多出一些废弃警告。</li>
+    <li>不涉及设置、缓存、权限、公证或 Sparkle。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>原生工作区抬高部署目标</strong>（改动地图第 1、2 行）—— nativeDebugBuildOfOurTargetsDefinesNoBackDeploymentThunk；releaseBuildKeepsTheDeclaredMinimums</li>
+    <li><strong>Tuist 工作区同样设置并核对原生 target</strong>（第 3–5 行）—— tuistDebugBuildOfOurTargetsDefinesNoBackDeploymentThunk；backgroundIndexingBatchesFinishWithoutCrashingInTheTuistDebugBuild</li>
+    <li><strong><code>check --build</code> 加扫描</strong>（第 6 行）—— checkBuildReportsAnObjectOfOursThatDefinesABackDeploymentThunk</li>
+    <li><strong>复盘与索引</strong>（第 7、8 行）—— resolvedIssueWriteUpRecordsTheMechanismAndTheEvidence</li>
+  </ol>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>4 条，最近一条：另起新提案，0120 保持原样</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-09</td><td>Created as Draft</td><td>Debug 版启动后后台索引第一批结束即崩溃，定位为混合优化级别下向后部署 thunk 的代码与 AFP 被分别合并、上下文越界。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>选定修法</td><td>用户选了「Debug 下我们的 target 以 Swift 6.0 运行时为最低系统」，一次覆盖所有同类 thunk，又不动第三方包和 Tuist 缓存。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>不向上游报告</td><td>用户决定不给 swiftlang/swift 提 issue，只在项目文档里记录。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>另起新提案</td><td>0120 已落地，按规矩保持原样，改为另起本提案，<code>Configurations/AGENTS.md</code> 同时指向两份。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
