@@ -671,7 +671,13 @@ public actor RuntimeBackgroundIndexingManager {
                     await releaseBackgroundLoadSlot()
                 }
             }
-            await group.waitForAll()
+            // No `group.waitForAll()`: the group awaits its remaining children
+            // before `withTaskGroup` returns. `waitForAll()` is emitted into this
+            // module and calls `awaitAllRemainingTasks(isolation:)` through a back
+            // deployment thunk whatever this module's deployment target is, a
+            // thunk the -O third-party packages define too; in a Debug build the
+            // linker could pair this module's -Onone thunk code with their smaller
+            // context size (proposal debug-concurrency-thunk-deployment-floor).
         }
         finalize(id: id, cancelled: wasCancelled || Task.isCancelled)
     }
