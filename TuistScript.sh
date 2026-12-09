@@ -2016,10 +2016,20 @@ check_back_deployment_thunks() {
         return 0
     fi
     local intermediates="$derived_data/Build/Intermediates.noindex"
-    local objects
-    objects=$(find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/[^/]+\.o' 2>/dev/null)
+    # Our targets' object directories, by the targets' names as Configurations/OptimizedDependencies.xcconfig
+    # lists them.
+    local our_objects_directory='/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/'
+    # The objects the last build linked, as each target's LinkFileList names them: an object of a source
+    # since deleted or renamed stays in the directory and is no part of the product. A list also names
+    # what the target links from elsewhere (a native target's lists the packages' objects), so only the
+    # entries in our targets' own object directories count.
+    local link_file_lists objects=""
+    link_file_lists=$(find -E "$intermediates" -regex ".*${our_objects_directory}[^/]+\.LinkFileList" 2>/dev/null)
+    if [[ -n "$link_file_lists" ]]; then
+        objects=$(tr '\n' '\0' <<<"$link_file_lists" | xargs -0 cat | grep -E "${our_objects_directory}[^/]+\.o$" | sort -u || true)
+    fi
     if [[ -z "$objects" ]]; then
-        warn "$label: found no object file of our targets under $intermediates to look for back deployment thunks in"
+        warn "$label: found no object file of our targets in the link file lists under $intermediates to look for back deployment thunks in"
         return 1
     fi
     local symbols nm_status
