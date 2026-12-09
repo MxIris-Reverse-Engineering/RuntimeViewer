@@ -376,6 +376,8 @@ public final class ExtensionDefinition {
 
 没有界面、菜单或设置的变化；ObjC 头文件、Swift 接口、Generated Interface、Find 语料、关系与成员地址逐字节不变。用户感觉到的是引擎进程占的内存少了，第一次为搜索准备依赖时的峰值低了。建语料比今天慢一点（小实验 +7–13%），打开一个 ObjC 类多零点几毫秒。
 
+一处时机上的变化（第 6 步发现，用户接受）：进程里已加载的镜像（image 模式）中，布局要到运行时才定的 Swift 类在第一次被用到时，Swift 运行时会就地改写它的 ivar 列表与偏移。以前 ObjC 头文件反映的是建索引那一刻的样子，现在反映的是打印那一刻的样子——偏移更接近真实，但同一进程里前后两次打印这类类可能不同，内容面板与 Find 语料若在中间那段时间各自打印，ivar 也可能对不上。读磁盘文件（file 模式）不受影响；同一时刻在两个进程里打印，改前改后仍逐字节相同。
+
 ### 可发现性
 
 无新功能。用户手册的 Indexing 页里写到内存的段落，在检查点 C2 量出数字后更新。
@@ -499,3 +501,4 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | ObjCDump 的容量收紧用两个 fileprivate 辅助（`compactMapToExactCapacity`、`flatMapToExactCapacity`），改了 46 处 `compactMap` 与 4 处类一级的协议 `flatMap` | 这动了文件上半部分从上游搬来的代码；`Documentations/Internal/ObjCMetadataSourceGenericization.md` 记着「核心 target 改上游文件」的例外，这一处留给第 9 步补进去。 |
 | 2026-12-09 | 后续项：MachOObjCSection 的 `MachOObjCSectionTests` 在 Ultra 上基线即失败，`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut` 基线即失败 | 前者的 `setUp` 读维护者本机的 `/Users/JH/Downloads/iOS18.5-SwiftUI`，Ultra 上没有，在 `MachOObjCSectionTests.swift:343` 解包 nil 崩溃（CI 也跳过这个目标）；后者在 `5d261f3` 上同样失败。都与本提案无关。 |
 | 2026-12-09 | 后续项：MachOObjCSection 的 `ObjCMetadataSourceTests` 偶发段错误 | 测试夹具 `SuppliedClassFixture`（`MalformedFixture` 同样写法）用 `nonisolated(unsafe) static var directories: [URL]` 记临时目录，几个夹具的 `compilation` 在并行测试里同时初始化、同时 `append`，把堆写坏；`5d261f3` 上同样崩在这里。只在测试代码里，与本提案无关，不在这条分支上修。另记：在 `--sanitize=thread` 下跑整个 `ObjCMetadataSourceTests` 会先撞上 MachOKit `NSFileHandle.read(offset:)` 的「load from misaligned raw pointer」，所以 TSan 只能对本步的两条并发测试跑。 |
+| 2026-12-09 | image 模式下 ObjC 打印反映打印那一刻的运行时状态，不在索引时冻结 ivar | 第 6 步发现 Swift 运行时会就地改写布局可变的 Swift 类（如 Foundation 的 `__JSONDecoder`：用过一次前三个偏移为 0 的 ivar，用过后两个带真实偏移的 ivar），按需解析读到的是打印时的样子，三条「同一镜像打印两遍相同」的既有测试因此变红。用户决定接受：按需解析本来就读当下状态，以前冻结的时刻也只是索引恰好跑的那一刻，真实偏移对运行时查看器更有用；若要冻结就得在索引时另存这些类的 ivar，吃回一部分省下的内存。三条测试改为不受运行时改写影响的写法，「用户可见变化」写明这一点。 |
