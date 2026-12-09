@@ -1,7 +1,7 @@
 # 2026-12-09 Debug 版后台索引第一批结束即崩溃：两份向后部署 thunk 合并后，代码与上下文大小对不上
 
 **调查日期：** 2026-12-09
-**修复落地：** 分支 `fix/background-indexing-task-dealloc-crash`，提案 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/draft-debug-concurrency-thunk-deployment-floor.md)。
+**修复落地：** 分支 `fix/background-indexing-task-dealloc-crash`，提案 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/0126-debug-concurrency-thunk-deployment-floor.md)。
 Debug 配置下我们的 target 构建为 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0（`Configurations/OptimizedDependencies.xcconfig`、`Tuist/Package.swift`
 的 `debuggableSettings`），`./TuistScript.sh check --build` 扫描我们的目标文件，不许定义异步的向后部署 thunk
 **Severity：** Major —— 只影响 Debug 构建，但开着 Always Index 时每次启动都崩

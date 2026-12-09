@@ -1,6 +1,6 @@
-# Draft - Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统
+# 0126 - Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-09
 - **最后更新**: 2026-12-09
@@ -215,3 +215,4 @@ let debuggableSettings: SettingsDictionary = [
 | 2026-12-09 | 验证（Release 不变） | 原生 Debug 产物：RuntimeViewerCore 的 macOS 目标文件 `minos 15.0`，模拟器的 `minos 18.0`，模拟器 payload `minos 18.0`。`RuntimeViewerServer` scheme 带 `OptimizedDependencies.xcconfig` 取设置：Debug 为 macOS 15.0 / iOS 18.0 / tvOS 18.0 / visionOS 2.0，Release 为声明的 12.0 / 13.0 / 13.0 / 1.0。 |
 | 2026-12-09 | 自审第 3 轮（最后一轮） | 复核：第 2 轮的网页版、`LinkFileList`、赋值说明三条确认修好；文档那条还差提案「提议方案」里检查的旧描述和改动地图的「三项」，已改。新发现：删掉或改名的整个 target 留在 `Check-*` 目录里的清单仍会被扫到，很少见、报错会列出路径，不修，在指南的报错对照里写明删掉 `Check-*` 目录重跑；越狱版 `RuntimeViewerMobileServer` 也 import Core，文档补上；「Release 不变」补了上面的验证。本轮的修改没有下一轮复审。 |
 | 2026-12-09 | 实现完成，待用户看过后收尾 | 配套文档：复盘已登记在头部；规则写进 `Configurations/AGENTS.md` 与 `TuistDevelopment.md`，不另写使用指南。术语：「向后部署 thunk」只在这份提案、复盘与配置说明里用到，不进术语表。 |
+| 2026-12-09 | 落地 | 用户看过后收尾：合进 `next`，编号 0126。合并后的 `next`（同时含 0125 的智能展开）在 Ultra 上重新验证：经 Tuist workspace 编 `RuntimeViewer macOS`（Debug、关签名）`BUILD SUCCEEDED`；后台索引相关的 Core 测试（后台索引、前台加载、搜索批次、shared cache 交接、索引移除）71 个全过。后续项：已裁决清单里不修的 DT.2（IssueReporting 的异步 thunk）、DT.6、DT.12。 |

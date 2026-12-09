@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</title>
+<title>0126 - Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0126</span></p>
+  <h1><span class="proposal-number">0126</span> Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-09</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-debug-concurrency-thunk-deployment-floor.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0126-debug-concurrency-thunk-deployment-floor.md</code></dd></div>
   </dl>
 </header>
 
@@ -366,7 +366,7 @@ XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = <span class="toke
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>15 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>16 条，最近一条：落地</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -387,6 +387,7 @@ XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = <span class="toke
           <tr><td class="numeric">2026-12-09</td><td>验证（Release 不变）</td><td>原生 Debug 产物：RuntimeViewerCore 的 macOS 目标文件 <code>minos 15.0</code>，模拟器的 <code>minos 18.0</code>，模拟器 payload <code>minos 18.0</code>。<code>RuntimeViewerServer</code> scheme 带 <code>OptimizedDependencies.xcconfig</code> 取设置：Debug 为 macOS 15.0 / iOS 18.0 / tvOS 18.0 / visionOS 2.0，Release 为声明的 12.0 / 13.0 / 13.0 / 1.0。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>自审第 3 轮（最后一轮）</td><td>复核：第 2 轮的网页版、<code>LinkFileList</code>、赋值说明三条确认修好；文档那条还差提案「提议方案」里检查的旧描述和改动地图的「三项」，已改。新发现：删掉或改名的整个 target 留在 <code>Check-*</code> 目录里的清单仍会被扫到，很少见、报错会列出路径，不修，在指南的报错对照里写明删掉 <code>Check-*</code> 目录重跑；越狱版 <code>RuntimeViewerMobileServer</code> 也 import Core，文档补上；「Release 不变」补了上面的验证。本轮的修改没有下一轮复审。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>实现完成，待用户看过后收尾</td><td>配套文档：复盘已登记在头部；规则写进 <code>Configurations/AGENTS.md</code> 与 <code>TuistDevelopment.md</code>，不另写使用指南。术语：「向后部署 thunk」只在这份提案、复盘与配置说明里用到，不进术语表。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>落地</td><td>用户看过后收尾：合进 <code>next</code>，编号 0126。合并后的 <code>next</code>（同时含 0125 的智能展开）在 Ultra 上重新验证：经 Tuist workspace 编 <code>RuntimeViewer macOS</code>（Debug、关签名）<code>BUILD SUCCEEDED</code>；后台索引相关的 Core 测试（后台索引、前台加载、搜索批次、shared cache 交接、索引移除）71 个全过。后续项：已裁决清单里不修的 DT.2（IssueReporting 的异步 thunk）、DT.6、DT.12。</td></tr>
         </tbody>
       </table>
       </div>

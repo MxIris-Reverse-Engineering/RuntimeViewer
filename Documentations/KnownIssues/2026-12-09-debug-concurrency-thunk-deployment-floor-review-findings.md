@@ -1,6 +1,6 @@
 # 2026-12-09 Debug 构建以 Swift 6.0 运行时为最低系统的自审
 
-来由：提案 [`debug-concurrency-thunk-deployment-floor`](../Evolutions/draft-debug-concurrency-thunk-deployment-floor.md) 实现完成后，对
+来由：提案 [`debug-concurrency-thunk-deployment-floor`](../Evolutions/0126-debug-concurrency-thunk-deployment-floor.md) 实现完成后，对
 `fix/background-indexing-task-dealloc-crash` 相对 `next`（`0cb622c7`）的全部改动做多轮独立审查：每轮新开一个审查者，只给
 diff 范围、提案、agent 指令文件与本清单。每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、以前修过没有。
 涉及的设置与脚本都是这条分支新写的，所以「以前修过没有」一律是没修过；IssueReporting 那条在 `next` 上同样存在（0120 起）。

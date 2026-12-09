@@ -1,6 +1,6 @@
-# Draft - 侧栏镜像列表的智能展开
+# 0125 - 侧栏镜像列表的智能展开
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-09
 - **最后更新**: 2026-12-09
@@ -167,7 +167,7 @@ bundle 的规则不按名字认 `PlugIns`、`XPCServices`、`Frameworks`：它�
 | `Documentations/Wiki/Settings-Reference.md` | 修改 | 删掉 Sidebar Max Expansion Depth 一行 | 设置已删 | 4 |
 | `Documentations/Wiki/Troubleshooting.md` | 修改 | 「Double-Clicking a Folder Pauses the App」改写成「Expanding a Folder Pauses the App」：起因换成 ⌥-点击展开三角，解法换成双击 | 双击不再递归展开整棵树、深度设置已删；⌥-点击仍会，手册正文又教了它 | 4 |
 | `Documentations/KnownIssues/2026-12-09-sidebar-smart-folder-expansion-review-findings.md`、`Documentations/KnownIssues/README.md` | 新增 / 修改 | 自审的发现与裁决（`SE.<N>`） | 已裁决清单 | 5 |
-| `Documentations/Evolutions/draft-sidebar-smart-folder-expansion.md`、`.html`、`Evolutions/README.md`、`Documentations/README.md` | 新增 / 修改 | 本提案、网页版与两处索引 | 提案制 | 0 / 4 |
+| `Documentations/Evolutions/0125-sidebar-smart-folder-expansion.md`、`.html`、`Evolutions/README.md`、`Documentations/README.md` | 新增 / 修改 | 本提案、网页版与两处索引 | 提案制 | 0 / 4 |
 
 ## 架构图
 
@@ -400,3 +400,4 @@ output.toggleExpansion
 | 2026-12-09 | 自审第 3 轮（最后一轮） | 1 条一般、3 条建议；复核 SE.6、SE.8、SE.9 修好，SE.7 不修的结论成立、理由按实际代价改写。修三条：决策日志补上变异检查（SE.10），嵌套计数测试改成 5 项 4 层并扣基线（SE.11），规则表写明以 bundle 命名的根按 bundle 展开、加 `bundleNamedRootExpandsAsABundle`（SE.12）；不修一条：工具链这类只像 bundle 的目录会一路展开（SE.13，按设计）。这几处修复没有下一轮复审。 |
 | 2026-12-09 | 验证 | 包级测试在 Ultra 上跑 `RuntimeViewerAppCoreTests`、`RuntimeViewerAppUITests`、`RuntimeViewerSettingsTests`：设置 107 个全过；AppUI 372 个与 AppCore 1189 个里的失败都是既有红灯（`TitleActivityIndicatorTests`、`FindCrossReferenceTests`、`BackgroundWorkProcessActivityTests`、`ContentImageViewModelTests`、`RuntimeBackgroundIndexingAlwaysIndexEngineTests`）或满载才红的（`OwnerReportingTaskTests`、`SidebarImageListLoadWaitTests`、`FindSessionCorpusTests`），另有两条清单外的超时（`StatefulOutlineViewAutosaveTests` 的 expand-all 合并持久化、`RuntimeObjectIdentityCallSiteTests` 的类面板不重取），在负载降下来后单独重跑全过。最终提交上改过的五个套件单独重跑全过。App 经 Tuist workspace 编 `RuntimeViewer macOS`（Debug、关签名）`BUILD SUCCEEDED`。没做界面上的手动验证。 |
 | 2026-12-09 | 实现完成 | 四个落地步骤完成、三轮自审处理完，待用户看过后收尾。 |
+| 2026-12-09 | 落地 | 用户看过后收尾：合进 `next`，编号 0125。合并后的 `next`（同时含 0126 的 Debug 部署下限）在 Ultra 上重新验证：经 Tuist workspace 编 `RuntimeViewer macOS`（Debug、关签名）`BUILD SUCCEEDED`；包测试里设置 107 个全过，AppUI 与 AppCore 的失败与上一行「验证」是同一批既有红灯，其中满载才红的四个套件单独重跑 19 个全过。后续项：已裁决清单里不修的 SE.7、SE.13。 |
