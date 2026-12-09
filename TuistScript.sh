@@ -1998,17 +1998,52 @@ PYTHON
     log "Done: the Tuist description agrees with the native projects."
 }
 
+# Fails when an object file of one of our own targets in a Debug build defines an async back deployment
+# thunk, which its async function pointer (a symbol ending in TwBTu) gives away. In the Debug
+# configurations our targets build for the systems that carry the Swift 6.0 runtime and should define
+# none: beside the third-party packages' -O copies of a thunk, the linker can pair our -Onone thunk code
+# with their smaller context size, and the thunk then overruns its context
+# (Configurations/OptimizedDependencies.xcconfig, proposal debug-concurrency-thunk-deployment-floor).
+# A synchronous thunk has no context size of its own to disagree with, and Release builds every package
+# -O, so neither is checked.
+check_back_deployment_thunks() {
+    local derived_data="$1" label="$2"
+    [[ "$CONFIGURATION" == Debug* ]] || return 0
+    local intermediates="$derived_data/Build/Intermediates.noindex"
+    local objects
+    objects=$(find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/[^/]+\.o' 2>/dev/null)
+    if [[ -z "$objects" ]]; then
+        warn "$label: found no object file of our targets under $intermediates to look for back deployment thunks in"
+        return 1
+    fi
+    local definitions
+    definitions=$(tr '\n' '\0' <<<"$objects" | xargs -0 nm -A 2>/dev/null \
+        | awk '$NF ~ /^_\$s.*TwBTu$/ && $(NF-1) ~ /^[sSdD]$/ { sub(/:$/, "", $1); print $1 ": " $NF }' \
+        | sed "s|^$intermediates/||" | sort -u)
+    if [[ -n "$definitions" ]]; then
+        warn "$label: object files of our own targets define async back deployment thunks; in the Debug configurations they build for macOS 15.0, iOS 18.0 and visionOS 2.0 (Configurations/AGENTS.md):"
+        sed 's/^/    /' <<<"$definitions" >&2
+        return 1
+    fi
+    log "    $label: none of the $(wc -l <<<"$objects" | tr -d ' ') object files of our targets defines an async back deployment thunk"
+}
+
 # Builds the app with both workspaces and compares what they produce: the files in the bundle, the
-# Info.plist of every bundle in it, and the platform and architectures of every executable.
+# Info.plist of every bundle in it, and the platform and architectures of every executable; then looks
+# for async back deployment thunks in our own object files (check_back_deployment_thunks).
 check_builds() {
     local native_derived_data="$WORK_ROOT/DerivedData/Check-Native-$CONFIGURATION"
     local tuist_derived_data="$WORK_ROOT/DerivedData/Check-Tuist-$CONFIGURATION"
+    local findings=0
     log "Building $SCHEME ($CONFIGURATION) with $NATIVE_WORKSPACE"
     build_app_in "$NATIVE_WORKSPACE" "$native_derived_data" "check-native-$CONFIGURATION" || { warn "the native build failed"; return 1; }
     log "Building $SCHEME ($CONFIGURATION) with $WORKSPACE"
     build_app_in "$WORKSPACE" "$tuist_derived_data" "check-tuist-$CONFIGURATION" || { warn "the Tuist build failed"; return 1; }
+    log "Looking for back deployment thunks in our object files"
+    check_back_deployment_thunks "$native_derived_data" "the native build" || findings=1
+    check_back_deployment_thunks "$tuist_derived_data" "the Tuist build" || findings=1
     log "Comparing the two apps"
-    python3 - "$(built_app_path "$native_derived_data")" "$(built_app_path "$tuist_derived_data")" <<'PYTHON'
+    python3 - "$(built_app_path "$native_derived_data")" "$(built_app_path "$tuist_derived_data")" <<'PYTHON' || findings=1
 import os
 import plistlib
 import subprocess
@@ -2162,6 +2197,7 @@ if findings:
     sys.exit(1)
 print("    the two apps agree")
 PYTHON
+    return $findings
 }
 
 # Puts the pinned SourceEditor release in place before a command generates or builds; see the top of
