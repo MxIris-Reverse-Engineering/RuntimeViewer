@@ -40,6 +40,21 @@ struct SidebarRootSmartExpansionTests {
         #expect(root.smartExpansionItems.map(\.node.name) == ["Dyld Shared Cache"])
     }
 
+    @Test("a root named like a bundle, as a bundle opened from disk is, expands as a bundle")
+    func bundleNamedRootExpandsAsABundle() {
+        let openedApplication = SidebarRootCellViewModel(
+            node: Fixtures.imageTree(
+                rootName: "Sample.app",
+                imagePaths: [
+                    "/Contents/MacOS/Sample",
+                    "/Contents/PlugIns/Share.appex/Contents/MacOS/Share",
+                ]
+            )
+        )
+
+        #expect(openedApplication.smartExpansionItems.map(\.node.name) == ["Sample.app", "Contents", "MacOS", "PlugIns"])
+    }
+
     @Test("a versioned framework expands its folders down to its binary")
     func versionedFrameworkExpandsFoldersDownToItsBinary() throws {
         let appKit = try cell(at: "/System/Library/Frameworks/AppKit.framework")

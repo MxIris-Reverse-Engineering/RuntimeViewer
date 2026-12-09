@@ -87,8 +87,8 @@ Max Expansion Depth 递归展开固定层数，而是看这一行是什么：**�
 
 | 这一行是 | 展开 | 例子 |
 |---|---|---|
-| 普通文件夹（`.folder`，含各类根节点） | 只展开它自己 | `Frameworks` → 露出 340 个 framework，不顺带展开 |
-| bundle（任何非 `.folder` 的非叶子） | 它自己，加上它下面的每一个普通文件夹，遇到嵌套 bundle 就停 | `AppKit.framework` → `Versions`、`C` 展开，露出 `AppKit` |
+| 普通文件夹（`.folder`，含名字不带 bundle 扩展名的根节点：shared cache 的组、`Others`、文件夹或 dyld cache 文件的根） | 只展开它自己 | `Frameworks` → 露出 340 个 framework，不顺带展开 |
+| bundle（任何非 `.folder` 的非叶子，含文件模式打开的 bundle 的根，如 `Xcode.app`） | 它自己，加上它下面的每一个普通文件夹，遇到嵌套 bundle 就停 | `AppKit.framework` → `Versions`、`C` 展开，露出 `AppKit` |
 
 已展开的行双击照旧只收起它自己。叶子（镜像）照旧打开。
 
@@ -357,6 +357,7 @@ output.toggleExpansion
 1. **智能展开的规则**（已完成） —— 改动地图第 1、2 行
    - 行为：`plainFolderExpandsOnlyItself`
    - 行为：`rootGroupExpandsOnlyItself`
+   - 行为：`bundleNamedRootExpandsAsABundle`
    - 行为：`versionedFrameworkExpandsFoldersDownToItsBinary`
    - 行为：`frameworkExpandsNestedBundleFoldersButNotNestedBundles`
    - 行为：`flatFrameworkExpandsOnlyItself`

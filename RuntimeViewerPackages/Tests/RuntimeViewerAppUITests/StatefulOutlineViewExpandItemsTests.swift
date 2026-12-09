@@ -12,20 +12,23 @@ struct StatefulOutlineViewExpandItemsTests {
         let tree = ExpansionTree()
         let outlineView = makeOutlineView(showing: tree)
 
+        let rowUpdatesBefore = outlineView.rowUpdateCount
+
         // Children before parents: the outline still has to open each row once the row above it has.
-        outlineView.expandItems([tree.nestedBundles, tree.current, tree.versions, tree.framework])
+        // Five items on four levels, so one update per item and one per level give different counts.
+        outlineView.expandItems([tree.nestedBundles, tree.current, tree.resources, tree.versions, tree.framework])
 
         // Four levels, four row updates; expanding row by row would open none.
-        #expect(outlineView.rowUpdateCount == 4)
+        #expect(outlineView.rowUpdateCount - rowUpdatesBefore == 4)
 
         #expect(outlineView.isItemExpanded(tree.framework))
         #expect(outlineView.isItemExpanded(tree.versions))
+        #expect(outlineView.isItemExpanded(tree.resources))
         #expect(outlineView.isItemExpanded(tree.current))
         #expect(outlineView.isItemExpanded(tree.nestedBundles))
         #expect(outlineView.isItemExpanded(tree.nestedBundle) == false)
-        #expect(outlineView.isItemExpanded(tree.resources) == false)
         #expect(visibleIdentifiers(in: outlineView) == [
-            "framework", "versions", "current", "binary", "nestedBundles", "nestedBundle", "resources",
+            "framework", "versions", "current", "binary", "nestedBundles", "nestedBundle", "resources", "resourceBinary",
         ])
         withExtendedLifetime(tree) {}
     }
@@ -34,12 +37,13 @@ struct StatefulOutlineViewExpandItemsTests {
     func expandItemsExpandsSiblingsInOneRowUpdate() {
         let tree = ExpansionTree()
         let outlineView = makeOutlineView(showing: tree)
+        let rowUpdatesBefore = outlineView.rowUpdateCount
 
         outlineView.expandItems([tree.framework, tree.versions, tree.resources])
 
         #expect(outlineView.isItemExpanded(tree.versions))
         #expect(outlineView.isItemExpanded(tree.resources))
-        #expect(outlineView.rowUpdateCount == 2)
+        #expect(outlineView.rowUpdateCount - rowUpdatesBefore == 2)
         withExtendedLifetime(tree) {}
     }
 
