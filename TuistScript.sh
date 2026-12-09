@@ -2005,10 +2005,16 @@ PYTHON
 # with their smaller context size, and the thunk then overruns its context
 # (Configurations/OptimizedDependencies.xcconfig, proposal debug-concurrency-thunk-deployment-floor).
 # A synchronous thunk has no context size of its own to disagree with, and Release builds every package
-# -O, so neither is checked.
+# -O, so neither is checked; nor is a build with TUIST_UNOPTIMIZED_DEPENDENCIES=1, where every package
+# is -Onone too and every copy of a thunk is alike. An object file nm cannot read fails the check
+# rather than passing it.
 check_back_deployment_thunks() {
     local derived_data="$1" label="$2"
     [[ "$CONFIGURATION" == Debug* ]] || return 0
+    if [[ "${TUIST_UNOPTIMIZED_DEPENDENCIES:-}" == 1 ]]; then
+        log "    $label: the packages build unoptimized, so every copy of a back deployment thunk is alike; not checked"
+        return 0
+    fi
     local intermediates="$derived_data/Build/Intermediates.noindex"
     local objects
     objects=$(find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/[^/]+\.o' 2>/dev/null)
@@ -2016,12 +2022,20 @@ check_back_deployment_thunks() {
         warn "$label: found no object file of our targets under $intermediates to look for back deployment thunks in"
         return 1
     fi
+    local symbols nm_status
+    symbols=$(tr '\n' '\0' <<<"$objects" | xargs -0 nm -A 2>&1)
+    nm_status=$?
+    if [[ $nm_status -ne 0 ]]; then
+        warn "$label: nm could not read every object file of our targets (exit status $nm_status):"
+        grep -E '^(nm|.*error)' <<<"$symbols" | head -5 | sed 's/^/    /' >&2
+        return 1
+    fi
+    # `<path>: <address> <type> <name>`, with the path whole even when it holds spaces.
     local definitions
-    definitions=$(tr '\n' '\0' <<<"$objects" | xargs -0 nm -A 2>/dev/null \
-        | awk '$NF ~ /^_\$s.*TwBTu$/ && $(NF-1) ~ /^[sSdD]$/ { sub(/:$/, "", $1); print $1 ": " $NF }' \
+    definitions=$(sed -nE 's/^(.*): [0-9a-f]+ [sSdD] (_\$s.*TwBTu)$/\1: \2/p' <<<"$symbols" \
         | sed "s|^$intermediates/||" | sort -u)
     if [[ -n "$definitions" ]]; then
-        warn "$label: object files of our own targets define async back deployment thunks; in the Debug configurations they build for macOS 15.0, iOS 18.0 and visionOS 2.0 (Configurations/AGENTS.md):"
+        warn "$label: object files of our own targets define async back deployment thunks; in the Debug configurations they build for macOS 15.0, iOS 18.0, tvOS 18.0 and visionOS 2.0 (Configurations/AGENTS.md):"
         sed 's/^/    /' <<<"$definitions" >&2
         return 1
     fi
