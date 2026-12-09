@@ -90,7 +90,7 @@ runBatch (driving task)
 ## 修复
 
 - Debug 配置下，我们自己的 target 构建为 macOS 15.0、iOS 18.0、tvOS 18.0、visionOS 2.0：原生由 `Configurations/OptimizedDependencies.xcconfig`
-  的 `[config=Debug*][target=RuntimeViewer*]` 三行负责，Tuist 由 `Tuist/Package.swift` 的 `debuggableSettings` 负责。它们直接调用系统
+  的 `[config=Debug*][target=RuntimeViewer*]` 四行负责（两个 import RuntimeViewerCore 的 payload 在自己的 Debug 设置里重写同样的值），Tuist 由 `Tuist/Package.swift` 的 `debuggableSettings` 负责。它们直接调用系统
   里的实现，不再生成 thunk；镜像里的这类 thunk 只来自三方目标文件，按 `-O` 编的各份一致。Release 不变。
 - `runBatch` 去掉任务组末尾多余的 `await group.waitForAll()`：`waitForAll()` 是 `@_alwaysEmitIntoClient`，函数体按自己声明的
   Swift 5.1 可用性编进调用方，不论部署目标多高都经 thunk 调 `awaitAllRemainingTasks(isolation:)`（抬高部署目标后扫描仍报出它与
@@ -116,5 +116,5 @@ IssueReporting 是唯一保持 `-Onone` 的三方 target（`-O` 下 Swift 6.4.2 
 ## 以后看到同样的报错
 
 `freed pointer was not the last allocation` 出现在 Debug 构建、而 SwiftPM 测试测不出时，先跑一次
-`./TuistScript.sh check --build`，或者对 DerivedData 里我们 target 的 `.o` 执行 `nm -A … | grep 'TwBTu$'`，看有没有我们自己的
+`./TuistScript.sh check --build`，或者对 DerivedData 里我们 target 的 `*.LinkFileList` 列出的 `.o` 执行 `nm -A … | grep 'TwBTu$'`，看有没有我们自己的
 异步向后部署 thunk；再看二进制里同一个 thunk 的恢复片段是不是不止一份。

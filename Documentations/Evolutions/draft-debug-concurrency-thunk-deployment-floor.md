@@ -47,7 +47,7 @@ Debug 构建一启动，后台索引的第一批跑完就崩溃，报错是 `fre
 只在 Debug 配置（`Debug`、`Debug-arm64e`）里，把我们自己的 target 的部署目标抬到 Swift 6.0 运行时所在的版本：
 
 - **原生工作区**：`Configurations/OptimizedDependencies.xcconfig` 里，在「我们自己的 target 恢复调试设置」那一组旁边，给 `RuntimeViewer*` 加上 `MACOSX_DEPLOYMENT_TARGET = 15.0`、`IPHONEOS_DEPLOYMENT_TARGET = 18.0`、`TVOS_DEPLOYMENT_TARGET = 18.0`、`XROS_DEPLOYMENT_TARGET = 2.0`。`runtime-viewer-cli`、两个 helper daemon target 已经是 macOS 15，不用加。
-- **Tuist 工作区**：`Tuist/Package.swift` 的 `debuggableSettings`（四个本地包的 target 及其测试在 Debug 下的设置）加上同样三项。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，而一个 target 不能 import 为更新系统编的模块，所以 import RuntimeViewerCore 的两个 payload（`RuntimeViewerServer`、`RuntimeViewerSimulatorServer`）在自己的 Debug xcconfig 里写上同样的下限。
+- **Tuist 工作区**：`Tuist/Package.swift` 的 `debuggableSettings`（四个本地包的 target 及其测试在 Debug 下的设置）加上同样四项。Tuist 不读 `OptimizedDependencies.xcconfig`，原生 target 只读自己的 xcconfig，而一个 target 不能 import 为更新系统编的模块，所以 import RuntimeViewerCore 的两个 payload（`RuntimeViewerServer`、`RuntimeViewerSimulatorServer`）在自己的 Debug xcconfig 里写上同样的下限。
 - **检查**：`./TuistScript.sh check --build` 两个工作区都编完后，扫描我们 target 的目标文件（`Intermediates.noindex/**/RuntimeViewer*.build/**/*.o`），发现定义了向后部署 thunk 的就报错并列出文件和符号。
 
 这样我们的目标文件不再定义这类 thunk，镜像里的 thunk 只来自第三方目标文件；按 `-O` 编的各份一致，保持 `-Onone` 的 IssueReporting 是残留的例外（决策日志 2026-12-09「自审第 1 轮」）。
@@ -143,13 +143,12 @@ let debuggableSettings: SettingsDictionary = [
 ]
 ```
 
-`TuistScript.sh` 的检查（`check_back_deployment_thunks`）：在 `check_builds` 里两个工作区都编完之后，对每个 DerivedData 目录，按 target 目录名精确匹配我们的目标文件（`RuntimeViewer*`、`runtime-viewer-cli`、两个 helper daemon target），用 `nm` 找定义的、以 `TwBTu` 结尾的符号，即异步 thunk 的异步函数指针。有命中就 `warn` 并列出「文件: 符号」；一个目标文件都没找到也失败；只在 Debug 配置下检查。
+`TuistScript.sh` 的检查（`check_back_deployment_thunks`）：在 `check_builds` 里两个工作区都编完之后，对每个 DerivedData 目录：
 
-```bash
-find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/[^/]+\.o' |
-    tr '\n' '\0' | xargs -0 nm -A |
-    awk '$NF ~ /^_\$s.*TwBTu$/ && $(NF-1) ~ /^[sSdD]$/'
-```
+1. 只在 Debug 配置下检查；依赖不优化（`TUIST_UNOPTIMIZED_DEPENDENCIES=1`）时跳过，那时所有模块都是 `-Onone`。
+2. 读我们 target（`RuntimeViewer*`、`runtime-viewer-cli`、两个 helper daemon target）各自 `Objects-normal/<arch>/` 下的 `*.LinkFileList`，取上次构建实际链接的目标文件，只留位于我们 target 自己目标文件目录里的条目（原生 target 的清单里还列着包编出的 `.o`）；删掉或改名的源文件留下的旧 `.o` 不在清单里，不算。一个都没找到就失败。
+3. 用 `nm -A` 读这些目标文件；`nm` 失败就失败，并列出它的报错。
+4. 按行尾的「地址 类型 符号」找定义的、以 `TwBTu` 结尾的符号（异步 thunk 的异步函数指针），路径含空格也保持完整；有命中就 `warn` 列出「文件: 符号」并失败。
 
 ## 替代方案考量
 
@@ -211,3 +210,6 @@ find -E "$intermediates" -regex '.*/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.
 | 2026-12-09 | 去掉 `runBatch` 里的 `waitForAll()` | 抬高部署目标后，扫描仍在 `RuntimeBackgroundIndexingManager.o` 里找到 `TaskGroup.next(isolation:)` 与 `awaitAllRemainingTasks(isolation:)` 的异步 thunk。它们的截止版本也是 Swift 6.0，来源是 `waitForAll()`：它是 `@_alwaysEmitIntoClient`，函数体按自己声明的 Swift 5.1 可用性编进调用方，于是不论部署目标多高都经 thunk 调用；三方 `-O` 代码里也有同样的 thunk，隐患是真的。`withTaskGroup` 返回前本来就会等完子任务，这一句多余，去掉后我们的目标文件里不再有任何异步 thunk。偏离了「不改 `runBatch`」的非目标，非目标已相应改写。 |
 | 2026-12-09 | 验证 | 本机 Tuist Debug 构建：`check_back_deployment_thunks` 对修复前的构建（用户那份）报出 RuntimeViewerCore 的 4 个目标文件、退出码 1，对空目录也失败；对修复后的构建报「1329 个目标文件都没有」、退出码 0。修复后的构建经 llmdb 启动、开一个 My Mac 窗口，连续 4 批走到 `finalize`，没有崩溃。 |
 | 2026-12-09 | 自审第 1 轮 | 6 条发现。已修：不优化依赖时（`TUIST_UNOPTIMIZED_DEPENDENCIES=1`）检查误报，改为跳过；`nm` 读不了目标文件时检查静默通过，改为失败；路径带空格时列表残缺，改用按行尾解析；iOS App 支持 tvOS，补上 tvOS 18.0。不修：IssueReporting（唯一保持 `-Onone` 的三方 target，静态框架）仍定义 `TaskLocal.withValue`/`withValueImpl` 的异步 thunk，与 `-O` 的同名 thunk 并存，当前链接里 AFP 记的大小（0xb0、0x80）够代码用，但取决于链接顺序；要消除就得抬所有 import 它的三方包，或让它按 `-O` 编（编译器会崩），超出本提案，登记进已裁决清单。原生与 Tuist 的设置分在两个提交里，提交已推送，不为此强推。 |
+| 2026-12-09 | 验证（原生） | Ultra 上用原生 `RuntimeViewer-Debug.xcworkspace` 带 `OptimizedDependencies.xcconfig` 编 Debug 成功，检查报 2091 个目标文件都没有异步 thunk；后台索引的 SwiftPM 测试每个反复跑 10 轮，全部通过。 |
+| 2026-12-09 | 自审第 2 轮 | 复核：第 1 轮 6 条的处理全部成立。新发现 4 条：文档没跟上 tvOS 和检查的新写法，已修；网页版过时，按最终提案重新生成；检查会被删掉或改名的源文件留下的旧 `.o` 误报，改为读各 target 的 `*.LinkFileList`，只留我们 target 自己目标文件目录里的条目（原生 App 的清单还列着三方包编出的 `.o`，Ultra 上的原生构建先因此误报，过滤后通过）；四行是直接赋值、不取较大值，在 xcconfig 与 `Configurations/AGENTS.md` 写明更高的 target 要在后面单写一行。 |
+

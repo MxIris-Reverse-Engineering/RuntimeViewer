@@ -247,7 +247,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
    Info.plist 的值、每个可执行文件的平台、架构、签名 identifier、entitlements 与定义的 ObjC 类（静态链接漏掉的
    代码不会让链接失败，只会在运行时出事，比的就是这个）。Catalyst 插件版式不同，
    只比它的可执行文件和关键 Info.plist 键；第三方包的产物按「已知差异」一节放宽。Debug 配置下还扫描两份构建里
-   我们自己 target 的目标文件，不许定义任何异步的向后部署 thunk（见「已知的坑」里的部署版本一条）。
+   我们自己 target 上次链接的目标文件（按各自的 `*.LinkFileList`），不许定义任何异步的向后部署 thunk（见「已知的坑」里的部署版本一条）。
 
 常见报错的意思：
 
@@ -329,7 +329,7 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
   唯一保持 `-Onone` 的三方 target 是 IssueReporting（`unoptimizedDependencyTargets`），Swift 6.4.2 在 `-O` 下编它会崩溃，
   原因见 `Configurations/AGENTS.md`。
 - **本地包 target 的 Debug 设置里写了部署版本**（`Tuist/Package.swift` 的 `debuggableSettings`：macOS 15.0、iOS 18.0、
-  visionOS 2.0）：RuntimeViewerCore 声明的最低系统低于 Swift 6.0 运行时，按 `-Onone` 编时会为 `withTaskGroup` 等向后部署
+  tvOS 18.0、visionOS 2.0）：RuntimeViewerCore 声明的最低系统低于 Swift 6.0 运行时，按 `-Onone` 编时会为 `withTaskGroup` 等向后部署
   到 Swift 6.0 的并发 API 生成「向后部署 thunk」，按 `-O` 编的三方包也各生成一份同名的。链接器把 thunk 的代码和它的
   异步函数指针（记着调用方要分配的上下文大小）分开合并，结果 `-Onone` 的代码配上了 `-O` 那份 0x20 的大小，thunk 写出
   上下文、改坏任务内存分配器的下一块，Debug 版在第一批后台索引结束时崩溃（`freed pointer was not the last

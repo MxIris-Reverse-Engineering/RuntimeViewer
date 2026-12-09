@@ -392,3 +392,6 @@ when picking up follow-up work.
   whole; tvOS 18.0 joins the Debug floor), two not (IssueReporting's own -Onone thunks for
   `TaskLocal.withValue`, which a floor would break its importers for; the native and Tuist settings in
   two pushed commits).
+  `DT.7`–`DT.10` from the second round, all handled: documents brought in line with tvOS and the
+  check, the web page regenerated, the check reading the link file lists so stale objects of deleted
+  sources cannot trip it, and the floor's lines documented as setting rather than raising a value.
