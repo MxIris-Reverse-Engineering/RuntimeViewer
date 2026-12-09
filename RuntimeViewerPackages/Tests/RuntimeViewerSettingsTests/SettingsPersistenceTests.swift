@@ -67,8 +67,8 @@ private struct PersistedProperty: Sendable {
 private let persistedProperties: [PersistedProperty] = [
     PersistedProperty(
         encodedKey: "general",
-        apply: { $0.general.sidebarMaxExpansionDepth = 7 },
-        matches: { $0.general.sidebarMaxExpansionDepth == 7 }
+        apply: { $0.general.terminatesAfterLastWindowClosed = true },
+        matches: { $0.general.terminatesAfterLastWindowClosed == true }
     ),
     PersistedProperty(
         encodedKey: "editor",
@@ -192,7 +192,6 @@ struct SettingsPersistenceTests {
         let settings = try JSONDecoder().decode(Settings.self, from: data)
 
         #expect(settings.general.appearance == .dark)
-        #expect(settings.general.sidebarMaxExpansionDepth == 3)
         #expect(settings.general.terminatesAfterLastWindowClosed == false)
         #expect(settings.general.toolbarActivityStyle == .automatic)
         #expect(settings.general.showsWelcomeWindowAtLaunch == true)
@@ -225,6 +224,33 @@ struct SettingsPersistenceTests {
         #expect(settings.editor.showsMinimap == true)
         #expect(settings.editor.showsLineNumbers == false)
         #expect(settings.editor.showsFoldingRibbon == true)
+    }
+
+    /// Sidebar Max Expansion Depth was removed when a double-click on a folder of the image list
+    /// started expanding by what the folder is (proposal `sidebar-smart-folder-expansion`).
+    /// Settings files written before that still carry the key.
+    @Test("a general payload with the removed expansion depth still loads")
+    func decodingSettingsWithTheRemovedExpansionDepthKeySucceeds() throws {
+        let data = Data(
+            """
+            {
+              "general": {
+                "appearance": "dark",
+                "sidebarMaxExpansionDepth": 7,
+                "terminatesAfterLastWindowClosed": true
+              }
+            }
+            """.utf8
+        )
+
+        let settings = try JSONDecoder().decode(Settings.self, from: data)
+
+        #expect(settings.general.appearance == .dark)
+        #expect(settings.general.terminatesAfterLastWindowClosed == true)
+        let encodedGeneral = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.general)) as? [String: Any]
+        )
+        #expect(encodedGeneral["sidebarMaxExpansionDepth"] == nil)
     }
 
     /// Settings files written before the Insertion Point switch existed keep the caret hidden, as

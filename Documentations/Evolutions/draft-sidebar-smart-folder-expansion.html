@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> 侧栏镜像列表的智能展开</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-09</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>draft-sidebar-smart-folder-expansion.md</code></dd></div>
@@ -173,7 +173,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <nav class="toc" aria-label="目录">
   <ol>
     <li><a href="#summary">摘要</a></li>
-    <li><a href="#decide">要你定</a></li>
+    <li><a href="#decide">已定</a></li>
     <li><a href="#rule">规则与示例</a></li>
     <li><a href="#architecture">架构图</a></li>
     <li><a href="#map">改动地图</a></li>
@@ -191,15 +191,15 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="summary">
   <h2>摘要</h2>
-  <p>侧栏镜像列表（目录页与书签页）里，双击或回车一个收起的文件夹行时，不再按 Settings › General › Sidebar Max Expansion Depth 递归展开固定层数，而是看这一行是什么：<strong>普通文件夹只展开它自己这一层</strong>，露出下面的每一项（双击 <code>Frameworks</code> 露出全部 framework，各自收着）；<strong>bundle</strong>（<code>.framework</code>、<code>.app</code>、<code>.xpc</code>、<code>.bundle</code> 等 <code>RuntimeImageKind</code> 认得的 bundle）<strong>展开它里面的全部普通文件夹，到二进制或嵌套 bundle 为止</strong>——<code>Versions/A/&lt;二进制&gt;</code> 露出来，<code>Frameworks</code>、<code>XPCServices</code>、<code>PlugIns</code> 这些文件夹也展开，露出其中的嵌套 bundle，嵌套 bundle 本身收着，要看再双击它。已展开的行双击照旧收起。展开深度这个设置随之删除。规则写在 AppCore，由单元测试覆盖；视图层只负责把 ViewModel 给出的行逐层批量展开。</p>
+  <p>侧栏镜像列表（目录页与书签页）里，双击或回车一个收起的文件夹行时，不再按 Settings › General › Sidebar Max Expansion Depth 递归展开固定层数，而是看这一行是什么：<strong>普通文件夹只展开它自己这一层</strong>，露出下面的每一项（双击 <code>Frameworks</code> 露出全部 framework，不顺带展开它们）；<strong>bundle</strong>（<code>.framework</code>、<code>.app</code>、<code>.xpc</code>、<code>.bundle</code> 等 <code>RuntimeImageKind</code> 认得的 bundle）<strong>展开它里面的全部普通文件夹，到二进制或嵌套 bundle 为止</strong>——<code>Versions/A/&lt;二进制&gt;</code> 露出来，<code>Frameworks</code>、<code>XPCServices</code>、<code>PlugIns</code> 这些文件夹也展开，露出其中的嵌套 bundle，嵌套 bundle 本身不顺带展开，要看再双击它。已展开的行双击照旧收起。展开深度这个设置随之删除。规则写在 AppCore，由单元测试覆盖；视图层只负责把 ViewModel 给出的行逐层批量展开。</p>
 </section>
 
 <section id="decide">
-  <h2>要你定</h2>
-  <div class="callout">
-    <p class="callout-title">批准这份提案，并确认下面几条自定的假设</p>
+  <h2>已定</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">用户已批准，下面几条假设经确认</p>
     <ol>
-      <li>嵌套 bundle（如 <code>CoreServices.framework</code> 里的 <code>LaunchServices.framework</code>）只露出、保持收起，不一起展开到二进制。</li>
+      <li>嵌套 bundle（如 <code>CoreServices.framework</code> 里的 <code>LaunchServices.framework</code>）只露出、不顺带展开到二进制。</li>
       <li>按种类判断，不按目录名：bundle 里的普通文件夹全部展开，<code>PlugIns</code>、<code>XPCServices</code>、<code>Frameworks</code> 之外的 <code>Contents/MacOS</code>、<code>LoginItems</code> 等也展开。</li>
       <li>删除 Sidebar Max Expansion Depth 设置，不保留「按深度」模式。</li>
       <li>不给 bundle 的展开设深度或行数上限。</li>
@@ -213,12 +213,12 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>这一行是</th><th>展开</th><th>例子</th></tr></thead>
     <tbody>
-      <tr><td>普通文件夹（<code>.folder</code>，含各类根节点）</td><td>只展开它自己</td><td><code>Frameworks</code> → 露出 340 个 framework，各自收着</td></tr>
-      <tr><td>bundle（任何非 <code>.folder</code> 的非叶子）</td><td>它自己，加上它下面的每一个普通文件夹，遇到嵌套 bundle 就停</td><td><code>AppKit.framework</code> → <code>Versions</code>、<code>C</code> 展开，露出 <code>AppKit</code></td></tr>
+      <tr><td>普通文件夹（<code>.folder</code>，含名字不带 bundle 扩展名的根节点：shared cache 的组、<code>Others</code>、文件夹或 dyld cache 文件的根）</td><td>只展开它自己</td><td><code>Frameworks</code> → 露出 340 个 framework，不顺带展开</td></tr>
+      <tr><td>bundle（任何非 <code>.folder</code> 的非叶子，含文件模式打开的 bundle 的根，如 <code>Xcode.app</code>）</td><td>它自己，加上它下面的每一个普通文件夹，遇到嵌套 bundle 就停</td><td><code>AppKit.framework</code> → <code>Versions</code>、<code>C</code> 展开，露出 <code>AppKit</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>已展开的行双击照旧只收起它自己；叶子（镜像）照旧打开。过滤时整棵树本来就全展开，规则只按当前可见的子行计算。</p>
+  <p>已展开的行双击照旧只收起它自己；叶子（镜像）照旧打开。之前展开过的行，AppKit 收起父行时会记住它的展开状态，再展开父行时照旧展开。过滤时整棵树本来就全展开，规则只按当前可见的子行计算。</p>
 <pre><code>▾ CoreServices.framework              <span class="token-comment">← double-clicked</span>
   ▾ Versions
     ▾ A
@@ -319,12 +319,12 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
     <tbody>
-      <tr><td><code>RuntimeViewerAppCore/Sidebar/Root/SidebarRootCellViewModel+SmartExpansion.swift</code> · <code>smartExpansionItems</code></td><td><span class="tag tag-added">新增</span></td><td>按规则返回要展开的行，自己在前、父在子前</td><td>规则放在 AppCore，可单测</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/Sidebar/Root/SidebarRootCellViewModel+SmartExpansion.swift</code> · <code>smartExpansionItems</code></td><td><span class="tag tag-added">新增</span></td><td>按规则返回要展开的行，自己在前、父在子前；internal，App 层只经 <code>Output.toggleExpansion</code> 拿到结果</td><td>规则放在 AppCore，可单测</td><td class="numeric">1</td></tr>
       <tr><td><code>Tests/RuntimeViewerAppCoreTests/SidebarRootSmartExpansionTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>文件夹、深 / 扁平 framework、嵌套 bundle、App、叶子、顺序</td><td>锁住规则</td><td class="numeric">1</td></tr>
       <tr><td><code>RuntimeViewerAppCore/Sidebar/Root/SidebarRootViewModel.swift</code> · <code>Output.toggleExpansion</code></td><td><span class="tag tag-changed">修改</span></td><td><code>(item:, maxDepth:)</code> 改成 <code>(item:, itemsToExpand:)</code></td><td>不再读深度设置</td><td class="numeric">2</td></tr>
       <tr><td><code>Tests/RuntimeViewerAppCoreTests/SidebarRootViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>断言 <code>itemsToExpand</code></td><td>跟上输出的新形状</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/AppKit/StatefulOutlineView.swift</code> · <code>expandItems(_:)</code></td><td><span class="tag tag-added">新增</span></td><td>公开方法，交给已有的 <code>expandLevelByLevel(_:)</code></td><td>复用逐层批量展开</td><td class="numeric">2</td></tr>
-      <tr><td><code>Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>嵌套项一次全展开；不在树里的项跳过</td><td>锁住批量展开</td><td class="numeric">2</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>嵌套项不论顺序都展开、每层一次行更新；同层的行一次行更新；不在树里的项跳过</td><td>锁住批量展开</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUsingAppKit/.../Sidebar/Root/SidebarRootViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>已展开则收起，否则 <code>expandItems(itemsToExpand)</code></td><td>接上新输出</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/AppKit/NSOutlineView+ExpandToDepth.swift</code></td><td><span class="tag tag-removed">删除</span></td><td>整个文件</td><td>唯一调用方已不用</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerSettings/Settings+Types.swift</code> · <code>sidebarMaxExpansionDepth</code></td><td><span class="tag tag-removed">删除</span></td><td>属性与文档注释</td><td>规则不再有可调数字</td><td class="numeric">3</td></tr>
@@ -332,7 +332,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Tests/RuntimeViewerSettingsTests/SettingsPersistenceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>general</code> 覆盖项改用 <code>terminatesAfterLastWindowClosed</code>；新增解码带旧键文件的测试</td><td>跟上删除，锁住兼容</td><td class="numeric">3</td></tr>
       <tr><td><code>Documentations/Wiki/Browsing-Images-and-Objects.md</code></td><td><span class="tag tag-changed">修改</span></td><td>双击文件夹一段改写</td><td>手册与行为同批</td><td class="numeric">4</td></tr>
       <tr><td><code>Documentations/Wiki/Settings-Reference.md</code></td><td><span class="tag tag-changed">修改</span></td><td>删掉这个设置一行</td><td>设置已删</td><td class="numeric">4</td></tr>
-      <tr><td><code>Documentations/Wiki/Troubleshooting.md</code></td><td><span class="tag tag-changed">修改</span></td><td>删掉「Double-Clicking a Folder Pauses the App」</td><td>起因与解法都已不存在</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Wiki/Troubleshooting.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「Double-Clicking a Folder Pauses the App」改写成「Expanding a Folder Pauses the App」：起因换成 ⌥-点击展开三角，解法换成双击</td><td>双击不再递归展开、深度设置已删；⌥-点击仍会，手册正文又教了它</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/KnownIssues/2026-12-09-sidebar-smart-folder-expansion-review-findings.md</code>、<code>KnownIssues/README.md</code></td><td><span class="tag tag-added">新增</span></td><td>自审的发现与裁决（<code>SE.&lt;N&gt;</code>）</td><td>已裁决清单</td><td class="numeric">5</td></tr>
       <tr><td>本提案、网页版与两处索引</td><td><span class="tag tag-added">新增</span></td><td>提案制</td><td>—</td><td class="numeric">0 / 4</td></tr>
     </tbody>
   </table>
@@ -345,7 +346,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <summary>规则（AppCore）</summary>
     <div class="details-body">
 <pre><code><span class="token-keyword">extension</span> <span class="token-type">SidebarRootCellViewModel</span> {
-    <span class="token-keyword">public var</span> smartExpansionItems: [<span class="token-type">SidebarRootCellViewModel</span>] {
+    <span class="token-keyword">var</span> smartExpansionItems: [<span class="token-type">SidebarRootCellViewModel</span>] {
         <span class="token-keyword">guard</span> !isLeaf <span class="token-keyword">else</span> { <span class="token-keyword">return</span> [] }
         <span class="token-keyword">guard</span> node.kind != .folder <span class="token-keyword">else</span> { <span class="token-keyword">return</span> [<span class="token-keyword">self</span>] }
         <span class="token-keyword">var</span> expandedItems: [<span class="token-type">SidebarRootCellViewModel</span>] = []
@@ -389,10 +390,10 @@ output.toggleExpansion
     <summary>批量展开（RuntimeViewerUI）</summary>
     <div class="details-body">
 <pre><code><span class="token-comment">// StatefulOutlineView, under // MARK: - Expanding Many Rows</span>
-<span class="token-keyword">public func</span> expandItems(<span class="token-keyword">_</span> items: <span class="token-keyword">some</span> <span class="token-type">Sequence</span>&lt;<span class="token-type">AnyHashable</span>&gt;) {
-    expandLevelByLevel(<span class="token-type">Set</span>(items))
+<span class="token-keyword">public func</span> expandItems&lt;<span class="token-type">Item</span>: <span class="token-type">Hashable</span>&gt;(<span class="token-keyword">_</span> items: <span class="token-keyword">some</span> <span class="token-type">Sequence</span>&lt;<span class="token-type">Item</span>&gt;) {
+    expandLevelByLevel(<span class="token-type">Set</span>(items.map { <span class="token-type">AnyHashable</span>($0) }))
 }</code></pre>
-      <p><code>expandLevelByLevel(_:)</code> 不改：每一轮在行表里找出「有行且待展开」的项，在一次行更新里展开。展开照常触发展开状态的持久化。</p>
+      <p><code>expandLevelByLevel(_:)</code> 不改：每一轮在行表里找出「有行且待展开」的项，在一次行更新里展开。元素对任意 <code>Hashable</code> 泛型，调用方直接传 <code>[SidebarRootCellViewModel]</code>。展开照常触发展开状态的持久化。</p>
     </div>
   </details>
   <details>
@@ -465,18 +466,18 @@ output.toggleExpansion
 <section id="steps">
   <h2>落地步骤</h2>
   <ol>
-    <li><strong>智能展开的规则</strong>（改动地图第 1、2 行）—— <code>plainFolderExpandsOnlyItself</code>、<code>rootGroupExpandsOnlyItself</code>、<code>versionedFrameworkExpandsFoldersDownToItsBinary</code>、<code>frameworkExpandsNestedBundleFoldersButNotNestedBundles</code>、<code>flatFrameworkExpandsOnlyItself</code>、<code>applicationExpandsContentsMacOSFrameworksPlugInsAndXPCServices</code>、<code>parentsComeBeforeTheirChildren</code>、<code>leafExpandsNothing</code>、<code>folderWhoseChildrenAreAllFilteredOutIsNotExpanded</code></li>
-    <li><strong>ViewModel 输出、批量展开与视图接线</strong>（第 3–8 行）—— <code>clickingFolderTogglesExpansionWithItsSmartExpansionItems</code>、<code>clickingFrameworkTogglesExpansionDownToItsBinary</code>、<code>expandItemsExpandsNestedItemsParentsFirstInOnePass</code>、<code>expandItemsSkipsItemsNotInTheTree</code></li>
-    <li><strong>删除展开深度设置</strong>（第 9–11 行）—— <code>generalSettingsPersistWithoutTheExpansionDepth</code>、<code>decodingSettingsWithTheRemovedExpansionDepthKeySucceeds</code></li>
-    <li><strong>用户手册与提案收尾</strong>（第 12–15 行）—— Wiki 三处与新行为一致；本提案登记两处索引</li>
+    <li><strong>智能展开的规则</strong>（已完成；改动地图第 1、2 行）—— <code>plainFolderExpandsOnlyItself</code>、<code>rootGroupExpandsOnlyItself</code>、<code>bundleNamedRootExpandsAsABundle</code>、<code>versionedFrameworkExpandsFoldersDownToItsBinary</code>、<code>frameworkExpandsNestedBundleFoldersButNotNestedBundles</code>、<code>flatFrameworkExpandsOnlyItself</code>、<code>applicationExpandsContentsMacOSFrameworksPlugInsAndXPCServices</code>、<code>parentsComeBeforeTheirChildren</code>、<code>leafExpandsNothing</code>、<code>folderWhoseChildrenAreAllFilteredOutIsNotExpanded</code>、<code>nestedBundleExpandsDownToItsOwnBinary</code></li>
+    <li><strong>ViewModel 输出、批量展开与视图接线</strong>（已完成；第 3–8 行）—— <code>clickingFolderTogglesExpansionWithItsSmartExpansionItems</code>、<code>clickingFrameworkTogglesExpansionDownToItsBinary</code>、<code>expandItemsExpandsNestedItemsInOneRowUpdatePerLevel</code>、<code>expandItemsExpandsSiblingsInOneRowUpdate</code>、<code>expandItemsSkipsItemsNotInTheTree</code></li>
+    <li><strong>删除展开深度设置</strong>（已完成；第 9–11 行）—— <code>eachPersistedPropertyPersistsOnItsOwn</code>（<code>general</code> 一项改用 <code>terminatesAfterLastWindowClosed</code>）、<code>decodingSettingsWithTheRemovedExpansionDepthKeySucceeds</code></li>
+    <li><strong>用户手册与提案收尾</strong>（已完成；第 12–15 行）—— Wiki 三处与新行为一致；本提案登记两处索引</li>
   </ol>
-  <p>收尾判断：预计不需要配套专题文章（规则在 <code>smartExpansionItems</code> 的文档注释与本提案里说清），无新术语。</p>
+  <p>收尾判断：不需要配套专题文章，使用说明就是用户手册 <em>Browsing Images and Objects</em> 改写的那一段（登记为配套文档）；没有新术语。</p>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>4 条，最近一条：用户批准，开始实现</summary>
+    <summary>13 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -486,6 +487,15 @@ output.toggleExpansion
           <tr><td class="numeric">2026-12-09</td><td>可选工序</td><td>带验收、独立方案对比、做小实验都没用。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>自定的假设</td><td>嵌套 bundle 只露出、不展开；按种类而非目录名判断；删除展开深度设置；不设展开上限。均写进简报，待用户确认。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>Accepted</td><td>用户批准，开始实现；嵌套 bundle 只露出、删除展开深度设置两条假设经用户确认。实现方式：在当前会话里做，不带验收。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td><code>expandItems(_:)</code> 的签名</td><td>详细设计写的是 <code>some Sequence&lt;AnyHashable&gt;</code>，实现改成对 <code>Hashable</code> 元素泛型：<code>[SidebarRootCellViewModel]</code> 不能直接当 <code>Sequence&lt;AnyHashable&gt;</code> 传，泛型让调用点不必逐个转换。行为不变；文档注释也写明项按任何顺序给都行，调用方不必父在前。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>补一条规则测试</td><td>第 1 步多了 <code>nestedBundleExpandsDownToItsOwnBinary</code>：双击嵌套 bundle 时它按同一规则展开到自己的二进制。第 3 步的持久化覆盖沿用已有的 <code>eachPersistedPropertyPersistsOnItsOwn</code>，不另建同义测试。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>收尾两项判断</td><td>配套文档：使用说明就是用户手册改写的那一段，不另写实现说明；新术语：无。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>自审第 1 轮</td><td>独立审查 5 条（2 一般、3 建议），全部修掉，记进已裁决清单（SE.1–SE.5）：网页版跟上提案；<code>smartExpansionItems</code> 改成 internal；手册不再说子行「保持收起」；补上收尾两项判断；排障条目改写成 ⌥-点击展开三角的版本。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>自审第 2 轮</td><td>第一部分 clean、3 条建议；复核时补上 SE.3 漏掉的两处（SE.6）；测试用数 <code>beginUpdates()</code> 的子类锁住「每层一次行更新」（SE.8），提案里 <code>expandItems(_:)</code> 的注释写明不必父在前（SE.9）；收起时也先算一遍要展开的行，不修（SE.7）。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>变异检查</td><td>在 Ultra 上把 <code>expandItems(_:)</code> 临时改成逐行 <code>expandItem(_:)</code>：<code>StatefulOutlineViewExpandItemsTests</code> 3 个测试失败、6 处断言不成立（两处行更新计数，其余是子行没展开），退出码 1；还原后 3 个全过、工作区干净。AppKit 的 <code>expandItem(_:)</code> 不自己调 <code>beginUpdates()</code>，计数可靠。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>自审第 3 轮（最后一轮）</td><td>1 条一般、3 条建议；复核 SE.6、SE.8、SE.9 修好，SE.7 不修的结论成立、理由按实际代价改写。修三条：补上变异检查记录（SE.10），嵌套计数测试改成 5 项 4 层并扣基线（SE.11），规则表写明以 bundle 命名的根按 bundle 展开、加 <code>bundleNamedRootExpandsAsABundle</code>（SE.12）；不修一条：工具链这类只像 bundle 的目录会一路展开（SE.13，按设计）。这几处修复没有下一轮复审。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>验证</td><td>包级测试在 Ultra 上跑 <code>RuntimeViewerAppCoreTests</code>、<code>RuntimeViewerAppUITests</code>、<code>RuntimeViewerSettingsTests</code>：设置 107 个全过；AppUI 372 个与 AppCore 1189 个里的失败都是既有红灯（<code>TitleActivityIndicatorTests</code>、<code>FindCrossReferenceTests</code>、<code>BackgroundWorkProcessActivityTests</code>、<code>ContentImageViewModelTests</code>、<code>RuntimeBackgroundIndexingAlwaysIndexEngineTests</code>）或满载才红的（<code>OwnerReportingTaskTests</code>、<code>SidebarImageListLoadWaitTests</code>、<code>FindSessionCorpusTests</code>），另有两条清单外的超时（<code>StatefulOutlineViewAutosaveTests</code> 的 expand-all 合并持久化、<code>RuntimeObjectIdentityCallSiteTests</code> 的类面板不重取），在负载降下来后单独重跑全过。最终提交上改过的五个套件单独重跑全过。App 经 Tuist workspace 编 <code>RuntimeViewer macOS</code>（Debug、关签名）<code>BUILD SUCCEEDED</code>。没做界面上的手动验证。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>实现完成</td><td>四个落地步骤完成、三轮自审处理完，待用户看过后收尾。</td></tr>
         </tbody>
       </table>
       </div>

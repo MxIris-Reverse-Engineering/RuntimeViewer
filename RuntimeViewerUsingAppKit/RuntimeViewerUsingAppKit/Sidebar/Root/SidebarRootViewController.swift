@@ -200,12 +200,12 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
             .disposed(by: rx.disposeBag)
         
         output.toggleExpansion
-            .emitOnNextMainActor { [weak self] item, maxDepth in
+            .emitOnNextMainActor { [weak self] item, itemsToExpand in
                 guard let self else { return }
                 if outlineView.isItemExpanded(item) {
                     outlineView.collapseItem(item)
                 } else {
-                    outlineView.expandItem(item, toDepth: maxDepth)
+                    outlineView.expandItems(itemsToExpand)
                 }
             }
             .disposed(by: rx.disposeBag)

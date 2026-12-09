@@ -84,8 +84,8 @@ struct SidebarRootViewModelTests {
         #expect(router.triggeredRoutes.isEmpty)
     }
 
-    @Test("clicking a folder asks the outline to toggle it down to the configured depth")
-    func clickingFolderTogglesExpansion() async throws {
+    @Test("clicking a folder asks the outline to toggle that folder alone")
+    func clickingFolderTogglesExpansionWithItsSmartExpansionItems() async throws {
         let (viewModel, output) = makeViewModel()
         defer { withExtendedLifetime(viewModel) {} }
         nodesSubject.onNext([sharedCacheTree])
@@ -95,9 +95,35 @@ struct SidebarRootViewModelTests {
 
         clickedNodeRelay.accept(roots[0])
 
-        let (item, maxDepth) = try await toggle
+        let (item, itemsToExpand) = try await toggle
         #expect(item === roots[0])
-        #expect(maxDepth == environment.settings.general.sidebarMaxExpansionDepth)
+        #expect(itemsToExpand.map(ObjectIdentifier.init) == [ObjectIdentifier(roots[0])])
+        #expect(environment.documentState.currentImageNode == nil)
+    }
+
+    @Test("clicking a framework asks the outline to open its folders down to its binary")
+    func clickingFrameworkTogglesExpansionDownToItsBinary() async throws {
+        let (viewModel, output) = makeViewModel()
+        defer { withExtendedLifetime(viewModel) {} }
+        let versionedTree = Fixtures.imageTree(
+            rootName: "Dyld Shared Cache",
+            imagePaths: ["/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"]
+        )
+        nodesSubject.onNext([versionedTree])
+        let roots = try await nextValue(from: output.nodes) { $0.count == 1 }
+        let appKitFramework = try #require(IteratorSequence(roots[0].makeIterator()).first { $0.node.name == "AppKit.framework" })
+        async let toggle = nextValue(from: output.toggleExpansion)
+        try await settleMainQueue()
+
+        clickedNodeRelay.accept(appKitFramework)
+
+        let (item, itemsToExpand) = try await toggle
+        #expect(item === appKitFramework)
+        #expect(itemsToExpand.map(\.node.path) == [
+            "/System/Library/Frameworks/AppKit.framework",
+            "/System/Library/Frameworks/AppKit.framework/Versions",
+            "/System/Library/Frameworks/AppKit.framework/Versions/C",
+        ])
         #expect(environment.documentState.currentImageNode == nil)
     }
 

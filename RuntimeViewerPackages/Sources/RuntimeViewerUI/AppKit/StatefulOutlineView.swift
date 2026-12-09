@@ -190,6 +190,17 @@ open class StatefulOutlineView: OutlineView {
         endUpdates()
     }
 
+    /// Expands `items`, in whatever order they come, in one row update per level of the tree
+    /// (`expandLevelByLevel(_:)`), never one row at a time. An item has a row, and so can be
+    /// expanded, only once every item above it is expanded: an item below a collapsed row that is
+    /// not among `items`, or one no longer in the tree, is left out.
+    ///
+    /// The image list's double-click hands it the rows a smart expansion opens
+    /// (proposal `sidebar-smart-folder-expansion`).
+    public func expandItems<Item: Hashable>(_ items: some Sequence<Item>) {
+        expandLevelByLevel(Set(items.map { AnyHashable($0) }))
+    }
+
     /// Expands `items`, parents first, in one row update per level of the tree. An item can be
     /// expanded only once it has a row, which a nested item gets when the row above it expands, so
     /// each pass expands the items that have a row now; an item that never gets one — gone from the
