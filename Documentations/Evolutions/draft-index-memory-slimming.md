@@ -412,11 +412,11 @@ public final class ExtensionDefinition {
    - 验收：MachOKitExtensions 全量测试 → 退出码 0；`SymbolSweepTests`、`SymbolIndexStoreTests`、`CPlusPlusSymbolIndexCensusTests` 与新测试都过
    - 证据：Ultra，`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/MachOKitExtensions-IndexMemorySlimming`（主会话重跑）→ 退出码 1，唯一的失败是 `ImagePointerSlotsTests.cacheSlotsMatchTheProcessForEveryDataPointerOfJavaScriptCore`（`4 of 35667 differ`），改动前的 `1f99888` 上同一测试同样失败、内容相同；其余 11 个测试包全部通过，含新的 `SymbolRowOffsetTableTests`、`StandaloneSymbolTableTests` 与 `SymbolSweepTests`、`SymbolIndexStoreTests`、`CPlusPlusSymbolIndexCensusTests`、`PackedNameReferenceBudgetTests`。「新旧存法逐偏移给出相同行序列」在 Foundation（共享缓存、有多行偏移）、测试 bundle（带调试条目）、curl（文件模式两份键）上对照通过。只带测试、不带实现时 `swift build --build-tests` → 退出码 1（`cannot find type 'SymbolRowOffsetTable'`）。单行表一次分配由结构证明：header 里三个数组容量为 0，名字字节落在 storage 自己的 `malloc_size` 块里；拆出的表不持有原表（弱引用变 nil）。提交 `3c063ef`。
 
-4. **MachOSwiftSection：Swift 一侧五项** —— 第 10–14 行
+4. [x] **MachOSwiftSection：Swift 一侧五项** —— 第 10–14 行
    - 依赖：步骤 2、3
    - 行为：符号查询结果与改前相同；根节点下标往返；`symbolRowsByKind` 容量等于元素数；`ExtensionDefinition` / `TypeDefinition` 实例变小且成员读写如前；`SymbolTableRetentionTests` 仍过
    - 验收：MachOSwiftSection 全量测试（本地依赖模式）→ 退出码 0；`DeclarationModelInstanceSizeTests` 的新上限通过
-   - 证据：（实现时填）
+   - 证据：Ultra，scratch `…/MachOSwiftSection-IndexMemorySlimming` 里 swift-demangling 与 machokitextensions 都 `swift package edit` 到各自功能 worktree（`workspace-state.json` 里 2 个 `edited`）。实现者跑 `QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --skip IntegrationTests …`（项目规定的全量）→ 退出码 0，21 个测试包全过；主会话对同一棵树重跑 → 退出码 1，唯一失败是 `Arm64eSignedVWTPointerTests` 起真 arm64e 探针子进程的那条（满载时子进程没打出 `slotCarriesTagBits=1`、也没被信号终止），单独重跑三次 → 退出码都是 0，与本步改的符号存储无关，记为满载偶发。新测试 `SymbolIndexCompactStorageTests`（偏移表即扫描冻结的那张、`offset(ofSymbolNamed:)` 与逐项遍历一致、根节点下标经原始值往返、每行 4 字节、`symbolRowsByKind` 与独立重建相同且容量等于新分配数组）、`DefinitionMemberStorageTests`（两种定义的成员读写如存储属性、有成员才分配盒子）都过；`DeclarationModelInstanceSizeTests` 实测 `TypeDefinition` 312 B、`ExtensionDefinition` 152 B，上限收紧到 336 / 176 B；`SymbolTableRetentionTests` 在全量里通过。变异检查：去掉 `compactedToCount()` → `rowsByKindKeepNoSlack` 失败、退出码 1。输出对比：release CLI 渲染系统 cache 里的 SwiftUI 与 SwiftUICore，改前（`365da753`、钉住的依赖）与改后的 interface、dump 逐个 `cmp` → 4 对退出码都是 0。粗量 SwiftUI（Debug 探针）：偏移表 3.12 MB（同内容字典 6.76 MB）、根节点表 0.88 MB（原 1.77 MB）、`symbolRowsByKind` 0.99 MB（原 1.30 MB），全部索引时定义约省 1 MB，合计约少 5–6 MB。MachOSwiftSection 的 `Package.swift` 下限按决策留到收尾。提交 `7ac6949f`。
 
 C1. **检查点：Swift 一侧在 RuntimeViewer 里输出不变、内存下降** —— 依赖：步骤 1、4
    - 验收：RuntimeViewer 以本地依赖编进步骤 2–4 的上游，跑步骤 1 的快照 → 与基线 `diff -r` 退出码 0；跑 `SearchBatchMemoryAcceptanceTests` 的 `.index` 一项 → 结束读数比 0124 C1 的 364.1 MB 低（记下数字，预计低 30 MB 以上）
