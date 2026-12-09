@@ -373,6 +373,12 @@ when picking up follow-up work.
   as two guard tests; two wording fixes and a second sections-adapter contract
   test. `SO.9`–`SO.10` from the third, clean round: a wording fix, and a
   suspected false positive (cells lost on reused row views) kept as a guard test.
+- [2026-12-09-sidebar-smart-folder-expansion-review-findings.md](2026-12-09-sidebar-smart-folder-expansion-review-findings.md) —
+  multi-round self-review of `feature/sidebar-smart-folder-expansion` (proposal
+  `sidebar-smart-folder-expansion`: a double-click on a folder of the image list
+  expands it by what it is, a plain folder one level and a bundle down to its
+  binaries; Sidebar Max Expansion Depth removed). `SE.1`–`SE.5` from the first
+  round, all fixed.
 - [2026-12-08-corpus-first-search-indexing-review-findings.md](2026-12-08-corpus-first-search-indexing-review-findings.md) —
   self-review of `feature/corpus-first-search-indexing` (proposal
   `corpus-first-search-indexing`). `CF.1`–`CF.2` from the first round, fixed

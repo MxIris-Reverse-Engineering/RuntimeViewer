@@ -186,6 +186,14 @@ object open in an editor tab, **Navigate › Reveal in Sidebar Navigator** clear
 as the sidebar has the object's image open. See
 [Filtering a List](Browsing-Images-and-Objects#filtering-a-list).
 
+### Expanding a Folder Pauses the App
+
+*Why:* Option-clicking a folder's disclosure triangle expands everything inside it, and a very large
+folder, such as the dyld shared cache, takes a moment.
+
+*What to do:* Double-click the folder instead: a plain folder expands one level, and a bundle down to
+its binaries. See [Browsing Images and Objects](Browsing-Images-and-Objects).
+
 ### A Swift Interface Shows `__C.` Type Names
 
 *Why:* Runtime Viewer reads the Swift names of imported C and Objective-C types from the SDK on the
