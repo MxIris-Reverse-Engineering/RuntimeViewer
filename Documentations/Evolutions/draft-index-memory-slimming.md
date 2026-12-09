@@ -1,6 +1,6 @@
 # Draft - 索引瘦身：ObjC 成员打印时才解析，Swift 符号索引紧凑存放
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-09
 - **最后更新**: 2026-12-09
@@ -393,11 +393,11 @@ public final class ExtensionDefinition {
 
 ## 落地步骤
 
-1. **输出快照工具与基线** —— 改动地图第 1 行
+1. [x] **输出快照工具与基线** —— 改动地图第 1 行
    - 依赖：无
    - 行为：设了 `RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY` 时把固定镜像集的 ObjC 头文件、Swift 接口、语料、成员地址、继承链、关系、struct / union 写进目录；没设时跳过
    - 验收：在 Ultra 上以当前 `next` 跑两次，写到两个目录 → `diff -r` 退出码 0（输出确定），基线目录留作后续每步的比对对象
-   - 证据：（实现时填）
+   - 证据：Ultra，RuntimeViewerCore 的 scratch 里四个上游都 `swift package edit` 到各自功能 worktree（`workspace-state.json` 里 4 个 `edited`）。`RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY=<目录> QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path /Volumes/DerivedData/Agents.noindex/claude/SwiftPM/RuntimeViewer-IndexMemorySlimming --filter IndexOutputSnapshotTests` 跑三次 → 退出码都是 0，每次约 282 s；`baseline` 与另两次 `diff -r` → 退出码 0。基线在 Ultra 的 `/Volumes/RE/.AgentScratch/claude/IndexMemorySlimming-20261209/baseline`：56 个文件、约 176 MB，五个镜像的语料都是 `skipped 0`。不设变量时 → `Suite "Index output snapshot" skipped`，退出码 0。
 
 2. **swift-demangling：`NodeIndex` 原始值的 SPI** —— 第 2、3 行
    - 依赖：无
@@ -477,3 +477,7 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | 用户批准，开始实现 | 经 accept-proposal 开工。 |
 | 2026-12-09 | 可选工序（实现）：每步交给 subagent、照提案跑验收 | 用户选择；跨 5 个仓库，一个会话装不下。 |
 | 2026-12-09 | 功能分支从 `origin/next` 切出 | MachOSwiftSection 的本地 `next` 有别的会话没推的提交，MachOObjCSection 的本地 `next` 落后 17 个提交；都从远端 `next` 切，不动各仓库的常驻检出。 |
+| 2026-12-09 | MachOKitExtensions 的功能分支改从 `origin/main` 切，MachOSwiftSection 的快进到最新 `origin/next` | 第 1 步发现 MachOKitExtensions 的 `next` 比 `main` 落后 37 个提交、缺 MachOSwiftSection 要用的 `MachODisassembly`；依赖方按版本号解析它（MachOSwiftSection 要求 3.7.0 起、RuntimeViewer 3.6.0 起），版本 tag 都在 `main` 上。swift-demangling 仍从 `next` 切：RuntimeViewer 直接钉它的 `next`。落地时 MachOKitExtensions 照它的版本线合进 `main`。 |
+| 2026-12-09 | 基线与之后的每次比对，都把四个上游以 `swift package edit` 切到各自的功能 worktree | RuntimeViewer 钉的上游（如 MachOObjCSection `34d2380`）比功能分支的底旧，直接比会混进别人的改动；这样差异只来自本提案。 |
+| 2026-12-09 | 发版、抬上游下限与 RuntimeViewer 的 pin 留到收尾 | 实现阶段（accept-proposal）不授权发版；第 4 步 MachOSwiftSection 的下限、第 8 步 RuntimeViewer 的 `Package.swift` 与 `Package.resolved` 先不动，开发与验收靠 edit 模式编进上游功能分支，正式收尾时按「次序与发版」发版并抬 pin。 |
+| 2026-12-09 | 快照里顶层对象与语料条目按「kind、name、displayName」排序 | ObjC section 列类、协议、category 用字典顺序，每个进程不同；侧栏本来就排序，列出的顺序不是对外输出。成员地址写成相对未滑动基址的偏移，关系结果按镜像路径排序。 |
