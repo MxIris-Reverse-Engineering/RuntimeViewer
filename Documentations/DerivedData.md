@@ -141,7 +141,7 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
   之后，由后台索引协调器按新设置重新派发为搜索准备的批次。后台索引总开关、或到达它们的 Heuristic Discovery 与
   Always Index 关着时没有批次可派，这些镜像就从文本与成员搜索里消失，直到下次派发批次或被打开——这是放掉索引的代价。
 - **为搜索准备**（`RuntimeEngine.prepareImageForSearch(at:transformer:keepsIndex:)`，提案
-  [依赖镜像为搜索建完语料就放掉索引](Evolutions/draft-corpus-first-search-indexing.md)）是后台索引为搜索准备的批次
+  [依赖镜像为搜索建完语料就放掉索引](Evolutions/0124-corpus-first-search-indexing.md)）是后台索引为搜索准备的批次
   （`RuntimeIndexingBatchMode.search`）对每个镜像发的一条命令，在服务进程里一次做完，**先查可搜、读回即止**：
   仓库的 `searchableCorpus(forImageAt:transformer:)` 对内存里或已登记存盘的同设置语料直接给摘要，否则对这一个
   镜像走 `restore` 读盘，读到就不打印：`keepsIndex` 为 false 时**不 dlopen、不建 section**，回

@@ -1,6 +1,6 @@
 # 2026-12-08 依赖镜像语料优先的自审
 
-来由：提案 [`corpus-first-search-indexing`](../Evolutions/draft-corpus-first-search-indexing.md) 实现完成后，对
+来由：提案 [`corpus-first-search-indexing`](../Evolutions/0124-corpus-first-search-indexing.md) 实现完成后，对
 `feature/corpus-first-search-indexing` 相对 `next`（`835ff4d8`）的全部改动做多轮独立审查：每轮新开一个审查者，只给
 diff 范围、提案、agent 指令文件与本清单。每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、以前修过没有。
 涉及的代码都是这条分支新写的，所以「`next` 上有没有」一律是没有，「以前修过没有」一律是没修过。

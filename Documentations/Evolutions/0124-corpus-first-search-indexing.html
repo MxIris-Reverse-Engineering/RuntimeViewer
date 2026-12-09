@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 依赖镜像为搜索建完语料就放掉索引（语料优先）</title>
+<title>0124 - 依赖镜像为搜索建完语料就放掉索引（语料优先）</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,16 +160,16 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 依赖镜像为搜索建完语料就放掉索引（语料优先）</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0124</span></p>
+  <h1><span class="proposal-number">0124</span> 依赖镜像为搜索建完语料就放掉索引（语料优先）</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-08</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-09</dd></div>
     <div><dt>作者</dt><dd>JH</dd></div>
-    <div><dt>实现分支</dt><dd><code>feature/corpus-first-search-indexing</code>（从 <code>next</code> 切出）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-corpus-first-search-indexing.md</code></dd></div>
+    <div><dt>实现分支</dt><dd><code>feature/corpus-first-search-indexing</code>（从 <code>next</code> 切出，以合并提交合回 <code>next</code>）</dd></div>
+    <div><dt>原文</dt><dd><code>0124-corpus-first-search-indexing.md</code></dd></div>
   </dl>
-  <p class="eyebrow">关联提案：0002 后台索引、0029 Find navigator、0061 派生数据、0065 降低引擎进程的常驻内存、0066 语料与交叉引用表只常驻用得着的部分、0081 系统镜像跨 engine 只存一份、0083 语料用一次性的 Swift section 打印。所属愿景：无。配套文档：待定，落地时登记。</p>
+  <p class="eyebrow">关联提案：0002 后台索引、0029 Find navigator、0061 派生数据、0065 降低引擎进程的常驻内存、0066 语料与交叉引用表只常驻用得着的部分、0081 系统镜像跨 engine 只存一份、0083 语料用一次性的 Swift section 打印。所属愿景：无。配套文档：实现说明是 <code>DerivedData.md</code> 第六节「语料仓库里，读取在哪一步」；使用指南是用户手册的 Indexing and Derived Data（Dependencies Searchable Without an Index 一节）与 Find and Cross References 两页。</p>
 </header>
 
 <nav class="toc" aria-label="目录">
@@ -199,14 +199,11 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="decide">
   <h2>要你定</h2>
   <div class="callout">
-    <p class="callout-title">实现完成，等用户看过后收尾。没有开放问题；留给你看的是检查点 C2：</p>
-    <ol>
-      <li>在本机编 Debug 版 App，Settings › Indexing 打开 Background Indexing、Depth 5，开 My Mac 窗口等批次跑完。</li>
-      <li>记本地 service 的 <code>vmmap --summary</code> malloc 在用量，对照同样步骤下打开「Keep Indexes of Dependencies」的数值。</li>
-      <li>Find 搜一个依赖镜像里的类型名能命中，点开结果能看到接口。</li>
-      <li>Report 里批次与 Searchable Interfaces 两行正常。</li>
-      <li>Settings › Indexing 里「Keep Indexes of Dependencies」紧跟 Depth 的位置与说明文字（第 5 步留下的界面验收）。</li>
-    </ol>
+    <p class="callout-title">已落地，没有要定的事。</p>
+    <ul>
+      <li>检查点 C2：用户在 App 里看过步骤 1–7，看时指出 Find 的默认范围仍叫 Indexed Images，于是补了第 8 步——默认范围改为 Searchable Images，Indexed Images 只搜已索引的镜像，Edit › Find 的菜单项改名 Find in Searchable Images…。</li>
+      <li>第 8 步的界面没有在 App 里再看过；收尾时编过整个 App，确认 App target 里的两处改动编得过。</li>
+    </ul>
   </div>
   <div class="callout callout-note">
     <p class="callout-title">审查后决定不修、接受的几处（详见决策日志）</p>
@@ -331,6 +328,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">20</td><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/…</code></td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>两个协调器与范围选择器的测试</td><td>每步的行为</td><td class="numeric">5、6</td></tr>
       <tr><td class="numeric">21</td><td><code>Documentations/Wiki/Indexing-and-Derived-Data.md</code>、<code>Settings-Reference.md</code>、<code>Find-and-Cross-References.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新开关、依赖镜像不常驻索引、哪些功能只覆盖有索引的镜像</td><td>用户手册与代码同批</td><td class="numeric">7</td></tr>
       <tr><td class="numeric">22</td><td><code>Documentations/DerivedData.md</code>、根 <code>AGENTS.md</code>（<em>Engine work is shared…</em> 一段）、<code>Documentations/Glossary.md</code>、<code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「有语料不等于已索引」一节补准备路径；后台工作一段补「依赖镜像建完语料即放」；术语「为搜索准备」；两条后续项</td><td>文档同批</td><td class="numeric">7</td></tr>
+      <tr><td class="numeric">23</td><td><code>RuntimeViewerCore/…/Search/RuntimeInterfaceSearchQuery.swift</code>、<code>RuntimeMemberSearchQuery.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加可选的 <code>isLimitedToIndexedImages</code>，不限时为 <code>nil</code>、不编码这个键</td><td>Indexed Images 范围要让引擎只读已索引的镜像；旧对端忽略这个键，而它本来就没有只有语料的镜像</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">24</td><td><code>RuntimeViewerCore/…/Search/RuntimeEngine+Search.swift</code> · <code>_searchInterfaces</code>、<code>_searchMembers</code></td><td><span class="tag tag-changed">修改</span></td><td>限定时把 <code>imagePaths</code> 收窄到此刻已索引的镜像（<code>searchedImagePaths(of:isLimitedToIndexedImages:indexedImagePaths:)</code>），摘要的「未建」也按收窄后的范围算</td><td>与搜索同一时刻取已索引清单，扩大范围的补搜照样只读已索引的</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">25</td><td><code>RuntimeViewerPackages/…/RuntimeViewerAppCore/Find/Query/FindMode.swift</code> · <code>FindScope</code>、<code>FindQuery</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>allSearchableImages</code>（默认、不加强调色）；<code>allIndexedImages</code> 改指只读已索引的镜像，编码不变</td><td>范围的名字与它搜的镜像对得上</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">26</td><td><code>RuntimeViewerPackages/…/RuntimeViewerAppCore/Find/Scope/FindScopeMenu.swift</code>、<code>Find/FindViewModel.swift</code>、<code>Find/Scope/FindScopeChooserViewModel.swift</code>、<code>Find/FindSession.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>菜单多一项 Searchable Images；文本与成员请求在 Indexed Images 下带 <code>isLimitedToIndexedImages: true</code></td><td>方案第 4 条</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">27</td><td><code>RuntimeViewerUsingAppKit/…/App/MainMenuController.swift</code>、<code>Find/FindViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>菜单项改名 Find in Searchable Images…；范围按钮的初始标题</td><td>菜单名与默认范围一致</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">28</td><td><code>RuntimeViewerCore/Tests/…/SearchPreparation/SearchableImagePathListTests.swift</code>、<code>RuntimeViewerPackages/Tests/…</code>（<code>FindViewModelTests</code>、<code>FindRecentQueriesTests</code>、<code>FindCrossReferenceTests</code>、<code>FindScopeChooserViewModelTests</code>、AppUI 的两个标题测试）</td><td><span class="tag tag-added">新增</span> / <span class="tag tag-changed">修改</span></td><td>限定搜索与线格式的测试；默认范围与标题改为 Searchable Images</td><td>第 8 步的行为</td><td class="numeric">8</td></tr>
+      <tr><td class="numeric">29</td><td><code>Documentations/Wiki/Find-and-Cross-References.md</code>、<code>Indexing-and-Derived-Data.md</code>、<code>Troubleshooting.md</code>、<code>Keyboard-Shortcuts.md</code>、<code>Browsing-Images-and-Objects.md</code>、<code>README.md</code>、<code>Documentations/Glossary.md</code></td><td><span class="tag tag-changed">修改</span></td><td>两个范围、菜单项新名字</td><td>用户手册与代码同批</td><td class="numeric">8</td></tr>
     </tbody>
   </table>
   </div>
@@ -345,7 +349,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><strong>引擎多一条命令：为搜索准备一个镜像</strong>（<code>RuntimeEngine.prepareImageForSearch(at:transformer:keepsIndex:)</code>），在服务进程里一次做完：语料仓库里已有、或派生数据里存着这个 Transformer 设置下的语料 → 直接登记为可搜（读摘要，放得下就整份读进内存），<strong>不 dlopen、不建索引</strong>；否则 dlopen、建两个 section、打印语料（照旧用一次性 Swift section）、存进派生数据，之后若调用方要求放掉、且索引是这次调用建出来的，就放掉这个镜像的 section；回复说明结果是「读回」还是「建出」、索引有没有留下。</li>
         <li><strong>后台索引的批次分两种</strong>：照旧建索引的，和为搜索准备的。为搜索准备的批次里，根镜像保留索引，沿依赖展开出来的镜像放掉索引；「Keep Indexes of Dependencies」开着时全部保留。语料开关关着、或引擎的服务进程不是这一版时，批次照旧建索引。</li>
         <li><strong>依赖展开在「为搜索准备」时穿过已索引的镜像</strong>：已索引的根照样往下读它的依赖；跳过的判据从「已索引」换成「已可搜」（这个 Transformer 设置下语料在内存或在盘上）。</li>
-        <li><strong>搜索范围改按「有语料」算</strong>：引擎多一条跨镜像的查询 <code>searchableImagePathList()</code>（内存里的与存盘的语料）；Find 的范围选择器列出它与已索引镜像的并集；Report 与 Find 的摘要照旧。</li>
+        <li><strong>搜索范围改按「有语料」算</strong>：引擎多一条跨镜像的查询 <code>searchableImagePathList()</code>（内存里的与存盘的语料）；Find 的范围选择器列出它与已索引镜像的并集；Report 与 Find 的摘要照旧。Find 的范围菜单分成两项：默认的 <strong>Searchable Images</strong> 搜所有有语料的镜像（即原来的行为），<strong>Indexed Images</strong> 回到它字面的意思，文本与成员搜索只读此刻已索引的镜像——由引擎在搜索时按自己的已索引清单收窄（查询的 <code>isLimitedToIndexedImages</code>）；Edit › Find 的「Find in Indexed Images…」改名「Find in Searchable Images…」，快捷键不变（第 8 步，C2 之前补上）。</li>
         <li><strong>App 一侧接上</strong>：后台索引协调器给为搜索准备的批次带上当前 Transformer 设置与保留规则；语料协调器订阅新的 <code>imageDidBecomeSearchablePublisher</code>，把读回或建出的镜像记成「已建好」，不再为它们另发构建请求；改 Transformer 设置时，后台索引协调器重新派发为搜索准备的批次。</li>
         <li><strong>不放掉索引的情形</strong>：批次的根；用户打开过的镜像（服务进程记下经前台加载命令建出索引的镜像，准备途中被打开的也算）；不在 dyld shared cache 里、没有派生数据可退的镜像；调用前就已索引的镜像。被放掉的镜像以后被打开，照现有路径按需建索引，之后一直保留。</li>
       </ol>
@@ -484,7 +488,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><strong>后台索引协调器</strong>：派发 Heuristic Discovery 与勾了 Recursive 的 Always Index 批次时，语料开关开着就用 <code>.search(transformer: currentTransformer, keepsDependencyIndexes: settings.indexing.keepsDependencyIndexes)</code>，否则 <code>.index</code>；没勾 Recursive 的 Always Index 行（深度 0，只有根）照旧 <code>.index</code>。Transformer 设置变化后，挂在语料协调器的 <code>corporaRebuilt</code> 上重新派发（接线在 <code>RuntimeEngineBackgroundWork</code>）：语料协调器的重建会清掉已登记的存盘语料，各自计时的话这次清理可能把新批次刚准备好的镜像也清掉。重新派发前先取消在途的批次，因为 Manager 按根去重不看 <code>mode</code>（判据是 <code>isCancelledOnTransformerChange(_:transformer:recursiveRowIdentifiers:isOnThisEngine:)</code>）：本引擎上凡是为搜索派发的批次（Heuristic Discovery 与勾了 Recursive 的行）都取消，除非已在新设置下准备——不论实际跑成哪种 <code>mode</code>，服务进程不是同一版本的引擎把它们跑成 <code>.index</code>，拿回旧批次就不会再按新设置把借用镜像交给所有者；shared cache 所有者那边只取消 Transformer 不同的 <code>.search</code> 批次，借用方用新设置交过去的批次与所有者自己的 <code>.index</code> 批次不受影响；主程序批次的 reason 用 <code>.appLaunch</code>（与引擎重连时重派相同），勾了 Recursive 的行先移出「已派发」集合再走 <code>startAlwaysIndexBatches()</code>。开关的改变只影响之后派发的批次。设置页上开关放在 Heuristic Discovery 一节、紧跟 Depth，只在总开关关着时变灰（它同样作用于勾了 Recursive 的 Always Index 行）。</li>
         <li><strong>语料协调器</strong>：订阅 <code>imageDidBecomeSearchablePublisher</code>：<code>.restored</code> 记入 <code>restoredImagesByImagePath</code>，<code>.built</code> 记 <code>buildStatesByImagePath[path] = .built(summary)</code> 并进 <code>finishedBuilds</code>，两者都发 <code>corpusBuilt</code>（Find 的搜索在跑时随之扩大范围）、刷新覆盖情况；不为这些镜像另发构建请求。结果的 <code>isIndexed</code> 为 true 的镜像记进 Transformer 重建要请求的镜像（<code>requestedImagePaths</code>）：它们有索引，重建时构建请求直接重印，后台索引关着也不掉出搜索；<code>isIndexed</code> 为 false 的不记，由后台索引协调器重新派发——后台索引关着时它们要等下次派发批次或被打开才重新可搜，这是放掉索引的代价。</li>
         <li><strong>Find 的范围选择器</strong>：列出两份清单的并集；<code>searchableImagePathList</code> 失败（旧对端）时只列已索引的。</li>
+        <li><strong>Find 的两个整体范围</strong>（第 8 步）：<code>FindScope.allSearchableImages</code> 是默认，<code>FindSession</code> 发出的文本与成员查询 <code>imagePaths</code> 为 <code>nil</code>；<code>allIndexedImages</code> 同样发 <code>nil</code>，但带 <code>isLimitedToIndexedImages: true</code>，由服务进程在搜索的那一刻按自己的已索引清单收窄——不在 App 一侧先取清单，免得清单与搜索之间有空档，搜索途中新建好语料的镜像经扩大范围补搜时也照样只读已索引的。关系搜索与交叉引用本来只读索引，两个范围下相同。保存过的最近搜索里的 <code>allIndexedImages</code> 照旧解码成 Indexed Images：本提案之前两者是同一批镜像，结果不变。</li>
       </ul>
+<pre><code>FindScope            text / members request                          service process
+-----------          ----------------------                          ---------------
++ allSearchableImages  imagePaths: nil                               every image with a corpus
+~ allIndexedImages     imagePaths: nil, isLimitedToIndexedImages ─►  ∩ indexedImagePaths()
+  currentImage         imagePaths: [sidebar image]                   as before
+  images(set)          imagePaths: set                               as before</code></pre>
     </div>
   </details>
 
@@ -582,6 +593,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li>用户原来依赖「后台索引过的依赖镜像出现在 Open Quickly 对象搜索、关系搜索、交叉引用里」的，替代路径：打开这个开关，或把这些镜像加进 Always Index。</li>
     <li>打开一个被放掉索引的镜像要重新建索引：小镜像不到 1 秒，SwiftUI 这类大框架 Release 下约 4 秒，进度照旧显示。</li>
     <li>Find 的范围选择器多列出只有语料、没有索引的镜像。</li>
+    <li>Find 的范围菜单多一项 <strong>Searchable Images</strong> 并成为默认；<strong>Indexed Images</strong> 只搜此刻已索引的镜像，不加强调色的是 Searchable Images。Edit › Find 的菜单项改名 <strong>Find in Searchable Images…</strong>（⇧⌘F 不变）。</li>
     <li>有派生数据时，后台索引的批次快得多（读回不打开），Report 里这些镜像照旧显示完成。</li>
   </ul>
   <h3>可发现性</h3>
@@ -594,6 +606,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li>设置文件多一个带默认值的字段，旧文件读成 <code>false</code>；降级到旧版时旧版忽略这个键。</li>
     <li>派生数据的文件格式、变体都不变。</li>
     <li>新命令只发给同一版本的服务进程，注入的进程与网络对端照旧。</li>
+    <li>搜索查询多一个可选键 <code>isLimitedToIndexedImages</code>，只在 Indexed Images 范围下出现；旧对端忽略它、搜全部有语料的镜像，与限定的结果相同，因为旧版本不会让镜像只有语料没有索引。最近搜索里存的 <code>allIndexedImages</code> 照旧读成 Indexed Images；降级到旧版时，存了 <code>allSearchableImages</code> 的那几条读不出、被丢掉，其余照旧。</li>
   </ul>
   <h3>平台与最低版本、发布</h3>
   <ul>
@@ -615,8 +628,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">C1</td><td>检查点：5 层依赖在引擎进程里的常驻量</td><td>1–4</td><td><span class="tag tag-added">通过</span></td><td>见下方 C1 表。</td></tr>
       <tr><td class="numeric">5</td><td>设置开关与后台索引协调器</td><td>4</td><td><span class="tag tag-added">完成</span></td><td>AppCore 测试全过（两轮 15 + 14 个测试）；先红：编译报 <code>no member 'keepsDependencyIndexes'</code>；变异检查：去掉「重新派发前先取消旧批次」后 <code>transformerChangeCancelsTheSearchBatchUnderWay</code> 超时失败；回归 13 个套件 88 个测试通过。设置页界面留给 C2。</td></tr>
       <tr><td class="numeric">6</td><td>语料协调器与 Find 的范围选择器</td><td>3、5</td><td><span class="tag tag-added">完成</span></td><td>4 个套件 32 个测试全过（Ultra load 约 91）；先红：五条行为测试等待超时、旧对端那条通过；回归 42 个套件 268 个测试，只有 <code>FindCrossReferenceTests</code> 的 Call Hierarchy 一条满载超时、单独重跑通过（已知偶发）。</td></tr>
-      <tr><td class="numeric">C2</td><td>检查点：App 里的 5 层依赖</td><td>5、6</td><td><span class="tag">要你看</span></td><td>agent 没有在本机启动 App（公司那台不编 RuntimeViewer）；合进常驻检出后照「要你定」里的清单走一遍。</td></tr>
+      <tr><td class="numeric">C2</td><td>检查点：App 里的 5 层依赖</td><td>5、6、8</td><td><span class="tag tag-added">通过</span></td><td>用户在 Ultra 上用合入步骤 1–7 的 Debug 版 App 走了一遍，看时指出 Find 的默认范围仍叫 Indexed Images，由此补了第 8 步；之后用户要求收尾，第 8 步的界面没有在 App 里再看过。收尾时编了整个 App（Tuist workspace，Debug，不签名）确认第 8 步在 App target 里的两处改动编得过，没有启动 App。</td></tr>
       <tr><td class="numeric">7</td><td>文档</td><td>6</td><td><span class="tag tag-added">完成</span></td><td>workflow 里「Check links between pages」脚本本地跑退出码 0，新锚点逐个对照标题核对。手册 Indexing 页新增「Dependencies Searchable Without an Index」一节（附 C1 数字），Settings Reference 加开关一行，Find 页两处改写；<code>DerivedData.md</code> 第六节、根 <code>AGENTS.md</code>、术语表、提案索引四条后续项。</td></tr>
+      <tr><td class="numeric">8</td><td>Find 的两个整体范围</td><td>6</td><td><span class="tag tag-added">完成</span></td><td>Core 8 个套件 89 个测试全过；先红：只加字段、引擎不收窄时 <code>searchLimitedToIndexedImagesSkipsImagesWithoutIndex</code> 五处断言失败。Packages 的 Find 与边界守卫 214 + 28 个测试全过；先红：菜单接好、请求不带限制时 <code>indexedImagesScopeLeavesOutImagesWithoutIndex</code> 的文本与成员两处失败（成员原先搜 <code>init</code> 分不出两个范围，改搜 <code>retain</code>）。手册链接检查退出码 0。</td></tr>
     </tbody>
   </table>
   </div>
@@ -650,6 +664,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><strong>5</strong>：<code>keepsDependencyIndexesDefaultsToOff</code>；<code>settingsWithoutTheKeyDecodeAsOff</code>；<code>heuristicBatchIsDispatchedForSearchWhenCorporaAreOn</code>；<code>batchIsDispatchedForIndexingWhenCorporaAreOff</code>；<code>nonRecursiveAlwaysIndexRowIsDispatchedForIndexing</code>；<code>transformerChangeRedispatchesSearchBatches</code>；<code>toggleTakesEffectOnTheNextDispatch</code>；另加 <code>recursiveAlwaysIndexRowIsDispatchedForSearchWhenCorporaAreOn</code>、<code>transformerChangeCancelsTheSearchBatchUnderWay</code>、<code>transformerChangeCancelsBatchesDispatchedForSearchWhateverTheirMode</code> 与 <code>keepsDependencyIndexesRoundTripsThroughTheSettingsFile</code></li>
         <li><strong>6</strong>：<code>preparedImageIsRecordedAsBuiltWithoutABuildRequest</code>（<code>keepsIndex</code> 取 false 与 true 各一遍）；<code>restoredImageIsListedAsRestored</code>；<code>preparedImageWidensTheRunningSearch</code>；<code>transformerRebuildDoesNotRequestImagesWithoutIndex</code>；<code>transformerRebuildRequestsImagesPreparedWithTheirIndex</code>；<code>scopeChooserListsSearchableImagesBesideIndexedOnes</code>；另加 <code>scopeChooserListsIndexedImagesOfAnEngineOfAnotherBuild</code></li>
         <li><strong>7</strong>：用户手册三页、<code>DerivedData.md</code>、根 <code>AGENTS.md</code> 的后台工作一段、术语表与提案索引的后续项都与实现一致</li>
+        <li><strong>8</strong>：<code>searchLimitedToIndexedImagesSkipsImagesWithoutIndex</code>；<code>indexedImagesLimitKeepsTheWireFormat</code>；<code>indexedImagesScopeLeavesOutImagesWithoutIndex</code>；范围菜单、按钮标题、默认范围与最近搜索标题的既有测试改为 Searchable Images 在前、Indexed Images 加强调色</li>
       </ul>
       <p>收尾时判断：要不要配套专题文章（「为搜索准备」的保留规则是调用方契约，倾向写进 <code>DerivedData.md</code> 的一节而非另写）；有没有新术语（「为搜索准备 / search preparation」，倾向登记）。结论写进决策日志。</p>
     </div>
@@ -659,7 +674,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>27 条，最近一条：整体自审第 3 轮（最后一轮）</summary>
+    <summary>30 条，最近一条：落地，状态改为 Implemented，编号 0124</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -692,6 +707,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-08</td><td>新测试的等待上限放宽到 180 秒</td><td>修复前那份代码的 Core 与 Packages 全量里，<code>transformerChangeCancelsTheSearchBatchUnderWay</code> 在 Ultra 负载约 25 时等满 60 秒超时，单独连跑三次都过。这组测试要真的索引、打印 Foundation 一类镜像，与项目里同类测试一样给足时间。其余失败都在项目记录的既有红灯里（注入载荷、交叉引用预建、Call Hierarchy、标题栏副标题、图标渲染、Owner 任务等满载偶发）。</td></tr>
           <tr><td class="numeric">2026-12-08</td><td>整体自审第 2 轮：复核 R1-1、R1-2 已修好，R1-3、CF.4 的拒绝成立；新发现 R2-1 至 R2-5 都修</td><td>R2-1：借用方交给所有者、要保留索引的镜像，被所有者按 <code>isUnderWay</code> 去重吞掉，留给不保留索引的搜索批次。改为 <code>isUnderWay(_:keepingIndex:)</code>：在途批次是 <code>.index</code> 或已把它列入保留集合才算接手；在 <code>.search</code> 批次里还是待处理的依赖，就加进那个批次的保留集合；已在不保留索引地准备或做完，就另起保留索引的批次。回归测试 <code>handedOverImageKeepsItsIndexInAnOwnerBatchNotAtItYet</code>、<code>handedOverImageIsPreparedAgainWhenTheOwnerBatchIsAtIt</code>。R2-2：服务进程不是同一版本的借用方改 Transformer 后重新派发落空（自己的批次跑成 <code>.index</code>、没被取消，按根去重拿回旧批次）。改为凡是为搜索派发的批次（Heuristic 的 <code>.appLaunch</code>、<code>.settingsEnabled</code> 与勾了 Recursive 的行）不论跑成什么 mode 都先取消（<code>isCancelledOnTransformerChange</code>），所有者那边仍只取消 Transformer 不同的 <code>.search</code> 批次；回归测试 <code>transformerChangeCancelsBatchesDispatchedForSearchWhateverTheirMode</code>。R2-3：前台请求要等 section 与对象列表都取完才记进集合，中间有空档可能被放掉；改为请求一开始就记（加载失败时镜像留在集合里，后果只是别的加载建出的索引不会被放掉）。回归测试 <code>loadingAnImageRecordsItBeforeItsSectionsAreBuilt</code>、<code>listingObjectsRecordsTheImageBeforeItsSectionsAreBuilt</code> 只能测「先记、后建」的顺序：section 在工厂 actor 里建，没有能卡住的点，修复前的红灯依赖 AppKit 建索引够慢。R2-4：提案各步行为清单里的测试名按代码核对改正。R2-5：根 <code>AGENTS.md</code> 里本提案加的内容压成一句指向 <code>DerivedData.md</code> 第六节（文件仍约 79 KB，超出上限是既有问题）。</td></tr>
           <tr><td class="numeric">2026-12-08</td><td>整体自审第 3 轮（最后一轮）：复核第 2 轮五条都修好；新发现 R3-1、R3-2 修，R3-4 只加注释，R3-3 不修</td><td>R3-1：<code>.search</code> 展开一路走到底，依赖里有解析不了或打不开的镜像时，每次派发都起一个只装失败项的批次（以前修掉的「0 个镜像的批次」换了形态回来）。改为 <code>.search</code> 下至少有一个待处理项才起批次（<code>givesWork(_:toBatchIn:)</code>），<code>.index</code> 不变；回归测试 <code>searchBatchOfFailedItemsOnlyStartsNoBatch</code>（守卫 <code>searchBatchListsFailedItemsBesideWork</code>）。R3-2：经准备而保留索引的镜像不在语料协调器的重建清单里，后台索引关着时改 Transformer，主程序与 Always Index 的根会从搜索里消失。改为准备结果 <code>isIndexed</code> 为 true 的都记进 <code>requestedImagePaths</code>；回归测试 <code>transformerRebuildRequestsImagesPreparedWithTheirIndex</code>。被放掉索引的依赖在后台索引关着时改 Transformer 会掉出搜索、直到下次批次或被打开，这是没有索引的代价，不修，用户手册与 <code>DerivedData.md</code> 写明了前提。R3-4：验收测试的派生数据用环境变量指定的目录而不用 <code>DerivedDataTestDirectory</code>，是因为三个 exit test 进程要共用同一目录，只加注释说明。R3-3：两个不经同一 Manager 去重的准备同时处理同一镜像时报告的状态可能不准，现实里只有 Manager 调准备、内部有去重，不修。第 3 轮的修复没有经过下一轮复审。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>实现完成，待用户看过后收尾</td><td>收工前在 Ultra 上对最终代码跑全量（Debug）：Core 996 个、Packages 1177 个测试。失败的都在项目记录的既有红灯里，或是全量并行时的满载偶发，单独重跑都通过：交叉引用预建的 analyzer 重建、注入载荷两条、Call Hierarchy、标题栏副标题、语料构建保持活动、窗口共享 Report 的语料构建、Owner 任务两条、书签等对象列表；另三条清单外的（<code>ContentImageViewModelTests</code>、<code>RuntimeLocalSocketConnectionTests</code> 的「Multiple handlers by different names」、上一轮的 <code>RuntimeInterfaceCorpusStoreTests</code> 打印并发）单独重跑全过。本分支新加的测试在全量里全部通过。C1 的读数是第 1 轮修复后测的，第 2、3 轮只改了交接、重新派发与重建清单，没有重跑。文档：用户手册三页、<code>DerivedData.md</code> 第六节、根 <code>AGENTS.md</code>、术语表、提案索引的后续项都已同批更新；<code>DerivedData.md</code> 第六节承担实现说明，不另写专题文章；新术语「为搜索准备」已登记。检查点 C2（在 App 里看）留给用户。网页版已按最终原文整页重新生成；落地步骤对改动地图的行号引用改正。</td></tr>
+          <tr><td class="numeric">2026-12-08</td><td>Find 的范围拆成 Searchable Images 与 Indexed Images，补第 8 步</td><td>实现从公司那台转到 Ultra 继续。用户看 C2 时指出 Find 的默认范围仍叫 Indexed Images，而它早已同时搜没有索引、只有语料的依赖。用户定：保留 Indexed Images 并回到字面意思，只搜已索引的镜像；新增 Searchable Images 搜所有可搜的镜像并设为默认；Edit › Find 的菜单项一并改名 Find in Searchable Images…。实现者定的：由服务进程在搜索时按自己的已索引清单收窄（查询的可选键 <code>isLimitedToIndexedImages</code>），不在 App 一侧先取清单，清单与搜索同一时刻、扩大范围的补搜也照样受限；<code>allIndexedImages</code> 的编码不变，旧的最近搜索读成 Indexed Images；关系搜索与交叉引用两个范围相同，手册写明。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>落地：状态改为 Implemented，编号 0124</td><td>用户看过 C2 后要求收尾。收尾时在功能检出上用 Tuist workspace 编了整个 App（<code>RuntimeViewer macOS</code>，Debug，不签名）→ 退出码 0，第 8 步在 App target 里改的两个文件都在编译之列；第 8 步的界面用户没有在 App 里再看过。测试沿用第 8 步在最终代码上的那次结果（Core 89 个、Packages 的 Find 与边界守卫 242 个，全过），之后只改了文档。配套文档：<code>DerivedData.md</code> 第六节承担实现说明，用户手册 Indexing and Derived Data 与 Find and Cross References 两页是使用指南，已登记到头部；「为搜索准备」已登记进术语表，第 8 步没有新术语（Searchable Images 与 Indexed Images 是界面上的名字，手册已写）。网页版补齐第 8 步并改为 0124。没做的：Open Quickly 的对象搜索、关系搜索与交叉引用覆盖放掉了索引的镜像，以及读回语料的两处开销，都在提案索引的「暂缓的后续项」里。</td></tr>
         </tbody>
       </table>
       </div>
