@@ -349,7 +349,7 @@ output.toggleExpansion
 
 ## 落地步骤
 
-1. **智能展开的规则** —— 改动地图第 1、2 行
+1. **智能展开的规则**（已完成） —— 改动地图第 1、2 行
    - 行为：`plainFolderExpandsOnlyItself`
    - 行为：`rootGroupExpandsOnlyItself`
    - 行为：`versionedFrameworkExpandsFoldersDownToItsBinary`
