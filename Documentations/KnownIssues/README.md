@@ -378,7 +378,9 @@ when picking up follow-up work.
   `sidebar-smart-folder-expansion`: a double-click on a folder of the image list
   expands it by what it is, a plain folder one level and a bundle down to its
   binaries; Sidebar Max Expansion Depth removed). `SE.1`–`SE.5` from the first
-  round, all fixed.
+  round, all fixed. `SE.6`–`SE.9` from the second: three fixed (two places the
+  first fix missed, a test that now counts row updates, a comment), and one not
+  fixed (computing the rows to expand before a collapse).
 - [2026-12-08-corpus-first-search-indexing-review-findings.md](2026-12-08-corpus-first-search-indexing-review-findings.md) —
   self-review of `feature/corpus-first-search-indexing` (proposal
   `corpus-first-search-indexing`). `CF.1`–`CF.2` from the first round, fixed

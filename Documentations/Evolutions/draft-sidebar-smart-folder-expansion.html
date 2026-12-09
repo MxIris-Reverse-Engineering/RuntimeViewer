@@ -324,7 +324,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeViewerAppCore/Sidebar/Root/SidebarRootViewModel.swift</code> · <code>Output.toggleExpansion</code></td><td><span class="tag tag-changed">修改</span></td><td><code>(item:, maxDepth:)</code> 改成 <code>(item:, itemsToExpand:)</code></td><td>不再读深度设置</td><td class="numeric">2</td></tr>
       <tr><td><code>Tests/RuntimeViewerAppCoreTests/SidebarRootViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>断言 <code>itemsToExpand</code></td><td>跟上输出的新形状</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/AppKit/StatefulOutlineView.swift</code> · <code>expandItems(_:)</code></td><td><span class="tag tag-added">新增</span></td><td>公开方法，交给已有的 <code>expandLevelByLevel(_:)</code></td><td>复用逐层批量展开</td><td class="numeric">2</td></tr>
-      <tr><td><code>Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>嵌套项一次全展开；不在树里的项跳过</td><td>锁住批量展开</td><td class="numeric">2</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>嵌套项不论顺序都展开、每层一次行更新；同层的行一次行更新；不在树里的项跳过</td><td>锁住批量展开</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUsingAppKit/.../Sidebar/Root/SidebarRootViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>已展开则收起，否则 <code>expandItems(itemsToExpand)</code></td><td>接上新输出</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/AppKit/NSOutlineView+ExpandToDepth.swift</code></td><td><span class="tag tag-removed">删除</span></td><td>整个文件</td><td>唯一调用方已不用</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerSettings/Settings+Types.swift</code> · <code>sidebarMaxExpansionDepth</code></td><td><span class="tag tag-removed">删除</span></td><td>属性与文档注释</td><td>规则不再有可调数字</td><td class="numeric">3</td></tr>
@@ -467,7 +467,7 @@ output.toggleExpansion
   <h2>落地步骤</h2>
   <ol>
     <li><strong>智能展开的规则</strong>（已完成；改动地图第 1、2 行）—— <code>plainFolderExpandsOnlyItself</code>、<code>rootGroupExpandsOnlyItself</code>、<code>versionedFrameworkExpandsFoldersDownToItsBinary</code>、<code>frameworkExpandsNestedBundleFoldersButNotNestedBundles</code>、<code>flatFrameworkExpandsOnlyItself</code>、<code>applicationExpandsContentsMacOSFrameworksPlugInsAndXPCServices</code>、<code>parentsComeBeforeTheirChildren</code>、<code>leafExpandsNothing</code>、<code>folderWhoseChildrenAreAllFilteredOutIsNotExpanded</code>、<code>nestedBundleExpandsDownToItsOwnBinary</code></li>
-    <li><strong>ViewModel 输出、批量展开与视图接线</strong>（已完成；第 3–8 行）—— <code>clickingFolderTogglesExpansionWithItsSmartExpansionItems</code>、<code>clickingFrameworkTogglesExpansionDownToItsBinary</code>、<code>expandItemsExpandsNestedItemsParentsFirstInOnePass</code>、<code>expandItemsSkipsItemsNotInTheTree</code></li>
+    <li><strong>ViewModel 输出、批量展开与视图接线</strong>（已完成；第 3–8 行）—— <code>clickingFolderTogglesExpansionWithItsSmartExpansionItems</code>、<code>clickingFrameworkTogglesExpansionDownToItsBinary</code>、<code>expandItemsExpandsNestedItemsInOneRowUpdatePerLevel</code>、<code>expandItemsExpandsSiblingsInOneRowUpdate</code>、<code>expandItemsSkipsItemsNotInTheTree</code></li>
     <li><strong>删除展开深度设置</strong>（已完成；第 9–11 行）—— <code>eachPersistedPropertyPersistsOnItsOwn</code>（<code>general</code> 一项改用 <code>terminatesAfterLastWindowClosed</code>）、<code>decodingSettingsWithTheRemovedExpansionDepthKeySucceeds</code></li>
     <li><strong>用户手册与提案收尾</strong>（已完成；第 12–15 行）—— Wiki 三处与新行为一致；本提案登记两处索引</li>
   </ol>
@@ -477,7 +477,7 @@ output.toggleExpansion
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>8 条，最近一条：自审第 1 轮，5 条全部修掉</summary>
+    <summary>9 条，最近一条：自审第 2 轮</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -487,10 +487,11 @@ output.toggleExpansion
           <tr><td class="numeric">2026-12-09</td><td>可选工序</td><td>带验收、独立方案对比、做小实验都没用。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>自定的假设</td><td>嵌套 bundle 只露出、不展开；按种类而非目录名判断；删除展开深度设置；不设展开上限。均写进简报，待用户确认。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>Accepted</td><td>用户批准，开始实现；嵌套 bundle 只露出、删除展开深度设置两条假设经用户确认。实现方式：在当前会话里做，不带验收。</td></tr>
-          <tr><td class="numeric">2026-12-09</td><td><code>expandItems(_:)</code> 的签名</td><td>详细设计写的是 <code>some Sequence&lt;AnyHashable&gt;</code>，实现改成对 <code>Hashable</code> 元素泛型：<code>[SidebarRootCellViewModel]</code> 不能直接当 <code>Sequence&lt;AnyHashable&gt;</code> 传，泛型让调用点不必逐个转换。行为不变。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td><code>expandItems(_:)</code> 的签名</td><td>详细设计写的是 <code>some Sequence&lt;AnyHashable&gt;</code>，实现改成对 <code>Hashable</code> 元素泛型：<code>[SidebarRootCellViewModel]</code> 不能直接当 <code>Sequence&lt;AnyHashable&gt;</code> 传，泛型让调用点不必逐个转换。行为不变；文档注释也写明项按任何顺序给都行，调用方不必父在前。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>补一条规则测试</td><td>第 1 步多了 <code>nestedBundleExpandsDownToItsOwnBinary</code>：双击嵌套 bundle 时它按同一规则展开到自己的二进制。第 3 步的持久化覆盖沿用已有的 <code>eachPersistedPropertyPersistsOnItsOwn</code>，不另建同义测试。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>收尾两项判断</td><td>配套文档：使用说明就是用户手册改写的那一段，不另写实现说明；新术语：无。</td></tr>
           <tr><td class="numeric">2026-12-09</td><td>自审第 1 轮</td><td>独立审查 5 条（2 一般、3 建议），全部修掉，记进已裁决清单（SE.1–SE.5）：网页版跟上提案；<code>smartExpansionItems</code> 改成 internal；手册不再说子行「保持收起」；补上收尾两项判断；排障条目改写成 ⌥-点击展开三角的版本。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>自审第 2 轮</td><td>第一部分 clean、3 条建议；复核时补上 SE.3 漏掉的两处（SE.6）；测试用数 <code>beginUpdates()</code> 的子类锁住「每层一次行更新」（SE.8），提案里 <code>expandItems(_:)</code> 的注释写明不必父在前（SE.9）；收起时也先算一遍要展开的行，不修（SE.7）。</td></tr>
         </tbody>
       </table>
       </div>

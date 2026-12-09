@@ -7,13 +7,16 @@ import RuntimeViewerUI
 @Suite("StatefulOutlineView expandItems")
 @MainActor
 struct StatefulOutlineViewExpandItemsTests {
-    @Test("nested items open together, parents first or not")
-    func expandItemsExpandsNestedItemsParentsFirstInOnePass() {
+    @Test("nested items open together, one row update per level, parents first or not")
+    func expandItemsExpandsNestedItemsInOneRowUpdatePerLevel() {
         let tree = ExpansionTree()
         let outlineView = makeOutlineView(showing: tree)
 
         // Children before parents: the outline still has to open each row once the row above it has.
         outlineView.expandItems([tree.nestedBundles, tree.current, tree.versions, tree.framework])
+
+        // Four levels, four row updates; expanding row by row would open none.
+        #expect(outlineView.rowUpdateCount == 4)
 
         #expect(outlineView.isItemExpanded(tree.framework))
         #expect(outlineView.isItemExpanded(tree.versions))
@@ -24,6 +27,19 @@ struct StatefulOutlineViewExpandItemsTests {
         #expect(visibleIdentifiers(in: outlineView) == [
             "framework", "versions", "current", "binary", "nestedBundles", "nestedBundle", "resources",
         ])
+        withExtendedLifetime(tree) {}
+    }
+
+    @Test("rows of one level open in a single row update")
+    func expandItemsExpandsSiblingsInOneRowUpdate() {
+        let tree = ExpansionTree()
+        let outlineView = makeOutlineView(showing: tree)
+
+        outlineView.expandItems([tree.framework, tree.versions, tree.resources])
+
+        #expect(outlineView.isItemExpanded(tree.versions))
+        #expect(outlineView.isItemExpanded(tree.resources))
+        #expect(outlineView.rowUpdateCount == 2)
         withExtendedLifetime(tree) {}
     }
 
@@ -44,8 +60,8 @@ struct StatefulOutlineViewExpandItemsTests {
 
     // MARK: - Helpers
 
-    private func makeOutlineView(showing tree: ExpansionTree) -> StatefulOutlineView {
-        let outlineView = StatefulOutlineView()
+    private func makeOutlineView(showing tree: ExpansionTree) -> RowUpdateCountingOutlineView {
+        let outlineView = RowUpdateCountingOutlineView()
         let column = NSTableColumn(identifier: .init("primary"))
         outlineView.addTableColumn(column)
         outlineView.outlineTableColumn = column
@@ -59,7 +75,17 @@ struct StatefulOutlineViewExpandItemsTests {
     }
 }
 
-// MARK: - Fixture tree
+// MARK: - Fixture outline and tree
+
+/// Counts the row updates (`beginUpdates()`) run on it from the moment it is made.
+private final class RowUpdateCountingOutlineView: StatefulOutlineView {
+    private(set) var rowUpdateCount = 0
+
+    override func beginUpdates() {
+        rowUpdateCount += 1
+        super.beginUpdates()
+    }
+}
 
 /// framework
 /// ├─ versions

@@ -157,7 +157,7 @@ bundle 的规则不按名字认 `PlugIns`、`XPCServices`、`Frameworks`：它�
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Sidebar/Root/SidebarRootViewModel.swift` · `Output.toggleExpansion` | 修改 | 元组从 `(item:, maxDepth: Int)` 改成 `(item:, itemsToExpand: [SidebarRootCellViewModel])`，取 `item.smartExpansionItems` | 不再读深度设置 | 2 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/SidebarRootViewModelTests.swift` · `clickingFolderTogglesExpansion` | 修改 | 断言 `itemsToExpand` 而不是 `maxDepth` | 跟上输出的新形状 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/StatefulOutlineView.swift` · `expandItems(_:)` | 新增 | 公开方法，把给定的项交给已有的 `expandLevelByLevel(_:)` | 复用逐层批量展开，视图控制器不再一个个展开 | 2 |
-| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift` | 新增 | 父在前的嵌套项一次全展开；不在树里的项被跳过 | 锁住批量展开 | 2 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/StatefulOutlineViewExpandItemsTests.swift` | 新增 | 嵌套项不论顺序都展开、每层一次行更新（数 `beginUpdates()`）；同层的行一次行更新；不在树里的项被跳过 | 锁住批量展开 | 2 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Sidebar/Root/SidebarRootViewController.swift` | 修改 | `toggleExpansion` 收到后：已展开则收起，否则 `outlineView.expandItems(itemsToExpand)` | 接上新输出 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/NSOutlineView+ExpandToDepth.swift` | 删除 | 整个文件 | 唯一调用方已不用，死代码 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+Types.swift` · `Settings.General.sidebarMaxExpansionDepth` | 删除 | 属性与文档注释 | 规则不再有可调数字 | 3 |
@@ -223,7 +223,8 @@ extension SidebarRootCellViewModel {
     /// The rows a double-click on this collapsed row expands, this row first and every row before its
     /// children: a plain folder expands itself alone, showing what is in it; a bundle also expands every
     /// plain folder inside it — `Versions/A`, `Contents/MacOS`, `Frameworks`, `XPCServices`, `PlugIns` —
-    /// down to its binaries and to the bundles nested in it, which show collapsed. Empty for a leaf.
+    /// down to its binaries and to the bundles nested in it, which it lists without expanding. A row
+    /// expanded before keeps its state, as AppKit keeps it under a collapsed row. Empty for a leaf.
     ///
     /// Follows the children the row shows (`children`, the filtered ones while a filter is on).
     var smartExpansionItems: [SidebarRootCellViewModel] {
@@ -269,8 +270,10 @@ toggleExpansion: input.clickedNode
 
 ```swift
 // StatefulOutlineView, under // MARK: - Expanding Many Rows
-/// Expands `items`, parents first, in one row update per level of the tree. An item whose parent is
-/// collapsed and not among `items` gets no row and is left out, as is an item no longer in the tree.
+/// Expands `items`, in whatever order they come, in one row update per level of the tree
+/// (`expandLevelByLevel(_:)`), never one row at a time. An item has a row, and so can be
+/// expanded, only once every item above it is expanded: an item below a collapsed row that is
+/// not among `items`, or one no longer in the tree, is left out.
 public func expandItems<Item: Hashable>(_ items: some Sequence<Item>) {
     expandLevelByLevel(Set(items.map { AnyHashable($0) }))
 }
@@ -365,7 +368,8 @@ output.toggleExpansion
 2. **ViewModel 输出、批量展开与视图接线**（已完成） —— 改动地图第 3–8 行
    - 行为：`clickingFolderTogglesExpansionWithItsSmartExpansionItems`
    - 行为：`clickingFrameworkTogglesExpansionDownToItsBinary`
-   - 行为：`expandItemsExpandsNestedItemsParentsFirstInOnePass`
+   - 行为：`expandItemsExpandsNestedItemsInOneRowUpdatePerLevel`
+   - 行为：`expandItemsExpandsSiblingsInOneRowUpdate`
    - 行为：`expandItemsSkipsItemsNotInTheTree`
 3. **删除展开深度设置**（已完成） —— 改动地图第 9–11 行
    - 行为：`eachPersistedPropertyPersistsOnItsOwn`（`general` 一项改用 `terminatesAfterLastWindowClosed`）
@@ -386,7 +390,8 @@ output.toggleExpansion
 | 2026-12-09 | 可选工序 | 带验收、独立方案对比、做小实验都没用。 |
 | 2026-12-09 | 自定的假设 | 嵌套 bundle 只露出、不展开；按种类而非目录名判断；删除展开深度设置；不设展开上限。均写进简报，待用户确认。 |
 | 2026-12-09 | Accepted | 用户批准，开始实现；嵌套 bundle 只露出、删除展开深度设置两条假设经用户确认。实现方式：在当前会话里做，不带验收。 |
-| 2026-12-09 | `expandItems(_:)` 的签名 | 详细设计写的是 `some Sequence<AnyHashable>`，实现改成对 `Hashable` 元素泛型：`[SidebarRootCellViewModel]` 不能直接当 `Sequence<AnyHashable>` 传，泛型让调用点不必逐个转换。行为不变。 |
+| 2026-12-09 | `expandItems(_:)` 的签名 | 详细设计写的是 `some Sequence<AnyHashable>`，实现改成对 `Hashable` 元素泛型：`[SidebarRootCellViewModel]` 不能直接当 `Sequence<AnyHashable>` 传，泛型让调用点不必逐个转换。行为不变；文档注释也写明项按任何顺序给都行（`expandLevelByLevel(_:)` 本来就逐层找有行的项），调用方不必父在前。 |
 | 2026-12-09 | 补一条规则测试 | 第 1 步多了 `nestedBundleExpandsDownToItsOwnBinary`：双击嵌套 bundle 时它按同一规则展开到自己的二进制，提案「规则」一节说过「要看再双击它」，补测试锁住。第 3 步的持久化覆盖沿用已有的 `eachPersistedPropertyPersistsOnItsOwn`，不另建同义测试。 |
 | 2026-12-09 | 收尾两项判断 | 配套文档：使用说明就是用户手册改写的那一段，不另写实现说明；新术语：无。 |
 | 2026-12-09 | 自审第 1 轮 | 独立审查 5 条（2 一般、3 建议），全部修掉，记进 [已裁决清单](../KnownIssues/2026-12-09-sidebar-smart-folder-expansion-review-findings.md)（SE.1–SE.5）：网页版跟上提案；`smartExpansionItems` 改成 internal；手册不再说子行「保持收起」（之前展开过的行 AppKit 会记住）；补上收尾两项判断；排障条目改写成 ⌥-点击展开三角的版本，而不是整条删掉。 |
+| 2026-12-09 | 自审第 2 轮 | 第一部分 clean、3 条建议；复核 R1 时发现 SE.3 的横向排查漏了两处（提案详细设计里的注释、提案索引的摘要），补上（SE.6）。建议里修两条：测试用数 `beginUpdates()` 的子类锁住「每层一次行更新」（SE.8，测试改名为 `expandItemsExpandsNestedItemsInOneRowUpdatePerLevel`，加 `expandItemsExpandsSiblingsInOneRowUpdate`），提案里 `expandItems(_:)` 的注释写明不必父在前（SE.9）；不修一条：收起已展开的行时也先算一遍要展开的行（SE.7，代价是遍历一遍已建好的行）。 |
