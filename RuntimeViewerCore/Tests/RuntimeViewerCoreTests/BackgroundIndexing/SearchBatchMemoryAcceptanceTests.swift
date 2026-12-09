@@ -13,7 +13,8 @@ import Testing
 /// freed is not reused by the next and does not move its readings:
 ///
 /// 1. `indexBatchMemory` — an `.index` batch, today's batches: every image
-///    indexed and kept. Its end-of-batch reading is the reference.
+///    indexed and kept. Its end-of-batch reading is recorded beside runs 2
+///    and 3, which are held to fixed limits (below).
 /// 2. `searchBatchBuildingCorporaMemory` — a `.search` batch with empty
 ///    derived data: every image indexed, its corpus printed and stored, the
 ///    dependencies' indexes removed.
@@ -27,6 +28,14 @@ import Testing
 /// (`startBatch(roots:maxConcurrency:reason:mode:indexKeepingImagePaths:)`
 /// with none) — to stand for a batch rooted at TextEdit, five levels deep, so
 /// their reading at the end of the batch is what is compared with run 1's.
+///
+/// Runs 2 and 3 of the full batch are held to their shares of what run 1 left
+/// when proposal 0124 set the limits, 364.1 MB
+/// (`corpusFirstSearchIndexBatchEndMallocBytes`): at most 35% and 20% of it.
+/// Proposal `index-memory-slimming` then made run 1 itself much smaller, which
+/// would have tightened limits drawn from the run beside them; their ratio to
+/// the same directory's run 1 is still recorded. A smoke run, a different
+/// batch, compares with the same directory's run 1 as before.
 ///
 /// Run them in this order, one `swift test --filter` each, with
 /// `RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY` naming one directory for all
@@ -52,7 +61,7 @@ struct SearchBatchMemoryAcceptanceTests {
         SearchBatchMemoryAcceptance.echo(result?.standardOutputContent)
     }
 
-    @Test("a search batch printing every corpus leaves at most 35% of what the index batch leaves")
+    @Test("a search batch printing every corpus leaves at most 35% of what the index batch left in proposal 0124")
     func searchBatchBuildingCorporaMemory() async {
         let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
             try await SearchBatchMemoryAcceptance.measure(.searchBuildingCorpora)
@@ -60,7 +69,7 @@ struct SearchBatchMemoryAcceptanceTests {
         SearchBatchMemoryAcceptance.echo(result?.standardOutputContent)
     }
 
-    @Test("a search batch reading every corpus back loads nothing and leaves at most 20% of what the index batch leaves")
+    @Test("a search batch reading every corpus back loads nothing and leaves at most 20% of what the index batch left in proposal 0124")
     func searchBatchReadingCorporaBackMemory() async {
         let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
             try await SearchBatchMemoryAcceptance.measure(.searchReadingCorporaBack)
@@ -133,6 +142,19 @@ enum SearchBatchMemoryAcceptance {
     static let residentCorpusByteLimit = 64 * 1024 * 1024
 
     static let searchText = "NSWindow"
+
+    /// What run 1 of the full batch left at its end when proposal 0124
+    /// (`corpus-first-search-indexing`) drew the limits of runs 2 and 3:
+    /// 364.1 MB of malloc, its checkpoint C1's reading on the Mac Studio
+    /// Ultra. The limits stay shares of this figure, not of the index run
+    /// beside them, which proposal `index-memory-slimming` made smaller.
+    static let corpusFirstSearchIndexBatchEndMallocBytes = Int(364.1 * 1_048_576)
+
+    /// Run 2's limit at the end of the batch, as a share of the reference.
+    static let searchBuildingCorporaEndShare = 0.35
+
+    /// Run 3's limit at the end of the batch, as a share of the reference.
+    static let searchReadingCorporaBackEndShare = 0.20
 
     static var directoryURL: URL? {
         guard let path = ProcessInfo.processInfo.environment[directoryEnvironmentKey], !path.isEmpty else { return nil }
@@ -281,30 +303,49 @@ enum SearchBatchMemoryAcceptance {
         results.record(afterSearch, as: "after-search")
         #expect(search.totalMatchCount > 0, "a text search for \(searchText) found nothing")
 
-        guard let reference = results.indexRunEndMallocBytes() else {
-            results.record("verdict", "no index run in results.txt: nothing compared")
-            withExtendedLifetime(engine) {}
-            return
+        // The same directory's index run, recorded for comparison; a smoke
+        // run is held to it, the full batch to 0124's reading.
+        let indexRunEndMallocBytes = results.indexRunEndMallocBytes()
+        if let indexRunEndMallocBytes {
+            results.record("index-run-end-malloc-mb", megabytes(indexRunEndMallocBytes))
+            results.record("ratio-at-end-to-index-run", String(format: "%.3f", Double(end.mallocBytes) / Double(indexRunEndMallocBytes)))
         }
-        results.record("index-run-end-malloc-mb", megabytes(reference))
+        let reference: Int
+        if isSmoke {
+            guard let indexRunEndMallocBytes else {
+                results.record("verdict", "no index run in results.txt: nothing compared")
+                withExtendedLifetime(engine) {}
+                return
+            }
+            reference = indexRunEndMallocBytes
+            results.record("reference", "this directory's index run")
+        } else {
+            reference = corpusFirstSearchIndexBatchEndMallocBytes
+            results.record("reference", "proposal 0124's index run")
+        }
+        results.record("reference-malloc-mb", megabytes(reference))
         switch run {
         case .searchBuildingCorpora:
+            let share = searchBuildingCorporaEndShare
             let ratio = Double(end.mallocBytes) / Double(reference)
             results.record("ratio-at-end", String(format: "%.3f", ratio))
             results.record("ratio-peak-during-batch", String(format: "%.3f", Double(peak.mallocBytes) / Double(reference)))
-            results.record("verdict", ratio <= 0.35 ? "pass (≤ 35% at the end)" : "fail (> 35% at the end)")
-            #expect(ratio <= 0.35, "run 2 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the index run's \(reference)")
+            results.record("limit-at-end-malloc-mb", megabytes(Int(Double(reference) * share)))
+            results.record("verdict", ratio <= share ? "pass (≤ \(Int(share * 100))% at the end)" : "fail (> \(Int(share * 100))% at the end)")
+            #expect(ratio <= share, "run 2 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the reference \(reference)")
         case .searchReadingCorporaBack:
             // Measured at the end of the batch. While it runs, the reading
             // peaks at what reading back the largest corpus takes — its
             // decompressed sections and the corpus being decoded, about
             // 100 MB for AppKit's — which a search reading that corpus back
             // takes as well; the peak is recorded, not held to the limit.
+            let share = searchReadingCorporaBackEndShare
             let ratio = Double(end.mallocBytes) / Double(reference)
             results.record("ratio-at-end", String(format: "%.3f", ratio))
             results.record("ratio-peak-during-batch", String(format: "%.3f", Double(peak.mallocBytes) / Double(reference)))
-            results.record("verdict", ratio <= 0.20 && loadedBatchImagePaths.isEmpty ? "pass (≤ 20% at the end, nothing loaded)" : "fail")
-            #expect(ratio <= 0.20, "run 3 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the index run's \(reference)")
+            results.record("limit-at-end-malloc-mb", megabytes(Int(Double(reference) * share)))
+            results.record("verdict", ratio <= share && loadedBatchImagePaths.isEmpty ? "pass (≤ \(Int(share * 100))% at the end, nothing loaded)" : "fail")
+            #expect(ratio <= share, "run 3 leaves \(end.mallocBytes) bytes in use, \(Int(ratio * 100))% of the reference \(reference)")
             #expect(loadedBatchImagePaths.isEmpty, "run 3 loaded \(loadedBatchImagePaths.sorted())")
             #expect(tally.builtKeepingIndexCount + tally.builtRemovingIndexCount == 0, "run 3 printed \(tally.builtKeepingIndexCount + tally.builtRemovingIndexCount) corpora instead of reading them back")
         case .index:

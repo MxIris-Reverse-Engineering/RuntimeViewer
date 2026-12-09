@@ -132,7 +132,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 1. `interface(for:options:)` 发 `InterfaceCommand` — `RuntimeEngine.swift:1443`、`RuntimeEngine+Commands.swift:212`
 2. `_interface` 按种类分派 — `RuntimeEngine.swift:866`
 3. Swift：先等打印闸门（一次只打印一种配置），再映射选项（配置变了清缓存），打印并按对象缓存 — `RuntimeSwiftSection.swift:475`、`:1916`
-4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder` — `RuntimeObjCSection.swift:148`
+4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder`。类、协议、category 经本镜像「闲置即放」的解析会话打印：接连到来的打印（导出逐个对象发请求）共用父类与协议的解析结果，最后一次打印约 2 秒后无新请求就释放；建语料用自己的会话、不碰它 — `RuntimeObjCSection.swift:173`、`RuntimeObjCIdleResolutionSession.swift`
 5. 本镜像里没有定义时去别的镜像找：Swift 按 mangled 名、ObjC 按类名或协议名、C++ 按 typeinfo — `RuntimeEngine.swift:885`、`:899`、`:925`
 6. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
 7. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`

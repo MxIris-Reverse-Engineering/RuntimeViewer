@@ -81,13 +81,24 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// lazy for the same reason: it costs a pass over the protocol list.
     private lazy var swiftDefinedProtocolNames: Set<String> = SwiftDefinedObjCProtocols.names(of: Reading.objcProtocolRecords(in: machO))
 
+    /// The resolution session this image's single prints share while they
+    /// keep coming — an export's, one request per object — released once they
+    /// stop. `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
+    /// prints classes, protocols and categories through it; a corpus build
+    /// brings its own session and never takes this one.
+    nonisolated let idleResolutionSession: RuntimeObjCIdleResolutionSession
+
     /// `imagePath` is the key the factory caches the section under, which the
     /// image itself cannot be asked for: a file's `imagePath` is its install
     /// name, and dyld's spelling of a loaded image's can differ from the
     /// canonical one.
-    init(imagePath: String, machO: MachO, factory: RuntimeObjCSectionFactory<Reading>, progressContinuation: LoadingEventContinuation? = nil) async throws {
+    ///
+    /// `idleResolutionSession` is what a test replaces to choose how long the
+    /// session outlives the last print.
+    init(imagePath: String, machO: MachO, factory: RuntimeObjCSectionFactory<Reading>, idleResolutionSession: RuntimeObjCIdleResolutionSession = RuntimeObjCIdleResolutionSession(), progressContinuation: LoadingEventContinuation? = nil) async throws {
         #log(.info, "Initializing ObjC section for image: \(imagePath, privacy: .public)")
         self.machO = machO
+        self.idleResolutionSession = idleResolutionSession
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
         self.imagePath = imagePath
         self.factory = factory
@@ -150,6 +161,15 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// header to say about Swift imports — `NS_REFINED_FOR_SWIFT` on a member
     /// Swift knows by another name (`RuntimeSwiftSection.objcSwiftImportNotes(forClassNamed:)`).
     /// The engine supplies them; they apply to a class only.
+    ///
+    /// A class, protocol or category is printed with the image's idle
+    /// resolution session (`idleResolutionSession`), so the prints of an
+    /// export, which arrive one request at a time, parse each superclass and
+    /// protocol once rather than once per object. The text is the same as
+    /// without a session, except that prints within the idle duration of one
+    /// another read a superclass as the first of them parsed it — see
+    /// `RuntimeObjCIdleResolutionSession` for what the Swift runtime may have
+    /// rewritten in between.
     func interface(for object: RuntimeObject, using options: ObjCGenerationOptions, transformer: Transformer.ObjCConfiguration, marksCommentStructure: Bool, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes()) async throws -> RuntimeObjectInterface {
         #log(.debug, "Generating interface for: \(object.name, privacy: .public)")
         let name = object.withImagePath(imagePath)
@@ -167,27 +187,36 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         let interfaceString: SemanticString?
         switch name.kind {
         case .objc(.type(.class)):
-            interfaceString = builder.classInterface(
-                named: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
-                swiftImportNotes: swiftImportNotes
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.classInterface(
+                    named: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    swiftImportNotes: swiftImportNotes,
+                    session: session
+                )
+            }
         case .objc(.type(.protocol)):
-            interfaceString = builder.protocolInterface(
-                named: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.protocolInterface(
+                    named: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    session: session
+                )
+            }
         case .objc(.category(.class)):
-            interfaceString = builder.categoryInterface(
-                uniqueName: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.categoryInterface(
+                    uniqueName: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    session: session
+                )
+            }
         case .c(.struct):
             interfaceString = builder.structInterface(
                 named: name.name,
@@ -229,7 +258,9 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     ///
     /// `resolutionSession` is the batch's, when the print is one of many: it
     /// keeps the superclasses and protocols parsed for the next print. The
-    /// text is the same with or without one.
+    /// text is the same with or without one. Without one, the object is parsed
+    /// whole now: a corpus print never takes the image's idle session
+    /// (`idleResolutionSession`), which is for single prints.
     nonisolated func markedInterface(for object: RuntimeObject, transformer: Transformer.ObjCConfiguration, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(), resolutionSession: ObjCResolutionSession? = nil) -> SemanticString? {
         let name = object.withImagePath(imagePath)
         let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO)
@@ -251,8 +282,9 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     }
 
     /// What `ObjCInterfaceBuilder` takes from RuntimeViewer's transformer
-    /// settings: the C type spellings and the ivar offset comment.
-    private static func builderInputs(for transformer: Transformer.ObjCConfiguration) -> (cTypeReplacements: [ObjCPrimitiveTypePattern: String], ivarOffsetCommentBuilder: (@Sendable (Int) -> String)?) {
+    /// settings: the C type spellings and the ivar offset comment. Internal so
+    /// a test can print through the builder without any session.
+    static func builderInputs(for transformer: Transformer.ObjCConfiguration) -> (cTypeReplacements: [ObjCPrimitiveTypePattern: String], ivarOffsetCommentBuilder: (@Sendable (Int) -> String)?) {
         let cTypeReplacements = transformer.cType.isEnabled
             ? transformer.cType.replacements.reduce(into: [ObjCPrimitiveTypePattern: String]()) { result, pair in
                 guard let pattern = ObjCPrimitiveTypePattern(rawValue: pair.key.rawValue) else { return }

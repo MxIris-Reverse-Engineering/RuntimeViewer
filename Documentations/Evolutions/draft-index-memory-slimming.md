@@ -469,7 +469,7 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
    - 验收：RuntimeViewer `Documentations/Wiki` 的链接检查脚本 → 退出码 0；`./TuistScript.sh check`（若上游 target 有变）→ 退出码 0
    - 证据：只改文档，没有构建。Wiki 链接检查（照 `.github/workflows/wiki.yml` 的「Check links between pages」在 `Documentations/Wiki` 里原样执行，主会话重跑）→ 退出码 0，19 页、没有 `No page named`。`./TuistScript.sh check` 没跑：逐个比对四个上游功能分支与各自基线的 `Package.swift`，没有新增或改名的 target（MachOSwiftSection 只改了依赖：一个 target 去掉 `ObjCMetadataSource`，一个测试 target 加了 `ObjCIndexing` 与 `ObjCDeclarationRendering`）。改了的：四个上游的提案索引各加一行跨仓库条目（链到 RuntimeViewer `next` 上的本提案，编号落地后要跟着改）；MachOObjCSection 的 README、术语表（新增 index record、resolution session）、命令行指南（旧接口到新接口的对照与契约）、实现说明（新增「索引只留记录，成员打印时才解析」一节）、`ObjCMetadataSourceGenericization.md`（`ObjCDump` 的两个容量辅助）、`ObjCAPIDiffDesignAndLimitations.md`、`DamagedBinaryReading.md` 不再提已删接口；MachOSwiftSection 的 `SwiftSymbolIndexStore.md`（新增「紧凑存放」）、`TypeDefinition.md` 与 `ExtensionDefinition.md`（成员盒子）、内存优化专题、provider 相关四页、`AGENTS.md` 的 MachOSymbols 一行、演进日志新增一节；MachOKitExtensions 的 `SymbolIndex.md` 补来源；RuntimeViewer 的提案索引状态改为 In Progress，Wiki「Indexing and Derived Data」里「全部保留索引」的读数从约 365 MB 改为约 227 MB。没改的：根 `AGENTS.md` 的 MachOKitExtensions 下限段，随抬下限留到正式收尾（新版本号还不存在）。
 
-10. **RuntimeViewer：单个对象的 ObjC 打印共用闲置即放的会话；0124 的语料批次内存测试改用固定参照** —— 改动地图「步骤」为 10 的三行
+10. [x] **RuntimeViewer：单个对象的 ObjC 打印共用闲置即放的会话；0124 的语料批次内存测试改用固定参照** —— 改动地图「步骤」为 10 的三行
    - 依赖：步骤 8、C2
    - 行为：
      - 同一镜像接连到来的 ObjC 打印共用一个会话：第二次打印不再解析第一次已解析过的父类与协议
@@ -479,7 +479,7 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
      - 建语料照旧用构建自己的一次性会话，不碰闲置会话
      - `searchBatchBuildingCorporaMemory` 的判据改为结束读数 ≤ 0124 记下的 364.1 MB 的 35%（127.4 MB）
    - 验收：新测试与 `ObjCCorpusResolutionSessionTests` → 退出码 0；`ObjCPrintTimingAcceptanceTests` 在改后树与 C2 的改前树上交替各跑两次（Release），ObjC 导出部分（逐个打印全部 ObjC 声明的总和）比改前多不超过 15%、语料构建耗时不比 C2 变差；`searchBatchBuildingCorporaMemory`（先跑同目录的 `.index`）→ 退出码 0
-   - 证据：（实现时填）
+   - 证据：Ultra，改后用 C2 的 scratch（四个上游 edit 到功能 worktree），改前用 C2 的改前 Release scratch（`--skip-build`）。新套件 `ObjCIdleResolutionSessionTests`（7 个测试：`consecutivePrintsShareTheSession`、`printsMatchWithAndWithoutTheIdleSession`（类、协议、category，CoreData，带不带注释结构标记两种）、`sectionReleasesTheSessionOnceIdle`、`sessionIsReleasedAfterTheIdleDuration`、`printDuringIdleTimePutsTheReleaseOff`、`overlappingPrintsKeepTheSessionUntilTheLastEnds`、`corpusBuildLeavesTheIdleSessionAlone`）；先红（实现者）：持有者改成每次新建会话、不保存 → 6 个失败、退出码 1。与 `ObjCCorpusResolutionSessionTests`、`RuntimeInterfaceCorpusVisibilityTests` 一起跑（Debug）→ 退出码 0，11 个测试。计时（Release，`c10-timing`，前后交替，负载 16–21）：ObjC 导出部分改前 3.579 / 3.605、3.588 / 3.600 秒，改后 4.031 / 3.962、3.923 / 3.816 秒，多 **6–13%**（C2 时多约 75%），过线；语料构建改前 7.09–7.88 秒、改后 6.80–7.55 秒，不比 C2 差；打开一个类 p50 / p90 / p99 改后 0.55–0.58 / 1.93–2.01 / 13.1–13.7 ms，改前 0.42–0.43 / 1.80–1.85 / 13.5–13.7 ms。内存（Release，`c10-memory`）：`indexBatchMemory` → 退出码 0，结束 226.9 MB；`searchBatchBuildingCorporaMemory` → 退出码 0，结束 100.6 MB、峰值 214.5 MB，对 364.1 MB 的比值 0.276（≤ 127.4 MB），对同目录索引批次 0.443 照记。`searchBatchReadingCorporaBackMemory` 原来也拿同目录索引批次作分母，一并改成 364.1 MB × 20%，这次没跑。主会话核对本机改动与 Ultra 验证树一致后重跑全量：Core（Debug）→ 退出码 1，四个测试包汇总行都在（36 / 90 / 1010 / 251），红的是 `CrossReferencePreparationTests` 一条与 `RuntimeBackgroundIndexingManagerTests.cancelBatch…`；Packages → 退出码 1，八个测试包汇总行都在，红的是 `InjectedDeviceEngine` 两条、`TitleActivityIndicator`、`ContentTextPipelineTests` 一条、`ReportSharedByEngine`、`SidebarImageListLoadWait`、`FindCrossReference` 两条、`BackgroundWorkProcessActivity`，都在既有红灯清单里；与改动有关的五组（`CrossReferencePreparationTests`、`RuntimeBackgroundIndexingManagerTests`、`ContentTextPipelineTests`、`ReportSharedByEngineTests`、`BackgroundWorkProcessActivityTests`）单独重跑 → 退出码都是 0。
 
 ## 决策日志
 
@@ -542,3 +542,4 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
 | 2026-12-09 | 用户确认「打开一个类 p99 ≤ 5 ms」按按需解析多出的耗时判，C2 算过 | 改后只多约 1 ms，与小实验相符；改前经引擎就是 13–15 ms。 |
 | 2026-12-09 | 用户定：0124 的 `searchBatchBuildingCorporaMemory` 改成固定参照 0124 记下的索引批次读数 364.1 MB（结束读数 ≤ 127.4 MB） | 保留 0124 当初那道线，不随本提案把索引压小而变严；放进新加的第 10 步。 |
 | 2026-12-09 | 用户定：导出变慢在本提案里解决，做法是服务进程里每个镜像一个闲置即放的会话（新加第 10 步） | 导出在客户端逐个对象发 `InterfaceCommand`，服务进程里没有跨请求的地方能挂整轮会话；在请求里加批量字段要改线上协议，工作量大。闲置约 2 秒即释放，不是常驻缓存；它让单个对象的打印也共用会话，偏离了「只在批量打印时显式建一次性会话」的原决定，用户知情后选了它。 |
+| 2026-12-10 | 第 10 步的细节：释放用 `DispatchQueue.global(qos: .utility).asyncAfter` 加代号判断，不用任务睡眠；释放调度器可注入；只有类、协议、category 经持有者；`corpusPrint` / `markedInterface` 收到 `nil` 时不用闲置会话；`builderInputs(for:)` 放宽到 internal 供测试做不带会话的对照；`searchBatchReadingCorporaBackMemory` 一并改成固定参照 | 不新用并发 API，避开 Debug 下 macOS 15 地板的异步向后部署 thunk 检查；测试的延后与并发两项因此不依赖机器快慢；建语料始终用自己的会话；两条语料批次测试原来用同一个分母，只改一条会让另一条仍随本提案变严。smoke 模式跑的是另一个小批次，照旧与同目录索引批次比。 |
