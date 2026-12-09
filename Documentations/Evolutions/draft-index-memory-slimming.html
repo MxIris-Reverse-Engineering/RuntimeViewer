@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 索引瘦身：ObjC 成员打印时才解析，Swift 符号索引紧凑存放</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 索引瘦身：ObjC 成员打印时才解析，Swift 符号索引紧凑存放</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-09</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-index-memory-slimming.md</code></dd></div>
+    <div><dt>实现分支</dt><dd>每个仓库各一条 <code>feature/index-memory-slimming</code>，从 <code>origin/next</code> 切出</dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#alternatives">替代方案</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>语料优先（<a href="0124-corpus-first-search-indexing.html">0124</a>）之后，为搜索准备的依赖镜像打印完语料就放掉索引，可仍然留着索引的镜像——根、Always Index 的、用户打开的、shared cache 之外的，以及打开「Keep Indexes of Dependencies」后的全部依赖——每个镜像的索引还是很大，为搜索准备时的峰值也由它决定。本提案瘦身上游库里的索引结构，不改任何对外输出。</p>
+  <p><strong>ObjC 一侧</strong>，<code>ObjCInterfaceIndexer</code> 不再为每个类常驻完整的 <code>ObjCClassInfo</code>（全部方法、属性、ivar、递归展开的协议，连同父类链），只留轻量记录（名字、类记录、父类名、协议名、是否 Swift 类、导出状态）；完整信息在打印、取成员地址时按原来的解析路径现解析，建语料这类批量打印期间用一个一次性的父类缓存，用完即放，不设常驻缓存。<strong>Swift 一侧</strong>五项不改行为的存储收紧：符号偏移字典换成排序后平铺的数组、反解根节点下标换成 <code>[UInt32]</code>、单行符号表改成一次分配、声明模型里少用的成员数组装进按需分配的盒子、按种类的行表收紧容量。</p>
+  <p>改动跨 swift-demangling、MachOKitExtensions、MachOSwiftSection、MachOObjCSection 与 RuntimeViewer；验收线是 5 层依赖全部保留索引时引擎进程的常驻量降到原来的 70% 以下，ObjC 头文件、Swift 接口、Find 语料、成员地址、关系逐字节不变。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">已批准，没有待定的事</p>
+    <ol>
+      <li>2026-12-09 用户批准，状态改为 <code>Accepted</code>；三项取舍（解析缓存、旧接口、provider）都已由用户决定，见决策日志。开工走 accept-proposal。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <p><strong>语料优先之后，索引大小还决定着三件事</strong>（0124 的检查点 C1，Ultra 上测试进程里 457 个镜像）：</p>
+  <div class="table-wrap">
+<table>
+<thead><tr><th>场景</th><th>现在</th></tr></thead>
+<tbody>
+<tr><td>全部保留索引（<code>.index</code> 批次，等同打开「Keep Indexes of Dependencies」）</td><td>结束时 malloc 在用 364.1 MB</td></tr>
+<tr><td>第一次为搜索准备（建索引 → 打印语料 → 放掉索引）</td><td>结束 100.1 MB，批次中峰值 225.1 MB</td></tr>
+<tr><td>根与用户打开的镜像</td><td>每个镜像的索引留到引擎停止：SwiftUI 约 63 MB、SwiftUICore 51、Foundation 约 40、AppKit 26</td></tr>
+</tbody>
+</table>
+</div>
+  <p>内存小的 Mac 上，用户打开十来个大框架就是几百 MB；为搜索准备时几个镜像并发建索引，峰值也跟着每个镜像索引的大小走。</p>
+  <p><strong>索引里是什么</strong>（2026-12-08 实测：公司那台 Mac Studio，RuntimeViewer 3.0.0 的 CLI host 加载 TextEdit 往下 5 层依赖的 556 个镜像、全部保留索引，malloc 在用 574 MB；<code>heap</code> 按类型汇总在 <code>/Volumes/RE/.AgentScratch/claude/RVMemory-20261208/heap-depth5.txt</code>，内存图同目录 <code>cli-host-depth5.memgraph</code>）：</p>
+  <div class="table-wrap">
+<table>
+<thead><tr><th>持有者</th><th>大小</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>Swift.StringStorage</code></td><td>123.3 MB（157 万个）</td><td>62% 挂在 ObjC 的 info 结构下：方法名与类型编码 36%、属性 12%、ivar 6%、其他 8%；Swift 声明与索引 14%；RuntimeViewer 自己 9%</td></tr>
+<tr><td><code>[ObjCMethodInfo]</code></td><td>74.9 MB</td><td>每个类的全部方法，容量平均是元素数的 1.4 倍</td></tr>
+<tr><td><code>StoreBuffer&lt;CompactNode&gt;</code></td><td>43.3 MB</td><td>全部 Swift 符号的反解树（本提案不动，见非目标）</td></tr>
+<tr><td><code>[Int: SymbolRowBucket]</code></td><td>37.2 MB（163 个）</td><td>符号偏移字典，每项实占约 40 B，有效数据 12 B</td></tr>
+<tr><td><code>[UInt32]</code></td><td>36.9 MB</td><td>按名字排序的行号、按种类的行表等</td></tr>
+<tr><td><code>ExtensionDefinition</code></td><td>26.8 MB（8.4 万个 × 320 B）</td><td>≥ 94% 的扩展成员数组全空</td></tr>
+<tr><td><code>[SymbolRow]</code></td><td>19.6 MB</td><td>符号表的行</td></tr>
+<tr><td><code>TypeDefinition</code></td><td>15.1 MB（3.4 万个 × 448 B）</td><td>同上，成员数组多数为空</td></tr>
+<tr><td><code>[ObjCPropertyInfo]</code> / <code>[ObjCClassInfo]</code> / <code>[ObjCIvarInfo]</code> / <code>[ObjCProtocolInfo]</code></td><td>14.6 / 11.1 / 8.5 / 4.7 MB</td><td>每个类的完整成员</td></tr>
+<tr><td><code>[NodeStore.NodeIndex?]</code></td><td>7.7 MB</td><td>每行一个根节点下标，Optional 让 4 B 变成 8 B</td></tr>
+</tbody>
+</table>
+</div>
+  <p>ObjC 一侧的完整信息（数组 114 MB 加约 73 MB 字符串）占了总量的三分之一，可建完索引之后只有打印接口、建语料、取成员地址三处要读全部成员，而且一次只读一个对象（见「调研」）。其余读者——对象列表、继承链、关系、导出状态——只要名字。</p>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <h3>ObjC：索引只留轻量记录，完整信息打印时才解析（MachOObjCSection）</h3>
+  <ul>
+    <li><strong>常驻的只有记录</strong>：类记 <code>ObjCClassRecord</code>（名字、类记录值、父类名、采纳的协议名、<code>isSwiftStable</code>），协议记 <code>ObjCProtocolRecord</code>（名字、协议记录值、采纳的协议名），category 记 <code>ObjCCategoryRecord</code>（唯一名、记录值、目标类名、协议名），supplied class 记 <code>ObjCSuppliedClassRecord</code>；struct / union 表、导出状态与 export index 照旧。<code>ObjCClassGroup</code> 等四个带 <code>info</code> 的元组 typealias 与返回它们的查询删掉。</li>
+    <li><strong>prepare 照旧逐个完整解析一次</strong>，用今天的 <code>.recursive</code> 选项与同一段代码：从解析结果里按原来的顺序、读原来的字段算出关系事件、struct / union、导出状态，然后只留记录、丢掉 info。prepare 不再需要父类的完整信息（struct 收集只读类自身成员，关系只要父类名），所以也不再解析父类链；它的峰值从「整个镜像的全部 info」降到「一个类」。</li>
+    <li><strong>按需解析</strong>：<code>classInfoChain(forName:in:)</code>、<code>suppliedClassInfoChain(forName:in:)</code>、<code>protocolInfo(forName:in:)</code>、<code>categoryInfo(forName:in:)</code> 用同一套 <code>.recursive</code> 解析加 <code>objcSuperClass</code> 逐跳，结果与今天 <code>prepare()</code> 存下的逐字节相同。轻量的 <code>superclassNames(ofClassNamed:)</code> 只沿父类指针读名字、不解析成员，供继承链与关系用。</li>
+    <li><strong>一次性的解析会话 <code>ObjCResolutionSession</code></strong>：批量打印时由调用方建一个、传给每次解析，会话里按「定义镜像 + 记录偏移」缓存父类与协议的完整信息，会话释放即全部释放；线程安全（同一镜像并发打印的几个 family 共用一个）。不建会话时每次都现解析。<strong>没有常驻的解析缓存</strong>（用户决定）。</li>
+    <li><strong><code>ObjCInterfaceBuilder</code> 与 <code>ObjCAPISnapshotBuilder</code> 改走按需解析</strong>：打印接口时取类的 info 链、category 与协议的 info，可选地带一个会话；<code>ObjCAPISnapshotBuilder.module()</code> 整轮共用一个会话。</li>
+    <li><strong>数组按元素数分配</strong>：<code>ObjCDump.swift</code> 里建方法、属性、ivar、协议数组的几处先数后建或 <code>reserveCapacity</code>，按需解析出来的临时值与会话里的缓存都更小。</li>
+  </ul>
+  <h3>ObjC：调用方跟上（MachOSwiftSection、RuntimeViewer）</h3>
+  <ul>
+    <li>MachOSwiftSection：删掉没人注册的 <code>ObjCInterfaceIndexerClassHierarchyProvider</code> 与 <code>registerObjCClassHierarchyProvider</code>（用户决定）；swift-section objc 的 <code>ObjCAPIRequests</code>、<code>ObjCInterfaceSession</code> 与 <code>ObjCSuppliedClass+SwiftClassesWithoutClassObjects</code> 改读记录、批量请求建会话。</li>
+    <li>RuntimeViewer：<code>RuntimeObjCSection</code> 的对象列表、<code>classHierarchy</code>、<code>RuntimeTypeRelationshipsResolver</code> 改读记录与 <code>superclassNames</code>；<code>interface</code> 与 <code>memberAddresses</code> 现解析、不建会话；建语料时由 <code>RuntimeEngine.InterfaceCorpusPrinting</code>（每次语料构建一个，<code>Search/RuntimeEngine+Search.swift:345</code>）持有一个会话，传给 <code>RuntimeObjCSection.corpusPrint</code>，构建结束随它释放；<code>corpusPrint</code> 把同一对象的两次取 info 合成一次。</li>
+  </ul>
+  <h3>Swift：五项不改行为的存储收紧</h3>
+  <ol>
+    <li><strong>符号偏移表平铺</strong>（MachOKitExtensions、MachOSwiftSection）：<code>[Int: SymbolRowBucket]</code> 冻结时换成 <code>SymbolRowOffsetTable</code>——按偏移排好序的偏移数组、每个偏移在行数组里的起点、连续的行号数组，查找用二分。每个偏移下的行序列原样保留（插入顺序，含「最后一次为准」后留在旧偏移下的行），文件模式下的两份键照旧登记。读者改走 <code>rows(atOffset:)</code>，不再碰字典。</li>
+    <li><strong>根节点下标改 <code>[UInt32]</code></strong>（swift-demangling、MachOSwiftSection）：swift-demangling 以 <code>@_spi(Storage)</code> 公开 <code>NodeIndex(rawValue:)</code> 与 <code>rawValue</code>；MachOSwiftSection 存 <code>[UInt32]</code>、<code>UInt32.max</code> 表示没有，读的地方换回 <code>NodeIndex?</code>。</li>
+    <li><strong>单行符号表一次分配</strong>（MachOKitExtensions、MachOSwiftSection）：<code>SymbolTable</code> 加一种单行的存储形态，行与名字字节放在同一块分配里；拆表的语义与 <code>SymbolTableRetentionTests</code> 不变。</li>
+    <li><strong>按种类的行表收紧容量</strong>（MachOSwiftSection）：冻结时把 <code>symbolRowsByKind</code> 的每个数组按元素数重建。</li>
+    <li><strong>声明模型的成员盒子</strong>（MachOSwiftSection）：<code>ExtensionDefinition</code> 把 <code>index(in:)</code> 才填的 10 个成员数组与 <code>generatingMacro</code>、<code>objcImplementation</code> 装进一个按需分配的 <code>final class</code>，<code>TypeDefinition</code> 把 9 个成员数组与 2 个 <code>DemangledSymbol?</code> 装进同样的盒子；没有盒子时 getter 返回空值，<code>public package(set)</code> 的写法保留成计算属性，源码兼容；<code>DeclarationModelInstanceSizeTests</code> 的上限跟着收紧。</li>
+  </ol>
+  <h3>次序与发版</h3>
+  <p>swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）→ MachOObjCSection → MachOSwiftSection（跟上 ObjC）→ RuntimeViewer。Swift 一侧排在前面先落，与 ObjC 大改互不依赖。MachOObjCSection 照它的 fork 规则打 tag（<code>Documentations/README.md:64-75</code>），MachOKitExtensions 发下一个次版本；RuntimeViewer 对 MachOSwiftSection、MachOObjCSection、swift-demangling 钉 <code>next</code>，对 MachOKitExtensions 抬 <code>from:</code> 下限，根 <code>AGENTS.md</code> 的依赖下限段跟着改。开发期间 RuntimeViewer 经 <code>RuntimeViewer-Local.xcworkspace</code> 或包级 <code>USING_LOCAL_DEPENDENCIES=1</code> 编进本地检出。</p>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>Find 语料自身在内存里的存法</strong>：另起一篇轻量档提案（2026-12-09 实测 AppKit 语料 47 MB：标记 16.8、正文 11.4、成员表 14.1 MB）。</li>
+    <li><strong>常驻的 ObjC 解析缓存</strong>：用户决定只在批量打印时用一次性会话；交互打开一个类实测 p99 3.2 ms，不需要。</li>
+    <li><strong>改 swift-objc-dump 的模型</strong>（字符串改成引用镜像里的原始数据）：破坏性最大，文件模式下映射的寿命难管；按需解析之后完整信息不再常驻，收益也小了。</li>
+    <li><strong>反解节点存储 <code>StoreBuffer&lt;CompactNode&gt;</code>（43 MB）</strong>：<code>freeze()</code> 有意不收缩，量不出余量，另行分析。</li>
+    <li><strong>裁掉 <code>symbolRowsByKind</code> 的种类</strong>：会改公开查询的结果。</li>
+    <li><strong>不再拆单行符号表</strong>：会让卸载索引后回收不了整张表。</li>
+    <li><strong>关系搜索与交叉引用覆盖放掉了索引的镜像</strong>：0124 的后续项，不在本篇。</li>
+    <li><strong>文件模式下独立文件的父类链</strong>：今天就断，本篇不改。</li>
+    <li><strong>C++ section</strong>：本来就按需建、不进索引。</li>
+    <li><strong>导出走一次性会话</strong>：<code>exportInterfaces</code> 在调用方进程里逐个对象经命令请求接口，会话跨不了进程；导出的 ObjC 部分按小实验推算会慢一些（AppKit 不缓存的解析约 2.6 s，对比打印约 4.9 s），在检查点 C2 实测并记下，不在本篇另加机制。</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <h3>ObjC 索引里常驻什么</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="What the ObjC index keeps">
+    <rect class="group" x="10" y="10" width="470" height="380" rx="10"/>
+    <text class="group-label" x="22" y="32">ObjCInterfaceIndexer (before)</text>
+    <rect class="box-removed" x="25" y="46" width="440" height="44" rx="6"/><text class="strike" x="35" y="64">classes: [String: (objcClass, info: [ObjCClassInfo])]</text><text class="caption" x="35" y="81">own info + every superclass's, recursive protocols</text>
+    <rect class="box-removed" x="25" y="98" width="440" height="44" rx="6"/><text class="strike" x="35" y="116">protocols: [String: (objcProtocol, info)]</text><text class="caption" x="35" y="133">nested protocols expanded with members</text>
+    <rect class="box-removed" x="25" y="150" width="440" height="34" rx="6"/><text class="strike" x="35" y="172">categories: [String: (objcCategory, info)]</text>
+    <rect class="box-removed" x="25" y="192" width="440" height="34" rx="6"/><text class="strike" x="35" y="214">suppliedClassGroups: [String: (suppliedClass, info)]</text>
+    <rect class="box-kept" x="25" y="234" width="440" height="44" rx="6"/><text x="35" y="252">structs, unions, export statuses, export index</text><text class="caption" x="35" y="269">unchanged</text>
+    <rect class="box-removed" x="25" y="286" width="440" height="44" rx="6"/><text class="strike" x="35" y="304">classGroup(forName:) and the other group queries</text><text class="caption" x="35" y="321">return the resident info</text>
+
+    <rect class="group" x="520" y="10" width="470" height="380" rx="10"/>
+    <text class="group-label" x="532" y="32">ObjCInterfaceIndexer (after)</text>
+    <rect class="box-added" x="535" y="46" width="440" height="44" rx="6"/><text x="545" y="64">classes: [String: ObjCClassRecord]</text><text class="caption" x="545" y="81">name, objcClass, superclassName, adoptedProtocolNames, isSwiftStable</text>
+    <rect class="box-added" x="535" y="98" width="440" height="44" rx="6"/><text x="545" y="116">protocols: [String: ObjCProtocolRecord]</text><text class="caption" x="545" y="133">name, objcProtocol, adoptedProtocolNames</text>
+    <rect class="box-added" x="535" y="150" width="440" height="34" rx="6"/><text x="545" y="172">categories / suppliedClasses: records</text>
+    <rect class="box-kept" x="535" y="192" width="440" height="34" rx="6"/><text x="545" y="214">structs, unions, export statuses, export index</text>
+    <rect class="box-added" x="535" y="234" width="440" height="44" rx="6"/><text x="545" y="252">classInfoChain / protocolInfo / categoryInfo</text><text class="caption" x="545" y="269">parse on demand with .recursive, optionally in a session</text>
+    <rect class="box-added" x="535" y="286" width="440" height="34" rx="6"/><text x="545" y="308">superclassNames(ofClassNamed:)  // names only</text>
+    <rect class="box-added" x="535" y="336" width="440" height="44" rx="6"/><text x="545" y="354">ObjCResolutionSession</text><text class="caption" x="545" y="371">one batch: cache keyed by (defining image, record offset)</text>
+  </svg>
+  </div>
+  <h3>打印与建语料的调用链</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 330" role="img" aria-label="Printing and corpus building">
+    <text class="group-label" x="22" y="26">interactive</text>
+    <rect class="box-changed" x="20" y="38" width="300" height="34" rx="6"/><text x="30" y="60">RuntimeObjCSection.interface(for:)</text>
+    <rect class="box-changed" x="360" y="38" width="290" height="34" rx="6"/><text x="370" y="60">ObjCInterfaceBuilder.classInterface</text>
+    <rect class="box-added" x="690" y="38" width="290" height="44" rx="6"/><text x="700" y="56">classInfoChain(forName:, in: nil)</text><text class="caption" x="700" y="73">parse class + chain now, ~0.3 ms p50</text>
+    <path class="arrow" d="M 320 55 L 360 55"/>
+    <path class="arrow" d="M 650 55 L 690 58"/>
+
+    <text class="group-label" x="22" y="122">corpus build</text>
+    <rect class="box-kept" x="20" y="134" width="300" height="34" rx="6"/><text x="30" y="156">CorpusStore.printFamilies</text>
+    <rect class="box-changed" x="360" y="134" width="290" height="44" rx="6"/><text x="370" y="152">InterfaceCorpusPrinting</text><text class="caption" x="370" y="169">owns one ObjCResolutionSession per build</text>
+    <rect class="box-changed" x="360" y="204" width="290" height="44" rx="6"/><text x="370" y="222">RuntimeObjCSection.corpusPrint</text><text class="caption" x="370" y="239">families in parallel share the session</text>
+    <rect class="box-added" x="690" y="204" width="290" height="44" rx="6"/><text x="700" y="222">classInfoChain(forName:, in: session)</text><text class="caption" x="700" y="239">superclasses parsed once per build</text>
+    <rect class="box-changed" x="360" y="274" width="290" height="44" rx="6"/><text x="370" y="292">markedInterface + memberDeclarations</text><text class="caption" x="370" y="309">one resolution, not two</text>
+    <path class="arrow" d="M 320 151 L 360 156"/>
+    <path class="arrow" d="M 505 178 L 505 204"/>
+    <path class="arrow" d="M 650 226 L 690 226"/>
+    <path class="arrow" d="M 505 248 L 505 274"/>
+  </svg>
+  </div>
+  <p class="figure-caption">构建结束（或取消、引擎停止）时 <code>InterfaceCorpusPrinting</code> 释放，会话与其中的缓存一起释放。</p>
+  <h3>Swift 符号索引与声明模型</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 250" role="img" aria-label="Swift symbol index and declaration model">
+    <rect class="box-removed" x="20" y="20" width="460" height="44" rx="6"/><text class="strike" x="30" y="38">rowsByOffset: [Int: SymbolRowBucket]</text><text class="caption" x="30" y="55">~40 B per entry for 12 B of data</text>
+    <rect class="box-added" x="520" y="20" width="460" height="44" rx="6"/><text x="530" y="38">rowOffsetTable: SymbolRowOffsetTable</text><text class="caption" x="530" y="55">sortedOffsets [Int] + firstRow [UInt32] + rows [UInt32]</text>
+    <path class="arrow" d="M 480 42 L 520 42"/>
+    <rect class="box-removed" x="20" y="76" width="460" height="34" rx="6"/><text class="strike" x="30" y="98">rootNodeIndexByTableRow: [NodeIndex?]  // stride 8</text>
+    <rect class="box-added" x="520" y="76" width="460" height="34" rx="6"/><text x="530" y="98">rootNodeIndexByTableRow: [UInt32]  // max = none</text>
+    <path class="arrow" d="M 480 93 L 520 93"/>
+    <rect class="box-changed" x="20" y="122" width="960" height="34" rx="6"/><text x="30" y="144">SymbolTable: one-row storage, row and name bytes in one allocation (detached tables: 4 allocations -> 1)</text>
+    <rect class="box-changed" x="20" y="168" width="960" height="34" rx="6"/><text x="30" y="190">symbolRowsByKind: arrays rebuilt to their count at freeze</text>
+    <rect class="box-changed" x="20" y="210" width="960" height="34" rx="6"/><text x="30" y="232">ExtensionDefinition / TypeDefinition: members: MemberStorage?  // allocated on first write, getters return [] without it</text>
+  </svg>
+  </div>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td>RuntimeViewer <code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/IndexOutputSnapshotTests.swift</code> · <code>IndexOutputSnapshot</code></td><td><span class="tag tag-added">新增</span></td><td>只在设了 <code>RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY</code> 时运行：对固定镜像集（Foundation、AppKit、CoreData、SwiftUI、libswiftCore）把 ObjC 头文件（默认选项与带标记）、Swift 接口、语料成员与正文、ObjC 成员地址、<code>classHierarchy</code>、关系表、struct / union 名写进目录</td><td>每一步对基线逐字节比对</td><td class="numeric">1</td></tr>
+      <tr><td>swift-demangling <code>Sources/Demangling/Store/NodeStore.swift</code> · <code>NodeIndex</code></td><td><span class="tag tag-changed">修改</span></td><td><code>@_spi(Storage) public init(rawValue:)</code> 与 <code>rawValue</code></td><td>MachOSwiftSection 要把下标存成 <code>UInt32</code></td><td class="numeric">2</td></tr>
+      <tr><td>swift-demangling <code>Tests/…/NodeIndexRawValueTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>rawValue 往返</td><td>2 的行为</td><td class="numeric">2</td></tr>
+      <tr><td>MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolRowOffsetTable.swift</code> · <code>SymbolRowOffsetTable</code></td><td><span class="tag tag-added">新增</span></td><td>排序偏移 + 起点 + 行号的平铺表，<code>rows(atOffset:)</code> 二分</td><td>取代偏移字典</td><td class="numeric">3</td></tr>
+      <tr><td>MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolSweep.swift</code> · <code>SweptSymbolTable</code>、<code>TableAccumulator</code></td><td><span class="tag tag-changed">修改</span></td><td>累积时仍用字典，冻结时转成 <code>SymbolRowOffsetTable</code>；<code>rowsByOffset</code> 换成 <code>rowOffsetTable</code>（<code>@_spi(Internals)</code>）</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td>MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolRowBucket.swift</code></td><td><span class="tag ">删除或改为内部</span></td><td>只剩累积阶段用</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td>MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolIndexStore.swift</code>、<code>Sources/Symbols/CPlusPlusSymbols/CPlusPlusSymbolIndexStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>读者改走 <code>rows(atOffset:)</code>；<code>:75</code> 的旧行过滤照旧</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td>MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolTable.swift</code> · <code>SymbolTable</code></td><td><span class="tag tag-changed">修改</span></td><td>加单行存储形态（行与名字一次分配），<code>detached…</code> 产出它</td><td>单行表 4 次分配 → 1 次</td><td class="numeric">3</td></tr>
+      <tr><td>MachOKitExtensions <code>Tests/MachOSymbolsTests/SymbolRowOffsetTableTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>同一偏移多行的顺序、旧偏移残留行、文件模式两份键、空表与边界</td><td>3 的行为</td><td class="numeric">3</td></tr>
+      <tr><td>MachOSwiftSection <code>Sources/Symbols/SwiftSymbols/SwiftSymbolIndexStore.swift</code> · <code>Storage</code>、<code>DemangledIndex</code></td><td><span class="tag tag-changed">修改</span></td><td><code>symbolRowsByOffset</code> 换成 <code>SymbolRowOffsetTable</code>；<code>rootNodeIndexByTableRow</code> 改 <code>[UInt32]</code>；<code>symbolRowsByKind</code> 冻结时按元素数重建</td><td>Swift 第 1、2、4 项</td><td class="numeric">4</td></tr>
+      <tr><td>MachOSwiftSection <code>Sources/Symbols/SwiftSymbols/DemangledSymbol.swift</code>、<code>Sources/Declaration/SwiftDeclaration/Indexing/Building/MemberDefinitionBuilder.swift</code>、<code>…/TypeDefinition/TypeDefinition+MemberIndexing.swift</code>、<code>…/Building/StandInMemberSymbolBuilder.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>拆表改用单行存储形态</td><td>Swift 第 3 项</td><td class="numeric">4</td></tr>
+      <tr><td>MachOSwiftSection <code>Sources/Declaration/SwiftDeclaration/Model/Definitions/ExtensionDefinition.swift</code>、<code>TypeDefinition.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>成员数组装进按需分配的盒子，计算属性保留 <code>public package(set)</code></td><td>Swift 第 5 项</td><td class="numeric">4</td></tr>
+      <tr><td>MachOSwiftSection <code>Tests/SwiftIndexingTests/DeclarationModelInstanceSizeTests.swift</code>、<code>Tests/SwiftSymbolsTests/SymbolIndexStoreFixtureTests.swift</code> 等读 <code>rootNodeIndexByTableRow</code> 的测试</td><td><span class="tag tag-changed">修改</span></td><td>收紧实例上限；跟上新类型</td><td>4 的行为</td><td class="numeric">4</td></tr>
+      <tr><td>MachOSwiftSection <code>Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>抬 MachOKitExtensions、swift-demangling 下限</td><td>用新 API</td><td class="numeric">4</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCClassRecord.swift</code>、<code>ObjCProtocolRecord.swift</code>、<code>ObjCCategoryRecord.swift</code>、<code>ObjCSuppliedClassRecord.swift</code></td><td><span class="tag tag-added">新增</span></td><td>四种轻量记录</td><td>常驻只留它们</td><td class="numeric">5</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCResolutionSession.swift</code> · <code>ObjCResolutionSession</code></td><td><span class="tag tag-added">新增</span></td><td>线程安全的一次性缓存，键是定义镜像 + 记录偏移</td><td>批量打印共用父类与协议</td><td class="numeric">5</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift</code> · <code>ObjCInterfaceIndexer</code></td><td><span class="tag tag-changed">修改</span></td><td>第 5 步：加记录、<code>classInfoChain</code> 等按需解析与 <code>superclassNames</code>（旧字段暂留）；第 6 步：prepare 只留记录，删掉 <code>ObjCClassGroup</code> 等元组与 <code>classGroup(forName:)</code> 等查询</td><td>ObjC 主体</td><td class="numeric">5、6</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/MachOObjCSection/Support/ObjCDump.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>方法、属性、ivar、协议数组先数后建</td><td>容量多 40%</td><td class="numeric">5</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift</code> · <code>ObjCInterfaceBuilder</code></td><td><span class="tag tag-changed">修改</span></td><td>打印时经索引器按需解析，可带会话；剥离 override 与协议遵循读按需解析的结果</td><td>info 不再常驻</td><td class="numeric">6</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCInterface/ObjCAPISnapshotBuilder.swift</code>、<code>Sources/ObjCTypeIndexing/ObjCDeclaredTypeNames.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>快照整轮一个会话；类型名读记录</td><td>同上</td><td class="numeric">6</td></tr>
+      <tr><td>MachOObjCSection <code>Tests/ObjCIndexingTests/ObjCOnDemandResolutionTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>按需解析的 info 链与旧 <code>prepare()</code> 存下的相等；会话里外结果相同；并发解析一致</td><td>5 的行为</td><td class="numeric">5</td></tr>
+      <tr><td>MachOObjCSection 其余读 <code>classGroup(forName:)</code> 等的测试</td><td><span class="tag tag-changed">修改</span></td><td>改读记录与按需解析</td><td>6 删接口</td><td class="numeric">6</td></tr>
+      <tr><td>MachOSwiftSection <code>Sources/Declaration/SwiftIndexing/ObjCInterfaceIndexerClassHierarchyProvider.swift</code>、<code>SwiftDeclarationIndexer.swift</code> 的 <code>registerObjCClassHierarchyProvider</code></td><td><span class="tag tag-removed">删除</span></td><td>没人注册</td><td>用户决定</td><td class="numeric">7</td></tr>
+      <tr><td>MachOSwiftSection <code>Sources/Commands/SwiftSectionKit/ObjC/ObjCAPIRequests.swift</code>、<code>ObjCInterfaceSession.swift</code>、<code>Sources/Declaration/SwiftIndexing/ObjCSuppliedClass+SwiftClassesWithoutClassObjects.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>读记录，批量请求建会话</td><td>跟上 ObjC 接口</td><td class="numeric">7</td></tr>
+      <tr><td>RuntimeViewer <code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>对象列表与 <code>classHierarchy</code> 读记录；<code>interface</code>、<code>memberAddresses</code> 按需解析</td><td>跟上 ObjC 接口</td><td class="numeric">8</td></tr>
+      <tr><td>RuntimeViewer <code>…/Sections/ObjC/RuntimeObjCSection+Corpus.swift</code>、<code>…/Sections/RuntimeObjCSectioning.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>corpusPrint</code> 收一个会话；同一对象只解析一次</td><td>建语料用一次性缓存</td><td class="numeric">8</td></tr>
+      <tr><td>RuntimeViewer <code>…/Search/RuntimeEngine+Search.swift</code> · <code>InterfaceCorpusPrinting</code></td><td><span class="tag tag-changed">修改</span></td><td>每次语料构建持有一个 <code>ObjCResolutionSession</code></td><td>同上</td><td class="numeric">8</td></tr>
+      <tr><td>RuntimeViewer <code>…/Sections/ObjC/RuntimeObjCInterfaceIndexer.swift</code>、<code>…/Relationships/RuntimeTypeRelationshipsResolver.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>协议精化与关系读记录、<code>superclassNames</code></td><td>跟上 ObjC 接口</td><td class="numeric">8</td></tr>
+      <tr><td>RuntimeViewer <code>RuntimeViewerCore/Package.swift</code>、六个 <code>Package.resolved</code>、<code>Tuist.swift</code>（若上游 target 有变）</td><td><span class="tag tag-changed">修改</span></td><td>抬 MachOKitExtensions 下限、更新各钉住的 revision</td><td>用新版上游</td><td class="numeric">8</td></tr>
+      <tr><td>RuntimeViewer 根 <code>AGENTS.md</code>（依赖下限段）、<code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKitExtensions 新下限的理由；提案索引</td><td>文档同批</td><td class="numeric">9</td></tr>
+      <tr><td>四个上游的提案索引（MachOKitExtensions、MachOSwiftSection、MachOObjCSection 的 <code>Documentations/Evolutions/README.md</code>，swift-demangling 的 <code>Evolutions/README.md</code>）</td><td><span class="tag tag-changed">修改</span></td><td>各加一行跨仓库条目指向本提案</td><td>由 RuntimeViewer 维护唯一提案</td><td class="numeric">9</td></tr>
+      <tr><td>MachOObjCSection、MachOSwiftSection 的模块文档（<code>Documentations/</code> 下讲索引器与符号索引的页）</td><td><span class="tag tag-changed">修改</span></td><td>记录与按需解析、平铺偏移表</td><td>文档同批</td><td class="numeric">9</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>MachOObjCSection：记录与按需解析</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">/// What the index keeps of a class: enough to list it, relate it and parse it again.</span>
+<span class="token-keyword">public</span> <span class="token-keyword">struct</span> ObjCClassRecord: <span class="token-macro">@unchecked</span> Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> name: String
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> objcClass: any ObjCClassProtocol
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> superclassName: String?
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> adoptedProtocolNames: [String]
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> isSwiftStable: Bool
+}
+
+<span class="token-keyword">public</span> <span class="token-keyword">struct</span> ObjCProtocolRecord: <span class="token-macro">@unchecked</span> Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> name: String
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> objcProtocol: any ObjCProtocolProtocol
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> adoptedProtocolNames: [String]
+}
+
+<span class="token-keyword">public</span> <span class="token-keyword">struct</span> ObjCCategoryRecord: <span class="token-macro">@unchecked</span> Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> uniqueName: String
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> objcCategory: any ObjCCategoryProtocol
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> className: String?
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> adoptedProtocolNames: [String]
+}
+
+<span class="token-comment">/// A class the host supplied (`ObjCSuppliedClass`), which has no class object.</span>
+<span class="token-keyword">public</span> <span class="token-keyword">struct</span> ObjCSuppliedClassRecord: Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> suppliedClass: ObjCSuppliedClass
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> superclassName: String?
+    <span class="token-keyword">public</span> <span class="token-keyword">let</span> adoptedProtocolNames: [String]
+}
+
+<span class="token-comment">/// One batch of printing: what it parsed of superclasses and protocols,</span>
+<span class="token-comment">/// kept until the session is released. Safe to share between tasks.</span>
+<span class="token-keyword">public</span> <span class="token-keyword">final</span> <span class="token-keyword">class</span> ObjCResolutionSession: <span class="token-macro">@unchecked</span> Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">init</span>()
+}
+
+<span class="token-keyword">extension</span> ObjCInterfaceIndexer {
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> classRecord(forName name: String) -&gt; ObjCClassRecord?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> protocolRecord(forName name: String) -&gt; ObjCProtocolRecord?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> categoryRecord(forName uniqueName: String) -&gt; ObjCCategoryRecord?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> suppliedClassRecord(forName name: String) -&gt; ObjCSuppliedClassRecord?
+
+    <span class="token-comment">/// The class's own info followed by every superclass's, parsed now with</span>
+    <span class="token-comment">/// `.recursive`, exactly what `prepare()` used to keep.</span>
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> classInfoChain(forName name: String, <span class="token-keyword">in</span> session: ObjCResolutionSession? = <span class="token-keyword">nil</span>) -&gt; [ObjCClassInfo]?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> suppliedClassInfoChain(forName name: String, <span class="token-keyword">in</span> session: ObjCResolutionSession? = <span class="token-keyword">nil</span>) -&gt; [ObjCClassInfo]?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> protocolInfo(forName name: String, <span class="token-keyword">in</span> session: ObjCResolutionSession? = <span class="token-keyword">nil</span>) -&gt; ObjCProtocolInfo?
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> categoryInfo(forName uniqueName: String, <span class="token-keyword">in</span> session: ObjCResolutionSession? = <span class="token-keyword">nil</span>) -&gt; ObjCCategoryInfo?
+
+    <span class="token-comment">/// The superclass chain's names, read from the class records without parsing any members.</span>
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> superclassNames(ofClassNamed name: String) -&gt; [String]
+}</code></pre>
+      <ul>
+        <li>会话的键是 <code>(定义镜像的标识, 记录偏移)</code>：父类落在别的镜像时，<code>objcSuperClass(of:)</code> 返回的 <code>ResolvedSource</code> 给出那个镜像。会话内部用库里现有的锁（<code>OwnerAttachedValues</code> 用的那种），解析在锁外做、写回时如已有值就用已有的，重复解析无害（同一记录解析结果相等，小实验已验证）。</li>
+        <li>会话只缓存父类与被采纳协议的完整信息，不缓存每个类自己的（一轮里每个类只打印一次）。</li>
+        <li><code>prepare()</code> 每个类解析一次、算完派生数据就丢；prepare 内部不再需要 <code>classInfoCache</code> 与父类链。关系事件的顺序与字段、struct / union 的收集顺序与规则（类只收自身、协议只收 required）照旧。</li>
+        <li><code>ObjCInterfaceBuilder</code> 的公开打印方法加 <code>session: ObjCResolutionSession? = nil</code> 参数（默认值保持源码兼容）；内部取类的 info 链、category 与协议的 info 都走索引器的按需解析。</li>
+        <li>「prepare 后只读」的注释（<code>ObjCInterfaceIndexer.swift:58-60, 170, 219</code>）改写：索引器的存储 prepare 后只读，按需解析只读 <code>machO</code> 与记录，不写索引器。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>MachOKitExtensions：平铺的符号偏移表</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">/// The rows at each offset, flattened: offsets in ascending order, where each</span>
+<span class="token-comment">/// offset's rows begin, and the rows one after another in the order the sweep</span>
+<span class="token-comment">/// added them — a row a later symbol of the same name moved away included.</span>
+<span class="token-macro">@_spi(Internals)</span>
+<span class="token-keyword">public</span> <span class="token-keyword">struct</span> SymbolRowOffsetTable: Sendable {
+    <span class="token-keyword">public</span> <span class="token-keyword">func</span> rows(atOffset offset: Int) -&gt; ArraySlice&lt;UInt32&gt;
+    <span class="token-keyword">public</span> <span class="token-keyword">var</span> offsetCount: Int { <span class="token-keyword">get</span> }
+}</code></pre>
+      <ul>
+        <li>累积阶段照旧用字典（扫描时要随机插入），冻结时一次转成三个数组；偏移存 <code>Int</code>（文件模式的原始值可能超过 32 位），起点与行号存 <code>UInt32</code>。</li>
+        <li>每个偏移下的行按插入顺序存放，不排序，满足 <code>SymbolRowBucket.swift</code> 的「输出逐字节相同」。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>swift-demangling：NodeIndex 的原始值</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> NodeStore.NodeIndex {
+    <span class="token-macro">@_spi(Storage)</span> <span class="token-keyword">public</span> <span class="token-keyword">init</span>(rawValue: UInt32)
+    <span class="token-macro">@_spi(Storage)</span> <span class="token-keyword">public</span> <span class="token-keyword">var</span> rawValue: UInt32 { <span class="token-keyword">get</span> }
+}</code></pre>
+      <p>Debug 下 <code>NodeIndex</code> 带的来源标签在 <code>[UInt32]</code> 里存不下；从原始值还原时标签取当前 store 的，来源检查在这条路径上失效，只在 Debug 有影响。</p>
+    </div>
+  </details>
+  <details>
+    <summary>MachOSwiftSection：声明模型的成员盒子</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public</span> <span class="token-keyword">final</span> <span class="token-keyword">class</span> ExtensionDefinition {
+    <span class="token-keyword">final</span> <span class="token-keyword">class</span> MemberStorage {
+        <span class="token-keyword">var</span> allocators: [FunctionDefinition] = []
+        <span class="token-comment">// … the other members index(in:) fills</span>
+    }
+    <span class="token-keyword">private</span> <span class="token-keyword">var</span> memberStorage: MemberStorage?
+
+    <span class="token-keyword">public</span> <span class="token-keyword">package</span>(<span class="token-keyword">set</span>) <span class="token-keyword">var</span> allocators: [FunctionDefinition] {
+        <span class="token-keyword">get</span> { memberStorage?.allocators ?? [] }
+        <span class="token-keyword">set</span> { storage().allocators = newValue }
+    }
+}</code></pre>
+      <p><code>TypeDefinition</code> 同样处理。<code>merge</code> 与 <code>SwiftDeclarationIndexer</code> 的写入照旧经这些属性。</p>
+    </div>
+  </details>
+  <details>
+    <summary>RuntimeViewer</summary>
+    <div class="details-body">
+      <ul>
+        <li><code>RuntimeObjCSectioning.corpusPrint(for:transformer:swiftImportNotes:)</code> 加 <code>resolutionSession: ObjCResolutionSession?</code>；<code>RuntimeEngine.InterfaceCorpusPrinting</code> 在 <code>init</code> 里建一个会话，<code>prints(of:transformer:)</code> 的 ObjC 分支传给它；会话随 <code>InterfaceCorpusPrinting</code> 释放（构建结束、取消或引擎停止都一样）。</li>
+        <li><code>corpusPrint</code> 解析一次 info 链，打印 <code>markedInterface</code> 与取 <code>memberDeclarations</code> 共用。</li>
+        <li><code>RuntimeObjCSection.classHierarchy</code> 改用 <code>superclassNames(ofClassNamed:)</code>；<code>RuntimeTypeRelationshipsResolver</code> 读记录的 <code>adoptedProtocolNames</code>、<code>superclassName</code>。</li>
+        <li><code>memberAddresses</code> 每次现解析、不建会话：它一次只问一个对象。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details open>
+    <summary>验证过什么（含两项小实验）</summary>
+    <div class="details-body">
+<ul>
+<li><strong>字符串归属</strong>：对 depth5 内存图跑 <code>leaks --referenceTree --groupByType</code>，按每个 <code>StringStorage</code> 的直接父节点类型汇总（全量，不是抽样），得上表的比例；内存图里没有字符串内容，分不出方法名与类型编码各占多少；挂在符号偏移字典下的 4.9 MB 是保守扫描撞上的陈旧指针，属疑似误归属。</li>
+<li><strong>小实验：ObjC 按需解析慢多少</strong> —— 做法：在 MachOObjCSection 的测试里，对 Foundation、AppKit、CoreData（进程内 <code>MachOImage</code>）量今天的 <code>prepare()</code>、带常驻 info 打印每个类，以及按需解析的三种情形；Release，Ultra。结论：打开单个类不缓存也够快（AppKit 最慢的 1% 为 3.2 ms）；建语料时要一个这一轮共用的父类缓存，有它只比今天多 7–13%，没有则多 29–46%。证据：<code>OBJC_ON_DEMAND_SPIKE=1 queued-build swift test -c release --skip-build -Xswiftc -enable-testing --filter ObjCOnDemandParsingSpikeTests</code> → 退出码 0，<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Foundation</th><th>AppKit</th><th>CoreData</th></tr></thead>
+<tbody>
+<tr><td>类</td><td>891</td><td>2773</td><td>481</td></tr>
+<tr><td>今天的 <code>prepare()</code></td><td>229.0 ms</td><td>699.7 ms</td><td>72.8 ms</td></tr>
+<tr><td>带常驻 info 打印每个类</td><td>754.2 ms</td><td>4854.5 ms</td><td>345.4 ms</td></tr>
+<tr><td>只解析类本身（递归协议 / 只要协议名）</td><td>50.6 / 40.4 ms</td><td>204.4 / 147.4 ms</td><td>24.9 / 20.3 ms</td></tr>
+<tr><td>连父类链解析每个类，不缓存 / 一轮共用缓存</td><td>290.8 / 102.2 ms</td><td>2550.8 / 379.2 ms</td><td>147.4 / 52.6 ms</td></tr>
+<tr><td>打开一个类（连父类链、不缓存）p50 / p90 / p99 / max</td><td>286 / 574 / 708 / 783 µs</td><td>346 / 2420 / 3201 / 4263 µs</td><td>277 / 441 / 687 / 770 µs</td></tr>
+<tr><td>建语料多花（一轮共用缓存 ÷ 今天的 prepare + 打印）</td><td>+10%</td><td>+7%</td><td>+13%</td></tr>
+</tbody>
+</table>
+</div>
+<p>分支 <code>spike/upstream-index-slimming-objc-on-demand</code>（Ultra 本地的 MachOObjCSection，未推送）。</p></li>
+<li><strong>小实验：同一镜像并发解析是否安全</strong> —— 做法：同上三个镜像，每个类各开一个任务并发调 <code>objcClassInfo(of:options:)</code>，与逐个解析的 <code>ObjCClassInfo</code>（<code>Equatable</code>）比对，连跑三轮；另用 <code>--sanitize=thread</code> 编 Debug 再跑一遍。结论：结果一致，没有数据竞争。证据：Release 与 TSan 两次运行都打印 <code>891 / 2773 / 481 classes parsed from many tasks three times, 0 differing from the serial parse</code>，TSan 的 <code>WARNING: ThreadSanitizer</code> 计数为 0，退出码 0。分支同上。</li>
+<li><strong>被否的几条</strong>：<ul>
+<li>「协议只存名字（<code>.headerDump</code>）」不能单做：剥离协议遵循读的正是那份展开的协议成员；改成按名字去 <code>protocols</code> 表查，又可能查到别的镜像里内容不同的同名协议，输出会变。</li>
+<li><code>NodeStoreBuilder.freeze()</code> 收容量：有意不收缩，冻结后的 <code>NodeStore</code> 没有用量统计，量不出能省多少。</li>
+<li><code>symbolRowsByKind</code> 只留查询的种类：会改公开查询（<code>symbols(of:)</code>、<code>allSymbols</code>）的结果与 import 顺序。</li>
+<li>「不再拆单行符号表」：会让卸载索引后回收不了整张表，正是 <code>731659ce</code> 修掉的问题。</li>
+</ul></li>
+</ul>
+    </div>
+  </details>
+  <details>
+    <summary>现状代码与前人做法</summary>
+    <div class="details-body">
+<p><strong>ObjC 索引现在怎么存</strong>（MachOObjCSection，<code>next</code> 的 <code>34d2380</code>，即 RuntimeViewer 钉的版本）</p>
+<ul>
+<li><code>ObjCInterfaceIndexer</code> 常驻 <code>classes</code>、<code>suppliedClassGroups</code>、<code>protocols</code>、<code>categories</code>、<code>structs</code>、<code>unions</code>、导出状态与 <code>storedExportIndex</code>（<code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift:138-159</code>）。</li>
+<li><code>ObjCClassGroup = (objcClass: any ObjCClassProtocol, info: [ObjCClassInfo])</code>（<code>:68</code>）：<code>info</code> 是父类链，<code>info[0]</code> 是类自己、后面一路到根类（<code>:351, 635-676</code>）。父类缓存 <code>classInfoCache</code> 只在一次 <code>prepare()</code> 内有效（<code>:255</code>），所以别的镜像里的父类（<code>NSObject</code>、<code>NSView</code>）每个镜像各存一份；同一镜像内靠 copy-on-write 共享。</li>
+<li>解析用默认的 <code>.recursive</code> 选项（<code>Sources/ObjCMetadataSource/ObjCMetadataSource.swift:181-184</code>；<code>ObjCInterfaceIndexer.swift:496, 643, 666</code>）：类与 category 采纳的每个协议连同它继承的协议链都带全部成员展开，嵌在类与 category 下的约 35.7 MB、<code>protocols</code> 表里嵌套的约 14.7 MB（含字符串，<code>leaks --referenceTree</code> 统计）。</li>
+<li>数组由 <code>compactMap</code> / <code>flatMap</code> 逐个 <code>append</code> 建成，不预留容量（<code>Sources/MachOObjCSection/Support/ObjCDump.swift:182-207, 431-465, 553-581</code>；标准库 <code>SequenceAlgorithms.swift</code> 的 <code>_compactMap</code> 与 <code>flatMap</code>），平均容量是元素数的 1.39–1.44 倍。</li>
+<li>「prepare 后只读」的并发假设写在 <code>ObjCInterfaceIndexer.swift:58-60</code>（<code>@unchecked Sendable</code> 的理由）、<code>:170</code>、<code>:219</code>，以及 RuntimeViewer 的 <code>RuntimeObjCInterfaceIndexer.swift:100-114</code>、<code>RuntimeObjCSection+Corpus.swift:13-18</code>。</li>
+</ul>
+<p><strong>谁读完整信息</strong></p>
+<ul>
+<li>只要轻量字段：对象列表 <code>allObjects()</code> 读 <code>objcClass.isSwiftStable</code> 与名字（RuntimeViewer <code>Sections/ObjC/RuntimeObjCSection.swift:110, 394, 431</code>）；继承链 <code>classHierarchy</code> 读 <code>info.map(\.name)</code>（<code>:449-453</code>）；关系面板读 <code>info.first.protocols</code> 的名字与 <code>superClassName</code>（<code>Relationships/RuntimeTypeRelationshipsResolver.swift:329-331, 371, 545-548, 582-584, 695</code>）；协议精化表读协议名（<code>RuntimeObjCInterfaceIndexer.swift:225-232, 297-299</code>）；<code>ObjCDeclaredTypeNames</code> 读名字（MachOObjCSection <code>Sources/ObjCTypeIndexing/ObjCDeclaredTypeNames.swift:38-45</code>）。</li>
+<li>要全部成员：打印 ObjC 头文件（<code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift:178-242</code>；剥离 override 读父类成员名 <code>:290-330</code>；剥离协议遵循读递归协议的成员 <code>:308, 426, 559-572</code>；category <code>:504-528</code>）；建语料（RuntimeViewer <code>RuntimeObjCSection+Corpus.swift:23, 41-66</code>，<code>nonisolated</code>，同一镜像并发打印 <code>printingWidth</code> 个 family，<code>Search/Corpus/RuntimeInterfaceCorpusStore.swift:577</code>；同一对象先打印 <code>markedInterface</code> 再取 <code>memberDeclarations</code>，info 取了两次）；成员地址 <code>memberAddresses</code>（<code>RuntimeObjCSection.swift:351-380</code>，交叉引用、MCP、CLI 都经它）；批量的 <code>ObjCAPISnapshotBuilder</code>（<code>Sources/ObjCInterface/ObjCAPISnapshotBuilder.swift:26-39</code>）与 swift-section objc CLI（MachOSwiftSection <code>Sources/Commands/SwiftSectionKit/ObjC/ObjCAPIRequests.swift:254, 400</code>）。</li>
+<li>MachOSwiftSection 的 <code>ObjCInterfaceIndexerClassHierarchyProvider</code>（<code>Sources/Declaration/SwiftIndexing/ObjCInterfaceIndexerClassHierarchyProvider.swift</code>）要整条 info 链，但 RuntimeViewer 与 MachOSwiftSection 都不调用 <code>registerObjCClassHierarchyProvider</code>（<code>SwiftDeclarationIndexer.swift:228</code>）；Swift 侧的 <code>@objc</code> / override 识别实际用的是 <code>Sources/Analysis/SwiftObjCInterop/ObjCClassMethodIndex.swift</code>（按类偏移懒读、按定义镜像记住 selector 集合）。Generated Interface 走 MachOSwiftSection 自己的 <code>objcImportedClassDefinition</code>，不读 ObjC 索引。</li>
+</ul>
+<p><strong>prepare 从完整信息派生、必须照旧算出的</strong></p>
+<ul>
+<li>关系事件：类名、父类名、采纳的协议名、<code>isSwiftStable</code>（<code>ObjCInterfaceIndexer.swift:372-392</code>），category 的目标类名与协议名（<code>:597-606</code>）。</li>
+<li>struct / union：从 ivar、属性、方法的类型编码里收集（<code>:261-314, 394-401, 504-505, 565-566</code>）；类只收自身成员，协议只收 required 成员、不收 optional。</li>
+<li>导出状态与 export index（<code>:354, 609-616</code>）；supplied class（<code>Sources/ObjCIndexing/ObjCSuppliedClass.swift:39-64, 86-100</code>，按名字拼父类链 <code>:462-481</code>；RuntimeViewer 不传）。</li>
+</ul>
+<p><strong>事后能不能重新解析</strong></p>
+<ul>
+<li><code>objcClassInfo(of:options:)</code> 只要 <code>machO</code> 加类记录值；<code>ObjCClass64</code> 只有 layout 与 offset，不引用 <code>machO</code>（<code>Sources/MachOObjCSection/Model/Class/ObjCClass64.swift:13-31</code>）。父类经 <code>objcSuperClass(of:)</code> 逐跳，返回 <code>(ResolvedSource, Class)</code>，可能落到别的镜像（<code>ObjCMetadataSource.swift:79</code>）。</li>
+<li>进程内 <code>MachOImage</code>：镜像一直映射着，随时可重解析。文件模式：<code>RuntimeFileImageCatalog</code> 打开的镜像一直保留（RuntimeViewer <code>Images/RuntimeFileImageCatalog.swift:44-47</code>），section 也持有 <code>machO</code>；独立文件的父类链本来就断，同一个 dyld cache 里能跨镜像。</li>
+<li>库内的共享状态有锁（<code>Util/DyldCacheImageLookup.swift</code>、<code>OwnerAttachedValues.swift</code>）；现有的并发打印语料本来就在打印时读 <code>machO</code>（<code>ObjCInterfaceBuilder.swift:277-283</code>）。</li>
+</ul>
+<p><strong>Swift 一侧各项</strong></p>
+<ul>
+<li>符号偏移字典：<code>SweptSymbolTable.rowsByOffset: [Int: SymbolRowBucket]</code>（MachOKitExtensions <code>Sources/Symbols/MachOSymbols/SymbolSweep.swift:166, 234, 340-365</code>，<code>@_spi(Internals) public</code>），交给 MachOSwiftSection 的 <code>Storage.symbolRowsByOffset</code>（<code>Sources/Symbols/SwiftSymbols/SwiftSymbolIndexStore.swift:166</code>）。读者：<code>SymbolIndexStore.swift:171, 196</code>、<code>CPlusPlusSymbols/CPlusPlusSymbolIndexStore.swift:75, 169</code>（<code>:75</code> 按 <code>canonicalOffset == offset</code> 滤掉旧行）、<code>SwiftSymbolIndexStore.swift:532, 597, 1160, 1523</code>。同一偏移下的行按插入顺序；同名符号「最后一次为准」只改行的偏移（<code>SymbolTable.swift:269-272</code>），旧偏移的桶里这一行还在；文件模式下原始值与换算偏移不同时登记两份（<code>SymbolSweep.swift:349-354</code>）。<code>SymbolRowBucket.swift</code> 的注释承诺输出逐字节相同。</li>
+<li>单行 <code>SymbolTable</code>：MachOSwiftSection 的 <code>731659ce</code>（2026-08-02）引入，声明模型持有的符号「拆」成单行表，为的是不钉住整张表、卸载索引时能回收每个镜像约 20 MB；<code>Tests/SwiftInterfaceTests/SymbolTableRetentionTests.swift</code> 钉着。调用点 <code>DemangledSymbol.swift:94</code>、<code>MemberDefinitionBuilder.swift:51, 126, 181, 234</code>、<code>TypeDefinition+MemberIndexing.swift:58-59</code>、<code>StandInMemberSymbolBuilder.swift:140, 187</code>。5 层依赖里约 3 万个，每个 4 次分配（表本身、单行 <code>rows</code>、单元素 <code>rowsSortedByName</code>、名字缓冲）共约 8.5 MB。0124 让放掉依赖的索引成为常态，回收这一条比当初更重要。</li>
+<li><code>rootNodeIndexByTableRow: [NodeStore.NodeIndex?]</code>（<code>SwiftSymbolIndexStore.swift:286, 329, 400</code>；读者 <code>:536, 577, 764, 780, 846, 1071</code>）：Release 下 <code>NodeIndex</code> 是一个 <code>UInt32</code>（Debug 多一个 <code>UInt16</code> 来源标签），<code>Optional</code> 后跨距 8。<code>NodeIndex.init(rawValue:)</code> 是 swift-demangling 的 internal（<code>Sources/Demangling/Store/NodeStore.swift:50-57</code>）。</li>
+<li><code>symbolRowsByKind: OrderedDictionary&lt;Node.Kind, [UInt32]&gt;</code>（<code>SwiftSymbolIndexStore.swift:306, 391, 426</code>）几乎列了全部行；<code>moduleNamesInAllSymbols</code>（<code>:1069</code>，决定 import 顺序）、公开的 <code>allSymbols</code>、<code>symbolsByKind</code>（<code>:1047, 1088</code>）要全部种类，只能收紧容量（约 1.5 MB）。</li>
+<li><code>ExtensionDefinition</code>（<code>Sources/Declaration/SwiftDeclaration/Model/Definitions/ExtensionDefinition.swift:19-118</code>）：14 个数组、3 个 <code>NodeReference</code> 系、<code>ProtocolConformanceDescriptor?</code>、<code>generatingMacro</code>、<code>objcImplementation</code> 与 4 个 <code>Bool</code>；<code>index(in:)</code> 才填的 10 个成员数组在 ≥ 94% 的实例上为空（全图只有 4,472 个 <code>[OrderedMember]</code>，定义约 12 万个）。<code>types</code>、<code>protocols</code> 在构建时就写（<code>SwiftDeclarationIndexer.swift:604-615, 695</code>）。<code>TypeDefinition</code>（<code>TypeDefinition.swift</code>）同理有 9 个数组与 2 个 <code>DemangledSymbol?</code>。成员是 <code>public package(set)</code>，写入方只有它们自己的 <code>index</code> / <code>merge</code> 与 <code>SwiftDeclarationIndexer</code>；<code>Tests/SwiftIndexingTests/DeclarationModelInstanceSizeTests.swift</code> 卡着 320 / 448 的上限。</li>
+</ul>
+<p><strong>前人做过的</strong></p>
+<ul>
+<li>MachOSwiftSection 0001（符号名改存字符串表偏移）、0002（声明模型瘦身）、0003（行号桶）与 <code>Documentations/Internal/SymbolIndexStoreMemoryOptimization.md</code>、<code>DeclarationModelMemoryFootprint.md</code>。0003 否决过「把所有桶平铺成一条大数组」，理由是改动面大三倍，写明「profiling 证明后再升级」——上表的 37 MB 就是这份证明。</li>
+<li>swift-demangling 0001（节点 arena）、0010（可追加的共享节点存储）；<code>NodeStoreBuilder.freeze()</code> 有意不收缩容量（<code>NodeStoreBuilder.swift:235, 281</code>），预留系数比校准语料多留约 4%。</li>
+<li>MachOSwiftSection 的 <code>ObjCClassMethodIndex</code> 是「按类偏移懒读、按定义镜像记住结果」的现成先例。</li>
+</ul>
+    </div>
+  </details>
+</section>
+
+<section id="alternatives">
+  <h2>替代方案</h2>
+  <details>
+    <summary>9 条被否的做法</summary>
+    <div class="details-body">
+<ul>
+<li><strong>把 Swift 一侧与 ObjC 大改拆成两篇</strong>（独立方案对比给出的另一版）：各自先落、互不牵连。否：用户定了一篇管上游索引瘦身；本篇里 Swift 一侧排在前面，本来就能先落。</li>
+<li><strong>进程级、有上限的解析缓存</strong>（按「镜像 + 偏移」记、LRU，默认约 32 MB；另一版的推荐）：跨镜像父类只存一份，打开一个类省约 0.3 ms。否：小实验里打开一个类最慢的 1% 也只要 3.2 ms，常驻缓存换来的只是这零点几毫秒；用户选了只在批量打印时用一次性会话。</li>
+<li><strong>保留 <code>ObjCClassGroup.info</code>，改成按需解析的废弃属性</strong>：源码兼容。否：每次读都重新解析父类链（最多几毫秒），写在循环里会悄悄变慢；调用方只有 MachOSwiftSection 与 RuntimeViewer，都在本篇里一起改（用户决定）。</li>
+<li><strong>只缩小 info，不改成按需解析</strong>（<code>.headerDump</code> 只存协议名，父类改存成员名集合）：公开接口变化小。否：协议成员是剥离协议遵循要读的；省下的只是协议那一块，父类重复与方法字符串都还在。</li>
+<li><strong>剥离协议遵循改为按名字去 <code>protocols</code> 表查协议成员</strong>：否：可能查到别的镜像里内容不同的同名协议，输出会变；按需解析沿类自己引用的协议记录展开，与今天完全一致。</li>
+<li><strong>成员字符串改为引用镜像里的原始数据</strong>（改 swift-objc-dump 的模型）：否，见非目标。</li>
+<li><strong>保留没人注册的 provider 并改用新接口</strong>：给以后让 Swift 侧复用 ObjC 索引留路（约省 3 MB）。否：用户决定删掉；Swift 侧实际用的是自己的 <code>ObjCClassMethodIndex</code>。</li>
+<li><strong>不再拆单行符号表</strong>（约省 8.5 MB）：否，见非目标。</li>
+<li><strong>偏移表存成「偏移 + 插入序号 + 行号」三元组排序</strong>：也能保住顺序。否：平铺的三个数组更紧凑，每个偏移的行序列原样连在一起，不必排序也就没有稳定性问题。</li>
+</ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+<h3>用户可见变化</h3>
+<p>没有界面、菜单或设置的变化；ObjC 头文件、Swift 接口、Generated Interface、Find 语料、关系与成员地址逐字节不变。用户感觉到的是引擎进程占的内存少了，第一次为搜索准备依赖时的峰值低了。建语料比今天慢一点（小实验 +7–13%），打开一个 ObjC 类多零点几毫秒。</p>
+<h3>可发现性</h3>
+<p>无新功能。用户手册的 Indexing 页里写到内存的段落，在检查点 C2 量出数字后更新。</p>
+<h3>数据与配置兼容</h3>
+<p>派生数据里的语料格式不变（打印结果逐字节相同，Transformer digest 不变，已存的语料继续可读）。设置不变。</p>
+<h3>平台与最低版本</h3>
+<p>不变。MachOObjCSection 的会话用库里现有的锁，不引入 <code>Synchronization.Mutex</code>（它要 macOS 15，库的部署目标更低）。</p>
+<h3>发布</h3>
+<p>无新权限或 entitlement。上游按「次序与发版」发版后 RuntimeViewer 抬依赖；release 前照常编 <code>RuntimeViewer-Distribution.xcworkspace</code>。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <h3>1. <strong>输出快照工具与基线</strong> —— 改动地图第 1 行</h3>
+<ul>
+<li>依赖：无</li>
+<li>行为：设了 <code>RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY</code> 时把固定镜像集的 ObjC 头文件、Swift 接口、语料、成员地址、继承链、关系、struct / union 写进目录；没设时跳过</li>
+<li>验收：在 Ultra 上以当前 <code>next</code> 跑两次，写到两个目录 → <code>diff -r</code> 退出码 0（输出确定），基线目录留作后续每步的比对对象</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>2. <strong>swift-demangling：<code>NodeIndex</code> 原始值的 SPI</strong> —— 第 2、3 行</h3>
+<ul>
+<li>依赖：无</li>
+<li>行为：<code>NodeIndex(rawValue:)</code> 与 <code>rawValue</code> 往返相等</li>
+<li>验收：swift-demangling 全量测试 → 退出码 0；新测试在列</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>3. <strong>MachOKitExtensions：平铺偏移表与单行符号表</strong> —— 第 4–9 行</h3>
+<ul>
+<li>依赖：无</li>
+<li>行为：同一偏移的多行保持插入顺序；「最后一次为准」后旧偏移下的行仍在；文件模式两份键都能查到；单行表一次分配、拆表语义不变</li>
+<li>验收：MachOKitExtensions 全量测试 → 退出码 0；<code>SymbolSweepTests</code>、<code>SymbolIndexStoreTests</code>、<code>CPlusPlusSymbolIndexCensusTests</code> 与新测试都过</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>4. <strong>MachOSwiftSection：Swift 一侧五项</strong> —— 第 10–14 行</h3>
+<ul>
+<li>依赖：步骤 2、3</li>
+<li>行为：符号查询结果与改前相同；根节点下标往返；<code>symbolRowsByKind</code> 容量等于元素数；<code>ExtensionDefinition</code> / <code>TypeDefinition</code> 实例变小且成员读写如前；<code>SymbolTableRetentionTests</code> 仍过</li>
+<li>验收：MachOSwiftSection 全量测试（本地依赖模式）→ 退出码 0；<code>DeclarationModelInstanceSizeTests</code> 的新上限通过</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>C1. <strong>检查点：Swift 一侧在 RuntimeViewer 里输出不变、内存下降</strong> —— 依赖：步骤 1、4</h3>
+<ul>
+<li>验收：RuntimeViewer 以本地依赖编进步骤 2–4 的上游，跑步骤 1 的快照 → 与基线 <code>diff -r</code> 退出码 0；跑 <code>SearchBatchMemoryAcceptanceTests</code> 的 <code>.index</code> 一项 → 结束读数比 0124 C1 的 364.1 MB 低（记下数字，预计低 30 MB 以上）</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>5. <strong>MachOObjCSection：记录、按需解析与会话（旧字段暂留）</strong> —— 第 15–18、21 行</h3>
+<ul>
+<li>依赖：无</li>
+<li>行为：每个类的 <code>classInfoChain(forName:)</code> 与旧 <code>prepare()</code> 存下的 info 链相等；协议、category、supplied class 同理；带会话与不带会话结果相同；并发解析与逐个解析一致；<code>superclassNames</code> 与旧 <code>info.map(\.name)</code> 相等；ObjCDump 建出的数组容量等于元素数</li>
+<li>验收：MachOObjCSection 全量测试 → 退出码 0；新测试对 Foundation、AppKit、CoreData 逐类比对通过；并发比对另在 <code>--sanitize=thread</code> 下跑一次，TSan 警告数 0</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>6. <strong>MachOObjCSection：prepare 只留记录，打印改走按需解析，删掉旧接口</strong> —— 第 17、19、20、22 行</h3>
+<ul>
+<li>依赖：步骤 5</li>
+<li>行为：<code>ObjCClassGroup</code> 等元组与 <code>classGroup(forName:)</code> 等查询不再存在；ObjC 头文件、API 快照、类型名与改前逐字节相同；关系事件与 struct / union 不变</li>
+<li>验收：MachOObjCSection 全量测试 → 退出码 0；步骤 5 的逐类比对改为「新打印 vs 改前打印」，在三个镜像上全部相同</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>7. <strong>MachOSwiftSection：跟上 ObjC 接口，删掉 provider</strong> —— 第 23、24 行</h3>
+<ul>
+<li>依赖：步骤 4、6</li>
+<li>行为：swift-section objc 的 <code>interface</code>、API 快照与改前相同；<code>registerObjCClassHierarchyProvider</code> 不再存在</li>
+<li>验收：MachOSwiftSection 全量测试 → 退出码 0；对 AppKit 跑 swift-section objc 的接口导出，改前改后 <code>diff</code> 退出码 0</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>8. <strong>RuntimeViewer：跟上 ObjC 接口，建语料用一次性会话</strong> —— 第 25–29 行</h3>
+<ul>
+<li>依赖：步骤 6、7</li>
+<li>行为：对象列表、继承链、关系读记录；<code>interface</code> 与 <code>memberAddresses</code> 按需解析；每次语料构建一个会话、构建结束释放；<code>corpusPrint</code> 每个对象只解析一次</li>
+<li>验收：Core 与 Packages 测试（本地依赖模式）→ 退出码 0，失败只限项目记录的既有红灯；新测试：语料构建结束后会话已释放（弱引用为 nil）</li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>C2. <strong>检查点：5 层依赖的常驻量、输出不变、速度</strong> —— 依赖：步骤 1、8</h3>
+<ul>
+<li>验收：<ul>
+<li>步骤 1 的快照与基线 <code>diff -r</code> → 退出码 0</li>
+<li><code>SearchBatchMemoryAcceptanceTests</code> 的 <code>.index</code> 一项 → 结束读数 ≤ 364.1 MB 的 70%（≤ 254.9 MB）；<code>.searchBuildingCorpora</code> 一项 → 记下结束读数与批次中峰值，对比 0124 的 100.1 / 225.1 MB</li>
+<li>AppKit 的语料构建耗时比改前多不超过 15%；打开 AppKit 每个类（连父类链）p99 ≤ 5 ms；单个镜像导出的 ObjC 部分耗时前后对比记下</li>
+</ul></li>
+<li>证据：（实现时填）</li>
+</ul>
+  <h3>9. <strong>文档与发版收尾</strong> —— 第 30–32 行</h3>
+<ul>
+<li>依赖：C2</li>
+<li>行为：根 <code>AGENTS.md</code> 的 MachOKitExtensions 下限写明理由；四个上游的提案索引各有一行跨仓库条目；MachOObjCSection、MachOSwiftSection 的模块文档写明记录与按需解析、平铺偏移表；用户手册 Indexing 页的内存数字更新</li>
+<li>验收：RuntimeViewer <code>Documentations/Wiki</code> 的链接检查脚本 → 退出码 0；<code>./TuistScript.sh check</code>（若上游 target 有变）→ 退出码 0</li>
+<li>证据：（实现时填）</li>
+</ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>15 条，最近一条：功能分支从 origin/next 切出</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-09</td><td>Created as Draft</td><td>语料优先（0124）落地后，用户要接着瘦身每个镜像的索引，并要求把 ObjC「打印时才解析」一起做进这一篇。按改公开接口归完整档，先问完再写。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>可选工序：用了带验收、独立方案对比、做小实验</td><td>三道都选了「用」。语料在内存里的压缩另起一篇轻量档，排在本篇之后。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>独立方案对比：差异 8 处，问用户 3 处、查证吸收 5 处、转小实验 0 处</td><td>吸收：剥离协议遵循保留沿协议记录的递归展开（按名字查表可能撞到别的镜像里的同名协议）；struct 收集里协议只收 required 成员；<code>corpusPrint</code> 对同一对象取了两次 info；第一步先落输出快照；偏移表用平铺的三个数组而不是排序三元组。问用户：解析缓存、旧接口、provider。另一版主张 Swift 与 ObjC 拆两篇、不动单行符号表，按用户已定的范围与「放掉索引后要能回收」不采纳，记入替代方案。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>小实验结论</td><td>按需解析：打开一个类 p99 ≤ 3.2 ms，建语料有一轮共用缓存时多 7–13%；同一镜像并发解析结果一致、TSan 零警告。分支只留在 Ultra 本地。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>不设常驻解析缓存，只在批量打印时用一次性会话</td><td>用户决定：交互打开一个类已经够快，常驻缓存只换来零点几毫秒。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>删掉 <code>ObjCClassGroup.info</code> 这类常驻字段</td><td>用户决定：保留成按需解析的废弃属性会在循环里悄悄变慢，调用方都在本篇里一起改。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>删掉没人注册的 <code>ObjCInterfaceIndexerClassHierarchyProvider</code></td><td>用户决定。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>单行符号表改成一次分配，不取消拆表</td><td>0124 之后放掉依赖的索引是常态，拆表保证的回收不能丢；一次分配不改行为、约省 4 MB。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>提案放在 RuntimeViewer，上游各加跨仓库条目</td><td>动机与验收都在 RuntimeViewer，改动跨四个上游。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>验收线定为 5 层依赖全部保留时常驻量 ≤ 原来的 70%</td><td>按各项估算可到约 65%；用 0124 的 <code>SearchBatchMemoryAcceptanceTests</code> <code>.index</code> 一项量，基线 364.1 MB。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>导出不加一次性会话</td><td>导出在调用方进程里逐个请求，会话跨不了进程；在 C2 实测并记下影响。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>状态改为 Accepted</td><td>用户批准；开工走 accept-proposal。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>用户批准，开始实现</td><td>经 accept-proposal 开工。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>可选工序（实现）：每步交给 subagent、照提案跑验收</td><td>用户选择；跨 5 个仓库，一个会话装不下。</td></tr>
+          <tr><td class="numeric">2026-12-09</td><td>功能分支从 <code>origin/next</code> 切出</td><td>MachOSwiftSection 的本地 <code>next</code> 有别的会话没推的提交，MachOObjCSection 的本地 <code>next</code> 落后 17 个提交；都从远端 <code>next</code> 切，不动各仓库的常驻检出。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
