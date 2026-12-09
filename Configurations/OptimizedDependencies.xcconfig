@@ -40,6 +40,20 @@ SWIFT_COMPILATION_MODE[config=Debug*][target=RuntimeViewer*] = singlefile
 GCC_OPTIMIZATION_LEVEL[config=Debug*][target=RuntimeViewer*] = 0
 ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
 
+// ... and build for the systems that carry the Swift 6.0 runtime, so that they call withTaskGroup,
+// withThrowingTaskGroup and the rest of the concurrency API back-deployed to Swift 6.0 directly. A
+// target below those systems emits a back deployment thunk for each such call, and so does every
+// third-party package built -O above; the linker coalesces a thunk's code and its async function
+// pointer separately, so the image can end up with our -Onone code behind the -O context size, and
+// the thunk writes past its context into the task allocator's next block — the Debug app then
+// aborted when its first background indexing batch ended ("freed pointer was not the last
+// allocation"). Only RuntimeViewerCore and a few native targets are below these systems; Release
+// keeps every declared minimum. `./TuistScript.sh check --build` fails on an object of ours that
+// defines such a thunk (proposal debug-concurrency-thunk-deployment-floor).
+MACOSX_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 15.0
+IPHONEOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
+XROS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 2.0
+
 SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = -Onone
 SWIFT_COMPILATION_MODE[config=Debug*][target=runtime-viewer-cli] = singlefile
 GCC_OPTIMIZATION_LEVEL[config=Debug*][target=runtime-viewer-cli] = 0
