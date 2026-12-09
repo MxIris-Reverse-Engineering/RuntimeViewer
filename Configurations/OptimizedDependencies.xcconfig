@@ -49,7 +49,9 @@ ENABLE_TESTABILITY[config=Debug*][target=RuntimeViewer*] = YES
 // aborted when its first background indexing batch ended ("freed pointer was not the last
 // allocation"). Only RuntimeViewerCore and a few native targets are below these systems; Release
 // keeps every declared minimum. `./TuistScript.sh check --build` fails on an object of ours that
-// defines such a thunk (proposal debug-concurrency-thunk-deployment-floor).
+// defines such a thunk (proposal debug-concurrency-thunk-deployment-floor). These lines set a value, they
+// do not take the larger one: a target of ours declaring a later system than these gets a line of its
+// own after them, or its Debug build drops to these systems.
 MACOSX_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 15.0
 IPHONEOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0
 TVOS_DEPLOYMENT_TARGET[config=Debug*][target=RuntimeViewer*] = 18.0

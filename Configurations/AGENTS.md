@@ -62,9 +62,12 @@ Background: proposal `optimized-debug-dependencies`.
   builds and Release still do. The two payloads that import RuntimeViewerCore, `RuntimeViewerServer`
   and `RuntimeViewerSimulatorServer`, restate the floor in their own Debug settings, because the Tuist
   workspace reads no `OptimizedDependencies.xcconfig` and a target cannot import a module built for
-  a later system than its own. `./TuistScript.sh check --build` fails when an object file of one of
-  our targets defines an async back deployment thunk. Background: proposal
-  `debug-concurrency-thunk-deployment-floor`.
+  a later system than its own. The lines set the value rather than raise it, so a target of ours
+  that declares a later system than these gets a line of its own after them (none does today).
+  `./TuistScript.sh check --build` fails when an object file of one of our targets defines an async
+  back deployment thunk. IssueReporting, the one third-party target left `-Onone` (below), still
+  defines two for `TaskLocal.withValue`, which no floor can remove without breaking every package
+  that imports it. Background: proposal `debug-concurrency-thunk-deployment-floor`.
 - **One third-party target stays unoptimized**: swift-issue-reporting's `IssueReporting`. The Swift
   Testing bridge it compiles only with `DEBUG` crashes Swift 6.4.2's IR generation under `-O`
   (`While emitting IR SIL function … IssueReporting …`), whole-module or not; Release builds it
