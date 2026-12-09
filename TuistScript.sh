@@ -1998,17 +1998,76 @@ PYTHON
     log "Done: the Tuist description agrees with the native projects."
 }
 
+# Fails when an object file of one of our own targets in a Debug build defines an async back deployment
+# thunk, which its async function pointer (a symbol ending in TwBTu) gives away. In the Debug
+# configurations our targets build for the systems that carry the Swift 6.0 runtime and should define
+# none: beside the third-party packages' -O copies of a thunk, the linker can pair our -Onone thunk code
+# with their smaller context size, and the thunk then overruns its context
+# (Configurations/OptimizedDependencies.xcconfig, proposal debug-concurrency-thunk-deployment-floor).
+# A synchronous thunk has no context size of its own to disagree with, and Release builds every package
+# -O, so neither is checked; nor is a build with TUIST_UNOPTIMIZED_DEPENDENCIES=1, where every package
+# is -Onone too and every copy of a thunk is alike. An object file nm cannot read fails the check
+# rather than passing it.
+check_back_deployment_thunks() {
+    local derived_data="$1" label="$2"
+    [[ "$CONFIGURATION" == Debug* ]] || return 0
+    if [[ "${TUIST_UNOPTIMIZED_DEPENDENCIES:-}" == 1 ]]; then
+        log "    $label: the packages build unoptimized, so every copy of a back deployment thunk is alike; not checked"
+        return 0
+    fi
+    local intermediates="$derived_data/Build/Intermediates.noindex"
+    # Our targets' object directories, by the targets' names as Configurations/OptimizedDependencies.xcconfig
+    # lists them.
+    local our_objects_directory='/(RuntimeViewer[^/]*|runtime-viewer-cli|com\.mxiris\.runtimeviewer\.service|com\.JH\.RuntimeViewerService)\.build/Objects-normal/[^/]+/'
+    # The objects the last build linked, as each target's LinkFileList names them: an object of a source
+    # since deleted or renamed stays in the directory and is no part of the product. A list also names
+    # what the target links from elsewhere (a native target's lists the packages' objects), so only the
+    # entries in our targets' own object directories count.
+    local link_file_lists objects=""
+    link_file_lists=$(find -E "$intermediates" -regex ".*${our_objects_directory}[^/]+\.LinkFileList" 2>/dev/null)
+    if [[ -n "$link_file_lists" ]]; then
+        objects=$(tr '\n' '\0' <<<"$link_file_lists" | xargs -0 cat | grep -E "${our_objects_directory}[^/]+\.o$" | sort -u || true)
+    fi
+    if [[ -z "$objects" ]]; then
+        warn "$label: found no object file of our targets in the link file lists under $intermediates to look for back deployment thunks in"
+        return 1
+    fi
+    local symbols nm_status
+    symbols=$(tr '\n' '\0' <<<"$objects" | xargs -0 nm -A 2>&1)
+    nm_status=$?
+    if [[ $nm_status -ne 0 ]]; then
+        warn "$label: nm could not read every object file of our targets (exit status $nm_status):"
+        grep -E '^(nm|.*error)' <<<"$symbols" | head -5 | sed 's/^/    /' >&2
+        return 1
+    fi
+    # `<path>: <address> <type> <name>`, with the path whole even when it holds spaces.
+    local definitions
+    definitions=$(sed -nE 's/^(.*): [0-9a-f]+ [sSdD] (_\$s.*TwBTu)$/\1: \2/p' <<<"$symbols" \
+        | sed "s|^$intermediates/||" | sort -u)
+    if [[ -n "$definitions" ]]; then
+        warn "$label: object files of our own targets define async back deployment thunks; in the Debug configurations they build for macOS 15.0, iOS 18.0, tvOS 18.0 and visionOS 2.0 (Configurations/AGENTS.md):"
+        sed 's/^/    /' <<<"$definitions" >&2
+        return 1
+    fi
+    log "    $label: none of the $(wc -l <<<"$objects" | tr -d ' ') object files of our targets defines an async back deployment thunk"
+}
+
 # Builds the app with both workspaces and compares what they produce: the files in the bundle, the
-# Info.plist of every bundle in it, and the platform and architectures of every executable.
+# Info.plist of every bundle in it, and the platform and architectures of every executable; then looks
+# for async back deployment thunks in our own object files (check_back_deployment_thunks).
 check_builds() {
     local native_derived_data="$WORK_ROOT/DerivedData/Check-Native-$CONFIGURATION"
     local tuist_derived_data="$WORK_ROOT/DerivedData/Check-Tuist-$CONFIGURATION"
+    local findings=0
     log "Building $SCHEME ($CONFIGURATION) with $NATIVE_WORKSPACE"
     build_app_in "$NATIVE_WORKSPACE" "$native_derived_data" "check-native-$CONFIGURATION" || { warn "the native build failed"; return 1; }
     log "Building $SCHEME ($CONFIGURATION) with $WORKSPACE"
     build_app_in "$WORKSPACE" "$tuist_derived_data" "check-tuist-$CONFIGURATION" || { warn "the Tuist build failed"; return 1; }
+    log "Looking for back deployment thunks in our object files"
+    check_back_deployment_thunks "$native_derived_data" "the native build" || findings=1
+    check_back_deployment_thunks "$tuist_derived_data" "the Tuist build" || findings=1
     log "Comparing the two apps"
-    python3 - "$(built_app_path "$native_derived_data")" "$(built_app_path "$tuist_derived_data")" <<'PYTHON'
+    python3 - "$(built_app_path "$native_derived_data")" "$(built_app_path "$tuist_derived_data")" <<'PYTHON' || findings=1
 import os
 import plistlib
 import subprocess
@@ -2162,6 +2221,7 @@ if findings:
     sys.exit(1)
 print("    the two apps agree")
 PYTHON
+    return $findings
 }
 
 # Puts the pinned SourceEditor release in place before a command generates or builds; see the top of

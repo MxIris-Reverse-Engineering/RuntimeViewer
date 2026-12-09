@@ -47,6 +47,28 @@ Background: proposal `optimized-debug-dependencies`.
   `com.mxiris.runtimeviewer.service` and `com.JH.RuntimeViewerService`. **A new target of ours whose
   name does not start with `RuntimeViewer` needs lines of its own there**, or it quietly builds
   optimized. Within the file a later assignment wins, so the exceptions follow the general lines.
+- **Our own targets also build for macOS 15.0, iOS 18.0, tvOS 18.0 and visionOS 2.0 in the Debug
+  configurations**, the systems that carry the Swift 6.0 runtime, so that they call the concurrency
+  API back-deployed to Swift 6.0 (`withTaskGroup`, `withThrowingTaskGroup`, `TaskGroup.next`,
+  `TaskLocal.withValue` and the like) directly. A target below those systems emits a *back
+  deployment thunk* for each such call, and so does every third-party package built `-O`; the
+  linker coalesces a thunk's code and its async function pointer separately, so the image can end
+  up with our `-Onone` code behind the `-O` context size, and the thunk writes past its context into
+  the task allocator's next block. That made the Debug app abort as its first background indexing
+  batch ended (`freed pointer was not the last allocation`;
+  `Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`). Only
+  RuntimeViewerCore and a few native targets declare lower systems, and Release keeps every declared
+  minimum, so a Debug build no longer reports an API missing below those systems: the SwiftPM
+  builds and Release still do. The two payloads that import RuntimeViewerCore and are in the Tuist workspace,
+  `RuntimeViewerServer` and `RuntimeViewerSimulatorServer`, restate the floor in their own Debug
+  settings, because that workspace reads no `OptimizedDependencies.xcconfig` and a target cannot
+  import a module built for a later system than its own; the jailbroken `RuntimeViewerMobileServer`,
+  not in it, gets the floor from the lines above. The lines set the value rather than raise it, so a target of ours
+  that declares a later system than these gets a line of its own after them (none does today).
+  `./TuistScript.sh check --build` fails when an object file of one of our targets defines an async
+  back deployment thunk. IssueReporting, the one third-party target left `-Onone` (below), still
+  defines two for `TaskLocal.withValue`, which no floor can remove without breaking every package
+  that imports it. Background: proposal `debug-concurrency-thunk-deployment-floor`.
 - **One third-party target stays unoptimized**: swift-issue-reporting's `IssueReporting`. The Swift
   Testing bridge it compiles only with `DEBUG` crashes Swift 6.4.2's IR generation under `-O`
   (`While emitting IR SIL function … IssueReporting …`), whole-module or not; Release builds it

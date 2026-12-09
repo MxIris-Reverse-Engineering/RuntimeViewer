@@ -2,3 +2,13 @@
 
 ENABLE_POINTER_AUTHENTICATION = YES
 SKIP_INSTALL = YES
+
+// RuntimeViewerCore builds for the systems that carry the Swift 6.0 runtime in the Debug
+// configurations (Configurations/AGENTS.md, proposal debug-concurrency-thunk-deployment-floor), and a
+// target cannot import a module built for a later system than its own. The native workspace gets the
+// same values from OptimizedDependencies.xcconfig; the Tuist workspace reads only this file. watchOS
+// stays as it is: RuntimeViewerCore does not raise it, since nothing builds a watchOS product.
+MACOSX_DEPLOYMENT_TARGET = 15.0
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+TVOS_DEPLOYMENT_TARGET = 18.0
+XROS_DEPLOYMENT_TARGET = 2.0

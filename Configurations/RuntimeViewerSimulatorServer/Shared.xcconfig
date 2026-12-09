@@ -42,6 +42,11 @@ GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_KEY_NSHumanReadableCopyright =
 INSTALL_PATH = $(LOCAL_LIBRARY_DIR)/Frameworks
 IPHONEOS_DEPLOYMENT_TARGET = 15.0
+// RuntimeViewerCore builds for iOS 18.0 in the Debug configurations (Configurations/AGENTS.md, proposal
+// debug-concurrency-thunk-deployment-floor), and this payload imports it. The native workspace gets the
+// same value from OptimizedDependencies.xcconfig; the Tuist workspace reads only this file.
+IPHONEOS_DEPLOYMENT_TARGET[config=Debug] = 18.0
+IPHONEOS_DEPLOYMENT_TARGET[config=Debug-arm64e] = 18.0
 LD_RUNPATH_SEARCH_PATHS = @loader_path/Frameworks @executable_path/Frameworks
 MARKETING_VERSION = 1.0
 MODULE_VERIFIER_SUPPORTED_LANGUAGES = objective-c objective-c++
