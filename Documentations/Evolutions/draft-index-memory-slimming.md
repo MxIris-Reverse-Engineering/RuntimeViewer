@@ -458,11 +458,11 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
      - 内存：`RUNTIMEVIEWER_SEARCH_BATCH_MEMORY_DIRECTORY=<每轮一个目录> … swift test --skip-build -c release --filter SearchBatchMemoryAcceptanceTests/indexBatchMemory`，再在同一目录跑 `…/searchBatchBuildingCorporaMemory`。`.index`：改后 **226.5 / 228.5 MB**（退出码 0，457 个镜像 0 失败），同条件改前 364.0 MB，过线（≤ 254.9 MB），少约 37%。`.searchBuildingCorpora`：改后结束 101.8 / 101.6 MB、峰值 237.7 / 215.0 MB、91.1 / 89.6 秒；同条件改前结束 100.0 MB、峰值 250.3 MB、87.6 秒（0124 记的是 100.1 / 225.1 MB），持平。这条测试自带的「结束读数 ≤ 同目录索引批次的 35%」改后两次都失败（比值 0.450 / 0.444，退出码 1；改前 0.275），原因是分母（索引批次）变小了，见决策日志。
      - 速度：新的 env-gated `ObjCPrintTimingAcceptanceTests`（exit test；`RUNTIMEVIEWER_OBJC_PRINT_TIMING_DIRECTORY`、`…_LABEL`），AppKit 语料连建三次（中间逐出），再经 `engine.interface(for:options:)` 逐个打印 AppKit 的 3426 个 ObjC 声明两遍。四次运行退出码都是 0。第一轮负载 26–33，构建耗时 13.5–185.7 秒，噪声远大于判据，不计；第二轮负载约 21：改前 7.24 / 7.40 / 7.69 秒，改后 7.72 / 7.78 / 7.97 秒，中位数多 **5.2%**，过线（≤ 15%）。打开一个类（经引擎，连父类链、不建会话）p50 / p90 / p99：改前 0.43–0.46 / 1.8–2.3 / 13.3–15.4 ms，改后 1.07–1.10 / 3.87–3.95 / 14.4–16.4 ms；p99 字面上超过 5 ms，但改前就是 13–15 ms，按需解析多出约 1 ms，见决策日志。导出的 ObjC 部分（逐个打印全部 ObjC 声明的总和）：改前 3.59–4.38 秒，改后 6.42–6.62 秒，多约 75%。
 
-9. **文档与发版收尾** —— 第 30–32 行
+9. [x] **文档与发版收尾** —— 第 30–32 行
    - 依赖：C2
    - 行为：根 `AGENTS.md` 的 MachOKitExtensions 下限写明理由；四个上游的提案索引各有一行跨仓库条目；MachOObjCSection、MachOSwiftSection 的模块文档写明记录与按需解析、平铺偏移表；用户手册 Indexing 页的内存数字更新
    - 验收：RuntimeViewer `Documentations/Wiki` 的链接检查脚本 → 退出码 0；`./TuistScript.sh check`（若上游 target 有变）→ 退出码 0
-   - 证据：（实现时填）
+   - 证据：只改文档，没有构建。Wiki 链接检查（照 `.github/workflows/wiki.yml` 的「Check links between pages」在 `Documentations/Wiki` 里原样执行，主会话重跑）→ 退出码 0，19 页、没有 `No page named`。`./TuistScript.sh check` 没跑：逐个比对四个上游功能分支与各自基线的 `Package.swift`，没有新增或改名的 target（MachOSwiftSection 只改了依赖：一个 target 去掉 `ObjCMetadataSource`，一个测试 target 加了 `ObjCIndexing` 与 `ObjCDeclarationRendering`）。改了的：四个上游的提案索引各加一行跨仓库条目（链到 RuntimeViewer `next` 上的本提案，编号落地后要跟着改）；MachOObjCSection 的 README、术语表（新增 index record、resolution session）、命令行指南（旧接口到新接口的对照与契约）、实现说明（新增「索引只留记录，成员打印时才解析」一节）、`ObjCMetadataSourceGenericization.md`（`ObjCDump` 的两个容量辅助）、`ObjCAPIDiffDesignAndLimitations.md`、`DamagedBinaryReading.md` 不再提已删接口；MachOSwiftSection 的 `SwiftSymbolIndexStore.md`（新增「紧凑存放」）、`TypeDefinition.md` 与 `ExtensionDefinition.md`（成员盒子）、内存优化专题、provider 相关四页、`AGENTS.md` 的 MachOSymbols 一行、演进日志新增一节；MachOKitExtensions 的 `SymbolIndex.md` 补来源；RuntimeViewer 的提案索引状态改为 In Progress，Wiki「Indexing and Derived Data」里「全部保留索引」的读数从约 365 MB 改为约 227 MB。没改的：根 `AGENTS.md` 的 MachOKitExtensions 下限段，随抬下限留到正式收尾（新版本号还不存在）。
 
 ## 决策日志
 
@@ -522,3 +522,5 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
 | 2026-12-09 | 「打开一个类 p99 ≤ 5 ms」按按需解析多出的耗时判，字面上不过 | 5 ms 来自小实验，那里只量 MachOObjCSection 的解析加打印（p99 3.2 ms）；经引擎打开一个类还有别的开销，改前的 p99 就是 13–15 ms。改后多约 1 ms（p90 多约 2 ms），与小实验相符。报告里请用户确认这样判。 |
 | 2026-12-09 | 0124 的 `searchBatchBuildingCorporaMemory` 自带的 35% 断言本分支上变红，测试暂不改 | 它拿同目录里索引批次的结束读数作分母；本提案把索引批次从 364 MB 压到约 227 MB，语料批次的结束读数（约 101 MB）没变，比值就从 0.275 升到 0.45。改测试（换成 0124 记下的 364.1 MB、或放宽比例）会改 0124 验收的含义，留给用户定。 |
 | 2026-12-09 | 后续项：导出的 ObjC 部分慢了约 75%（AppKit 3.6–4.4 秒到 6.4–6.6 秒） | 导出逐个经 `engine.interface(for:options:)` 打印、不建会话，每个类都重新解析整条父类链。按提案，单个对象的打印不建会话；导出若也像语料构建一样整轮共用一个会话，可以省掉大部分重复解析，但超出本提案范围，报告里问用户。 |
+| 2026-12-09 | 用户确认「打开一个类 p99 ≤ 5 ms」按按需解析多出的耗时判，C2 算过 | 改后只多约 1 ms，与小实验相符；改前经引擎就是 13–15 ms。 |
+| 2026-12-09 | 用户定：0124 的 `searchBatchBuildingCorporaMemory` 改成固定参照 0124 记下的索引批次读数 364.1 MB（结束读数 ≤ 127.4 MB） | 保留 0124 当初那道线，不随本提案把索引压小而变严；放进新加的第 10 步。 |

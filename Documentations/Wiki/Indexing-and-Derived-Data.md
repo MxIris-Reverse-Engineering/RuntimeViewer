@@ -170,7 +170,7 @@ The indexes take memory too, and no limit or eject button applies to them: an im
 as long as the source's process runs. That is why background indexing lets go of the dependencies'
 indexes by default; see
 [Dependencies Searchable Without an Index](#dependencies-searchable-without-an-index). In one
-measurement, the 457 images TextEdit links to a depth of 5 left about 365 MB in the process with every
+measurement, the 457 images TextEdit links to a depth of 5 left about 227 MB in the process with every
 index kept, about 100 MB with the dependencies' indexes let go, and about 70 MB once derived data held
 all their interfaces.
 
