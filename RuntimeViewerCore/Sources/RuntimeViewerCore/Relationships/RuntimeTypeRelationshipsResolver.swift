@@ -326,11 +326,9 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
     /// superclass carrying the same for itself, recursively — the shape
     /// Xcode nests them in.
     private func objcClassAncestorNodes(named className: String, path: RelationshipWalkPath) async -> [RuntimeRelationshipNode] {
-        guard let (group, classImagePath) = objcSectionFactory.indexer.classGroupAcrossImages(forName: className),
-              let classInfo = group.info.first
-        else { return [] }
-        var nodes = await objcProtocolNodes(named: classInfo.protocols.map(\.name), referencedFrom: classImagePath, path: path)
-        if let superclassName = classInfo.superClassName, !superclassName.isEmpty,
+        guard let (classRecord, classImagePath) = objcSectionFactory.indexer.classRecordAcrossImages(forName: className) else { return [] }
+        var nodes = await objcProtocolNodes(named: classRecord.adoptedProtocolNames, referencedFrom: classImagePath, path: path)
+        if let superclassName = classRecord.superclassName, !superclassName.isEmpty,
            let superclassPath = path.descending(into: .objcClass(name: superclassName)) {
             let superclass = await materializeObjCClass(named: superclassName)
             let children = await objcClassAncestorNodes(named: superclassName, path: superclassPath)
@@ -368,9 +366,9 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
         guard let swiftSection = await swiftSectionFactory.existingSection(for: object.imagePath),
               let objcClassName = await swiftSection.objcClassName(forCounterpartOf: object),
               let objcSection = await objcSectionFactory.existingSection(for: object.imagePath),
-              let classInfo = objcSection.objcIndexer.classGroup(forName: objcClassName)?.info.first
+              let classRecord = objcSection.objcIndexer.classRecord(forName: objcClassName)
         else { return [] }
-        return await objcProtocolNodes(named: classInfo.protocols.map(\.name), referencedFrom: object.imagePath, path: path)
+        return await objcProtocolNodes(named: classRecord.adoptedProtocolNames, referencedFrom: object.imagePath, path: path)
     }
 
     /// A Swift struct's, enum's, actor's or class's ancestors: the protocols
@@ -541,10 +539,8 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
         default:
             objcClassName = nil
         }
-        guard let objcClassName,
-              let (group, _) = objcSectionFactory.indexer.classGroupAcrossImages(forName: objcClassName)
-        else { return nil }
-        return group.info.map(\.name)
+        guard let objcClassName else { return nil }
+        return objcSectionFactory.indexer.superclassNamesAcrossImages(ofClassNamed: objcClassName)
     }
 
     /// The Objective-C runtime name of Swift's root class, `Swift._SwiftObject`.
@@ -579,8 +575,8 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
     private func superclass(of object: RuntimeObject) async -> Superclass? {
         switch object.kind {
         case .objc(.type(.class)):
-            guard let (group, _) = objcSectionFactory.indexer.classGroupAcrossImages(forName: object.name),
-                  let superclassName = group.info.first?.superClassName,
+            guard let (classRecord, _) = objcSectionFactory.indexer.classRecordAcrossImages(forName: object.name),
+                  let superclassName = classRecord.superclassName,
                   !superclassName.isEmpty
             else { return nil }
             if let superclass = await materializeObjCClass(named: superclassName) {
@@ -692,8 +688,8 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
     /// unpaired only when its image has no Swift section, which
     /// `RuntimeEngine` never builds apart from the Objective-C one.
     private func materializeObjCClass(named className: String) async -> RuntimeObject? {
-        guard let (group, imagePath) = objcSectionFactory.indexer.classGroupAcrossImages(forName: className) else { return nil }
-        if group.objcClass.isSwiftStable,
+        guard let (classRecord, imagePath) = objcSectionFactory.indexer.classRecordAcrossImages(forName: className) else { return nil }
+        if classRecord.isSwiftStable,
            let swiftSection = await swiftSectionFactory.existingSection(for: imagePath),
            let swiftObject = await swiftSection.makeRuntimeObject(forObjCRuntimeClassName: className) {
             return swiftObject

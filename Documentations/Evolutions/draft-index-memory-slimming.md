@@ -178,7 +178,7 @@ swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）�
 | MachOSwiftSection `Sources/Declaration/SwiftIndexing/ObjCInterfaceIndexerClassHierarchyProvider.swift`、`SwiftDeclarationIndexer.swift` 的 `registerObjCClassHierarchyProvider` | 删除 | 没人注册 | 用户决定 | 7 |
 | MachOSwiftSection `Sources/Commands/SwiftSectionKit/ObjC/ObjCAPIRequests.swift`、`ObjCInterfaceSession.swift`、`Sources/Declaration/SwiftIndexing/ObjCSuppliedClass+SwiftClassesWithoutClassObjects.swift` | 修改 | 读记录，批量请求建会话 | 跟上 ObjC 接口 | 7 |
 | RuntimeViewer `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift` | 修改 | 对象列表与 `classHierarchy` 读记录；`interface`、`memberAddresses` 按需解析 | 跟上 ObjC 接口 | 8 |
-| RuntimeViewer `…/Sections/ObjC/RuntimeObjCSection+Corpus.swift`、`…/Sections/RuntimeObjCSectioning.swift` | 修改 | `corpusPrint` 收一个会话；同一对象只解析一次 | 建语料用一次性缓存 | 8 |
+| RuntimeViewer `…/Sections/ObjC/RuntimeObjCSection+Corpus.swift`、`…/Sections/RuntimeObjCSectioning.swift` | 修改 | `corpusPrint` 收一个会话；父类与协议每次构建只解析一次 | 建语料用一次性缓存 | 8 |
 | RuntimeViewer `…/Search/RuntimeEngine+Search.swift` · `InterfaceCorpusPrinting` | 修改 | 每次语料构建持有一个 `ObjCResolutionSession` | 同上 | 8 |
 | RuntimeViewer `…/Sections/ObjC/RuntimeObjCInterfaceIndexer.swift`、`…/Relationships/RuntimeTypeRelationshipsResolver.swift` | 修改 | 协议精化与关系读记录、`superclassNames` | 跟上 ObjC 接口 | 8 |
 | RuntimeViewer `RuntimeViewerCore/Package.swift`、六个 `Package.resolved`、`Tuist.swift`（若上游 target 有变） | 修改 | 抬 MachOKitExtensions 下限、更新各钉住的 revision | 用新版上游 | 8 |
@@ -354,7 +354,7 @@ public final class ExtensionDefinition {
 ### RuntimeViewer
 
 - `RuntimeObjCSectioning.corpusPrint(for:transformer:swiftImportNotes:)` 加 `resolutionSession: ObjCResolutionSession?`；`RuntimeEngine.InterfaceCorpusPrinting` 在 `init` 里建一个会话，`prints(of:transformer:)` 的 ObjC 分支传给它；会话随 `InterfaceCorpusPrinting` 释放（构建结束、取消或引擎停止都一样）。
-- `corpusPrint` 解析一次 info 链，打印 `markedInterface` 与取 `memberDeclarations` 共用。
+- `corpusPrint` 打印 `markedInterface` 与取 `memberDeclarations` 都带构建的会话：父类与协议每次构建只解析一次；协议先经会话取成员、打印时命中会话。类与 category 自身各解析两次（打印一次、取成员一次）：上游的打印方法只收名字，会话也有意不为对象自身留副本（留了构建期间就要装着整个镜像的 info）。多出的耗时由 C2 的语料构建耗时判据把关。
 - `RuntimeObjCSection.classHierarchy` 改用 `superclassNames(ofClassNamed:)`；`RuntimeTypeRelationshipsResolver` 读记录的 `adoptedProtocolNames`、`superclassName`。
 - `memberAddresses` 每次现解析、不建会话：它一次只问一个对象。
 
@@ -442,15 +442,15 @@ C1. [x] **检查点：Swift 一侧在 RuntimeViewer 里输出不变、内存下�
    - 验收：MachOSwiftSection 全量测试 → 退出码 0；对 AppKit 跑 swift-section objc 的接口导出，改前改后 `diff` 退出码 0
    - 证据：Ultra，scratch 里 swift-demangling、machokitextensions、machoobjcsection 三个都 `edited`（MachOObjCSection 在第 6 步的 `bc25d4b`）。全量 `QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --skip IntegrationTests …`：实现者与主会话各一次 → 退出码 0，21 个测试包全过（这两次 `Arm64eSignedVWTPointerTests` 都没偶发）。新测试 `ObjCDumpResolutionSessionTests`（`objc dump` 共用会话的输出与逐个单独渲染相同；类、协议、category 带不带会话都一样，PencilKit 按文件读）、`ObjCMemberRecoveryTests.registeredProviderIsConsultedAndAgreesWithTheReader`（provider 接缝改用测试内走按需解析的实现）都过；先红：只带测试时 `swift build --build-tests` → 退出码 1（`extra argument 'resolutionSession' in call`）。导出：改前 CLI 用 `7ac6949f` 只 edit 两个上游（即钉住的旧 MachOObjCSection）编出，改后 CLI 用本步的树加三个 edit 编出；对系统 cache 里的 AppKit 按文件做 `objc dump` 三种（默认、全部 strip 开关、全部 emit 开关）与一次 `objc snapshot`，改前自身两次 `cmp` 为 0（输出确定）；主会话用改后 CLI 重导，三份头文件与改前 `cmp` → 0（2876 个 `@interface`），快照去掉 provenance 后相等（只有 `createdAt` 不同）。提交 `a0002a99`。
 
-8. **RuntimeViewer：跟上 ObjC 接口，建语料用一次性会话** —— 第 25–29 行
+8. [x] **RuntimeViewer：跟上 ObjC 接口，建语料用一次性会话** —— 第 25–29 行
    - 依赖：步骤 6、7
-   - 行为：对象列表、继承链、关系读记录；`interface` 与 `memberAddresses` 按需解析；每次语料构建一个会话、构建结束释放；`corpusPrint` 每个对象只解析一次
+   - 行为：对象列表、继承链、关系读记录；`interface` 与 `memberAddresses` 按需解析；每次语料构建一个会话、构建结束释放；`corpusPrint` 经会话让父类与协议每次构建只解析一次，带不带会话打印相同
    - 验收：Core 与 Packages 测试（本地依赖模式）→ 退出码 0，失败只限项目记录的既有红灯；新测试：语料构建结束后会话已释放（弱引用为 nil）
-   - 证据：（实现时填）
+   - 证据：Ultra，Core 与 Packages 各自的 scratch 里四个上游都 edit 到各自功能 worktree（swift-demangling `a8b88f5`、MachOKitExtensions `3c063ef`、MachOSwiftSection `a0002a99`、MachOObjCSection `bc25d4b`），`Package.swift` 与 `Package.resolved` 未动。新测试 `ObjCCorpusResolutionSessionTests`：`sessionGoesWithTheBuild`（真实的 `RuntimeInterfaceCorpusStore` 建完 CoreData 的语料后，会话的弱引用为 nil）、`printsMatchWithAndWithoutSession`（CoreData 全部 ObjC 与 C 对象带不带会话，打印、区间、成员都相同）、`classHierarchyMatchesTheParsedChain`；主会话单独重跑 → 退出码 0，3 个测试通过。变异检查（实现者）：让 `InterfaceCorpusPrinting` 把会话存进一个静态数组 → `sessionGoesWithTheBuild` 失败、退出码 1，已还原。Core 全量 `QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build …`（主会话）→ 退出码 1，四个测试包的汇总行都在（36 / 90 / 1002 / 251 个测试），红的只有 `CrossReferencePreparationTests` 两条与 `RuntimeBackgroundIndexingManagerTests.cancelBatchStopsPendingItemsAndEmitsCancelledEvent`，都是记录过的满载红灯，单独重跑 → 退出码 0（18 / 27 个）；`RuntimeInterfaceCorpusVisibilityTests` 单独 → 退出码 0。Packages 全量（主会话）→ 退出码 1，八个测试包的汇总行都在，红的是 `InjectedDeviceEngine` 两条、`TitleActivityIndicator`、`ReportSharedByEngine`、`SidebarImageListLoadWait`、`FindCrossReference`、`BackgroundWorkProcessActivity`，都在既有红灯清单里；其中与语料有关的三组单独重跑 → 退出码都是 0（`ReportSharedByEngineTests` 7 个、`BackgroundWorkProcessActivityTests` 7 个、`SidebarImageListLoadWaitTests` 2 个）。输出快照（实现者写到 `step8-candidate`，主会话核对）：ObjC 以外的文件、CoreData 与 libswiftCore 的全部文件与基线逐字节相同；AppKit、Foundation、SwiftUI 的 ObjC 头文件与语料只差被 Swift 运行时改写过的类的 ivar——按条目比对、去掉区间与成员位置后，变了的 39 / 4 / 113 个条目里没有 ivar 以外的行。这是第 6 步已接受的「打印时状态」，C2 的快照判据跟着改（见决策日志）。
 
 C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依赖：步骤 1、8
    - 验收：
-     - 步骤 1 的快照与基线 `diff -r` → 退出码 0
+     - 步骤 1 的快照与基线比：ObjC 以外的文件逐字节相同；ObjC 的头文件与语料只在被 Swift 运行时改写过的类的 ivar 上不同（偏移变成真实值、读不出类型的 ivar 消失，以及随之移动的区间与成员位置）；同一棵树连写两次快照 `diff -r` → 退出码 0
      - `SearchBatchMemoryAcceptanceTests` 的 `.index` 一项 → 结束读数 ≤ 364.1 MB 的 70%（≤ 254.9 MB）；`.searchBuildingCorpora` 一项 → 记下结束读数与批次中峰值，对比 0124 的 100.1 / 225.1 MB
      - AppKit 的语料构建耗时比改前多不超过 15%；打开 AppKit 每个类（连父类链）p99 ≤ 5 ms；单个镜像导出的 ObjC 部分耗时前后对比记下
    - 证据：（实现时填）
@@ -510,3 +510,8 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | `ObjCClassHierarchy.init(classInfoChain:categoryInfos:isAncestorChainComplete:)` 留下，移进 `ObjCClassHierarchy+ClassInfoChain.swift`；`SwiftIndexing` 去掉对 `ObjCMetadataSource` 的依赖；只有 `objc dump` 建会话 | 提案只要求删 provider，这个 init 是有测试覆盖的公开接口；`ObjCMetadataSource` 只有被删的 provider 用。`objc interface` 只渲染一个声明，不必建会话；`ObjCAPIRequests.swift` 与 `ObjCSuppliedClass+SwiftClassesWithoutClassObjects.swift` 没用到被删的接口、快照在 `ObjCAPISnapshotBuilder.module()` 里已整轮共用会话，所以没改（改动地图那行比实际多列了这两个文件）。 |
 | 2026-12-09 | 第 9 步要改的 MachOSwiftSection 文档（仍讲被删的 provider）：`Documentations/Internal/ObjCMemberRecovery.md`、`ClassesWithoutClassObjects.md`、`Modules/SwiftIndexing.md`、`Modules/SwiftObjCInterop/ObjCClassHierarchy.md` | 历史提案、演进日志与审计报告不改；`CodebaseAudit20261116.md` 记过的「provider 在父类名为空时把祖先链判成完整」随 provider 一起没了。 |
 | 2026-12-09 | 后续项：MachOObjCSection 的 `ObjCEvolutionInterfaceBuilder.render` 每个版本又调一遍 `ObjCAPISnapshotBuilder(indexer:).module()`，一个版本建两次 module | 改前就这样，按需解析后每次多解析一遍；不在本提案范围。 |
+| 2026-12-09 | 类与 category 打印语料时自身解析两次，不改上游打印方法；`corpusPrint` 的行为与详细设计跟着改 | 上游打印方法只收名字，要真正只解析一次，得给它加收解析结果的入口，或让会话也留对象自身的副本；后者会让构建期间装着整个镜像的 info，正是本提案压下去的峰值。父类与协议经会话每次构建只解析一次，协议先经会话取成员、打印时命中。多出的耗时交给 C2 的「AppKit 语料构建耗时多不超过 15%」把关，超了再给上游加入口。 |
+| 2026-12-09 | `RuntimeInterfaceCorpusVisibilityTests` 遇到不一致的 Swift 类时现打一份语料条目、重新取显示再比一次 | image 模式下语料构建与内容区显示不在同一时刻解析，Swift 运行时在两者之间初始化了类（`_TtC10Foundation15ProgressManager` 的 `_$observationRegistrar` 语料里有、显示里没有）。照第 6 步改确定性测试的先例：投影仍须与同一时刻的显示相同。 |
+| 2026-12-09 | `InterfaceCorpusPrinting` 从 private 放宽到 internal 并公开 `objcResolutionSession`；`memberDeclarations` 收会话参数；`memberAddresses` 取 `classInfoChain(…)?.first` | 前者让测试能看会话随构建释放；`memberAddresses` 只读类自身成员，但上游没有只解析类自身的公开入口，一次一个对象，多解析的父类链可以接受。 |
+| 2026-12-09 | 包装层的 `superclassNamesAcrossImages(ofClassNamed:)` 只对列出的类回答，不对 supplied class 回答 | 与原来 `classGroupAcrossImages` 的语义一致。 |
+| 2026-12-09 | C2 的快照判据改为「ObjC 以外逐字节相同，ObjC 只在被运行时改写的 Swift 类的 ivar 上不同；同一棵树连写两次相同」 | 第 8 步写出的快照与基线在 AppKit、Foundation、SwiftUI 的 ObjC 头文件与语料上不同：被改写的类的 ivar 偏移从 0 或占位值变成真实值，读不出类型的 ivar 消失（已记的 `ObjCIvarProtocol.info` 后续项）。这是已接受的「打印时状态」的直接结果，原判据「与基线 `diff -r` 为 0」必不能过。 |

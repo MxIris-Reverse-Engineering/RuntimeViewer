@@ -1,5 +1,6 @@
 import Foundation
 import ObjCDeclarationRendering
+import ObjCIndexing
 
 // The sections, their factories and the relationship resolvers are generic
 // over the way an image is read (`RuntimeImageReading`). `RuntimeEngine` is
@@ -36,5 +37,7 @@ protocol RuntimeObjCSectioning: Actor {
 
     /// `swiftImportNotes` must be the ones `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
     /// is given for the object: Find highlights a result at its place in this print.
-    nonisolated func corpusPrint(for object: RuntimeObject, transformer: Transformer.Configuration, swiftImportNotes: ObjCSwiftImportNotes) async throws -> RuntimeInterfaceCorpusPrint?
+    /// `resolutionSession` is the corpus build's, shared by all its prints and
+    /// released with the build; the print is the same without one.
+    nonisolated func corpusPrint(for object: RuntimeObject, transformer: Transformer.Configuration, swiftImportNotes: ObjCSwiftImportNotes, resolutionSession: ObjCResolutionSession?) async throws -> RuntimeInterfaceCorpusPrint?
 }

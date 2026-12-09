@@ -350,10 +350,12 @@ enum IndexOutputSnapshot {
     private static func writeMarkedObjCHeaders(of objects: [RuntimeObject], imagePath: String, on engine: RuntimeEngine, to imageDirectoryURL: URL) async throws {
         let section = try #require(await engine.objcSectionFactory.existingSection(for: imagePath))
         let writer = try SnapshotFileWriter(url: imageDirectoryURL.appendingPathComponent("objc-header-marked.txt"))
+        // One session for the image's prints, as a corpus build shares one.
+        let resolutionSession = ObjCResolutionSession()
         for object in objects where object.kind.isObjCOrC {
             writer.appendHeader(for: object)
             do {
-                guard let objectPrint = try await section.corpusPrint(for: object, transformer: .default, swiftImportNotes: ObjCSwiftImportNotes()) else {
+                guard let objectPrint = try await section.corpusPrint(for: object, transformer: .default, swiftImportNotes: ObjCSwiftImportNotes(), resolutionSession: resolutionSession) else {
                     writer.appendLine("no print")
                     continue
                 }

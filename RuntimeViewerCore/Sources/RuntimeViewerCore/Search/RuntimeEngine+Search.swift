@@ -1,5 +1,6 @@
 import Foundation
 import ObjCDeclarationRendering
+import ObjCIndexing
 import RuntimeViewerCommunication
 
 // MARK: - Public API
@@ -316,7 +317,10 @@ extension RuntimeEngine {
 extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
     /// The image's cached sections list its objects, and its Objective-C
     /// families print on the cached Objective-C section, which a print adds
-    /// nothing to — its members are read when it is indexed. Its Swift
+    /// nothing to: the section's index keeps no members, so each print parses
+    /// its object, and what it parsed of superclasses and protocols stays in
+    /// the build's resolution session, which goes with the build (proposal
+    /// `index-memory-slimming`). Its Swift
     /// families print on a section made for this build alone
     /// (`RuntimeSwiftSectionProviding.makeUncachedSection(for:)`): printing
     /// resolves every member and symbol of every Swift definition it prints,
@@ -348,8 +352,9 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
     }
 
     /// What one build lists and prints an image with; see
-    /// `corpusPrinting(forImageAt:)`.
-    private final class InterfaceCorpusPrinting: RuntimeInterfaceCorpusPrinting {
+    /// `corpusPrinting(forImageAt:)`. Internal rather than private so a test
+    /// can watch its resolution session go.
+    final class InterfaceCorpusPrinting: RuntimeInterfaceCorpusPrinting {
         /// For the type index the prints wait for and the SDK's Objective-C
         /// notes (`RuntimeEngine+TypeNames`). Weak: the engine owns the build.
         private weak let engine: RuntimeEngine?
@@ -362,6 +367,14 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
         /// the build began; `nil` for an image without Swift objects, or one
         /// that cannot be found any more.
         private let uncachedSwiftSection: Task<(any RuntimeSwiftSectioning)?, any Swift.Error>
+
+        /// What the Objective-C prints of this build parsed of superclasses
+        /// and protocols, shared by all of them — the families print
+        /// concurrently — so each is parsed once per build rather than once
+        /// per print. Nothing else holds it: it goes when the store lets go
+        /// of this build, finished, cancelled or failed, and nothing parsed
+        /// for a corpus outlives it.
+        let objcResolutionSession = ObjCResolutionSession()
 
         init(engine: RuntimeEngine, objcSection: any RuntimeObjCSectioning, cachedSwiftSection: any RuntimeSwiftSectioning, uncachedSwiftSection: Task<(any RuntimeSwiftSectioning)?, any Swift.Error>) {
             self.engine = engine
@@ -421,7 +434,7 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
                         let inferredNotes = (try? await cachedSwiftSection.objcSwiftImportNotes(for: object)) ?? ObjCSwiftImportNotes()
                         let sdkNotes = await engine?.sdkSwiftImportNotes(for: object, typeIndexPlatformName: objcSection.typeIndexPlatformName, waits: true) ?? ObjCSwiftImportNotes()
                         let swiftImportNotes = inferredNotes.merging(sdkNotes)
-                        if let objectPrint = try await objcSection.corpusPrint(for: object, transformer: transformer, swiftImportNotes: swiftImportNotes) {
+                        if let objectPrint = try await objcSection.corpusPrint(for: object, transformer: transformer, swiftImportNotes: swiftImportNotes, resolutionSession: objcResolutionSession) {
                             outcomes.append(.printed(objectPrint))
                         } else {
                             outcomes.append(.empty)

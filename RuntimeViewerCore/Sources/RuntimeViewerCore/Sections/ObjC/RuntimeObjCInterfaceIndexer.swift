@@ -1,6 +1,7 @@
 import Foundation
 import FoundationToolbox
 import MachOKit
+import ObjCDump
 import ObjCIndexing
 import OrderedCollections
 
@@ -162,7 +163,7 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
     /// `prepare()` from each protocol's own adoption list, because the
     /// library's event stream reports class adoptions only. The Find
     /// navigator's Descendent Types walks it; Ancestor Types reads the
-    /// forward direction straight off `protocolGroup(forName:)`.
+    /// forward direction straight off `protocolRecord(forName:)`.
     @Mutex
     private var refiningProtocolsByProtocolName: [String: OrderedSet<RuntimeObjCProtocolReference>] = [:]
 
@@ -224,9 +225,9 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
         try await upstream.prepare()
         var refiningTable: [String: OrderedSet<RuntimeObjCProtocolReference>] = [:]
         for protocolName in upstream.protocolNames {
-            guard let group = upstream.protocolGroup(forName: protocolName) else { continue }
-            for adopted in group.info.protocols {
-                refiningTable[adopted.name, default: []].append(RuntimeObjCProtocolReference(protocolName: protocolName, imagePath: imagePath))
+            guard let record = upstream.protocolRecord(forName: protocolName) else { continue }
+            for adoptedProtocolName in record.adoptedProtocolNames {
+                refiningTable[adoptedProtocolName, default: []].append(RuntimeObjCProtocolReference(protocolName: protocolName, imagePath: imagePath))
             }
         }
         refiningProtocolsByProtocolName = refiningTable
@@ -237,16 +238,44 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
     /// `@dynamicMemberLookup` forwards property *reads* only, so the upstream
     /// methods the codebase needs are wrapped explicitly. Mirrors
     /// `RuntimeSwiftInterfaceIndexer.updateConfiguration`.
-    func classGroup(forName name: String) -> ObjCInterfaceIndexer<MachO>.ObjCClassGroup? {
-        upstream.classGroup(forName: name)
+    ///
+    /// The upstream index keeps a record of each class, protocol and category
+    /// — its name, its record in the image, the names it refers to — and no
+    /// member of any of them. What lists, relates or materializes an object
+    /// reads the records; what prints one or reads its members parses it
+    /// now, through the `…Info` methods, which read the image as it is at
+    /// that moment (proposal `index-memory-slimming`).
+    func classRecord(forName name: String) -> ObjCClassRecord? {
+        upstream.classRecord(forName: name)
     }
 
-    func protocolGroup(forName name: String) -> ObjCInterfaceIndexer<MachO>.ObjCProtocolGroup? {
-        upstream.protocolGroup(forName: name)
+    func protocolRecord(forName name: String) -> ObjCProtocolRecord? {
+        upstream.protocolRecord(forName: name)
     }
 
-    func categoryGroup(forName uniqueName: String) -> ObjCInterfaceIndexer<MachO>.ObjCCategoryGroup? {
-        upstream.categoryGroup(forName: uniqueName)
+    func categoryRecord(forName uniqueName: String) -> ObjCCategoryRecord? {
+        upstream.categoryRecord(forName: uniqueName)
+    }
+
+    /// The class's own `ObjCClassInfo` followed by every superclass's, parsed
+    /// now. `session` keeps the superclasses for the rest of a batch.
+    func classInfoChain(forName name: String, in session: ObjCResolutionSession? = nil) -> [ObjCClassInfo]? {
+        upstream.classInfoChain(forName: name, in: session)
+    }
+
+    func protocolInfo(forName name: String, in session: ObjCResolutionSession? = nil) -> ObjCProtocolInfo? {
+        upstream.protocolInfo(forName: name, in: session)
+    }
+
+    func categoryInfo(forName uniqueName: String, in session: ObjCResolutionSession? = nil) -> ObjCCategoryInfo? {
+        upstream.categoryInfo(forName: uniqueName, in: session)
+    }
+
+    /// The names along the class's superclass chain, the class first, as
+    /// `classInfoChain(forName:in:)` lists them, read without parsing any
+    /// member.
+    func superclassNames(ofClassNamed name: String) -> [String] {
+        upstream.superclassNames(ofClassNamed: name)
     }
 
     /// Whether this image provably does not export the class named
@@ -292,11 +321,11 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
     }
 
     /// The protocols `protocolName` adopts — the forward direction of
-    /// `refiningProtocols(of:)` — read off the declaring image's group. Empty
+    /// `refiningProtocols(of:)` — read off the declaring image's record. Empty
     /// when no indexer in this aggregate declares the protocol.
     func refinedProtocolNames(of protocolName: String) -> [String] {
-        guard let (group, _) = protocolGroupAcrossImages(forName: protocolName) else { return [] }
-        return group.info.protocols.map(\.name)
+        guard let (record, _) = protocolRecordAcrossImages(forName: protocolName) else { return [] }
+        return record.adoptedProtocolNames
     }
 
     /// The protocols adopting `protocolName`, across this indexer and every
@@ -311,28 +340,44 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
         return Array(result)
     }
 
-    /// The class group for `name` from whichever image in this aggregate
+    /// The class record for `name` from whichever image in this aggregate
     /// declares the class, with that image's path — this indexer's own image
     /// first, then each sub-indexer in registration order.
-    func classGroupAcrossImages(forName name: String) -> (group: ObjCInterfaceIndexer<MachO>.ObjCClassGroup, imagePath: String)? {
-        if let group = upstream.classGroup(forName: name) {
-            return (group, imagePath)
+    func classRecordAcrossImages(forName name: String) -> (record: ObjCClassRecord, imagePath: String)? {
+        if let record = upstream.classRecord(forName: name) {
+            return (record, imagePath)
         }
         for subIndexer in subIndexers {
-            if let found = subIndexer.classGroupAcrossImages(forName: name) {
+            if let found = subIndexer.classRecordAcrossImages(forName: name) {
                 return found
             }
         }
         return nil
     }
 
-    /// `classGroupAcrossImages(forName:)` for protocols.
-    func protocolGroupAcrossImages(forName name: String) -> (group: ObjCInterfaceIndexer<MachO>.ObjCProtocolGroup, imagePath: String)? {
-        if let group = upstream.protocolGroup(forName: name) {
-            return (group, imagePath)
+    /// The names along the class `name`'s superclass chain, the class itself
+    /// first, from whichever image `classRecordAcrossImages(forName:)` finds
+    /// it in; `nil` when no image in this aggregate declares the class. Read
+    /// by following the superclass pointers, without parsing any member.
+    func superclassNamesAcrossImages(ofClassNamed name: String) -> [String]? {
+        if upstream.classRecord(forName: name) != nil {
+            return upstream.superclassNames(ofClassNamed: name)
         }
         for subIndexer in subIndexers {
-            if let found = subIndexer.protocolGroupAcrossImages(forName: name) {
+            if let found = subIndexer.superclassNamesAcrossImages(ofClassNamed: name) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// `classRecordAcrossImages(forName:)` for protocols.
+    func protocolRecordAcrossImages(forName name: String) -> (record: ObjCProtocolRecord, imagePath: String)? {
+        if let record = upstream.protocolRecord(forName: name) {
+            return (record, imagePath)
+        }
+        for subIndexer in subIndexers {
+            if let found = subIndexer.protocolRecordAcrossImages(forName: name) {
                 return found
             }
         }
@@ -345,10 +390,10 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: @unchecke
     /// it (`Documentations/ResolvedIssues/2026-08-05-objc-protocol-ownership-filter.md`),
     /// so the relationship walk chooses among the copies itself instead of
     /// taking whichever image happened to be indexed first, the way
-    /// `protocolGroupAcrossImages(forName:)` answers.
+    /// `protocolRecordAcrossImages(forName:)` answers.
     func protocolCarrierImagePaths(forName name: String) -> [String] {
         var carrierImagePaths: [String] = []
-        if upstream.protocolGroup(forName: name) != nil {
+        if upstream.protocolRecord(forName: name) != nil {
             carrierImagePaths.append(imagePath)
         }
         for subIndexer in subIndexers {
