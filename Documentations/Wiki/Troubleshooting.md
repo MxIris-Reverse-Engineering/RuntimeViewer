@@ -186,13 +186,6 @@ object open in an editor tab, **Navigate › Reveal in Sidebar Navigator** clear
 as the sidebar has the object's image open. See
 [Filtering a List](Browsing-Images-and-Objects#filtering-a-list).
 
-### Double-Clicking a Folder Pauses the App
-
-*Why:* A double-click expands every folder inside, and a very large folder, such as the dyld shared
-cache, takes a moment.
-
-*What to do:* Lower **Settings › General › Sidebar Max Expansion Depth** (3 by default).
-
 ### A Swift Interface Shows `__C.` Type Names
 
 *Why:* Runtime Viewer reads the Swift names of imported C and Objective-C types from the SDK on the

@@ -18,7 +18,6 @@ there is no Save or Apply button. The settings are kept in
 | **Activity Style** (under **Toolbar**) | **Automatic** | Where the toolbar shows the runtime source picker and the progress of background work: **Xcode 26**, **Xcode 27** or **Classic**. **Automatic** picks **Xcode 27** on macOS 27 and later and **Xcode 26** before. Open windows change over at once. See [Runtime Sources](Runtime-Sources#one-source-per-window). |
 | **Show Welcome Window at Launch** (under **Windows**) | On | Shows the Welcome window, with the files you opened recently, at launch and when you click the Dock icon with no window open. Off, a new window on **My Mac** opens instead. |
 | **Quit After Closing Last Window** | Off | Quits Runtime Viewer when its last window closes. Off, the app keeps running with no window. |
-| **Sidebar Max Expansion Depth** (under **Sidebar**) | 3 | How many levels a double-click on a folder in the image list expands, from 1 to 20. Higher values expand more, but can pause the app for a moment on a very large folder such as the dyld shared cache. |
 
 ## Editor
 

@@ -35,10 +35,18 @@ with [Load Frameworks](Runtime-Sources#load-frameworks), open it as a [file](Ope
 
 A file you opened from disk is listed under its own name instead; see [Opening Files](Opening-Files).
 
-To open an image, double-click it or select it and press Return. Double-clicking a folder expands or
-collapses it together with the folders inside it, down to the depth set in
-**Settings › General › Sidebar Max Expansion Depth** (3 by default). The list remembers which folders
-you expanded, separately for each source.
+To open an image, double-click it or select it and press Return. Doing the same on a folder expands or
+collapses it, and how far it expands depends on what the folder is:
+
+- **A plain folder** expands one level. Double-click **Frameworks** to list every framework in it, each
+  still collapsed.
+- **A bundle** — a framework, an app, an XPC service, a plug-in or any other bundle — expands down to
+  its binaries: `Versions/A` with the binary in it, and folders such as **Frameworks**, **XPCServices**,
+  **PlugIns** and `Contents/MacOS` with what they hold. The bundles inside it stay collapsed;
+  double-click one to expand it the same way.
+
+Clicking a folder's disclosure triangle expands one level, and Option-clicking it expands everything
+inside. The list remembers which folders you expanded, separately for each source.
 
 Right-click an image for these commands:
 
