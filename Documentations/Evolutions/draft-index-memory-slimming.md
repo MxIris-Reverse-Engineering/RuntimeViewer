@@ -399,11 +399,11 @@ public final class ExtensionDefinition {
    - 验收：在 Ultra 上以当前 `next` 跑两次，写到两个目录 → `diff -r` 退出码 0（输出确定），基线目录留作后续每步的比对对象
    - 证据：Ultra，RuntimeViewerCore 的 scratch 里四个上游都 `swift package edit` 到各自功能 worktree（`workspace-state.json` 里 4 个 `edited`）。`RUNTIMEVIEWER_INDEX_OUTPUT_SNAPSHOT_DIRECTORY=<目录> QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path /Volumes/DerivedData/Agents.noindex/claude/SwiftPM/RuntimeViewer-IndexMemorySlimming --filter IndexOutputSnapshotTests` 跑三次 → 退出码都是 0，每次约 282 s；`baseline` 与另两次 `diff -r` → 退出码 0。基线在 Ultra 的 `/Volumes/RE/.AgentScratch/claude/IndexMemorySlimming-20261209/baseline`：56 个文件、约 176 MB，五个镜像的语料都是 `skipped 0`。不设变量时 → `Suite "Index output snapshot" skipped`，退出码 0。
 
-2. **swift-demangling：`NodeIndex` 原始值的 SPI** —— 第 2、3 行
+2. [x] **swift-demangling：`NodeIndex` 原始值的 SPI** —— 第 2、3 行
    - 依赖：无
    - 行为：`NodeIndex(rawValue:)` 与 `rawValue` 往返相等
    - 验收：swift-demangling 全量测试 → 退出码 0；新测试在列
-   - 证据：（实现时填）
+   - 证据：Ultra，`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/swift-demangling-IndexMemorySlimming`（Debug 全量，env-gated 的重型套件未开）→ 退出码 0，`Test run with 661 tests in 47 suites passed … with 8 known issues`（8 个是 `UpstreamManglingsTests` 原有的 `withKnownIssue`）；新套件 `NodeIndexRawValueTests` 与扩充的 `NodeIndexProvenanceTests` 主会话重跑 → `13 tests in 2 suites passed`，退出码 0；只带测试、不带实现时 `swift build --build-tests` → 退出码 1（`'rawValue' is inaccessible`）。Release 布局用 `swift test -c release -Xswiftc -Onone` 跑相关四个套件 → `76 tests in 3 suites passed`，退出码 0；完全优化的 `-c release` 测试编译在 `StorePrintParitySweep` 的 CoroSplit 上崩溃，改动前的 `origin/next` 同样崩溃（主会话核实），与本步无关。提交 `a8b88f5`。
 
 3. **MachOKitExtensions：平铺偏移表与单行符号表** —— 第 4–9 行
    - 依赖：无
@@ -481,3 +481,6 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | 基线与之后的每次比对，都把四个上游以 `swift package edit` 切到各自的功能 worktree | RuntimeViewer 钉的上游（如 MachOObjCSection `34d2380`）比功能分支的底旧，直接比会混进别人的改动；这样差异只来自本提案。 |
 | 2026-12-09 | 发版、抬上游下限与 RuntimeViewer 的 pin 留到收尾 | 实现阶段（accept-proposal）不授权发版；第 4 步 MachOSwiftSection 的下限、第 8 步 RuntimeViewer 的 `Package.swift` 与 `Package.resolved` 先不动，开发与验收靠 edit 模式编进上游功能分支，正式收尾时按「次序与发版」发版并抬 pin。 |
 | 2026-12-09 | 快照里顶层对象与语料条目按「kind、name、displayName」排序 | ObjC section 列类、协议、category 用字典顺序，每个进程不同；侧栏本来就排序，列出的顺序不是对外输出。成员地址写成相对未滑动基址的偏移，关系结果按镜像路径排序。 |
+| 2026-12-09 | `NodeIndex` 的存储属性改名 `rawIndex`，SPI 的 `rawValue` 是读它的计算属性 | `@inlinable` 的 `==` 与 `hash(into:)` 不能引用 SPI 声明（探针确认）。 |
+| 2026-12-09 | Debug 下由原始值还原的下标带保留的「未归属」标签 0，任何 store 与 builder 都接受，builder 铸标签时跳过 0 | `init(rawValue:)` 拿不到 store，无法照详细设计「取当前 store 的标签」；效果相同：这条路径上只查越界，与 Release 一致。 |
+| 2026-12-09 | 后续项：swift-demangling 的 `swift test -c release` 在当前工具链上让编译器崩溃 | 崩在 `StorePrintParitySweep` 的 CoroSplit，改动前就有；它的 benchmark 与 parity sweep 要求 release 下跑，现在跑不起来。不在本提案范围。 |
