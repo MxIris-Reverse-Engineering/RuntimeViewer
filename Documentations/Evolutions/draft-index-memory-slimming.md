@@ -405,11 +405,11 @@ public final class ExtensionDefinition {
    - 验收：swift-demangling 全量测试 → 退出码 0；新测试在列
    - 证据：Ultra，`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/swift-demangling-IndexMemorySlimming`（Debug 全量，env-gated 的重型套件未开）→ 退出码 0，`Test run with 661 tests in 47 suites passed … with 8 known issues`（8 个是 `UpstreamManglingsTests` 原有的 `withKnownIssue`）；新套件 `NodeIndexRawValueTests` 与扩充的 `NodeIndexProvenanceTests` 主会话重跑 → `13 tests in 2 suites passed`，退出码 0；只带测试、不带实现时 `swift build --build-tests` → 退出码 1（`'rawValue' is inaccessible`）。Release 布局用 `swift test -c release -Xswiftc -Onone` 跑相关四个套件 → `76 tests in 3 suites passed`，退出码 0；完全优化的 `-c release` 测试编译在 `StorePrintParitySweep` 的 CoroSplit 上崩溃，改动前的 `origin/next` 同样崩溃（主会话核实），与本步无关。提交 `a8b88f5`。
 
-3. **MachOKitExtensions：平铺偏移表与单行符号表** —— 第 4–9 行
+3. [x] **MachOKitExtensions：平铺偏移表与单行符号表** —— 第 4–9 行
    - 依赖：无
    - 行为：同一偏移的多行保持插入顺序；「最后一次为准」后旧偏移下的行仍在；文件模式两份键都能查到；单行表一次分配、拆表语义不变
    - 验收：MachOKitExtensions 全量测试 → 退出码 0；`SymbolSweepTests`、`SymbolIndexStoreTests`、`CPlusPlusSymbolIndexCensusTests` 与新测试都过
-   - 证据：（实现时填）
+   - 证据：Ultra，`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --scratch-path …/MachOKitExtensions-IndexMemorySlimming`（主会话重跑）→ 退出码 1，唯一的失败是 `ImagePointerSlotsTests.cacheSlotsMatchTheProcessForEveryDataPointerOfJavaScriptCore`（`4 of 35667 differ`），改动前的 `1f99888` 上同一测试同样失败、内容相同；其余 11 个测试包全部通过，含新的 `SymbolRowOffsetTableTests`、`StandaloneSymbolTableTests` 与 `SymbolSweepTests`、`SymbolIndexStoreTests`、`CPlusPlusSymbolIndexCensusTests`、`PackedNameReferenceBudgetTests`。「新旧存法逐偏移给出相同行序列」在 Foundation（共享缓存、有多行偏移）、测试 bundle（带调试条目）、curl（文件模式两份键）上对照通过。只带测试、不带实现时 `swift build --build-tests` → 退出码 1（`cannot find type 'SymbolRowOffsetTable'`）。单行表一次分配由结构证明：header 里三个数组容量为 0，名字字节落在 storage 自己的 `malloc_size` 块里；拆出的表不持有原表（弱引用变 nil）。提交 `3c063ef`。
 
 4. **MachOSwiftSection：Swift 一侧五项** —— 第 10–14 行
    - 依赖：步骤 2、3
@@ -484,3 +484,6 @@ C2. **检查点：5 层依赖的常驻量、输出不变、速度** —— 依�
 | 2026-12-09 | `NodeIndex` 的存储属性改名 `rawIndex`，SPI 的 `rawValue` 是读它的计算属性 | `@inlinable` 的 `==` 与 `hash(into:)` 不能引用 SPI 声明（探针确认）。 |
 | 2026-12-09 | Debug 下由原始值还原的下标带保留的「未归属」标签 0，任何 store 与 builder 都接受，builder 铸标签时跳过 0 | `init(rawValue:)` 拿不到 store，无法照详细设计「取当前 store 的标签」；效果相同：这条路径上只查越界，与 Release 一致。 |
 | 2026-12-09 | 后续项：swift-demangling 的 `swift test -c release` 在当前工具链上让编译器崩溃 | 崩在 `StorePrintParitySweep` 的 CoroSplit，改动前就有；它的 benchmark 与 parity sweep 要求 release 下跑，现在跑不起来。不在本提案范围。 |
+| 2026-12-09 | `SymbolTable` 由 class 改为包着 `ManagedBuffer` 存储的 struct | 单行表要把名字放进存储的尾部才能一次分配；`ManagedBuffer` 的 `Sendable` 被标成 unavailable、子类继承，`SymbolTable` 不能直接做它的子类。它是 `@_spi(Internals)` 接口，四个仓库里没有依赖引用身份（`===`、`weak`、`ObjectIdentifier`）的用法；复制共享同一存储，语义不变。 |
+| 2026-12-09 | `SweptSymbolTable.rowsByOffset` 直接删除、由 `rowOffsetTable` 取代；`SymbolRowOffsetTable` 另有 `offsets`、`containsRow(_:atOffset:)`、`retainedByteCount` 并遵循 `RandomAccessCollection` | 暂留旧字典就得常驻两份；MachOSwiftSection 第 4 步跟着改（遍历与统计要用这几个成员）。`SymbolRowBucket` 保留：累积阶段与 MachOSwiftSection 的成员索引仍在用。`TableAccumulator` 放宽为 internal 供测试驱动，单行表测试单独放 `StandaloneSymbolTableTests.swift`。 |
+| 2026-12-09 | 后续项：MachOKitExtensions 的 `ImagePointerSlotsTests` 在 Ultra 上基线即失败 | JavaScriptCore 35667 个数据指针里有 4 个，共享缓存读出的 `externalAddress` 与进程内不一致；改动前的 `origin/main` 就失败，与本提案无关。 |
