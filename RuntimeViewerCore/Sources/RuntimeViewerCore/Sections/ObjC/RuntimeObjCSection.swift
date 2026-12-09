@@ -302,7 +302,10 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     }
 
     /// The object is parsed now, without a resolution session: one object is
-    /// asked for at a time, and only the object's own members are read.
+    /// asked for at a time. Only the object's own members are read, but a
+    /// class is parsed with its whole superclass chain
+    /// (`classInfoChain(forName:)`, of which only the first entry is used),
+    /// since the index has no way to parse a class alone.
     func memberAddresses(for object: RuntimeObject, memberName: String?) async throws -> [RuntimeMemberAddress] {
         #log(.debug, "Getting member addresses for: \(object.name, privacy: .public)")
 
