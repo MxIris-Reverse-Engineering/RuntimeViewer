@@ -183,6 +183,9 @@ swift-demangling → MachOKitExtensions → MachOSwiftSection（Swift 五项）�
 | RuntimeViewer `…/Sections/ObjC/RuntimeObjCInterfaceIndexer.swift`、`…/Relationships/RuntimeTypeRelationshipsResolver.swift` | 修改 | 协议精化与关系读记录、`superclassNames` | 跟上 ObjC 接口 | 8 |
 | RuntimeViewer `RuntimeViewerCore/Package.swift`、六个 `Package.resolved`、`Tuist.swift`（若上游 target 有变） | 修改 | 抬 MachOKitExtensions 下限、更新各钉住的 revision | 用新版上游 | 8 |
 | RuntimeViewer 根 `AGENTS.md`（依赖下限段）、`Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | MachOKitExtensions 新下限的理由；提案索引 | 文档同批 | 9 |
+| RuntimeViewer `…/Sections/ObjC/RuntimeObjCIdleResolutionSession.swift`（新） | 新增 | 闲置即放的会话持有者：取用计数、最后一个用完后按闲置时长释放，时长可注入供测试 | 导出逐个打印时共用父类与协议 | 10 |
+| RuntimeViewer `…/Sections/ObjC/RuntimeObjCSection.swift` | 修改 | 单个对象的 ObjC 打印经持有者取会话 | 同上 | 10 |
+| RuntimeViewer `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/BackgroundIndexing/SearchBatchMemoryAcceptanceTests.swift` | 修改 | 语料批次的 35% 改对照 0124 记下的 364.1 MB | 用户决定保留 0124 的线 | 10 |
 | 四个上游的提案索引（MachOKitExtensions、MachOSwiftSection、MachOObjCSection 的 `Documentations/Evolutions/README.md`，swift-demangling 的 `Evolutions/README.md`） | 修改 | 各加一行跨仓库条目指向本提案 | 由 RuntimeViewer 维护唯一提案 | 9 |
 | MachOObjCSection、MachOSwiftSection 的模块文档（`Documentations/` 下讲索引器与符号索引的页） | 修改 | 记录与按需解析、平铺偏移表 | 文档同批 | 9 |
 
@@ -210,16 +213,17 @@ ObjCInterfaceIndexer (per image)
 **打印与建语料的调用链**
 
 ```text
-interactive: RuntimeObjCSection.interface(for:)
-  -> ObjCInterfaceBuilder.classInterface(named:)
-     + -> indexer.classInfoChain(forName:, in: nil)          // parse class + superclass chain now, ~0.3 ms p50
-     + -> indexer.protocolInfo(forName:, in: nil)            // for stripping conformances
+interactive / export: RuntimeObjCSection.interface(for:)   // one InterfaceCommand per object
+  + -> idle session (step 10): taken per request, released ~2 s after the image's last ObjC print
+  -> ObjCInterfaceBuilder.classInterface(named:, session:)
+     + -> indexer.classInfoChain(forName:, in: session)      // parse class + superclass chain now; superclasses shared while busy
+     + -> indexer.protocolInfo(forName:, in: session)        // for stripping conformances
 
 corpus build: RuntimeInterfaceCorpusStore.printFamilies
   -> RuntimeEngine.InterfaceCorpusPrinting                    + owns one ObjCResolutionSession per build
      -> RuntimeObjCSection.corpusPrint(for:, session:)       // printingWidth families in parallel share it
         + -> indexer.classInfoChain(forName:, in: session)   // superclasses parsed once per build
-        -> markedInterface + memberDeclarations             ~ one resolution, not two
+        -> markedInterface + memberDeclarations             // the object itself parsed twice, superclasses once
   <- build ends: InterfaceCorpusPrinting released, session and its cache freed
 ```
 
@@ -357,6 +361,7 @@ public final class ExtensionDefinition {
 - `corpusPrint` 打印 `markedInterface` 与取 `memberDeclarations` 都带构建的会话：父类与协议每次构建只解析一次；协议先经会话取成员、打印时命中会话。类与 category 自身各解析两次（打印一次、取成员一次）：上游的打印方法只收名字，会话也有意不为对象自身留副本（留了构建期间就要装着整个镜像的 info）。多出的耗时由 C2 的语料构建耗时判据把关。
 - `RuntimeObjCSection.classHierarchy` 改用 `superclassNames(ofClassNamed:)`；`RuntimeTypeRelationshipsResolver` 读记录的 `adoptedProtocolNames`、`superclassName`。
 - `memberAddresses` 每次现解析、不建会话：它一次只问一个对象。
+- （第 10 步）单个对象的 ObjC 打印（`interface(for:…)`，内容区、导出、MCP、CLI 都走它）取所在镜像的「闲置即放」会话：服务进程里每个 ObjC section 留一个持有者，请求进来时取现有会话、没有就建一个，同一镜像最后一个 ObjC 打印结束约 2 秒后无新请求就释放。导出在客户端逐个对象发 `InterfaceCommand`，服务进程里没有一个跨请求的地方能挂整轮会话，只能这样让接连到来的打印共用父类与协议；不改线上协议。建语料照旧用自己的一次性会话。
 
 ## 替代方案考量
 
@@ -464,6 +469,18 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
    - 验收：RuntimeViewer `Documentations/Wiki` 的链接检查脚本 → 退出码 0；`./TuistScript.sh check`（若上游 target 有变）→ 退出码 0
    - 证据：只改文档，没有构建。Wiki 链接检查（照 `.github/workflows/wiki.yml` 的「Check links between pages」在 `Documentations/Wiki` 里原样执行，主会话重跑）→ 退出码 0，19 页、没有 `No page named`。`./TuistScript.sh check` 没跑：逐个比对四个上游功能分支与各自基线的 `Package.swift`，没有新增或改名的 target（MachOSwiftSection 只改了依赖：一个 target 去掉 `ObjCMetadataSource`，一个测试 target 加了 `ObjCIndexing` 与 `ObjCDeclarationRendering`）。改了的：四个上游的提案索引各加一行跨仓库条目（链到 RuntimeViewer `next` 上的本提案，编号落地后要跟着改）；MachOObjCSection 的 README、术语表（新增 index record、resolution session）、命令行指南（旧接口到新接口的对照与契约）、实现说明（新增「索引只留记录，成员打印时才解析」一节）、`ObjCMetadataSourceGenericization.md`（`ObjCDump` 的两个容量辅助）、`ObjCAPIDiffDesignAndLimitations.md`、`DamagedBinaryReading.md` 不再提已删接口；MachOSwiftSection 的 `SwiftSymbolIndexStore.md`（新增「紧凑存放」）、`TypeDefinition.md` 与 `ExtensionDefinition.md`（成员盒子）、内存优化专题、provider 相关四页、`AGENTS.md` 的 MachOSymbols 一行、演进日志新增一节；MachOKitExtensions 的 `SymbolIndex.md` 补来源；RuntimeViewer 的提案索引状态改为 In Progress，Wiki「Indexing and Derived Data」里「全部保留索引」的读数从约 365 MB 改为约 227 MB。没改的：根 `AGENTS.md` 的 MachOKitExtensions 下限段，随抬下限留到正式收尾（新版本号还不存在）。
 
+10. **RuntimeViewer：单个对象的 ObjC 打印共用闲置即放的会话；0124 的语料批次内存测试改用固定参照** —— 改动地图「步骤」为 10 的三行
+   - 依赖：步骤 8、C2
+   - 行为：
+     - 同一镜像接连到来的 ObjC 打印共用一个会话：第二次打印不再解析第一次已解析过的父类与协议
+     - 带不带闲置会话打印的文本相同（类、协议、category）
+     - 同一镜像最后一个 ObjC 打印结束、过了闲置时长没有新请求，会话被释放（弱引用为 nil）；闲置期间来了新请求就延后释放
+     - 并发打印同一镜像时共用一个会话，计数归零前不释放
+     - 建语料照旧用构建自己的一次性会话，不碰闲置会话
+     - `searchBatchBuildingCorporaMemory` 的判据改为结束读数 ≤ 0124 记下的 364.1 MB 的 35%（127.4 MB）
+   - 验收：新测试与 `ObjCCorpusResolutionSessionTests` → 退出码 0；`ObjCPrintTimingAcceptanceTests` 在改后树与 C2 的改前树上交替各跑两次（Release），ObjC 导出部分（逐个打印全部 ObjC 声明的总和）比改前多不超过 15%、语料构建耗时不比 C2 变差；`searchBatchBuildingCorporaMemory`（先跑同目录的 `.index`）→ 退出码 0
+   - 证据：（实现时填）
+
 ## 决策日志
 
 | 日期 | 变更 | 说明 |
@@ -524,3 +541,4 @@ C2. [x] **检查点：5 层依赖的常驻量、输出不变、速度** —— �
 | 2026-12-09 | 后续项：导出的 ObjC 部分慢了约 75%（AppKit 3.6–4.4 秒到 6.4–6.6 秒） | 导出逐个经 `engine.interface(for:options:)` 打印、不建会话，每个类都重新解析整条父类链。按提案，单个对象的打印不建会话；导出若也像语料构建一样整轮共用一个会话，可以省掉大部分重复解析，但超出本提案范围，报告里问用户。 |
 | 2026-12-09 | 用户确认「打开一个类 p99 ≤ 5 ms」按按需解析多出的耗时判，C2 算过 | 改后只多约 1 ms，与小实验相符；改前经引擎就是 13–15 ms。 |
 | 2026-12-09 | 用户定：0124 的 `searchBatchBuildingCorporaMemory` 改成固定参照 0124 记下的索引批次读数 364.1 MB（结束读数 ≤ 127.4 MB） | 保留 0124 当初那道线，不随本提案把索引压小而变严；放进新加的第 10 步。 |
+| 2026-12-09 | 用户定：导出变慢在本提案里解决，做法是服务进程里每个镜像一个闲置即放的会话（新加第 10 步） | 导出在客户端逐个对象发 `InterfaceCommand`，服务进程里没有跨请求的地方能挂整轮会话；在请求里加批量字段要改线上协议，工作量大。闲置约 2 秒即释放，不是常驻缓存；它让单个对象的打印也共用会话，偏离了「只在批量打印时显式建一次性会话」的原决定，用户知情后选了它。 |
