@@ -269,14 +269,14 @@ toggleExpansion: input.clickedNode
 // StatefulOutlineView, under // MARK: - Expanding Many Rows
 /// Expands `items`, parents first, in one row update per level of the tree. An item whose parent is
 /// collapsed and not among `items` gets no row and is left out, as is an item no longer in the tree.
-public func expandItems(_ items: some Sequence<AnyHashable>) {
-    expandLevelByLevel(Set(items))
+public func expandItems<Item: Hashable>(_ items: some Sequence<Item>) {
+    expandLevelByLevel(Set(items.map { AnyHashable($0) }))
 }
 ```
 
 `expandLevelByLevel(_:)` 不改：它每一轮在行表里找出「有行且待展开」的项，在一次行更新里展开，直到没有剩下的项
-或这一轮一项也找不到。调用方顺序无关，所以参数用集合语义即可；`SidebarRootCellViewModel` 是 `NSObject`，按身份
-哈希。展开会照常触发 `StatefulOutlineView` 的展开状态持久化（autosave），与逐个展开时一样。
+或这一轮一项也找不到。调用方顺序无关，所以参数用集合语义即可；元素对任意 `Hashable` 泛型，调用方直接传
+`[SidebarRootCellViewModel]`，不必先转成 `AnyHashable`。`SidebarRootCellViewModel` 是 `NSObject`，按身份哈希。展开会照常触发 `StatefulOutlineView` 的展开状态持久化（autosave），与逐个展开时一样。
 
 ### 视图控制器
 
@@ -359,15 +359,16 @@ output.toggleExpansion
    - 行为：`parentsComeBeforeTheirChildren`
    - 行为：`leafExpandsNothing`
    - 行为：`folderWhoseChildrenAreAllFilteredOutIsNotExpanded`
-2. **ViewModel 输出、批量展开与视图接线** —— 改动地图第 3–8 行
+   - 行为：`nestedBundleExpandsDownToItsOwnBinary`
+2. **ViewModel 输出、批量展开与视图接线**（已完成） —— 改动地图第 3–8 行
    - 行为：`clickingFolderTogglesExpansionWithItsSmartExpansionItems`
    - 行为：`clickingFrameworkTogglesExpansionDownToItsBinary`
    - 行为：`expandItemsExpandsNestedItemsParentsFirstInOnePass`
    - 行为：`expandItemsSkipsItemsNotInTheTree`
-3. **删除展开深度设置** —— 改动地图第 9–11 行
-   - 行为：`generalSettingsPersistWithoutTheExpansionDepth`
+3. **删除展开深度设置**（已完成） —— 改动地图第 9–11 行
+   - 行为：`eachPersistedPropertyPersistsOnItsOwn`（`general` 一项改用 `terminatesAfterLastWindowClosed`）
    - 行为：`decodingSettingsWithTheRemovedExpansionDepthKeySucceeds`
-4. **用户手册与提案收尾** —— 改动地图第 12–15 行
+4. **用户手册与提案收尾**（已完成） —— 改动地图第 12–15 行
    - 行为：Wiki 三处与新行为一致，`Settings-Reference.md` 不再列这个设置；本提案登记两处索引
 
 **收尾时必须判断两件事**（判断结果写进决策日志，不允许沉默跳过）：
@@ -383,3 +384,5 @@ output.toggleExpansion
 | 2026-12-09 | 可选工序 | 带验收、独立方案对比、做小实验都没用。 |
 | 2026-12-09 | 自定的假设 | 嵌套 bundle 只露出、不展开；按种类而非目录名判断；删除展开深度设置；不设展开上限。均写进简报，待用户确认。 |
 | 2026-12-09 | Accepted | 用户批准，开始实现；嵌套 bundle 只露出、删除展开深度设置两条假设经用户确认。实现方式：在当前会话里做，不带验收。 |
+| 2026-12-09 | `expandItems(_:)` 的签名 | 详细设计写的是 `some Sequence<AnyHashable>`，实现改成对 `Hashable` 元素泛型：`[SidebarRootCellViewModel]` 不能直接当 `Sequence<AnyHashable>` 传，泛型让调用点不必逐个转换。行为不变。 |
+| 2026-12-09 | 补一条规则测试 | 第 1 步多了 `nestedBundleExpandsDownToItsOwnBinary`：双击嵌套 bundle 时它按同一规则展开到自己的二进制，提案「规则」一节说过「要看再双击它」，补测试锁住。第 3 步的持久化覆盖沿用已有的 `eachPersistedPropertyPersistsOnItsOwn`，不另建同义测试。 |
