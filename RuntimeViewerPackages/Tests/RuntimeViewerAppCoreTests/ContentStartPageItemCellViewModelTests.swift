@@ -20,6 +20,23 @@ struct ContentStartPageItemCellViewModelTests {
         #expect(row.appearance.pathIcon == .runtimeEngine(engineID: "engine"))
     }
 
+    @Test("an object row's glyph is drawn in its own colours, with no tint")
+    func objectRowIconHasNoTint() {
+        let object = Fixtures.runtimeObject(name: "_TtC5Sample4View", displayName: "View", imagePath: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit")
+
+        let row = ContentStartPageItemCellViewModel(item: .object(object), engineName: "My Mac", engineID: "engine")
+
+        #expect(row.appearance.iconColor == nil)
+    }
+
+    @Test("an image row tints its kind's symbol in the colour Xcode draws that kind of file in")
+    func imageRowIconIsTintedInItsKindsColour() {
+        let row = ContentStartPageItemCellViewModel(item: .image(path: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"), engineName: "My Mac", engineID: "engine")
+
+        #expect(row.appearance.icon == .imageKind(.framework))
+        #expect(row.appearance.iconColor == .imageKind(.framework))
+    }
+
     @Test("an image inside a bundle is shown under the folder holding the bundle")
     func imageInsideBundleIsShownUnderTheBundlesFolder() {
         let row = ContentStartPageItemCellViewModel(item: .image(path: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"), engineName: "My Mac", engineID: "engine")

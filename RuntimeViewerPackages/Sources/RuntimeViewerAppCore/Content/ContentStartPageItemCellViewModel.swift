@@ -20,14 +20,18 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
 
     public struct Appearance: Hashable, Sendable {
         public var icon: IconDescriptor
+        /// The colour the template `icon` is drawn in: an image's kind's (`ColorDescriptor.imageKind(_:)`),
+        /// as Xcode tints a file's symbol. `nil` for an object's glyph, which carries its own colours.
+        public var iconColor: ColorDescriptor?
         public var title: String
         /// The icon in front of the path: the first component's.
         public var pathIcon: IconDescriptor?
         /// The path's components, joined with chevrons when drawn.
         public var pathComponents: [String]
 
-        public init(icon: IconDescriptor, title: String, pathIcon: IconDescriptor?, pathComponents: [String]) {
+        public init(icon: IconDescriptor, iconColor: ColorDescriptor?, title: String, pathIcon: IconDescriptor?, pathComponents: [String]) {
             self.icon = icon
+            self.iconColor = iconColor
             self.title = title
             self.pathIcon = pathIcon
             self.pathComponents = pathComponents
@@ -52,13 +56,16 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
         case .object(let object):
             appearance = Appearance(
                 icon: .runtimeObject(object.kind, size: Self.iconSize),
+                iconColor: nil,
                 title: object.displayName,
                 pathIcon: .runtimeEngine(engineID: engineID),
                 pathComponents: [engineName, NavigationEntry.imageName(ofImageAt: object.imagePath)]
             )
         case .image(let path):
+            let kind = RuntimeImageKind(ofImageAt: path)
             appearance = Appearance(
-                icon: .imageKind(RuntimeImageKind(ofImageAt: path)),
+                icon: .imageKind(kind),
+                iconColor: .imageKind(kind),
                 title: NavigationEntry.imageName(ofImageAt: path),
                 pathIcon: .runtimeEngine(engineID: engineID),
                 pathComponents: [engineName] + [Self.containingFolderName(ofImageAt: path)].compactMap { $0 }
@@ -83,9 +90,10 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
         return folderName
     }
 
-    /// The size the row's icon is drawn at, centred in the 32-point slot Xcode's row lays its icon
-    /// out in: an object's glyph drawn at 32 points would stand much larger than the file icons in
-    /// Xcode's rows, which leave a margin inside their slot.
+    /// The size an object's glyph is drawn at, centred in the 32-point slot Xcode's row lays its icon
+    /// out in: drawn at 32 points it would stand much larger than the file icons in Xcode's rows,
+    /// which leave a margin inside their slot. An image's symbol is drawn as Xcode draws a symbol in
+    /// that slot instead (`RuntimeImageKind.icon(inIconSlotOfSide:)` in RuntimeViewerAppUI).
     public static let iconSize: CGFloat = 24
 
     public override func isEqual(_ object: Any?) -> Bool {

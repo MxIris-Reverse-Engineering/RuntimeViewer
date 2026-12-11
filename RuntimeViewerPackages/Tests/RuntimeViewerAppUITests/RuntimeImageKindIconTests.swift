@@ -15,6 +15,23 @@ struct RuntimeImageKindIconTests {
         #expect(kind.icon.isTemplate)
     }
 
+    // MARK: - Icon slots
+
+    /// What `+[DVTIconView defaultStandaloneSymbolConfigurationForSize:]` (DVTUserInterfaceKit, Xcode
+    /// 27.2) gives a symbol in Xcode's start page rows, whose `IconView` lays its icon out in 32 × 32:
+    /// 32 × 18 / 32 points, light, at the large scale. The symbol keeps the size that gives it, so a
+    /// wide one — the framework's is 35 points — runs a little past the slot's sides, in Xcode too.
+    static let xcodeConfigurationInThirtyTwoPointSlot = NSImage.SymbolConfiguration(pointSize: 18, weight: .light, scale: .large)
+
+    @Test("in a 32-point icon slot, a kind's symbol is drawn as Xcode draws a symbol there, still a template", arguments: RuntimeImageKind.allCases)
+    func iconInThirtyTwoPointSlot(kind: RuntimeImageKind) {
+        let icon = kind.icon(inIconSlotOfSide: 32)
+
+        #expect(icon.isTemplate, "a template, so a list tints it and a selected row turns it white")
+        #expect(icon.symbolConfiguration == Self.xcodeConfigurationInThirtyTwoPointSlot)
+        #expect(icon.size.height > kind.icon.size.height, "\(icon.size) is no larger than at the system's default size, \(kind.icon.size)")
+    }
+
     // MARK: - Colours
 
     /// Xcode's `doc-lightBlue` as DVTUserInterfaceKit's asset catalog lists it (Xcode 27.2): sRGB

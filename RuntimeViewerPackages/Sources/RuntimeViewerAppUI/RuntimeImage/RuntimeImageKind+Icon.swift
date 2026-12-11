@@ -101,6 +101,15 @@ extension RuntimeImageKind {
     private static let coloredIcons = Dictionary(uniqueKeysWithValues: allCases.map { kind in
         (kind, kind.icon.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [kind.iconColor])) ?? kind.icon)
     })
+
+    /// The kind's symbol as Xcode draws a symbol in a square icon slot of `side` points when given no
+    /// configuration of its own — Xcode's start page rows, whose slot is 32 points: at `side` × 18 / 32
+    /// points, light, at the large scale (`+[DVTIconView defaultStandaloneSymbolConfigurationForSize:]`,
+    /// DVTUserInterfaceKit, Xcode 27.2). Still a template, for the view to tint in `iconColor`.
+    public func icon(inIconSlotOfSide side: CGFloat) -> NSImage {
+        let configuration = NSImage.SymbolConfiguration(pointSize: side * 18 / 32, weight: .light, scale: .large)
+        return icon.withSymbolConfiguration(configuration) ?? icon
+    }
     #endif
 }
 
