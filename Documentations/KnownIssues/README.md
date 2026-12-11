@@ -411,7 +411,7 @@ when picking up follow-up work.
   jailbroken payload named, the Release evidence), one not (a whole deleted target left in a `Check-*`
   directory, which the guide says to delete).
 - [2026-12-10-index-memory-slimming-review-findings.md](2026-12-10-index-memory-slimming-review-findings.md) —
-  multi-round self-review of proposal `draft-index-memory-slimming` across the five
+  multi-round self-review of proposal `0127-index-memory-slimming` across the five
   repositories' `feature/index-memory-slimming` branches. `IM.1`–`IM.10` from the first
   round: seven fixed (a 32-bit trap in MachOKitExtensions' symbol offset table, image-mode
   tests in MachOObjCSection comparing classes the Swift runtime may rewrite between reads,

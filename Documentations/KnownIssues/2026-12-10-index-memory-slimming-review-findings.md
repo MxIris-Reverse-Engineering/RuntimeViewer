@@ -1,6 +1,6 @@
 # 2026-12-10 索引瘦身的自审
 
-来由：提案 [`draft-index-memory-slimming`](../Evolutions/draft-index-memory-slimming.md)（索引瘦身：ObjC 成员打印时才解析，
+来由：提案 [`0127-index-memory-slimming`](../Evolutions/0127-index-memory-slimming.md)（索引瘦身：ObjC 成员打印时才解析，
 Swift 符号索引紧凑存放）实现完成后，对五个仓库的功能分支 `feature/index-memory-slimming` 相对各自基线的全部改动做多轮独立
 审查：RuntimeViewer `0cb622c7`、MachOObjCSection `5d261f3`、MachOSwiftSection `365da753`、MachOKitExtensions `1f99888`、
 swift-demangling `0d5ce10`。每轮新开审查者，按仓库分三份并行（MachOObjCSection；MachOSwiftSection、MachOKitExtensions 与
