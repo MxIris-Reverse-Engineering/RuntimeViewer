@@ -2,7 +2,7 @@
 
 - **面向**: 同时改本仓库和 MachO 那几个上游库、要在 App 里直接编进未推送改动的人
 - **对应提案**: [0078](../Evolutions/0078-local-dependencies-workspace.md)
-- **最后更新**: 2026-12-02
+- **最后更新**: 2026-12-12
 
 `RuntimeViewer-Local.xcworkspace` 的内容与 `RuntimeViewer-Debug.xcworkspace` 相同，另外多了七个上游库的本地检出：
 MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-semantic-string、
@@ -81,6 +81,31 @@ MachOObjCSection 等库的清单仍然按 URL 引用 MachOKit、MachOObjCSection
 SwiftPM 拒绝解析。`USING_LOCAL_DEPENDENCIES=1` 能让所有清单一致，但它打开每个清单的全部本地候选：UIFoundation、
 RxSwiftPlus、RxAppKit、MachInjector、swift-helper-service、swift-injection-peer 等也跟着换成本地。它留给包级别的
 `swift build` / `swift test` 和 `RunScript.sh --local-deps`。
+
+## LookInside-Release：清单自己挑本地版，不走这个 workspace
+
+App 在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检查器连接的进程内服务），Release 由
+`Configurations/RuntimeViewerUsingAppKit/Release.xcconfig` 的 `EXCLUDED_SOURCE_FILE_NAMES` 排除。它的包声明在
+`RuntimeViewerPackages/Package.swift` 里，本机有 LookInside 单仓的本地覆盖版
+（`/Volumes/Repositories/Private/Org/LookInside/LookInside-MonoRepo/LocalOverrides/LookInside-Release`，从源码编
+服务端，包身份与发布版相同）就用它，没有才用发布版。这一条不看 `USING_LOCAL_DEPENDENCIES`，Debug、Distribution、
+本地三个 workspace 与包级 `swift build` 都一样。
+
+- **为什么写在包清单里**：只有清单能写「本地有就用、没有才用远程」；工程或 workspace 里引用一个不存在的本地包会直接报错。
+- **为什么包里没有 target 依赖它**：`EXCLUDED_SOURCE_FILE_NAMES` 只管 App 自己链接的条目。经包里某个 product 间接链进来
+  的依赖排除不掉，而 SwiftPM 的依赖条件只能按平台或 trait 写，不能按 Debug / Release 写。所以 App 直接链接
+  `LookInsideServer` 这个 product（工程里不写所属的包，和链接本地包的 product 一样），包里只声明、不使用。包级
+  `swift build` 会因此提示这个依赖没有 target 用，是预期的。
+- **排除规则按链接的每个文件名匹配，不按 product**：发布版是一个 `LookInsideServer.framework`；本地版从源码编，
+  进链接的是外壳的 `LookInsideServerLocalShim.o` 加上 LookInside-Server 每个 target 一个、都以 `Lookin` 开头的目标文件
+  （`LookinServer.o`、`LookinCore.o`……）。所以规则写成 `LookInsideServer* Lookin*`：只写前一半时，有单仓的 Mac 上编出的
+  Release 把整个服务端链了进去。LookInside-Server 以后加的 target 不以 `Lookin` 开头的话，要把它的名字补进规则；
+  漏了的话 `ArchiveScript.sh` 会让发版失败（`verify_no_lookinside_server`：导出的 App 里有 `LookInsideServer.framework`，
+  或 App 可执行文件的 Objective-C 类名里有以 `Lookin` 开头的，就报错）。
+- **锁文件**：用本地版解析时，Xcode 与 `UpdatePackagesScript.sh` 都会把 LookInside-Release 的 pin 从锁文件里去掉，
+  提交过的 Debug / Distribution 锁文件在有单仓的 Mac 上会出现这条改动。CI 没有本地版，按清单的版本区间取发布版；
+  Release 不链接它，对发版没有影响。
+- **Tuist workspace 始终用发布版**，见 [Tuist 开发 workspace](TuistDevelopment.md)「与原生构建的已知差异」。
 
 ## 再加一个库
 

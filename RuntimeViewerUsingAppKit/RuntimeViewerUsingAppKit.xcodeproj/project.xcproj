@@ -39,12 +39,6 @@
       "version": {
         "up-to-next-major-version": "2.9.1",
       },
-    }, {
-      "kind": "remote",
-      "repository": "https://github.com/LookInsideApp/LookInside-Release",
-      "version": {
-        "up-to-next-major-version": "1.0.1",
-      },
     },
   ],
   "files": [
@@ -353,7 +347,6 @@
           "product-name": "RuntimeViewerUtilities",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "package": "LookInside-Release",
           "product-name": "LookInsideServer",
           "build-phase": { "build-phase": "frameworks" },
         }, {
@@ -485,8 +478,7 @@
           "run-on-every-build": true,
           "shell": "/bin/sh",
           "script": "\"${SRCROOT}/BuildPhases/FetchSourceEditorFrameworks.sh\"\n",
-        },
-        {
+        }, {
           "kind": "script",
           "name": "Copy SourceEditor Frameworks to Products",
           "log-environment-variables": true,

@@ -604,9 +604,12 @@ fi
 
 # Compares the pins of Tuist/Package.resolved with those of the native Debug workspace, leaving out
 # the packages named in the arguments: the local mode's libraries, which have no pin when they are
-# declared by path. Prints the differences and returns 1 when there are any.
+# declared by path. LookInside-Release is always left out: RuntimeViewerPackages' manifest gives the
+# native workspaces the LookInside monorepo's local override whenever it exists, which has no pin,
+# while Tuist/Package.swift always takes the release. Prints the differences and returns 1 when there
+# are any.
 compare_lock_files() {
-    python3 - "$TUIST_PACKAGE_RESOLVED" "$NATIVE_PACKAGE_RESOLVED" "$@" <<'PYTHON'
+    python3 - "$TUIST_PACKAGE_RESOLVED" "$NATIVE_PACKAGE_RESOLVED" LookInside-Release "$@" <<'PYTHON'
 import json
 import sys
 
@@ -2085,10 +2088,12 @@ findings = []
 #   and identifiers differ, so only their presence is compared;
 # - Tuist writes the Info.plist of the packages' resource bundles itself;
 # - SwiftPM's Bundle.module accessor defines a <package>_<target>_SWIFTPM_MODULE_BUNDLER_FINDER class,
-#   which Tuist's own resource accessors do without.
+#   which Tuist's own resource accessors do without;
+# - on a Mac with the LookInside monorepo the native build links the server from its local override,
+#   statically, while the Tuist build always embeds the release's LookInsideServer.framework.
 PLUGIN = "Contents/PlugIns/RuntimeViewerServicePlugin.bundle/"
 ONLY_NATIVE = ("Contents/Resources/RxSwift_RxSwift.bundle/",)
-ONLY_TUIST = ("Contents/Frameworks/RxSwift.framework/",)
+ONLY_TUIST = ("Contents/Frameworks/RxSwift.framework/", "Contents/Frameworks/LookInsideServer.framework/")
 THIRD_PARTY_FRAMEWORKS = "Contents/Frameworks/"
 RESOURCE_BUNDLE_KEYS = {"CFBundleIdentifier", "CFBundleShortVersionString", "NSHumanReadableCopyright"}
 
@@ -2149,8 +2154,8 @@ def framework_binary(framework_path):
             return candidate
     return None
 
-# The classes of the frameworks only the Tuist build embeds (RxSwift's) moved there, so they are not
-# missing from the binaries that linked them statically before.
+# The classes of the frameworks only the Tuist build embeds (RxSwift's, LookInsideServer's) moved
+# there, so they are not missing from the binaries that linked them statically before.
 classes_in_tuist_only_frameworks = set()
 for prefix in ONLY_TUIST:
     binary = framework_binary(os.path.join(tuist_app, prefix))

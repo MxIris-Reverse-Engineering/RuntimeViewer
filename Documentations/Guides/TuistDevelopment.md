@@ -2,7 +2,7 @@
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
 - **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)；Debug 下我们 target 的部署版本见 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/0126-debug-concurrency-thunk-deployment-floor.md)
-- **最后更新**: 2026-12-03
+- **最后更新**: 2026-12-12
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -239,7 +239,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
    按名字匹配所有包，同名的会被一起留成源码；测试 target 都在测试 scheme 里；三个只给 macOS App
    用的包的 product 都声明成了 macOS；macOS 最低版本声明在 14 以下的包，测试 target 的部署版本抬到了 14.0；
    每个测试 target 都带 `-ObjC`。
-3. **锁文件**：两份锁文件逐条一致。
+3. **锁文件**：两份锁文件逐条一致，LookInside-Release 除外（见「与原生构建的已知差异」）。
 4. **trait 宏**：按 SwiftPM 的规则从 `Tuist/Package.swift` 推算每个依赖开启了哪些 trait，凡是开启的
    trait 才定义的宏，都要在 `Tuist/Package.swift` 的 `targetSettings` 里补上（Tuist 会丢掉只以 trait
    为条件的设置）。
@@ -308,6 +308,11 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
   整块链进去）；构建目录的布局也不同。
 - `Tuist/Package.swift` 把三个只给 macOS App 用的本地包的 product 声明成 macOS，原生 workspace 里它们
   按包声明支持全部平台。
+- **LookInsideServer 在这里始终是发布版**：`Tuist/Package.swift` 按 URL 声明 LookInside-Release，App 嵌入它的
+  `LookInsideServer.framework`。原生 workspace 在本机有 LookInside 单仓的本地覆盖版时改用它，从源码编、静态链进 App，
+  原生锁文件里也就没有这条 pin（见[本地依赖 workspace](LocalDependencies.md)「LookInside-Release」一节）。所以 `check`
+  比锁文件时跳过它，`check --build` 把这个 framework 算作只有 Tuist 版才有的产物。RuntimeViewerPackages 的清单也
+  声明了它，但那里没有 target 用它，而在 Tuist 的依赖图里这个包不是根，SwiftPM 不解析这种依赖，所以根清单要自己声明。
 - **第三方包的产物形态不同**（2026-10-10 用 Xcode 27 两边各编一次 Debug、Debug-arm64e、Release 对比，自家产物全部一致，
   连每个可执行文件定义的 ObjC 类都一样，差别都在这里）：
   RxSwift 在 Tuist 里是动态 framework（`Contents/Frameworks/RxSwift.framework`），原生是静态链接、隐私清单放在

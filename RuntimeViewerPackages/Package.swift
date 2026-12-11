@@ -316,6 +316,29 @@ let package = Package(
             ),
         ),
 
+        // LookInsideServer, the in-app server the LookInside UI inspector connects to. No target
+        // here depends on it: the macOS app links the `LookInsideServer` product itself, so that
+        // its Release.xcconfig can leave it out through EXCLUDED_SOURCE_FILE_NAMES — a dependency
+        // reached through one of this package's products could not be excluded per configuration.
+        // It is declared here rather than in the Xcode project because only a manifest can prefer
+        // a local checkout and fall back to the release: the LookInside monorepo's override, which
+        // builds the server from source under the release package's identity, whenever it exists
+        // on this Mac, without USING_LOCAL_DEPENDENCIES. A lock file resolved with it drops the
+        // LookInside-Release pin. The Tuist workspace declares the release itself
+        // (Tuist/Package.swift): there this package is not a root, and SwiftPM does not resolve a
+        // dependency no target of a non-root package uses.
+        .package(
+            local: .package(
+                path: "/Volumes/Repositories/Private/Org/LookInside/LookInside-MonoRepo/LocalOverrides/LookInside-Release",
+                isRelative: false,
+                isEnabled: true,
+            ),
+            remote: .package(
+                url: "https://github.com/LookInsideApp/LookInside-Release",
+                from: "1.0.1",
+            ),
+        ),
+
         .package(
             url: "https://github.com/SnapKit/SnapKit",
             from: "6.0.0",

@@ -432,6 +432,30 @@ verify_embedded_run_paths() {
     log "Verified run paths of ${#binaries[@]} embedded binaries"
 }
 
+# LookInsideServer, the in-app server the LookInside UI inspector connects to, is linked by the app
+# outside Release only; Release.xcconfig leaves it out through EXCLUDED_SOURCE_FILE_NAMES, whose
+# patterns match each file the link takes. On a Mac with the LookInside monorepo the server comes
+# from its local override, built from source, as one object per target of LookInside-Server, and a
+# target whose name the patterns miss would ship the server without a word. So look at what was
+# linked: the release's framework, or a server class among the Objective-C class names of the app's
+# executable, read from its __objc_classname section, which survives stripping.
+verify_no_lookinside_server() {
+    local binary server_classes failures=""
+    local framework
+    while read -r framework; do
+        failures+=$'\n'"${framework#"$APP_PATH"/}"
+    done < <(find "$APP_PATH" -name 'LookInsideServer.framework' -prune -print)
+    for binary in "$APP_PATH"/Contents/MacOS/*; do
+        [[ -f "$binary" ]] || continue
+        server_classes=$(otool -arch all -v -s __TEXT __objc_classname "$binary" | awk '$2 ~ /^Lookin/ { print $2 }' | sort -u)
+        [[ -z "$server_classes" ]] && continue
+        failures+=$'\n'"${binary#"$APP_PATH"/}: "$(echo "$server_classes" | head -5 | tr '\n' ' ')
+    done
+    [[ -z "$failures" ]] \
+        || fail "the app carries LookInsideServer, which only builds outside Release may link (add the names of the files that brought it in to EXCLUDED_SOURCE_FILE_NAMES in Configurations/RuntimeViewerUsingAppKit/Release.xcconfig):$failures"
+    log "Verified the app carries no LookInsideServer"
+}
+
 # The three embedded products that are not macOS — the Mac Catalyst service,
 # the Mac Catalyst helper and the iOS Simulator injection payload — need no
 # step of their own: all are target dependencies of the app, archived with it
@@ -504,6 +528,7 @@ if ! $DRY_RUN; then
     log "Verified embedded SourceEditor frameworks"
 
     verify_embedded_run_paths
+    verify_no_lookinside_server
 fi
 
 # Check the shipped bundle, not the steps that were supposed to fill it. The

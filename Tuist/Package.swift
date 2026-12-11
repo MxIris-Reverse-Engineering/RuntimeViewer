@@ -252,9 +252,14 @@ let package = Package(
         // Stands in for swift-syntax in every macro package, as it does as a member of the native
         // workspaces: SwiftPM matches it by package identity.
         .package(path: "../RuntimeViewerPrecompiledLibraries/swift-syntax"),
-        // The app's two dependencies that none of the local packages declares, with the requirements
-        // the native project gives them.
+        // Sparkle, which none of the local packages declares, with the requirement the native project
+        // gives it.
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.1"),
+        // LookInsideServer, which the app links. RuntimeViewerPackages declares it for the native
+        // workspaces, where that package is a root, but no target of it uses it, and SwiftPM does
+        // not resolve such a dependency of a package that is not a root, as that package is here.
+        // Always the release: the native workspaces take the LookInside monorepo's local override
+        // instead whenever it exists.
         .package(url: "https://github.com/LookInsideApp/LookInside-Release", from: "1.0.1"),
     ] + localUpstreamDependencies
 )

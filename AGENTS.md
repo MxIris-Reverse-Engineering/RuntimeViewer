@@ -130,7 +130,8 @@ file gone, SwiftPM replays the pins recorded in the state file, so nothing updat
 `xcodebuild -resolvePackageDependencies` in its own DerivedData, `/Volumes/DerivedData/RuntimeViewer/PackageUpdate`,
 with `USING_LOCAL_DEPENDENCIES` forced off, because local checkouts drop out of a lock file. A failed or interrupted resolution puts the previous `Package.resolved` back. It ends by
 listing the version changes and the changed lock files under version control; review and commit those —
-the Distribution one is what release archives resolve against.
+the Distribution one is what release archives resolve against. On a Mac with the LookInside monorepo the
+LookInside-Release pin drops out, as expected: `Documentations/Guides/LocalDependencies.md`.
 
 **From Xcode**: right-click `RuntimeViewerPackages` in the Project navigator and choose **UpdatePackages**,
 a command plugin (`RuntimeViewerPackages/Plugins/UpdatePackages`, a target nothing depends on) that only
