@@ -117,8 +117,12 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.7.1 is the release MachOSwiftSection's next
-        // requires: 3.7.0 added `DependencyTraversal.directAndReexported`, which
+        // taken by version. 3.8.0 is the release MachOSwiftSection's next
+        // requires: it freezes a swept symbol table's offset index into the
+        // flat `SymbolRowOffsetTable` and keeps a single-row symbol table in
+        // one allocation, which MachOSwiftSection's compact symbol index reads
+        // (proposal 0127). 3.7.2 answers the slots an `LC_DYLD_INFO` rebase
+        // stream rebases. 3.7.0 added `DependencyTraversal.directAndReexported`, which
         // its accessor-thunk reader looks bound names up through, and 3.7.1
         // reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which
         // every stub of a binary linked for macOS 11 or earlier stays unnamed.
@@ -145,7 +149,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.7.1"
+                from: "3.8.0"
             ),
         ),
         .package(

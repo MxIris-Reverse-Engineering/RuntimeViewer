@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
       "state" : {
-        "revision" : "773288f882e750997acd2ef56529fb222f63d501",
-        "version" : "3.7.2"
+        "revision" : "d8acf1ba8058099b0e88c767a56f97bbeba3bb96",
+        "version" : "3.8.0"
       }
     },
     {
@@ -61,7 +61,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOObjCSection",
       "state" : {
         "branch" : "next",
-        "revision" : "5d261f39c49fc4046e3dd62c7c05288443cab0d6"
+        "revision" : "ed7a0d48641d75eda478dd7d42ad59916defcc20"
       }
     },
     {
@@ -70,7 +70,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "d99280560240498cc6165bf4be2187b1475c7dab"
+        "revision" : "c05a3f45d68b66aca49ec7ecb1ad4f77978190a0"
       }
     },
     {
@@ -205,7 +205,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-demangling",
       "state" : {
         "branch" : "next",
-        "revision" : "48664d59eee6e940a683c0104a7ab2ab205d99a5"
+        "revision" : "5c65e66c627744c4289f968f433d64677d8240d2"
       }
     },
     {

@@ -303,8 +303,11 @@ the whole `TypeIndexing` product and finds the module a Swift type the SDK moved
 each module interface it generates once it has read it and generates two at a time: with `0.1.0` each service's
 SourceKitService grew to tens of GB, keeping every interface open. `0.1.0` was the first release; it needs
 swift-apinotes `0.3.0`, the first release whose Objective-C members are public.
-MachOKitExtensions is declared `from: "3.7.1"` in `RuntimeViewerCore`, the release MachOSwiftSection's `next`
-requires: `3.7.0` added `DependencyTraversal.directAndReexported`, which its accessor-thunk reader looks bound
+MachOKitExtensions is declared `from: "3.8.0"` in `RuntimeViewerCore`, the release MachOSwiftSection's `next`
+requires: `3.8.0` freezes a swept symbol table's offset index into the flat `SymbolRowOffsetTable` and keeps a
+single-row symbol table in one allocation, which MachOSwiftSection's compact symbol index reads (proposal 0127,
+`Documentations/Evolutions/0127-index-memory-slimming.md`). `3.7.2` answers the slots an `LC_DYLD_INFO` rebase
+stream rebases. `3.7.0` added `DependencyTraversal.directAndReexported`, which its accessor-thunk reader looks bound
 names up through, and `3.7.1` reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which every stub of a
 binary linked for macOS 11 or earlier stays unnamed. `3.6.0` was the first release with `MachODisassembly`,
 which MachOSwiftSection decodes a function with for the `Functions` / `Disassemble` engine commands, CLI
