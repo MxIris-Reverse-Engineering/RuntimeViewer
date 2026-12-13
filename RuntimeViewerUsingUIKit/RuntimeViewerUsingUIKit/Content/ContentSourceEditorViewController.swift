@@ -22,7 +22,7 @@ import RuntimeViewerSourceEditorBridge
 /// and Jump to Definition in the menu a tap on a type's name brings up — the view model resolves it
 /// and `ContentCoordinator` pushes the definition's page. Not the comment tags or inline expansions of
 /// the macOS pane: the frameworks' UIKit build has no folding or gaps.
-final class ContentSourceEditorViewController: UIKitViewController<ContentTextViewModel> {
+final class ContentSourceEditorViewController: UIKitViewController<ContentTextViewModel>, ContentNavigationStackPage {
     @Dependency(\.sourceEditorBridgeProvider) private var sourceEditorBridgeProvider
 
     @Dependency(\.settings) private var settings
@@ -54,8 +54,24 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         return item
     }()
 
+    let navigationStackStep: NavigationStackStep
+
+    var paneBarButtonItems: [UIBarButtonItem] = []
+
+    init(navigationStackStep: NavigationStackStep) {
+        self.navigationStackStep = navigationStackStep
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        placeBarButtonItems()
 
         guard let bridge else { return }
         bridge.navigationDelegate = self
@@ -77,7 +93,7 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
                 self.bridge?.showFindInterface(query: "", pattern: .contains, isCaseSensitive: false)
             }
         )
-        navigationItem.rightBarButtonItems = [findItem, loadingItem]
+        placeBarButtonItems(after: [findItem, loadingItem])
 
         followDisplayOptions()
 
@@ -121,8 +137,6 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
             applyCurrentTheme()
         }
         .disposed(by: rx.disposeBag)
-
-        output.runtimeObjectName.drive(navigationItem.rx.title).disposed(by: rx.disposeBag)
 
         viewModel.delayedLoading.driveOnNext { [weak self] isLoading in
             guard let self else { return }

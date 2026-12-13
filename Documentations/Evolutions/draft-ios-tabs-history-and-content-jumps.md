@@ -411,7 +411,8 @@ final class ContentCoordinator: NavigationCoordinator<ContentRoute> {
 extension UIKitViewController {
     /// Makes the view model and binds it the first time the page comes on screen
     /// (`viewIsAppearing`), not before.
-    func bindWhenFirstShown(_ makeViewModel: @escaping () -> ViewModel)
+    /// `makeViewModel` returns nil when the coordinator it holds weakly is gone; the page stays unbound.
+    func bindWhenFirstShown(_ makeViewModel: @escaping () -> ViewModel?)
 }
 ```
 
@@ -465,11 +466,11 @@ extension UIKitViewController {
    - 验收：`swift test --skip-build --filter SystemSymbolTests` → 退出码 0；Tuist workspace 编 macOS App（`RuntimeViewer macOS`）→ 退出码 0；`xcodebuild` 编 `RuntimeViewer iOS`（generic iOS Simulator）→ 退出码 0
    - 证据：`--filter 'SystemSymbolTests|RuntimeObjectActionMenuTests|AppCoreBoundaryTests|CrossLayerDependencyTests|ContentTextRendererTests'` → 退出码 0（23 例，含新的 `RuntimeObjectActionMenuTests` 标题与符号逐项不变）；Tuist `RuntimeViewer macOS` Debug → `BUILD SUCCEEDED`；`RuntimeViewer iOS`（generic iOS Simulator）→ 退出码 0
 
-6. **iOS 的编辑区协调器与「导航栈即历史」，带前进按钮** —— 第 20–28 行
+6. **iOS 的编辑区协调器与「导航栈即历史」，带前进按钮**（完成） —— 第 20–28 行
    - 依赖：步骤 2、3
    - 行为：内容链接压一页；返回、侧滑、长按返回键选一页都让历史跟着退；前进按钮前进一步、长按选之后的步；没有下一步时前进灰掉；Generated Interface 那一步回来时仍是 Swift 形式；深的历史只为显示出来的页生成接口
    - 验收：`xcodebuild` 编 `RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS` → 退出码 0；界面——要你看（或你授权后我用 sim-use 在 iPhone 与 iPad 模拟器上走）：iPad 上 A → 链接 B → 链接 C，返回到 B，前进到 C；长按返回键选 A，再长按前进键能选 B、C
-   - 证据：
+   - 证据：`RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS` 三个 scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 `AppTargetBoundaryTests|CrossPlatformSourceGuardTests|AppCoreBoundaryTests` 14 例通过。界面要你看：iPad 上 A → B → C，返回到 B、前进到 C，长按返回键选 A、长按前进键能选 B、C，前进没有下一步时灰掉，Generated Interface 那一步回来仍是 Swift 形式
 
 7. **标签按钮** —— 第 22 行（标签部分）
    - 依赖：步骤 6
@@ -527,3 +528,5 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | 可选工序：每步交给 subagent | 用户选定。步骤多、跨两层，当前会话做到后面会被压缩不止一次；主会话只调度与核对。 |
 | 2026-12-13 | 回报路由多核对一条：栈顶页的步仍是历史在那个位置上的步 | 实现时定。历史被整个换掉后留下的过期页不会触发跳转。 |
 | 2026-12-13 | `menuImage` 不加 `@MainActor`，另有 `package` 的 `menuSymbol` | 实现时定。`SystemSymbol.image` 本身不是 main actor 隔离的；测试经 `menuSymbol` 逐项核对符号名。 |
+| 2026-12-13 | 页面标题只取步的 `historyTitle`，不再绑 `ContentTextViewModel` 的对象名 | 实现时定。一页的对象不会变；绑对象名会让 Generated Interface 那页丢掉后缀，返回键菜单的标题前后不一。 |
+| 2026-12-13 | 编辑区协调器与内容协调器共用内容导航控制器为根，内容协调器是它的子协调器 | 实现时定。与 Mac 上编辑区协调器持有内容协调器的结构一致；占位页建好即绑定（成本低），对象页首次显示才绑定。 |

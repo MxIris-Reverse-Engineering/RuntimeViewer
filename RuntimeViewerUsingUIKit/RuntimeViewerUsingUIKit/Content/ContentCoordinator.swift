@@ -10,82 +10,137 @@ import RuntimeViewerSourceEditorBridge
 
 typealias ContentTransition = NavigationTransition
 
+/// The content column's pages: its navigation stack is the window's active tab's history, a page per
+/// step from the first through the one on screen (`NavigationStackStep.steps(showing:)`), or one
+/// placeholder page while the tab has shown nothing.
+///
+/// `EditorAreaCoordinator` calls `synchronize(after:)` after every route that reaches the editor area;
+/// the coordinator compares the pages with the steps and changes the stack the least it can
+/// (`NavigationStackChange`). Back, the swipe and the back button's menu are the system's: a page
+/// that leaves reports the page left on top, and the history follows it
+/// (`EditorArea.historyRoute(afterStackShrankTo:)`). It no longer performs `ContentRoute`s — the
+/// pages' view models take it only as their router, and send none.
 class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     let documentState: DocumentState
 
+    /// The coordinator's root: the pane's navigation controller, which makes each page's pane items.
+    let contentNavigationController: ContentNavigationController
+
+    /// Every page this coordinator made that still exists, to find the navigation controller holding
+    /// them: a collapsed split view moves them onto the sidebar's.
+    private let pages = NSHashTable<UIViewController>.weakObjects()
+
     init(documentState: DocumentState) {
         self.documentState = documentState
-        super.init(rootViewController: .init(nibName: nil, bundle: nil), initialRoute: .placeholder)
-    }
-
-    /// Shows what `selectionRoute` opens in the window's one editor pane — the routes the window's
-    /// `MainCoordinator` hands on, mapped as the Mac maps them for its focused pane
-    /// (`ContentRoute(_:)`). The iPhone and iPad have one pane and no tabs, so every destination is
-    /// this navigation stack: an object opened from a page goes on top of it, and Back returns to it;
-    /// over the placeholder it becomes the root instead. Returns whether the route showed anything.
-    @discardableResult
-    func show(_ selectionRoute: SelectionRoute) -> Bool {
-        guard var contentRoute = ContentRoute(selectionRoute) else { return false }
-        let showsPlaceholder = rootViewController.viewControllers.allSatisfy { $0 is ContentPlaceholderViewController }
-        if showsPlaceholder {
-            switch contentRoute {
-            case .next(let runtimeObject): contentRoute = .root(runtimeObject)
-            case .nextHighlighting(let runtimeObject, let highlightRequest): contentRoute = .rootHighlighting(runtimeObject, highlightRequest)
-            default: break
-            }
-        }
-        // The image page is the macOS editor pane's jump bar's alone so far.
-        if case .image = contentRoute { return false }
-        trigger(contentRoute)
-        return true
+        let contentNavigationController = ContentNavigationController(nibName: nil, bundle: nil)
+        self.contentNavigationController = contentNavigationController
+        super.init(rootViewController: contentNavigationController, initialRoute: nil)
     }
 
     override func prepareTransition(for route: ContentRoute) -> ContentTransition {
-        switch route {
-        case .placeholder:
-            let contentPlaceholderViewController = ContentPlaceholderViewController()
+        .none()
+    }
+
+    // MARK: - Lining the stack up with the history
+
+    /// Brings the pages in line with the focused pane's active tab after `selectionRoute` changed the
+    /// document (`nil` for the first time), on the navigation controller holding them — this
+    /// coordinator's own while the split view is expanded, the sidebar's when a collapsed split view
+    /// has moved them there; the sidebar's pages below them stay as they are. With no page on any
+    /// stack — a collapsed iPhone back at its lists — the pages go on this coordinator's own stack,
+    /// and the window brings the content column forward.
+    func synchronize(after selectionRoute: SelectionRoute?) {
+        let activeTab = documentState.editorArea.focusedPane.activeTab
+        let desiredSteps = NavigationStackStep.steps(showing: activeTab)
+        let navigationController = navigationControllerHoldingPages
+        let otherViewControllers = navigationController.viewControllers.filter { !($0 is ContentNavigationStackPage) }
+        let currentPages = navigationController.viewControllers.compactMap { $0 as? ContentNavigationStackPage }
+        let currentSteps = currentPages.map(\.navigationStackStep)
+
+        let highlightRequest: ContentHighlightRequest? = if case .open(_, _, let highlightRequest?, _) = selectionRoute { highlightRequest } else { nil }
+        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: highlightRequest != nil)
+
+        switch change {
+        case .none:
+            break
+        case .push(let step):
+            navigationController.pushViewController(makePage(for: step, highlightRequest: highlightRequest), animated: true)
+        case .pop(let keepingCount):
+            navigationController.popToViewController(currentPages[keepingCount - 1], animated: true)
+        case .replace(let keepingCount, let appendedSteps, let isAnimated):
+            let appendedPages: [UIViewController] = appendedSteps.enumerated().map { stepIndex, step in
+                makePage(for: step, highlightRequest: stepIndex == appendedSteps.count - 1 ? highlightRequest : nil)
+            }
+            let keptPages: [UIViewController] = currentPages.prefix(keepingCount).map { $0 }
+            navigationController.setViewControllers(otherViewControllers + keptPages + appendedPages, animated: isAnimated)
+        }
+    }
+
+    /// The navigation controller a page this coordinator made is on, or this coordinator's own when
+    /// none is on one.
+    private var navigationControllerHoldingPages: UINavigationController {
+        pages.allObjects.lazy.compactMap(\.navigationController).first ?? contentNavigationController
+    }
+
+    /// A page left its stack for good — Back, the swipe, the back button's menu, or a stack this
+    /// coordinator changed. The history goes back to the last page still on the stack; when this
+    /// coordinator changed the stack, the history is there already and nothing is sent.
+    private func pageDidLeaveNavigationStack() {
+        let remainingPages = navigationControllerHoldingPages.viewControllers.compactMap { $0 as? ContentNavigationStackPage }
+        guard let selectionRoute = documentState.editorArea.historyRoute(afterStackShrankTo: remainingPages.last?.navigationStackStep) else { return }
+        documentState.selectionRouter.trigger(selectionRoute)
+    }
+
+    // MARK: - Pages
+
+    /// The page that shows `step`: an object's interface, or the placeholder for an empty tab and,
+    /// until the image page comes with the jump bar, for an image. An object's page is titled with the
+    /// step and makes its view model only when it is first shown, so a stack built several pages at
+    /// once generates only the interface on screen; `highlightRequest` goes to that page alone.
+    private func makePage(for step: NavigationStackStep, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
+        let page: UIViewController & ContentNavigationStackPage
+        if let entry = step.entry, let runtimeObject = entry.object {
+            page = makeInterfacePage(for: step, showing: runtimeObject, in: entry.interfaceLanguage, highlightRequest: highlightRequest)
+        } else {
+            let contentPlaceholderViewController = ContentPlaceholderViewController(navigationStackStep: step)
             let contentPlaceholderViewModel = ContentPlaceholderViewModel(documentState: documentState, router: self)
             contentPlaceholderViewController.setupBindings(for: contentPlaceholderViewModel)
-            return .set([contentPlaceholderViewController], animation: nil)
-        case .root(let runtimeObjectType):
-            return .set([makeContentViewController(for: runtimeObjectType)], animation: .default)
-        case .rootHighlighting(let runtimeObjectType, let highlightRequest):
-            return .set([makeContentViewController(for: runtimeObjectType, highlightRequest: highlightRequest)], animation: .default)
-        case .next(let runtimeObjectType):
-            return .push(makeContentViewController(for: runtimeObjectType), animation: .default)
-        case .nextHighlighting(let runtimeObjectType, let highlightRequest):
-            return .push(makeContentViewController(for: runtimeObjectType, highlightRequest: highlightRequest), animation: .default)
-        case .image:
-            // `show(_:)` never sends it: the image page comes with a jump bar.
-            return .none()
-        case .back:
-            return .pop(animation: .default)
+            contentPlaceholderViewController.leftNavigationStackHandler = { [weak self] in
+                guard let self else { return }
+                pageDidLeaveNavigationStack()
+            }
+            page = contentPlaceholderViewController
         }
+        page.navigationItem.title = step.entry?.historyTitle
+        page.paneBarButtonItems = contentNavigationController.makePaneBarButtonItems()
+        pages.add(page)
+        return page
     }
 
     /// The page that shows a runtime object's interface: in SourceEditor where this build carries it
     /// — the iOS app on Apple silicon or a device, with the frameworks downloaded — and in the text
     /// view anywhere else. Both bind the same `ContentTextViewModel`.
-    private func makeContentViewController(for runtimeObject: RuntimeObject, highlightRequest: ContentHighlightRequest? = nil) -> UIViewController {
-        let contentTextViewModel = ContentTextViewModel(runtimeObject: runtimeObject, highlightRequest: highlightRequest, documentState: documentState, router: self)
-        // A page that leaves the stack — Back, the swipe, or a stack replaced by another object —
-        // takes the tab's history one step back with it, so the document's selected object is the one
-        // on screen. A replaced stack's history is one step already, where going back does nothing.
-        let leftNavigationStackHandler = { [documentState] in
-            documentState.selectionRouter.trigger(.backward)
+    private func makeInterfacePage(for step: NavigationStackStep, showing runtimeObject: RuntimeObject, in interfaceLanguage: RuntimeInterfaceLanguage?, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
+        let makeViewModel = { [weak self] () -> ContentTextViewModel? in
+            guard let self else { return nil }
+            return ContentTextViewModel(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, documentState: documentState, router: self)
+        }
+        let leftNavigationStackHandler = { [weak self] in
+            guard let self else { return }
+            pageDidLeaveNavigationStack()
         }
         #if RUNTIME_VIEWER_SOURCE_EDITOR
         // The factory rather than the provider: this coordinator is not main-actor isolated, and
         // whether the bridge was compiled with SourceEditor is a constant of the build.
         if SourceEditorBridgeFactory.isAvailable {
-            let contentSourceEditorViewController = ContentSourceEditorViewController()
-            contentSourceEditorViewController.setupBindings(for: contentTextViewModel)
+            let contentSourceEditorViewController = ContentSourceEditorViewController(navigationStackStep: step)
+            contentSourceEditorViewController.bindWhenFirstShown(makeViewModel)
             contentSourceEditorViewController.leftNavigationStackHandler = leftNavigationStackHandler
             return contentSourceEditorViewController
         }
         #endif
-        let contentTextViewController = ContentTextViewController()
-        contentTextViewController.setupBindings(for: contentTextViewModel)
+        let contentTextViewController = ContentTextViewController(navigationStackStep: step)
+        contentTextViewController.bindWhenFirstShown(makeViewModel)
         contentTextViewController.leftNavigationStackHandler = leftNavigationStackHandler
         return contentTextViewController
     }

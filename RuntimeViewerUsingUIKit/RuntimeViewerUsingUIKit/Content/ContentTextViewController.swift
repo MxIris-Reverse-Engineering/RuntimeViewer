@@ -6,8 +6,22 @@ import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-class ContentTextViewController: UIKitViewController<ContentTextViewModel> {
+class ContentTextViewController: UIKitViewController<ContentTextViewModel>, ContentNavigationStackPage {
     let textView = UITextView()
+
+    let navigationStackStep: NavigationStackStep
+
+    var paneBarButtonItems: [UIBarButtonItem] = []
+
+    init(navigationStackStep: NavigationStackStep) {
+        self.navigationStackStep = navigationStackStep
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     let runtimeObjectClicked = PublishRelay<RuntimeObject>()
 
@@ -16,6 +30,8 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel> {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        placeBarButtonItems()
 
         hierarchy {
             textView
@@ -60,7 +76,6 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel> {
             textView.backgroundColor = theme.backgroundColor
         }
         .disposed(by: rx.disposeBag)
-        output.runtimeObjectName.drive(navigationItem.rx.title).disposed(by: rx.disposeBag)
     }
 }
 
