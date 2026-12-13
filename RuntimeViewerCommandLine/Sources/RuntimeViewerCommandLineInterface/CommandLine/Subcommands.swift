@@ -356,7 +356,8 @@ extension RuntimeViewerCommandLineTool {
         public static let configuration = CommandConfiguration(
             abstract: "Print a function's annotated disassembly: Capstone's operands, addresses included, and a comment at the end of each line naming what a call or a branch reaches and every other address an instruction makes.",
             discussion: """
-                The text is the one `swift-section disassemble` prints. Pick the function with --address, \
+                The text is the one `swift-section disassemble` prints, and with --compact the one \
+                `swift-section disassemble --compact` prints. Pick the function with --address, \
                 any unslid address in it, or with --name, its name as the image spells it \
                 (-[NSOperation start], _CFRelease, a mangled Swift name) or demangled — the whole name, \
                 not part of it. A function nothing names is headed with who calls it, which scans the \
@@ -375,6 +376,9 @@ extension RuntimeViewerCommandLineTool {
         // A name may start with `-`: `-[NSOperation start]`.
         @Option(name: .long, parsing: .unconditional, help: ArgumentHelp("The function's name, as its image spells it or demangled.", valueName: "name"))
         public var name: String?
+
+        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every name the aligned text prints stays. The text is the one `swift-section disassemble --compact` prints.")
+        public var compact = false
 
         public init() {}
 
@@ -398,10 +402,14 @@ extension RuntimeViewerCommandLineTool {
             }
         }
 
+        var command: DisassembleCommand {
+            get throws {
+                DisassembleCommand(source: globalOptions.source, image: imageArgument(image), function: try selection, textStyle: compact ? .compact : .aligned)
+            }
+        }
+
         public func run() async throws {
-            try await CommandRunner(globalOptions: globalOptions).run(
-                .disassemble(DisassembleCommand(source: globalOptions.source, image: imageArgument(image), function: try selection))
-            )
+            try await CommandRunner(globalOptions: globalOptions).run(.disassemble(try command))
         }
     }
 
