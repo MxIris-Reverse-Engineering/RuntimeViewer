@@ -129,6 +129,16 @@ struct NavigationHistoryTests {
         #expect(NavigationEntry.interfaceLanguage(forLinkTo: objcClass, from: nil) == nil)
     }
 
+    @Test("the Generated Interface toggle's title names the form it switches to, and there is none without one")
+    func generatedInterfaceToggleTitle() {
+        let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
+        let swiftClass = Fixtures.runtimeObject(name: "Module.Swifty")
+        #expect(NavigationEntry(object: objcClass).generatedInterfaceToggleTitle == "Show Generated Interface")
+        #expect(NavigationEntry(object: objcClass, interfaceLanguage: .swift).generatedInterfaceToggleTitle == "Show Objective-C Interface")
+        #expect(NavigationEntry(object: swiftClass).generatedInterfaceToggleTitle == nil)
+        #expect(NavigationEntry(imagePath: "/usr/lib/libobjc.A.dylib").generatedInterfaceToggleTitle == nil)
+    }
+
     @Test("opening in a language records it on the focused tab")
     func editorAreaOpensInALanguage() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))

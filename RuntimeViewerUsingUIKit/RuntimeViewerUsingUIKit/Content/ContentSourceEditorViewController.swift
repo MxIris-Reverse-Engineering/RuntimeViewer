@@ -19,9 +19,10 @@ import RuntimeViewerSourceEditorBridge
 /// What the UIKit build of the frameworks can show: the text with its semantic runs, the settings'
 /// theme in SF Mono, the Settings › Editor options it has, the system find navigator (the magnifying
 /// glass in the navigation bar, and ⌘F with a keyboard), the reader's place when an object comes back,
-/// and Jump to Definition in the menu a tap on a type's name brings up — the view model resolves it
-/// and `ContentCoordinator` pushes the definition's page. Not the comment tags or inline expansions of
-/// the macOS pane: the frameworks' UIKit build has no folding or gaps.
+/// and the menu a tap on a type's name brings up: Jump to Definition — the view model resolves it and
+/// `ContentCoordinator` pushes the definition's page — the object commands of a window with one pane,
+/// and the switch to the object's other form where it has a Generated Interface. Not the comment
+/// tags or inline expansions of the macOS pane: the frameworks' UIKit build has no folding or gaps.
 final class ContentSourceEditorViewController: UIKitViewController<ContentTextViewModel>, ContentNavigationStackPage {
     @Dependency(\.sourceEditorBridgeProvider) private var sourceEditorBridgeProvider
 
@@ -36,6 +37,15 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
 
     /// The object Jump to Definition was chosen for.
     private let jumpToDefinitionRelay = PublishRelay<RuntimeObject>()
+
+    /// The object a link's Open in New Tab was chosen for, resolved as Jump to Definition is.
+    private let openInNewTabRelay = PublishRelay<RuntimeObject>()
+
+    /// A link's other object commands — Open Generated Interface, Copy Name.
+    private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
+
+    /// The Generated Interface toggle, always in this tab: the window has one pane.
+    private let generatedInterfaceToggledRelay = PublishRelay<SelectionRoute.Destination>()
 
     /// The interface the editor shows, which a selected token is looked up in.
     private var displayedInterface: ContentInterface?
@@ -109,8 +119,10 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
 
         let input = ContentTextViewModel.Input(
             runtimeObjectClicked: jumpToDefinitionRelay.asSignal(),
-            runtimeObjectOpenedInNewTab: .empty(),
-            interfaceDisplayed: interfaceDisplayedRelay.asSignal()
+            runtimeObjectOpenedInNewTab: openInNewTabRelay.asSignal(),
+            interfaceDisplayed: interfaceDisplayedRelay.asSignal(),
+            generatedInterfaceToggled: generatedInterfaceToggledRelay.asSignal(),
+            runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal()
         )
         let output = viewModel.transform(input)
 
@@ -218,15 +230,44 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
 // MARK: - Navigation
 
 extension ContentSourceEditorViewController: SourceEditorBridgingNavigationDelegate {
-    /// Jump to Definition, for a selected token that names a runtime object; nothing for any other.
+    /// For a token that names a runtime object, Jump to Definition and the commands a window with one
+    /// pane offers on a link to it (`RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo:)`); then, on any token
+    /// of an object that has a Generated Interface, the switch to its other form. The bridge's items
+    /// have a title only — no image and no check mark — so the switch is titled after the form it
+    /// shows next.
     func sourceEditorBridge(_ bridge: SourceEditorBridging, menuActionsForTokenIn characterRange: NSRange) -> [SourceEditorBridgingMenuAction] {
-        guard let runtimeObject = runtimeObject(atCharacterIndex: characterRange.location) else { return [] }
-        return [
-            SourceEditorBridgingMenuAction(title: "Jump to Definition") { [weak self] in
+        var menuActions: [SourceEditorBridgingMenuAction] = []
+        if let runtimeObject = runtimeObject(atCharacterIndex: characterRange.location) {
+            menuActions.append(SourceEditorBridgingMenuAction(title: "Jump to Definition") { [weak self] in
                 guard let self else { return }
                 jumpToDefinitionRelay.accept(runtimeObject)
-            },
-        ]
+            })
+            menuActions += RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: runtimeObject).map { action in
+                SourceEditorBridgingMenuAction(title: action.menuTitle) { [weak self] in
+                    guard let self else { return }
+                    perform(action, onLinkTo: runtimeObject)
+                }
+            }
+        }
+        if let generatedInterfaceToggleTitle = viewModel?.generatedInterfaceToggleTitle {
+            menuActions.append(SourceEditorBridgingMenuAction(title: generatedInterfaceToggleTitle) { [weak self] in
+                guard let self else { return }
+                generatedInterfaceToggledRelay.accept(.focusedTab)
+            })
+        }
+        return menuActions
+    }
+
+    /// Open in New Tab goes the way of Jump to Definition, as the Mac's link menu sends it: the view
+    /// model resolves the link through the engine and keeps a Generated Interface's Swift form, which
+    /// `ViewModel.perform(_:on:)` does not. The other commands are the same on a link as anywhere.
+    private func perform(_ action: RuntimeObjectAction, onLinkTo runtimeObject: RuntimeObject) {
+        switch action {
+        case .openInNewTab:
+            openInNewTabRelay.accept(runtimeObject)
+        default:
+            runtimeObjectActionRequestedRelay.accept(RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject))
+        }
     }
 }
 

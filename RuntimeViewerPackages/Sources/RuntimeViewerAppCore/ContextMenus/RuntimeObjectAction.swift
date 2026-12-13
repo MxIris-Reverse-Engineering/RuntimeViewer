@@ -53,6 +53,16 @@ public enum RuntimeObjectAction: Hashable, Sendable {
         }
     }
 
+    /// The commands a link to `object` offers in a window with one editor
+    /// pane: `actionsInSinglePaneWindow(for:)` less Open Generated Interface.
+    /// A link's target is what the generator recorded for the name, which
+    /// opening the link resolves to the object it names first
+    /// (`ContentTextViewModel`'s link openings); Open Generated Interface would
+    /// open the unresolved target. The Mac's link menu leaves it out too.
+    public static func actionsInSinglePaneWindow(forLinkTo object: RuntimeObject) -> [RuntimeObjectAction] {
+        actionsInSinglePaneWindow(for: object).filter { $0 != .openGeneratedInterface }
+    }
+
     /// The command a click on a list row stands for when its modifiers send
     /// the row somewhere other than the focused tab — ⌥ Open in Next Editor Pane,
     /// ⇧⌥ Open in New Tab — so that a list offering the commands in its

@@ -51,6 +51,15 @@ struct RuntimeObjectActionTests {
         #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == [.openInNewTab, .openGeneratedInterface, .copyName])
     }
 
+    @Test("a link in a window with one pane leaves out Open Generated Interface, which would skip resolving the link's target")
+    func linkInSinglePaneWindowOmitsGeneratedInterface() {
+        let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+
+        // The object offers it, so leaving it out is the link's doing.
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject).contains(.openGeneratedInterface))
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: nsObject) == [.openInNewTab, .copyName])
+    }
+
     @Test("Open in New Tab opens the object in a new tab of the focused pane")
     func openInNewTabOpensANewTab() async throws {
         let harness = try await Harness.make(router: router)

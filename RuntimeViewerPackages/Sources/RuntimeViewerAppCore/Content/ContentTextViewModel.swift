@@ -50,6 +50,12 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).showsGeneratedInterface
     }
 
+    /// The Generated Interface command's title in a menu that cannot check it (iOS), naming the form
+    /// it switches to; `nil` when the object on screen has no Generated Interface.
+    public var generatedInterfaceToggleTitle: String? {
+        NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).generatedInterfaceToggleTitle
+    }
+
     @RxObserved
     public private(set) var imageNameOfRuntimeObject: String?
 

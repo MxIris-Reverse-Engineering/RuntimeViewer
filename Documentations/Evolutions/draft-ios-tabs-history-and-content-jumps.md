@@ -12,7 +12,7 @@
 
 ## 摘要
 
-iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导航栈就是当前标签的历史：返回和侧滑后退一步，长按返回键可以选更早的步；新加的前进按钮前进一步，长按可以选之后的步。导航栏上的标签按钮列出这个窗口的标签，可以切换、新建、关闭。内容页里点类型名（或长按）弹出的菜单能跳到定义、开到新标签、打开 Generated Interface、拷贝名字；越狱版和 visionOS 用的文本视图第一次有了可点的链接。侧栏的对象行长按有同样的命令。iPad 上点侧栏的对象记进历史；iPhone 上照旧换掉整个历史，返回直接回列表。Mac 版的行为不变。
+iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导航栈就是当前标签的历史：返回和侧滑后退一步，长按返回键可以选更早的步；新加的前进按钮前进一步，长按可以选之后的步。导航栏上的标签按钮列出这个窗口的标签，可以切换、新建、关闭。内容页里点类型名（或长按）弹出的菜单能跳到定义、开到新标签、拷贝名字，也能把这一页切到 Generated Interface；越狱版和 visionOS 用的文本视图第一次有了可点的链接。侧栏的对象行长按有同样的命令。iPad 上点侧栏的对象记进历史；iPhone 上照旧换掉整个历史，返回直接回列表。Mac 版的行为不变。
 
 ## 动机
 
@@ -63,8 +63,9 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 ### 内容区的跳转与菜单
 
 - **iOS 窗口提供的对象命令**：Open in New Tab、Open Generated Interface（对象有的话）、Copy Name。也就是 `RuntimeObjectAction.actions(for:)` 去掉 Open in Next Editor Pane（窗口只有一栏）和 Find Type References（还没有 Find），由 AppCore 的一个函数给出，侧栏与内容区共用。标题与图标统一取自从 Mac App 挪到 AppUI 的 `RuntimeObjectAction+Menu`。
-- **SourceEditor 页**：点一下（或选中）类型名弹出的菜单，从上到下是 Jump to Definition、上面的对象命令（作用于这个类型）。这一页的对象有 Generated Interface 时，任何位置的菜单都多一项，在它的两种形式之间切换：显示头文件时是「Show Generated Interface」，显示 Swift 形式时是「Show Objective-C Interface」。这个菜单不能打勾，所以用两个标题；切换和 Mac 一样记作历史里的新一步。
-- **`UITextView` 页（越狱版、visionOS、没有 SourceEditor 的构建）**：主题化文本在 UIKit 上给每个链接挂一个 text item tag。点一下链接就 Jump to Definition；长按弹出菜单，第一段 Jump to Definition 加上对象命令，标题是类型名；选中普通文字时，编辑菜单里有上面那一项 Generated Interface 切换。链接不另加下划线或颜色，颜色仍是主题的，和 Mac 的文本视图一样。
+- **链接上的命令**比上面少 Open Generated Interface：链接的目标只是生成器为这个名字记下的，打开链接时才经引擎解析成它所指的对象，这一项会绕过解析、打开未解析的目标；Mac 的链接菜单也不提供它。Open in New Tab 与 Jump to Definition 一样走链接的打开路径（解析目标、保留 Generated Interface 的 Swift 形式）。
+- **SourceEditor 页**：点一下（或选中）类型名弹出的菜单，从上到下是 Jump to Definition、链接上的对象命令（作用于这个类型）。这一页的对象有 Generated Interface 时，任何位置的菜单都多一项，在它的两种形式之间切换：显示头文件时是「Show Generated Interface」，显示 Swift 形式时是「Show Objective-C Interface」。这个菜单不能打勾，所以用两个标题；切换和 Mac 一样记作历史里的新一步。
+- **`UITextView` 页（越狱版、visionOS、没有 SourceEditor 的构建）**：主题化文本在 UIKit 上给每个链接挂一个 text item tag。点一下链接就 Jump to Definition；长按弹出菜单，第一段 Jump to Definition，第二段链接上的对象命令，标题是类型名；选中普通文字时，编辑菜单里有上面那一项 Generated Interface 切换。链接不另加下划线或颜色，颜色仍是主题的，和 Mac 的文本视图一样。
 - **侧栏对象行**长按弹出同样的对象命令，从这里开新标签。
 
 ### 非目标
@@ -96,7 +97,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `AC/EditorArea/EditorPaneViewModel.swift` · `EditorPaneViewModel` | 修改 | Input 加 `forwardClicked`、`navigationHistorySelected`、`newTabClicked`（默认 `.empty()`）；Output 加 `canGoForward`、`navigationHistory`（本栏当前标签） | iOS 的前进与标签按钮属于窗格 | 3 |
 | `AC/EditorArea/TabBarSnapshot.swift` · `TabBarItem.iconDescriptor` | 修改 | 新增：标签图标的描述值 | iOS 的标签菜单画图标，与 Mac 标签栏同一来源 | 3 |
 | `T/EditorPaneViewModelTests.swift` | 修改 | 加前进、跳转、新建标签、输出跟随本栏的用例 | 验收 | 3 |
-| `AC/ContextMenus/RuntimeObjectAction.swift` · `RuntimeObjectAction.actionsInSinglePaneWindow(for:)` | 修改 | 新增：`actions(for:)` 去掉 Open in Next Editor Pane 与 Find Type References | iOS 窗口能执行的命令 | 4 |
+| `AC/ContextMenus/RuntimeObjectAction.swift` · `RuntimeObjectAction.actionsInSinglePaneWindow(for:)`、`actionsInSinglePaneWindow(forLinkTo:)` | 修改 | 新增：`actions(for:)` 去掉 Open in Next Editor Pane 与 Find Type References；链接上再去掉 Open Generated Interface | iOS 窗口能执行的命令 | 4、9 |
 | `AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `Input` | 修改 | 去掉 `runtimeObjectClicked` 的 `#if`，一律 `.open(…, in: .focusedTab)`；加 `runtimeObjectClickedInCollapsedColumn`（默认 `.empty()`）→ `.selectAtRoot` | 侧栏点击按布局定 | 4 |
 | `T/RuntimeObjectActionTests.swift`、`T/SidebarRuntimeObjectViewModelTests.swift` | 修改 | 加单栏命令清单与两种点击的用例 | 验收 | 4 |
 | `MAC/Base/RuntimeObjectAction+Menu.swift` | 删除 | 挪到 AppUI | iOS 也要同样的标题与图标 | 5 |
@@ -113,7 +114,9 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `IOS/Main/MainCoordinator.swift` · `MainCoordinator` | 修改 | 持有 `EditorAreaCoordinator`；`fanOut` 把 `.switchImage` 以外的路由交给它（`.apply`），`.open` / `.selectAtRoot` / `.openImage` 在折叠时带出内容栏；`.main` 先 `.sync` | 照 Mac 分发 | 6 |
 | `IOS/Main/MainSplitViewController.swift` | 修改 | doc comment：前进与标签在窗格的导航栏里 | 说明现状 | 6 |
 | `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入（取不到分栏按折叠算）；行的长按菜单（`actionsInSinglePaneWindow`）全部经 `runtimeObjectActionRequested` | 侧栏点击与开新标签 | 8 |
-| `IOS/Content/ContentSourceEditorViewController.swift` | 修改 | 菜单加对象命令与 Generated Interface 切换；接 `runtimeObjectOpenedInNewTab`、`runtimeObjectActionRequested`、`generatedInterfaceToggled` | 内容区跳转 | 9 |
+| `AC/EditorArea/NavigationEntry.swift` · `generatedInterfaceToggleTitle`，`AC/Content/ContentTextViewModel.swift` · 同名属性 | 修改 | 切换项的标题：显示头文件时「Show Generated Interface」，显示 Swift 形式时「Show Objective-C Interface」，没有 Generated Interface 时 nil | 两种内容页共用、可测 | 9 |
+| `T/NavigationHistoryTests.swift`、`T/RuntimeObjectActionTests.swift` | 修改 | 切换标题与链接命令清单的用例 | 验收 | 9 |
+| `IOS/Content/ContentSourceEditorViewController.swift` | 修改 | 菜单加链接命令与 Generated Interface 切换；Open in New Tab 接 `runtimeObjectOpenedInNewTab`，其余接 `runtimeObjectActionRequested`，切换接 `generatedInterfaceToggled` | 内容区跳转 | 9 |
 | `IOS/Content/ContentTextViewController.swift` | 修改 | 删掉注释掉的旧代理；实现文字项的主动作与菜单、编辑菜单的切换项；记下显示中的 `ContentInterface` | `UITextView` 页的链接 | 9 |
 | `RuntimeViewerUsingUIKit/AGENTS.md` | 修改 | 「Navigation」一节改写：导航栈即历史、窗格按钮、侧栏点击按布局、对象命令 | 规则落文档 | 10 |
 | `Documentations/Visions/IOSFeatureParity.md` | 修改 | 5a 拆成三篇；相关提案表加这一篇 | 愿景同步 | 10 |
@@ -199,10 +202,10 @@ Tabs button menu (tap ⧉)          Forward button (tap: forward; hold:)   Link 
 ┌──────────────────────┐          ┌──────────────────────┐              ┌─────────────────────────────┐
 │ ✓ C  NSWindow        │          │ C  NSView            │              │ Jump to Definition          │
 │   C  NSView          │          │ P  NSCoding          │              │ Open in New Tab             │
-│   P  NSCoding        │          └──────────────────────┘              │ Open Generated Interface    │
-├──────────────────────┤                                                │ Copy Name                   │
-│ New Tab              │                                                │ Show Generated Interface    │ ← page's own form
-│ Close Tab            │                                                └─────────────────────────────┘
+│   P  NSCoding        │          └──────────────────────┘              │ Copy Name                   │
+├──────────────────────┤                                                │ Show Generated Interface    │ ← page's own form
+│ New Tab              │                                                └─────────────────────────────┘
+│ Close Tab            │
 │ Close Other Tabs     │  (2+ tabs)
 └──────────────────────┘
 ```
@@ -355,6 +358,14 @@ extension RuntimeObjectAction {
     /// The commands `object` offers in a window with one editor pane and no Find navigator — the iOS
     /// family's: `actions(for:)` less Open in Next Editor Pane and Find Type References.
     public static func actionsInSinglePaneWindow(for object: RuntimeObject) -> [RuntimeObjectAction]
+    /// On a link to `object`: the above less Open Generated Interface, which would skip resolving the
+    /// link's target.
+    public static func actionsInSinglePaneWindow(forLinkTo object: RuntimeObject) -> [RuntimeObjectAction]
+}
+
+extension NavigationEntry {
+    /// "Show Generated Interface" / "Show Objective-C Interface"; nil without a Generated Interface.
+    public var generatedInterfaceToggleTitle: String? { get }
 }
 
 // SidebarRuntimeObjectViewModel.Input
@@ -426,7 +437,7 @@ extension UIKitViewController {
 
 - iOS、越狱版与 visionOS：内容页导航栏右侧多了前进按钮与标签按钮；长按返回键列出之前的页（系统行为，现在和历史一致）。
 - iPad：点侧栏的对象不再清空历史，返回回到上一个对象；想回到「只有这一个对象」可以开新标签。iPhone 上点侧栏的行为不变。
-- 内容页的菜单多了 Open in New Tab、Open Generated Interface、Copy Name 与 Generated Interface 切换；越狱版与 visionOS 的内容页里类型名可以点了。
+- 内容页的菜单多了 Open in New Tab、Copy Name 与 Generated Interface 切换；越狱版与 visionOS 的内容页里类型名可以点了。
 - 侧栏的对象行可以长按。
 - Mac：没有变化。
 
@@ -484,11 +495,11 @@ extension UIKitViewController {
    - 验收：iOS 三个 scheme 编过；界面——要你看（或授权后模拟器）：iPad 点 A 再点 B，返回回到 A；iPhone 点 A、退回列表、点 B，返回回到列表
    - 证据：三个 iOS scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 14 例通过。界面要你看：iPad 点 A 再点 B，返回回到 A；iPhone 点 A、退回列表、点 B，返回回到列表；长按行只有 Open in New Tab、Open Generated Interface（对象有时）、Copy Name，Open in New Tab 开新标签并显示
 
-9. **内容区菜单与文本页链接** —— 第 30–31 行
+9. **内容区菜单与文本页链接**（完成） —— 第 30–31 行
    - 依赖：步骤 5、6
-   - 行为：SourceEditor 页链接菜单有 Jump to Definition 与单栏命令；ObjC 对象页的菜单有 Show Generated Interface / Show Objective-C Interface，切换记作新一步；文本页点链接跳转、长按弹出同样的菜单，选中文字的编辑菜单有切换项；Copy Name 进剪贴板
+   - 行为：`generatedInterfaceToggleTitle`；`linkInSinglePaneWindowOmitsGeneratedInterface`；SourceEditor 页链接菜单有 Jump to Definition 与链接命令；ObjC 对象页的菜单有 Show Generated Interface / Show Objective-C Interface，切换记作新一步；文本页点链接跳转、长按弹出同样的菜单，选中文字的编辑菜单有切换项；Copy Name 进剪贴板
    - 验收：iOS 三个 scheme 编过；界面——要你看（或授权后模拟器）：越狱版或 visionOS 的文本页点 `NSView` 跳过去；SourceEditor 页对 `NSWindow` 切 Generated Interface，返回回到头文件
-   - 证据：
+   - 证据：两个新用例实现前编译失败；`--filter 'RuntimeObjectActionTests|NavigationHistoryTests|…守卫'` → 退出码 0，38 例通过；三个 iOS scheme 均退出码 0、无 `error:`（iOS 编进了 SourceEditor 页）。界面要你看：文本页点 `NSView` 跳转、长按出菜单；SourceEditor 页切 Generated Interface 后返回回到头文件；Copy Name 进剪贴板
 
 C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
    - 验收：iPhone 与 iPad 模拟器各走一遍步骤 6–9 的界面场景，外加分栏在折叠与展开之间切换（iPad 窗口拉窄再拉宽）后历史与页面仍一致 → 全部符合；没有授权时由你按这份清单看
@@ -532,3 +543,5 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | 编辑区协调器与内容协调器共用内容导航控制器为根，内容协调器是它的子协调器 | 实现时定。与 Mac 上编辑区协调器持有内容协调器的结构一致；占位页建好即绑定（成本低），对象页首次显示才绑定。 |
 | 2026-12-13 | 只有一个标签时 Close Tab 灰掉 | 实现时定。`EditorArea.closeTab(_:)` 不关唯一一栏的最后一个标签，点了也不会有反应。 |
 | 2026-12-13 | 侧栏长按菜单的 Open in New Tab 也走 `runtimeObjectActionRequested` | 实现时定。`perform(.openInNewTab, on:)` 与 `runtimeObjectOpenedInNewTab` 都发 `.open(…, in: .newTab)`，一条路更简单；那两个输入的 doc comment 随之改写。 |
+| 2026-12-13 | 链接菜单不提供 Open Generated Interface；Open in New Tab 走链接的打开路径 | 实现时发现：链接的目标要经引擎解析才是真正的对象，`perform(_:on:)` 会打开未解析的目标；Mac 的链接菜单同样不提供这一项。侧栏行的菜单保留它。 |
+| 2026-12-13 | 切换项的标题放进 AppCore（`NavigationEntry.generatedInterfaceToggleTitle`） | 实现时定。两种内容页共用，能在包测试里验。 |
