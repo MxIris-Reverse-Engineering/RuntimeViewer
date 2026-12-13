@@ -3,7 +3,7 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-21
-- **最后更新**: 2026-11-30
+- **最后更新**: 2026-12-13
 - **所属愿景**: 无
 - **关联提案**: [0076 编辑器分栏](0076-editor-panes.md)（空标签与「唯一一栏的关闭按钮清空编辑区」）、[0092 编辑栏的路径栏](0092-editor-jump-bar.md)（镜像页与 `.openImage`）、[0069 文件模式](0069-file-mode.md)（读文件时的占位）、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)（按 Engine 记忆的键）
 - **实现分支 / PR**: `feature/editor-start-page`
@@ -67,7 +67,8 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
 - **最近一节**（`RecentItemsSection` 0x6EE9C0、`SectionHeaderView` 0x6FCBA0、`ShowAllButtonStyle` 0x6FD260）：标题「Recent
   Files」用 `.title` 字体；多于 `defaultRowCount`（**8**）条时右侧有按钮，11pt、强调色，未展开时「Show All」、展开后「Show
   Less」，没有按下与悬停样式；标题与列表间 12，整节左右各缩 4、列表再缩 4。没有最近条目时整节不显示。[D]
-- **行**（`RecentItemView` 0x6FBF8C、`ItemPathView` 0x6F6538）：图标 32 × 32，与文字间 4；名字 13pt、中间截断；下一行路径
+- **行**（`RecentItemView` 0x6FBF8C、`ItemPathView` 0x6F6538）：图标 32 × 32，与文字间 4；格子里的符号按 18pt、light、large 画（`+[DVTIconView defaultStandaloneSymbolConfigurationForSize:]`，
+  格子边长 × 18 / 32；2026-12-12 补读），用图标自己的颜色染色、按自身大小居中，宽的符号会超出格子；名字 13pt、中间截断；下一行路径
   11pt 次要色、中间截断、最多两行：12 × 12 的图标（占 12 × 14），间 2，各段之间是 SF Symbol `chevron.compact.right`，两侧各一个
   空格。行高、内边距、分隔线与选中色是 SwiftUI `List` 在 macOS 上的默认值。[D；行高 R]
 - **列表样式与分隔线**（SwiftUI 27.2，2026-11-29 补读）：macOS 上不指定样式的 `List` 在侧栏与分组表单之外取
@@ -293,6 +294,7 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
 
     public struct Appearance: Hashable, Sendable {
         public var icon: IconDescriptor
+        public var iconColor: ColorDescriptor?
         public var title: String
         public var pathIcon: IconDescriptor?
         public var pathComponents: [String]
@@ -303,7 +305,7 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
 }
 ```
 
-对象行：图标 `IconDescriptor.runtimeObject(kind, size:)`，标题 `displayName`，路径图标 `.runtimeEngine(engineID:)`，路径 `[engine.source.description, 镜像文件名]`。镜像行（搜索结果里，以及第 8 步起侧栏停在镜像列表时的 Recent Images）：图标 `.imageKind(RuntimeImageKind(ofImageAt:))`，标题镜像文件名，路径 `[engine 名, 上级目录名]`。行在创建后不变，没有 `@RxObserved`，按 `item` 判断是否同一行（`Differentiable`）。
+对象行：图标 `IconDescriptor.runtimeObject(kind, size:)`，标题 `displayName`，路径图标 `.runtimeEngine(engineID:)`，路径 `[engine.source.description, 镜像文件名]`。镜像行（搜索结果里，以及第 8 步起侧栏停在镜像列表时的 Recent Images）：图标 `.imageKind(RuntimeImageKind(ofImageAt:))`，图标色 `ColorDescriptor.imageKind(_:)`（选中行变白，对象行为 `nil`、字形自带颜色），cell 按 Xcode 的 18pt light large 画在 32 × 32 格子里（`RuntimeImageKind.icon(inIconSlotOfSide:)`，2026-12-12 起），标题镜像文件名，路径 `[engine 名, 上级目录名]`。行在创建后不变，没有 `@RxObserved`，按 `item` 判断是否同一行（`Differentiable`）。
 
 ### ViewModel
 
@@ -546,3 +548,4 @@ public struct OpenQuicklyCatalog: Sendable {
 | 2026-11-29 | 行视图改由 `rx.items` 交给表格 | 用户目视发现改完后一条分隔线都没有。原因是 RxAppKit 的表格代理只向 `rx.items` 的适配器要行视图，不转给 `rx.setDelegate` 设的 delegate，所以控制器的 `tableView(_:rowViewForRow:)` 从没被调用，每行都是默认的 `NSTableRowView`。两个列表改为把行视图作为 `rx.items` 的行视图参数传入，删掉那个 delegate 方法和两处 `rx.setDelegate`。搜索结果的 `EmphasizedTableRowView`（不拿焦点的列表也用强调色画选中）同因从加上起就没生效，经用户同意一并改正；`RuntimeViewerUsingAppKit/AGENTS.md` 的表格一节补上这个例外。Xcode 的分隔线右端在选中块右缘以内约 5pt，我们画到行尾；用户看过后照此收尾，没再调。文档判断：只改本提案与 `RuntimeViewerUsingAppKit/AGENTS.md`，不另写指南，没有新术语。 |
 | 2026-11-30 | 分隔线右端收到 cell 的右缘 | 用户指出最近列表的分隔线比选中背景长：线画到了行尾，而 inset 样式的选中块离行两端各缩进 10pt。逆向 AppKit 27.2 后用户批准：线的右端改为 cell 的右缘，即 AppKit 自己画 inset 分隔线的位置，比选中块右缘再往里 6pt，与 Xcode 一致；取 cell 的 frame 而不写死数字。行视图在 App target 里，没有测试 bundle 可放测试，靠编译与用户目视验证。文档判断：只改本提案「列表样式与分隔线」一条与本行，不另写指南，没有新术语。 |
 | 2026-11-30 | 打开镜像时侧栏也进到这个镜像 | 用户反馈：在起始页点开一个镜像后侧栏留在镜像列表，镜像页本身不能选对象，于是没法接着选对象。推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准，范围定为起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）：两处共用 `DocumentState.open(_:in:)`，镜像先 `.openImage`、再按路径在 `engine.imageNodes` 里找到侧栏那一行的节点（`RuntimeEngine.listedImageNode(forImagePath:)`，原样或按规范形式比对，因为最近镜像按规范形式记）发 `.switchImage`；Engine 没列出这个镜像时只开镜像页。路径栏选镜像仍不动侧栏。侧栏原在别的镜像里时，原来的 `.push` 会把新镜像页压在旧的上面，返回会回到旧镜像而文档已回到镜像列表，所以改用 `Transition.pushAboveRoot(_:animated:)`：根之上已有一页就整栈替换成「根 + 新页」，动画仍是 push。打开对象不移动侧栏，没有改。iOS 的起始页还没有可点的列表，不受影响。文档判断：改本提案这几条行为与本行、根 `AGENTS.md` 的编辑栏一节、`RuntimeViewerUsingAppKit/AGENTS.md` 的起始页一条，不另写指南，没有新术语。 |
+| 2026-12-12 | 镜像行的图标按种类上色、照 Xcode 放大 | 用户指出 Open Quickly 与起始页里镜像行的图标是灰色的、偏小。原因是行模型只给了模板图、没给颜色，cell 又按对象字形的 24pt 去画符号。逆向 Xcode 27.2 确认起始页 32 × 32 格子里的符号按 18pt、light、large 画、用图标自己的颜色染色，用户批准照做：`Appearance` 加 `iconColor`（镜像行为种类的颜色，对象行为 `nil`），cell 设 `contentTintColor`，选中行变白；新增 `RuntimeImageKind.icon(inIconSlotOfSide:)` 给出这个配置。framework 等宽符号比 32pt 宽（35pt），Xcode 也让它超出格子，所以 cell 用一个 32 × 32 的 layout guide 定位、图标按自身大小居中，不裁。起始页、最近列表与 ⇧⌘O 浮动条共用这种行，一处改好。文档判断：只改本提案「前期调研」的行度量、「行」一节与本行，Xcode 的公式记进 `/Volumes/RE/Xcode/27.2-27B52/README.md`，不另写指南，没有新术语；没在 App 里目视。 |
