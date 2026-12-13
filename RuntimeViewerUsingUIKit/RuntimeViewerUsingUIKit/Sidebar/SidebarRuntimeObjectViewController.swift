@@ -6,7 +6,7 @@ import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewModel>: UIKitViewController<ViewModel> {
+class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewModel>: UIKitViewController<ViewModel>, UICollectionViewDelegate {
     @MagicViewLoading
     var imageTabBarController = UITabBarController()
 
@@ -17,6 +17,22 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
     let imageLoadedView = ImageLoadedView()
 
     let imageLoadErrorView = ImageLoadableView()
+
+    private let runtimeObjectClickedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    private let runtimeObjectClickedInCollapsedColumnRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
+
+    private let runtimeObjectActionRequestedInCollapsedColumnRelay = PublishRelay<RuntimeObjectActionRequest>()
+
+    /// Whether the list and the content share one column — an iPhone, or an iPad window too narrow
+    /// for both. Read when a row is clicked or a command chosen in its menu, since a window can change
+    /// between the two at any time.
+    /// A list outside a split view counts as sharing one: Back from the object then leads back to it.
+    private var sharesColumnWithContent: Bool {
+        splitViewController?.isCollapsed ?? true
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -55,8 +71,29 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
     override func setupBindings(for viewModel: ViewModel) {
         super.setupBindings(for: viewModel)
+
+        // Beside the content a click adds a step to the tab's history; sharing one column with it,
+        // the object replaces the history, so Back leads straight back to this list.
+        imageLoadedView.listView.rx.modelSelected(SidebarRuntimeObjectCellViewModel.self).asSignal()
+            .emitOnNextMainActor { [weak self] cellViewModel in
+                guard let self else { return }
+                if sharesColumnWithContent {
+                    runtimeObjectClickedInCollapsedColumnRelay.accept(cellViewModel)
+                } else {
+                    runtimeObjectClickedRelay.accept(cellViewModel)
+                }
+            }
+            .disposed(by: rx.disposeBag)
+
+        // The rows' context menu (`collectionView(_:contextMenuConfigurationForItemsAt:point:)`).
+        // The data source binding below forwards the list's delegate through RxCocoa's proxy, which
+        // `modelSelected` observes too; this view controller sits behind it.
+        imageLoadedView.listView.rx.setDelegate(self).disposed(by: rx.disposeBag)
+
         let input = ViewModel.Input(
-            runtimeObjectClicked: imageLoadedView.listView.rx.modelSelected(SidebarRuntimeObjectCellViewModel.self).asSignal(),
+            runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(),
+            runtimeObjectClickedInCollapsedColumn: runtimeObjectClickedInCollapsedColumnRelay.asSignal(),
+            // Open in New Tab comes through `runtimeObjectActionRequested` with the other commands.
             runtimeObjectOpenedInNewTab: .empty(),
             loadImageClicked: Signal.of(
                 imageNotLoadedView.loadImageButton.rx.tap.asSignal(),
@@ -67,7 +104,9 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             // search, the platform default. This constant has to flip with
             // any change to the flag's polarity — it was missed the last
             // time (PR #88 review) and shipped iOS a case-sensitive search.
-            isSearchCaseSensitive: .just(false)
+            isSearchCaseSensitive: .just(false),
+            runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal(),
+            runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumnRelay.asSignal()
         )
 
         let output = viewModel.transform(input)
@@ -110,6 +149,35 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
         output.loadState.map { $0.index }.drive(imageTabBarController.rx.selectedIndex).disposed(by: rx.disposeBag)
     }
+
+    #if !os(tvOS)
+    /// A row's long-press menu: the commands a window with one editor pane offers on its object
+    /// (`RuntimeObjectAction.actionsInSinglePaneWindow(for:)`). Only for one object's row — never for
+    /// several selected at once. A command chosen while the list shares one column with the content
+    /// goes through the view model's collapsed-column input, so Back from what it opens leads back
+    /// to this list.
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard indexPaths.count == 1, let indexPath = indexPaths.first,
+              let cellViewModel: SidebarRuntimeObjectCellViewModel = try? collectionView.rx.model(at: indexPath)
+        else { return nil }
+        let runtimeObject = cellViewModel.runtimeObject
+        let actions = RuntimeObjectAction.actionsInSinglePaneWindow(for: runtimeObject)
+        guard !actions.isEmpty else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+            UIMenu(children: actions.map { action in
+                UIAction(title: action.menuTitle, image: action.menuImage) { [weak self] _ in
+                    guard let self else { return }
+                    let request = RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject)
+                    if sharesColumnWithContent {
+                        runtimeObjectActionRequestedInCollapsedColumnRelay.accept(request)
+                    } else {
+                        runtimeObjectActionRequestedRelay.accept(request)
+                    }
+                }
+            })
+        })
+    }
+    #endif
 }
 
 extension RuntimeImageLoadState {

@@ -34,7 +34,7 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
 
     lazy var sidebarCoordinator = SidebarCoordinator(documentState: documentState, showsCloseButton: isFileWindow, delegate: self)
 
-    lazy var contentCoordinator = ContentCoordinator(documentState: documentState)
+    lazy var editorAreaCoordinator = EditorAreaCoordinator(documentState: documentState)
 
     private var selectionRouteDisposable: Disposable?
 
@@ -53,15 +53,19 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
             let viewModel = MainViewModel(documentState: documentState, router: self)
             rootViewController.setupBindings(for: viewModel)
             followSelectionRoutes()
-            return .multiple(.set(sidebarCoordinator, for: .primary), .set(contentCoordinator, for: .secondary))
+            // The content column starts out showing the active tab: a window that connects again
+            // finds its document's history as it left it.
+            editorAreaCoordinator.trigger(.sync)
+            return .multiple(.set(sidebarCoordinator, for: .primary), .set(editorAreaCoordinator, for: .secondary))
         default:
             return .none()
         }
     }
 
     /// Hands every route the document applies to the column it changes, as the Mac's
-    /// `MainCoordinator.fanOut` does: the image to the sidebar, everything else to the content
-    /// stack, brought forward on a collapsed iPhone when it shows something new.
+    /// `MainCoordinator.fanOut` does: the image to the sidebar, everything else to the editor area,
+    /// whose content column is brought forward on a collapsed iPhone when the route opens something
+    /// or changes the tab on screen (`SelectionRoute.bringsContentForward`).
     private func followSelectionRoutes() {
         selectionRouteDisposable?.dispose()
         selectionRouteDisposable = documentState.routeSignal.emitOnNext { [weak self] selectionRoute in
@@ -74,9 +78,11 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
             case .switchEngine:
                 break
             default:
-                // History moves (`.backward`) come only from a content page leaving its stack,
-                // which the screen has done already.
-                if contentCoordinator.show(selectionRoute) {
+                // The editor area lines the content column's stack up with the active tab, which
+                // costs nothing when a page leaving the stack sent the route: the stack is there
+                // already.
+                editorAreaCoordinator.trigger(.apply(selectionRoute))
+                if selectionRoute.bringsContentForward {
                     rootViewController.show(.secondary)
                 }
             }
@@ -94,6 +100,14 @@ extension MainCoordinator: UISplitViewControllerDelegate {
     }
 
     func splitViewControllerDidCollapse(_ svc: UISplitViewController) {}
+
+    /// The content column gets its pages back. Back to the lists in a collapsed split view pops the
+    /// content pages off the shared stack while the history stays, so a window widened after that
+    /// can show an empty content column; lining the column up with the active tab again puts the
+    /// pages there, and changes nothing when they are there already.
+    func splitViewControllerDidExpand(_ svc: UISplitViewController) {
+        editorAreaCoordinator.trigger(.sync)
+    }
 }
 
 extension MainCoordinator: SidebarCoordinatorDelegate {

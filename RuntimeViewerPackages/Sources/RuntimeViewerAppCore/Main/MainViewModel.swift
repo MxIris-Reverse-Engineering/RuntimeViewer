@@ -121,22 +121,6 @@ public final class MainViewModel: ViewModel<MainRoute> {
         return .imageKind(imageNode.kind)
     }
 
-    /// One step of the history menu. An object and its Generated Interface are two steps: the title
-    /// tells them apart. The icon is the object's, or for an image what it is part of.
-    static func historyItem(for entry: NavigationEntry, at index: Int) -> NavigationHistoryItem {
-        let icon: IconDescriptor = switch entry.content {
-        case .object(let object, _):
-            .runtimeObject(object.kind, size: NavigationHistorySnapshot.iconSize)
-        case .image(let path):
-            .imageKind(RuntimeImageKind(ofImageAt: path))
-        }
-        return NavigationHistoryItem(
-            index: index,
-            displayName: entry.showsGeneratedInterface ? "\(entry.displayName) (Generated Interface)" : entry.displayName,
-            icon: icon
-        )
-    }
-
     private lazy var toolbarActivityPresenter = ToolbarActivityPresenter(documentState: documentState)
 
     @Dependency(\.runtimeEngineManager) private var runtimeEngineManager
@@ -592,14 +576,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             isNavigationHidden: focusedTabHistory.map { $0.entries.isEmpty }.distinctUntilChanged(),
             canGoPrevious: focusedTabHistory.map(\.canGoBackward).distinctUntilChanged(),
             canGoNext: focusedTabHistory.map(\.canGoForward).distinctUntilChanged(),
-            navigationHistory: focusedTabHistory.map { history in
-                NavigationHistorySnapshot(
-                    items: history.entries.enumerated().map { entryIndex, entry in
-                        Self.historyItem(for: entry, at: entryIndex)
-                    },
-                    currentIndex: history.currentIndex ?? -1
-                )
-            },
+            navigationHistory: focusedTabHistory.map(NavigationHistorySnapshot.init(history:)),
             switchSourceState: switchSourceState,
             runtimeSourcePickerContent: runtimeSourcePickerContent,
             attachAvailability: attachAvailability,

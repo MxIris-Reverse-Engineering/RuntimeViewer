@@ -6,8 +6,8 @@ import RuntimeViewerCore
 /// editor tab.
 ///
 /// One list, so that an object offers the same commands in every place, in
-/// the same order and under the same titles (the app's
-/// `RuntimeObjectAction+Menu`), and a command does the same thing wherever it
+/// the same order and under the same titles and symbols (RuntimeViewerAppUI's
+/// `RuntimeObjectAction+Menu`, on every platform), and a command does the same thing wherever it
 /// is chosen: `ViewModel.perform(_:on:)` carries every one of them out. A place
 /// adds around these the commands only it has — a sidebar row's bookmark and
 /// its jump to the other face, the content pane's Jump to Definition.
@@ -42,6 +42,25 @@ public enum RuntimeObjectAction: Hashable, Sendable {
         }
         actions.append(.copyName)
         return actions
+    }
+
+    /// The commands `object` offers in a window with one editor pane and no
+    /// Find navigator — the iOS family's: `actions(for:)` less Open in Next
+    /// Editor Pane and Find Type References, in the same order.
+    public static func actionsInSinglePaneWindow(for object: RuntimeObject) -> [RuntimeObjectAction] {
+        actions(for: object).filter { action in
+            action != .openInNextEditorPane && action != .findTypeReferences
+        }
+    }
+
+    /// The commands a link to `object` offers in a window with one editor
+    /// pane: `actionsInSinglePaneWindow(for:)` less Open Generated Interface.
+    /// A link's target is what the generator recorded for the name, which
+    /// opening the link resolves to the object it names first
+    /// (`ContentTextViewModel`'s link openings); Open Generated Interface would
+    /// open the unresolved target. The Mac's link menu leaves it out too.
+    public static func actionsInSinglePaneWindow(forLinkTo object: RuntimeObject) -> [RuntimeObjectAction] {
+        actionsInSinglePaneWindow(for: object).filter { $0 != .openGeneratedInterface }
     }
 
     /// The command a click on a list row stands for when its modifiers send

@@ -196,6 +196,26 @@ public struct EditorArea: Hashable, Sendable {
         return true
     }
 
+    /// The route that brings the focused pane's active tab back to `topStep`, the last page still on
+    /// a navigation stack the user shortened — Back, the swipe, the back button's menu: `.jump` to its
+    /// index while the active tab is that page's tab and its history stands past it; `nil` otherwise,
+    /// and for a stack left with no page of this tab.
+    ///
+    /// Every page that leaves reports, but only the first report finds the history past the page left
+    /// on top: the jump it returns puts the history there, and the reports after it return `nil`,
+    /// whatever order they come in. A page whose step is not the history's step at its index any
+    /// more — the history was replaced under it — returns `nil` too.
+    public func historyRoute(afterStackShrankTo topStep: NavigationStackStep?) -> SelectionRoute? {
+        guard let topStep else { return nil }
+        let activeTab = focusedPane.activeTab
+        let history = activeTab.history
+        guard topStep.tabID == activeTab.id,
+              let currentIndex = history.currentIndex, currentIndex > topStep.index,
+              history.entries.indices.contains(topStep.index), history.entries[topStep.index] == topStep.entry
+        else { return nil }
+        return .jump(toIndex: topStep.index)
+    }
+
     /// The focused tab's history becomes `object` alone.
     mutating func resetFocusedTab(to object: RuntimeObject) {
         updateActiveTab(ofPane: focusedPaneID) { $0.history.reset(to: object) }

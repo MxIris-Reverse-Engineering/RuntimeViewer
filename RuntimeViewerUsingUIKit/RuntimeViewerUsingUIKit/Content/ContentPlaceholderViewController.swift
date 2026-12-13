@@ -5,11 +5,29 @@ import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-class ContentPlaceholderViewController: UIKitViewController<ContentPlaceholderViewModel> {
+/// The page of a step with nothing to show yet: an empty tab, and for now an image's step, whose
+/// page comes with the jump bar.
+class ContentPlaceholderViewController: UIKitViewController<ContentPlaceholderViewModel>, ContentNavigationStackPage {
     let placeholerLabel = UILabel()
+
+    let navigationStackStep: NavigationStackStep
+
+    var paneBarButtonItems: [UIBarButtonItem] = []
+
+    init(navigationStackStep: NavigationStackStep) {
+        self.navigationStackStep = navigationStackStep
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        placeBarButtonItems()
 
         if #available(iOS 17.0, tvOS 17.0, *) {
             var contentUnavailableConfiguration = UIContentUnavailableConfiguration.empty()

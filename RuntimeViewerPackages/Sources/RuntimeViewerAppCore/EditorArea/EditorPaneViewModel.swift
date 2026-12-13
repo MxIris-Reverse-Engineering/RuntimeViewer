@@ -41,6 +41,17 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         /// the one it shows, or the whole one — to put on the pasteboard.
         @Init(default: Signal<String>.empty())
         public let jumpBarPathCopied: Signal<String>
+        /// The pane's Forward button, which the iOS family puts in the pane's navigation bar; the
+        /// Mac's Forward is the window toolbar's, for the focused pane.
+        @Init(default: Signal<Void>.empty())
+        public let forwardClicked: Signal<Void>
+        /// A step chosen in the menu of the pane's Forward button: its index in the active tab's
+        /// history (`NavigationHistoryItem.index`).
+        @Init(default: Signal<Int>.empty())
+        public let navigationHistorySelected: Signal<Int>
+        /// New Tab in the menu of the pane's tab button (the iOS family's).
+        @Init(default: Signal<Void>.empty())
+        public let newTabClicked: Signal<Void>
     }
 
     /// The commands the context menu of `tabID` offers, in menu order: Close
@@ -115,6 +126,11 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         /// Hidden while the active tab shows nothing: the jump bar shows only over an image or an
         /// object.
         public let isJumpBarHidden: Driver<Bool>
+        /// Whether this pane's active tab has a step after the one on screen — this pane's, not the
+        /// focused pane's, which the Mac's toolbar takes from `MainViewModel`.
+        public let canGoForward: Driver<Bool>
+        /// This pane's active tab's history, for the menu of the pane's Forward button.
+        public let navigationHistory: Driver<NavigationHistorySnapshot>
     }
 
     public func transform(_ input: Input) -> Output {
@@ -167,6 +183,29 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         }
         .disposed(by: rx.disposeBag)
 
+        // The pane's own history and tab buttons act on this pane: it takes the focus first, as for
+        // the jump bar's choice, because the routes act on the focused pane's active tab.
+        input.forwardClicked.emitOnNext { [weak self] in
+            guard let self else { return }
+            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.forward)
+        }
+        .disposed(by: rx.disposeBag)
+
+        input.navigationHistorySelected.emitOnNext { [weak self] entryIndex in
+            guard let self else { return }
+            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.jump(toIndex: entryIndex))
+        }
+        .disposed(by: rx.disposeBag)
+
+        input.newTabClicked.emitOnNext { [weak self] in
+            guard let self else { return }
+            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.newTab)
+        }
+        .disposed(by: rx.disposeBag)
+
         input.jumpBarPathCopied.emitOnNext { [weak self] path in
             guard let self else { return }
             pasteboardClient.copyString(path)
@@ -180,6 +219,7 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         let pane = editorArea.compactMap { $0[paneID] }
         let tabBarSnapshot = pane.map(TabBarSnapshot.init(pane:)).distinctUntilChanged()
         let jumpBarLocation = pane.map { EditorJumpBarLocation(entry: $0.activeTab.currentEntry) }.distinctUntilChanged()
+        let activeTabHistory = pane.map(\.activeTab.history)
 
         return Output(
             tabBarSnapshot: tabBarSnapshot,
@@ -190,7 +230,9 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
             isFocused: editorArea.map { $0.focusedPaneID == paneID }.distinctUntilChanged(),
             isCloseButtonHidden: editorArea.map { !$0.canClosePane(paneID) }.distinctUntilChanged(),
             jumpBarLocation: jumpBarLocation,
-            isJumpBarHidden: jumpBarLocation.map { $0 == .nothing }.distinctUntilChanged()
+            isJumpBarHidden: jumpBarLocation.map { $0 == .nothing }.distinctUntilChanged(),
+            canGoForward: activeTabHistory.map(\.canGoForward).distinctUntilChanged(),
+            navigationHistory: activeTabHistory.map(NavigationHistorySnapshot.init(history:)).distinctUntilChanged()
         )
     }
 }

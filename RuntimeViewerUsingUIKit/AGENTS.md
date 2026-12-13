@@ -48,27 +48,89 @@ never call `startBackgroundWork()` or `documentWillClose()` yourself.**
 The window navigates as the Mac's does: its `MainCoordinator` binds RuntimeViewerAppCore's `MainViewModel`
 and `MainRoute` — there are no others; `AppTargetBoundaryTests` reads this target too — and the sidebar and
 the content pages change what is open only through the document's `SelectionRoute`
-(`documentState.selectionRouter`). **Never push or pop an object page or an image's object list
-yourself**; trigger the route.
+(`documentState.selectionRouter`). **Never push, pop or replace a content page or an image's object list
+yourself**: change the history with a route, and the screen follows it.
 
-- **`MainCoordinator` follows `documentState.routeSignal`** and hands each route to the column it changes,
-  as the Mac's `fanOut`: `.switchImage` to the sidebar (`.clickedNode` / `.back`), everything else to
-  `ContentCoordinator.show(_:)`, which maps it with `ContentRoute(_:)` — the mapping the Mac's editor area
-  uses — and on a collapsed iPhone the content column comes forward. Routes this window has no counterpart
-  of yet (tabs, panes, the image page, switching engines) do nothing.
-- **A sidebar row**: an image switches the document's image (`.switchImage`); an object makes the tab's
-  history that one object (`.selectAtRoot`), so a sidebar tap replaces the content stack, as the app always
-  did. The Mac's sidebar opens it as a step of the history instead (`.open(…, in: .focusedTab)`): how an
-  iPhone shows a history is the navigation step's to decide.
-- **Back follows the screen.** An object list or a content page that leaves its navigation stack — Back,
-  the swipe, or a stack replaced — reports it (`UIKitViewController.leftNavigationStackHandler`, checked on
-  the main queue's next turn so a page a collapsing split view moves between columns is not taken for
-  gone): the object list sends `.switchImage(nil)`, a content page `.backward`. The routes that come back
-  find the screen there already: the sidebar pops only an object list still on its stack, and the window
-  ignores `.backward`.
+- **`MainCoordinator` follows `documentState.routeSignal`** and hands each route, once it has changed the
+  document, to the column it changes, as the Mac's `fanOut`: `.switchImage` to the sidebar (`.clickedNode` /
+  `.back`), everything else but `.switchEngine` to the `EditorAreaCoordinator` as `.apply(route)`; a route
+  whose `SelectionRoute.bringsContentForward` holds — one that opens something or changes the tab on screen,
+  `.switchTab` included, which an opening of an object another tab shows becomes — also brings the content
+  column forward on a collapsed split view. Never list those cases again in a coordinator. When the split
+  view expands, the window lines the content column up with the active tab (`EditorAreaRoute.sync`): Back to
+  the lists in one column takes the content pages off the shared stack and leaves the history. As on the
+  Mac, the editor area coordinator binds the pane's `EditorPaneViewModel` — to `ContentNavigationController`,
+  the content column's navigation controller — and has its `ContentCoordinator` line the pages up. The window
+  has one pane, whose ID it takes as it is made; nothing replaces the editor area until the window sends
+  `.switchEngine`, which it does not yet.
+- **The content column's navigation stack is the active tab's history**, a page per step from the first
+  through the one on screen (`NavigationStackStep.steps(showing:)`). An empty tab is one placeholder page, and
+  so, until the image page comes to iOS, is a step showing an image. After every route,
+  `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out AppCore's
+  `NavigationStackChange` — push one page, pop to one, or keep the common bottom and replace the rest
+  (animated within a tab, not across tabs). An explicit opening (`SelectionRoute.rebuildsTopPage`: `.open`,
+  `.selectAtRoot`) rebuilds the top page even when it shows that step already, without animation, as the
+  Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
+  hit; the highlight goes to the top page only. It acts
+  on the navigation controller that actually holds the pages: its own while the split view is expanded, the
+  sidebar's when a collapsed one has moved them there, leaving the sidebar's pages under them alone. **While a
+  transition runs on that stack it is left alone**: the routes that arrive meanwhile — two in one go, such as
+  Open Generated Interface in one column, or one during the push that brings the content forward — wait for
+  the transition's end and are lined up once, `NavigationStackSynchronizationRequest` merging what they ask
+  of the top page (the latest opening, and only while its step is still on top). A stack changed mid-transition
+  nests one transition in another, and the stack stops matching the history. A page the user took off in that
+  transition is followed first, as its own report would be; a page leaving while routes wait reports nothing.
+  Decide how the stack changes in `NavigationStackChange`, where it is tested, not in the coordinator, which
+  performs no `ContentRoute`: mapping routes to one page is the Mac's editor area's way.
+- **Back, the swipe and the back button's long-press menu are the system's**, and the history follows them.
+  A page that leaves its stack (`UIKitViewController.leftNavigationStackHandler`, checked on the main queue's
+  next turn so a page a collapsing split view moves between columns is not taken for gone) looks at the last
+  page still on the stack and sends what `EditorArea.historyRoute(afterStackShrankTo:)` gives: a `.jump` back
+  to that page's step, once however many pages left and in whatever order they report, and nothing when the
+  coordinator changed the stack itself, because the history is there already. Always report the page left
+  on top, never the page that left. The object list that leaves sends `.switchImage(nil)`; the sidebar pops
+  only an object list still on its stack.
+- **A deep page binds late.** A stack built several pages at once — a tab switch, a jump forward — titles
+  each page with its step (`NavigationEntry.historyTitle`, which marks a Generated Interface step) and makes
+  its view model only when the page first comes on screen (`UIKitViewController.bindWhenFirstShown(_:)`), so
+  only the interface on screen is generated. The view model is made with the step's language, so a
+  Generated Interface step comes back as Swift. The title stays the step's, not the view model's object
+  name: the back button's menu lists the pages by it.
+- **Forward and Tabs belong to the pane.** `ContentNavigationController.makePaneBarButtonItems()` makes a
+  pair for each page — a bar item belongs to one navigation item — which the page puts to the right of its
+  own items (`ContentNavigationStackPage`), and updates every pair still alive as the pane's
+  `EditorPaneViewModel` changes. Forward goes one step on, its long-press menu lists the later steps, and it
+  dims rather than hides at the end, so the items beside it stay put. Tabs lists the pane's tabs, then New
+  Tab, Close Tab (dimmed with one tab: the pane keeps its last) and, with another tab, Close Other Tabs.
+  There is no Back item of our own.
+- **A sidebar row**: an image switches the document's image (`.switchImage`). An object follows the layout,
+  read at the click (`splitViewController?.isCollapsed`; a list outside a split view counts as collapsed):
+  beside the content it opens as a step of the history (`runtimeObjectClicked` → `.open(…, in: .focusedTab)`,
+  as on the Mac), so Back returns to the previous object; in one column it replaces the history
+  (`runtimeObjectClickedInCollapsedColumn` → `.selectAtRoot`), so Back leads to the list. A command chosen
+  in a row's long-press menu follows the layout read when it is chosen the same way: in one column it goes
+  through `runtimeObjectActionRequestedInCollapsedColumn`, where Open Generated Interface starts the history
+  over at the object's header and records the Generated Interface after it, so Back leads to the header and
+  then to the list. The rule is in the view model; the view controller only picks the input.
+- **Object menus offer only what a one-pane window can do**: `RuntimeObjectAction.actionsInSinglePaneWindow(for:)`
+  on a sidebar row's long press, `actionsInSinglePaneWindow(forLinkTo:)` on a link in a content page. Neither
+  has Open in Next Editor Pane (one pane) or Find Type References (no Find yet), and a link's has no Open
+  Generated Interface, which would open the link's target unresolved. Open in New Tab on a link goes the way
+  of Jump to Definition (`runtimeObjectOpenedInNewTab`), which resolves it. Titles and images come from
+  RuntimeViewerAppUI's `RuntimeObjectAction+Menu`, as the Mac's do.
+- **The `UITextView` page has links too** — the page of the jailbroken variant, visionOS and any build
+  without SourceEditor. On UIKit the themed text tags every link as a text item
+  (`ContentInterface.linkTextItemTag`), and the page finds the target by its location with
+  `ContentInterface.linkedRuntimeObject(at:)`, as the SourceEditor page does. A tap jumps to the definition;
+  a long press brings up the link's menu, titled with the object's name: Jump to Definition, then the link's
+  object commands. The edit menu over selected text carries the Generated Interface switch, titled as in
+  the SourceEditor page (below). Links keep the theme's colour and no underline, as in the Mac's text view.
+- **The Generated Interface switch is a step**, as on the Mac: switching records a new step of the
+  history, so Back returns to the other form.
 - Back to the sidebar's root leaves the content pane as it is, as on the Mac.
 
-Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`.
+Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
+`Documentations/Evolutions/draft-ios-tabs-history-and-content-jumps.md`.
 
 ## Opening files
 
@@ -168,15 +230,19 @@ Background: `Documentations/Evolutions/0101-settings-screen-on-ios.md`.
   point as Settings › Editor says, the highlight of a tapped identifier's other occurrences, the system
   find navigator (the magnifying glass in the navigation bar, ⌘F with a keyboard) and the reader's place
   when an object comes back. Tapping never brings up the keyboard (`ReadOnlySourceEditorView`).
-- **Jump to Definition** is an item of the menu a tap on a type's name brings up: the pane hands the
-  linked object to the view model as `runtimeObjectClicked`, the view model resolves it — indexing its
-  image first when needed, which can take a minute for UIKitCore — and triggers `SelectionRoute.open`,
-  which the window hands to `ContentCoordinator` (*Navigation* above): it pushes the definition's page
-  (or replaces the placeholder). A spinner beside the find button shows the view
-  model's `delayedLoading` meanwhile. The `UITextView` page passes no clicks.
-- **What it does not:** comment tags, folding, inline expansions, a long-press menu, tabs and history
-  (the vision's navigation step). The UIKit build has no folding or gaps; the view model does
-  not fetch the comment structure on iOS.
+- **The menu a tap on a token brings up** (or selecting it): on a type's name it starts with Jump to
+  Definition, then the link's object commands (*Navigation* above); on any token of an object that has a
+  Generated Interface it ends with the switch to the object's other form. The bridge's items have a title
+  only — no image, no check mark — so the switch is titled after the form it shows next ("Show Generated
+  Interface" / "Show Objective-C Interface", `NavigationEntry.generatedInterfaceToggleTitle`), and the
+  `UITextView` page uses the same titles.
+- **Jump to Definition** hands the linked object to the view model as `runtimeObjectClicked`; the view model
+  resolves it — indexing its image first when needed, which can take a minute for UIKitCore — and triggers
+  `SelectionRoute.open`, a new step of the tab's history, whose page the content column pushes (or puts in
+  place of the placeholder). A spinner beside the find button shows the view model's `delayedLoading`
+  meanwhile.
+- **What it does not:** comment tags, folding and inline expansions. The UIKit build has no folding or
+  gaps; the view model does not fetch the comment structure on iOS.
 - The bridge, the pins and the guards: `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`.
   Background: `Documentations/Evolutions/0115-source-editor-on-ios.md`.
 

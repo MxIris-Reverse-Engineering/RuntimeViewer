@@ -129,6 +129,16 @@ struct NavigationHistoryTests {
         #expect(NavigationEntry.interfaceLanguage(forLinkTo: objcClass, from: nil) == nil)
     }
 
+    @Test("the Generated Interface toggle's title names the form it switches to, and there is none without one")
+    func generatedInterfaceToggleTitle() {
+        let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
+        let swiftClass = Fixtures.runtimeObject(name: "Module.Swifty")
+        #expect(NavigationEntry(object: objcClass).generatedInterfaceToggleTitle == "Show Generated Interface")
+        #expect(NavigationEntry(object: objcClass, interfaceLanguage: .swift).generatedInterfaceToggleTitle == "Show Objective-C Interface")
+        #expect(NavigationEntry(object: swiftClass).generatedInterfaceToggleTitle == nil)
+        #expect(NavigationEntry(imagePath: "/usr/lib/libobjc.A.dylib").generatedInterfaceToggleTitle == nil)
+    }
+
     @Test("opening in a language records it on the focused tab")
     func editorAreaOpensInALanguage() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
@@ -168,5 +178,34 @@ struct NavigationHistoryTests {
         history.goBackward()
         #expect(history.currentEntry?.imagePath == Fixtures.sampleImagePath)
         #expect(history.currentEntry?.object == nil)
+    }
+
+    // MARK: - History menu snapshot
+
+    @Test("a snapshot lists every entry, oldest first, with the step on screen")
+    func snapshotListsEveryEntryWithTheCurrentIndex() {
+        var history = historyOfThree()
+        history.goBackward()
+
+        let snapshot = NavigationHistorySnapshot(history: history)
+
+        #expect(snapshot.items == history.entries.enumerated().map { entryIndex, entry in
+            NavigationHistoryItem(entry: entry, index: entryIndex)
+        })
+        #expect(snapshot.items.map(\.displayName) == ["First", "Second", "Third"])
+        #expect(snapshot.items.map(\.index) == [0, 1, 2])
+        #expect(snapshot.currentIndex == 1)
+        #expect(snapshot.backwardItems.map(\.index) == [0])
+        #expect(snapshot.forwardItems.map(\.index) == [2])
+    }
+
+    @Test("the snapshot of a tab that has shown nothing has no rows and no current step")
+    func emptyHistorySnapshotHasNoCurrentIndex() {
+        let snapshot = NavigationHistorySnapshot(history: NavigationHistory())
+
+        #expect(snapshot.items.isEmpty)
+        #expect(snapshot.currentIndex == -1)
+        #expect(snapshot.backwardItems.isEmpty)
+        #expect(snapshot.forwardItems.isEmpty)
     }
 }

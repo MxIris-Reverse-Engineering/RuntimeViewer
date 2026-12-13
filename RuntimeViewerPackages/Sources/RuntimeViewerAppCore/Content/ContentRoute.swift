@@ -26,8 +26,9 @@ extension ContentRoute {
     /// opened anywhere else is pushed onto the tab's history, an image is the image page, and
     /// `selectAtRoot` makes the object the history's only step. `nil` for every other route.
     ///
-    /// Both front ends map routes with this: the Mac's editor area for the focused pane, the iOS
-    /// family's window for its one content stack.
+    /// Only the Mac's editor area maps routes with this, for the focused pane. The iOS family's
+    /// content column does not: its navigation stack is the active tab's history a page per step,
+    /// lined up with the tab after every route (`NavigationStackChange`).
     public init?(_ selectionRoute: SelectionRoute) {
         switch selectionRoute {
         case .open(let object, .newTab, nil, _):

@@ -60,6 +60,13 @@ public struct NavigationEntry: Hashable, Sendable {
         }
     }
 
+    /// What a history menu and an unbound iOS page call the step: the display name, with
+    /// " (Generated Interface)" when the step shows an Objective-C object as Swift imports it. An
+    /// object and its Generated Interface are two steps, and the title tells them apart.
+    public var historyTitle: String {
+        showsGeneratedInterface ? "\(displayName) (Generated Interface)" : displayName
+    }
+
     /// The file name of the image at `imagePath`, which is what the image tree names it.
     public static func imageName(ofImageAt imagePath: String) -> String {
         (imagePath as NSString).lastPathComponent
@@ -77,6 +84,15 @@ public struct NavigationEntry: Hashable, Sendable {
     public var togglingGeneratedInterface: NavigationEntry? {
         guard let object, object.hasGeneratedInterface else { return nil }
         return NavigationEntry(object: object, interfaceLanguage: showsGeneratedInterface ? nil : .swift)
+    }
+
+    /// The title of the Generated Interface command in a menu that cannot check its items — the iOS
+    /// family's — which names the form the command switches to: "Show Generated Interface" on the
+    /// header, "Show Objective-C Interface" on the Swift form; `nil` where
+    /// `togglingGeneratedInterface` is. The Mac's menus check one "Generated Interface" item instead.
+    public var generatedInterfaceToggleTitle: String? {
+        guard togglingGeneratedInterface != nil else { return nil }
+        return showsGeneratedInterface ? "Show Objective-C Interface" : "Show Generated Interface"
     }
 
     /// The language a link opens its target in from an entry shown in `language`: an Objective-C

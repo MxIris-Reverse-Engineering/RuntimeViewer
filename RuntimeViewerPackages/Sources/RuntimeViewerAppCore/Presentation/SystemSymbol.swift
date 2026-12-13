@@ -40,4 +40,16 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case folder
     case curlybraces
     case rectangleSplit2x1 = "rectangle.split.2x1"
+
+    // Runtime object commands (`RuntimeObjectAction`; Find Type References is `magnifyingglass`)
+    case plusSquareOnSquare = "plus.square.on.square"
+    case insetFilledRighthalfRectangle = "inset.filled.righthalf.rectangle"
+    case swift
+    case docOnDoc = "doc.on.doc"
+
+    // The iOS content pane: Jump to Definition, forward, the tab button and Close Tab
+    case arrowTurnDownRight = "arrow.turn.down.right"
+    case chevronForward = "chevron.forward"
+    case squareOnSquare = "square.on.square"
+    case xmark
 }
