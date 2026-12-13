@@ -22,3 +22,13 @@
 | TH.6（R1-6） | 提案详细设计写的 `final class ContentCoordinator`、`pagesDidLeave()` 与代码不符 | 建议 | 是文字问题 | 已修：提案改成 `class ContentCoordinator` 与 `pageDidLeaveNavigationStack()` | — |
 
 横向排查（TH.1、TH.2、TH.5）：别处没有按路由决定带出内容栏或重建页面的代码；内容页的链接菜单在内容栏里，打开的东西接在当前历史后，返回顺序正确，不属同类。
+
+## 第二轮
+
+复核：第一轮 `TH.1`–`TH.6` 全部确认修好（`TH.3` 仍只能在模拟器上看）。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| TH.7（R2-1） | 同一轮连来两条路由（iPhone 折叠时长按 Open Generated Interface：`.selectAtRoot` 后紧跟 `.open(.swift)`；或窗口正把内容栏带动画推出）时，第二次改栈落在第一次转场中，UIKit 可能报 nested push、导航栏错乱或丢页，栈与历史不再一致 | 一般 | 推测：UIKit 转场时序，iOS 没有测试 target、未授权模拟器；合并规则的 `NavigationStackSynchronizationRequestTests` 修前失败（桩实现 7 个 issue） | 已修（转场部分无复现测试）：`ContentCoordinator` 在装着页面的导航控制器有 `transitionCoordinator` 时不改栈，到来的路由合并成一个 `NavigationStackSynchronizationRequest`，转场完成回调里对齐一次；等待期间用户退掉的页先让历史跟上；完成回调排不上队（`animate(alongsideTransition:completion:)` 返回 `false`）时改在主线程下一轮对齐，等待不会卡住 | 在模拟器上验证：iPhone 折叠时停在列表长按 Open Generated Interface，栈应为头文件页之上一页 Swift 形式；侧滑中途收到路由后历史与栈一致 |
+| TH.8（R2-2） | 提案改动地图与架构图仍写侧栏长按菜单全部经 `runtimeObjectActionRequested`、Open in New Tab 经 `runtimeObjectOpenedInNewTab`，与代码（折叠时走 `runtimeObjectActionRequestedInCollapsedColumn`）不符 | 建议 | 是文字问题 | 已修：两处改写 | — |
+| TH.9（R2-3） | 页面离开的报告推迟到主线程下一轮；若这段间隙里有别的路由触发对齐，历史仍停在退掉的那一步，协调器会把用户刚退掉的页压回来 | 建议 | 推测：间隙是 `didMove(toParent: nil)` 到主队列下一次执行之间，只有毫秒级，手势与点按的事件落不进去；同一时刻代码发起的路由只来自菜单与点按 | 不修：触发不了。转场进行中到来的路由另由 TH.7 等到转场结束，等待期间的退页在那里先跟上 | 出现代码在页面离开的同一轮里发路由的入口（定时器、通知），或在设备上观察到退掉的页回来 |

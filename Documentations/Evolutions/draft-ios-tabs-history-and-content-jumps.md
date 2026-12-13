@@ -45,6 +45,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 - 内容栏的导航栈从下到上是当前标签历史里第一步到当前那一步，每步一页。空标签只有一页占位页。镜像那一步（`.openImage` 记下的）暂时也显示占位页，标题是镜像名：镜像页随跳转栏那一篇来，现在 iOS 上也没有入口会记下这种步。
 - **文档的路由一律经编辑区协调器对齐导航栈**，和 Mac 的 `fanOut` → `EditorAreaCoordinator` 一样：每条进内容区的路由作用到文档之后，比较屏幕上的页和当前标签应有的页，保留相同的前缀，再决定怎么改。多一页就压栈（带动画）；只是少了几页就退到那一页（带动画）；其余情况整栈替换，同一标签内带动画，换了标签不带。明确的打开（`.open`、`.selectAtRoot`，`SelectionRoute.rebuildsTopPage`）落在屏幕上已有的那一步时，不带动画地重建顶上那一页，与 Mac 对明确打开强制重新绑定一致：生成失败后再点一次能重试，同一对象的新形式能显示出来，查找结果能滚到位置并闪一下。
 - **打开东西或换了屏幕上标签的路由把内容栏带到前面**（`SelectionRoute.bringsContentForward`：`.open`、`.selectAtRoot`、`.openImage`、`.newTab`、`.switchTab`），折叠的 iPhone 上从列表开到别的标签也看得见。**分栏从折叠变为展开时再对齐一次**（`.sync`）：折叠时退回列表会弹掉内容页而历史不动，展开后要把页放回内容栏。
+- **转场进行中不改栈**：装着页面的导航控制器正在转场（刚压的页、iPhone 上内容栏正被带出来、用户正在侧滑）时，到来的路由等转场结束后一起对齐一次（`NavigationStackSynchronizationRequest` 合并它们对顶页的要求：最后一次明确打开说了算，且只在它那一步仍在顶上时重建与高亮）。同一轮连来两条路由（折叠时长按 Open Generated Interface 先 `.selectAtRoot` 再 `.open`）不会在一次转场中再起一次。等待期间用户自己退掉的页，在转场结束时先让历史跟上再对齐。转场结束得太早、排不上完成回调时，改在主线程下一轮对齐，等待不会卡住。
 - **返回、侧滑、长按返回键都由系统完成，再回报给历史。** 页面离开导航栈时（判定沿用 0116 的下一轮主线程确认），看导航栈上还剩下的最上面一页：它属于当前标签，而历史的位置比它深，就跳到它那一步（`.jump(toIndex:)`）。一次退了好几页时，第一个回报就把历史跳到位，其余的回报什么都不做，不管它们以什么顺序到。协调器自己换栈（换标签、替换历史）时离开的页回报不出任何路由，因为剩下的页已经和历史对上了。
 - **前进按钮**：放在每一页导航栏的右侧，点一下 `.forward`，长按弹出之后各步的菜单（最近的在上，图标与 Mac 的历史菜单一样），选中即 `.jump(toIndex:)`。没有下一步时灰掉，不隐藏，免得导航栏上的按钮左右跳。后退不另设按钮，用系统的返回键。
 - **深的历史不一次建好**：换标签或一次前进好几步时要新建好几页。每页先只用这一步的标题占位（Generated Interface 那一步带「(Generated Interface)」），第一次出现在屏幕上时才建它的 `ContentTextViewModel` 并绑定，避免为看不到的页生成接口。新页按条目的语言建，Generated Interface 那一步显示的是 Swift 形式。
@@ -93,6 +94,8 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `T/NavigationHistoryTests.swift` | 修改 | 加 `snapshotListsEveryEntryWithTheCurrentIndex`、`emptyHistorySnapshotHasNoCurrentIndex` | 新初始化方法 | 1 |
 | `AC/EditorArea/NavigationStackStep.swift` · `NavigationStackStep` | 新增 | 一页导航栈对应的一步（标签、步号、条目）；`steps(showing:)` | 一步一页的导航栈要比对的值 | 2 |
 | `AC/EditorArea/NavigationStackChange.swift` · `NavigationStackChange` | 新增 | 从屏幕上的步到应有的步要怎么改：不动、压一页、退到第 n 页、保留前 n 页再替换；只为重建顶页的替换不带动画 | 对齐算法放在能测的地方 | 2、审查 |
+| `AC/EditorArea/NavigationStackSynchronizationRequest.swift` · `NavigationStackSynchronizationRequest` | 新增 | 一次对齐对顶页的要求（明确打开的那一步与它的高亮），转场中到来的多条路由按「最后一次明确打开说了算」合并 | 第 2 轮自审：转场中不改栈 | 审查 |
+| `T/NavigationStackSynchronizationRequestTests.swift` | 新增 | 合并规则与「只在那一步仍在顶上时重建、高亮」 | 回归测试 | 审查 |
 | `AC/EditorArea/SelectionRoute.swift` · `bringsContentForward`、`rebuildsTopPage` | 修改 | 哪些路由在折叠时带出内容栏、哪些明确打开要重建顶页 | 第 1 轮自审：折叠时开到别的标签看不见、再次打开不重建 | 审查 |
 | `T/SelectionRouteContentColumnTests.swift` | 新增 | 逐个路由核对两个属性；开到已在别的标签的对象也带出内容栏 | 回归测试 | 审查 |
 | `AC/EditorArea/EditorArea.swift` · `EditorArea.historyRoute(afterStackShrankTo:)` | 修改 | 新增：导航栈被用户退短后要发的 `.jump`，或 `nil` | 返回、侧滑、长按返回键回报给历史 | 2 |
@@ -116,7 +119,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `IOS/Content/ContentSourceEditorViewController.swift`、`ContentTextViewController.swift`、`ContentPlaceholderViewController.swift` | 修改 | 采纳 `ContentNavigationStackPage`，把 `paneBarButtonItems` 放进右侧按钮 | 每页带窗格按钮 | 6 |
 | `IOS/Main/MainCoordinator.swift` · `MainCoordinator` | 修改 | 持有 `EditorAreaCoordinator`；`fanOut` 把 `.switchImage` 以外的路由交给它（`.apply`），`bringsContentForward` 的路由在折叠时带出内容栏；`.main` 与分栏展开（`splitViewControllerDidExpand`）时 `.sync` | 照 Mac 分发 | 6、审查 |
 | `IOS/Main/MainSplitViewController.swift` | 修改 | doc comment：前进与标签在窗格的导航栏里 | 说明现状 | 6 |
-| `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入（取不到分栏按折叠算）；行的长按菜单（`actionsInSinglePaneWindow`）全部经 `runtimeObjectActionRequested` | 侧栏点击与开新标签 | 8 |
+| `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入（取不到分栏按折叠算）；行的长按菜单（`actionsInSinglePaneWindow`，含 Open in New Tab）在选中那一刻看分栏：展开时经 `runtimeObjectActionRequested`，折叠时经 `runtimeObjectActionRequestedInCollapsedColumn` | 侧栏点击与开新标签 | 8、审查 |
 | `AC/EditorArea/NavigationEntry.swift` · `generatedInterfaceToggleTitle`，`AC/Content/ContentTextViewModel.swift` · 同名属性 | 修改 | 切换项的标题：显示头文件时「Show Generated Interface」，显示 Swift 形式时「Show Objective-C Interface」，没有 Generated Interface 时 nil | 两种内容页共用、可测 | 9 |
 | `T/NavigationHistoryTests.swift`、`T/RuntimeObjectActionTests.swift` | 修改 | 切换标题与链接命令清单的用例 | 验收 | 9 |
 | `IOS/Content/ContentSourceEditorViewController.swift` | 修改 | 菜单加链接命令与 Generated Interface 切换；Open in New Tab 接 `runtimeObjectOpenedInNewTab`，其余接 `runtimeObjectActionRequested`，切换接 `generatedInterfaceToggled` | 内容区跳转 | 9 |
@@ -135,7 +138,8 @@ MainCoordinator (iOS)
 │   └── SidebarRuntimeObjectViewController
 │~      taps: collapsed → runtimeObjectClickedInCollapsedColumn (.selectAtRoot)
 │~            expanded  → runtimeObjectClicked (.open in focused tab)
-│+      long-press menu → runtimeObjectOpenedInNewTab / runtimeObjectActionRequested
+│+      long-press menu → runtimeObjectActionRequested (expanded)
+│+                        / runtimeObjectActionRequestedInCollapsedColumn (collapsed)
 +└── EditorAreaCoordinator : BaseCoordinator<EditorAreaRoute>
 +    ├── EditorPaneViewModel  ──bound to──►  ContentNavigationController
 +    │                                        + makePaneBarButtonItems() → [tabs, forward]
@@ -559,3 +563,4 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 | 2026-12-13 | 链接菜单不提供 Open Generated Interface；Open in New Tab 走链接的打开路径 | 实现时发现：链接的目标要经引擎解析才是真正的对象，`perform(_:on:)` 会打开未解析的目标；Mac 的链接菜单同样不提供这一项。侧栏行的菜单保留它。 |
 | 2026-12-13 | 切换项的标题放进 AppCore（`NavigationEntry.generatedInterfaceToggleTitle`） | 实现时定。两种内容页共用，能在包测试里验。 |
 | 2026-12-13 | 第 1 轮自审修了四处 | 折叠时开到已在别的标签的对象看不见内容 → 带出内容栏的路由加上 `.newTab`、`.switchTab`；折叠时长按 Open Generated Interface 接在旧历史后 → 先换掉历史；明确的再次打开不重建页面 → 不带动画地重建顶页；分栏展开后内容栏可能为空 → 展开时 `.sync`（这一条没有复现测试，iOS 没有测试 target，待模拟器验证）。 |
+| 2026-12-13 | 第 2 轮自审：转场进行中不改栈；一处发现不修 | 同一轮连来两条路由时第二次改栈会落在转场中 → 等转场结束一起对齐（没有复现测试，UIKit 转场时序需模拟器验证；合并规则有包测试）。页面离开的报告推迟到下一轮主线程、期间路由把退掉的页压回来 → 不修：窗口只有几毫秒，人的点按落不进去。 |

@@ -425,3 +425,6 @@ when picking up follow-up work.
   the first round, all fixed: the content column brought forward for a new tab and a tab switch, a
   collapsed sidebar's Generated Interface starting the tab over, the top page rebuilt on an explicit
   opening, a sync when the split view expands (no reproduction test: no iOS test target), and wording.
+  `TH.7`–`TH.9` from the second round: the content column waits for a running transition before it
+  changes its stack (the UIKit timing untested without a simulator), the proposal's wording, and a
+  report-delay race not fixed (no input lands in it).

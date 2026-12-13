@@ -73,9 +73,15 @@ yourself**: change the history with a route, and the screen follows it.
   Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
   hit; the highlight goes to the top page only. It acts
   on the navigation controller that actually holds the pages: its own while the split view is expanded, the
-  sidebar's when a collapsed one has moved them there, leaving the sidebar's pages under them alone. Decide
-  how the stack changes in `NavigationStackChange`, where it is tested, not in the coordinator, which performs
-  no `ContentRoute`: mapping routes to one page is the Mac's editor area's way.
+  sidebar's when a collapsed one has moved them there, leaving the sidebar's pages under them alone. **While a
+  transition runs on that stack it is left alone**: the routes that arrive meanwhile — two in one go, such as
+  Open Generated Interface in one column, or one during the push that brings the content forward — wait for
+  the transition's end and are lined up once, `NavigationStackSynchronizationRequest` merging what they ask
+  of the top page (the latest opening, and only while its step is still on top). A stack changed mid-transition
+  nests one transition in another, and the stack stops matching the history. A page the user took off in that
+  transition is followed first, as its own report would be; a page leaving while routes wait reports nothing.
+  Decide how the stack changes in `NavigationStackChange`, where it is tested, not in the coordinator, which
+  performs no `ContentRoute`: mapping routes to one page is the Mac's editor area's way.
 - **Back, the swipe and the back button's long-press menu are the system's**, and the history follows them.
   A page that leaves its stack (`UIKitViewController.leftNavigationStackHandler`, checked on the main queue's
   next turn so a page a collapsing split view moves between columns is not taken for gone) looks at the last

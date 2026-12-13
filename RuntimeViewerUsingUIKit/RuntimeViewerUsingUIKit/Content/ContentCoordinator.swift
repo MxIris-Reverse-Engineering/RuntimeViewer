@@ -43,28 +43,61 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
 
     // MARK: - Lining the stack up with the history
 
+    /// What the routes that arrived during a transition on the stack ask of the top page, merged,
+    /// while they wait for the transition to end; `nil` when nothing waits. Set only together with
+    /// the one completion handler registered for that transition.
+    private var pendingSynchronizationRequest: NavigationStackSynchronizationRequest?
+
+    /// The last animated transition this coordinator started on a stack, to tell it from one the
+    /// user started (Back, the swipe, the back button's menu) when it ends.
+    private weak var transitionStartedBySynchronization: UIViewControllerTransitionCoordinator?
+
     /// Brings the pages in line with the focused pane's active tab after `selectionRoute` changed the
     /// document (`nil` for the first time), on the navigation controller holding them — this
     /// coordinator's own while the split view is expanded, the sidebar's when a collapsed split view
     /// has moved them there; the sidebar's pages below them stay as they are. With no page on any
     /// stack — a collapsed iPhone back at its lists — the pages go on this coordinator's own stack,
     /// and the window brings the content column forward.
+    ///
+    /// While a transition runs on that stack — a page this coordinator pushed a moment ago, the
+    /// window bringing the content column forward on an iPhone, the user's swipe back — the stack is
+    /// left alone until it ends: changing it then nests one transition in another, which UIKit
+    /// answers with a garbled navigation bar or a page lost, and the stack would no longer match
+    /// the history. Two routes in one go do that, such as Open Generated Interface from a list in one
+    /// column (`.selectAtRoot`, then `.open` of the Generated Interface). The routes that arrive
+    /// meanwhile are lined up once, when the transition ends (`NavigationStackSynchronizationRequest`
+    /// merges what they ask of the top page). Lining up costs nothing twice: it compares the pages
+    /// with the history as it is then and changes only what differs, so running it after the
+    /// transition does just what the routes still need, and nothing after a cancelled swipe.
     func synchronize(after selectionRoute: SelectionRoute?) {
-        let activeTab = documentState.editorArea.focusedPane.activeTab
-        let desiredSteps = NavigationStackStep.steps(showing: activeTab)
+        let request = NavigationStackSynchronizationRequest(after: selectionRoute, showing: NavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab).last)
+        if let pendingSynchronizationRequest {
+            self.pendingSynchronizationRequest = pendingSynchronizationRequest.merging(request)
+            return
+        }
+        synchronize(fulfilling: request)
+    }
+
+    /// Lines the stack up now, or once the transition running on it ends.
+    private func synchronize(fulfilling request: NavigationStackSynchronizationRequest) {
         let navigationController = navigationControllerHoldingPages
+        if let transitionCoordinator = navigationController.transitionCoordinator {
+            waitForTransition(transitionCoordinator, on: navigationController, holding: request)
+            return
+        }
+
+        let desiredSteps = NavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab)
         let otherViewControllers = navigationController.viewControllers.filter { !($0 is ContentNavigationStackPage) }
         let currentPages = navigationController.viewControllers.compactMap { $0 as? ContentNavigationStackPage }
         let currentSteps = currentPages.map(\.navigationStackStep)
-
-        let highlightRequest: ContentHighlightRequest? = if case .open(_, _, let highlightRequest?, _) = selectionRoute { highlightRequest } else { nil }
+        let highlightRequest = request.highlightRequest(forTopPageShowing: desiredSteps.last)
         // An explicit opening builds the page on screen again, as the Mac's content coordinator
         // binds anew: opening it once more retries an interface that failed and reveals a highlight.
-        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: selectionRoute?.rebuildsTopPage ?? false)
+        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: request.rebuildsTopPage(showing: desiredSteps.last))
 
         switch change {
         case .none:
-            break
+            return
         case .push(let step):
             navigationController.pushViewController(makePage(for: step, highlightRequest: highlightRequest), animated: true)
         case .pop(let keepingCount):
@@ -76,6 +109,49 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
             let keptPages: [UIViewController] = currentPages.prefix(keepingCount).map { $0 }
             navigationController.setViewControllers(otherViewControllers + keptPages + appendedPages, animated: isAnimated)
         }
+        transitionStartedBySynchronization = navigationController.transitionCoordinator
+    }
+
+    /// Holds `request` until `transitionCoordinator`'s transition on `navigationController` ends, then
+    /// lines the stack up with every route that arrived meanwhile.
+    ///
+    /// A page the user took off the stack in that transition reports it only on the main queue's next
+    /// turn (`leftNavigationStackHandler`), after the stack is lined up here — which would put it
+    /// back. So the history follows such a page first, as its report would have it. A transition this
+    /// coordinator started is not the user's: the history is where it put it, or further on.
+    private func waitForTransition(_ transitionCoordinator: UIViewControllerTransitionCoordinator, on navigationController: UINavigationController, holding request: NavigationStackSynchronizationRequest) {
+        pendingSynchronizationRequest = request
+        let isStartedBySynchronization = transitionCoordinator === transitionStartedBySynchronization
+        let isCompletionQueued = transitionCoordinator.animate(alongsideTransition: nil) { [weak self, weak navigationController, weak transitionCoordinator] context in
+            guard let self, pendingSynchronizationRequest != nil else { return }
+            if !isStartedBySynchronization, !context.isCancelled,
+               let departedPage = context.viewController(forKey: .from) as? ContentNavigationStackPage,
+               let navigationController, !navigationController.viewControllers.contains(where: { $0 === departedPage }) {
+                // The route it sends comes back to `synchronize(after:)`, which merges it into
+                // the request still waiting.
+                followStackShrinkage()
+            }
+            guard let waitingRequest = pendingSynchronizationRequest else { return }
+            // Another transition began as this one ended — one a completion handler like this one
+            // started: wait for that one in turn.
+            let holdingNavigationController = navigationControllerHoldingPages
+            if let laterTransitionCoordinator = holdingNavigationController.transitionCoordinator, laterTransitionCoordinator !== transitionCoordinator {
+                waitForTransition(laterTransitionCoordinator, on: holdingNavigationController, holding: waitingRequest)
+                return
+            }
+            pendingSynchronizationRequest = nil
+            synchronize(fulfilling: waitingRequest)
+        }
+        // A transition that has ended already queues no completion, and a request left waiting for
+        // one would hold every route after it for good: line up on the main queue's next turn
+        // instead, which waits again if a transition is still running then.
+        if !isCompletionQueued {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let waitingRequest = pendingSynchronizationRequest else { return }
+                pendingSynchronizationRequest = nil
+                synchronize(fulfilling: waitingRequest)
+            }
+        }
     }
 
     /// The navigation controller a page this coordinator made is on, or this coordinator's own when
@@ -86,8 +162,18 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
 
     /// A page left its stack for good — Back, the swipe, the back button's menu, or a stack this
     /// coordinator changed. The history goes back to the last page still on the stack; when this
-    /// coordinator changed the stack, the history is there already and nothing is sent.
+    /// coordinator changed the stack, the history is there already and nothing is sent. While the
+    /// routes wait for a transition to end the stack is behind the history on purpose, so nothing is
+    /// sent either: a page the user took off is followed as that transition ends
+    /// (`waitForTransition(_:on:holding:)`).
     private func pageDidLeaveNavigationStack() {
+        guard pendingSynchronizationRequest == nil else { return }
+        followStackShrinkage()
+    }
+
+    /// Sends the route that takes the history back to the last page still on the stack, if the
+    /// stack is shorter than the history.
+    private func followStackShrinkage() {
         let remainingPages = navigationControllerHoldingPages.viewControllers.compactMap { $0 as? ContentNavigationStackPage }
         guard let selectionRoute = documentState.editorArea.historyRoute(afterStackShrankTo: remainingPages.last?.navigationStackStep) else { return }
         documentState.selectionRouter.trigger(selectionRoute)
