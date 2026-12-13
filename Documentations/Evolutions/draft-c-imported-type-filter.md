@@ -32,7 +32,7 @@ Swift 列表里的 `__C.X` 条目，也就是从 C / Objective-C 头文件导入
 - **现状代码。** `RuntimeSwiftSection.allObjects()`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:285`）列类型扩展与一致性扩展时都要求 `indexer.allTypeDefinitions[typeName] == nil`，所以在本镜像里有描述符的 C 类型，它的扩展都被折叠了。`makeRuntimeObject(for:isChild:unspecializedTypeName:)`（`:376`）把这些扩展里声明的嵌套类型与协议收作类型条目的子项。`printedDefinitions(for:)`（`:865`）的 `.rootType` / `.childType` 把类型扩展与全部一致性打印进类型条目。这种折叠是「index C-imported Swift types under one fixed configuration」那次修复引入的：在那之前 C 类型不进索引，扩展单独列条目。`SwiftIndexConfigurationTests.typesNestedInAnExtensionOfACImportedTypeAreListed` 守着「嵌套类型不能从侧栏消失」。
 - **顺带的缺口。** 成员地址（Inspector）对 `.rootType` 只从类型定义收集（`:1188`），所以折叠进来的镜像自有扩展，它们的成员地址今天拿不到。
 - **Filter Scope 的机制。** `RuntimeObject.Properties.Flag` 的位置是线上格式（`RuntimeObject.swift:21`），新标志要取下一个位置 10。`RuntimeObjectScope.Property.rows(filtering:)` 对 `Flag` 穷举，没有对应行就编译不过。弹窗只显示镜像里有对象带着的属性行（`SidebarRuntimeObjectScopeViewController.swift:217`）。记住的 scope 存 `Property` 的 raw value，按宽松方式解码，不认识的条目丢掉，不影响其余条目。
-- **测试夹具。** `/usr/lib/swift/libswiftCoreAudio.dylib` 小而稳定：`__C.AudioChannelLayout` 有它自己的扩展，里面嵌套了 `UnsafePointer` / `UnsafeMutablePointer`（既有测试就用它）；`__C.AudioChannelFlags` 只有 `Equatable` / `RawRepresentable`，是选项集导入时合成的；`__C.AudioObjectPropertyAddress` 的 `Hashable` / `Equatable` 是 overlay 自己写的（步骤 2 实测，不带 `isSynthesizedNonUnique`）。系统里找不到被小 overlay 自己扩展过的导入枚举，枚举的种类用测试包自己做夹具：测试包给 Foundation 的 `ComparisonResult`（`NSComparisonResult`）加一个扩展和一个一致性。
+- **测试夹具。** `/usr/lib/swift/libswiftCoreAudio.dylib` 小而稳定：`__C.AudioChannelLayout` 有它自己的扩展，里面嵌套了 `UnsafePointer` / `UnsafeMutablePointer`（既有测试就用它）；`__C.AudioChannelFlags` 只有 `Equatable` / `RawRepresentable`，是选项集导入时合成的；`__C.AudioObjectPropertyAddress` 的 `Hashable` / `Equatable` 是 overlay 自己写的（步骤 2 实测，不带 `isSynthesizedNonUnique`）。系统里找不到被小 overlay 自己扩展过的导入枚举，枚举的种类用测试包自己做夹具：测试包给 Foundation 的 `ComparisonResult`（`NSComparisonResult`）加一个扩展和一个一致性，并让 `CFString` 遵循同一个协议，覆盖 CF 类型。
 - **派生数据不用迁移。** Find 语料存的是 `RuntimeObject`，但存储按产出代码所在镜像的 `LC_UUID` 分目录（`Documentations/DerivedData.md`），新构建从不读旧语料。
 - **iOS 一族没有 Filter Scope 界面。** `RuntimeObjectScope` 只在 AppCore 与 macOS 的弹窗里用到。
 
@@ -56,7 +56,7 @@ Swift 列表里的 `__C.X` 条目，也就是从 C / Objective-C 头文件导入
 
 ### 非目标
 
-- **按来源镜像或来源模块筛**：元数据里没有；类型索引只覆盖公开 SDK、要等索引建完，私有框架只能猜。
+- **按来源镜像或来源模块筛**：元数据里没有；类型索引只覆盖公开 SDK、要等索引建完，私有框架只能猜。所以一个 C 框架自带 Swift 部分时（例如 AttributeGraph），它自己头文件里的 `__C.AG…` 类型同样算 C 导入类型，Exclude 也会把它们藏掉；它给这些类型写的 Swift 扩展与一致性照样留着。
 - **Objective-C 列表里 C 组的 Struct / Union**：那些是从类型编码里收集的名字，同样只是引用。但那是另一份列表、另一种来源，这次的问题出在 Swift 列表。
 - **iOS 与 visionOS 的 Filter Scope**：iOS 一族还没有 Filter Scope 界面。拆分出来的条目在那边照样显示。
 - **CLI 与 MCP 按属性过滤**：两者现在都不暴露属性标志，这次不给它们加参数。
@@ -72,8 +72,9 @@ Swift 列表里的 `__C.X` 条目，也就是从 C / Objective-C 头文件导入
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` · `Property` | 修改 | 加 `case cImported`；`rows(filtering:)` 加 `.isCImported: [.cImported]` | 穷举 switch 要求每个标志有行 | 1 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/Sidebar/RuntimeObject/SidebarRuntimeObjectScopeViewController.swift` · `scopePopoverTitle` / `scopePopoverToolTip` | 修改 | 标题 `Imported from C` 与 tooltip | 弹窗的行文字 | 1 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/RuntimeObjectScopeTests.swift` | 修改 | 行与标志的映射表加一行；Only / Exclude 用例 | 守住映射 | 1 |
-| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CImportedTypeEntryTests.swift` | 新增 | 引擎级测试，读 `libswiftCoreAudio`：标志与拆分；读测试包自己：导入枚举的扩展与一致性条目的种类（夹具 `CImportedEnumConformanceFixture`，给 `ComparisonResult` 的扩展与一致性） | 行为清单 | 1, 2 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CImportedTypeEntryTests.swift` | 新增 | 引擎级测试，读 `libswiftCoreAudio`：标志与拆分；读测试包自己：导入枚举与 CF 类型的扩展、一致性条目的种类（夹具 `CImportedTypeConformanceFixture`，给 `ComparisonResult` 的扩展与一致性、给 `CFString` 的一致性） | 行为清单 | 1, 2 |
 | `Documentations/Wiki/Browsing-Images-and-Objects.md` | 修改 | Filter Scope 表加一行；补一句 C 类型上镜像自己的扩展单独列出 | 用户手册与功能同批 | 1, 2 |
+| `Documentations/SwiftObjectTreeWalkthrough.md`、`Documentations/Glossary.md` | 修改 | 走读文档第 3–7 节写明 C 导入类型的例外与例子的新样子；术语表改「并入」、加「C 导入类型」 | 两份文档原来写着 C 类型的扩展并入类型节点 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift` · `typeEntryExtensionDefinitions(of:)`、`listedConformanceDefinitions(for:)`、`isSynthesizedByClangImporter(_:)` | 新增 | 类型条目打印哪些扩展、一致性条目列哪些一致性：C 导入类型按 `isSynthesizedNonUnique` 分；非 C 类型照旧 | 打印、成员地址、列表共用 | 2 |
 | 同上 · `extensionEntryKind(of:)`、`conformanceEntryKind(of:)`、`extendedTypeKind(of:)` | 新增 | 本镜像有描述符的类型，其扩展与一致性条目的种类取自描述符；其余照旧按扩展名 | 导入的 `NS_ENUM` 按 struct 的后缀 mangle | 2 |
 | 同上 · `allObjects()` | 修改 | C 导入类型的类型扩展照常列条目；一致性条目只在有自有一致性时列，只带自有的；两种条目的种类用上一行 | 拆分 | 2 |
@@ -320,11 +321,12 @@ case .cImported:
    - 行为：
      - `ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry`（`AudioChannelLayout` 的扩展条目存在且不带标志）
      - `extensionAndConformanceEntriesNeverCarryTheFlag`（拆分前 `libswiftCoreAudio` 没有这样的条目可查，所以放在这一步）
-     - `typesNestedInAnOwnExtensionAreListedUnderTheExtensionEntry`（`UnsafePointer` / `UnsafeMutablePointer`）
+     - `SwiftIndexConfigurationTests.typesNestedInAnExtensionOfACImportedTypeAreListed`（`UnsafePointer` / `UnsafeMutablePointer` 挂在扩展条目下）
      - `cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions`
      - `synthesizedConformancesStayInTheTypeEntry`（`__C.AudioChannelFlags`，且不出现它的 Conformance 条目）
      - `ownConformanceOfACImportedTypeIsListedAsAConformanceEntry`（`__C.AudioObjectPropertyAddress: Hashable`，overlay 自己写的）
      - `entriesOfAnImportedEnumHaveTheEnumsKind`（测试包给 `ComparisonResult` 的扩展与一致性列成 Enum Extension / Enum Conformance）
+     - `coreFoundationTypeAndItsConformanceEntry`（`__C.CFStringRef` 带标志，测试包给它的一致性列成 Class Conformance）
      - `memberAddressesOfAnOwnExtensionAreReported`
    - 验收：`queued-build swift test` 跑 `CImportedTypeEntryTests` 与 `SwiftIndexConfigurationTests` → 退出码 0。再用一个不提交的临时探针测试，在本地引擎里读 SwiftUI：`__C.NSControlSize` 的接口里没有 `init?(_: SwiftUI.ControlSize)`，同名扩展条目里有；`__C.AGAttribute` 没有扩展条目，也没有一致性条目。
    - 证据（Ultra，本地依赖模式）：Core `swift test --filter 'CImportedTypeEntryTests|SwiftIndexConfigurationTests'` → exit 0，14 tests in 2 suites passed（实现前 5 个行为用例失败；撤掉按描述符取种类时 `entriesOfAnImportedEnumHaveTheEnumsKind` 失败）。SwiftUI 探针：5204 个对象、96 个带标志；`Swift Enum __C.NSControlSize` 只剩声明与合成的 `Equatable` / `RawRepresentable`，`Swift Enum Extension __C.NSControlSize` 里是 `init?(_: SwiftUI.ControlSize)`；`__C.AGAttribute` 只有类型条目；`__C.CGPoint` 多一条只含 `PressableEventValue` 的一致性条目
@@ -335,7 +337,13 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 
 ## 实测结果
 
-实现后填写。
+都在 Ultra 上、用本地依赖模式（`USING_LOCAL_DEPENDENCIES=1`）跑，跑时另有别的会话的测试把负载压到 50 上下。
+
+- **RuntimeViewerCore 全量**：`swift test` 退出码 1，红的是交叉引用准备 2 条、`cancelBatchStopsPendingItemsAndEmitsCancelledEvent`、请求取消计时、语料存储一条（都在项目记录的满载才红之列），以及本改动造成的 `CImportedTypeNameSpellingEngineTests` 2 条。拼写测试改写后，这几组单独重跑全过（18 + 90 条）。
+- **RuntimeViewerAppCoreTests 全量**：1193 条里红 3 条（书签等列表、Call Hierarchy、语料构建持有活动），都是项目记录的既有红灯；单独重跑 37 条全过。
+- **App**：`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，`CODE_SIGNING_ALLOWED=NO`）BUILD SUCCEEDED，改动的文件没有警告。
+- **SwiftUI 实测**（不提交的探针）：5204 个对象、96 个带 `isCImported`（其中 12 个是 CF 类），拆分与种类见步骤 2 的证据。
+- **没做的验证**：`RuntimeViewerAppUITests` 全量没跑：它会开窗口、抢焦点，而这台正是用户在用的机器，本改动也不碰 AppUI。CLI 与 MCP 包的测试没跑：它们不读属性标志，输出格式不变。检查点 C1 要你在界面上看。
 
 ## 后续项
 
@@ -356,4 +364,5 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | 标志也覆盖 Core Foundation 类型 | SwiftUI 实测带标志的有 12 个类（`CFStringRef`、`CGColorRef` 等），它们同样是 `__C` 里的导入类型；文档、tooltip 与 Wiki 由「结构体与枚举」改为把它们也写进去 |
 | 2026-12-13 | 类型条目的打印用 `typeEntryExtensionDefinitions(of:)` | 提案原写只分一致性的 `typeEntryConformanceDefinitions(of:)`；类型条目打印的扩展与一致性在一个函数里决定，更不容易各算各的 |
 | 2026-12-13 | `extensionAndConformanceEntriesNeverCarryTheFlag` 挪到步骤 2 | 拆分之后它才有 C 类型的扩展条目可查 |
+| 2026-12-13 | 自审第 1 轮 | 补同步走读文档与术语表；行为清单的测试名改成实际的；判定只算一次；补 CF 类型的用例；Objective-C 类别一致性可能印两次一条构造不出，记为疑似误报（`Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md`） |
 | 2026-12-13 | 改写 `CImportedTypeNameSpellingEngineTests` 的两条拼写用例 | 它们在 `__C.AGWeakAttribute` 的类型条目里找扩展；拆分后 AttributeGraph 自己写的一致性在一致性条目里，测试改为分两个条目核对拼写，本意（声明、成员、扩展拼写一致）不变 |

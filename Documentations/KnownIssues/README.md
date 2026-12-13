@@ -419,3 +419,11 @@ when picking up follow-up work.
   `IM.11`–`IM.23` from the second round: wording across the five repositories, a test
   pinning that renderings use their session, a pointer kept inside its closure, and the idle
   session's release closure; three not fixed. `IM.24` onwards from the third and last round.
+- [2026-12-13-c-imported-type-filter-review-findings.md](2026-12-13-c-imported-type-filter-review-findings.md) —
+  multi-round self-review of `feature/c-imported-type-filter` (proposal
+  `c-imported-type-filter`: Swift types imported from C carry `isCImported`, which the
+  Filter Scope's Imported from C row filters by; an image's own extensions and
+  conformances of them are listed as entries of their own). `CT.1`–`CT.6` from the first
+  round: five fixed (two documents that still described the folding, a test name in the
+  proposal, the web page, a repeated check, a Core Foundation type test), one suspected
+  false positive not fixed (Objective-C category conformances printed twice).

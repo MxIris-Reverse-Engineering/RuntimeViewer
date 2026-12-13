@@ -85,10 +85,11 @@ extension Color { struct EmphasizedColor {} }                     // SwiftUI 镜
 ```
 根类型          rootTypeDefinitions             每个一个节点
 根协议          rootProtocolDefinitions         每个一个节点
-类型扩展        typeExtensionDefinitions        只列「键对应的类型不在本镜像 allTypeDefinitions 里」的
+类型扩展        typeExtensionDefinitions        只列「键对应的类型不在本镜像 allTypeDefinitions 里，或是 C 导入类型」的
 协议扩展        protocolExtensionDefinitions    只列「键对应的协议不在本镜像 allProtocolDefinitions 里」的
 typealias 扩展  typeAliasExtensionDefinitions   全部列出
-协议遵循        conformanceExtensionDefinitions 只列「键对应的类型不在本镜像 allTypeDefinitions 里」的
+协议遵循        conformanceExtensionDefinitions listedConformanceDefinitions(for:)：键对应的类型不在本镜像里的全部列出；
+                                                是 C 导入类型的，只列本镜像自己写的（不带 isSynthesizedNonUnique），一条都没有就不列
 ```
 
 没列出来的扩展并没有丢，而是**并入**了被扩展的类型或协议的节点：
@@ -99,13 +100,20 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 
 「在不在」只按**键是否相等**判断。所以同一个类型的扩展，可能一部分并入、一部分单独列出（第 7 节的 SwiftUI）。
 
+**C 导入类型例外**（提案 [`c-imported-type-filter`](Evolutions/draft-c-imported-type-filter.md)）。描述符在 `__C` 或
+`__C_Synthesized` 里的类型（导入的结构体、枚举，以及导入成类的 Core Foundation 类型），节点带 `RuntimeObject.Properties.isCImported`，
+侧栏的 Filter Scope 用它一键排除或只看。本镜像只是带着它们描述符的副本，所以本镜像给它们写的扩展与协议遵循不并入，单独列成扩展节点与遵循节点，
+类型节点只留导入的声明和 ClangImporter 合成的遵循。这些扩展节点与遵循节点的种类按类型的描述符取（`extensionEntryKind(of:)`、
+`conformanceEntryKind(of:)`），不按扩展名：导入的 `NS_ENUM` 按 struct 的后缀 mangle（`So13NSControlSizeV`），按名字会把枚举的扩展列成
+Struct Extension。
+
 ## 4. 每个节点的 interface
 
 节点对应什么记在 `InterfaceDefinitionName`（`:211`），`interface(for:)` 按它拼文本：
 
 | 节点 | interface |
 |---|---|
-| 根类型 / 子类型 | 类型声明（`typeChildren`、`protocolChildren` 嵌在 body 里）+ 同键的 `typeExtensionDefinitions` + 同键的 `conformanceExtensionDefinitions` |
+| 根类型 / 子类型 | 类型声明（`typeChildren`、`protocolChildren` 嵌在 body 里）+ `typeEntryExtensionDefinitions(of:)`：同键的 `typeExtensionDefinitions` 与 `conformanceExtensionDefinitions`；C 导入类型只取 ClangImporter 合成的遵循 |
 | 根协议 / 子协议 | 协议声明 + 默认实现扩展 + 同键的 `protocolExtensionDefinitions` |
 | 扩展 / 协议遵循 / typealias 扩展 | 这一组 `ExtensionDefinition` 逐个打印 |
 | 特化类型 | 特化后的 `TypeDefinition` |
@@ -126,14 +134,16 @@ children = typeChildren
          + specializedChildren（用户做过的特化）
 ```
 
-特化类型不取扩展里的类型，否则每个特化版本下都会重复一份；已经在 `typeChildren` 里的按 `typeName` 去重。
+特化类型与 C 导入类型不取扩展里的类型：特化类型的每个特化版本下都会重复一份；C 导入类型的扩展单独列成节点，类型跟着扩展节点走。
+已经在 `typeChildren` 里的按 `typeName` 去重。
 
 单独列出的扩展节点，子节点是这组扩展里全部的 `.types` 与 `.protocols`。
 
 中间两项在 2026-10-01 之前没有。那时被并入的扩展里声明的类型，既不在扩展节点下（扩展节点被过滤掉了），也不在类型的子节点下，
 侧栏里根本找不到。这种扩展只在「键对应的类型就在本镜像里」时才出现，实际上就是 C 导入类型；打开 C 导入类型（第 8 节）后，
-它一下子变成了常见情况。回归测试：`SwiftIndexConfigurationTests` 的 `typesNestedInAnExtensionOfACImportedTypeAreListed`，
-以及 `RuntimeObjectCounterpartTests` 的 `everyPairRoundTrips`。
+它一下子变成了常见情况。2026-12 起 C 导入类型的扩展改为单独列出（第 3 节），这些类型改挂在扩展节点下，中间两项实际上不再有来源，
+留着是为了万一有别的类型的扩展同键并入。回归测试：`SwiftIndexConfigurationTests` 的 `typesNestedInAnExtensionOfACImportedTypeAreListed`
+（现在在扩展节点下找），以及 `RuntimeObjectCounterpartTests` 的 `everyPairRoundTrips`。
 
 ## 6. 按镜像看例子
 
@@ -151,19 +161,23 @@ children = typeChildren
 ### libswiftCoreAudio（C 类型与合成扩展）
 
 - `__C.AudioChannelLayout`（struct，C 导入）：CoreAudio 在 `extension AudioChannelLayout` 里声明了 `UnsafePointer`
-  和 `UnsafeMutablePointer`。合成扩展的键与类型相同，于是并入，两个类型挂在 `__C.AudioChannelLayout` 下。interface 是：
+  和 `UnsafeMutablePointer`，还加了 `sizeInBytes(maximumDescriptions:)` 等成员。合成扩展的键与类型相同，但类型是 C 导入的，所以不并入：
+  类型节点的 interface 只有 `struct AudioChannelLayout { … }`，扩展单独列成一个 Struct Extension 节点「`__C.AudioChannelLayout`」，
+  两个类型挂在扩展节点下，扩展节点的 interface 是：
 
   ```swift
-  struct AudioChannelLayout { … }
-
   extension __C.AudioChannelLayout {
       struct UnsafeMutablePointer { … }
       struct UnsafePointer { … }
+      static func sizeInBytes(maximumDescriptions: Swift.Int) -> Swift.Int
+      …
   }
   ```
 
-  关掉 C 导入类型时，`__C.AudioChannelLayout` 不在索引里，这个扩展会单独列成一个 Struct Extension 节点
-  「`__C.AudioChannelLayout`」，两个类型挂在扩展节点下。
+  2026-12 之前这个扩展并入类型节点，两个类型挂在 `__C.AudioChannelLayout` 下。
+- `__C.AudioObjectPropertyAddress`（struct，C 导入）：CoreAudio 自己让它遵循 `Hashable`、`Equatable`，这两个遵循不带
+  `isSynthesizedNonUnique`，列成一个 Struct Conformance 节点；`__C.AudioChannelFlags` 的 `Equatable`、`RawRepresentable` 是 ClangImporter
+  合成的，留在类型节点里，不出遵循节点。
 - `Swift.UnsafeBufferPointer`、`Swift.UnsafeMutableBufferPointer`（Struct Extension）：扩展的是标准库类型，不在本镜像里，所以单独列出。
 - `__C.CATapDescription`（Class Extension）：ObjC 类没有 Swift 描述符，扩展永远单独列出。
 
@@ -171,13 +185,15 @@ children = typeChildren
 
 Swift 根节点：319 个 class、266 个 struct、85 个 enum、104 个 protocol，其中 150 个是 `__C.` 类型。扩展与遵循节点：111 个 Class
 Extension、17 个 Struct Extension、2 个 Enum Extension、5 个 Protocol Extension、2 个 TypeAlias Extension、22 个 Class
-Conformance、8 个 Struct Conformance。
+Conformance、8 个 Struct Conformance。这些是 2026-10 的数，那时 C 导入类型的扩展还并入类型节点；2026-12 起它们单独列出，
+扩展与遵循节点会多出 AppKit 给这 150 个 C 类型写的那些。
 
 - **ObjC 类的扩展**：`__C.NSView` 同时有一个 Class Extension 节点和一个 Class Conformance 节点。扩展节点下挂着 AppKit 在
   `extension NSView` 里声明的类型，例如 `__C.NSView.LayoutRegion`；`LayoutRegion` 自己的 `AdaptivityAxis` 是它的普通子节点（`typeChildren`）。
 - **C 类型的扩展，描述符在本镜像**：`__C.NSAnimationEffect`（enum）是根节点。`extension NSAnimationEffect` 里声明的
-  `(__CompletionHandlerDelegate in _9E6F…)` 是它的子节点；这个类同时桥接到 ObjC，`everyPairRoundTrips` 就是靠它发现子节点丢失的。
-  `__C.CGMutablePathRef`（CF 类型）下的 `Curve` 也是同一种情况。
+  `(__CompletionHandlerDelegate in _9E6F…)` 当时是它的子节点；这个类同时桥接到 ObjC，`everyPairRoundTrips` 就是靠它发现子节点丢失的。
+  `__C.CGMutablePathRef`（CF 类型）下的 `Curve` 也是同一种情况。2026-12 起这两个扩展单独列成 Enum Extension 与 Class Extension 节点，
+  嵌套的类型挂在扩展节点下。
 - **C 类型的扩展，描述符不在本镜像**：`__C.NSBezelStyle`、`__C.NSControlEvents`、`__C.NSOpenGLGlobalOption` 是 Struct Extension 节点，
   因为 AppKit 的类型表里没有这几个 C 类型。
 - **扩展别的框架的类型**：`Foundation.AttributeScopes`（Enum Extension）下挂着 `AppKitAttributes`；Struct Extension 里还有
@@ -223,7 +239,8 @@ Conformance、8 个 Struct Conformance。
 打开 C 导入类型后能看到的变化：
 
 - 每个镜像多出一批 `__C.` 根节点：AppKit 150 个、SwiftUI 96 个、Foundation 68 个。
-- 针对这些 C 类型的扩展改为并入，扩展里的类型挂到 C 类型节点下（第 3、5 节）。
+- 针对这些 C 类型的扩展改为并入，扩展里的类型挂到 C 类型节点下（第 3、5 节）。2026-12 起又改回单独列出，好让 Filter Scope 排除
+  C 导入类型时不连带藏掉本镜像自己写的扩展（第 3 节「C 导入类型例外」）。
 - 同一个 C 结构体在 ObjC、Swift 两侧各出现一次（AppKit 有 11 个），目前没有去重。
 
 ## 8. 已知的不一致

@@ -2,18 +2,22 @@ import Foundation
 import Testing
 import RuntimeViewerCore
 
-/// A protocol for this test bundle to conform an enum imported from C to.
-protocol CImportedEnumConformanceFixture {}
+/// A protocol for this test bundle to conform types imported from C to.
+protocol CImportedTypeConformanceFixture {}
 
 /// An extension and a conformance this test bundle gives `ComparisonResult`,
 /// Foundation's `NS_CLOSED_ENUM` `NSComparisonResult`, which Swift mangles with
 /// a struct's suffix (`So18NSComparisonResultV`) although its descriptor is an
 /// enum's. The conformance makes the bundle carry the type's descriptor.
-extension ComparisonResult: CImportedEnumConformanceFixture {}
+extension ComparisonResult: CImportedTypeConformanceFixture {}
 
 extension ComparisonResult {
     static var cImportedEnumExtensionFixture: Int { 0 }
 }
+
+/// A conformance this test bundle gives `CFString`, a Core Foundation type the
+/// Clang importer imports as a class; its name is the `CFStringRef` typedef's.
+extension CFString: CImportedTypeConformanceFixture {}
 
 /// The Swift list marks the types an image imports from C and Objective-C
 /// headers (`RuntimeObject.Properties.isCImported`), which the sidebar's
@@ -178,8 +182,8 @@ struct CImportedTypeEntryTests {
         #expect(!(try await Self.interfaceText(of: typeEntry, in: engine).contains("Hashable")))
     }
 
-    /// This test bundle's image, which extends an imported enum (see
-    /// `CImportedEnumConformanceFixture`).
+    /// This test bundle's image, which extends an imported enum and a Core
+    /// Foundation type (see `CImportedTypeConformanceFixture`).
     private static let testBundlePath: String = {
         var information = Dl_info()
         guard dladdr(#dsohandle, &information) != 0, let fileName = information.dli_fname else { return "" }
@@ -197,6 +201,21 @@ struct CImportedTypeEntryTests {
         #expect(objects.contains { $0.kind == .swift(.extension(.enum)) && $0.displayName.hasSuffix("NSComparisonResult") })
         #expect(objects.contains { $0.kind == .swift(.conformance(.enum)) && $0.displayName.hasSuffix("NSComparisonResult") })
         #expect(!objects.contains { $0.kind == .swift(.extension(.struct)) && $0.displayName.hasSuffix("NSComparisonResult") })
+    }
+
+    @Test("a Core Foundation type carries the flag, and the image's own conformance of it is listed as a class's")
+    func coreFoundationTypeAndItsConformanceEntry() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "test-c-imported-core-foundation-type")
+        try await engine.connect()
+        let objects = try await engine.objects(in: Self.testBundlePath).flatMap(\.withAllDescendants)
+        let typeEntry = try Self.object(in: objects, kind: .swift(.type(.class)), endingWith: "CFStringRef")
+
+        #expect(typeEntry.properties.contains(.isCImported))
+        let conformanceEntries = objects.filter {
+            guard case .swift(.conformance) = $0.kind else { return false }
+            return $0.displayName.hasSuffix("CFStringRef")
+        }
+        #expect(conformanceEntries.map(\.kind) == [.swift(.conformance(.class))], "Conformance entries: \(conformanceEntries.map { "\($0.kind) \($0.displayName)" })")
     }
 
     @Test("the members of the image's own extension of a C type have addresses")

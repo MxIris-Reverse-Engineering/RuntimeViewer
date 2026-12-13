@@ -470,6 +470,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
             try makeRuntimeObject(for: $0, isChild: true)
         }
         let protocolChildren = try typeDefinition.protocolChildren.map { try makeRuntimeObject(for: $0, isChild: true) }
+        let isCImportedType = isCImported(typeDefinition)
         // Types and protocols this image declares in an extension of the type.
         // Their parent is an extension context, so upstream files them under
         // `typeExtensionDefinitions`, not `typeChildren`. An extension keyed by
@@ -480,7 +481,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // (`makeRuntimeObject(for:extensionName:kind:definitionName:)`). A
         // constrained extension is keyed by the bound generic type, stays
         // listed on its own and never reaches here.
-        let extensionDefinitions = typeDefinition.isSpecialized || isCImported(typeDefinition) ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
+        let extensionDefinitions = typeDefinition.isSpecialized || isCImportedType ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
         let childTypeNames = Set(typeDefinition.typeChildren.map(\.typeName))
         let extensionTypeChildren = try extensionDefinitions.flatMap(\.types)
             .filter { !childTypeNames.contains($0.typeName) }
@@ -510,7 +511,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // A specialized definition carries the status of the generic type it
         // specializes, whose descriptor it shares.
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
-        if isCImported(typeDefinition) {
+        if isCImportedType {
             properties.insert(.isCImported)
         }
         let displayName = isSpecialized ? typeDefinition.typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric)) : typeDefinition.typeName.runtimeObjectDisplayName
