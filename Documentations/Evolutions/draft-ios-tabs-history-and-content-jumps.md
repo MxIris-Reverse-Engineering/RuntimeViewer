@@ -518,9 +518,9 @@ extension UIKitViewController {
    - 验收：iOS 三个 scheme 编过；界面——要你看（或授权后模拟器）：越狱版或 visionOS 的文本页点 `NSView` 跳过去；SourceEditor 页对 `NSWindow` 切 Generated Interface，返回回到头文件
    - 证据：两个新用例实现前编译失败；`--filter 'RuntimeObjectActionTests|NavigationHistoryTests|…守卫'` → 退出码 0，38 例通过；三个 iOS scheme 均退出码 0、无 `error:`（iOS 编进了 SourceEditor 页）。界面要你看：文本页点 `NSView` 跳转、长按出菜单；SourceEditor 页切 Generated Interface 后返回回到头文件；Copy Name 进剪贴板
 
-C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：步骤 6–9
+C1. **检查点：iOS 上完整走一遍导航**（完成，三处没验到） —— 依赖：步骤 6–9
    - 验收：iPhone 与 iPad 模拟器各走一遍步骤 6–9 的界面场景，外加分栏在折叠与展开之间切换（iPad 窗口拉窄再拉宽）后历史与页面仍一致 → 全部符合；没有授权时由你按这份清单看
-   - 证据：没有模拟器授权，未实测。步骤 6–9 的三个 iOS scheme 都编过；要你看：iPhone 与 iPad 各走一遍步骤 6–9 的场景，再把 iPad 窗口拉窄再拉宽，历史与页面仍一致
+   - 证据：用户授权后在 iPhone 18 Pro 与 iPad Pro 11 英寸（M5）模拟器（iOS 27.2，sim-use）上走过：链接菜单与跳转、返回与前进、前进键长按菜单与一次前进两步、iPhone 列表点对象换掉历史、iPad 点对象记进历史、标签菜单的新建、切换与关闭、各标签历史独立、侧栏长按菜单、折叠时长按 Open Generated Interface（栈为头文件之上一页 Swift 形式，TH.2 与 TH.7）、内容页的 Generated Interface 切换；全部符合。没验到：系统返回键的长按菜单（sim-use 的长按在「设置」App 里同样只算点按）、分栏折叠与展开之间切换（TH.3）、越狱版与 visionOS 的 `UITextView` 页
 
 10. **文档**（完成） —— 第 32–34 行
     - 依赖：C1
@@ -539,7 +539,9 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 | AppCore + AppUI 全量 `swift test` | 1229 例，退出码 1；失败的都是这台机器上的既有红灯：必红的 4 条（Call Hierarchy 超时、标题悬停副标题、`BackgroundWorkProcessActivityTests` 与 `ReportSharedByEngineTests` 的语料构建），满载才红的 8 条单独重跑（6 个套件 48 例）全过 |
 | 新加与改过的测试 | `NavigationStackChangeTests`、`NavigationStackSynchronizationRequestTests`、`SelectionRouteContentColumnTests`、`EditorPaneViewModelTests`、`SidebarRuntimeObjectViewModelTests`、`RuntimeObjectActionTests`、`RuntimeObjectActionMenuTests`、`NavigationHistoryTests`、`MainViewModelTests` 全过 |
 
-**没做的验证**：iOS 界面一次都没在模拟器或真机上看过（没有授权模拟器）。检查点 C1、自审的 TH.3（分栏展开后内容栏）、TH.7 与 TH.10（转场中的路由）都只编过、读过代码，要你看。
+**界面验收**：用户授权后在 iPhone 与 iPad 模拟器上走过检查点 C1 的场景，全部符合（详见 C1 的证据），自审的 TH.2、TH.7 在 iPhone 上实际确认。
+
+**没做的验证**：系统返回键的长按菜单（模拟的长按只算点按，系统 App 里也一样，只能在真机上看）；分栏在折叠与展开之间切换（TH.3，模拟器里改不了窗口宽度）；`UITextView` 内容页（越狱版只能装到真机，visionOS 没有建模拟器）；TH.10 只是没有观察到内容栏卡住。
 
 ## 后续项
 
@@ -547,7 +549,7 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 - **跳转栏与镜像页上 iOS**（5a 第三篇）：届时镜像那一步不再显示占位页。
 - **iPad 的标签条**：随 5e 的多栏编辑区。
 - **iPad 接键盘时的历史与标签快捷键**（⌘[、⌘]、⌘T、⌘W）。
-- **在模拟器上走一遍检查点 C1**，连同 TH.3、TH.7、TH.10：这几处只能在界面上验证。
+- **在真机上看**：系统返回键的长按菜单、越狱版的 `UITextView` 页链接；**在可改窗口宽度的环境里看**：分栏折叠与展开之间切换（TH.3）。
 - **`ContentTextViewModel.Output.runtimeObjectName` 已没有视图使用**，可连同它的测试删掉；不在本提案范围。
 - **窗口带出内容栏（`show(.secondary)`）与侧栏协调器的压栈不看转场**：侧滑进行中恰好收到路由才会叠转场，风险低，与内容栏的等待一并在模拟器上看过再定。
 
@@ -578,3 +580,4 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 | 2026-12-13 | 第 2 轮自审：转场进行中不改栈；一处发现不修 | 同一轮连来两条路由时第二次改栈会落在转场中 → 等转场结束一起对齐（没有复现测试，UIKit 转场时序需模拟器验证；合并规则有包测试）。页面离开的报告推迟到下一轮主线程、期间路由把退掉的页压回来 → 不修：窗口只有几毫秒，人的点按落不进去。 |
 | 2026-12-13 | 第 3 轮自审：一处修、一处不修 | 完成回调里对齐时可能再去等那段已结束的转场、待办永远挂住 → 对齐时不再等它（没有复现测试，未复审）；侧滑中途另一只手点侧栏，打开的对象落进前进历史 → 不修：要双手同时操作，前进键仍能打开。 |
 | 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：不另写使用指南或实现说明，规则在 `RuntimeViewerUsingUIKit/AGENTS.md`；用户手册不写 iOS 版，不改 Wiki；没有新术语。 |
+| 2026-12-13 | 模拟器上走过检查点 C1 | 用户授权后在 iPhone 与 iPad 模拟器上验收，全部符合；系统返回菜单、分栏切换与 `UITextView` 页没验到，列为后续项。 |
