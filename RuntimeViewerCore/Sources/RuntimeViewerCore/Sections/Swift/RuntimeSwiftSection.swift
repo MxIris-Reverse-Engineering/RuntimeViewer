@@ -293,10 +293,17 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // An `@objc` protocol's extensions print with it, as a Swift
         // protocol's do: MachOSwiftSection attaches them to its definition.
         let objcProtocolExtensionNames = Set(indexer.objcProtocolDefinitions.keys.map(\.extensionName))
-        let typeExtensionName = try indexer.typeExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeExtension($0.key)) }
+        // An extension of a type this image declares is folded into the type's
+        // entry, except for a C-imported type: the image only carries a copy of
+        // that type's descriptor, and its own extensions of it are entries of
+        // their own, which the Filter Scope's Imported from C row leaves alone.
+        let typeExtensionName = try indexer.typeExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil || isCImported($0) } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: extensionEntryKind(of: $0.key), definitionName: .typeExtension($0.key)) }
         let protocolExtensionName = try indexer.protocolExtensionDefinitions.filter { ($0.key.protocolName.map { indexer.allProtocolDefinitions[$0] == nil } ?? false) && !objcProtocolExtensionNames.contains($0.key) }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .protocolExtension($0.key)) }
         let typeAliasExtensionName = try indexer.typeAliasExtensionDefinitions.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeAliasExtension($0.key)) }
-        let conformanceExtensionName = try indexer.conformanceExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftConformance, definitionName: .conformance($0.key)) }
+        let conformanceExtensionName = try indexer.conformanceExtensionDefinitions.keys
+            .map { extensionName in (extensionName, listedConformanceDefinitions(for: extensionName)) }
+            .filter { !$0.1.isEmpty }
+            .map { try makeRuntimeObject(for: $0.1, extensionName: $0.0, kind: conformanceEntryKind(of: $0.0), definitionName: .conformance($0.0)) }
         // A class whose only conformances here are Objective-C ones gets an
         // entry of its own; one with conformance extensions prints them in
         // that entry (`printedDefinitions(for:)`).
@@ -317,6 +324,76 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// descriptor whose parent chain cannot be read counts as not imported.
     private func isCImported(_ typeDefinition: TypeDefinition) -> Bool {
         (try? typeDefinition.typeContextDescriptorWrapper.contextDescriptor.isCImportedContextDescriptor(in: machO.context)) ?? false
+    }
+
+    /// Whether `typeName` names a C-imported type this image carries a
+    /// descriptor of.
+    private func isCImported(_ typeName: SwiftDeclaration.TypeName) -> Bool {
+        indexer.allTypeDefinitions[typeName].map(isCImported) ?? false
+    }
+
+    /// The extensions a type's entry prints after the type: every extension
+    /// and conformance of a type this image declares, and only the
+    /// conformances the Clang importer synthesized of a C-imported type. The
+    /// image's own extensions and conformances of a C-imported type are
+    /// entries of their own (`allObjects()`, `listedConformanceDefinitions(for:)`).
+    private func typeEntryExtensionDefinitions(of typeName: SwiftDeclaration.TypeName) -> [ExtensionDefinition] {
+        let conformanceDefinitions = indexer.conformanceExtensionDefinitions[typeName.extensionName] ?? []
+        guard !isCImported(typeName) else {
+            return conformanceDefinitions.filter(Self.isSynthesizedByClangImporter)
+        }
+        return (indexer.typeExtensionDefinitions[typeName.extensionName] ?? []) + conformanceDefinitions
+    }
+
+    /// The conformances a conformance entry lists and prints: every one of a
+    /// type outside this image, only the image's own of a C-imported type, and
+    /// none of a type this image declares, whose entry prints them
+    /// (`typeEntryExtensionDefinitions(of:)`). The list, its interface and its
+    /// member addresses all read it, so they never disagree.
+    private func listedConformanceDefinitions(for extensionName: SwiftDeclaration.ExtensionName) -> [ExtensionDefinition] {
+        guard let typeName = extensionName.typeName else { return [] }
+        let definitions = indexer.conformanceExtensionDefinitions[extensionName] ?? []
+        if indexer.allTypeDefinitions[typeName] == nil {
+            return definitions
+        }
+        guard isCImported(typeName) else { return [] }
+        return definitions.filter { !Self.isSynthesizedByClangImporter($0) }
+    }
+
+    /// The kind of an extension entry: the kind of the extended type's own
+    /// entry when this image carries the type's descriptor — after
+    /// `allObjects()`, only a C-imported type — and the name's kind otherwise.
+    /// The descriptor decides because the name can disagree with it: Swift
+    /// mangles an imported `NS_ENUM` with a struct's suffix
+    /// (`So13NSControlSizeV`), so `NSControlSize`'s extension would be listed
+    /// as a struct's beside the enum it extends.
+    private func extensionEntryKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind {
+        extendedTypeKind(of: extensionName).map { .swift(.extension($0)) } ?? extensionName.runtimeObjectKindOfSwiftExtension
+    }
+
+    /// The kind of a conformance entry, decided as `extensionEntryKind(of:)`
+    /// decides an extension entry's.
+    private func conformanceEntryKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind {
+        extendedTypeKind(of: extensionName).map { .swift(.conformance($0)) } ?? extensionName.runtimeObjectKindOfSwiftConformance
+    }
+
+    /// The kind of the type entry this image lists for the type
+    /// `extensionName` extends, or `nil` when it lists none.
+    private func extendedTypeKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind.Swift.Kind? {
+        guard let typeName = extensionName.typeName,
+              let typeDefinition = indexer.allTypeDefinitions[typeName],
+              case .swift(.type(let typeKind)) = typeDefinition.typeName.runtimeObjectKind
+        else { return nil }
+        return typeKind
+    }
+
+    /// Whether the Clang importer synthesized the conformance — the
+    /// `RawRepresentable`, `Equatable` and the like every module that uses an
+    /// imported type gets a copy of — rather than the image declaring it.
+    /// Swift marks exactly those `isSynthesizedNonUnique`
+    /// (`NormalProtocolConformance::isSynthesizedNonUnique()`).
+    private static func isSynthesizedByClangImporter(_ definition: ExtensionDefinition) -> Bool {
+        definition.protocolConformanceDescriptor?.layout.flags.isSynthesizedNonUnique ?? false
     }
 
     private func makeRuntimeObject(for extensionDefintions: [ExtensionDefinition], extensionName: ExtensionName, kind: RuntimeObjectKind, definitionName: InterfaceDefinitionName) throws -> RuntimeObject {
@@ -397,12 +474,13 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // Their parent is an extension context, so upstream files them under
         // `typeExtensionDefinitions`, not `typeChildren`. An extension keyed by
         // this very type name extends it from another module without
-        // constraints — in practice a C-imported type, whose descriptor lives in
-        // this image — and `allObjects()` folds such an extension into the
-        // type's entry instead of listing it, so these would otherwise appear
-        // nowhere. A constrained extension is keyed by the bound generic type,
-        // stays listed on its own and never reaches here.
-        let extensionDefinitions = typeDefinition.isSpecialized ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
+        // constraints, and `allObjects()` folds it into the type's entry, so
+        // these would otherwise appear nowhere. The exception is a C-imported
+        // type: its extensions are entries of their own, which carry these
+        // (`makeRuntimeObject(for:extensionName:kind:definitionName:)`). A
+        // constrained extension is keyed by the bound generic type, stays
+        // listed on its own and never reaches here.
+        let extensionDefinitions = typeDefinition.isSpecialized || isCImported(typeDefinition) ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
         let childTypeNames = Set(typeDefinition.typeChildren.map(\.typeName))
         let extensionTypeChildren = try extensionDefinitions.flatMap(\.types)
             .filter { !childTypeNames.contains($0.typeName) }
@@ -903,14 +981,12 @@ extension RuntimeSwiftSection {
         case .rootType(let rootTypeName):
             guard let typeDefinition = indexer.rootTypeDefinitions[rootTypeName] else { throw Error.invalidRuntimeObject }
             return [.type(typeDefinition)]
-                + (indexer.typeExtensionDefinitions[rootTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
-                + (indexer.conformanceExtensionDefinitions[rootTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
+                + typeEntryExtensionDefinitions(of: rootTypeName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: rootTypeName.extensionName)
         case .childType(let childTypeName):
             guard let typeDefinition = indexer.allTypeDefinitions[childTypeName] else { throw Error.invalidRuntimeObject }
             return [.type(typeDefinition)]
-                + (indexer.typeExtensionDefinitions[childTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
-                + (indexer.conformanceExtensionDefinitions[childTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
+                + typeEntryExtensionDefinitions(of: childTypeName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: childTypeName.extensionName)
         case .rootProtocol(let rootProtocolName):
             guard let definition = indexer.rootProtocolDefinitions[rootProtocolName] else { throw Error.invalidRuntimeObject }
@@ -935,7 +1011,7 @@ extension RuntimeSwiftSection {
             guard let definitions = indexer.typeAliasExtensionDefinitions[typeAliasExtensionName] else { throw Error.invalidRuntimeObject }
             return definitions.map(PrintedDefinition.extension)
         case .conformance(let conformanceExtensionName):
-            let definitions = (indexer.conformanceExtensionDefinitions[conformanceExtensionName] ?? []).map(PrintedDefinition.extension)
+            let definitions = listedConformanceDefinitions(for: conformanceExtensionName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: conformanceExtensionName)
             guard !definitions.isEmpty else { throw Error.invalidRuntimeObject }
             return definitions
@@ -1230,7 +1306,7 @@ extension RuntimeSwiftSection {
         case .typeAliasExtension(let extName):
             indexer.typeAliasExtensionDefinitions[extName]?.forEach { collect(from: $0) }
         case .conformance(let extName):
-            indexer.conformanceExtensionDefinitions[extName]?.forEach { collect(from: $0) }
+            listedConformanceDefinitions(for: extName).forEach { collect(from: $0) }
         }
 
         #log(.debug, "Found \(result.count, privacy: .public) member addresses")

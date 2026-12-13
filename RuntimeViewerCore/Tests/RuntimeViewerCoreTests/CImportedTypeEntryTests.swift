@@ -2,6 +2,19 @@ import Foundation
 import Testing
 import RuntimeViewerCore
 
+/// A protocol for this test bundle to conform an enum imported from C to.
+protocol CImportedEnumConformanceFixture {}
+
+/// An extension and a conformance this test bundle gives `ComparisonResult`,
+/// Foundation's `NS_CLOSED_ENUM` `NSComparisonResult`, which Swift mangles with
+/// a struct's suffix (`So18NSComparisonResultV`) although its descriptor is an
+/// enum's. The conformance makes the bundle carry the type's descriptor.
+extension ComparisonResult: CImportedEnumConformanceFixture {}
+
+extension ComparisonResult {
+    static var cImportedEnumExtensionFixture: Int { 0 }
+}
+
 /// The Swift list marks the types an image imports from C and Objective-C
 /// headers (`RuntimeObject.Properties.isCImported`), which the sidebar's
 /// Filter Scope hides or keeps alone (proposal `c-imported-type-filter`).
@@ -79,6 +92,122 @@ struct CImportedTypeEntryTests {
         let interface = try #require(try await engine.interface(for: token, options: .init()), "The jump found no interface")
 
         #expect(interface.object.properties.contains(.isCImported))
+    }
+
+    // MARK: - The image's own extensions and conformances
+
+    /// A member of the overlay's extension of `AudioChannelLayout`, which the
+    /// imported struct itself does not have.
+    private static let ownExtensionMemberName = "sizeInBytes"
+
+    private static func object(in objects: [RuntimeObject], kind: RuntimeObjectKind, endingWith nameSuffix: String) throws -> RuntimeObject {
+        try #require(
+            objects.first { $0.kind == kind && $0.displayName.hasSuffix(nameSuffix) },
+            "No \(kind) entry for \(nameSuffix); listed: \(objects.filter { $0.displayName.contains(nameSuffix) }.map { "\($0.kind) \($0.displayName)" })"
+        )
+    }
+
+    private static func interfaceText(of object: RuntimeObject, in engine: RuntimeEngine) async throws -> String {
+        let interface = try await engine.interface(for: object, options: .init())
+        return try #require(interface?.interfaceString.string, "No interface for \(object.kind) \(object.displayName)")
+    }
+
+    @Test("the image's own extension of a C type is listed as an extension entry without the flag")
+    func ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-own-extension-entry")
+        let objects = try await Self.allObjects(in: engine)
+
+        let extensionEntry = try Self.object(in: objects, kind: .swift(.extension(.struct)), endingWith: "AudioChannelLayout")
+
+        #expect(!extensionEntry.properties.contains(.isCImported))
+        #expect(try await Self.interfaceText(of: extensionEntry, in: engine).contains(Self.ownExtensionMemberName))
+    }
+
+    @Test("extension and conformance entries never carry the flag")
+    func extensionAndConformanceEntriesNeverCarryTheFlag() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-extension-entries-unflagged")
+        let objects = try await Self.allObjects(in: engine)
+
+        let extensionAndConformanceEntries = objects.filter {
+            switch $0.kind {
+            case .swift(.extension), .swift(.conformance): true
+            default: false
+            }
+        }
+        try #require(!extensionAndConformanceEntries.isEmpty, "libswiftCoreAudio should list extension and conformance entries")
+        let flaggedEntries = extensionAndConformanceEntries.filter { $0.properties.contains(.isCImported) }
+        #expect(flaggedEntries.isEmpty, "Flagged: \(flaggedEntries.map { "\($0.kind) \($0.displayName)" })")
+    }
+
+    @Test("a C type's entry prints neither the image's own extension of it nor the types declared there")
+    func cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-type-entry-without-own-extension")
+        let objects = try await Self.allObjects(in: engine)
+        let typeEntry = try Self.object(in: objects, kind: .swift(.type(.struct)), endingWith: Self.importedStructName)
+
+        let interfaceText = try await Self.interfaceText(of: typeEntry, in: engine)
+
+        #expect(interfaceText.contains("AudioChannelLayout"))
+        #expect(!interfaceText.contains(Self.ownExtensionMemberName))
+        #expect(!typeEntry.children.contains { $0.displayName.hasSuffix("AudioChannelLayout.UnsafePointer") })
+    }
+
+    /// `AudioChannelFlags` is an option set; its conformances are the ones the
+    /// Clang importer gives every imported option set.
+    @Test("conformances the Clang importer synthesized stay in the C type's entry")
+    func synthesizedConformancesStayInTheTypeEntry() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-synthesized-conformances")
+        let objects = try await Self.allObjects(in: engine)
+        let typeEntry = try Self.object(in: objects, kind: .swift(.type(.struct)), endingWith: "__C.AudioChannelFlags")
+
+        #expect(try await Self.interfaceText(of: typeEntry, in: engine).contains("RawRepresentable"))
+        #expect(!objects.contains { $0.kind == .swift(.conformance(.struct)) && $0.displayName.hasSuffix("AudioChannelFlags") })
+    }
+
+    /// The overlay makes `AudioObjectPropertyAddress` `Hashable` itself; the
+    /// Clang importer gives a plain C struct no such conformance.
+    @Test("the image's own conformance of a C type is listed as a conformance entry, not in the type's entry")
+    func ownConformanceOfACImportedTypeIsListedAsAConformanceEntry() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-own-conformance-entry")
+        let objects = try await Self.allObjects(in: engine)
+        let typeEntry = try Self.object(in: objects, kind: .swift(.type(.struct)), endingWith: "__C.AudioObjectPropertyAddress")
+        let conformanceEntry = try Self.object(in: objects, kind: .swift(.conformance(.struct)), endingWith: "AudioObjectPropertyAddress")
+
+        #expect(!conformanceEntry.properties.contains(.isCImported))
+        #expect(try await Self.interfaceText(of: conformanceEntry, in: engine).contains("Hashable"))
+        #expect(!(try await Self.interfaceText(of: typeEntry, in: engine).contains("Hashable")))
+    }
+
+    /// This test bundle's image, which extends an imported enum (see
+    /// `CImportedEnumConformanceFixture`).
+    private static let testBundlePath: String = {
+        var information = Dl_info()
+        guard dladdr(#dsohandle, &information) != 0, let fileName = information.dli_fname else { return "" }
+        return String(cString: fileName)
+    }()
+
+    @Test("the image's own extension and conformance of an imported enum are listed as an enum's")
+    func entriesOfAnImportedEnumHaveTheEnumsKind() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "test-c-imported-enum-entry-kinds")
+        try await engine.connect()
+        let objects = try await engine.objects(in: Self.testBundlePath).flatMap(\.withAllDescendants)
+        let typeEntry = try Self.object(in: objects, kind: .swift(.type(.enum)), endingWith: "NSComparisonResult")
+
+        #expect(typeEntry.properties.contains(.isCImported))
+        #expect(objects.contains { $0.kind == .swift(.extension(.enum)) && $0.displayName.hasSuffix("NSComparisonResult") })
+        #expect(objects.contains { $0.kind == .swift(.conformance(.enum)) && $0.displayName.hasSuffix("NSComparisonResult") })
+        #expect(!objects.contains { $0.kind == .swift(.extension(.struct)) && $0.displayName.hasSuffix("NSComparisonResult") })
+    }
+
+    @Test("the members of the image's own extension of a C type have addresses")
+    func memberAddressesOfAnOwnExtensionAreReported() async throws {
+        let engine = try await Self.makeEngine(engineID: "test-c-imported-own-extension-member-addresses")
+        let objects = try await Self.allObjects(in: engine)
+        let extensionEntry = try Self.object(in: objects, kind: .swift(.extension(.struct)), endingWith: "AudioChannelLayout")
+
+        let memberAddresses = try await engine.memberAddresses(for: extensionEntry, memberName: nil)
+
+        #expect(memberAddresses.contains { $0.name.contains(Self.ownExtensionMemberName) }, "Members: \(memberAddresses.map(\.name))")
     }
 }
 

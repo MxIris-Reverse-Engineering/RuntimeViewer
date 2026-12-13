@@ -20,17 +20,21 @@ struct CImportedTypeNameSpellingEngineTests {
         runtimeObjects.flatMap { [$0] + flattened($0.children) }
     }
 
-    /// One engine for the suite, with AttributeGraph's `AGWeakAttribute` as the engine lists it.
-    private static let shared = Task<(engine: RuntimeEngine, weakAttribute: RuntimeObject), any Error> {
+    /// One engine for the suite, with AttributeGraph's `AGWeakAttribute` as the engine lists it: the
+    /// imported struct's entry, and the entry of the conformances AttributeGraph's Swift part gives
+    /// it, which are listed apart from the imported type (proposal `c-imported-type-filter`).
+    private static let shared = Task<(engine: RuntimeEngine, weakAttribute: RuntimeObject, weakAttributeConformances: RuntimeObject), any Error> {
         let engine = RuntimeEngine(source: .local, engineID: "CImportedTypeNameSpellingEngineTests")
         try await engine.connect()
         try await engine.loadImage(at: attributeGraphPath)
         let objects = flattened(try await engine.objects(in: attributeGraphPath))
         let listedNames: Set<String> = ["AGWeakAttribute", "__C.AGWeakAttribute", "AnyWeakAttribute"]
-        guard let weakAttribute = objects.first(where: { $0.kind.isSwift && listedNames.contains($0.displayName) }) else {
+        guard let weakAttribute = objects.first(where: { $0.kind == .swift(.type(.struct)) && listedNames.contains($0.displayName) }),
+              let weakAttributeConformances = objects.first(where: { $0.kind == .swift(.conformance(.struct)) && listedNames.contains($0.displayName) })
+        else {
             throw FixtureMissing()
         }
-        return (engine, weakAttribute)
+        return (engine, weakAttribute, weakAttributeConformances)
     }
 
     private static func options(spelling: SwiftGenerationOptions.CImportedTypeNameSpelling, marksCImportedTypeNames: Bool = false, marksCommentStructure: Bool = false) -> RuntimeObjectInterface.GenerationOptions {
@@ -42,8 +46,13 @@ struct CImportedTypeNameSpellingEngineTests {
     }
 
     private static func interface(_ options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface {
-        let (engine, weakAttribute) = try await shared.value
+        let (engine, weakAttribute, _) = try await shared.value
         return try #require(try await engine.interface(for: weakAttribute, options: options))
+    }
+
+    private static func conformancesInterface(_ options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface {
+        let (engine, _, weakAttributeConformances) = try await shared.value
+        return try #require(try await engine.interface(for: weakAttributeConformances, options: options))
     }
 
     private static func text(of name: RuntimeInterfaceCImportedTypeName, in interface: RuntimeObjectInterface) -> String {
@@ -88,9 +97,11 @@ struct CImportedTypeNameSpellingEngineTests {
         let text = interface.interfaceString.string
         #expect(text.contains("struct AnyWeakAttribute"), "\(text)")
         #expect(text.contains("AnyWeakAttribute.__Unnamed_struct__details"), "\(text)")
-        #expect(text.contains("extension AnyWeakAttribute: "), "\(text)")
         #expect(!text.contains("AGWeakAttribute"), "\(text)")
         #expect(interface.cImportedTypeNames == nil)
+        let conformancesText = try await Self.conformancesInterface(Self.options(spelling: .swiftName)).interfaceString.string
+        #expect(conformancesText.contains("extension AnyWeakAttribute: "), "\(conformancesText)")
+        #expect(!conformancesText.contains("AGWeakAttribute"), "\(conformancesText)")
     }
 
     @Test("Spelling C names prints the names the binary mangles")
@@ -98,8 +109,10 @@ struct CImportedTypeNameSpellingEngineTests {
         let text = try await Self.interface(Self.options(spelling: .cName)).interfaceString.string
         #expect(text.contains("struct AGWeakAttribute"), "\(text)")
         #expect(text.contains("__C.AGWeakAttribute.__Unnamed_struct__details"), "\(text)")
-        #expect(text.contains("extension __C.AGWeakAttribute: "), "\(text)")
         #expect(!text.contains("AnyWeakAttribute"), "\(text)")
+        let conformancesText = try await Self.conformancesInterface(Self.options(spelling: .cName)).interfaceString.string
+        #expect(conformancesText.contains("extension __C.AGWeakAttribute: "), "\(conformancesText)")
+        #expect(!conformancesText.contains("AnyWeakAttribute"), "\(conformancesText)")
     }
 
     @Test("A marked interface carries both names of the declared type, at the name it prints")

@@ -114,9 +114,10 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
         /// Objective-C class.
         public static let isNotExported = Self(.isNotExported)
 
-        /// Marks a Swift struct or enum whose descriptor sits in the Clang
-        /// importer's `__C` or `__C_Synthesized` module: a type imported from
-        /// a C or Objective-C header, which the image carries a copy of only
+        /// Marks a Swift type whose descriptor sits in the Clang importer's
+        /// `__C` or `__C_Synthesized` module: a struct or enum imported from a
+        /// C or Objective-C header, or a class it makes of a Core Foundation
+        /// type (`CFStringRef`), which the image carries a copy of only
         /// because it uses the type's metadata. Nothing in the metadata says
         /// which image or module declared the type, so this is all the list
         /// can tell about its origin. The image's own extensions and
