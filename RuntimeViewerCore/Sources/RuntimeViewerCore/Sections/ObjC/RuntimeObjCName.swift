@@ -6,7 +6,6 @@ import ObjCTypeDecodeKit
 import OrderedCollections
 import Semantic
 import SwiftInspection
-import Utilities
 import MetaCodable
 
 import ObjCDeclarationRendering
