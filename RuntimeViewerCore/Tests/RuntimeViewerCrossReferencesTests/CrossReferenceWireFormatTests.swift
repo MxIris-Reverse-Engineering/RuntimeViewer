@@ -64,6 +64,43 @@ struct CrossReferenceWireFormatTests {
         }
     }
 
+    @Test("A disassembly request's text style survives a round trip", arguments: [
+        (RuntimeDisassemblyTextStyle.aligned, "aligned"),
+        (.compact, "compact"),
+    ])
+    func theStyleRoundTrips(style: RuntimeDisassemblyTextStyle, wireName: String) throws {
+        let command = RuntimeCrossReferences.DisassembleCommand(
+            function: .name("-[NSOperation start]"),
+            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            style: style
+        )
+        let decoded = try roundTrip(command)
+        #expect(decoded.style == style)
+        #expect(decoded.function == command.function)
+        #expect(decoded.imagePath == command.imagePath)
+        // The raw values are the wire form.
+        #expect(try JSONEncoder().encode(style) == Data("\"\(wireName)\"".utf8))
+    }
+
+    @Test("A disassembly request from a peer that predates the text style decodes as aligned")
+    func aDisassembleCommandWithoutAStyleDecodesAsAligned() throws {
+        let command = RuntimeCrossReferences.DisassembleCommand(
+            function: .address(0x1_80BF_F334),
+            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            style: .compact
+        )
+        // What an earlier build sends: the same request without the field.
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(command)) as? [String: Any])
+        try #require(fields.removeValue(forKey: "style") != nil)
+        let earlierRequest = try JSONSerialization.data(withJSONObject: fields)
+
+        let decoded = try JSONDecoder().decode(RuntimeCrossReferences.DisassembleCommand.self, from: earlierRequest)
+
+        #expect(decoded.style == .aligned)
+        #expect(decoded.function == command.function)
+        #expect(decoded.imagePath == command.imagePath)
+    }
+
     @Test("A function list and a disassembly survive a round trip, a context and every optional field included")
     func functionResultsRoundTrip() throws {
         let imagePath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"

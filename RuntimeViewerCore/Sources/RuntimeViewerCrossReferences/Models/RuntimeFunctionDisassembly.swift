@@ -10,7 +10,8 @@ public struct RuntimeFunctionDisassembly: Hashable, Codable, Sendable {
     /// disassemble` prints: a header line, then one line per instruction,
     /// Capstone's operands, addresses included, and a comment at the end
     /// of each line naming what a call or a branch reaches and every other
-    /// address an instruction makes.
+    /// address an instruction makes — laid out in the
+    /// ``RuntimeDisassemblyTextStyle`` the request asked for.
     public let text: String
 
     public init(function: RuntimeFunctionRow, text: String) {

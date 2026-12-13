@@ -130,6 +130,22 @@ struct CrossReferenceFunctionCatalogTests {
         #expect(disassembly.function.context == nil)
     }
 
+    @Test("The compact style disassembles to MachOSwiftSection's compact text, word for word")
+    func compactDisassemblyIsTheLibrarysCompactText() async throws {
+        let function = try Self.function(named: "-[NSOperation start]", inImageAt: Self.foundationPath)
+        let functionDisassembly = try Self.analyzer.disassembly(of: function)
+        let expectedText = functionDisassembly.annotatedText(style: .compact)
+        // The two styles must differ for the comparison to say which one the
+        // engine printed.
+        try #require(expectedText != functionDisassembly.annotatedText())
+
+        let disassembly = try await Self.makeEngine("disassemble-compact").disassembly(of: .name("-[NSOperation start]"), inImageAt: Self.foundationPath, style: .compact)
+
+        #expect(disassembly.text == expectedText)
+        #expect(disassembly.function.address == "0x" + String(function.location.address, radix: 16))
+        #expect(disassembly.function.name == "-[NSOperation start]")
+    }
+
     @Test("An address anywhere in a function picks that function")
     func disassemblyByAddressPicksTheFunctionHoldingIt() async throws {
         let function = try Self.function(named: "-[NSOperation start]", inImageAt: Self.foundationPath)

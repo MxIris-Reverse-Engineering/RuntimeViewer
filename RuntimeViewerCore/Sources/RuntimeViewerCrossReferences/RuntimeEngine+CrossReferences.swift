@@ -138,12 +138,17 @@ extension RuntimeEngine {
     /// reaches and every other address an instruction makes. A function nothing names is headed with who
     /// calls it and where its address is taken, which takes a scan of the
     /// whole image's code. Throws for a peer older than the command.
+    ///
+    /// `style` lays the text out as `swift-section disassemble` does, or as
+    /// its `--compact` does. A peer that predates the style ignores it and
+    /// answers with the aligned text.
     public func disassembly(
         of function: RuntimeFunctionSelector,
-        inImageAt imagePath: String
+        inImageAt imagePath: String,
+        style: RuntimeDisassemblyTextStyle = .aligned
     ) async throws -> RuntimeFunctionDisassembly {
         try checkCrossReferencesAreServed(.crossReferenceDisassemble)
-        return try await dispatch(RuntimeCrossReferences.DisassembleCommand(function: function, imagePath: imagePath))
+        return try await dispatch(RuntimeCrossReferences.DisassembleCommand(function: function, imagePath: imagePath, style: style))
     }
 }
 
