@@ -8,7 +8,6 @@ import OrderedCollections
 import Semantic
 import SwiftInspection
 import SwiftObjCInterop
-import Utilities
 import MetaCodable
 
 /// `ObjCGenerationOptions`, the ObjC interface indexer and the whole
