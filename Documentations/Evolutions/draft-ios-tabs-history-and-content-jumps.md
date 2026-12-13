@@ -50,7 +50,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 
 ### 标签：导航栏上的一个标签按钮
 
-- 每一页导航栏的最右侧是标签按钮（`square.on.square`），点一下弹出菜单。第一段列出窗口的全部标签，图标和标题与 Mac 的标签栏一样，当前标签打勾，选中即 `.switchTab`；第二段是 New Tab（`.newTab`）、Close Tab（`.closeTab`，作用于当前标签），有两个以上标签时多一项 Close Other Tabs。只有一个标签时按钮照样在，好让人新建标签。iPhone 与 iPad 一样，iPad 的标签条随「5e iPad 多栏编辑区」那一篇来。
+- 每一页导航栏的最右侧是标签按钮（`square.on.square`），点一下弹出菜单。第一段列出窗口的全部标签，图标和标题与 Mac 的标签栏一样，当前标签打勾，选中即 `.switchTab`；第二段是 New Tab（`.newTab`）、Close Tab（`.closeTab`，作用于当前标签；只有一个标签时灰掉，窗口唯一一栏的最后一个标签不会被关掉），有两个以上标签时多一项 Close Other Tabs。只有一个标签时按钮照样在，好让人新建标签。iPhone 与 iPad 一样，iPad 的标签条随「5e iPad 多栏编辑区」那一篇来。
 - 前进与标签两个按钮属于窗格：窗格的 `EditorPaneViewModel` 绑在内容栏的导航控制器上，导航控制器为每一页做一份按钮，并在窗格的状态变化时更新全部在世的按钮。页面把它们放在自己的按钮（查找、加载指示）右边。
 - iOS 的窗口照 Mac 的结构多一层编辑区协调器：主协调器把路由交给它，它把窗格的 ViewModel 绑到导航控制器上，再让内容协调器对齐导航栈。窗口只有一栏，栏的 ID 在建窗口时取；编辑区只在 `.switchEngine` 时整个换掉，iOS 的窗口还不发这条路由（切换来源在 5d）。
 
@@ -472,11 +472,11 @@ extension UIKitViewController {
    - 验收：`xcodebuild` 编 `RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS` → 退出码 0；界面——要你看（或你授权后我用 sim-use 在 iPhone 与 iPad 模拟器上走）：iPad 上 A → 链接 B → 链接 C，返回到 B，前进到 C；长按返回键选 A，再长按前进键能选 B、C
    - 证据：`RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`RuntimeViewer visionOS` 三个 scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 `AppTargetBoundaryTests|CrossPlatformSourceGuardTests|AppCoreBoundaryTests` 14 例通过。界面要你看：iPad 上 A → B → C，返回到 B、前进到 C，长按返回键选 A、长按前进键能选 B、C，前进没有下一步时灰掉，Generated Interface 那一步回来仍是 Swift 形式
 
-7. **标签按钮** —— 第 22 行（标签部分）
+7. **标签按钮**（完成） —— 第 22 行（标签部分）
    - 依赖：步骤 6
    - 行为：标签菜单列出全部标签、当前的打勾；New Tab 换成空标签的占位页；切换标签换栈不带动画，各标签的历史互不影响；Close Tab 后显示相邻标签；Close Other Tabs 只在两个以上标签时出现
    - 验收：iOS 三个 scheme 编过 → 退出码 0；界面——要你看（或授权后模拟器）：开两个标签各走两步，来回切换，各自的返回与前进正确
-   - 证据：
+   - 证据：三个 iOS scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 14 例通过。界面要你看：两个标签各走两步、来回切换，各自的返回与前进正确；New Tab 换成占位页；Close Tab 后显示相邻标签；只有一个标签时 Close Tab 灰掉、Close Other Tabs 不出现
 
 8. **侧栏：按布局点击，长按开新标签** —— 第 29 行
    - 依赖：步骤 4、7
@@ -530,3 +530,4 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | `menuImage` 不加 `@MainActor`，另有 `package` 的 `menuSymbol` | 实现时定。`SystemSymbol.image` 本身不是 main actor 隔离的；测试经 `menuSymbol` 逐项核对符号名。 |
 | 2026-12-13 | 页面标题只取步的 `historyTitle`，不再绑 `ContentTextViewModel` 的对象名 | 实现时定。一页的对象不会变；绑对象名会让 Generated Interface 那页丢掉后缀，返回键菜单的标题前后不一。 |
 | 2026-12-13 | 编辑区协调器与内容协调器共用内容导航控制器为根，内容协调器是它的子协调器 | 实现时定。与 Mac 上编辑区协调器持有内容协调器的结构一致；占位页建好即绑定（成本低），对象页首次显示才绑定。 |
+| 2026-12-13 | 只有一个标签时 Close Tab 灰掉 | 实现时定。`EditorArea.closeTab(_:)` 不关唯一一栏的最后一个标签，点了也不会有反应。 |
