@@ -446,11 +446,11 @@ extension UIKitViewController {
    - 验收：`swift test --skip-build --filter NavigationStackChangeTests` → 退出码 0（只有单元测试）
    - 证据：实现前构建失败（`cannot find type 'NavigationStackStep'`）；`swift test --skip-build --filter NavigationStackChangeTests` → 退出码 0，`Test run with 13 tests in 1 suite passed`；守卫与相关套件 66 例通过
 
-3. **窗格的前进、历史与新建标签** —— 第 10–12 行
+3. **窗格的前进、历史与新建标签**（完成） —— 第 10–12 行
    - 依赖：步骤 1
    - 行为：`forwardClickFocusesPaneThenGoesForward`；`historySelectionJumpsInThisPane`；`newTabClickAddsTabToThisPane`；`canGoForwardFollowsThisPanesActiveTab`；`navigationHistoryFollowsTabSwitch`；`tabIconDescriptorMatchesEntry`
    - 验收：`swift test --skip-build --filter EditorPaneViewModelTests` → 退出码 0（只有单元测试）
-   - 证据：
+   - 证据：实现前构建失败（`Output has no member 'canGoForward'`）；`swift test --skip-build --filter EditorPaneViewModelTests` → 退出码 0，`Test run with 17 tests in 1 suite passed`（新 6 例）；边界守卫通过
 
 4. **单栏窗口的对象命令与侧栏两种点击** —— 第 13–15 行
    - 依赖：无
