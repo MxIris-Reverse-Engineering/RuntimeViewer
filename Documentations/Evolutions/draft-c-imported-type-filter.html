@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - Filter Scope 筛出 C 导入类型</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> Filter Scope 筛出 C 导入类型</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-13</dd></div>
+    <div><dt>创建日期</dt><dd>2026-12-13</dd></div>
+    <div><dt>作者</dt><dd>JH</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>所属愿景</dt><dd>无</dd></div>
+    <div><dt>关联提案</dt><dd><a href="0049-scope-filter-all-object-properties.md">0049</a>、<a href="0085-filter-scope-memory.md">0085</a></dd></div>
+    <div><dt>原文</dt><dd><code>draft-c-imported-type-filter.md</code></dd></div>
+    <div><dt>实现分支</dt><dd><code>feature/c-imported-type-filter</code>，worktree 在 <code>.worktrees/RuntimeViewer-CImportedTypeFilter</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>Swift 列表里的 <code>__C.X</code> 条目，也就是从 C / Objective-C 头文件导入、镜像只是用到的结构体与枚举，可以在 Filter Scope 里用新的一行 <strong>Imported from C</strong> 一键排除或只看。镜像给这些 C 类型写的扩展与一致性不再折叠进 <code>__C.X</code> 条目，而是像给别的模块的类型写的扩展一样，另列 Extension / Conformance 条目。所以排除 C 导入类型之后，镜像自己写的代码一行不少。</p>
+  <h3>动机</h3>
+  <ul>
+    <li><strong>列表被别人的类型淹没。</strong>SwiftUI 的 Swift 列表里 <code>__C.AGAttribute</code>、<code>__C.CGPoint</code>、<code>__C.NSAccessibilityRole</code> 这样的条目成片出现，没有一个是 SwiftUI 定义的。</li>
+    <li><strong>按「来源镜像」筛做不到。</strong>元数据里根本没有记录来源；能可靠判定的只有「它是从 C 导入的」。</li>
+    <li><strong>今天整条隐藏会连镜像自己的代码一起藏掉。</strong>SwiftUI 的 <code>NSControlSize.init?(_: ControlSize)</code>、<code>CGVector.init(_:in:by:)</code>、<code>CGPoint: PressableEventValue</code> 都折叠在 <code>__C.X</code> 条目里。离线读 SwiftUI：<code>__C</code> 类型上共有 330 段扩展，其中 195 段是 <code>@retroactive Swift.*</code> 一致性，53 段是只加成员的扩展，6 段是对 SwiftUI 自己协议的一致性（数字里也算进了 Objective-C 类上的扩展，只用来说明规模）。</li>
+  </ul>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">轻量档提案，看过简报点头即可开工</p>
+    <ol>
+      <li>按这份方案开始实现吗？</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 340" role="img" aria-label="Modules and types the change touches">
+    <rect class="group" x="10" y="10" width="570" height="320" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerCore</text>
+    <rect class="box-changed" x="25" y="42" width="260" height="44" rx="6"/><text x="35" y="60">RuntimeObject.Properties</text><text class="caption" x="35" y="77">+ Flag.isCImported = 10</text>
+    <rect class="box-changed" x="25" y="104" width="540" height="214" rx="6"/><text x="35" y="122">RuntimeSwiftSection</text><text class="caption" x="190" y="122">Sections/Swift</text>
+    <rect class="box-added" x="40" y="134" width="245" height="44" rx="6"/><text x="50" y="152">isCImported(_:)</text><text class="caption" x="50" y="169">module is __C / __C_Synthesized</text>
+    <rect class="box-added" x="300" y="134" width="250" height="44" rx="6"/><text x="310" y="152">listedConformanceDefinitions</text><text class="caption" x="310" y="169">C type: own conformances only</text>
+    <rect class="box-changed" x="40" y="190" width="245" height="44" rx="6"/><text x="50" y="208">allObjects()</text><text class="caption" x="50" y="225">C-type extensions get entries</text>
+    <rect class="box-added" x="300" y="190" width="250" height="44" rx="6"/><text x="310" y="208">typeEntryConformanceDefinitions</text><text class="caption" x="310" y="225">C type: synthesized only</text>
+    <rect class="box-changed" x="40" y="246" width="245" height="56" rx="6"/><text x="50" y="264">makeRuntimeObject / print</text><text class="caption" x="50" y="281">flag; no extension children;</text><text class="caption" x="50" y="295">type entry prints imported part</text>
+    <rect class="box-changed" x="300" y="246" width="250" height="56" rx="6"/><text x="310" y="264">memberAddresses</text><text class="caption" x="310" y="281">.conformance uses the same list</text>
+    <rect class="group" x="610" y="10" width="380" height="140" rx="10"/>
+    <text class="group-label" x="622" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-changed" x="625" y="50" width="350" height="44" rx="6"/><text x="635" y="68">RuntimeObjectScope.Property</text><text class="caption" x="635" y="85">+ case cImported · rows(filtering:)</text>
+    <rect class="group" x="610" y="180" width="380" height="150" rx="10"/>
+    <text class="group-label" x="622" y="200">RuntimeViewerUsingAppKit</text>
+    <rect class="box-changed" x="625" y="220" width="350" height="44" rx="6"/><text x="635" y="238">SidebarRuntimeObjectScopeViewController</text><text class="caption" x="635" y="255">"Imported from C" title + tooltip</text>
+    <path class="arrow" d="M 162 134 L 155 88"/>
+    <path class="arrow" d="M 285 64 L 625 70"/>
+    <path class="arrow" d="M 800 94 L 800 220"/>
+  </svg>
+  </div>
+  <p class="figure-caption">Core 给 C 导入类型打新标志并拆出镜像自有的扩展；AppCore 的 Filter Scope 多一行，App 只加这一行的文字。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 250" role="img" aria-label="Sidebar entries before and after for one C type">
+    <rect class="group" x="10" y="10" width="480" height="230" rx="10"/>
+    <text class="group-label" x="22" y="30">before</text>
+    <rect class="box-kept" x="25" y="45" width="450" height="76" rx="6"/><text x="35" y="64">Swift Struct  __C.NSControlSize</text><text class="caption" x="35" y="82">struct NSControlSize · synthesized Equatable / RawRepresentable</text><text class="caption" x="35" y="98">+ SwiftUI's own: extension NSControlSize { init?(_: ControlSize) }</text><text class="caption" x="35" y="113">all folded into one entry</text>
+    <rect class="group" x="510" y="10" width="480" height="230" rx="10"/>
+    <text class="group-label" x="522" y="30">after</text>
+    <rect class="box-changed" x="525" y="45" width="450" height="56" rx="6"/><text x="535" y="64">Swift Struct  __C.NSControlSize</text><text class="caption" x="535" y="82">+ isCImported · declaration + synthesized conformances</text>
+    <rect class="box-added" x="525" y="111" width="450" height="56" rx="6"/><text x="535" y="130">Swift Struct Extension  NSControlSize</text><text class="caption" x="535" y="148">SwiftUI's own: init?(_: ControlSize) · never isCImported</text>
+    <rect class="box-added" x="525" y="177" width="450" height="52" rx="6"/><text x="535" y="196">Swift Struct Conformance  CGPoint</text><text class="caption" x="535" y="214">own conformances only, e.g. PressableEventValue</text>
+  </svg>
+  </div>
+  <p class="figure-caption">以 SwiftUI 为例：排除 Imported from C 后只剩右边两条新增条目，SwiftUI 自己写的代码一行不少。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure figure-narrow">
+  <svg viewBox="0 0 640 330" role="img" aria-label="Filter Scope popover wireframe">
+    <rect class="group" x="10" y="10" width="620" height="310" rx="10"/>
+    <text class="group-label" x="22" y="30">SidebarRuntimeObjectScopeViewController (popover)</text>
+    <rect class="box-kept" x="25" y="44" width="590" height="32" rx="6"/><text x="35" y="64">titleLabel "Filter Scope"</text><text class="caption" x="500" y="64">resetButton</text>
+    <rect class="box-kept" x="25" y="84" width="590" height="44" rx="6"/><text x="35" y="102">kindStack</text><text class="caption" x="35" y="119">Kind: C · C++ · Objective-C · Swift (unchanged)</text>
+    <rect class="box-kept" x="25" y="136" width="590" height="30" rx="6"/><text x="35" y="156">propertyHeaderLabel "Properties"</text>
+    <rect class="box-kept" x="25" y="172" width="590" height="30" rx="6"/><text x="35" y="192">PropertyRow  Generic</text><text class="caption" x="400" y="192">[ Any | Only | Exclude ]</text>
+    <rect class="box-kept" x="25" y="208" width="590" height="30" rx="6"/><text x="35" y="228">…  7 more rows</text>
+    <rect class="box-kept" x="25" y="244" width="590" height="30" rx="6"/><text x="35" y="264">PropertyRow  Not Exported</text><text class="caption" x="400" y="264">[ Any | Only | Exclude ]</text>
+    <rect class="box-added" x="25" y="280" width="590" height="30" rx="6"/><text x="35" y="300">PropertyRow  Imported from C</text><text class="caption" x="400" y="300">[ Any | Only | Exclude ]</text>
+  </svg>
+  </div>
+  <pre><code>  SidebarRuntimeObjectScopeViewController : BaseViewController&lt;SidebarRuntimeObjectScopeViewModel&lt;SidebarRuntimeObjectRoute&gt;&gt;
+    contentStack : VStackView
+      headerRow : HStackView
+        titleLabel : Label                "Filter Scope"
+        resetButton : NSButton            input: reset
+      kindStack : VStackView
+        kindHeaderLabel : Label           "Kind"
+        KindGroupRow                      one per RuntimeObjectScope.KindGroup (unchanged)
+      propertySeparator : HorizontalSeparatorView
+      propertyStack : VStackView          one PropertyRow per RuntimeObjectScope.Property.allCases
+        propertyHeaderLabel : Label       "Properties"
+        PropertyRow : NSView              × 9 existing rows
++       PropertyRow : NSView              property: .cImported; hidden when no object carries .isCImported
++         titleLabel : Label              "Imported from C", tooltip: scopePopoverToolTip
++         segmented : NSSegmentedControl  Any / Only / Exclude → stateChangedRelay → input setPropertyState</code></pre>
+  <p class="figure-caption">弹窗只多一行；镜像里没有 C 导入类型时这一行不出现。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerCore/…/Objects/RuntimeObject.swift</code> · <code>RuntimeObject.Properties</code></td><td><span class="tag tag-changed">修改</span></td><td><code>Flag</code> 加 <code>isCImported = 10</code>，加静态 <code>isCImported</code> 与文档注释</td><td>新标志，位置是线上格式</td><td class="numeric">1</td></tr>
+      <tr><td><code>…/Sections/Swift/RuntimeSwiftSection.swift</code> · <code>isCImported(_:)</code>（两个重载）</td><td><span class="tag tag-added">新增</span></td><td>按 <code>TypeDefinition</code> 或 <code>TypeName</code> 判定是否 C 导入，读失败按否</td><td>标志、拆分、打印共用一处判定</td><td class="numeric">1</td></tr>
+      <tr><td>同上 · <code>makeRuntimeObject(for:isChild:unspecializedTypeName:)</code>、<code>makeRuntimeObject(forMangledTypeName:)</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型的属性加 <code>.isCImported</code></td><td>侧栏条目与跳转目标带同样的标志</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCore/…/RuntimeObjectScope.swift</code> · <code>Property</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>case cImported</code>；<code>rows(filtering:)</code> 加 <code>.isCImported: [.cImported]</code></td><td>穷举 switch 要求每个标志有行</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/…/SidebarRuntimeObjectScopeViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>标题 <code>Imported from C</code> 与 tooltip</td><td>弹窗的行文字</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/RuntimeObjectScopeTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>映射表加一行；Only / Exclude 用例</td><td>守住映射</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCoreTests/CImportedTypeEntryTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>引擎级测试，读 <code>libswiftCoreAudio</code>：标志与拆分</td><td>行为清单</td><td class="numeric">1, 2</td></tr>
+      <tr><td><code>Documentations/Wiki/Browsing-Images-and-Objects.md</code></td><td><span class="tag tag-changed">修改</span></td><td>Filter Scope 表加一行；补一句 C 类型上镜像自己的扩展单独列出</td><td>用户手册与功能同批</td><td class="numeric">1, 2</td></tr>
+      <tr><td><code>RuntimeSwiftSection.swift</code> · <code>typeEntryConformanceDefinitions(of:)</code>、<code>listedConformanceDefinitions(for:)</code></td><td><span class="tag tag-added">新增</span></td><td>按 <code>isSynthesizedNonUnique</code> 给 C 导入类型分一致性；非 C 类型原样返回</td><td>打印、成员地址、列表共用</td><td class="numeric">2</td></tr>
+      <tr><td>同上 · <code>allObjects()</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型的类型扩展照常列条目；一致性条目只在有自有一致性时列，只带自有的</td><td>拆分</td><td class="numeric">2</td></tr>
+      <tr><td>同上 · <code>makeRuntimeObject(for:isChild:unspecializedTypeName:)</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型不再把扩展里的嵌套类型与协议收作子项</td><td>子项跟着扩展条目走</td><td class="numeric">2</td></tr>
+      <tr><td>同上 · <code>printedDefinitions(for:)</code> 的 <code>.rootType</code>、<code>.childType</code>、<code>.conformance</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型条目只打印类型与合成一致性；一致性条目只打印自有的</td><td>拆分</td><td class="numeric">2</td></tr>
+      <tr><td>同上 · 成员地址的 <code>.conformance</code> 分支</td><td><span class="tag tag-changed">修改</span></td><td>与打印取同一份一致性</td><td>两处一致</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCoreTests/SwiftIndexConfigurationTests.swift</code> · <code>typesNestedInAnExtensionOfACImportedTypeAreListed</code></td><td><span class="tag tag-changed">修改</span></td><td>嵌套类型改在 <code>AudioChannelLayout</code> 的扩展条目下找；文档注释改写</td><td>嵌套类型换了父项，仍不能从侧栏消失</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <p><strong>一个新标志。</strong><code>RuntimeObject.Properties</code> 加 <code>isCImported</code>（位 10），只打在描述符所在模块是 <code>__C</code> 或 <code>__C_Synthesized</code> 的 Swift 类型条目上：根类型、嵌套类型，以及跳转与关系结果按 mangled 名物化出来的同一类型。判定只看元数据，不碰类型索引，所以每个引擎、每个平台、每个进程的结果都一样。扩展条目和一致性条目一律不打。</p>
+  <p><strong>C 导入类型上镜像自己的东西另列条目。</strong>对本镜像里有描述符的 C 导入类型：</p>
+  <ul>
+    <li>以它为键的类型扩展，照给别的模块的类型写扩展那样，列成 Extension 条目。扩展里声明的嵌套类型与协议成为这个扩展条目的子项。</li>
+    <li>以它为键的一致性按 <code>isSynthesizedNonUnique</code> 分成两份：编译器合成的留在类型条目里打印；镜像自己写的列成 Conformance 条目，一份都没有就不列。</li>
+    <li>类型条目只打印导入的声明与合成的一致性。</li>
+    <li>打印、成员地址、侧栏列表都从同一对取一致性的函数拿数据，三处不会各算各的。</li>
+  </ul>
+  <p>本镜像定义的类型（非 C 导入），以及别的模块的类型，处理方式都不变。</p>
+  <p><strong>Filter Scope 加一行。</strong><code>RuntimeObjectScope.Property</code> 加 <code>cImported</code>，标题 <strong>Imported from C</strong>。tooltip 说明它选的是从 C 与 Objective-C 头文件导入的 Swift 结构体和枚举，镜像给它们写的扩展另列条目、不算在内。Any / Only / Exclude 语义同其他行；镜像里没有 C 导入类型时这一行不出现。</p>
+  <p><strong>旧版对端。</strong>早于本提案的引擎从不设这个标志，列表照旧折叠，于是这一行不出现。旧版 App 读到新引擎的列表时，不认识的标志位不参与任何判断，多出来的扩展条目照常显示。</p>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>按来源镜像或来源模块筛</strong>：元数据里没有；类型索引只覆盖公开 SDK、要等索引建完，私有框架只能猜。</li>
+    <li><strong>Objective-C 列表里 C 组的 Struct / Union</strong>：同样只是引用，但那是另一份列表、另一种来源。</li>
+    <li><strong>iOS 与 visionOS 的 Filter Scope</strong>：iOS 一族还没有 Filter Scope 界面；拆分出来的条目在那边照样显示。</li>
+    <li><strong>CLI 与 MCP 按属性过滤</strong>：两者现在都不暴露属性标志。</li>
+    <li><strong>改 <code>__C.X</code> 的显示名</strong>：和筛选无关，另说。</li>
+  </ul>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>新标志</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">Flag</span>: <span class="token-type">Int</span>, <span class="token-type">CaseIterable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-comment">// … cases 0 through 9 unchanged</span>
+    <span class="token-keyword">case</span> isNotExported = <span class="token-number">9</span>
+    <span class="token-keyword">case</span> isCImported = <span class="token-number">10</span>
+}
+
+<span class="token-comment">/// Marks a Swift struct or enum whose descriptor sits in the Clang importer's
+/// `__C` or `__C_Synthesized` module: a type imported from a C or Objective-C
+/// header, which the image carries a copy of because it uses its metadata. The
+/// image's own extensions and conformances of such a type are listed as
+/// extension and conformance entries of their own, which never carry it.
+/// Engines of builds from before this flag never set it.</span>
+<span class="token-keyword">public static let</span> isCImported = <span class="token-type">Self</span>(.isCImported)</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>RuntimeSwiftSection 里的判定与分流</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">/// Whether the type's descriptor sits in `__C` or `__C_Synthesized`. A
+/// descriptor that cannot be read counts as not imported.</span>
+<span class="token-keyword">private func</span> isCImported(<span class="token-keyword">_</span> typeDefinition: <span class="token-type">TypeDefinition</span>) -&gt; <span class="token-type">Bool</span> {
+    (<span class="token-keyword">try?</span> typeDefinition.typeContextDescriptorWrapper.contextDescriptor
+        .isCImportedContextDescriptor(in: machO.context)) ?? <span class="token-keyword">false</span>
+}
+
+<span class="token-keyword">private func</span> isCImported(<span class="token-keyword">_</span> typeName: <span class="token-type">TypeName</span>) -&gt; <span class="token-type">Bool</span> {
+    indexer.allTypeDefinitions[typeName].map(isCImported) ?? <span class="token-keyword">false</span>
+}
+
+<span class="token-comment">/// The conformances a type entry prints: every one for a type of this image,
+/// only those ClangImporter synthesized for a C-imported type.</span>
+<span class="token-keyword">private func</span> typeEntryConformanceDefinitions(of typeName: <span class="token-type">TypeName</span>) -&gt; [<span class="token-type">ExtensionDefinition</span>] {
+    <span class="token-keyword">let</span> definitions = indexer.conformanceExtensionDefinitions[typeName.extensionName] ?? []
+    <span class="token-keyword">guard</span> isCImported(typeName) <span class="token-keyword">else</span> { <span class="token-keyword">return</span> definitions }
+    <span class="token-keyword">return</span> definitions.filter(<span class="token-type">Self</span>.isSynthesizedByClangImporter)
+}
+
+<span class="token-comment">/// The conformances a conformance entry lists and prints: every one for a
+/// type outside this image, only the image's own for a C-imported type, none
+/// for a type of this image (its type entry prints them).</span>
+<span class="token-keyword">private func</span> listedConformanceDefinitions(for extensionName: <span class="token-type">ExtensionName</span>) -&gt; [<span class="token-type">ExtensionDefinition</span>] {
+    <span class="token-keyword">let</span> definitions = indexer.conformanceExtensionDefinitions[extensionName] ?? []
+    <span class="token-keyword">guard let</span> typeName = extensionName.typeName <span class="token-keyword">else</span> { <span class="token-keyword">return</span> [] }
+    <span class="token-keyword">if</span> indexer.allTypeDefinitions[typeName] == <span class="token-keyword">nil</span> { <span class="token-keyword">return</span> definitions }
+    <span class="token-keyword">guard</span> isCImported(typeName) <span class="token-keyword">else</span> { <span class="token-keyword">return</span> [] }
+    <span class="token-keyword">return</span> definitions.filter { !<span class="token-type">Self</span>.isSynthesizedByClangImporter($0) }
+}
+
+<span class="token-keyword">private static func</span> isSynthesizedByClangImporter(<span class="token-keyword">_</span> definition: <span class="token-type">ExtensionDefinition</span>) -&gt; <span class="token-type">Bool</span> {
+    definition.protocolConformanceDescriptor?.layout.flags.isSynthesizedNonUnique ?? <span class="token-keyword">false</span>
+}</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>allObjects() 的两处过滤与打印</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">let</span> typeExtensionName = <span class="token-keyword">try</span> indexer.typeExtensionDefinitions
+    .filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == <span class="token-keyword">nil</span> || isCImported($0) } ?? <span class="token-keyword">false</span> }
+    .map { <span class="token-keyword">try</span> makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeExtension($0.key)) }
+<span class="token-keyword">let</span> conformanceExtensionName = <span class="token-keyword">try</span> indexer.conformanceExtensionDefinitions.keys
+    .map { ($0, listedConformanceDefinitions(for: $0)) }
+    .filter { !$0.<span class="token-number">1</span>.isEmpty }
+    .map { <span class="token-keyword">try</span> makeRuntimeObject(for: $0.<span class="token-number">1</span>, extensionName: $0.<span class="token-number">0</span>, kind: $0.<span class="token-number">0</span>.runtimeObjectKindOfSwiftConformance, definitionName: .conformance($0.<span class="token-number">0</span>)) }</code></pre>
+      <p><code>objcCategoryConformanceName</code> 的过滤不动：Objective-C 类别上的一致性只挂在类上，C 结构体与枚举没有。<code>makeRuntimeObject(for:isChild:unspecializedTypeName:)</code> 里取扩展子项的那一行改成 <code>typeDefinition.isSpecialized || isCImported(typeDefinition) ? [] : …</code>。<code>.rootType</code> / <code>.childType</code> 的打印改成 <code>[.type(definition)]</code>，C 导入类型再加 <code>typeEntryConformanceDefinitions(of:)</code>，非 C 类型则照旧加类型扩展与全部一致性。</p>
+    </div>
+  </details>
+  <details>
+    <summary>Filter Scope</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">Property</span>: <span class="token-type">String</span>, <span class="token-type">Hashable</span>, <span class="token-type">CaseIterable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-comment">// … existing cases unchanged</span>
+    <span class="token-keyword">case</span> notExported
+    <span class="token-keyword">case</span> cImported
+}
+
+<span class="token-comment">// rows(filtering:)</span>
+<span class="token-keyword">case</span> .isCImported: <span class="token-keyword">return</span> [.cImported]
+
+<span class="token-comment">// SidebarRuntimeObjectScopeViewController</span>
+<span class="token-keyword">case</span> .cImported: <span class="token-keyword">return</span> <span class="token-string">"Imported from C"</span>
+<span class="token-keyword">case</span> .cImported:
+    <span class="token-keyword">return</span> <span class="token-string">"Swift structs and enums imported from C and Objective-C headers; the image's own extensions and conformances of them are listed separately and are not included"</span></code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>前期调研（9 条）</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>元数据不记来源。</strong>某个模块只要用到一个 C 类型的元数据，编译器就往该模块里放一份描述符副本，运行时按名字去重。描述符的父级是伪模块 <code>__C</code>（合成的类型在 <code>__C_Synthesized</code>），附带的 <code>TypeImportInfo</code> 只有 ABI 名字、符号命名空间和关联实体名，没有 Clang 模块、头文件或镜像。</li>
+        <li><strong>判定「是 C 导入的」已有现成 API</strong>：MachOSwiftSection 的 <code>ContextDescriptorProtocol.isCImportedContextDescriptor(in:)</code>（<code>ContextDescriptorProtocol.swift:52</code>）。</li>
+        <li><strong>类型索引只能部分反查来源，被否</strong>：<code>TypeDatabase.moduleName(forTypeName:)</code>（swift-type-indexing <code>TypeDatabase.swift:249</code>）。公开 SDK 类型查得到；私有框架的类型只能靠「先登记者算数」去猜；只在开了索引的 macOS 进程里有，要等索引建完。</li>
+        <li><strong>编译器合成的一致性有标记</strong>：Swift <code>NormalProtocolConformance::isSynthesizedNonUnique()</code>（<code>swift/lib/AST/ProtocolConformance.cpp:415</code>）只在 ClangImporter 合成时为真，写进 <code>ProtocolConformanceFlags.isSynthesizedNonUnique</code>，能从 <code>ExtensionDefinition.protocolConformanceDescriptor</code> 读到。</li>
+        <li><strong>类型扩展里的成员是镜像自己的（推测）</strong>：合成的成员在类型上下文里 mangle，别的模块写的扩展在扩展上下文里。步骤 2 的验收核对：SwiftUI 的 <code>__C.AGAttribute</code> 拆分后不出现扩展条目。</li>
+        <li><strong>现状代码</strong>：<code>allObjects()</code>（<code>RuntimeSwiftSection.swift:285</code>）只给不在本镜像的类型列扩展条目；<code>makeRuntimeObject</code>（<code>:376</code>）把扩展里的嵌套类型收作子项；<code>printedDefinitions(for:)</code>（<code>:865</code>）把全部扩展打印进类型条目。这是「index C-imported Swift types under one fixed configuration」那次修复引入的。</li>
+        <li><strong>顺带的缺口</strong>：<code>.rootType</code> 的成员地址只从类型定义收集（<code>:1188</code>），折叠进来的自有扩展的成员地址今天拿不到。</li>
+        <li><strong>Filter Scope 的机制</strong>：标志位置是线上格式；<code>rows(filtering:)</code> 穷举；弹窗只显示有对象带着的行；记住的 scope 宽松解码。</li>
+        <li><strong>测试夹具</strong>：<code>libswiftCoreAudio.dylib</code> 的 <code>__C.AudioChannelLayout</code>（自有扩展里嵌套两个类型）、<code>__C.AudioChannelFlags</code>（按推测只有合成的一致性）、<code>__C.AudioObjectPropertyAddress</code>（<code>Hashable</code> 是否合成待步骤 2 实测）。派生数据按 <code>LC_UUID</code> 分目录，不用迁移；iOS 一族没有 Filter Scope 界面。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>Filter Scope 的 Properties 一节多一行 <strong>Imported from C</strong>，只在镜像里有 C 导入类型时出现，默认 Any。</li>
+    <li>Swift 列表：对镜像扩展过的 C 类型，<code>__C.X</code> 旁边多出同名的 Extension 和 / 或 Conformance 条目；<code>__C.X</code> 的内容页不再含镜像自己的扩展；在这些扩展里声明的嵌套类型改挂在扩展条目下。</li>
+    <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变；CLI 输出格式不变，agent 插件的 skill 不用改。</li>
+    <li>Inspector 能显示这些扩展的成员地址了。iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <ul>
+    <li>与其他属性行在同一弹窗、只在用得上的镜像里出现，tooltip 说明范围，Wiki 加一行；默认 Any，不替用户藏东西。</li>
+  </ul>
+  <h3>数据与配置兼容</h3>
+  <ul>
+    <li>记住的 scope 新增 raw value <code>cImported</code>，旧版读到只丢这一条。</li>
+    <li>书签、历史、标签指向 <code>__C.X</code> 与嵌套类型的照常打开（身份没变），嵌套类型只是在侧栏里换了父项。</li>
+    <li>派生数据按产出代码的 <code>LC_UUID</code> 分目录，新构建自然重建。线上格式只多一个标志位，新旧两边互相忽略。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>C 导入类型带上标志，Filter Scope 出现新行</strong> —— 改动地图步骤 1 的各行
+      <ul>
+        <li>依赖：无</li>
+        <li>行为：<code>cImportedStructCarriesTheFlag</code>、<code>typeDeclaredByTheImageDoesNotCarryTheFlag</code>、<code>extensionAndConformanceEntriesNeverCarryTheFlag</code>、<code>jumpTargetOfACImportedTypeCarriesTheFlag</code>、<code>cImportedRowFiltersByTheCImportedFlag</code>、<code>excludingCImportedHidesOnlyFlaggedObjects</code>、<code>onlyCImportedKeepsOnlyFlaggedObjects</code></li>
+        <li>验收：<code>queued-build swift test</code> 跑 <code>CImportedTypeEntryTests</code> 与 <code>RuntimeObjectScopeTests</code> → 退出码 0、新用例全部通过；App target 编译通过（远程构建）。</li>
+        <li>证据：（实现时填）</li>
+      </ul>
+    </li>
+    <li><strong>镜像自己的扩展与一致性另列条目</strong> —— 改动地图步骤 2 的各行
+      <ul>
+        <li>依赖：步骤 1</li>
+        <li>行为：<code>ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry</code>、<code>typesNestedInAnOwnExtensionAreListedUnderTheExtensionEntry</code>、<code>cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions</code>、<code>synthesizedConformancesStayInTheTypeEntry</code>、<code>ownConformanceOfACImportedTypeIsListedAsAConformanceEntry</code>（夹具先用 <code>__C.AudioObjectPropertyAddress: Hashable</code>，实测为合成的就换）、<code>memberAddressesOfAnOwnExtensionAreReported</code></li>
+        <li>验收：<code>queued-build swift test</code> 跑 <code>CImportedTypeEntryTests</code> 与 <code>SwiftIndexConfigurationTests</code> → 退出码 0。再用一个不提交的临时探针测试读 SwiftUI：<code>__C.NSControlSize</code> 的接口里没有 <code>init?(_: SwiftUI.ControlSize)</code>，同名扩展条目里有；<code>__C.AGAttribute</code> 没有扩展条目，也没有一致性条目。</li>
+        <li>证据：（实现时填）</li>
+      </ul>
+    </li>
+  </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">C1. 检查点：在真实镜像里排除 C 导入类型 —— 依赖：步骤 1、2</p>
+    <p>验收：要你看：用这次的 Debug 构建打开 SwiftUI，Filter Scope 里把 <strong>Imported from C</strong> 设成 Exclude，列表里不再有 <code>__C.</code> 开头的 Struct / Enum，<code>NSControlSize</code> 的扩展条目还在；设成 Only，只剩 <code>__C.</code> 条目。证据：（实现时填）</p>
+  </div>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>Objective-C 列表 C 组的结构体与联合体</strong>：同样只是引用，要不要给它们类似的筛选，等有需要再说。</li>
+    <li><strong>在 <code>__C.X</code> 条目上提示类型索引查到的来源模块</strong>：只作提示、不作筛选依据；依赖索引，私有框架查不到。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>4 条，最近一条：可选工序用了带验收</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-13</td><td>Created as Draft</td><td>用户在 SwiftUI 的 Swift 列表里想只看镜像自己定义的类型，<code>__C.X</code> 条目太多</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>不按来源镜像筛</td><td>元数据不记来源；类型索引只覆盖公开 SDK、要等索引建完，私有框架只能猜。改为只判定「是否 C 导入」</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>镜像自己的扩展与一致性另列条目</td><td>用户选定。否了「整条隐藏」：会连 SwiftUI 自己的扩展一起藏掉；也否了「带自有扩展的条目不打标」：Only 时会漏掉这些条目</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>可选工序：用了带验收，没用独立方案对比、做小实验</td><td>合成一致性的判定已在 Swift 编译器源码里查实，没有剩下会改变步骤的技术未知</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
