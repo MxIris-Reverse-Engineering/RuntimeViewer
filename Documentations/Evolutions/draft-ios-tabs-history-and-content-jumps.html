@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - iOS 的标签页、历史与内容区跳转</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> iOS 的标签页、历史与内容区跳转</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-13</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-ios-tabs-history-and-content-jumps.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">动机与调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导航栈就是当前标签的历史：返回和侧滑后退一步，长按返回键可以选更早的步；新加的前进按钮前进一步，长按可以选之后的步。导航栏上的标签按钮列出这个窗口的标签，可以切换、新建、关闭。内容页里点类型名（或长按）弹出的菜单能跳到定义、开到新标签、打开 Generated Interface、拷贝名字；越狱版和 visionOS 用的文本视图第一次有了可点的链接。侧栏的对象行长按有同样的命令。iPad 上点侧栏的对象记进历史；iPhone 上照旧换掉整个历史，返回直接回列表。Mac 版的行为不变。</p>
+  <p>所属愿景：<a href="../Visions/IOSFeatureParity.md">iOS 版功能对齐</a>，第五步「5a 导航」拆成的三篇里的第一篇；Inspector 与跳转栏各是后面一篇。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">批准这份提案，按落地步骤开始实现？</p>
+    <ol>
+      <li>历史呈现、标签呈现、侧栏点击规则、5a 拆三篇都已按你的选择写入；剩下的是整体批准。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-moved"></i>移动</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Architecture of the iOS window after the change">
+    <rect class="group" x="10" y="10" width="560" height="300" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerUsingUIKit (iOS app target)</text>
+    <rect class="box-changed" x="25" y="44" width="272" height="44" rx="6"/><text x="35" y="62">MainCoordinator</text><text class="caption" x="35" y="79">fanOut → EditorAreaCoordinator</text>
+    <rect class="box-kept" x="25" y="104" width="272" height="34" rx="6"/><text x="35" y="126">SidebarCoordinator</text>
+    <rect class="box-changed" x="25" y="150" width="272" height="60" rx="6"/><text x="33" y="168">SidebarRuntimeObjectViewController</text><text class="caption" x="35" y="185">taps split by isCollapsed</text><text class="caption" x="35" y="200">long-press object menu</text>
+    <rect class="box-added" x="305" y="44" width="250" height="44" rx="6"/><text x="315" y="62">EditorAreaCoordinator</text><text class="caption" x="315" y="79">binds EditorPaneViewModel</text>
+    <rect class="box-changed" x="305" y="104" width="250" height="44" rx="6"/><text x="315" y="122">ContentCoordinator</text><text class="caption" x="315" y="139">synchronize(after:)</text>
+    <rect class="box-changed" x="305" y="160" width="250" height="44" rx="6"/><text x="315" y="178">ContentNavigationController</text><text class="caption" x="315" y="195">pane items: tabs, forward</text>
+    <rect class="box-changed" x="305" y="216" width="250" height="80" rx="6"/><text x="315" y="234">Content pages</text><text class="caption" x="315" y="251">+ ContentNavigationStackPage</text><text class="caption" x="315" y="266">SourceEditor: link menu</text><text class="caption" x="315" y="281">UITextView: text item links</text>
+    <path class="arrow" d="M 297 66 L 305 66"/>
+    <path class="arrow" d="M 157 88 L 157 104"/>
+    <path class="arrow" d="M 430 88 L 430 104"/>
+    <path class="arrow" d="M 430 148 L 430 160"/>
+    <path class="arrow" d="M 430 204 L 430 216"/>
+
+    <rect class="group" x="590" y="10" width="400" height="300" rx="10"/>
+    <text class="group-label" x="602" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-added" x="605" y="44" width="370" height="44" rx="6"/><text x="615" y="62">NavigationStackStep, NavigationStackChange</text><text class="caption" x="615" y="79">steps of a tab; none / push / pop / replace</text>
+    <rect class="box-changed" x="605" y="96" width="370" height="34" rx="6"/><text x="615" y="118">EditorArea.historyRoute(afterStackShrankTo:)</text>
+    <rect class="box-changed" x="605" y="138" width="370" height="44" rx="6"/><text x="615" y="156">EditorPaneViewModel</text><text class="caption" x="615" y="173">+ forward, history menu, new tab</text>
+    <rect class="box-changed" x="605" y="190" width="370" height="34" rx="6"/><text x="615" y="212">NavigationHistorySnapshot.init(history:)</text>
+    <rect class="box-changed" x="605" y="232" width="370" height="34" rx="6"/><text x="615" y="254">RuntimeObjectAction.actionsInSinglePaneWindow</text>
+    <rect class="box-changed" x="605" y="270" width="370" height="34" rx="6"/><text x="615" y="292">SidebarRuntimeObjectViewModel + click input</text>
+    <path class="arrow arrow-weak" d="M 555 126 L 605 66"/>
+    <path class="arrow arrow-weak" d="M 555 182 L 605 160"/>
+
+    <rect class="group" x="10" y="330" width="560" height="130" rx="10"/>
+    <text class="group-label" x="22" y="350">RuntimeViewerAppUI</text>
+    <rect class="box-moved" x="25" y="364" width="250" height="44" rx="6"/><text x="35" y="382">RuntimeObjectAction+Menu</text><text class="caption" x="35" y="399">from the macOS app target</text>
+    <rect class="box-changed" x="300" y="364" width="255" height="44" rx="6"/><text x="310" y="382">ContentInterface+Theme</text><text class="caption" x="310" y="399">.textItemTag on UIKit</text>
+
+    <rect class="group" x="590" y="330" width="400" height="130" rx="10"/>
+    <text class="group-label" x="602" y="350">RuntimeViewerUsingAppKit (macOS app)</text>
+    <rect class="box-removed" x="605" y="364" width="370" height="34" rx="6"/><text class="strike" x="615" y="386">Base/RuntimeObjectAction+Menu.swift</text>
+    <rect class="box-changed" x="605" y="408" width="370" height="34" rx="6"/><text x="615" y="430">MainViewModel uses the shared history rows</text>
+  </svg>
+  </div>
+  <p class="figure-caption">iOS 窗口照 Mac 的结构多一层编辑区协调器；对齐导航栈的算法与回报路由放在 AppCore，能在包测试里验。</p>
+<pre><code>ContentSourceEditorViewController ── jump to definition ──► ContentTextViewModel
+  └─► documentState.selectionRouter.trigger(.open(object, in: .focusedTab))
+        DocumentState: editorArea.open → history.record(entry)
+        routeSignal ──► MainCoordinator.fanOut
+                          └─► EditorAreaCoordinator.trigger(.apply(route))
+                                └─► ContentCoordinator.synchronize(after: route)
+                                      current = pages on the navigation controller holding them
+                                      desired = NavigationStackStep.steps(showing: activeTab)
+                                      NavigationStackChange(from: current, to: desired) == .push(step)
+                                      └─► pushViewController(page(step), animated: true)
+
+UINavigationController pops page(s)          (Back, swipe, back button menu)
+  └─► each popped page: leftNavigationStackHandler (next main-queue turn, no parent)
+        └─► ContentCoordinator: topStep = last page still on the stack
+              EditorArea.historyRoute(afterStackShrankTo: topStep)
+                ├─ .jump(toIndex: topStep.index)   first report after a pop
+                └─ nil                             the rest, and every page the coordinator replaced</code></pre>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="Content page wireframe with tabs and forward buttons and their menus">
+    <rect class="group" x="10" y="10" width="560" height="380" rx="10"/>
+    <text class="group-label" x="22" y="30">ContentNavigationController : UINavigationController</text>
+    <rect class="box-kept" x="25" y="44" width="110" height="40" rx="6"/><text x="35" y="62">‹ NSView</text><text class="caption" x="35" y="77">system Back</text>
+    <rect class="box-kept" x="145" y="44" width="120" height="40" rx="6"/><text x="155" y="62">NSWindow</text><text class="caption" x="155" y="77">title</text>
+    <rect class="box-kept" x="275" y="44" width="90" height="40" rx="6"/><text x="285" y="62">loading 🔍</text><text class="caption" x="285" y="77">page items</text>
+    <rect class="box-added" x="375" y="44" width="85" height="40" rx="6"/><text x="385" y="62">›</text><text class="caption" x="385" y="77">forward</text>
+    <rect class="box-added" x="470" y="44" width="85" height="40" rx="6"/><text x="480" y="62">⧉</text><text class="caption" x="480" y="77">tabs</text>
+    <rect class="box-changed" x="25" y="96" width="530" height="280" rx="6"/><text x="35" y="116">ContentSourceEditorViewController / ContentTextViewController</text><text class="caption" x="35" y="133">ContentNavigationStackPage · bound when first shown</text>
+    <text class="caption" x="45" y="170">@interface NSWindow : NSResponder</text>
+    <text class="caption" x="45" y="190">- (void)setContentView:(NSView *)view;   ← tap / hold "NSView": link menu</text>
+
+    <rect class="box-added" x="585" y="10" width="200" height="150" rx="6"/><text x="595" y="30">Tabs menu</text>
+    <text class="caption" x="595" y="50">✓ NSWindow · NSView · …</text><text class="caption" x="595" y="68">→ tabSelected</text>
+    <text class="caption" x="595" y="96">New Tab → newTabClicked</text><text class="caption" x="595" y="114">Close Tab → tabClosed</text><text class="caption" x="595" y="132">Close Other Tabs (2+ tabs)</text>
+    <rect class="box-added" x="795" y="10" width="195" height="150" rx="6"/><text x="805" y="30">Forward menu (hold)</text>
+    <text class="caption" x="805" y="50">NSView · NSCoding</text><text class="caption" x="805" y="68">nearest first</text><text class="caption" x="805" y="86">→ navigationHistorySelected</text><text class="caption" x="805" y="114">tap › → forwardClicked</text>
+    <rect class="box-added" x="590" y="175" width="400" height="160" rx="6"/><text x="600" y="195">Link menu</text>
+    <text class="caption" x="600" y="215">Jump to Definition</text><text class="caption" x="600" y="233">Open in New Tab</text><text class="caption" x="600" y="251">Open Generated Interface (when the target has one)</text><text class="caption" x="600" y="269">Copy Name</text><text class="caption" x="600" y="287">Show Generated Interface / Show Objective-C Interface</text><text class="caption" x="600" y="305">SourceEditor: titles only · text view: hold a link</text>
+  </svg>
+  </div>
+  <pre><code>  MainSplitViewController : UISplitViewController            delegate: MainCoordinator
+    .primary  SidebarNavigationController
+~     SidebarRuntimeObjectViewController : UIKitViewController
+~       UICollectionView (list)    dataSource: rx.sections adapter
+~                                  delegate: SidebarRuntimeObjectViewController
+~                                    contextMenuConfigurationForItemsAt → RuntimeObjectAction menu
+~   .secondary  ContentNavigationController : UINavigationController
+~                                  bound to EditorPaneViewModel (EditorAreaCoordinator)
+~     ContentPlaceholderViewController / ContentSourceEditorViewController
+~       / ContentTextViewController            : ContentNavigationStackPage (+)
+          navigationItem.rightBarButtonItems
++           tabsItem : UIBarButtonItem          menu ← EditorPaneViewModel.tabBarSnapshot
++                                               actions → tabSelected / newTabClicked /
++                                                         tabClosed / tabCommandChosen(.closeOthers)
++           forwardItem : UIBarButtonItem       primaryAction → forwardClicked
++                                               menu ← navigationHistory.forwardItems
++                                                      → navigationHistorySelected
+            findItem, loadingItem               (SourceEditor page only, unchanged)
+~       ContentTextViewController
+~         UITextView                    delegate: ContentTextViewController
++                                         primaryActionFor textItem → runtimeObjectClicked
++                                         menuConfigurationFor textItem → link menu
++                                         editMenuForTextIn → Generated Interface toggle
+~       ContentSourceEditorViewController
+~         bridge.editorView             navigationDelegate: ContentSourceEditorViewController
+~                                         menuActionsForTokenIn → link menu (titles only)</code></pre>
+  <p class="figure-caption">空标签只有占位页（「Select a runtime object」），前进灰掉，标签按钮照样在。iPad 的内容栏与此相同，左边多出侧栏。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <p><code>AC</code> = RuntimeViewerAppCore，<code>AUI</code> = RuntimeViewerAppUI，<code>MAC</code> = macOS App target，<code>IOS</code> = iOS 系列 App target，<code>T</code> = RuntimeViewerAppCoreTests。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>AC/EditorArea/NavigationEntry.swift</code> · <code>historyTitle</code></td><td><span class="tag tag-changed">修改</span></td><td>新增：显示名，Generated Interface 那一步加后缀</td><td>历史菜单与未绑定页的标题共用</td><td class="numeric">1</td></tr>
+      <tr><td><code>AC/Main/NavigationHistorySnapshot.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>NavigationHistoryItem.init(entry:index:)</code>、<code>NavigationHistorySnapshot.init(history:)</code></td><td>Mac 工具栏与 iOS 窗格同一规则</td><td class="numeric">1</td></tr>
+      <tr><td><code>AC/Main/MainViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 <code>historyItem(for:at:)</code>，改用上面的初始化方法</td><td>同上</td><td class="numeric">1</td></tr>
+      <tr><td><code>T/MainViewModelTests.swift</code>、<code>T/NavigationHistoryTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>改测搬家后的函数，加快照用例</td><td>验收</td><td class="numeric">1</td></tr>
+      <tr><td><code>AC/EditorArea/NavigationStackStep.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一页对应的一步；<code>steps(showing:)</code></td><td>一步一页的栈要比对的值</td><td class="numeric">2</td></tr>
+      <tr><td><code>AC/EditorArea/NavigationStackChange.swift</code></td><td><span class="tag tag-added">新增</span></td><td>不动、压一页、退到第 n 页、保留前 n 页再替换</td><td>对齐算法可测</td><td class="numeric">2</td></tr>
+      <tr><td><code>AC/EditorArea/EditorArea.swift</code> · <code>historyRoute(afterStackShrankTo:)</code></td><td><span class="tag tag-changed">修改</span></td><td>栈被用户退短后要发的 <code>.jump</code> 或 <code>nil</code></td><td>返回回报给历史</td><td class="numeric">2</td></tr>
+      <tr><td><code>T/NavigationStackChangeTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>步的生成、各种改法、回报路由</td><td>验收</td><td class="numeric">2</td></tr>
+      <tr><td><code>AC/EditorArea/EditorPaneViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>Input + <code>forwardClicked</code>、<code>navigationHistorySelected</code>、<code>newTabClicked</code>；Output + <code>canGoForward</code>、<code>navigationHistory</code></td><td>前进与标签按钮属于窗格</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/EditorArea/TabBarSnapshot.swift</code> · <code>TabBarItem.iconDescriptor</code></td><td><span class="tag tag-changed">修改</span></td><td>标签图标的描述值</td><td>标签菜单的图标与 Mac 同源</td><td class="numeric">3</td></tr>
+      <tr><td><code>T/EditorPaneViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>前进、跳转、新建标签、输出跟随本栏</td><td>验收</td><td class="numeric">3</td></tr>
+      <tr><td><code>AC/ContextMenus/RuntimeObjectAction.swift</code> · <code>actionsInSinglePaneWindow(for:)</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉 Open in Next Editor Pane 与 Find Type References</td><td>iOS 窗口能执行的命令</td><td class="numeric">4</td></tr>
+      <tr><td><code>AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点击去掉 <code>#if</code>；加 <code>runtimeObjectClickedInCollapsedColumn</code> → <code>.selectAtRoot</code></td><td>侧栏点击按布局定</td><td class="numeric">4</td></tr>
+      <tr><td><code>T/RuntimeObjectActionTests.swift</code>、<code>T/SidebarRuntimeObjectViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>单栏命令清单与两种点击</td><td>验收</td><td class="numeric">4</td></tr>
+      <tr><td><code>MAC/Base/RuntimeObjectAction+Menu.swift</code></td><td><span class="tag tag-removed">删除</span></td><td>挪到 AppUI</td><td>iOS 也要同样的标题与图标</td><td class="numeric">5</td></tr>
+      <tr><td><code>AUI/ContextMenus/RuntimeObjectAction+Menu.swift</code></td><td><span class="tag tag-moved">移动</span></td><td><code>public</code> 的 <code>menuTitle</code>、<code>menuImage</code>，图标经 <code>SystemSymbol</code></td><td>同上</td><td class="numeric">5</td></tr>
+      <tr><td><code>AC/Presentation/SystemSymbol.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>补上用到而还没有的符号</td><td>图标只用 <code>SystemSymbol</code> 命名</td><td class="numeric">5</td></tr>
+      <tr><td><code>AUI/Content/ContentInterface+Theme.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>UIKit（tvOS 除外）给每个链接挂 <code>.textItemTag</code>；<code>linkTextItemTag</code></td><td><code>UITextView</code> 页的链接</td><td class="numeric">5</td></tr>
+      <tr><td><code>AC/Content/ContentRoute.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>doc comment：只有 Mac 用它映射</td><td>iOS 改为对齐导航栈</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/EditorArea/EditorAreaCoordinator.swift</code></td><td><span class="tag tag-added">新增</span></td><td>根是内容导航控制器；绑窗格 VM，把 <code>.sync</code> / <code>.apply</code> 交给内容协调器</td><td>与 Mac 同构；窗格 VM 要一个 <code>Router&lt;EditorAreaRoute&gt;</code></td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Content/ContentNavigationController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>setupBindings(for: EditorPaneViewModel)</code>；<code>makePaneBarButtonItems()</code></td><td>窗格的按钮</td><td class="numeric">6、7</td></tr>
+      <tr><td><code>IOS/Content/ContentNavigationStackPage.swift</code></td><td><span class="tag tag-added">新增</span></td><td>内容栏页面的协议</td><td>比对与放按钮</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Content/ContentCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>synchronize(after:)</code>；按步建页、首次显示才绑定；页面离开时发回报路由</td><td>导航栈即历史</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Base/ViewControllers.swift</code> · <code>bindWhenFirstShown(_:)</code></td><td><span class="tag tag-changed">修改</span></td><td>第一次 <code>viewIsAppearing</code> 时建 VM 并绑定</td><td>深历史不一次生成接口</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Content/</code> 三个页面控制器</td><td><span class="tag tag-changed">修改</span></td><td>采纳 <code>ContentNavigationStackPage</code>，放 <code>paneBarButtonItems</code></td><td>每页带窗格按钮</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Main/MainCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>持有编辑区协调器；<code>fanOut</code> 交 <code>.apply</code>，打开类路由在折叠时带出内容栏</td><td>照 Mac 分发</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Main/MainSplitViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>doc comment</td><td>说明现状</td><td class="numeric">6</td></tr>
+      <tr><td><code>IOS/Sidebar/SidebarRuntimeObjectViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>点击按 <code>isCollapsed</code> 分流；行的长按菜单</td><td>侧栏点击与开新标签</td><td class="numeric">8</td></tr>
+      <tr><td><code>IOS/Content/ContentSourceEditorViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>菜单加对象命令与 Generated Interface 切换</td><td>内容区跳转</td><td class="numeric">9</td></tr>
+      <tr><td><code>IOS/Content/ContentTextViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>文字项的主动作与菜单、编辑菜单的切换项</td><td><code>UITextView</code> 页的链接</td><td class="numeric">9</td></tr>
+      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>Navigation 一节改写</td><td>规则落文档</td><td class="numeric">10</td></tr>
+      <tr><td><code>Documentations/Visions/IOSFeatureParity.md</code></td><td><span class="tag tag-changed">修改</span></td><td>5a 拆三篇；相关提案表</td><td>愿景同步</td><td class="numeric">10</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记</td><td>索引</td><td class="numeric">10</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <h3>历史：导航栈就是当前标签的历史</h3>
+  <ul>
+    <li>内容栏的导航栈从下到上是当前标签历史里第一步到当前那一步，每步一页。空标签只有一页占位页；镜像那一步暂时也显示占位页，标题是镜像名（镜像页随跳转栏那一篇来）。</li>
+    <li>文档的路由一律经编辑区协调器对齐导航栈：保留相同的前缀，多一页就压栈（带动画），只是少了几页就退到那一页（带动画），其余整栈替换，同一标签内带动画，换了标签不带。带 highlight 的 <code>.open</code> 落在屏幕上已有的那一步时，重建顶上那一页。</li>
+    <li>返回、侧滑、长按返回键由系统完成，再回报给历史：页面离开导航栈时看栈上剩下的最上面一页，它属于当前标签而历史比它深，就 <code>.jump(toIndex:)</code> 到它。一次退好几页时只有第一个回报发出路由；协调器自己换栈时离开的页回报不出任何路由。</li>
+    <li>前进按钮在每一页导航栏的右侧：点一下 <code>.forward</code>，长按弹出之后各步的菜单，没有下一步时灰掉、不隐藏。后退用系统的返回键。</li>
+    <li>深的历史不一次建好：新页先用这一步的标题占位，第一次出现在屏幕上才建 <code>ContentTextViewModel</code> 并绑定；新页按条目的语言建，Generated Interface 那一步显示 Swift 形式。</li>
+  </ul>
+  <h3>标签：导航栏上的一个标签按钮</h3>
+  <ul>
+    <li>每一页导航栏最右侧是标签按钮，菜单第一段列出全部标签（当前的打勾，选中即 <code>.switchTab</code>），第二段 New Tab、Close Tab，两个以上标签时多一项 Close Other Tabs。只有一个标签时按钮照样在。iPhone 与 iPad 一样。</li>
+    <li>前进与标签按钮属于窗格：<code>EditorPaneViewModel</code> 绑在内容栏的导航控制器上，导航控制器为每一页做一份按钮，并随窗格的状态更新全部在世的按钮。</li>
+    <li>iOS 窗口照 Mac 多一层编辑区协调器。窗口只有一栏，栏的 ID 在建窗口时取；编辑区只在 <code>.switchEngine</code> 时整个换掉，iOS 窗口还不发这条路由（切换来源在 5d）。</li>
+  </ul>
+  <h3>侧栏点对象：按布局定</h3>
+  <ul>
+    <li>侧栏和内容并排（iPad，分栏展开）时，点对象照 Mac 记进当前标签的历史；折叠成一栏（iPhone、窄的 iPad 窗口）时照今天换掉历史，返回直接回到对象列表。</li>
+    <li>视图控制器在点击时看分栏折叠了没有，把点击交给 ViewModel 的两个输入之一；规则在 ViewModel 里，Mac 只用前一个。</li>
+  </ul>
+  <h3>内容区的跳转与菜单</h3>
+  <ul>
+    <li>iOS 窗口提供的对象命令：Open in New Tab、Open Generated Interface（对象有的话）、Copy Name，由 AppCore 的一个函数给出，侧栏与内容区共用；标题与图标取自挪到 AppUI 的 <code>RuntimeObjectAction+Menu</code>。</li>
+    <li>SourceEditor 页：类型名的菜单是 Jump to Definition 加对象命令；对象有 Generated Interface 时，任何位置的菜单都多一项「Show Generated Interface」或「Show Objective-C Interface」，切换记作历史里的新一步。</li>
+    <li><code>UITextView</code> 页：每个链接挂 text item tag，点一下 Jump to Definition，长按弹出同样的菜单（标题是类型名），选中普通文字时编辑菜单里有切换项。链接不另加下划线或颜色。</li>
+    <li>侧栏对象行长按弹出同样的对象命令，从这里开新标签。</li>
+  </ul>
+  <h3>非目标</h3>
+  <ul>
+    <li>Inspector（5a 第二篇）；跳转栏与镜像页（5a 第三篇）；iPad 的标签条与多栏（5e）。</li>
+    <li>Open in Next Editor Pane、Find Type References 与其余交叉引用命令、Reveal in Sidebar：等 5e 的多栏与 5b 的 Find、侧栏。</li>
+    <li>宏展开与 C 导入类型标签的点击：重建版 SourceEditor 的 UIKit 版没有折叠与内嵌区域。</li>
+    <li>Mac 的任何行为变化；键盘快捷键（⌘[、⌘]、⌘T、⌘W）；iOS 26 按钮角标（没有核实 API）。</li>
+  </ul>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>AppCore：历史菜单的行、导航栈的步与改法、回报路由</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">NavigationEntry</span> {
+    <span class="token-keyword">public var</span> historyTitle: <span class="token-type">String</span> { <span class="token-keyword">get</span> }
+}
+<span class="token-keyword">extension</span> <span class="token-type">NavigationHistoryItem</span> {
+    <span class="token-keyword">public init</span>(entry: <span class="token-type">NavigationEntry</span>, index: <span class="token-type">Int</span>)
+}
+<span class="token-keyword">extension</span> <span class="token-type">NavigationHistorySnapshot</span> {
+    <span class="token-keyword">public init</span>(history: <span class="token-type">NavigationHistory</span>)
+}
+
+<span class="token-keyword">public struct</span> <span class="token-type">NavigationStackStep</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public let</span> tabID: <span class="token-type">DocumentTab</span>.<span class="token-type">ID</span>
+    <span class="token-keyword">public let</span> index: <span class="token-type">Int</span>                 <span class="token-comment">// 0 for an empty tab's placeholder page</span>
+    <span class="token-keyword">public let</span> entry: <span class="token-type">NavigationEntry</span>?    <span class="token-comment">// nil for an empty tab's placeholder page</span>
+    <span class="token-keyword">public init</span>(tabID: <span class="token-type">DocumentTab</span>.<span class="token-type">ID</span>, index: <span class="token-type">Int</span>, entry: <span class="token-type">NavigationEntry</span>?)
+    <span class="token-keyword">public static func</span> steps(showing tab: <span class="token-type">DocumentTab</span>) -&gt; [<span class="token-type">NavigationStackStep</span>]
+}
+
+<span class="token-keyword">public enum</span> <span class="token-type">NavigationStackChange</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">case</span> none
+    <span class="token-keyword">case</span> push(<span class="token-type">NavigationStackStep</span>)
+    <span class="token-keyword">case</span> pop(keepingCount: <span class="token-type">Int</span>)
+    <span class="token-keyword">case</span> replace(keepingCount: <span class="token-type">Int</span>, appending: [<span class="token-type">NavigationStackStep</span>], isAnimated: <span class="token-type">Bool</span>)
+    <span class="token-keyword">public init</span>(from currentSteps: [<span class="token-type">NavigationStackStep</span>], to desiredSteps: [<span class="token-type">NavigationStackStep</span>], rebuildingTopPage: <span class="token-type">Bool</span> = <span class="token-keyword">false</span>)
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">EditorArea</span> {
+    <span class="token-keyword">public func</span> historyRoute(afterStackShrankTo topStep: <span class="token-type">NavigationStackStep</span>?) -&gt; <span class="token-type">SelectionRoute</span>?
+}</code></pre>
+      <p>算法：<code>keepingCount</code> 是两边从底部起相等的最长前缀；<code>rebuildingTopPage</code> 为真且两边相同时前缀减一。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>条件</th><th>结果</th></tr></thead>
+        <tbody>
+          <tr><td>前缀 = 当前页数 = 应有页数</td><td><code>.none</code></td></tr>
+          <tr><td>前缀 = 当前页数，应有页数多一</td><td><code>.push(应有的最后一步)</code></td></tr>
+          <tr><td>前缀 = 应有页数 &lt; 当前页数，前缀 ≥ 1</td><td><code>.pop(keepingCount: 前缀)</code></td></tr>
+          <tr><td>其余</td><td><code>.replace(keepingCount: 前缀, appending: 应有[前缀...], isAnimated: 首页同一标签)</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>当前页数为 0（iPhone 上内容页都退回了列表）时按上表走：一步就是 <code>.push</code>，与今天一样。</p>
+    </div>
+  </details>
+  <details>
+    <summary>AppCore：窗格与侧栏的新输入、单栏命令清单</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// EditorPaneViewModel.Input — each focuses the pane first (.focusEditorPane(paneID))</span>
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">Void</span>&gt;.empty()) <span class="token-keyword">public let</span> forwardClicked: <span class="token-type">Signal</span>&lt;<span class="token-type">Void</span>&gt;          <span class="token-comment">// → .forward</span>
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">Int</span>&gt;.empty()) <span class="token-keyword">public let</span> navigationHistorySelected: <span class="token-type">Signal</span>&lt;<span class="token-type">Int</span>&gt; <span class="token-comment">// → .jump(toIndex:)</span>
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">Void</span>&gt;.empty()) <span class="token-keyword">public let</span> newTabClicked: <span class="token-type">Signal</span>&lt;<span class="token-type">Void</span>&gt;           <span class="token-comment">// → .newTab</span>
+<span class="token-comment">// EditorPaneViewModel.Output — this pane's active tab</span>
+<span class="token-keyword">public let</span> canGoForward: <span class="token-type">Driver</span>&lt;<span class="token-type">Bool</span>&gt;
+<span class="token-keyword">public let</span> navigationHistory: <span class="token-type">Driver</span>&lt;<span class="token-type">NavigationHistorySnapshot</span>&gt;
+
+<span class="token-keyword">extension</span> <span class="token-type">TabBarItem</span> { <span class="token-keyword">public var</span> iconDescriptor: <span class="token-type">IconDescriptor</span>? { <span class="token-keyword">get</span> } }
+<span class="token-keyword">extension</span> <span class="token-type">RuntimeObjectAction</span> {
+    <span class="token-keyword">public static func</span> actionsInSinglePaneWindow(for object: <span class="token-type">RuntimeObject</span>) -&gt; [<span class="token-type">RuntimeObjectAction</span>]
+}
+<span class="token-comment">// SidebarRuntimeObjectViewModel.Input — runtimeObjectClicked loses its #if (.open in .focusedTab)</span>
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">SidebarRuntimeObjectCellViewModel</span>&gt;.empty())
+<span class="token-keyword">public let</span> runtimeObjectClickedInCollapsedColumn: <span class="token-type">Signal</span>&lt;<span class="token-type">SidebarRuntimeObjectCellViewModel</span>&gt;  <span class="token-comment">// → .selectAtRoot</span></code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>AppUI 与 iOS：菜单标题、链接 tag、协调器与页面</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">RuntimeObjectAction</span> {
+    <span class="token-keyword">public var</span> menuTitle: <span class="token-type">String</span> { <span class="token-keyword">get</span> }
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">public var</span> menuImage: <span class="token-type">NSUIImage</span>? { <span class="token-keyword">get</span> }
+}
+<span class="token-keyword">extension</span> <span class="token-type">ContentInterface</span> { <span class="token-keyword">public static let</span> linkTextItemTag: <span class="token-type">String</span> }
+
+<span class="token-keyword">protocol</span> <span class="token-type">ContentNavigationStackPage</span>: <span class="token-type">UIViewController</span> {
+    <span class="token-keyword">var</span> navigationStackStep: <span class="token-type">NavigationStackStep</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">var</span> paneBarButtonItems: [<span class="token-type">UIBarButtonItem</span>] { <span class="token-keyword">get set</span> }
+}
+<span class="token-keyword">final class</span> <span class="token-type">EditorAreaCoordinator</span>: <span class="token-type">BaseCoordinator</span>&lt;<span class="token-type">EditorAreaRoute</span>, <span class="token-type">Transition</span>&lt;<span class="token-type">ContentNavigationController</span>&gt;&gt; {
+    <span class="token-keyword">init</span>(documentState: <span class="token-type">DocumentState</span>)
+    <span class="token-keyword">let</span> contentCoordinator: <span class="token-type">ContentCoordinator</span>
+}
+<span class="token-keyword">final class</span> <span class="token-type">ContentCoordinator</span>: <span class="token-type">NavigationCoordinator</span>&lt;<span class="token-type">ContentRoute</span>&gt; {
+    <span class="token-keyword">func</span> synchronize(after selectionRoute: <span class="token-type">SelectionRoute</span>?)
+}
+<span class="token-keyword">extension</span> <span class="token-type">UIKitViewController</span> {
+    <span class="token-keyword">func</span> bindWhenFirstShown(<span class="token-keyword">_</span> makeViewModel: <span class="token-keyword">@escaping</span> () -&gt; <span class="token-type">ViewModel</span>)
+}</code></pre>
+      <ul>
+        <li>新页：对象那一步是 SourceEditor 页或文本页，<code>navigationItem.title = entry.historyTitle</code>，首次显示时按条目的语言建 <code>ContentTextViewModel</code>，只有顶上那页拿到 highlight；空标签与镜像那一步是占位页。每页的离开回调调协调器：取装着页面的导航控制器上最后一个内容页的步，交给 <code>historyRoute(afterStackShrankTo:)</code>。</li>
+        <li><code>.pop</code> 用 <code>popToViewController</code>，<code>.replace</code> 用 <code>setViewControllers(下面的非内容页 + 保留的页 + 新页, animated:)</code>，<code>.push</code> 用 <code>pushViewController</code>。分栏折叠时页面在侧栏的导航控制器里，就在那里执行，下面的侧栏页原样保留。</li>
+        <li><code>makePaneBarButtonItems()</code> 返回 <code>[tabsItem, forwardItem]</code>，各记进一张弱引用表，窗格状态一变就给表里每个按钮重设 <code>isEnabled</code> 与 <code>menu</code>，菜单图标经 <code>IconDescriptor.image</code>。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>动机与调研</h2>
+  <details>
+    <summary>动机：iOS 的历史只能退、没有标签、内容区几乎不能跳</summary>
+    <div class="details-body">
+      <ul>
+        <li>窗口没把 <code>MainViewModel</code> 的前进后退接上（<code>MainSplitViewController.swift:25-43</code>）；内容协调器只会压栈和替换，<code>.backward</code> / <code>.forward</code> / <code>.jump</code> 被丢掉（<code>ContentRoute.swift:31-48</code>）。</li>
+        <li>iOS 没有任何开新标签或切换标签的入口（<code>ContentCoordinator.swift:25</code> 写着「one pane and no tabs」）。</li>
+        <li>SourceEditor 页的菜单只有 Jump to Definition；越狱版与 visionOS 的 <code>UITextView</code> 页没有链接（<code>ContentInterface+Theme.swift:31-37</code> 只在 AppKit 加链接，代理整段注释掉），全功能的越狱版在内容区里一处都跳不了。</li>
+        <li>iOS 建内容页时不传条目的语言（<code>ContentCoordinator.swift:66</code>），Generated Interface 那一步回来会显示头文件。</li>
+        <li>侧栏点击的规则由 0116 留给这一步（<code>SidebarRuntimeObjectViewModel.swift:396-404</code>）。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>前期调研</summary>
+    <div class="details-body">
+      <ul>
+        <li>历史与标签模型都在 AppCore：<code>NavigationHistory</code> 的 <code>record</code> 丢掉当前之后的步再追加，同一步只挪位置；选择路由把八种导航路由作用到焦点栏的当前标签（<code>DocumentState.swift:553-595</code>）；<code>.open</code> 到新标签时已有标签显示同一对象就把它带到前面。</li>
+        <li>Mac 只用一页显示一个标签，换对象时重绑，历史只在模型里；iOS 选了一步一页。</li>
+        <li>0116 的离开回调在下一轮主线程确认已没有父控制器，避开 iPhone 分栏折叠与展开时页面在两列间搬家；今天内容页离开一律报 <code>.backward</code>。</li>
+        <li>iOS 14 起长按返回键列出栈里更早的页、一次退到所选；<code>UIBarButtonItem</code> 同时设 <code>primaryAction</code> 与 <code>menu</code> 时点按执行、长按弹菜单。</li>
+        <li><code>.textItemTag</code> 与文字项的两个代理方法：iOS 17、Mac Catalyst 17、visionOS 1，tvOS 没有（Apple 文档，2026-12-13）。</li>
+        <li>SourceEditor 菜单只能放纯标题：bridge 的 <code>SourceEditorBridgingMenuAction</code> 与重建版 26.6.10 的 <code>MenuItem</code> 都只有标题与回调。</li>
+        <li><code>EditorPaneViewModel</code> 有标签栏需要的一切，只经选择路由发路由；前进与历史菜单在 <code>MainViewModel</code> 里（<code>historyItem(for:at:)</code>）。</li>
+        <li>对象命令的标题与图标在 Mac App target 里；<code>actions(for:)</code> 含 iOS 执行不了的两条。</li>
+        <li>用户手册不写 iOS 版，这一篇不改 Wiki。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>iOS、越狱版与 visionOS：内容页导航栏右侧多了前进按钮与标签按钮；长按返回键列出之前的页，现在和历史一致。</li>
+    <li>iPad：点侧栏的对象不再清空历史，返回回到上一个对象；想只留一个对象可以开新标签。iPhone 上点侧栏的行为不变。</li>
+    <li>内容页的菜单多了 Open in New Tab、Open Generated Interface、Copy Name 与 Generated Interface 切换；越狱版与 visionOS 的内容页里类型名可以点了。侧栏的对象行可以长按。</li>
+    <li>Mac：没有变化。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>前进与标签按钮常驻导航栏，前进没有下一步时灰掉；长按返回键、长按前进键是系统惯例。文本页的链接没有下划线，与 Mac 的文本视图一致。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">验收方式</p>
+    <p>包测试经 <code>queued-build</code> 跑 <code>swift test</code>；iOS 侧编 <code>RuntimeViewer iOS</code>、<code>RuntimeViewer iOS Jailbroken</code>、<code>RuntimeViewer visionOS</code> 三个 scheme；界面场景由你看，或你授权后用 sim-use 在模拟器上走。</p>
+  </div>
+  <ol>
+    <li><strong>历史菜单的行搬进 AppCore 的值类型</strong>（改动地图 1–5 行；依赖：无）—— 行为：<code>historyTitleAddsGeneratedInterfaceSuffix</code>、<code>snapshotListsEveryEntryWithTheCurrentIndex</code>、<code>emptyHistorySnapshotHasNoCurrentIndex</code>、<code>historyItemUsesObjectGlyphOrImageKind</code>；验收：<code>NavigationHistoryTests|MainViewModelTests</code> 退出码 0。</li>
+    <li><strong>导航栈的步、改法与回报路由</strong>（6–9 行；依赖：无）—— 行为：空标签一页占位、步到当前条目为止、相同不动、多一步压栈、前缀变短退栈、换标签替换不带动画、同标签分叉替换带动画、重建顶页、空栈压第一步、退短后跳回顶页、一次退多页只跳一次、被替换的栈不回报、别的标签的页不回报；验收：<code>NavigationStackChangeTests</code> 退出码 0（只有单元测试）。</li>
+    <li><strong>窗格的前进、历史与新建标签</strong>（10–12 行；依赖：1）—— 行为：前进先聚焦再前进、历史选择在本栏跳、新建标签加到本栏、输出跟随本栏当前标签与切换、标签图标描述值；验收：<code>EditorPaneViewModelTests</code> 退出码 0（只有单元测试）。</li>
+    <li><strong>单栏窗口的对象命令与侧栏两种点击</strong>（13–15 行；依赖：无）—— 验收：<code>RuntimeObjectActionTests|SidebarRuntimeObjectViewModelTests</code> 退出码 0，AppCore 与 AppUI 测试整体不新增失败。</li>
+    <li><strong>对象命令的标题挪进 AppUI，UIKit 文本挂链接 tag</strong>（16–19 行；依赖：无）—— 验收：<code>SystemSymbolTests</code>、Tuist workspace 编 macOS App、编 <code>RuntimeViewer iOS</code> 均退出码 0。</li>
+    <li><strong>iOS 的编辑区协调器与「导航栈即历史」，带前进按钮</strong>（20–28 行；依赖：2、3）—— 验收：iOS 三个 scheme 编过；界面：iPad 上 A → B → C，返回到 B、前进到 C，长按返回键选 A、长按前进键能选 B、C。</li>
+    <li><strong>标签按钮</strong>（22 行；依赖：6）—— 验收：两个标签各走两步，来回切换，各自的返回与前进正确。</li>
+    <li><strong>侧栏：按布局点击，长按开新标签</strong>（29 行；依赖：4、7）—— 验收：iPad 点 A 再点 B 返回回到 A；iPhone 点 A、退回列表、点 B，返回回到列表。</li>
+    <li><strong>内容区菜单与文本页链接</strong>（30–31 行；依赖：5、6）—— 验收：文本页点 <code>NSView</code> 跳过去；SourceEditor 页对 <code>NSWindow</code> 切 Generated Interface，返回回到头文件。</li>
+    <li><strong>检查点 C1：iOS 上完整走一遍导航</strong>（依赖：6–9）—— iPhone 与 iPad 各走一遍，外加分栏折叠与展开之间切换后历史与页面仍一致。</li>
+    <li><strong>文档</strong>（32–34 行；依赖：C1）—— AGENTS 的 Navigation 一节、愿景、索引。</li>
+  </ol>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li>Inspector 上 iOS（5a 第二篇）。</li>
+    <li>跳转栏与镜像页上 iOS（5a 第三篇），届时镜像那一步不再显示占位页。</li>
+    <li>iPad 的标签条，随 5e 的多栏编辑区。</li>
+    <li>iPad 接键盘时的历史与标签快捷键。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>9 条，最近一条：SourceEditor 页的 Generated Interface 切换用两个标题</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-13</td><td>Created as Draft</td><td>愿景 iOS 功能对齐的 5a 导航开始；4 项前序都已落地。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>5a 拆成三篇</td><td>用户选定。Inspector 与跳转栏各是一整块界面、与历史互不依赖，合在一篇会超过二十步。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>可选工序</td><td>用户选定：用了带验收，没用独立方案对比和小实验。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>历史的呈现：导航栈即历史，加前进按钮</td><td>用户选定。否了照 Mac 一页重绑：导航栏上会有两种返回，侧滑回到列表而不是上一步。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>标签的呈现：两端都用标签菜单</td><td>用户选定。否了 iPad 这一篇就加标签条（随 5e）与仿 Safari 的标签总览（工作量最大）。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>侧栏点对象按布局定</td><td>用户选定。否了两端一律记进历史（iPhone 返回先回上一个对象）与一律换掉（iPad 攒不出历史）。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>前进与标签按钮属于窗格，iOS 加一层编辑区协调器</td><td>5e 有多栏时每栏各有一套；窗格 VM 要一个 <code>Router&lt;EditorAreaRoute&gt;</code>。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>回报按栈上剩下的最上面一页算</td><td>一次退多页时回报顺序不定；按剩下的页算只有第一个回报发路由，不会出现协调器把页压回去的中间状态。</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>Generated Interface 切换用两个标题</td><td>重建版 UIKit 菜单项只有标题与回调，不能打勾；文本页也用同样两个标题。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
