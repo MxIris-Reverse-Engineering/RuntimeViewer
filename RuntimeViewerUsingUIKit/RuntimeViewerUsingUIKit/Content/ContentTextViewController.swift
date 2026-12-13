@@ -29,7 +29,7 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel>, Cont
     /// The object a link's Open in New Tab was chosen for, resolved as Jump to Definition is.
     private let openInNewTabRelay = PublishRelay<RuntimeObject>()
 
-    /// A link's other object commands — Open Generated Interface, Copy Name.
+    /// A link's other object commands — Copy Name (`RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo:)`).
     private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
 
     /// The Generated Interface toggle, always in this tab: the window has one pane.
