@@ -309,6 +309,16 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         return allObjects
     }
 
+    // MARK: - C-imported types
+
+    /// Whether `typeDefinition`'s descriptor sits in the Clang importer's
+    /// `__C` or `__C_Synthesized` module: a type imported from a C or
+    /// Objective-C header (`RuntimeObject.Properties.isCImported`). A
+    /// descriptor whose parent chain cannot be read counts as not imported.
+    private func isCImported(_ typeDefinition: TypeDefinition) -> Bool {
+        (try? typeDefinition.typeContextDescriptorWrapper.contextDescriptor.isCImportedContextDescriptor(in: machO.context)) ?? false
+    }
+
     private func makeRuntimeObject(for extensionDefintions: [ExtensionDefinition], extensionName: ExtensionName, kind: RuntimeObjectKind, definitionName: InterfaceDefinitionName) throws -> RuntimeObject {
         let typeChildren = try extensionDefintions.flatMap(\.types).map { try makeRuntimeObject(for: $0, isChild: true) }
         let protocolChildren = try extensionDefintions.flatMap(\.protocols).map { try makeRuntimeObject(for: $0, isChild: true) }
@@ -422,6 +432,9 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // A specialized definition carries the status of the generic type it
         // specializes, whose descriptor it shares.
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
+        if isCImported(typeDefinition) {
+            properties.insert(.isCImported)
+        }
         let displayName = isSpecialized ? typeDefinition.typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric)) : typeDefinition.typeName.runtimeObjectDisplayName
 
         let runtimeObject = RuntimeObject(
@@ -1249,6 +1262,9 @@ extension RuntimeSwiftSection {
         }
         properties.formUnion(typeName.localTypeProperties)
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
+        if isCImported(typeDefinition) {
+            properties.insert(.isCImported)
+        }
         let displayName = isSpecialized
             ? typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric))
             : typeName.runtimeObjectDisplayName

@@ -1,6 +1,6 @@
 # Draft - Filter Scope 筛出 C 导入类型
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-13
 - **最后更新**: 2026-12-13
@@ -279,20 +279,21 @@ case .cImported:
 
 ## 落地步骤
 
-1. **C 导入类型带上标志，Filter Scope 出现新行** —— 改动地图步骤为 1 的各行
+1. **C 导入类型带上标志，Filter Scope 出现新行**（已完成） —— 改动地图步骤为 1 的各行
    - 依赖：无
    - 行为：
      - `cImportedStructCarriesTheFlag`（`__C.AudioChannelLayout` 带 `isCImported`）
      - `typeDeclaredByTheImageDoesNotCarryTheFlag`（`ManagedAudioChannelLayout` 不带）
-     - `extensionAndConformanceEntriesNeverCarryTheFlag`
+     - `typeNestedInTheImagesExtensionDoesNotCarryTheFlag`（`AudioChannelLayout.UnsafePointer` / `UnsafeMutablePointer` 不带，虽然名字以 `__C.` 开头）
      - `jumpTargetOfACImportedTypeCarriesTheFlag`（`makeRuntimeObject(forMangledTypeName:)`）
-     - `cImportedRowFiltersByTheCImportedFlag`、`excludingCImportedHidesOnlyFlaggedObjects`、`onlyCImportedKeepsOnlyFlaggedObjects`
-   - 验收：`queued-build swift test` 跑 `CImportedTypeEntryTests` 与 `RuntimeObjectScopeTests` → 退出码 0、新用例全部通过；App target 编译通过（远程构建）。
-   - 证据：（实现时填）
+     - `cImportedKeepsTheImagesOwnEntries`，以及按标志逐行生成的 Only / Exclude 用例
+   - 验收：`queued-build swift test` 跑 `CImportedTypeEntryTests` 与 `RuntimeObjectScopeTests` → 退出码 0、新用例全部通过；App target 编译通过。
+   - 证据（Ultra，本地依赖模式）：Core `swift test --filter 'CImportedTypeEntryTests|SwiftIndexConfigurationTests'` → exit 0，7 tests in 2 suites passed；Packages `swift test --filter 'RuntimeObjectScopeTests|RuntimeObjectScopeMemoryTests|SidebarRuntimeObjectScopeMemoryTests'` → exit 0，51 tests in 4 suites passed；`xcodebuild build -workspace RuntimeViewer-Local.xcworkspace -scheme 'RuntimeViewer macOS' -configuration Debug … CODE_SIGNING_ALLOWED=NO` → exit 0，BUILD SUCCEEDED
 2. **镜像自己的扩展与一致性另列条目** —— 改动地图步骤为 2 的各行
    - 依赖：步骤 1
    - 行为：
      - `ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry`（`AudioChannelLayout` 的扩展条目存在且不带标志）
+     - `extensionAndConformanceEntriesNeverCarryTheFlag`（拆分前 `libswiftCoreAudio` 没有这样的条目可查，所以放在这一步）
      - `typesNestedInAnOwnExtensionAreListedUnderTheExtensionEntry`（`UnsafePointer` / `UnsafeMutablePointer`）
      - `cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions`
      - `synthesizedConformancesStayInTheTypeEntry`（`__C.AudioChannelFlags`，且不出现它的 Conformance 条目）
@@ -323,3 +324,4 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | 镜像自己的扩展与一致性另列条目 | 用户选定。否了「整条隐藏」：会连 SwiftUI 自己的扩展一起藏掉。也否了「带自有扩展的条目不打标」：Only 时会漏掉这些条目 |
 | 2026-12-13 | 可选工序：用了带验收，没用独立方案对比、做小实验 | 合成一致性的判定已在 Swift 编译器源码里查实，没有剩下会改变步骤的技术未知 |
 | 2026-12-13 | Accepted | 用户批准，开始实现；在当前会话里逐步实现，不交给 subagent |
+| 2026-12-13 | In Progress；包测试用本地依赖模式 | 功能分支从本地 `next` 切出，那里已合进注解反汇编功能，它依赖 MachOSwiftSection 还没发版的 `AnnotatedTextStyle`，照锁文件编不过；包测试改用 `USING_LOCAL_DEPENDENCIES=1`，App 用 `RuntimeViewer-Local.xcworkspace` |

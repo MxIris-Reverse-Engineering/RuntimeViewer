@@ -158,6 +158,7 @@ It opens a popover with two sections:
 | **Local** | Swift types declared in a function or closure. |
 | **Position-Named Local** | Local types whose function or closure the binary does not name. |
 | **Not Exported** | Swift types and protocols, and Objective-C classes, that the image does not export. |
+| **Imported from C** | Swift structs and enums imported from C and Objective-C headers, the `__C.` entries. The image only uses them; nothing in the binary says which image declares them. |
 
 The popover shows only the kinds and properties the image has. **Reset** clears every constraint.
 While a scope is set, the button is drawn in the accent color. A type stays in the list when one of

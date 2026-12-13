@@ -94,6 +94,7 @@ struct RuntimeObjectScopeTests {
         (.localType, .isLocalType),
         (.positionNamedLocalType, .isPositionNamedLocalType),
         (.notExported, .isNotExported),
+        (.cImported, .isCImported),
     ] as [(RuntimeObjectScope.Property, RuntimeObject.Properties)])
     func rowFiltersByItsFlags(property: RuntimeObjectScope.Property, expectedFlags: RuntimeObject.Properties) {
         #expect(property.flags == expectedFlags)
@@ -217,6 +218,34 @@ struct RuntimeObjectScopeTests {
         for unjudgedObject in unjudgedObjects {
             #expect(excludingScope.passes(unjudgedObject), "\(unjudgedObject.kind)")
             #expect(!onlyScope.passes(unjudgedObject), "\(unjudgedObject.kind)")
+        }
+    }
+
+    /// Only the imported type's own entry carries the flag; the image's
+    /// extensions and conformances of the type are entries of their own.
+    @Test("Imported from C on Exclude keeps the image's own entries of a C type, and on Only lists the imported types alone")
+    func cImportedKeepsTheImagesOwnEntries() {
+        var excludingScope = RuntimeObjectScope()
+        excludingScope[.cImported] = .exclude
+        var onlyScope = RuntimeObjectScope()
+        onlyScope[.cImported] = .only
+
+        let importedStruct = object(kind: .swift(.type(.struct)), properties: [.isCImported])
+        let importedEnum = object(kind: .swift(.type(.enum)), properties: [.isCImported])
+        let imagesOwnEntries = [
+            object(kind: .swift(.type(.struct))),
+            object(kind: .swift(.extension(.struct))),
+            object(kind: .swift(.conformance(.enum))),
+            object(kind: .objc(.type(.class))),
+        ]
+
+        #expect(!excludingScope.passes(importedStruct))
+        #expect(!excludingScope.passes(importedEnum))
+        #expect(onlyScope.passes(importedStruct))
+        #expect(onlyScope.passes(importedEnum))
+        for imagesOwnEntry in imagesOwnEntries {
+            #expect(excludingScope.passes(imagesOwnEntry), "\(imagesOwnEntry.kind)")
+            #expect(!onlyScope.passes(imagesOwnEntry), "\(imagesOwnEntry.kind)")
         }
     }
 

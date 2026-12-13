@@ -29,6 +29,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
             case isSwiftProtocol = 7
             case isObjCProtocol = 8
             case isNotExported = 9
+            case isCImported = 10
         }
 
         public let rawValue: Int
@@ -112,6 +113,19 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
         /// and engines from before the Objective-C verdict never set it on an
         /// Objective-C class.
         public static let isNotExported = Self(.isNotExported)
+
+        /// Marks a Swift struct or enum whose descriptor sits in the Clang
+        /// importer's `__C` or `__C_Synthesized` module: a type imported from
+        /// a C or Objective-C header, which the image carries a copy of only
+        /// because it uses the type's metadata. Nothing in the metadata says
+        /// which image or module declared the type, so this is all the list
+        /// can tell about its origin. The image's own extensions and
+        /// conformances of such a type are listed as extension and conformance
+        /// entries of their own, which never carry it; the type's entry keeps
+        /// the imported declaration and the conformances the Clang importer
+        /// synthesized. Engines of builds from before this flag never set it,
+        /// and fold the image's own extensions into the type's entry.
+        public static let isCImported = Self(.isCImported)
     }
 
     public let name: String

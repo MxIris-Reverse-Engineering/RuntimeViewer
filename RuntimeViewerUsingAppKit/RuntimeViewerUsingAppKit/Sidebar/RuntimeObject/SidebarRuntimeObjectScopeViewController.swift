@@ -580,6 +580,7 @@ extension RuntimeObjectScope.Property {
         case .localType: return "Local"
         case .positionNamedLocalType: return "Position-Named Local"
         case .notExported: return "Not Exported"
+        case .cImported: return "Imported from C"
         }
     }
 
@@ -604,6 +605,8 @@ extension RuntimeObjectScope.Property {
             return "Local types whose function or closure the binary does not name; their names carry the address of the anonymous context around them"
         case .notExported:
             return "Swift types and protocols, and Objective-C classes, their image does not export; extensions, categories, and declarations whose export cannot be judged, are not included"
+        case .cImported:
+            return "Swift structs and enums imported from C and Objective-C headers; the image's own extensions and conformances of them are listed separately and are not included"
         }
     }
 }

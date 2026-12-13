@@ -37,6 +37,7 @@ public struct RuntimeObjectScope: Hashable, Sendable {
         case localType
         case positionNamedLocalType
         case notExported
+        case cImported
 
         /// The rows that filter by `flag`. Exhaustive on purpose: a flag added
         /// to `RuntimeObject.Properties.Flag` does not build until it has a
@@ -68,6 +69,10 @@ public struct RuntimeObjectScope: Hashable, Sendable {
             // not be judged and Only lists every type the image provably does
             // not export.
             case .isNotExported: return [.notExported]
+            // Only the imported type's own entry carries it: the image's
+            // extensions and conformances of the type are entries of their
+            // own, so Exclude leaves every line the image wrote.
+            case .isCImported: return [.cImported]
             }
         }
 
