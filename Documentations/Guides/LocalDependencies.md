@@ -2,7 +2,7 @@
 
 - **面向**: 同时改本仓库和 MachO 那几个上游库、要在 App 里直接编进未推送改动的人
 - **对应提案**: [0078](../Evolutions/0078-local-dependencies-workspace.md)
-- **最后更新**: 2026-12-12
+- **最后更新**: 2026-12-13
 
 `RuntimeViewer-Local.xcworkspace` 的内容与 `RuntimeViewer-Debug.xcworkspace` 相同，另外多了七个上游库的本地检出：
 MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-semantic-string、
@@ -90,18 +90,32 @@ App 在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检
 （`LocalOverrides/LookInside-Release`，从源码编服务端，包身份与发布版相同）就用它，没有才用发布版。这一条不看
 `USING_LOCAL_DEPENDENCIES`，Debug、Distribution、本地三个 workspace 与包级 `swift build` 都一样。
 
-- **经 `.worktrees/LookInside-MonoRepo` 链接找单仓**：清单写的是 `../../LookInside-MonoRepo/LocalOverrides/LookInside-Release`，
-  和上表七个库一样落在检出旁边的 `.worktrees/` 里。Xcode 按路径认本地包，一个路径同一时刻只能在一个 workspace 里打开；
-  `LookInside.xcworkspace` 也把覆盖版和 `LookInside-Server` 当本地包打开，经链接换一个路径，两边才能同时开着。覆盖版的
-  清单按相对自己的 `../../LookInside-Server` 找服务端，SwiftPM 不展开链接，所以服务端也走这条链接。链接每台机器各建一次，
-  指向那台上单仓的检出，在仓库根执行：
+- **经 `.worktrees/LookInside-MonoRepo` 链接找单仓里专给 RuntimeViewer 用的一棵树**：清单写的是
+  `../../LookInside-MonoRepo/LocalOverrides/LookInside-Release`，和上表七个库一样落在检出旁边的 `.worktrees/` 里。链接不指向
+  单仓的主检出，而指向单仓的 worktree `.worktrees/LookInside-MonoRepo-RuntimeViewer`：`LookInside.xcworkspace` 把覆盖版和
+  `LookInside-Server` 当本地包打开，Xcode 把链接展开成真实目录来认本地包，一个目录同一时刻只能在一个 workspace 里打开，
+  所以两边要同时开着，RuntimeViewer 只能用另一份目录（MachOSwiftSection 也是这样，链接指向它的 `next` worktree）。
+  只经链接指向主检出试过，不行：LookInside 那边的两个包就展不开了。
+- **那棵树的样子**：单仓层 detached 在 `main`，`LookInside-Server` 路径上嵌着服务端仓库自己的 worktree，也是 detached；
+  其余 submodule 没挂，覆盖版只用到服务端。覆盖版的清单按相对自己的 `../../LookInside-Server` 找服务端，正好落在树里。
+  所以 RuntimeViewer 编的是这棵树里检出的服务端，**LookInside 主检出里的改动要提交后再切过来**，在单仓根执行：
 
   ```bash
-  ln -s <LookInside-MonoRepo 的绝对路径> .worktrees/LookInside-MonoRepo
+  git -C .worktrees/LookInside-MonoRepo-RuntimeViewer/LookInside-Server checkout --detach <服务端的提交或分支>
   ```
 
-  没有链接就用发布版，不报错。两台 Mac Studio 在 2026-12-12 都已建好，单仓的位置两边不同：家里那台指向
-  `/Volumes/Repositories/Private/Org/LookInside/LookInside-MonoRepo`，公司那台指向
+  单仓层显示 `LookInside-Server` 有改动，是服务端停的提交与单仓 `main` 记录的不同，不用管。不要在树里跑
+  `git submodule update --init`，删树先删服务端那一层（`git -C LookInside-Server worktree remove …`），规则见单仓的约定。
+- **每台机器各建一次**：在单仓根建树，再在 RuntimeViewer 仓库根建链接：
+
+  ```bash
+  git worktree add --detach .worktrees/LookInside-MonoRepo-RuntimeViewer main
+  git -C LookInside-Server worktree add --detach ../.worktrees/LookInside-MonoRepo-RuntimeViewer/LookInside-Server "$(git -C LookInside-Server rev-parse HEAD)"
+  ln -s <单仓绝对路径>/.worktrees/LookInside-MonoRepo-RuntimeViewer .worktrees/LookInside-MonoRepo
+  ```
+
+  没有链接就用发布版，不报错。两台 Mac Studio 在 2026-12-13 都已建好；单仓的位置两边不同，家里那台在
+  `/Volumes/Repositories/Private/Org/LookInside/LookInside-MonoRepo`，公司那台在
   `/Volumes/Repositories/Private/Org/Lookin/LookInside-MonoRepo`。
 - **为什么写在包清单里**：只有清单能写「本地有就用、没有才用远程」；工程或 workspace 里引用一个不存在的本地包会直接报错。
 - **为什么包里没有 target 依赖它**：`EXCLUDED_SOURCE_FILE_NAMES` 只管 App 自己链接的条目。经包里某个 product 间接链进来

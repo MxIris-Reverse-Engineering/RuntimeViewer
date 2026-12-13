@@ -324,10 +324,12 @@ let package = Package(
         // a local checkout and fall back to the release: the LookInside monorepo's override, which
         // builds the server from source under the release package's identity, whenever it exists
         // on this Mac, without USING_LOCAL_DEPENDENCIES. The monorepo is reached through the
-        // `.worktrees/LookInside-MonoRepo` link beside this checkout, as the Local workspace reaches
-        // MachOSwiftSection: Xcode opens a local package in one workspace at a time, by path, so
-        // through the link LookInside.xcworkspace can stay open while this workspace loads the
-        // override and LookInside-Server, which the override's manifest names relative to itself.
+        // `.worktrees/LookInside-MonoRepo` link beside this checkout, which points at a worktree of
+        // the monorepo kept for RuntimeViewer, not at its main checkout, as the Local workspace
+        // reaches MachOSwiftSection's `next` worktree: Xcode opens a local package in one workspace
+        // at a time, by its real directory, and LookInside.xcworkspace opens the override and
+        // LookInside-Server, which the override's manifest names relative to itself
+        // (Documentations/Guides/LocalDependencies.md).
         // A lock file resolved with it drops the LookInside-Release pin. The Tuist workspace
         // declares the release itself (Tuist/Package.swift): there this package is not a root, and
         // SwiftPM does not resolve a dependency no target of a non-root package uses.
