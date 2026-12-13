@@ -317,9 +317,11 @@ let package = Package(
         ),
 
         // LookInsideServer, the in-app server the LookInside UI inspector connects to. No target
-        // here depends on it: the macOS app links the `LookInsideServer` product itself, so that
-        // its Release.xcconfig can leave it out through EXCLUDED_SOURCE_FILE_NAMES — a dependency
-        // reached through one of this package's products could not be excluded per configuration.
+        // here depends on it: the macOS app, the iOS app and its jailbroken variant link the
+        // `LookInsideServer` product themselves, so that their Release settings can leave it out
+        // through EXCLUDED_SOURCE_FILE_NAMES — a dependency reached through one of this package's
+        // products could not be excluded per configuration. The visionOS app does not link it: the
+        // release has no visionOS build.
         // It is declared here rather than in the Xcode project because only a manifest can prefer
         // a local checkout and fall back to the release: the LookInside monorepo's override, which
         // builds the server from source under the release package's identity, whenever it exists

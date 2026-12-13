@@ -179,3 +179,12 @@ Background: `Documentations/Evolutions/0101-settings-screen-on-ios.md`.
   not fetch the comment structure on iOS.
 - The bridge, the pins and the guards: `RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md`.
   Background: `Documentations/Evolutions/0115-source-editor-on-ios.md`.
+
+## LookInsideServer
+
+The iOS app and the jailbroken variant link `LookInsideServer`, the in-app server the LookInside UI
+inspector connects to, outside Release, as the macOS app does. Their Release settings in the project file
+leave it out with `EXCLUDED_SOURCE_FILE_NAMES = LookInsideServer* Lookin*`, the patterns
+`Configurations/RuntimeViewerUsingAppKit/Release.xcconfig` holds for the macOS app: change the three
+together. The visionOS app does not link it, because the release has no visionOS build. Why the patterns
+look like that, and where the package comes from: `Documentations/Guides/LocalDependencies.md`.

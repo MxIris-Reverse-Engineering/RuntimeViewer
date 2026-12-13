@@ -84,8 +84,10 @@ RxSwiftPlus、RxAppKit、MachInjector、swift-helper-service、swift-injection-p
 
 ## LookInside-Release：清单自己挑本地版，不走这个 workspace
 
-App 在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检查器连接的进程内服务），Release 由
-`Configurations/RuntimeViewerUsingAppKit/Release.xcconfig` 的 `EXCLUDED_SOURCE_FILE_NAMES` 排除。它的包声明在
+macOS App、iOS App（也出 tvOS）和越狱版在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检查器连接的
+进程内服务），Release 用 `EXCLUDED_SOURCE_FILE_NAMES` 排除：macOS App 写在
+`Configurations/RuntimeViewerUsingAppKit/Release.xcconfig`，iOS 的两个 App 写在 iOS 工程文件里各自 target 的 Release
+设置（这个工程的设置本来就写在工程文件里）。visionOS App 不链接：发布版没有 visionOS 版本。它的包声明在
 `RuntimeViewerPackages/Package.swift` 里，本机有 LookInside 单仓的本地覆盖版
 （`LocalOverrides/LookInside-Release`，从源码编服务端，包身份与发布版相同）就用它，没有才用发布版。这一条不看
 `USING_LOCAL_DEPENDENCIES`，Debug、Distribution、本地三个 workspace 与包级 `swift build` 都一样。
@@ -130,8 +132,9 @@ App 在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检
   进链接的是外壳的 `LookInsideServerLocalShim.o` 加上 LookInside-Server 每个 target 一个、都以 `Lookin` 开头的目标文件
   （`LookinServer.o`、`LookinCore.o`……）。所以规则写成 `LookInsideServer* Lookin*`：只写前一半时，有单仓的 Mac 上编出的
   Release 把整个服务端链了进去。LookInside-Server 以后加的 target 不以 `Lookin` 开头的话，要把它的名字补进规则；
-  漏了的话 `ArchiveScript.sh` 会让发版失败（`verify_no_lookinside_server`：导出的 App 里有 `LookInsideServer.framework`，
-  或 App 可执行文件的 Objective-C 类名里有以 `Lookin` 开头的，就报错）。
+  漏了的话 `ArchiveScript.sh` 会让发版失败（`verify_no_lookinside_server`：导出的 macOS App 或随发版编的 iOS 模拟器 App
+  里有 `LookInsideServer.framework`，或可执行文件的 Objective-C 类名里有以 `Lookin` 开头的，就报错）。越狱版不经这个脚本，
+  `BuildJailbrokenIPAScript.sh --configuration Release` 编出的包没有这道检查。
 - **锁文件**：用本地版解析时，Xcode 与 `UpdatePackagesScript.sh` 都会把 LookInside-Release 的 pin 从锁文件里去掉，
   提交过的 Debug / Distribution 锁文件在有单仓的 Mac 上会出现这条改动。CI 没有本地版，按清单的版本区间取发布版；
   Release 不链接它，对发版没有影响。

@@ -432,28 +432,34 @@ verify_embedded_run_paths() {
     log "Verified run paths of ${#binaries[@]} embedded binaries"
 }
 
-# LookInsideServer, the in-app server the LookInside UI inspector connects to, is linked by the app
-# outside Release only; Release.xcconfig leaves it out through EXCLUDED_SOURCE_FILE_NAMES, whose
-# patterns match each file the link takes. On a Mac with the LookInside monorepo the server comes
-# from its local override, built from source, as one object per target of LookInside-Server, and a
-# target whose name the patterns miss would ship the server without a word. So look at what was
-# linked: the release's framework, or a server class among the Objective-C class names of the app's
-# executable, read from its __objc_classname section, which survives stripping.
+# LookInsideServer, the in-app server the LookInside UI inspector connects to, is linked by the macOS
+# and iOS apps outside Release only; Release leaves it out through EXCLUDED_SOURCE_FILE_NAMES (the
+# macOS app's Release.xcconfig, the iOS app's own settings in its project file), whose patterns match
+# each file the link takes. On a Mac with the LookInside monorepo the server comes from its local
+# override, built from source, as one object per target of LookInside-Server, and a target whose name
+# the patterns miss would ship the server without a word. So look at what was linked: the release's
+# framework, or a server class among the Objective-C class names of the app's executables, read from
+# their __objc_classname section, which survives stripping. Takes the app, the name the messages give
+# it, and where its exclusion is written.
 verify_no_lookinside_server() {
+    local app="$1" app_description="$2" exclusion_location="$3"
     local binary server_classes failures=""
     local framework
+    # A macOS app keeps its executables in Contents/MacOS; an iOS app is flat.
+    local executables_directory="$app/Contents/MacOS"
+    [[ -d "$executables_directory" ]] || executables_directory="$app"
     while read -r framework; do
-        failures+=$'\n'"${framework#"$APP_PATH"/}"
-    done < <(find "$APP_PATH" -name 'LookInsideServer.framework' -prune -print)
-    for binary in "$APP_PATH"/Contents/MacOS/*; do
-        [[ -f "$binary" ]] || continue
+        failures+=$'\n'"${framework#"$app"/}"
+    done < <(find "$app" -name 'LookInsideServer.framework' -prune -print)
+    for binary in "$executables_directory"/*; do
+        [[ -f "$binary" && "$(file -b "$binary")" == *Mach-O* ]] || continue
         server_classes=$(otool -arch all -v -s __TEXT __objc_classname "$binary" | awk '$2 ~ /^Lookin/ { print $2 }' | sort -u)
         [[ -z "$server_classes" ]] && continue
-        failures+=$'\n'"${binary#"$APP_PATH"/}: "$(echo "$server_classes" | head -5 | tr '\n' ' ')
+        failures+=$'\n'"${binary#"$app"/}: "$(echo "$server_classes" | head -5 | tr '\n' ' ')
     done
     [[ -z "$failures" ]] \
-        || fail "the app carries LookInsideServer, which only builds outside Release may link (add the names of the files that brought it in to EXCLUDED_SOURCE_FILE_NAMES in Configurations/RuntimeViewerUsingAppKit/Release.xcconfig):$failures"
-    log "Verified the app carries no LookInsideServer"
+        || fail "$app_description carries LookInsideServer, which only builds outside Release may link (add the names of the files that brought it in to EXCLUDED_SOURCE_FILE_NAMES in $exclusion_location):$failures"
+    log "Verified $app_description carries no LookInsideServer"
 }
 
 # The three embedded products that are not macOS — the Mac Catalyst service,
@@ -528,7 +534,7 @@ if ! $DRY_RUN; then
     log "Verified embedded SourceEditor frameworks"
 
     verify_embedded_run_paths
-    verify_no_lookinside_server
+    verify_no_lookinside_server "$APP_PATH" "the app" "Configurations/RuntimeViewerUsingAppKit/Release.xcconfig"
 fi
 
 # Check the shipped bundle, not the steps that were supposed to fill it. The
@@ -575,6 +581,8 @@ if $INCLUDE_IOS_SIMULATOR; then
     IOS_APP="$DERIVED_DATA/Build/Products/${CONFIGURATION}-iphonesimulator/RuntimeViewer.app"
     IOS_SIM_ZIP="$PROJECT_DIR/RuntimeViewer-iOS-Simulator.zip"
     [[ -d "$IOS_APP" ]] || fail "iOS Simulator app missing at $IOS_APP"
+    $DRY_RUN || verify_no_lookinside_server "$IOS_APP" "the iOS Simulator app" \
+        "the Release settings of RuntimeViewerUsingUIKit in RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit.xcodeproj"
     ( cd "$(dirname "$IOS_APP")" && /usr/bin/ditto -c -k --keepParent "RuntimeViewer.app" "$IOS_SIM_ZIP" )
 fi
 
