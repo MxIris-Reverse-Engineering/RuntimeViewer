@@ -401,7 +401,8 @@ The project uses three Swift Package Manager packages:
   see *Injection commands* below
 - `RuntimeViewerCrossReferences` — cross references (callers, callees and type references) read
   from arm64 machine code, as a RuntimeEngine command extension over MachOSwiftSection's
-  `CrossReferenceAnalysis`: the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
+  `CrossReferenceAnalysis` (the disassembly command over its `AnnotatedDisassembly`, which a file
+  disassembling imports beside it): the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
   …), its ten commands (the three queries, preparation, symbolication, symbol lookup, function list,
   disassembly) and the engine-side on-demand scan. Same obligation as the injection module:
   `RuntimeCrossReferences.install()` once at every serving process's entry point; see

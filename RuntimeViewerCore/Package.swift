@@ -369,6 +369,7 @@ let package = Package(
             dependencies: [
                 "RuntimeViewerCore",
                 .product(name: "CrossReferenceAnalysis", package: "MachOSwiftSection"),
+                .product(name: "AnnotatedDisassembly", package: "MachOSwiftSection"),
                 .product(name: "Demangling", package: "swift-demangling"),
                 .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
             ],
@@ -432,6 +433,7 @@ let package = Package(
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
                 .product(name: "CrossReferenceAnalysis", package: "MachOSwiftSection"),
+                .product(name: "AnnotatedDisassembly", package: "MachOSwiftSection"),
             ],
         ),
     ],

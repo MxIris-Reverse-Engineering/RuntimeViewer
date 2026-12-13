@@ -7,13 +7,13 @@
 
 ## 这是什么
 
-交叉引用：从 arm64 机器码里读出一个函数调了谁、谁调了它、哪些方法用到某个类型，另有预建引用表、地址符号化、按名找符号、函数清单、反汇编，共 10 条命令（41 个文件、3,851 行）。分析本身在 MachOSwiftSection 的 `CrossReferenceAnalysis` 里，这个模块把它做成引擎的**命令扩展**。
+交叉引用：从 arm64 机器码里读出一个函数调了谁、谁调了它、哪些方法用到某个类型，另有预建引用表、地址符号化、按名找符号、函数清单、反汇编，共 10 条命令（41 个文件、3,851 行）。分析本身在 MachOSwiftSection 的 `CrossReferenceAnalysis` 里（反汇编在它旁边的 `AnnotatedDisassembly`），这个模块把它做成引擎的**命令扩展**。
 
 为什么不放进 Core（`RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/RuntimeCrossReferences.swift:8`）：Core 不该认识这组命令的线上类型和名字；注入的载荷也要链接它，查询要在拥有镜像的那个进程里扫。
 
 ## 边界
 
-- **依赖**：`RuntimeViewerCore`（命令机制、`dispatch`、shared cache 路由）；MachOSwiftSection 的 `CrossReferenceAnalysis`（扫描 arm64 代码、建引用索引）；swift-demangling（把 Swift 名字还原成可读形式）；FrameworkToolbox（`#log`、`Mutex`）。
+- **依赖**：`RuntimeViewerCore`（命令机制、`dispatch`、shared cache 路由）；MachOSwiftSection 的 `CrossReferenceAnalysis`（扫描 arm64 代码、建引用索引）与 `AnnotatedDisassembly`（单个函数的 Capstone 反汇编与注解文本，只有 `CrossReferenceQuery` 的反汇编用它）；swift-demangling（把 Swift 名字还原成可读形式）；FrameworkToolbox（`#log`、`Mutex`）。
 - **谁用它**：AppCore 的 Find 导航页（Call Hierarchy、Callees、Type References）、Inspector 的 References 标签与后台的预建协调器；CLI 与 MCP 的函数清单、反汇编与符号化；每个服务引擎的进程在入口调 `install()`（见[总览](README.md)的进程表）。
 
 ## 代码在哪
