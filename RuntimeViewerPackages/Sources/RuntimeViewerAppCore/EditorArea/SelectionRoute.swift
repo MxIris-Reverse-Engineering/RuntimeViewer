@@ -32,7 +32,8 @@ import RuntimeViewerArchitectures
 ///   (proposal `editor-jump-bar`). A step of the tab's history like `open`;
 ///   the sidebar does not move.
 /// - `selectAtRoot`: the focused tab's history becomes one object
-///   (specialization completion).
+///   (specialization completion, and a click on a sidebar list that shares
+///   one column with the content).
 /// - `backward` / `forward` / `jump`: move along the focused tab's history
 ///   without changing it; no-ops at either end and for the entry on screen.
 /// - `newTab`: an empty tab at the end of the focused pane.

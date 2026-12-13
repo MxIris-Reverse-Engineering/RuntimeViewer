@@ -33,6 +33,24 @@ struct RuntimeObjectActionTests {
         #expect(RuntimeObjectAction.actions(for: url) == [.openInNewTab, .openInNextEditorPane, .findTypeReferences, .copyName])
     }
 
+    // MARK: - A window with one editor pane
+
+    @Test("a window with one pane drops Open in Next Editor Pane and Find Type References")
+    func singlePaneWindowOmitsNextPaneAndTypeReferences() {
+        let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
+
+        // Find Type References is in the full list, so leaving it out is the window's doing.
+        #expect(RuntimeObjectAction.actions(for: url).contains(.findTypeReferences))
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: url) == [.openInNewTab, .copyName])
+    }
+
+    @Test("a window with one pane keeps the Generated Interface of an object that has one, in menu order")
+    func singlePaneWindowKeepsGeneratedInterfaceWhenOffered() {
+        let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == [.openInNewTab, .openGeneratedInterface, .copyName])
+    }
+
     @Test("Open in New Tab opens the object in a new tab of the focused pane")
     func openInNewTabOpensANewTab() async throws {
         let harness = try await Harness.make(router: router)

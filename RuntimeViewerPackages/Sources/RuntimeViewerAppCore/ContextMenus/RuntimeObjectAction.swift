@@ -44,6 +44,15 @@ public enum RuntimeObjectAction: Hashable, Sendable {
         return actions
     }
 
+    /// The commands `object` offers in a window with one editor pane and no
+    /// Find navigator — the iOS family's: `actions(for:)` less Open in Next
+    /// Editor Pane and Find Type References, in the same order.
+    public static func actionsInSinglePaneWindow(for object: RuntimeObject) -> [RuntimeObjectAction] {
+        actions(for: object).filter { action in
+            action != .openInNextEditorPane && action != .findTypeReferences
+        }
+    }
+
     /// The command a click on a list row stands for when its modifiers send
     /// the row somewhere other than the focused tab — ⌥ Open in Next Editor Pane,
     /// ⇧⌥ Open in New Tab — so that a list offering the commands in its

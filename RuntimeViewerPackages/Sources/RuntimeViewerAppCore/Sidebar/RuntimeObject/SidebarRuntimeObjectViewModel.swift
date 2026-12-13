@@ -243,7 +243,14 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
 
     @MemberwiseInit(.public)
     public struct Input {
+        /// A click on a row: the object opens as a step of the focused tab's
+        /// history, on every platform.
         public let runtimeObjectClicked: Signal<SidebarRuntimeObjectCellViewModel>
+        /// A click on the list while it and the content share one column (a
+        /// collapsed split view): the object becomes the tab's only step, so
+        /// Back from it leads back to this list. The Mac never sends it.
+        @Init(default: Signal<SidebarRuntimeObjectCellViewModel>.empty())
+        public let runtimeObjectClickedInCollapsedColumn: Signal<SidebarRuntimeObjectCellViewModel>
         /// ⇧⌥-click on a row, or its context menu's "Open in New Tab" (macOS only —
         /// UIKit callers pass `.empty()`).
         public let runtimeObjectOpenedInNewTab: Signal<SidebarRuntimeObjectCellViewModel>
@@ -395,14 +402,19 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         input.runtimeObjectClicked
             .emitOnNextMainActor { [weak self] viewModel in
                 guard let self else { return }
-                // A click is a step of the tab's history on the Mac. The iOS family keeps what it
-                // always did — the object replaces the content stack — until its history has a
-                // presentation of its own (the iOS feature parity vision's navigation step).
-                #if os(macOS)
+                // A click is a step of the focused tab's history wherever the list sits beside the
+                // content; a list that shares one column with the content reports its clicks
+                // through `runtimeObjectClickedInCollapsedColumn` instead.
                 documentState.selectionRouter.trigger(.open(viewModel.runtimeObject, in: .focusedTab))
-                #else
+            }
+            .disposed(by: rx.disposeBag)
+
+        input.runtimeObjectClickedInCollapsedColumn
+            .emitOnNextMainActor { [weak self] viewModel in
+                guard let self else { return }
+                // The content covers the list, so Back has to lead straight back to it: the
+                // object replaces the tab's history instead of adding a step.
                 documentState.selectionRouter.trigger(.selectAtRoot(viewModel.runtimeObject))
-                #endif
             }
             .disposed(by: rx.disposeBag)
 

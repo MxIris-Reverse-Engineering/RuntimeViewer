@@ -452,11 +452,11 @@ extension UIKitViewController {
    - 验收：`swift test --skip-build --filter EditorPaneViewModelTests` → 退出码 0（只有单元测试）
    - 证据：实现前构建失败（`Output has no member 'canGoForward'`）；`swift test --skip-build --filter EditorPaneViewModelTests` → 退出码 0，`Test run with 17 tests in 1 suite passed`（新 6 例）；边界守卫通过
 
-4. **单栏窗口的对象命令与侧栏两种点击** —— 第 13–15 行
+4. **单栏窗口的对象命令与侧栏两种点击**（完成） —— 第 13–15 行
    - 依赖：无
    - 行为：`singlePaneWindowOmitsNextPaneAndTypeReferences`；`singlePaneWindowKeepsGeneratedInterfaceWhenOffered`；`clickOpensInFocusedTabOnEveryPlatform`；`collapsedColumnClickResetsTheTab`
    - 验收：`swift test --skip-build --filter 'RuntimeObjectActionTests|SidebarRuntimeObjectViewModelTests'` → 退出码 0；AppCore 与 AppUI 测试整体不新增失败（与 `next` 基线对照）
-   - 证据：
+   - 证据：`--filter 'RuntimeObjectActionTests|SidebarRuntimeObjectViewModelTests'` → 退出码 0，19 例通过；AppCore + AppUI 全量 1217 例退出码 1，失败的都是既有红灯（Call Hierarchy 超时、标题悬停副标题、语料两条），另四例单独重跑通过
 
 5. **对象命令的标题挪进 AppUI，UIKit 文本挂链接 tag** —— 第 16–19 行
    - 依赖：无
