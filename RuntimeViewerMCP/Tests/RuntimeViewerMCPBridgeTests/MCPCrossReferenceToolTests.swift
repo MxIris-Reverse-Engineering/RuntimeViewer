@@ -4,6 +4,7 @@ import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 #if arch(arm64)
 import CrossReferenceAnalysis
+import AnnotatedDisassembly
 #endif
 @testable import RuntimeViewerMCPBridge
 

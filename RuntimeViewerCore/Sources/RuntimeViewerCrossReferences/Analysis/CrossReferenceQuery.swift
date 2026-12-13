@@ -3,6 +3,7 @@ import FoundationToolbox
 import MachO
 import RuntimeViewerCore
 import CrossReferenceAnalysis
+import AnnotatedDisassembly
 
 /// Answers the cross-reference commands in the process that serves the
 /// engine, against that process's images.

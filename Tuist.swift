@@ -90,7 +90,9 @@ let sourceDependencyTargetNames = [
     "SwiftLayout",
     "SwiftDeclarationRendering",
     "SwiftThunkAnalysis",
+    "SwiftCodeReferences",
     "CrossReferenceAnalysis",
+    "AnnotatedDisassembly",
     "SwiftDump",
     "SwiftDeclaration",
     "SwiftAttributeInference",
@@ -106,6 +108,7 @@ let sourceDependencyTargetNames = [
     "SwiftSectionFixtureSupport",
     "SwiftSectionTestingSupport",
     "SwiftSectionTestingSupportC",
+    "CrossReferenceTestingSupport",
     // swift-semantic-string
     "Semantic",
     "OutputTransformer",

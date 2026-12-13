@@ -3,6 +3,7 @@ import Testing
 import Foundation
 import RuntimeViewerCore
 import CrossReferenceAnalysis
+import AnnotatedDisassembly
 @testable import RuntimeViewerCrossReferences
 
 /// The function list and the annotated disassembly, against the images this
