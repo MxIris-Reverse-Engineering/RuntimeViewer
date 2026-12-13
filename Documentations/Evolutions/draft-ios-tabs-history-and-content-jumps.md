@@ -325,8 +325,8 @@ public enum NavigationStackChange: Hashable, Sendable {
 extension EditorArea {
     /// The route that brings the focused pane's active tab back to `topStep`, the last page still on
     /// a navigation stack the user shortened — Back, the swipe, the back button's menu: `.jump` to its
-    /// index while the active tab is that page's tab and its history stands past it; `nil` otherwise,
-    /// and for a stack left with no page of this tab.
+    /// index while the active tab is that page's tab, its history stands past it and still holds the
+    /// page's step at that index; `nil` otherwise, and for a stack left with no page of this tab.
     public func historyRoute(afterStackShrankTo topStep: NavigationStackStep?) -> SelectionRoute?
 }
 ```
@@ -440,11 +440,11 @@ extension UIKitViewController {
    - 验收：`queued-build swift build --build-tests` 后 `swift test --skip-build --filter 'NavigationHistoryTests|MainViewModelTests'` → 退出码 0，新用例在列
    - 证据：`swift test --skip-build --filter 'NavigationHistoryTests|MainViewModelTests'` → 退出码 0，`Test run with 20 tests in 2 suites passed`；新加的四例都在列；`AppCoreBoundaryTests|AppTargetBoundaryTests` 退出码 0
 
-2. **导航栈的步、改法与回报路由** —— 第 6–9 行
+2. **导航栈的步、改法与回报路由**（完成） —— 第 6–9 行
    - 依赖：无
    - 行为：`stepsOfEmptyTabAreOnePlaceholder`；`stepsRunThroughTheCurrentEntry`；`sameStepsChangeNothing`；`oneMoreStepPushes`；`shorterPrefixPops`；`otherTabReplacesWithoutAnimation`；`sameTabDivergingReplacesAnimated`；`rebuildingTopPageReplacesTheTop`；`emptyStackPushesTheFirstStep`；`shrunkStackJumpsBackToTheTopPage`；`secondReportAfterAPopIsNil`（任何顺序只跳一次）；`replacedStackReportsNothing`；`otherTabsPageReportsNothing`
    - 验收：`swift test --skip-build --filter NavigationStackChangeTests` → 退出码 0（只有单元测试）
-   - 证据：
+   - 证据：实现前构建失败（`cannot find type 'NavigationStackStep'`）；`swift test --skip-build --filter NavigationStackChangeTests` → 退出码 0，`Test run with 13 tests in 1 suite passed`；守卫与相关套件 66 例通过
 
 3. **窗格的前进、历史与新建标签** —— 第 10–12 行
    - 依赖：步骤 1
@@ -524,3 +524,4 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | SourceEditor 页的 Generated Interface 切换用两个标题 | 重建版 UIKit 菜单项只有标题与回调（26.6.10 的 `MenuItem`），不能打勾；文本页也用同样两个标题，两种内容页一致。 |
 | 2026-12-13 | 用户批准，开始实现 | 状态改 Accepted。 |
 | 2026-12-13 | 可选工序：每步交给 subagent | 用户选定。步骤多、跨两层，当前会话做到后面会被压缩不止一次；主会话只调度与核对。 |
+| 2026-12-13 | 回报路由多核对一条：栈顶页的步仍是历史在那个位置上的步 | 实现时定。历史被整个换掉后留下的过期页不会触发跳转。 |
