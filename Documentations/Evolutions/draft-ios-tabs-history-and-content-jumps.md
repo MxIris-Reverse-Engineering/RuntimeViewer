@@ -501,9 +501,9 @@ extension UIKitViewController {
    - 验收：iOS 三个 scheme 编过；界面——要你看（或授权后模拟器）：越狱版或 visionOS 的文本页点 `NSView` 跳过去；SourceEditor 页对 `NSWindow` 切 Generated Interface，返回回到头文件
    - 证据：两个新用例实现前编译失败；`--filter 'RuntimeObjectActionTests|NavigationHistoryTests|…守卫'` → 退出码 0，38 例通过；三个 iOS scheme 均退出码 0、无 `error:`（iOS 编进了 SourceEditor 页）。界面要你看：文本页点 `NSView` 跳转、长按出菜单；SourceEditor 页切 Generated Interface 后返回回到头文件；Copy Name 进剪贴板
 
-C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
+C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：步骤 6–9
    - 验收：iPhone 与 iPad 模拟器各走一遍步骤 6–9 的界面场景，外加分栏在折叠与展开之间切换（iPad 窗口拉窄再拉宽）后历史与页面仍一致 → 全部符合；没有授权时由你按这份清单看
-   - 证据：
+   - 证据：没有模拟器授权，未实测。步骤 6–9 的三个 iOS scheme 都编过；要你看：iPhone 与 iPad 各走一遍步骤 6–9 的场景，再把 iPad 窗口拉窄再拉宽，历史与页面仍一致
 
 10. **文档** —— 第 32–34 行
     - 依赖：C1
