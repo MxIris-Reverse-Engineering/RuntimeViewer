@@ -64,7 +64,7 @@ flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --h
 | Who uses a class or a Swift type | `references <type> [--image <image>] [--scope image\|indexed] [--limit <n>]` |
 | What an address is: a function and the offset into it, a stub, a slot, a string | `symbolicate <address>... [--image <image>]` |
 | An image's functions, named or not; who calls one nothing names | `functions --image <image> [--unnamed-only] [--matching <text>] [--limit <n>]` |
-| A function's code, every address named in a comment | `disassemble --image <image> (--address <address> \| --name <name>)` |
+| A function's code, every address named in a comment | `disassemble --image <image> (--address <address> \| --name <name>) [--compact]` |
 | A running process as a source | `attach <pid \| name>`, later `detach` (§6) |
 | The background host | `host [status]`, `host stop`, `host restart`, `host run` (§5) |
 
@@ -112,7 +112,34 @@ case-sensitive substring of the printed name.
 ```bash
 runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
 runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
+runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' --compact
 ```
+
+`disassemble --compact` prints the text `swift-section disassemble --compact` prints, word for
+word: the same heading and every name, in about 30% fewer characters. Use it for a long
+function, or whenever the text is for you to read rather than for a person to line up against
+IDA. What changes, and nothing else does:
+
+- Each line starts with the instruction's **offset into the function** (`+0x1c`, the first one
+  `+0x0`) instead of its address; the heading's start address plus the offset is the address
+  `callers`, `symbolicate` and the default layout print. No column is padded.
+- A branch to an instruction of the function is written as that offset (`cbz x0, +0x40`,
+  `b.eq +0x468`) — the only operand rewritten. A target outside the function keeps its address,
+  which `disassemble --address` and `symbolicate` take as it is, with its name in the comment.
+- A message send's comment names the method alone (`bl 0x18800edd0 ; -[NSOperation isReady]`),
+  without the `_objc_msgSend$isReady` stub the default layout puts before it; a send nothing
+  recognized keeps the stub's name.
+
+```text
++0x6c tbnz w0, #0, +0xb0
++0x7c ldr x20, [x8, #0x9f8] ; class NSString (GOT slot)
++0x8c bl 0x180d82f80 ; __NSMethodExceptionProem
+```
+
+Unlike `swift-section`, `--compact` goes with `--json`: the result's `text` is the compact text.
+The MCP tool `Disassemble` takes the same choice as `compact: true`. A source running an older
+RuntimeViewer (a process attached before an update, an older Bonjour peer) answers with the
+default layout instead.
 
 ## 2. How names resolve
 

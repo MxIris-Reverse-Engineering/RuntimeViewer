@@ -51,7 +51,7 @@ runtime-viewer-cli --help
 | `references <type-name>` | Lists the code that uses an Objective-C class or a Swift struct, enum or class. |
 | `symbolicate <addresses>...` | Says what each address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
 | `functions --image <image>` | Lists an image's functions in address order, with their size and name — or, for a function nothing names, who calls it. |
-| `disassemble --image <image> (--address <address> \| --name <name>)` | Prints a function's annotated disassembly. |
+| `disassemble --image <image> (--address <address> \| --name <name>) [--compact]` | Prints a function's annotated disassembly. |
 | `sources [--wait <seconds>]` | Lists the sources the tool can reach and the selector for each. |
 | `attach <target>` / `detach [<target>]` | Attaches to a running process to make it a source, or drops one. |
 | `host [status]`, `host stop`, `host restart`, `host run` | Manages the background host; see [The Background Host](#the-background-host). |
@@ -199,6 +199,7 @@ runtime-viewer-cli functions --image Foundation --matching 'NSOperation '
 runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
 runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
 runtime-viewer-cli disassemble --image Foundation --address 0x180bcf260
+runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' --compact
 ```
 
 - `--matching <text>` keeps the named functions whose name, as printed, contains the text; the case
@@ -210,6 +211,23 @@ runtime-viewer-cli disassemble --image Foundation --address 0x180bcf260
   error lists their addresses: pick one with `--address`, which takes any address inside the function.
 - Names here keep a C function's leading underscore and print a Swift name with its module, as
   `swift-section` does.
+- `--compact` prints the same heading and the same names in about 30% fewer characters — for a
+  long function, or text handed to an agent. Each line starts with the instruction's offset into
+  the function (`+0x1c`) instead of its address, and no column is padded. A branch to an
+  instruction of the function goes to that offset (`cbz x0, +0x40`); a target outside it keeps
+  its address, with its name in the comment. A message send's comment names the method alone
+  (`-[NSOperation isReady]`), without the `_objc_msgSend$isReady` stub before it. The text is the
+  one `swift-section disassemble --compact` prints; with `--json`, the `text` field holds it.
+
+  ```text
+  +0x34 cbz x0, +0x40
+  +0x38 add x8, sp, #0x30
+  +0x3c bl 0x1900375a0 ; -[NSView _transformToView:]
+  +0x40 ldp q0, q1, [sp, #0x30]
+  ```
+
+  A source running an older RuntimeViewer — a process attached before an update, a Bonjour peer
+  on an older version — answers with the default layout rather than an error.
 
 ## Exporting an Image
 

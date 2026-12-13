@@ -99,7 +99,7 @@ usually calls `ListWindows` first.
 | `TypeReferences` | The code that uses an Objective-C class or a Swift struct, enum or class, across the indexed images. |
 | `Symbolicate` | What each unslid address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
 | `Functions` | An image's functions in address order, with their size and name — or, for a function nothing names, who calls it and where its address is taken. |
-| `Disassemble` | One function's annotated disassembly, picked by an address inside it or by its whole name. |
+| `Disassemble` | One function's annotated disassembly, picked by an address inside it or by its whole name; `compact: true` for the compact layout. |
 
 The server also offers prompts that walk a client through inspecting a type, exploring a framework, and
 comparing two types.
@@ -120,6 +120,14 @@ comparing two types.
   lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete
   and says how many there are — narrow it with `nameContains` or `unnamedOnly`, or raise `limit`. The
   command line and `swift-section` have no such default.
+- *Compact disassembly*: `Disassemble` with `compact: true` returns the text
+  [`runtime-viewer-cli disassemble --compact`](Command-Line-Interface#functions-and-disassembly) and
+  `swift-section disassemble --compact` print — the same heading and names in about 30% fewer
+  characters. Each line starts with the instruction's offset into the function (`+0x1c`), no column is
+  padded, a branch inside the function goes to its offset while a target outside it keeps its address,
+  and a message send's comment names the method without repeating the stub's name. Without
+  `compact`, or with `false`, the text is the default layout. A source running an older RuntimeViewer
+  answers with the default layout.
 
 ## Debug Builds
 

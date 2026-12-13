@@ -63,6 +63,17 @@ RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/
 - 问的是「别的 owner 管的系统镜像里的某个成员」时，先向 owner 要成员地址，再按函数地址查 — `RuntimeCrossReferences+SpanningCommands.swift:37`
 - **两样都不是**：LocateSymbol（原因写在 doc comment 里，`RuntimeCrossReferences+Commands.swift:155`）、SetPreparedByteLimit、PreparedByteCount，由服务进程自己答
 
+### 4. 反汇编的两种文本样式
+
+这一节是核对基准之后加的（注解反汇编的紧凑写法，MachOSwiftSection 的同名提案），只写文件与符号，不写行号。
+
+1. 公开入口 `RuntimeEngine.disassembly(of:inImageAt:style:)` 多一个 `RuntimeDisassemblyTextStyle` 参数，缺省 `.aligned` — `RuntimeEngine+CrossReferences.swift`
+2. `RuntimeDisassemblyTextStyle`（`aligned` / `compact`，原始值就是线上写法）是引擎自己的类型，不暴露 MachOSwiftSection 的 `FunctionDisassembly.AnnotatedTextStyle`，因为它要过线 — `Models/RuntimeDisassemblyTextStyle.swift`
+3. 引擎命令 `DisassembleCommand` 带 `style` 字段，手写的 `init(from:)` 用 `decodeIfPresent` 读、缺省 `.aligned`：旧版对端发来的命令没有这个键，合成的解码器会抛 `keyNotFound` — `RuntimeCrossReferences+Commands.swift`
+4. 服务进程里 `CrossReferenceQuery.disassembly(of:inImageAt:style:)` 把引擎的样式映射成库的样式交给 `annotatedText(style:context:)` — `Analysis/CrossReferenceQuery.swift`
+
+反过来，旧版对端收到带 `style` 的命令会照 `Codable` 的默认行为忽略它、回对齐文本：文本仍然正确，只是不紧凑（引擎命令之间本来没有版本号）。CLI 的线上协议不同：4 版的 host 同样会丢掉这个字段，CLI 把协议版本升到 5，让旧 host 被换掉或报错（`RuntimeViewerCommandLine` 的 `CommandLineProtocol.version`）。测试：`CrossReferenceFunctionCatalogTests.compactDisassemblyIsTheLibrarysCompactText`、`CrossReferenceWireFormatTests.aDisassembleCommandWithoutAStyleDecodesAsAligned`、`.theStyleRoundTrips`。
+
 ## 地标
 
 - `RuntimeCrossReferences.install()`（`RuntimeCrossReferences.swift:22`）：登记 10 条命令，其中 3 条带进度；重复调用无害。
