@@ -6,8 +6,8 @@ import RuntimeViewerCore
 /// editor tab.
 ///
 /// One list, so that an object offers the same commands in every place, in
-/// the same order and under the same titles (the app's
-/// `RuntimeObjectAction+Menu`), and a command does the same thing wherever it
+/// the same order and under the same titles and symbols (RuntimeViewerAppUI's
+/// `RuntimeObjectAction+Menu`, on every platform), and a command does the same thing wherever it
 /// is chosen: `ViewModel.perform(_:on:)` carries every one of them out. A place
 /// adds around these the commands only it has — a sidebar row's bookmark and
 /// its jump to the other face, the content pane's Jump to Definition.

@@ -372,7 +372,8 @@ public let runtimeObjectClickedInCollapsedColumn: Signal<SidebarRuntimeObjectCel
 // ContextMenus/RuntimeObjectAction+Menu.swift — moved from the macOS app, unchanged titles.
 extension RuntimeObjectAction {
     public var menuTitle: String { get }
-    @MainActor public var menuImage: NSUIImage? { get }
+    public var menuImage: NSUIImage? { get }
+    package var menuSymbol: SystemSymbol { get }   // the symbol menuImage draws, for the tests
 }
 
 // Content/ContentInterface+Theme.swift
@@ -458,11 +459,11 @@ extension UIKitViewController {
    - 验收：`swift test --skip-build --filter 'RuntimeObjectActionTests|SidebarRuntimeObjectViewModelTests'` → 退出码 0；AppCore 与 AppUI 测试整体不新增失败（与 `next` 基线对照）
    - 证据：`--filter 'RuntimeObjectActionTests|SidebarRuntimeObjectViewModelTests'` → 退出码 0，19 例通过；AppCore + AppUI 全量 1217 例退出码 1，失败的都是既有红灯（Call Hierarchy 超时、标题悬停副标题、语料两条），另四例单独重跑通过
 
-5. **对象命令的标题挪进 AppUI，UIKit 文本挂链接 tag** —— 第 16–19 行
+5. **对象命令的标题挪进 AppUI，UIKit 文本挂链接 tag**（完成） —— 第 16–19 行
    - 依赖：无
    - 行为：Mac 的各处对象菜单标题与图标不变；`SystemSymbolTests` 载入新加的每个符号
    - 验收：`swift test --skip-build --filter SystemSymbolTests` → 退出码 0；Tuist workspace 编 macOS App（`RuntimeViewer macOS`）→ 退出码 0；`xcodebuild` 编 `RuntimeViewer iOS`（generic iOS Simulator）→ 退出码 0
-   - 证据：
+   - 证据：`--filter 'SystemSymbolTests|RuntimeObjectActionMenuTests|AppCoreBoundaryTests|CrossLayerDependencyTests|ContentTextRendererTests'` → 退出码 0（23 例，含新的 `RuntimeObjectActionMenuTests` 标题与符号逐项不变）；Tuist `RuntimeViewer macOS` Debug → `BUILD SUCCEEDED`；`RuntimeViewer iOS`（generic iOS Simulator）→ 退出码 0
 
 6. **iOS 的编辑区协调器与「导航栈即历史」，带前进按钮** —— 第 20–28 行
    - 依赖：步骤 2、3
@@ -525,3 +526,4 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | 用户批准，开始实现 | 状态改 Accepted。 |
 | 2026-12-13 | 可选工序：每步交给 subagent | 用户选定。步骤多、跨两层，当前会话做到后面会被压缩不止一次；主会话只调度与核对。 |
 | 2026-12-13 | 回报路由多核对一条：栈顶页的步仍是历史在那个位置上的步 | 实现时定。历史被整个换掉后留下的过期页不会触发跳转。 |
+| 2026-12-13 | `menuImage` 不加 `@MainActor`，另有 `package` 的 `menuSymbol` | 实现时定。`SystemSymbol.image` 本身不是 main actor 隔离的；测试经 `menuSymbol` 逐项核对符号名。 |
