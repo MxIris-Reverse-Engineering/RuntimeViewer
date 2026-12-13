@@ -251,6 +251,9 @@ struct MCPCrossReferenceToolTests {
         #expect(compact.isOptional)
         #expect(compact.description?.contains("swift-section disassemble --compact") == true)
         #expect(tool.description?.contains("Pass compact true") == true)
+        // An offset is no address `address` takes: the description must say
+        // how to turn one into an address before it is passed back.
+        #expect(tool.description?.contains("add it to the heading's start") == true)
     }
 
     private static let windowIdentifier = "window"
