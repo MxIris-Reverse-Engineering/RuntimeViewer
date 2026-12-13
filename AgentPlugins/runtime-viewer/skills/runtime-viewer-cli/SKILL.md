@@ -116,7 +116,7 @@ runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' 
 ```
 
 `disassemble --compact` prints the text `swift-section disassemble --compact` prints, word for
-word: the same heading and every name, in about 30% fewer characters. Use it for a long
+word: the same heading and every name but a repeated selector stub's, in about 30% fewer characters. Use it for a long
 function, or whenever the text is for you to read rather than for a person to line up against
 IDA. What changes, and nothing else does:
 

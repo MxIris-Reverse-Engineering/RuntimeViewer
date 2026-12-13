@@ -377,7 +377,7 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, parsing: .unconditional, help: ArgumentHelp("The function's name, as its image spells it or demangled.", valueName: "name"))
         public var name: String?
 
-        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every name the aligned text prints stays. The text is the one `swift-section disassemble --compact` prints.")
+        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every other name the aligned text prints stays. The text is the one `swift-section disassemble --compact` prints.")
         public var compact = false
 
         public init() {}
