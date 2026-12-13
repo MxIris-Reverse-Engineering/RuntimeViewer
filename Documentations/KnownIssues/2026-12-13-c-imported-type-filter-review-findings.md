@@ -37,3 +37,13 @@ C 导入类型的扩展并入类型节点来自「index C-imported Swift types u
 | CT.11 | 拼写测试的共享夹具要求一致性条目也在，缺了会让只看类型条目的用例一起失败；「同一份接口里声明与扩展拼写一致」不再被覆盖 | Suggestion | 能读代码看出 | 已修：夹具只取对象列表，每条用例自己 `#require` 条目；新增 `swiftSpellingIsUniformWithinOneInterface`、`cSpellingIsUniformWithinOneInterface`，在 `__C.AGAttribute` 的一份接口里核对声明与合成一致性 | — |
 | CT.12 | 「用户可见变化」写扩展条目的种类与 `__C.X` 一致，可描述符不在本镜像的 C 枚举（AppKit 的 `__C.NSBezelStyle`），扩展照旧按名字列成 Struct Extension | Suggestion | 推测（按代码路径与走读文档；没逐个实测）。这是 `next` 上就有的行为 | 已修（措辞）：提案、网页版与走读文档写明这种情况；纠正它要跨镜像找描述符，记入后续项 | 跨镜像找描述符变得容易时 |
 | CT.13 | 走读文档第 5 节新写「中间两项实际上不再有来源」，可别的模块的类型（libswiftObservation 的 `Swift.Optional`）登记在本镜像类型表里时，扩展仍并入 | Suggestion | 推测（缺一个这类类型带嵌套类型扩展的实例），但说法本身无据 | 已修：改成只说 C 导入类型的扩展单独列出，别的模块的类型照旧适用 | — |
+
+## 第三轮
+
+第一部分结论 issues：没有严重级，1 条一般级、2 条建议。复核：CT.7–CT.13 全部确认修好。这是最后一轮：CT.15 修了但没有再复审，CT.16 的不修理由也没有经审查者复核。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| CT.14 | CLI 的 `interface` / `members` 与 MCP 的同类工具按名字找对象、只取第一个匹配（`RuntimeObject.find(named:in:)`、`MCPBridgeServer.findObject(named:in:)`），拆出来的扩展与一致性条目和类型条目同名，排在它后面，于是镜像给 C 导入类型写的扩展按名字拿不到了；提案原先写的「CLI 不用改」不成立 | Major | 能：读代码可见，`allObjects()` 里类型条目排在扩展条目前；对 SwiftUI 的 `__C.NSControlSize` 取接口，拆分前有 `init?(_: ControlSize)`，拆分后没有。同名的 Extension 与 Conformance 条目只能拿到第一个，这在 `next` 上对别的模块的类型就有，本分支把它扩大到 C 导入类型 | **未决，等用户定**：修它要改 CLI 与 MCP 的按名查找（同名条目一起输出）、更新 agent 插件的 skill 并抬版本，超出提案范围 | 用户定下做法时 |
+| CT.15 | 提案索引行的摘要仍写「结构体与枚举」，没有 Core Foundation 类型 | Suggestion | 能：读索引 | 已修 | — |
+| CT.16 | 模块地图 `ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` 里 `RuntimeSwiftSection.swift` 的行数（2,578）与 `:475`、`:1916`、`:1960` 等行号已过期（文件现为 2,671 行） | Suggestion | 能：`wc -l` | **不修**：地图开头写明所有 `file:line` 与数字都对照「核对基准」`be8e9fd5`、之后批量对账；零星改几处会让基准说明失真。标志数（CT.8）是例外，过期会让人撞位 | 地图下次对账时 |

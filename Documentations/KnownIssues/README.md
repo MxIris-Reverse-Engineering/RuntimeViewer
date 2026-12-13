@@ -430,3 +430,6 @@ when picking up follow-up work.
   `CT.7`–`CT.13` from the second round, all fixed: the new flag added to the shipped-bit
   table and the module map, the proposal's evidence and wording, the spelling tests'
   fixture and a check within one interface, and a sentence of the walkthrough.
+  `CT.14`–`CT.16` from the third and last round: the proposal index fixed; the module
+  map's line numbers left to its own reconciliation; and, awaiting the user, the command-line
+  tool and MCP no longer reaching an image's own extensions of a C-imported type by name.

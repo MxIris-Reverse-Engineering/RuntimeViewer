@@ -290,7 +290,7 @@ case .cImported:
 
 - Filter Scope 的 Properties 一节多一行 **Imported from C**。只在镜像里有 C 导入类型时出现，默认 Any。
 - Swift 列表：对镜像扩展过的 C 类型，`__C.X` 旁边多出一条同名的 Extension 条目和 / 或 Conformance 条目，种类与 `__C.X` 一致（枚举的扩展是 Enum Extension）。镜像扩展了、却没带描述符的 C 类型（列表里本来就没有 `__C.X`，例如 AppKit 的 `__C.NSBezelStyle`），扩展条目照旧按名字取种类，导入的枚举仍是 Struct Extension。`__C.X` 的内容页不再包含镜像自己的扩展。原来挂在 `__C.X` 下、在镜像自己的扩展里声明的嵌套类型，改挂在扩展条目下。以前到 `__C.X` 里找 SwiftUI 扩展的用户，改到同名的扩展条目里找。
-- 导出、Find、MCP、CLI 用的是同一份对象列表，也跟着变：`__C.X` 的接口不再含镜像自己的扩展，这些扩展随扩展条目一起导出、搜到、列出。CLI 的输出格式不变，agent 插件的 skill 不用改。
+- 导出、Find、MCP、CLI 用的是同一份对象列表，也跟着变：`__C.X` 的接口不再含镜像自己的扩展，这些扩展随扩展条目一起导出、搜到、列出。**但 CLI 与 MCP 按名字取接口、成员时只取第一个同名对象**（`RuntimeObject.find(named:in:)`、`MCPBridgeServer.findObject(named:in:)`），扩展与一致性条目和类型条目同名、排在后面，所以按名字拿不到镜像给 C 类型写的扩展了（自审 CT.14，怎么处理待用户定）。CLI 的输出格式本身不变。
 - Inspector 能显示这些扩展的成员地址了（以前拿不到）。
 - iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。
 
@@ -370,4 +370,5 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | `extensionAndConformanceEntriesNeverCarryTheFlag` 挪到步骤 2 | 拆分之后它才有 C 类型的扩展条目可查 |
 | 2026-12-13 | 自审第 1 轮 | 补同步走读文档与术语表；行为清单的测试名改成实际的；判定只算一次；补 CF 类型的用例；Objective-C 类别一致性可能印两次一条构造不出，记为疑似误报（`Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md`） |
 | 2026-12-13 | 自审第 2 轮 | 位值表补新标志、模块地图改计数；证据补上修复后的运行；方案与「用户可见变化」写清成员地址与描述符不在本镜像时的种类；拼写测试的夹具按用例取条目，并补「同一份接口里拼写一致」两条；走读文档第 5 节改掉一句无据的话 |
+| 2026-12-13 | 自审第 3 轮 | 提案索引行补上 CF 类型；模块地图的行号按它的核对基准批量对账，不零星改。CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（CT.14），修它要改两处按名查找、插件 skill 与版本，超出范围，停下来问用户 |
 | 2026-12-13 | 改写 `CImportedTypeNameSpellingEngineTests` 的两条拼写用例 | 它们在 `__C.AGWeakAttribute` 的类型条目里找扩展；拆分后 AttributeGraph 自己写的一致性在一致性条目里，测试改为分两个条目核对拼写，本意（声明、成员、扩展拼写一致）不变 |

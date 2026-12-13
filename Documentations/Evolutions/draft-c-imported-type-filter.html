@@ -211,6 +211,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <div class="callout">
     <p class="callout-title">实现已完成，等你看过效果</p>
     <ol>
+      <li>CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（自审 CT.14）：要不要让按名查找把同名的条目一起输出，并更新 agent 插件的 skill 与版本？</li>
       <li>检查点 C1：用这次的 Debug 构建打开 SwiftUI，把 Imported from C 设成 Exclude 与 Only 各看一次。看过后用 <code>finish-feature</code> 收尾。</li>
     </ol>
   </div>
@@ -500,7 +501,7 @@ RuntimeViewerUsingAppKit
   <ul>
     <li>Filter Scope 的 Properties 一节多一行 <strong>Imported from C</strong>，只在镜像里有 C 导入类型时出现，默认 Any。</li>
     <li>Swift 列表：对镜像扩展过的 C 类型，<code>__C.X</code> 旁边多出同名的 Extension 和 / 或 Conformance 条目，种类与 <code>__C.X</code> 一致；<code>__C.X</code> 的内容页不再含镜像自己的扩展；在这些扩展里声明的嵌套类型改挂在扩展条目下。镜像扩展了、却没带描述符的 C 类型（例如 AppKit 的 <code>__C.NSBezelStyle</code>），扩展条目照旧按名字取种类，导入的枚举仍是 Struct Extension。</li>
-    <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变；CLI 输出格式不变，agent 插件的 skill 不用改。</li>
+    <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变。<strong>但 CLI 与 MCP 按名字取接口、成员时只取第一个同名对象</strong>，扩展与一致性条目和类型条目同名、排在后面，所以按名字拿不到镜像给 C 类型写的扩展了（自审 CT.14，怎么处理待用户定）。CLI 的输出格式本身不变。</li>
     <li>Inspector 能显示这些扩展的成员地址了。iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。</li>
   </ul>
   <h3>可发现性</h3>
@@ -571,6 +572,7 @@ RuntimeViewerUsingAppKit
           <tr><td class="numeric">2026-12-13</td><td>标志也覆盖 CF 类型</td><td>SwiftUI 实测有 12 个类；文档、tooltip、Wiki 跟着改</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>类型条目的打印用 <code>typeEntryExtensionDefinitions(of:)</code></td><td>扩展与一致性在一个函数里决定</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>改写拼写测试的两条用例</td><td>AttributeGraph 自己写的一致性在一致性条目里，本意不变</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>自审第 3 轮</td><td>索引行补上 CF 类型；模块地图的行号按它的核对基准对账；CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展，超出范围，问用户</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审第 2 轮</td><td>位值表补新标志、模块地图改计数；证据补上修复后的运行；写清成员地址与描述符不在本镜像时的种类；拼写测试补「同一份接口里拼写一致」</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审</td><td>见 <code>KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td></tr>
         </tbody>
