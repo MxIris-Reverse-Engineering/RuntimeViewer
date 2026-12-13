@@ -130,7 +130,7 @@ yourself**: change the history with a route, and the screen follows it.
 - Back to the sidebar's root leaves the content pane as it is, as on the Mac.
 
 Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
-`Documentations/Evolutions/draft-ios-tabs-history-and-content-jumps.md`.
+`Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`.
 
 ## Opening files
 

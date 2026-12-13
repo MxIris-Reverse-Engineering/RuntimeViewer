@@ -2,7 +2,7 @@
 
 - **状态**: Active
 - **最后更新**: 2026-12-13
-- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md)（第四步，已落地）、[draft-ios-tabs-history-and-content-jumps](../Evolutions/draft-ios-tabs-history-and-content-jumps.md)（5a 的第一篇，实现中）
+- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md)（第四步，已落地）、[0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)（5a 的第一篇，已落地）
 
 愿景**不做具体决定**，它划定一个方向的边界与取舍原则，让后续每个提案不必重新论证一遍。
 
@@ -206,7 +206,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
    UIKit 适配）挪进第五步用它们的那一篇，没有界面就验不了。由 [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) 做完。
 5. **iOS 前端逐项补齐**——2026-11-29 定为五篇，按顺序做，每篇批准后再动手：
    - **5a 导航**：标签页与历史（返回、前进、历史菜单）、内容区的全部跳转与长按菜单（含 `UITextView` 内容页的链接）、
-     Inspector、跳转栏。2026-12-13 拆成三篇：标签页、历史与内容区跳转（[实现中](../Evolutions/draft-ios-tabs-history-and-content-jumps.md)，
+     Inspector、跳转栏。2026-12-13 拆成三篇：标签页、历史与内容区跳转（[0128](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)，
      定了导航栈即当前标签的历史、加前进按钮，标签用导航栏上的菜单，侧栏点对象在 iPad 上记进历史、在 iPhone 上换掉历史），
      然后是 Inspector，再是跳转栏与镜像页。
    - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。
@@ -250,7 +250,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 | [0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md) | Implemented | 第三步：每个窗口一份共用的文档会话、iPad 多窗口，iOS 能打开磁盘上的文件；`MainViewModel` / `MainRoute` 的合并挪到第四步 |
 | [0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md) | Implemented | 第五步里的一项：iOS 普通版的内容区换成重建版 SourceEditor（iOS 单钉 26.6 线）；SourceEditor 页的点击跳转（点一下弹出的菜单里的 Jump to Definition）提前做了，内容协调器只接 `.open`；注释标签与其余路由仍等第四步 |
 | [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) | Implemented | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
-| [draft-ios-tabs-history-and-content-jumps](../Evolutions/draft-ios-tabs-history-and-content-jumps.md) | In Progress | 第五步 5a 的第一篇：导航栈即当前标签的历史、前进按钮与它的历史菜单、导航栏的标签菜单；侧栏行与内容区链接上单栏窗口能执行的对象命令（链接上不含 Open Generated Interface）、内容页的 Generated Interface 切换、`UITextView` 内容页的链接 |
+| [0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md) | Implemented | 第五步 5a 的第一篇：导航栈即当前标签的历史、前进按钮与它的历史菜单、导航栏的标签菜单；侧栏行与内容区链接上单栏窗口能执行的对象命令（链接上不含 Open Generated Interface）、内容页的 Generated Interface 切换、`UITextView` 内容页的链接 |
 
 ---
 

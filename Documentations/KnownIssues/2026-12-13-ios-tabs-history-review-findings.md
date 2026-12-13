@@ -1,6 +1,6 @@
 # 2026-12-13 iOS 标签页、历史与内容区跳转的自审
 
-来由：提案 [`draft-ios-tabs-history-and-content-jumps`](../Evolutions/draft-ios-tabs-history-and-content-jumps.md)（iOS 的标签页、
+来由：提案 [`0128-ios-tabs-history-and-content-jumps`](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)（iOS 的标签页、
 历史与内容区跳转）实现完成后，对功能分支 `feature/ios-tabs-history-and-content-jumps` 相对切出点 `06a96e53` 的全部改动做多轮
 独立审查。每轮新开审查者，只给 diff 范围、提案、项目的 agent 指令文件与本清单。每条发现按四问核实：能否复现、基线上有没有、
 值不值得修、以前修过没有。
