@@ -276,6 +276,7 @@ struct RuntimeObjectTests {
         (.isSwiftProtocol, 128),
         (.isObjCProtocol, 256),
         (.isNotExported, 512),
+        (.isCImported, 1024),
     ] as [(RuntimeObject.Properties, Int)])
     func flagKeepsItsShippedBit(flag: RuntimeObject.Properties, shippedRawValue: Int) {
         #expect(flag.rawValue == shippedRawValue)

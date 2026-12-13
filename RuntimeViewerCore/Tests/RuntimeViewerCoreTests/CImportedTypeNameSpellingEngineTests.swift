@@ -12,29 +12,32 @@ import Testing
 /// C one.
 @Suite("C-imported type name spelling on the engine", .serialized)
 struct CImportedTypeNameSpellingEngineTests {
-    private struct FixtureMissing: Error {}
-
     private static let attributeGraphPath = "/System/Library/PrivateFrameworks/AttributeGraph.framework/Versions/A/AttributeGraph"
 
     private static func flattened(_ runtimeObjects: [RuntimeObject]) -> [RuntimeObject] {
         runtimeObjects.flatMap { [$0] + flattened($0.children) }
     }
 
-    /// One engine for the suite, with AttributeGraph's `AGWeakAttribute` as the engine lists it: the
-    /// imported struct's entry, and the entry of the conformances AttributeGraph's Swift part gives
-    /// it, which are listed apart from the imported type (proposal `c-imported-type-filter`).
-    private static let shared = Task<(engine: RuntimeEngine, weakAttribute: RuntimeObject, weakAttributeConformances: RuntimeObject), any Error> {
+    /// One engine for the suite, with every object AttributeGraph lists.
+    private static let shared = Task<(engine: RuntimeEngine, objects: [RuntimeObject]), any Error> {
         let engine = RuntimeEngine(source: .local, engineID: "CImportedTypeNameSpellingEngineTests")
         try await engine.connect()
         try await engine.loadImage(at: attributeGraphPath)
-        let objects = flattened(try await engine.objects(in: attributeGraphPath))
-        let listedNames: Set<String> = ["AGWeakAttribute", "__C.AGWeakAttribute", "AnyWeakAttribute"]
-        guard let weakAttribute = objects.first(where: { $0.kind == .swift(.type(.struct)) && listedNames.contains($0.displayName) }),
-              let weakAttributeConformances = objects.first(where: { $0.kind == .swift(.conformance(.struct)) && listedNames.contains($0.displayName) })
-        else {
-            throw FixtureMissing()
-        }
-        return (engine, weakAttribute, weakAttributeConformances)
+        return (engine, flattened(try await engine.objects(in: attributeGraphPath)))
+    }
+
+    private static let weakAttributeNames: Set<String> = ["AGWeakAttribute", "__C.AGWeakAttribute", "AnyWeakAttribute"]
+
+    /// The interface of AttributeGraph's entry of `kind` for the type one of `names` names. Each
+    /// test asks for the entry it reads, so a missing entry fails only the tests that read it.
+    private static func interface(
+        ofEntry kind: RuntimeObjectKind,
+        namedOneOf names: Set<String>,
+        _ options: RuntimeObjectInterface.GenerationOptions
+    ) async throws -> RuntimeObjectInterface {
+        let (engine, objects) = try await shared.value
+        let entry = try #require(objects.first { $0.kind == kind && names.contains($0.displayName) }, "AttributeGraph lists no \(kind) entry named \(names.sorted())")
+        return try #require(try await engine.interface(for: entry, options: options))
     }
 
     private static func options(spelling: SwiftGenerationOptions.CImportedTypeNameSpelling, marksCImportedTypeNames: Bool = false, marksCommentStructure: Bool = false) -> RuntimeObjectInterface.GenerationOptions {
@@ -45,14 +48,15 @@ struct CImportedTypeNameSpellingEngineTests {
         return options
     }
 
+    /// `AGWeakAttribute`'s own entry: the imported struct.
     private static func interface(_ options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface {
-        let (engine, weakAttribute, _) = try await shared.value
-        return try #require(try await engine.interface(for: weakAttribute, options: options))
+        try await interface(ofEntry: .swift(.type(.struct)), namedOneOf: weakAttributeNames, options)
     }
 
+    /// The entry of the conformances AttributeGraph's Swift part gives `AGWeakAttribute`, which are
+    /// listed apart from the imported type (proposal `c-imported-type-filter`).
     private static func conformancesInterface(_ options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface {
-        let (engine, _, weakAttributeConformances) = try await shared.value
-        return try #require(try await engine.interface(for: weakAttributeConformances, options: options))
+        try await interface(ofEntry: .swift(.conformance(.struct)), namedOneOf: weakAttributeNames, options)
     }
 
     private static func text(of name: RuntimeInterfaceCImportedTypeName, in interface: RuntimeObjectInterface) -> String {
@@ -113,6 +117,27 @@ struct CImportedTypeNameSpellingEngineTests {
         let conformancesText = try await Self.conformancesInterface(Self.options(spelling: .cName)).interfaceString.string
         #expect(conformancesText.contains("extension __C.AGWeakAttribute: "), "\(conformancesText)")
         #expect(!conformancesText.contains("AnyWeakAttribute"), "\(conformancesText)")
+    }
+
+    private static let attributeNames: Set<String> = ["AGAttribute", "__C.AGAttribute", "AnyAttribute"]
+
+    /// A C type's entry prints the conformances the Clang importer synthesized after its
+    /// declaration, so one interface carries both names' places: `AGAttribute`, imported as
+    /// `AnyAttribute`, is `RawRepresentable` and `Equatable` that way.
+    @Test("Spelling Swift names prints a C type's declaration and its synthesized conformances in one interface under one name")
+    func swiftSpellingIsUniformWithinOneInterface() async throws {
+        let text = try await Self.interface(ofEntry: .swift(.type(.struct)), namedOneOf: Self.attributeNames, Self.options(spelling: .swiftName)).interfaceString.string
+        #expect(text.contains("struct AnyAttribute"), "\(text)")
+        #expect(text.contains("extension AnyAttribute: "), "\(text)")
+        #expect(!text.contains("AGAttribute"), "\(text)")
+    }
+
+    @Test("Spelling C names prints a C type's declaration and its synthesized conformances in one interface under one name")
+    func cSpellingIsUniformWithinOneInterface() async throws {
+        let text = try await Self.interface(ofEntry: .swift(.type(.struct)), namedOneOf: Self.attributeNames, Self.options(spelling: .cName)).interfaceString.string
+        #expect(text.contains("struct AGAttribute"), "\(text)")
+        #expect(text.contains("extension __C.AGAttribute: "), "\(text)")
+        #expect(!text.contains("AnyAttribute"), "\(text)")
     }
 
     @Test("A marked interface carries both names of the declared type, at the name it prints")

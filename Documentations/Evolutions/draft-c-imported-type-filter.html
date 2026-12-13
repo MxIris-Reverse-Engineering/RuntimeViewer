@@ -346,7 +346,9 @@ RuntimeViewerUsingAppKit
       <tr><td>同上 · <code>makeRuntimeObject(for:isChild:unspecializedTypeName:)</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型不再把扩展里的嵌套类型与协议收作子项</td><td>子项跟着扩展条目走</td><td class="numeric">2</td></tr>
       <tr><td>同上 · <code>printedDefinitions(for:)</code>、成员地址的 <code>.conformance</code></td><td><span class="tag tag-changed">修改</span></td><td>C 导入类型条目只打印类型与合成一致性；一致性条目只打印自有的</td><td>拆分，三处一致</td><td class="numeric">2</td></tr>
       <tr><td><code>SwiftIndexConfigurationTests.swift</code> · <code>typesNestedInAnExtensionOfACImportedTypeAreListed</code></td><td><span class="tag tag-changed">修改</span></td><td>嵌套类型改在 <code>AudioChannelLayout</code> 的扩展条目下找</td><td>嵌套类型换了父项，仍不能从侧栏消失</td><td class="numeric">2</td></tr>
-      <tr><td><code>CImportedTypeNameSpellingEngineTests.swift</code> · 两条拼写用例</td><td><span class="tag tag-changed">修改</span></td><td>声明与成员看类型条目，扩展看 AttributeGraph 给它的一致性条目</td><td>AttributeGraph 自己写的一致性不再印在类型条目里</td><td class="numeric">2</td></tr>
+      <tr><td><code>CImportedTypeNameSpellingEngineTests.swift</code> · 拼写用例</td><td><span class="tag tag-changed">修改</span></td><td>声明与成员看类型条目，扩展看 AttributeGraph 给它的一致性条目；夹具按用例取条目；新增两条在 <code>__C.AGAttribute</code> 一份接口里核对声明与合成一致性的拼写</td><td>AttributeGraph 自己写的一致性不再印在类型条目里</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeObjectTests.swift</code> · <code>flagKeepsItsShippedBit</code></td><td><span class="tag tag-changed">修改</span></td><td>位值表加 <code>(.isCImported, 1024)</code></td><td>位置是线上格式</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>标志数 10 → 11，下一个位置 10 → 11</td><td>按地图加标志的人不会撞位</td><td class="numeric">1</td></tr>
       <tr><td><code>Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td><td><span class="tag tag-added">新增</span></td><td>自审的已裁决清单</td><td>四问与裁决留档</td><td class="numeric">—</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">0</td></tr>
     </tbody>
@@ -362,8 +364,8 @@ RuntimeViewerUsingAppKit
     <li>以它为键的类型扩展列成 Extension 条目；扩展里声明的嵌套类型与协议成为扩展条目的子项。</li>
     <li>以它为键的一致性按 <code>isSynthesizedNonUnique</code> 分成两份：编译器合成的留在类型条目里；镜像自己写的列成 Conformance 条目，一份都没有就不列。</li>
     <li>类型条目只打印导入的声明与合成的一致性。</li>
-    <li>打印、成员地址、侧栏列表都从同一对取扩展与一致性的函数拿数据。</li>
-    <li>这些条目的种类按类型的描述符取，不按扩展名：导入的 <code>NS_ENUM</code> 按 struct 的后缀 mangle。</li>
+    <li>一致性条目的列表、打印与成员地址都读 <code>listedConformanceDefinitions(for:)</code>；类型条目的打印读 <code>typeEntryExtensionDefinitions(of:)</code>，它的成员地址照旧只从类型定义收集（与 <code>next</code> 上所有类型相同）。</li>
+    <li>这些条目的种类按类型的描述符取，不按扩展名：导入的 <code>NS_ENUM</code> 按 struct 的后缀 mangle。描述符不在本镜像的 C 类型没有描述符可取，种类照旧按名字算。</li>
   </ul>
   <p>本镜像定义的类型（非 C 导入），以及别的模块的类型，处理方式都不变。</p>
   <p><strong>Filter Scope 加一行。</strong><code>RuntimeObjectScope.Property</code> 加 <code>cImported</code>，标题 <strong>Imported from C</strong>，tooltip 说明它选的是从 C 与 Objective-C 头文件导入的 Swift 类型（结构体、枚举与 Core Foundation 类型），镜像给它们写的扩展另列条目、不算在内。镜像里没有 C 导入类型时这一行不出现。</p>
@@ -497,7 +499,7 @@ RuntimeViewerUsingAppKit
   <h3>用户可见变化</h3>
   <ul>
     <li>Filter Scope 的 Properties 一节多一行 <strong>Imported from C</strong>，只在镜像里有 C 导入类型时出现，默认 Any。</li>
-    <li>Swift 列表：对镜像扩展过的 C 类型，<code>__C.X</code> 旁边多出同名的 Extension 和 / 或 Conformance 条目，种类与 <code>__C.X</code> 一致；<code>__C.X</code> 的内容页不再含镜像自己的扩展；在这些扩展里声明的嵌套类型改挂在扩展条目下。</li>
+    <li>Swift 列表：对镜像扩展过的 C 类型，<code>__C.X</code> 旁边多出同名的 Extension 和 / 或 Conformance 条目，种类与 <code>__C.X</code> 一致；<code>__C.X</code> 的内容页不再含镜像自己的扩展；在这些扩展里声明的嵌套类型改挂在扩展条目下。镜像扩展了、却没带描述符的 C 类型（例如 AppKit 的 <code>__C.NSBezelStyle</code>），扩展条目照旧按名字取种类，导入的枚举仍是 Struct Extension。</li>
     <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变；CLI 输出格式不变，agent 插件的 skill 不用改。</li>
     <li>Inspector 能显示这些扩展的成员地址了。iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。</li>
   </ul>
@@ -527,7 +529,7 @@ RuntimeViewerUsingAppKit
       <ul>
         <li>行为：<code>ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry</code>、<code>extensionAndConformanceEntriesNeverCarryTheFlag</code>、<code>SwiftIndexConfigurationTests.typesNestedInAnExtensionOfACImportedTypeAreListed</code>、<code>cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions</code>、<code>synthesizedConformancesStayInTheTypeEntry</code>、<code>ownConformanceOfACImportedTypeIsListedAsAConformanceEntry</code>、<code>entriesOfAnImportedEnumHaveTheEnumsKind</code>、<code>coreFoundationTypeAndItsConformanceEntry</code>、<code>memberAddressesOfAnOwnExtensionAreReported</code></li>
         <li>验收：<code>queued-build swift test</code> 跑 <code>CImportedTypeEntryTests</code> 与 <code>SwiftIndexConfigurationTests</code> → 退出码 0；不提交的临时探针在本地引擎里读 SwiftUI 核对拆分。</li>
-        <li>证据：Core 测试全过（实现前 5 个行为用例失败；撤掉按描述符取种类时 <code>entriesOfAnImportedEnumHaveTheEnumsKind</code> 失败）。SwiftUI 探针：5204 个对象、96 个带标志；<code>Swift Enum __C.NSControlSize</code> 只剩声明与合成的一致性，<code>Swift Enum Extension __C.NSControlSize</code> 里是 <code>init?(_: SwiftUI.ControlSize)</code>；<code>__C.AGAttribute</code> 只有类型条目；<code>__C.CGPoint</code> 多一条只含 <code>PressableEventValue</code> 的一致性条目</li>
+        <li>证据：Core 14 tests in 2 suites passed（实现前 5 个行为用例失败；撤掉按描述符取种类时 <code>entriesOfAnImportedEnumHaveTheEnumsKind</code> 失败）；补上 CF 用例后同一组再加 4 个相关套件，39 tests in 7 suites passed。SwiftUI 探针：5204 个对象、96 个带标志；<code>Swift Enum __C.NSControlSize</code> 只剩声明与合成的一致性，<code>Swift Enum Extension __C.NSControlSize</code> 里是 <code>init?(_: SwiftUI.ControlSize)</code>；<code>__C.AGAttribute</code> 只有类型条目；<code>__C.CGPoint</code> 多一条只含 <code>PressableEventValue</code> 的一致性条目</li>
       </ul>
     </li>
   </ol>
@@ -547,6 +549,7 @@ RuntimeViewerUsingAppKit
   <ul>
     <li><strong>Objective-C 列表 C 组的结构体与联合体</strong>：同样只是引用，要不要给它们类似的筛选，等有需要再说。</li>
     <li><strong>在 <code>__C.X</code> 条目上提示类型索引查到的来源模块</strong>：只作提示、不作筛选依据；依赖索引，私有框架查不到。</li>
+    <li><strong>描述符不在本镜像的导入枚举，扩展条目的种类</strong>：没有描述符可取，按名字仍是 Struct Extension；要纠正得跨镜像找描述符。</li>
   </ul>
 </section>
 
@@ -568,6 +571,7 @@ RuntimeViewerUsingAppKit
           <tr><td class="numeric">2026-12-13</td><td>标志也覆盖 CF 类型</td><td>SwiftUI 实测有 12 个类；文档、tooltip、Wiki 跟着改</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>类型条目的打印用 <code>typeEntryExtensionDefinitions(of:)</code></td><td>扩展与一致性在一个函数里决定</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>改写拼写测试的两条用例</td><td>AttributeGraph 自己写的一致性在一致性条目里，本意不变</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>自审第 2 轮</td><td>位值表补新标志、模块地图改计数；证据补上修复后的运行；写清成员地址与描述符不在本镜像时的种类；拼写测试补「同一份接口里拼写一致」</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审</td><td>见 <code>KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td></tr>
         </tbody>
       </table>

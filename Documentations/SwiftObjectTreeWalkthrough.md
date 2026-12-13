@@ -105,7 +105,8 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 侧栏的 Filter Scope 用它一键排除或只看。本镜像只是带着它们描述符的副本，所以本镜像给它们写的扩展与协议遵循不并入，单独列成扩展节点与遵循节点，
 类型节点只留导入的声明和 ClangImporter 合成的遵循。这些扩展节点与遵循节点的种类按类型的描述符取（`extensionEntryKind(of:)`、
 `conformanceEntryKind(of:)`），不按扩展名：导入的 `NS_ENUM` 按 struct 的后缀 mangle（`So13NSControlSizeV`），按名字会把枚举的扩展列成
-Struct Extension。
+Struct Extension。描述符不在本镜像的 C 类型（第 6 节 AppKit 的 `__C.NSBezelStyle`）没有描述符可取，扩展节点的种类照旧按名字算，
+导入的 `NS_ENUM` 仍列成 Struct Extension。
 
 ## 4. 每个节点的 interface
 
@@ -141,8 +142,8 @@ children = typeChildren
 
 中间两项在 2026-10-01 之前没有。那时被并入的扩展里声明的类型，既不在扩展节点下（扩展节点被过滤掉了），也不在类型的子节点下，
 侧栏里根本找不到。这种扩展只在「键对应的类型就在本镜像里」时才出现，实际上就是 C 导入类型；打开 C 导入类型（第 8 节）后，
-它一下子变成了常见情况。2026-12 起 C 导入类型的扩展改为单独列出（第 3 节），这些类型改挂在扩展节点下，中间两项实际上不再有来源，
-留着是为了万一有别的类型的扩展同键并入。回归测试：`SwiftIndexConfigurationTests` 的 `typesNestedInAnExtensionOfACImportedTypeAreListed`
+它一下子变成了常见情况。2026-12 起 C 导入类型的扩展改为单独列出（第 3 节），它们里面的类型改挂在扩展节点下。别的模块的类型若也登记在本镜像的类型表里
+（第 6 节 libswiftObservation 的 `Swift.Optional`），它们的扩展仍并入，中间两项对它们照旧适用。回归测试：`SwiftIndexConfigurationTests` 的 `typesNestedInAnExtensionOfACImportedTypeAreListed`
 （现在在扩展节点下找），以及 `RuntimeObjectCounterpartTests` 的 `everyPairRoundTrips`。
 
 ## 6. 按镜像看例子

@@ -427,3 +427,6 @@ when picking up follow-up work.
   round: five fixed (two documents that still described the folding, a test name in the
   proposal, the web page, a repeated check, a Core Foundation type test), one suspected
   false positive not fixed (Objective-C category conformances printed twice).
+  `CT.7`–`CT.13` from the second round, all fixed: the new flag added to the shipped-bit
+  table and the module map, the proposal's evidence and wording, the spelling tests'
+  fixture and a check within one interface, and a sentence of the walkthrough.
