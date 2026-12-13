@@ -14,7 +14,9 @@ public enum CommandLineProtocol {
     ///   `crossReferencesUnavailable`; a version 2 host cannot decode them.
     /// - 4: `functions` / `disassemble` and their results; a version 3 host
     ///   cannot decode them.
-    public static let version = 4
+    /// - 5: `disassemble`'s text style (`--compact`); a version 4 host would
+    ///   silently drop it and print the aligned text.
+    public static let version = 5
 }
 
 /// Version of the tool and of the host it starts.

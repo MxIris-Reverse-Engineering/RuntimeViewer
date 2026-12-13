@@ -215,7 +215,46 @@ struct MCPCrossReferenceToolTests {
             try await server.disassemble(windowIdentifier: Self.windowIdentifier, imagePath: Self.foundationPath, name: "-[NSNothing nothing]")
         }
     }
+
+    @Test("Disassemble with compact true returns MachOSwiftSection's compact text word for word, and with compact false the aligned text")
+    func disassembleToolReturnsCompactTextWhenAsked() async throws {
+        let analyzer = try #require(CrossReferenceAnalyzer())
+        let imageIndex = try #require(analyzer.imagePaths.firstIndex(of: Self.foundationPath))
+        let function = try #require(analyzer.functions(inImageAt: imageIndex).first { $0.name == .symbol("-[NSOperation start]") })
+        let functionDisassembly = try analyzer.disassembly(of: function)
+        let expectedCompactText = functionDisassembly.annotatedText(style: .compact)
+        let expectedAlignedText = functionDisassembly.annotatedText()
+        // The two styles must differ for the comparison to say which one the
+        // tool returned.
+        try #require(expectedCompactText != expectedAlignedText)
+
+        let provider = MockMCPBridgeDocumentProvider()
+        provider.contexts = [Self.context(engine: RuntimeEngine(source: .local, engineID: "MCPCrossReferenceToolTests.disassembleCompact"))]
+        let server = MCPBridgeServer(documentProvider: provider)
+
+        let compact = try await server.disassemble(windowIdentifier: Self.windowIdentifier, imagePath: Self.foundationPath, name: "-[NSOperation start]", compact: true)
+        #expect(compact.text == expectedCompactText)
+        #expect(compact.error == nil)
+        #expect(compact.function.address == "0x" + String(function.location.address, radix: 16))
+        #expect(compact.function.name == "-[NSOperation start]")
+
+        let aligned = try await server.disassemble(windowIdentifier: Self.windowIdentifier, imagePath: Self.foundationPath, name: "-[NSOperation start]", compact: false)
+        #expect(aligned.text == expectedAlignedText)
+    }
     #endif
+
+    @Test("Disassemble advertises compact as an optional parameter, and its description tells a client to pass it for a shorter text")
+    func disassembleToolAdvertisesCompact() async throws {
+        let server = MCPBridgeServer(documentProvider: MockMCPBridgeDocumentProvider())
+        let tool = try #require(await server.mcpToolMetadata.first { $0.name == "Disassemble" })
+        let compact = try #require(tool.parameters.first { $0.name == "compact" })
+        #expect(compact.isOptional)
+        #expect(compact.description?.contains("swift-section disassemble --compact") == true)
+        #expect(tool.description?.contains("Pass compact true") == true)
+        // An offset is no address `address` takes: the description must say
+        // how to turn one into an address before it is passed back.
+        #expect(tool.description?.contains("add it to the heading's start") == true)
+    }
 
     private static let windowIdentifier = "window"
     private static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"

@@ -702,7 +702,7 @@ public struct MCPFunctionsResponse: Codable, Sendable {
 public struct MCPDisassembleResponse: Codable, Sendable {
     /// The function: where it starts, its size, what names it — or, for one nothing names, its context
     public let function: MCPFunctionInfo
-    /// The annotated disassembly, as swift-section disassemble prints it: a heading line, then one line per instruction
+    /// The annotated disassembly, as swift-section disassemble prints it, or with compact true as swift-section disassemble --compact does: a heading line, then one line per instruction
     public let text: String
     /// Error message if the operation failed
     public let error: String?

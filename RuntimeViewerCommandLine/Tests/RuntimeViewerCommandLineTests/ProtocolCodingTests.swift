@@ -29,6 +29,7 @@ struct ProtocolCodingTests {
         .functions(FunctionsCommand(image: "/usr/lib/libobjc.A.dylib")),
         .disassemble(DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"))),
         .disassemble(DisassembleCommand(source: .attachedProcess(processIdentifier: 42), image: "Foundation", function: .address(0x1_80BF_F334))),
+        .disassemble(DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: .compact)),
         .listSources(ListSourcesCommand(waitSeconds: 5)),
         .attach(AttachCommand(target: .processIdentifier(550))),
         .attach(AttachCommand(target: .processName("Finder"))),
@@ -126,6 +127,17 @@ struct ProtocolCodingTests {
             return
         }
         #expect(decodedFailure == failure)
+    }
+
+    /// The protocol version that first carries it: `CrossReferenceCommandTests`.
+    @Test("A disassemble command carries its text style on the wire by the style's raw value")
+    func disassembleTextStyleIsOnTheWire() throws {
+        for style in [RuntimeDisassemblyTextStyle.aligned, .compact] {
+            let command = DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: style)
+            let document = try #require(try JSONSerialization.jsonObject(with: WireCoding.makeEncoder().encode(command)) as? [String: Any])
+            #expect(document["textStyle"] as? String == style.rawValue)
+            #expect(try WireCoding.decode(DisassembleCommand.self, from: WireCoding.makeEncoder().encode(command)) == command)
+        }
     }
 
     @Test("Hello and welcome carry the protocol version")

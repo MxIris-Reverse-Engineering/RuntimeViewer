@@ -262,7 +262,7 @@ public actor CommandExecutor {
     private func disassemble(_ command: DisassembleCommand) async throws -> DisassemblyResult {
         let engine = try await sourceResolver.resolve(command.source)
         let imagePath = try await functionImagePath(command.image, engine: engine)
-        let disassembly = try await engine.disassembly(of: command.function, inImageAt: imagePath)
+        let disassembly = try await engine.disassembly(of: command.function, inImageAt: imagePath, style: command.textStyle)
         return DisassemblyResult(function: disassembly.function, text: disassembly.text)
     }
 

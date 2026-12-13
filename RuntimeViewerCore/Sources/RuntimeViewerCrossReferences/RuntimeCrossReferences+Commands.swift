@@ -188,6 +188,31 @@ extension RuntimeCrossReferences {
     struct DisassembleCommand: RuntimeEngineCommand {
         let function: RuntimeFunctionSelector
         let imagePath: String
+        /// How the text is laid out. A peer that predates it ignores it and
+        /// answers with the aligned text.
+        let style: RuntimeDisassemblyTextStyle
+
+        init(function: RuntimeFunctionSelector, imagePath: String, style: RuntimeDisassemblyTextStyle = .aligned) {
+            self.function = function
+            self.imagePath = imagePath
+            self.style = style
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case function
+            case imagePath
+            case style
+        }
+
+        /// Written out so that a request from a peer that predates `style`
+        /// still decodes, as the aligned text it asked for: the synthesized
+        /// decoder throws `keyNotFound` for it.
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            function = try container.decode(RuntimeFunctionSelector.self, forKey: .function)
+            imagePath = try container.decode(String.self, forKey: .imagePath)
+            style = try container.decodeIfPresent(RuntimeDisassemblyTextStyle.self, forKey: .style) ?? .aligned
+        }
 
         static var commandName: String { RuntimeEngine.CommandName.crossReferenceDisassemble.commandName }
 
@@ -195,7 +220,7 @@ extension RuntimeCrossReferences {
         var subjectImagePath: String? { imagePath }
 
         func perform(on engine: RuntimeEngine) async throws -> RuntimeFunctionDisassembly {
-            try await CrossReferenceQuery(engine: engine).disassembly(of: function, inImageAt: imagePath)
+            try await CrossReferenceQuery(engine: engine).disassembly(of: function, inImageAt: imagePath, style: style)
         }
     }
 }

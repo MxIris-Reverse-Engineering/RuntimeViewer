@@ -1,4 +1,4 @@
-/// How ``RuntimeEngine/disassembly(of:inImageAt:)`` picks a function of an
+/// How ``RuntimeEngine/disassembly(of:inImageAt:style:)`` picks a function of an
 /// image.
 public enum RuntimeFunctionSelector: Hashable, Codable, Sendable {
     /// The function holding this unslid address — its first instruction or

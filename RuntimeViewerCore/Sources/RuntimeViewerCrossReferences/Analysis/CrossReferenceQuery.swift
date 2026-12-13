@@ -1059,8 +1059,13 @@ extension CrossReferenceQuery {
     }
 
     /// One function of the image at `imagePath`, decoded and annotated as
-    /// `swift-section disassemble` prints it.
-    func disassembly(of selector: RuntimeFunctionSelector, inImageAt imagePath: String) async throws -> RuntimeFunctionDisassembly {
+    /// `swift-section disassemble` prints it — with `--compact` when `style`
+    /// is ``RuntimeDisassemblyTextStyle/compact``.
+    func disassembly(
+        of selector: RuntimeFunctionSelector,
+        inImageAt imagePath: String,
+        style: RuntimeDisassemblyTextStyle = .aligned
+    ) async throws -> RuntimeFunctionDisassembly {
         let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
         guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
         do {
@@ -1071,7 +1076,7 @@ extension CrossReferenceQuery {
                 let functionDisassembly = try analyzer.disassembly(of: function)
                 let disassembly = RuntimeFunctionDisassembly(
                     function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
-                    text: functionDisassembly.annotatedText(context: context)
+                    text: functionDisassembly.annotatedText(style: Self.annotatedTextStyle(for: style), context: context)
                 )
                 return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
             }
@@ -1084,6 +1089,17 @@ extension CrossReferenceQuery {
             // not keep a table outside the budget each time.
             session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
             throw error
+        }
+    }
+
+    /// The library's style for the engine's: the engine keeps its own type,
+    /// which crosses the wire and names no type of the library.
+    private static func annotatedTextStyle(for style: RuntimeDisassemblyTextStyle) -> FunctionDisassembly.AnnotatedTextStyle {
+        switch style {
+        case .aligned:
+            .aligned
+        case .compact:
+            .compact
         }
     }
 

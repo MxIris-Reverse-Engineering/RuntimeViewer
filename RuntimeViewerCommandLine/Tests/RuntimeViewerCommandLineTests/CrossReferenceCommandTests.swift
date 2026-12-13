@@ -16,9 +16,9 @@ struct CrossReferenceCommandTests {
         return CommandExecutor(sourceResolver: LocalSourceResolver(engine: try await TestLocalEngine.shared()))
     }
 
-    @Test("functions and disassemble are new in protocol version 4; a version 3 host cannot decode them")
-    func commandLineProtocolVersionIsFour() {
-        #expect(CommandLineProtocol.version == 4)
+    @Test("disassemble's text style is new in protocol version 5; a version 4 host would drop it and print the aligned text")
+    func commandLineProtocolVersionIsFive() {
+        #expect(CommandLineProtocol.version == 5)
     }
 
     @Test("functions and disassemble parse their options; disassemble takes exactly one of --address and --name, and a name starting with a dash")
@@ -40,6 +40,18 @@ struct CrossReferenceCommandTests {
         #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x10", "--name", "_objc_release"]) }
         #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "start"]) }
         #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--name", "_objc_release"]) }
+    }
+
+    @Test("disassemble --compact asks for the compact text; without it the command asks for the aligned text")
+    func disassembleCompactParses() throws {
+        let compact = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--name", "-[NSOperation start]", "--compact"])
+        #expect(compact.compact)
+        #expect(try compact.command == DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: .compact))
+
+        let aligned = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x180bff334"])
+        #expect(!aligned.compact)
+        #expect(try aligned.command == DisassembleCommand(image: "Foundation", function: .address(0x1_80BF_F334)))
+        #expect(try aligned.command.textStyle == .aligned)
     }
 
     @Test("A function list prints swift-section's columns in address order, and its JSON rows the fields RuntimeFunctionRow spells")
@@ -95,6 +107,26 @@ struct CrossReferenceCommandTests {
         let document = try #require(try JSONSerialization.jsonObject(with: Data(JSONRenderer.render(result).utf8)) as? [String: Any])
         #expect(document["text"] as? String == disassembly.text)
         #expect((document["function"] as? [String: Any])?["address"] as? String == disassembly.function.address)
+    }
+
+    @Test("A compact disassemble prints the engine's compact text for the function, the aligned text's header first")
+    func disassembleCompactPrintsTheEnginesCompactText() async throws {
+        let executor = try await executor()
+        let compactResult = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"), textStyle: .compact)))
+        let alignedResult = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"))))
+        guard case .disassembly(let compact) = compactResult, case .disassembly(let aligned) = alignedResult else {
+            Issue.record("expected two disassemblies, got \(compactResult) and \(alignedResult)")
+            return
+        }
+        let engine = try await TestLocalEngine.shared()
+        let expected = try await engine.disassembly(of: .name("_objc_storeStrong"), inImageAt: Self.libobjcPath, style: .compact)
+        #expect(compact.text == expected.text)
+        #expect(compact.function == aligned.function)
+        #expect(compact.text != aligned.text)
+        let compactLines = compact.text.split(separator: "\n", omittingEmptySubsequences: false)
+        let alignedLines = aligned.text.split(separator: "\n", omittingEmptySubsequences: false)
+        #expect(compactLines.first == alignedLines.first)
+        #expect(compactLines.dropFirst().first?.hasPrefix("+0x0 ") == true)
     }
 
     @Test("A name no function of the image has is targetNotFound")
