@@ -148,7 +148,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 - `RuntimeObject`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Objects/RuntimeObject.swift:7`）：`==` 与 `hash` 只看身份（`:195`）；要比完整内容用 `hasSameContent(as:)`（`:213`）。
 - `RuntimeObjectKey`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Objects/RuntimeObjectKey.swift:15`）：身份是镜像路径、名字、种类。当字典键用它：拿对象当键会把整棵 `children` 一直留在内存里。
-- `RuntimeObject.Properties.Flag`（`RuntimeObject.swift:21`）：10 个标志，位置即线上格式。
+- `RuntimeObject.Properties.Flag`（`RuntimeObject.swift:21`）：11 个标志，位置即线上格式。
 - `RuntimeImageIndex`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageIndex.swift:11`）：factory 与 resolver 只在这里组装，保证用同一个镜像目录。
 - `RuntimeObjCSection`、`RuntimeSwiftSection`、`RuntimeCPlusPlusSection`：每张镜像一个 actor。`RuntimeSwiftSection.swift` 有 2,578 行，是这个 target 最大的文件。
 - `RuntimeObjectInterface` 与 `GenerationOptions`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface.swift:4`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface+GenerationOptions.swift:7`）。
@@ -194,7 +194,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **加一条 Core 命令**：在功能目录的 `RuntimeEngine+<Feature>.swift` 里加 struct → `RuntimeEngineCommandName.swift` 加名字 → 内置命令表加一行 → 声明路由：单镜像给 `subjectImagePath`；关于全部镜像，在 `RuntimeEngine+SpanningCommands.swift` 加遵循；两样都不是，在 doc comment 里写原因 → 登记进 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/SharedCache/SharedCacheRoutingDeclarationTests.swift`，漏了它会失败。改已有命令的载荷只加可选字段（[`CommunicationAndEngineArchitecture.md`](../../CommunicationAndEngineArchitecture.md) §4.4）。
 - **加一个命令扩展模块**：照 [RuntimeViewerInjection.md](RuntimeViewerInjection.md) 的「常见改动」。
 - **加一个生成选项**：Swift 选项加在 `RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/SwiftGenerationOptions.swift`，带 `@Default`（旧对端缺这个键也能解），在 `applySwitches` 里映射（`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/SwiftDeclarationPrintConfiguration+GenerationOptions.swift:27`）；打印器要新开关就是上游 MachOSwiftSection 的改动。ObjC 选项定义在上游 MachOObjCSection：先改上游、发版、抬版本。测试：`GenerationOptionsTests`、`SwiftSectionPrinterConfigurationTests`，碰到线上格式加 `RuntimeObjectInterfaceWireCompatibilityTests`。App 侧照根 `AGENTS.md` 第 7 条。
-- **加一个 `RuntimeObject.Properties` 标志**：`Flag` 加下一个位置（现在是 10），永不复用；静态成员用 `Self(.xxx)` 构造 → 在对应 section 里打上标志 → 在 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeObjectTests.swift:268` 的位值表里手写新位 → App 侧补 Filter Scope 的一行，不补编译不过（根 `AGENTS.md` 第 9 条）。
+- **加一个 `RuntimeObject.Properties` 标志**：`Flag` 加下一个位置（现在是 11），永不复用；静态成员用 `Self(.xxx)` 构造 → 在对应 section 里打上标志 → 在 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeObjectTests.swift:268` 的位值表里手写新位 → App 侧补 Filter Scope 的一行，不补编译不过（根 `AGENTS.md` 第 9 条）。
 - **加一种对象种类**：`RuntimeObjectKind` 按 case 名编码，旧对端解不了新 case。照 C++ 类模板的做法：请求里加一个可选字段声明「我认识它」，没声明就降级（`RuntimeEngine+Commands.swift:182`、`RuntimeEngine.swift:859`）；不要为此开新命令。`RuntimeObjectTests.swift:438` 断言共 24 种。
 - **改接口的打印**：先判断改哪里。ObjC 头文件的内容在上游 `ObjCInterfaceBuilder`；Swift 声明在上游打印器，RuntimeViewer 只做选项映射、拼接、拆行；C++ 全在 RuntimeViewer。改 RuntimeViewer 一侧时记得 Find 语料用的是同一套选项映射。
 - **加一种派生数据**：先读 [`DerivedData.md`](../../DerivedData.md) 第七节。`RuntimeDerivedDataKind` 加常量（只许 ASCII 字母与数字）→ 变体字符串写进系统与生产者之外一切影响内容的东西 → 用容器的 Builder 编码，`decode` 里做完全部检查 → 只为 shared cache 镜像存。测试照 `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/DerivedDataStorage/` 写，store 用 `DerivedDataTestIdentities.store(in:)`。

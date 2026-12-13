@@ -430,3 +430,17 @@ when picking up follow-up work.
   report-delay race not fixed (no input lands in it). `TH.10`–`TH.11` from the third and last round:
   the completion handler no longer waits for the transition that has just ended (unreviewed, untested
   without a simulator), and a two-handed race during a swipe back not fixed.
+- [2026-12-13-c-imported-type-filter-review-findings.md](2026-12-13-c-imported-type-filter-review-findings.md) —
+  multi-round self-review of `feature/c-imported-type-filter` (proposal
+  `c-imported-type-filter`: Swift types imported from C carry `isCImported`, which the
+  Filter Scope's Imported from C row filters by; an image's own extensions and
+  conformances of them are listed as entries of their own). `CT.1`–`CT.6` from the first
+  round: five fixed (two documents that still described the folding, a test name in the
+  proposal, the web page, a repeated check, a Core Foundation type test), one suspected
+  false positive not fixed (Objective-C category conformances printed twice).
+  `CT.7`–`CT.13` from the second round, all fixed: the new flag added to the shipped-bit
+  table and the module map, the proposal's evidence and wording, the spelling tests'
+  fixture and a check within one interface, and a sentence of the walkthrough.
+  `CT.14`–`CT.16` from the third and last round: the proposal index fixed; the module
+  map's line numbers left to its own reconciliation; and, awaiting the user, the command-line
+  tool and MCP no longer reaching an image's own extensions of a C-imported type by name.
