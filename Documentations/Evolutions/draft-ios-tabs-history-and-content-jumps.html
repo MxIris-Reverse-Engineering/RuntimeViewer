@@ -199,9 +199,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="decide">
   <h2>要你定</h2>
   <div class="callout">
-    <p class="callout-title">实现已完成，iOS 界面还没有在模拟器或真机上看过</p>
+    <p class="callout-title">实现已完成，检查点 C1 已在 iPhone 与 iPad 模拟器上走过</p>
     <ol>
-      <li>授权模拟器后由我用 sim-use 走检查点 C1，或你自己在设备上按落地步骤里的「要你看」清单看一遍。</li>
+      <li>还没验到的三处（系统返回键的长按菜单、分栏折叠与展开之间切换、越狱版的 <code>UITextView</code> 页）要在真机或可改窗口宽度的环境里看。</li>
       <li>看过没问题后，用 <code>finish-feature</code> 收尾（取号、改 Implemented、推送 <code>next</code>）。</li>
     </ol>
   </div>
@@ -562,7 +562,7 @@ UINavigationController pops page(s)          (Back, swipe, back button menu)
     <li><strong>标签按钮</strong>（完成）—— 三个 iOS scheme 构建成功；界面要你看</li>
     <li><strong>侧栏：按布局点击，长按开新标签</strong>（完成）—— 三个 iOS scheme 构建成功；界面要你看</li>
     <li><strong>内容区菜单与文本页链接</strong>（完成）—— 38 例通过；三个 iOS scheme 构建成功；界面要你看</li>
-    <li><strong>检查点 C1：iOS 上完整走一遍导航</strong>（待你看）—— 没有模拟器授权，未实测</li>
+    <li><strong>检查点 C1：iOS 上完整走一遍导航</strong>（完成，三处没验到）—— iPhone 与 iPad 模拟器上的场景全部符合</li>
     <li><strong>文档</strong>（完成）—— AGENTS、愿景、索引；29 个标识符逐个核实</li>
   </ol>
 </section>
@@ -582,7 +582,7 @@ UINavigationController pops page(s)          (Back, swipe, back button menu)
   </div>
   <div class="callout callout-warning">
     <p class="callout-title">没做的验证</p>
-    <p>iOS 界面没有在模拟器或真机上看过。检查点 C1 与自审的 TH.3、TH.7、TH.10 只编过、读过代码。</p>
+    <p>检查点 C1 已在 iPhone 与 iPad 模拟器上走过，全部符合，TH.2、TH.7 实际确认。没验到：系统返回键的长按菜单（模拟的长按只算点按）、分栏折叠与展开之间切换（TH.3）、越狱版与 visionOS 的 <code>UITextView</code> 页；TH.10 只是没观察到卡住。</p>
   </div>
 </section>
 
@@ -590,7 +590,7 @@ UINavigationController pops page(s)          (Back, swipe, back button menu)
   <h2>后续项</h2>
   <ul>
     <li>Inspector 上 iOS（5a 第二篇）；跳转栏与镜像页上 iOS（5a 第三篇）；iPad 的标签条（5e）；iPad 接键盘时的快捷键。</li>
-    <li>在模拟器上走一遍检查点 C1，连同 TH.3、TH.7、TH.10。</li>
+    <li>在真机上看系统返回菜单与越狱版的文本页链接；在可改窗口宽度的环境里看分栏切换（TH.3）。</li>
     <li><code>ContentTextViewModel.Output.runtimeObjectName</code> 已没有视图使用，可删。</li>
     <li>窗口带出内容栏与侧栏协调器的压栈不看转场，风险低，模拟器上看过再定。</li>
   </ul>
