@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [0049 Filter Scope 补齐 RuntimeObject 的全部属性](0049-scope-filter-all-object-properties.md)、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)
 - **实现分支 / PR**: `feature/c-imported-type-filter`，从 `next` 切出，worktree 在 `.worktrees/RuntimeViewer-CImportedTypeFilter`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: 用户手册 [Browsing Images and Objects](../Wiki/Browsing-Images-and-Objects.md)（Filter Scope 一节）；实现说明 [`SwiftObjectTreeWalkthrough.md`](../SwiftObjectTreeWalkthrough.md)（第 3 节「C 导入类型例外」）；术语表「C 导入类型」
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -370,5 +370,6 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | `extensionAndConformanceEntriesNeverCarryTheFlag` 挪到步骤 2 | 拆分之后它才有 C 类型的扩展条目可查 |
 | 2026-12-13 | 自审第 1 轮 | 补同步走读文档与术语表；行为清单的测试名改成实际的；判定只算一次；补 CF 类型的用例；Objective-C 类别一致性可能印两次一条构造不出，记为疑似误报（`Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md`） |
 | 2026-12-13 | 自审第 2 轮 | 位值表补新标志、模块地图改计数；证据补上修复后的运行；方案与「用户可见变化」写清成员地址与描述符不在本镜像时的种类；拼写测试的夹具按用例取条目，并补「同一份接口里拼写一致」两条；走读文档第 5 节改掉一句无据的话 |
+| 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：用户手册的 Filter Scope 一节、走读文档与术语表都已同批更新，不另写指南；新术语「C 导入类型」已进术语表。CT.14 与检查点 C1 等用户 |
 | 2026-12-13 | 自审第 3 轮 | 提案索引行补上 CF 类型；模块地图的行号按它的核对基准批量对账，不零星改。CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（CT.14），修它要改两处按名查找、插件 skill 与版本，超出范围，停下来问用户 |
 | 2026-12-13 | 改写 `CImportedTypeNameSpellingEngineTests` 的两条拼写用例 | 它们在 `__C.AGWeakAttribute` 的类型条目里找扩展；拆分后 AttributeGraph 自己写的一致性在一致性条目里，测试改为分两个条目核对拼写，本意（声明、成员、扩展拼写一致）不变 |
