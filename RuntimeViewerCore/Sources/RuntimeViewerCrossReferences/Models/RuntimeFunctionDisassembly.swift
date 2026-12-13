@@ -1,5 +1,5 @@
 /// One function's annotated disassembly, as
-/// ``RuntimeEngine/disassembly(of:inImageAt:)`` returns it and the command
+/// ``RuntimeEngine/disassembly(of:inImageAt:style:)`` returns it and the command
 /// line and the MCP tools print it.
 public struct RuntimeFunctionDisassembly: Hashable, Codable, Sendable {
     /// The function's heading: where it is, its size, what names it — and,
