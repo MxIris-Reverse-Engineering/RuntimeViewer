@@ -117,6 +117,10 @@ App 在 Release 以外的配置里链接 LookInsideServer（LookInside 界面检
   没有链接就用发布版，不报错。两台 Mac Studio 在 2026-12-13 都已建好；单仓的位置两边不同，家里那台在
   `/Volumes/Repositories/Private/Org/LookInside/LookInside-MonoRepo`，公司那台在
   `/Volumes/Repositories/Private/Org/Lookin/LookInside-MonoRepo`。
+- **改了链接的指向，要关掉 RuntimeViewer 的 workspace 再打开**：Xcode 打开 workspace 时按当时的真实路径记下包里的源文件，
+  链接自己的路径没变，它就不会重新读这个包。接着编，源文件还从旧目录来，头文件却经链接从新目录找，同一个模块有了两份
+  `module.modulemap`，报 `Build a shadowed submodule`。Clean Build Folder 不管用，重新生成的构建描述还是出自那份旧记录；
+  重开后还报就退出 Xcode 再开。命令行的 `xcodebuild` 每次都重新读，不受影响。
 - **为什么写在包清单里**：只有清单能写「本地有就用、没有才用远程」；工程或 workspace 里引用一个不存在的本地包会直接报错。
 - **为什么包里没有 target 依赖它**：`EXCLUDED_SOURCE_FILE_NAMES` 只管 App 自己链接的条目。经包里某个 product 间接链进来
   的依赖排除不掉，而 SwiftPM 的依赖条件只能按平台或 trait 写，不能按 Debug / Release 写。所以 App 直接链接
