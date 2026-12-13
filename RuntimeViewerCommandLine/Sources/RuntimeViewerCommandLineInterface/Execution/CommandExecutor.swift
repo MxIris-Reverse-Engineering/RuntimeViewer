@@ -167,11 +167,25 @@ public actor CommandExecutor {
 
     // MARK: - One type
 
+    /// The interface of every entry the name finds (`findTypeEntries`), in list order: a
+    /// C-imported type's, then the image's own extensions and conformances of it.
     private func interface(_ command: InterfaceCommand) async throws -> InterfaceResult {
         let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
-        let interfaceText = try await interfaceText(for: object, options: command.options, engine: engine)
-        return InterfaceResult(typeInfo: TypeInfo(object), interfaceText: interfaceText)
+        let entries = try await findTypeEntries(command.typeName, image: command.image, engine: engine)
+        var interfaceTexts: [String] = []
+        for entry in entries {
+            interfaceTexts.append(try await interfaceText(for: entry, options: command.options, engine: engine))
+        }
+        return InterfaceResult(typeInfo: TypeInfo(entries[0]), interfaceText: Self.joinedInterfaceText(interfaceTexts))
+    }
+
+    /// One entry's text as it is; several entries' texts with a blank line between them.
+    private static func joinedInterfaceText(_ interfaceTexts: [String]) -> String {
+        guard interfaceTexts.count > 1 else { return interfaceTexts.first ?? "" }
+        let joinedText = interfaceTexts
+            .map { $0.trimmingCharacters(in: .newlines) }
+            .joined(separator: "\n\n")
+        return joinedText + "\n"
     }
 
     private func hierarchy(_ command: HierarchyCommand) async throws -> HierarchyResult {
@@ -192,12 +206,16 @@ public actor CommandExecutor {
         )
     }
 
+    /// The members of every entry the name finds (`findTypeEntries`), in list order.
     private func memberAddresses(_ command: MemberAddressesCommand) async throws -> MemberAddressesResult {
         let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
-        let members = try await engine.memberAddresses(for: object, memberName: command.memberName)
+        let entries = try await findTypeEntries(command.typeName, image: command.image, engine: engine)
+        var members: [RuntimeMemberAddress] = []
+        for entry in entries {
+            members += try await engine.memberAddresses(for: entry, memberName: command.memberName)
+        }
         return MemberAddressesResult(
-            typeInfo: TypeInfo(object),
+            typeInfo: TypeInfo(entries[0]),
             members: members.map { MemberAddress(name: $0.name, kind: $0.kind, symbolName: $0.symbolName, address: $0.address) }
         )
     }
@@ -594,11 +612,21 @@ public actor CommandExecutor {
         return collected
     }
 
+    /// The first object the name finds in the first image that has one: the type a command that
+    /// asks about the type itself (`hierarchy`, `relationships`, `references`, `specialize`) answers
+    /// for.
     private func findType(_ typeName: String, image: String?, engine: RuntimeEngine) async throws -> RuntimeObject {
+        try await findTypeEntries(typeName, image: image, engine: engine)[0]
+    }
+
+    /// The object the name finds (`RuntimeObject.find(named:in:)`), then the Swift extension and
+    /// conformance entries its image lists under the same name
+    /// (`RuntimeObject.entries(sharingNameWith:in:)`); never empty.
+    private func findTypeEntries(_ typeName: String, image: String?, engine: RuntimeEngine) async throws -> [RuntimeObject] {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(image)
         for (_, objects) in try await objects(in: paths, engine: engine) {
             if let found = RuntimeObject.find(named: typeName, in: objects) {
-                return found
+                return RuntimeObject.entries(sharingNameWith: found, in: objects)
             }
         }
         let scope = image.map { "'\($0)'" } ?? "the \(paths.count) loaded image\(paths.count == 1 ? "" : "s")"

@@ -211,7 +211,6 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <div class="callout">
     <p class="callout-title">实现已完成，等你看过效果</p>
     <ol>
-      <li>CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（自审 CT.14）：要不要让按名查找把同名的条目一起输出，并更新 agent 插件的 skill 与版本？</li>
       <li>检查点 C1：用这次的 Debug 构建打开 SwiftUI，把 Imported from C 设成 Exclude 与 Only 各看一次。看过后用 <code>finish-feature</code> 收尾。</li>
     </ol>
   </div>
@@ -350,6 +349,11 @@ RuntimeViewerUsingAppKit
       <tr><td><code>CImportedTypeNameSpellingEngineTests.swift</code> · 拼写用例</td><td><span class="tag tag-changed">修改</span></td><td>声明与成员看类型条目，扩展看 AttributeGraph 给它的一致性条目；夹具按用例取条目；新增两条在 <code>__C.AGAttribute</code> 一份接口里核对声明与合成一致性的拼写</td><td>AttributeGraph 自己写的一致性不再印在类型条目里</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeObjectTests.swift</code> · <code>flagKeepsItsShippedBit</code></td><td><span class="tag tag-changed">修改</span></td><td>位值表加 <code>(.isCImported, 1024)</code></td><td>位置是线上格式</td><td class="numeric">1</td></tr>
       <tr><td><code>Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>标志数 10 → 11，下一个位置 10 → 11</td><td>按地图加标志的人不会撞位</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCommandLine/…/ImageResolver.swift</code> · <code>RuntimeObject.entries(sharingNameWith:in:)</code></td><td><span class="tag tag-added">新增</span></td><td>第一个匹配，加上同一 <code>name</code> 的 Swift 扩展与一致性条目</td><td>拆分后同名条目不止一条</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCommandLine/…/CommandExecutor.swift</code> · <code>interface</code>、<code>memberAddresses</code>、<code>findTypeEntries</code></td><td><span class="tag tag-changed">修改</span></td><td>两个命令对全部同名条目作答：接口按列表顺序拼接，成员合并；其余命令照旧取第一个</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerMCP/…/MCPBridgeServer.swift</code> · <code>typeInterface</code>、<code>memberAddresses</code>、<code>objectEntries(named:in:)</code></td><td><span class="tag tag-changed">修改</span></td><td>同 CLI；工具说明写明</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td><code>EndToEndTests.swift</code>、<code>MCPSameNamedEntriesTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>步骤 3 的行为用例</td><td>复现 CT.14 并守住</td><td class="numeric">3</td></tr>
+      <tr><td><code>AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md</code>、两份 <code>plugin.json</code>、CLI 指南与 Wiki</td><td><span class="tag tag-changed">修改</span></td><td>写明同名条目的规则；插件版本 1.6.0 → 1.7.0</td><td>输出变了，插件只在版本变时更新</td><td class="numeric">3</td></tr>
       <tr><td><code>Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td><td><span class="tag tag-added">新增</span></td><td>自审的已裁决清单</td><td>四问与裁决留档</td><td class="numeric">—</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">0</td></tr>
     </tbody>
@@ -501,7 +505,7 @@ RuntimeViewerUsingAppKit
   <ul>
     <li>Filter Scope 的 Properties 一节多一行 <strong>Imported from C</strong>，只在镜像里有 C 导入类型时出现，默认 Any。</li>
     <li>Swift 列表：对镜像扩展过的 C 类型，<code>__C.X</code> 旁边多出同名的 Extension 和 / 或 Conformance 条目，种类与 <code>__C.X</code> 一致；<code>__C.X</code> 的内容页不再含镜像自己的扩展；在这些扩展里声明的嵌套类型改挂在扩展条目下。镜像扩展了、却没带描述符的 C 类型（例如 AppKit 的 <code>__C.NSBezelStyle</code>），扩展条目照旧按名字取种类，导入的枚举仍是 Struct Extension。</li>
-    <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变。<strong>但 CLI 与 MCP 按名字取接口、成员时只取第一个同名对象</strong>，扩展与一致性条目和类型条目同名、排在后面，所以按名字拿不到镜像给 C 类型写的扩展了（自审 CT.14，怎么处理待用户定）。CLI 的输出格式本身不变。</li>
+    <li>导出、Find、MCP、CLI 用同一份对象列表，跟着变。CLI 与 MCP 按名字取接口与成员时，先取第一个匹配，再补上同一 <code>name</code> 的 Swift 扩展与一致性条目（步骤 3），<code>interface __C.AudioChannelLayout</code> 照旧印出镜像给它写的扩展；别的模块的类型「扩展与一致性同名、只能拿到第一条」的老问题也顺带好了。输出的数据结构不变；agent 插件的 skill 写明这条规则，版本升到 1.7.0。</li>
     <li>Inspector 能显示这些扩展的成员地址了。iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。</li>
   </ul>
   <h3>可发现性</h3>
@@ -531,6 +535,15 @@ RuntimeViewerUsingAppKit
         <li>行为：<code>ownExtensionOfACImportedTypeIsListedAsAnExtensionEntry</code>、<code>extensionAndConformanceEntriesNeverCarryTheFlag</code>、<code>SwiftIndexConfigurationTests.typesNestedInAnExtensionOfACImportedTypeAreListed</code>、<code>cImportedTypeEntryDoesNotPrintTheImagesOwnExtensions</code>、<code>synthesizedConformancesStayInTheTypeEntry</code>、<code>ownConformanceOfACImportedTypeIsListedAsAConformanceEntry</code>、<code>entriesOfAnImportedEnumHaveTheEnumsKind</code>、<code>coreFoundationTypeAndItsConformanceEntry</code>、<code>memberAddressesOfAnOwnExtensionAreReported</code></li>
         <li>验收：<code>queued-build swift test</code> 跑 <code>CImportedTypeEntryTests</code> 与 <code>SwiftIndexConfigurationTests</code> → 退出码 0；不提交的临时探针在本地引擎里读 SwiftUI 核对拆分。</li>
         <li>证据：Core 14 tests in 2 suites passed（实现前 5 个行为用例失败；撤掉按描述符取种类时 <code>entriesOfAnImportedEnumHaveTheEnumsKind</code> 失败）；补上 CF 用例后同一组再加 4 个相关套件，39 tests in 7 suites passed。SwiftUI 探针：5204 个对象、96 个带标志；<code>Swift Enum __C.NSControlSize</code> 只剩声明与合成的一致性，<code>Swift Enum Extension __C.NSControlSize</code> 里是 <code>init?(_: SwiftUI.ControlSize)</code>；<code>__C.AGAttribute</code> 只有类型条目；<code>__C.CGPoint</code> 多一条只含 <code>PressableEventValue</code> 的一致性条目</li>
+      </ul>
+    </li>
+  </ol>
+  <ol start="3">
+    <li><strong>CLI 与 MCP 按名字取接口、成员时带上同名的扩展与一致性条目</strong>
+      <ul>
+        <li>行为：<code>interfaceOfACImportedTypeIncludesTheImagesOwnExtension</code>、<code>membersOfACImportedTypeIncludeTheImagesOwnExtension</code>、<code>interfaceOfNSObjectLeavesTheProtocolOut</code>（CLI）；<code>typeInterfaceIncludesTheImagesOwnExtension</code>、<code>memberAddressesIncludeTheImagesOwnExtension</code>（MCP）</li>
+        <li>验收：CLI 的 <code>EndToEndTests</code> 与 MCP 的 <code>MCPSameNamedEntriesTests</code> 退出码 0；实现前新用例失败。</li>
+        <li>证据：见提案原文步骤 3。</li>
       </ul>
     </li>
   </ol>
@@ -572,6 +585,7 @@ RuntimeViewerUsingAppKit
           <tr><td class="numeric">2026-12-13</td><td>标志也覆盖 CF 类型</td><td>SwiftUI 实测有 12 个类；文档、tooltip、Wiki 跟着改</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>类型条目的打印用 <code>typeEntryExtensionDefinitions(of:)</code></td><td>扩展与一致性在一个函数里决定</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>改写拼写测试的两条用例</td><td>AttributeGraph 自己写的一致性在一致性条目里，本意不变</td></tr>
+          <tr><td class="numeric">2026-12-13</td><td>CLI 与 MCP 带上同名条目（步骤 3）</td><td>用户选定：第一个匹配之外再补同一 <code>name</code> 的 Swift 扩展与一致性条目；Objective-C 类与同名协议不拼</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审第 3 轮</td><td>索引行补上 CF 类型；模块地图的行号按它的核对基准对账；CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展，超出范围，问用户</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审第 2 轮</td><td>位值表补新标志、模块地图改计数；证据补上修复后的运行；写清成员地址与描述符不在本镜像时的种类；拼写测试补「同一份接口里拼写一致」</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审</td><td>见 <code>KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td></tr>

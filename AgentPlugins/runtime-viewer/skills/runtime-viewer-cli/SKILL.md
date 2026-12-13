@@ -208,6 +208,13 @@ property a plain `var` — and the members the macro generated are left out: the
 `members` prints `ADDRESS`, `KIND`, `NAME` and `SYMBOL` for each member; `--member` is a
 case-insensitive substring filter on the name.
 
+**A name the image lists more than once is answered as one.** An image lists a type imported from
+C and its own extension and conformances of it under one name (`__C.AudioChannelLayout`), and a type
+of another module as an extension entry and a conformance entry of one name. `interface` prints the
+first entry and then each Swift extension and conformance entry of that name; `members` lists the
+members of all of them. `hierarchy`, `relationships`, `references` and `specialize` take the first
+alone, and an Objective-C class and a protocol of one name (`NSObject`) are never joined.
+
 **Imported types print under their module and Swift name.** Where the serving Mac has the
 image's SDK — Xcode, or the Command Line Tools for macOS and Mac Catalyst images — a Swift
 interface prints `__C.UITraitCollection` as `UIKit.UITraitCollection` and a type the SDK renames

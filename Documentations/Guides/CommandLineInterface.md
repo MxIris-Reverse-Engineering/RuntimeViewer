@@ -59,6 +59,11 @@ swift build -c release --product runtime-viewer-cli
 - **不给 `--image`** 就在已加载的镜像里找；一个也没加载时报 `imageNotFound`，提示先 `load`。
 - **类型名**先精确匹配内部名 `name`，再精确匹配 `displayName`，最后不分大小写匹配两者；会深入
   已有的特化子节点。
+- **一个名字列了几条时**：镜像把 C 导入类型和它自己给这个类型写的扩展、一致性列成同名的几条
+  （`__C.AudioChannelLayout`），把别的模块的类型列成同名的扩展条目和一致性条目。`interface` 先印第一条，
+  再印同一 `name` 的每条 Swift 扩展与一致性条目，`members` 列出它们全部的成员；`hierarchy`、
+  `relationships`、`references`、`specialize` 只取第一条。Objective-C 类与同名的协议（`NSObject`）不算，
+  照旧只取第一条（提案 `c-imported-type-filter`）。
 
 ### 来源怎么解析
 
