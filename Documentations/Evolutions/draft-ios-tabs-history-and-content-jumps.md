@@ -112,7 +112,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `IOS/Content/ContentSourceEditorViewController.swift`、`ContentTextViewController.swift`、`ContentPlaceholderViewController.swift` | 修改 | 采纳 `ContentNavigationStackPage`，把 `paneBarButtonItems` 放进右侧按钮 | 每页带窗格按钮 | 6 |
 | `IOS/Main/MainCoordinator.swift` · `MainCoordinator` | 修改 | 持有 `EditorAreaCoordinator`；`fanOut` 把 `.switchImage` 以外的路由交给它（`.apply`），`.open` / `.selectAtRoot` / `.openImage` 在折叠时带出内容栏；`.main` 先 `.sync` | 照 Mac 分发 | 6 |
 | `IOS/Main/MainSplitViewController.swift` | 修改 | doc comment：前进与标签在窗格的导航栏里 | 说明现状 | 6 |
-| `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入；行的长按菜单（`actionsInSinglePaneWindow`）接 `runtimeObjectOpenedInNewTab` 与 `runtimeObjectActionRequested` | 侧栏点击与开新标签 | 8 |
+| `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入（取不到分栏按折叠算）；行的长按菜单（`actionsInSinglePaneWindow`）全部经 `runtimeObjectActionRequested` | 侧栏点击与开新标签 | 8 |
 | `IOS/Content/ContentSourceEditorViewController.swift` | 修改 | 菜单加对象命令与 Generated Interface 切换；接 `runtimeObjectOpenedInNewTab`、`runtimeObjectActionRequested`、`generatedInterfaceToggled` | 内容区跳转 | 9 |
 | `IOS/Content/ContentTextViewController.swift` | 修改 | 删掉注释掉的旧代理；实现文字项的主动作与菜单、编辑菜单的切换项；记下显示中的 `ContentInterface` | `UITextView` 页的链接 | 9 |
 | `RuntimeViewerUsingUIKit/AGENTS.md` | 修改 | 「Navigation」一节改写：导航栈即历史、窗格按钮、侧栏点击按布局、对象命令 | 规则落文档 | 10 |
@@ -478,11 +478,11 @@ extension UIKitViewController {
    - 验收：iOS 三个 scheme 编过 → 退出码 0；界面——要你看（或授权后模拟器）：开两个标签各走两步，来回切换，各自的返回与前进正确
    - 证据：三个 iOS scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 14 例通过。界面要你看：两个标签各走两步、来回切换，各自的返回与前进正确；New Tab 换成占位页；Close Tab 后显示相邻标签；只有一个标签时 Close Tab 灰掉、Close Other Tabs 不出现
 
-8. **侧栏：按布局点击，长按开新标签** —— 第 29 行
+8. **侧栏：按布局点击，长按开新标签**（完成） —— 第 29 行
    - 依赖：步骤 4、7
    - 行为：iPad 展开时点侧栏对象记进历史；iPhone 折叠时点对象换掉历史、返回回列表；长按行的菜单只有单栏窗口的命令，Open in New Tab 开新标签并显示
    - 验收：iOS 三个 scheme 编过；界面——要你看（或授权后模拟器）：iPad 点 A 再点 B，返回回到 A；iPhone 点 A、退回列表、点 B，返回回到列表
-   - 证据：
+   - 证据：三个 iOS scheme `xcodebuild build` → 均退出码 0、无 `error:`；守卫 14 例通过。界面要你看：iPad 点 A 再点 B，返回回到 A；iPhone 点 A、退回列表、点 B，返回回到列表；长按行只有 Open in New Tab、Open Generated Interface（对象有时）、Copy Name，Open in New Tab 开新标签并显示
 
 9. **内容区菜单与文本页链接** —— 第 30–31 行
    - 依赖：步骤 5、6
@@ -531,3 +531,4 @@ C1. **检查点：iOS 上完整走一遍导航** —— 依赖：步骤 6–9
 | 2026-12-13 | 页面标题只取步的 `historyTitle`，不再绑 `ContentTextViewModel` 的对象名 | 实现时定。一页的对象不会变；绑对象名会让 Generated Interface 那页丢掉后缀，返回键菜单的标题前后不一。 |
 | 2026-12-13 | 编辑区协调器与内容协调器共用内容导航控制器为根，内容协调器是它的子协调器 | 实现时定。与 Mac 上编辑区协调器持有内容协调器的结构一致；占位页建好即绑定（成本低），对象页首次显示才绑定。 |
 | 2026-12-13 | 只有一个标签时 Close Tab 灰掉 | 实现时定。`EditorArea.closeTab(_:)` 不关唯一一栏的最后一个标签，点了也不会有反应。 |
+| 2026-12-13 | 侧栏长按菜单的 Open in New Tab 也走 `runtimeObjectActionRequested` | 实现时定。`perform(.openInNewTab, on:)` 与 `runtimeObjectOpenedInNewTab` 都发 `.open(…, in: .newTab)`，一条路更简单；那两个输入的 doc comment 随之改写。 |

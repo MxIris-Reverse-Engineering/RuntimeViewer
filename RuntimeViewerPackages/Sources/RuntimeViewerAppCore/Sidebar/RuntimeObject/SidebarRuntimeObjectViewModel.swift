@@ -251,8 +251,9 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         /// Back from it leads back to this list. The Mac never sends it.
         @Init(default: Signal<SidebarRuntimeObjectCellViewModel>.empty())
         public let runtimeObjectClickedInCollapsedColumn: Signal<SidebarRuntimeObjectCellViewModel>
-        /// ⇧⌥-click on a row, or its context menu's "Open in New Tab" (macOS only —
-        /// UIKit callers pass `.empty()`).
+        /// ⇧⌥-click on a row, or its context menu's "Open in New Tab", on the
+        /// Mac. The iOS family's row menu sends that command through
+        /// `runtimeObjectActionRequested` with the others and passes `.empty()`.
         public let runtimeObjectOpenedInNewTab: Signal<SidebarRuntimeObjectCellViewModel>
         /// ⌥-click on a row, or its context menu's "Open in Next Editor Pane" (macOS only).
         @Init(default: Signal<SidebarRuntimeObjectCellViewModel>.empty())
@@ -273,7 +274,9 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         @Init(default: Signal<SidebarRuntimeObjectCellViewModel>.empty())
         public let runtimeObjectCounterpartRequested: Signal<SidebarRuntimeObjectCellViewModel>
         /// A command every list offers on a runtime object, chosen in a row's
-        /// context menu (`RuntimeObjectAction`). macOS only.
+        /// context menu (`RuntimeObjectAction`): every command on the Mac, those
+        /// of `RuntimeObjectAction.actionsInSinglePaneWindow(for:)` in the iOS
+        /// family's long-press menu.
         @Init(default: Signal<RuntimeObjectActionRequest>.empty())
         public let runtimeObjectActionRequested: Signal<RuntimeObjectActionRequest>
         /// A click on one of a row's tags (`RuntimeObjectCellTag`). macOS only.
