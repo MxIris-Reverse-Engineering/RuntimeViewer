@@ -132,6 +132,59 @@ struct EndToEndTests {
         }
     }
 
+    /// `libswiftCoreAudio` lists the C struct `AudioChannelLayout` and its own extension of it
+    /// (`sizeInBytes(maximumDescriptions:)`, the nested `UnsafePointer`) as two entries of one
+    /// name; the interface answers for both (proposal `c-imported-type-filter`).
+    @Test("interface of a C-imported type prints the image's own extension of it after the type")
+    func interfaceOfACImportedTypeIncludesTheImagesOwnExtension() async throws {
+        let paths = try TemporaryHostDirectory.make()
+        defer { TemporaryHostDirectory.remove(paths) }
+        let host = try await InProcessHost.startWithSharedEngine(paths: paths)
+        defer { Task { await host.stop() } }
+        let (runner, captured) = try makeRunner(paths: paths)
+
+        try await runner.run(.interface(InterfaceCommand(image: "/usr/lib/swift/libswiftCoreAudio.dylib", typeName: "__C.AudioChannelLayout")))
+
+        let document = try jsonObject(captured.standardOutput)
+        let interfaceText = try #require(document["interfaceText"] as? String)
+        #expect(interfaceText.contains("struct AudioChannelLayout"), "\(interfaceText)")
+        #expect(interfaceText.contains("sizeInBytes"), "\(interfaceText)")
+        let typeInfo = try #require(document["typeInfo"] as? [String: Any])
+        #expect(typeInfo["displayName"] as? String == "__C.AudioChannelLayout")
+    }
+
+    @Test("members of a C-imported type include the image's own extension's members")
+    func membersOfACImportedTypeIncludeTheImagesOwnExtension() async throws {
+        let paths = try TemporaryHostDirectory.make()
+        defer { TemporaryHostDirectory.remove(paths) }
+        let host = try await InProcessHost.startWithSharedEngine(paths: paths)
+        defer { Task { await host.stop() } }
+        let (runner, captured) = try makeRunner(paths: paths)
+
+        try await runner.run(.memberAddresses(MemberAddressesCommand(image: "/usr/lib/swift/libswiftCoreAudio.dylib", typeName: "__C.AudioChannelLayout", memberName: "sizeInBytes")))
+
+        let document = try jsonObject(captured.standardOutput)
+        let members = try #require(document["members"] as? [[String: Any]])
+        #expect(!members.isEmpty, "\(captured.standardOutput)")
+    }
+
+    /// libobjc has a class and a protocol named `NSObject`; only Swift extension and conformance
+    /// entries of one name are printed together.
+    @Test("interface NSObject prints the class alone, not the protocol of the same name")
+    func interfaceOfNSObjectLeavesTheProtocolOut() async throws {
+        let paths = try TemporaryHostDirectory.make()
+        defer { TemporaryHostDirectory.remove(paths) }
+        let host = try await InProcessHost.startWithSharedEngine(paths: paths)
+        defer { Task { await host.stop() } }
+        let (runner, captured) = try makeRunner(paths: paths)
+
+        try await runner.run(.interface(InterfaceCommand(image: TestLocalEngine.libobjcPath, typeName: "NSObject")))
+
+        let interfaceText = try #require(try jsonObject(captured.standardOutput)["interfaceText"] as? String)
+        #expect(interfaceText.contains("@interface NSObject"))
+        #expect(!interfaceText.contains("@protocol NSObject"), "\(interfaceText)")
+    }
+
     @Test("members lists addresses of NSObject and honours the member filter")
     func memberAddresses() async throws {
         let paths = try TemporaryHostDirectory.make()

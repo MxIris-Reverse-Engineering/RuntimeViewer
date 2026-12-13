@@ -198,6 +198,10 @@ public actor MCPBridgeServer {
     }
 
     /// Retrieves the full generated interface declaration for a type by exact name match.
+    /// When the image lists the name more than once — a type imported from C and the image's own
+    /// extensions and conformances of it, or the extension and the conformances it gives a type of
+    /// another module — the interface of each Swift extension and conformance entry of that name
+    /// follows the first entry's.
     /// Providing imagePath or imageName restricts the search and is significantly faster;
     /// omitting both searches all previously loaded images.
     /// Use searchTypes first if you are unsure of the exact type name or image.
@@ -217,12 +221,17 @@ public actor MCPBridgeServer {
         for path in resolvedPaths {
             do {
                 let objects = try await engine.objects(in: path)
-                if let runtimeObject = findObject(named: typeName, in: objects) {
-                    let interface: RuntimeObjectInterface?
-                    do {
-                        interface = try await engine.interface(for: runtimeObject, options: options)
-                    } catch {
-                        throw MCPBridgeError.interfaceGenerationFailed(typeName: runtimeObject.displayName, reason: error.localizedDescription)
+                let entries = objectEntries(named: typeName, in: objects)
+                if let runtimeObject = entries.first {
+                    var interfaceTexts: [String] = []
+                    for entry in entries {
+                        do {
+                            if let interfaceText = try await engine.interface(for: entry, options: options)?.interfaceString.string {
+                                interfaceTexts.append(interfaceText)
+                            }
+                        } catch {
+                            throw MCPBridgeError.interfaceGenerationFailed(typeName: entry.displayName, reason: error.localizedDescription)
+                        }
                     }
                     return MCPTypeInterfaceResponse(
                         imagePath: runtimeObject.imagePath,
@@ -230,7 +239,7 @@ public actor MCPBridgeServer {
                         typeName: runtimeObject.name,
                         displayName: runtimeObject.displayName,
                         typeKind: runtimeObject.kind.description,
-                        interfaceText: interface?.interfaceString.string,
+                        interfaceText: Self.joinedInterfaceText(interfaceTexts),
                         error: nil
                     )
                 }
@@ -398,6 +407,8 @@ public actor MCPBridgeServer {
     // MARK: - Member Address Tools
 
     /// Returns runtime memory addresses of a type's members. Supports both Swift and Objective-C types.
+    /// When the image lists the name more than once (see typeInterface), the members of every Swift
+    /// extension and conformance entry of that name are included.
     /// Each entry includes: kind, demangled name, symbol name, and hex address.
     /// Useful for setting breakpoints, hooking functions, or correlating disassembly with source symbols.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
@@ -416,8 +427,12 @@ public actor MCPBridgeServer {
         for path in resolvedPaths {
             do {
                 let objects = try await engine.objects(in: path)
-                if let runtimeObject = findObject(named: typeName, in: objects) {
-                    let members = try await engine.memberAddresses(for: runtimeObject, memberName: memberName)
+                let entries = objectEntries(named: typeName, in: objects)
+                if let runtimeObject = entries.first {
+                    var members: [RuntimeMemberAddress] = []
+                    for entry in entries {
+                        members += try await engine.memberAddresses(for: entry, memberName: memberName)
+                    }
                     return MCPMemberAddressesResponse(typeName: runtimeObject.displayName, members: members.map { MCPMemberAddressInfo(from: $0) }, error: nil)
                 }
             } catch {
@@ -934,5 +949,40 @@ public actor MCPBridgeServer {
             }
         }
         return nil
+    }
+
+    /// The object `findObject(named:in:)` finds, then every Swift extension and conformance entry
+    /// in `objects` with its `name`, depth first; empty when the name finds nothing. An image
+    /// lists a C-imported type and its own extensions and conformances of it under the type's name,
+    /// and a type of another module as an extension entry and a conformance entry of one name
+    /// (proposal `c-imported-type-filter`); `typeInterface` and `memberAddresses` answer for all of
+    /// them. An Objective-C class and a protocol of one name are never joined.
+    private func objectEntries(named name: String, in objects: [RuntimeObject]) -> [RuntimeObject] {
+        guard let object = findObject(named: name, in: objects) else { return [] }
+        var entries = [object]
+        func collect(_ candidates: [RuntimeObject]) {
+            for candidate in candidates {
+                switch candidate.kind {
+                case .swift(.extension), .swift(.conformance):
+                    if candidate.name == object.name, candidate != object {
+                        entries.append(candidate)
+                    }
+                default:
+                    break
+                }
+                collect(candidate.children)
+            }
+        }
+        collect(objects)
+        return entries
+    }
+
+    /// One entry's text as it is, several entries' texts with a blank line between them, and `nil`
+    /// when the engine printed none.
+    private static func joinedInterfaceText(_ interfaceTexts: [String]) -> String? {
+        guard interfaceTexts.count > 1 else { return interfaceTexts.first }
+        return interfaceTexts
+            .map { $0.trimmingCharacters(in: .newlines) }
+            .joined(separator: "\n\n") + "\n"
     }
 }

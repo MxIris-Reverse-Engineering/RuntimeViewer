@@ -60,6 +60,13 @@ runtime-viewer-cli --help
 `swift-enum`, `swift-protocol`, `swift-typealias`, `swift-extension`, `swift-conformance`, `c-struct`
 and `c-union`, and can be given more than once.
 
+An image can list one name more than once: a type imported from C (`__C.AudioChannelLayout`) and the
+image's own extension and conformances of it, or the extension and the conformances an image gives a
+type of another module. `interface` prints the first and then each Swift extension and conformance
+of that name, and `members` lists all their members; `hierarchy`, `relationships`, `references` and
+`specialize` take the first alone. An Objective-C class and a protocol of the same name, such as
+`NSObject`, are not printed together.
+
 Every subcommand except `host run` also takes these options:
 
 | Option | Effect |

@@ -85,6 +85,12 @@ Swift 列表里的 `__C.X` 条目，也就是从 C / Objective-C 头文件导入
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CImportedTypeNameSpellingEngineTests.swift` · `swiftSpellingIsUniform`、`cSpellingIsUniform`，新增 `swiftSpellingIsUniformWithinOneInterface`、`cSpellingIsUniformWithinOneInterface` | 修改 | 声明与成员的拼写看 `__C.AGWeakAttribute` 的类型条目，扩展的拼写看 AttributeGraph 给它的一致性条目；共享夹具只取对象列表，每条用例自己找条目；新增两条在 `__C.AGAttribute` 一份接口里核对声明与合成一致性的拼写 | AttributeGraph 自己写的一致性不再印在类型条目里，「同一份接口里拼写一致」改由带合成一致性的类型条目守住 | 2 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeObjectTests.swift` · `flagKeepsItsShippedBit` | 修改 | 位值表加 `(.isCImported, 1024)` | 位置是线上格式，模块地图要求新标志手写进这张表 | 1 |
 | `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | 标志数 10 → 11，下一个位置 10 → 11 | 按地图加下一个标志的人不会撞位 | 1 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/ImageResolver.swift` · `RuntimeObject.entries(sharingNameWith:in:)` | 新增 | 第一个匹配，加上同一 `name` 的 Swift 扩展与一致性条目 | 拆分后同名条目不止一条 | 3 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/CommandExecutor.swift` · `interface`、`memberAddresses`、`findTypeEntries` | 修改 | 两个命令对全部同名条目作答：接口按列表顺序拼接，成员合并；其余命令照旧取第一个 | 同上 | 3 |
+| `RuntimeViewerMCP/Sources/RuntimeViewerMCPBridge/MCPBridgeServer.swift` · `typeInterface`、`memberAddresses`、`objectEntries(named:in:)` | 修改 / 新增 | 同 CLI；工具说明写明 | 同上 | 3 |
+| `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/EndToEndTests.swift`、`RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPSameNamedEntriesTests.swift` | 修改 / 新增 | 步骤 3 的行为用例 | 复现 CT.14 并守住 | 3 |
+| `AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md`、两份 `plugin.json` | 修改 | 写明同名条目的规则；版本 1.6.0 → 1.7.0 | `interface` / `members` 的输出变了，插件只在版本变时更新 | 3 |
+| `Documentations/Guides/CommandLineInterface.md`、`Documentations/Wiki/Command-Line-Interface.md` | 修改 | 同上 | 文档与功能同批 | 3 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | 0 |
 
 ## 架构图
@@ -290,7 +296,7 @@ case .cImported:
 
 - Filter Scope 的 Properties 一节多一行 **Imported from C**。只在镜像里有 C 导入类型时出现，默认 Any。
 - Swift 列表：对镜像扩展过的 C 类型，`__C.X` 旁边多出一条同名的 Extension 条目和 / 或 Conformance 条目，种类与 `__C.X` 一致（枚举的扩展是 Enum Extension）。镜像扩展了、却没带描述符的 C 类型（列表里本来就没有 `__C.X`，例如 AppKit 的 `__C.NSBezelStyle`），扩展条目照旧按名字取种类，导入的枚举仍是 Struct Extension。`__C.X` 的内容页不再包含镜像自己的扩展。原来挂在 `__C.X` 下、在镜像自己的扩展里声明的嵌套类型，改挂在扩展条目下。以前到 `__C.X` 里找 SwiftUI 扩展的用户，改到同名的扩展条目里找。
-- 导出、Find、MCP、CLI 用的是同一份对象列表，也跟着变：`__C.X` 的接口不再含镜像自己的扩展，这些扩展随扩展条目一起导出、搜到、列出。**但 CLI 与 MCP 按名字取接口、成员时只取第一个同名对象**（`RuntimeObject.find(named:in:)`、`MCPBridgeServer.findObject(named:in:)`），扩展与一致性条目和类型条目同名、排在后面，所以按名字拿不到镜像给 C 类型写的扩展了（自审 CT.14，怎么处理待用户定）。CLI 的输出格式本身不变。
+- 导出、Find、MCP、CLI 用的是同一份对象列表，也跟着变：`__C.X` 的条目不再含镜像自己的扩展，这些扩展随扩展条目一起导出、搜到、列出。CLI 与 MCP 按名字取接口与成员时，先取第一个匹配，再补上同一 `name` 的 Swift 扩展与一致性条目（步骤 3），所以 `interface __C.AudioChannelLayout` 照旧印出镜像给它写的扩展；顺带，别的模块的类型「扩展条目与一致性条目同名、只能拿到第一条」的老问题也好了。输出的数据结构不变；agent 插件的 skill 写明这条规则，版本升到 1.7.0。
 - Inspector 能显示这些扩展的成员地址了（以前拿不到）。
 - iOS 与 visionOS 的列表同样拆分，没有 Filter Scope。
 
@@ -333,6 +339,16 @@ case .cImported:
    - 验收：`queued-build swift test` 跑 `CImportedTypeEntryTests` 与 `SwiftIndexConfigurationTests` → 退出码 0。再用一个不提交的临时探针测试，在本地引擎里读 SwiftUI：`__C.NSControlSize` 的接口里没有 `init?(_: SwiftUI.ControlSize)`，同名扩展条目里有；`__C.AGAttribute` 没有扩展条目，也没有一致性条目。
    - 证据（Ultra，本地依赖模式）：Core `swift test --filter 'CImportedTypeEntryTests|SwiftIndexConfigurationTests'` → exit 0，14 tests in 2 suites passed（实现前 5 个行为用例失败；撤掉按描述符取种类时 `entriesOfAnImportedEnumHaveTheEnumsKind` 失败）；补上 CF 用例后同一组再加 4 个相关套件 → exit 0，39 tests in 7 suites passed。SwiftUI 探针：5204 个对象、96 个带标志；`Swift Enum __C.NSControlSize` 只剩声明与合成的 `Equatable` / `RawRepresentable`，`Swift Enum Extension __C.NSControlSize` 里是 `init?(_: SwiftUI.ControlSize)`；`__C.AGAttribute` 只有类型条目；`__C.CGPoint` 多一条只含 `PressableEventValue` 的一致性条目
 
+3. **CLI 与 MCP 按名字取接口、成员时带上同名的扩展与一致性条目**（已完成） —— 改动地图步骤为 3 的各行
+   - 依赖：步骤 2
+   - 行为：
+     - `interfaceOfACImportedTypeIncludesTheImagesOwnExtension`（CLI：`interface __C.AudioChannelLayout` 印出 `sizeInBytes`）
+     - `membersOfACImportedTypeIncludeTheImagesOwnExtension`（CLI：`members … --member sizeInBytes` 不为空）
+     - `interfaceOfNSObjectLeavesTheProtocolOut`（CLI：Objective-C 类与同名协议不拼在一起）
+     - `typeInterfaceIncludesTheImagesOwnExtension`、`memberAddressesIncludeTheImagesOwnExtension`（MCP 的两个工具同上）
+   - 验收：`queued-build swift test` 跑 CLI 的 `EndToEndTests` 与 MCP 的 `MCPSameNamedEntriesTests` → 退出码 0；实现前新用例失败。
+   - 证据（Ultra，本地依赖模式）：实现前 CLI 2 条、MCP 2 条新用例失败（接口里没有 `sizeInBytes`、成员为空）。实现后 CLI `--filter 'EndToEndTests|ResolutionTests|ReviewFindingRegressionTests|CrossReferenceCommandTests'` → exit 0，46 tests in 4 suites passed；MCP 全量 → exit 0，104 tests in 16 suites passed
+
 C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步骤 1、2
    - 验收：要你看：用这次的 Debug 构建打开 SwiftUI，Filter Scope 里把 **Imported from C** 设成 Exclude，列表里不再有 `__C.` 开头的 Struct / Enum，`NSControlSize` 的扩展条目还在；设成 Only，只剩 `__C.` 条目。
    - 证据：（实现时填）
@@ -346,7 +362,8 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 - **App**：`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，`CODE_SIGNING_ALLOWED=NO`）BUILD SUCCEEDED，改动的文件没有警告。
 - **自审修复后**：第 1 轮后 Core `--filter 'CImportedTypeEntryTests|SwiftIndexConfigurationTests|CImportedTypeNameSpellingEngineTests|CrossImageSwiftJumpTests|RuntimeSwiftPrivateDeclarationsTests|SwiftExportedDeclarationsTests'` 退出码 0、39 tests in 7 suites passed；第 2 轮后 `--filter 'CImportedTypeNameSpellingEngineTests|RuntimeObjectTests'` 退出码 0、50 tests in 3 suites passed（含新的两条拼写用例与 11 个位值）。
 - **SwiftUI 实测**（不提交的探针）：5204 个对象、96 个带 `isCImported`（其中 12 个是 CF 类），拆分与种类见步骤 2 的证据。
-- **没做的验证**：`RuntimeViewerAppUITests` 全量没跑：它会开窗口、抢焦点，而这台正是用户在用的机器，本改动也不碰 AppUI。CLI 与 MCP 包的测试没跑：它们不读属性标志，输出格式不变。检查点 C1 要你在界面上看。
+- **CLI 与 MCP**（步骤 3）：CLI 的端到端、解析、自审回归与交叉引用命令四组 46 条全过；MCP 包全量 104 条全过。
+- **没做的验证**：`RuntimeViewerAppUITests` 全量没跑：它会开窗口、抢焦点，而这台正是用户在用的机器，本改动也不碰 AppUI。CLI 包的其余测试组（宿主生命周期、接管、生成等）没跑：步骤 3 只改了 `interface` 与成员地址两条命令。检查点 C1 要你在界面上看。
 
 ## 后续项
 
@@ -370,6 +387,7 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | `extensionAndConformanceEntriesNeverCarryTheFlag` 挪到步骤 2 | 拆分之后它才有 C 类型的扩展条目可查 |
 | 2026-12-13 | 自审第 1 轮 | 补同步走读文档与术语表；行为清单的测试名改成实际的；判定只算一次；补 CF 类型的用例；Objective-C 类别一致性可能印两次一条构造不出，记为疑似误报（`Documentations/KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md`） |
 | 2026-12-13 | 自审第 2 轮 | 位值表补新标志、模块地图改计数；证据补上修复后的运行；方案与「用户可见变化」写清成员地址与描述符不在本镜像时的种类；拼写测试的夹具按用例取条目，并补「同一份接口里拼写一致」两条；走读文档第 5 节改掉一句无据的话 |
-| 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：用户手册的 Filter Scope 一节、走读文档与术语表都已同批更新，不另写指南；新术语「C 导入类型」已进术语表。CT.14 与检查点 C1 等用户 |
+| 2026-12-13 | CLI 与 MCP 带上同名的扩展与一致性条目（步骤 3） | 用户选定（自审 CT.14）：按名字取接口与成员时，第一个匹配之外再补上同一 `name` 的 Swift 扩展与一致性条目。只补 Swift 扩展与一致性，不把 Objective-C 类与同名协议拼在一起；否了「记为后续项」与「加按种类选择的参数」 |
+| 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：用户手册的 Filter Scope 一节、走读文档与术语表都已同批更新，不另写指南；新术语「C 导入类型」已进术语表。检查点 C1 等用户；CT.14 已按用户选定的做法在步骤 3 修掉，CLI 指南、Wiki 与插件 skill 同批更新 |
 | 2026-12-13 | 自审第 3 轮 | 提案索引行补上 CF 类型；模块地图的行号按它的核对基准批量对账，不零星改。CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（CT.14），修它要改两处按名查找、插件 skill 与版本，超出范围，停下来问用户 |
 | 2026-12-13 | 改写 `CImportedTypeNameSpellingEngineTests` 的两条拼写用例 | 它们在 `__C.AGWeakAttribute` 的类型条目里找扩展；拆分后 AttributeGraph 自己写的一致性在一致性条目里，测试改为分两个条目核对拼写，本意（声明、成员、扩展拼写一致）不变 |
