@@ -1,6 +1,6 @@
 # Draft - iOS 的标签页、历史与内容区跳转
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-13
 - **最后更新**: 2026-12-13
@@ -434,11 +434,11 @@ extension UIKitViewController {
 
 ## 落地步骤
 
-1. **历史菜单的行搬进 AppCore 的值类型** —— 改动地图第 1–5 行
+1. **历史菜单的行搬进 AppCore 的值类型**（完成） —— 改动地图第 1–5 行
    - 依赖：无
    - 行为：`historyTitleAddsGeneratedInterfaceSuffix`；`snapshotListsEveryEntryWithTheCurrentIndex`；`emptyHistorySnapshotHasNoCurrentIndex`；`historyItemUsesObjectGlyphOrImageKind`（原 `MainViewModel` 的两例）；Mac 的历史菜单不变
    - 验收：`queued-build swift build --build-tests` 后 `swift test --skip-build --filter 'NavigationHistoryTests|MainViewModelTests'` → 退出码 0，新用例在列
-   - 证据：
+   - 证据：`swift test --skip-build --filter 'NavigationHistoryTests|MainViewModelTests'` → 退出码 0，`Test run with 20 tests in 2 suites passed`；新加的四例都在列；`AppCoreBoundaryTests|AppTargetBoundaryTests` 退出码 0
 
 2. **导航栈的步、改法与回报路由** —— 第 6–9 行
    - 依赖：无

@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCore
 
 /// One row of a navigation-history menu.
 ///
@@ -23,12 +24,25 @@ public struct NavigationHistoryItem: Hashable, Sendable {
         self.displayName = displayName
         self.icon = icon
     }
+
+    /// The row of `entry`, the step at `index`: its history title and its icon — the object's
+    /// glyph at the menus' size, or for an image the kind of what it is part of.
+    public init(entry: NavigationEntry, index: Int) {
+        let icon: IconDescriptor = switch entry.content {
+        case .object(let object, _):
+            .runtimeObject(object.kind, size: NavigationHistorySnapshot.iconSize)
+        case .image(let path):
+            .imageKind(RuntimeImageKind(ofImageAt: path))
+        }
+        self.init(index: index, displayName: entry.historyTitle, icon: icon)
+    }
 }
 
 /// Immutable projection of the focused editor pane's active tab's
 /// `NavigationHistory` for the toolbar's back / forward history menus.
 ///
-/// Built in `MainViewModel` and drawn by the window controller's history menus.
+/// Built from a tab's history with `init(history:)` — in `MainViewModel` for the toolbar — and drawn
+/// by the window controller's history menus.
 public struct NavigationHistorySnapshot: Hashable, Sendable {
     /// Same order as the history's entries — oldest entry first.
     public let items: [NavigationHistoryItem]
@@ -46,6 +60,17 @@ public struct NavigationHistorySnapshot: Hashable, Sendable {
     public init(items: [NavigationHistoryItem], currentIndex: Int) {
         self.items = items
         self.currentIndex = currentIndex
+    }
+
+    /// Every step of `history`, oldest first, and the step on screen (`-1` for a tab that has shown
+    /// nothing).
+    public init(history: NavigationHistory) {
+        self.init(
+            items: history.entries.enumerated().map { entryIndex, entry in
+                NavigationHistoryItem(entry: entry, index: entryIndex)
+            },
+            currentIndex: history.currentIndex ?? -1
+        )
     }
 
     /// Entries reachable by going back, nearest first — the first row is

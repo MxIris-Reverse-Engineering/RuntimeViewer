@@ -28,12 +28,12 @@ struct MainViewModelTests {
     }
 
     @Test("a history step describes an object's glyph at the menus' size, and an image's kind")
-    func historyItemsDescribeObjectAndImageIcons() {
+    func historyItemUsesObjectGlyphOrImageKind() {
         let object = Fixtures.runtimeObject(name: "SampleClass", kind: .swift(.type(.class)))
         let imagePath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
 
-        let objectItem = MainViewModel.historyItem(for: NavigationEntry(object: object), at: 0)
-        let imageItem = MainViewModel.historyItem(for: NavigationEntry(imagePath: imagePath), at: 1)
+        let objectItem = NavigationHistoryItem(entry: NavigationEntry(object: object), index: 0)
+        let imageItem = NavigationHistoryItem(entry: NavigationEntry(imagePath: imagePath), index: 1)
 
         #expect(objectItem.icon == .runtimeObject(object.kind, size: NavigationHistorySnapshot.iconSize))
         #expect(objectItem.index == 0)
@@ -42,12 +42,16 @@ struct MainViewModelTests {
     }
 
     @Test("an Objective-C object shown as Swift is a step of its own, named as its Generated Interface")
-    func historyTitleMarksGeneratedInterface() {
+    func historyTitleAddsGeneratedInterfaceSuffix() {
         let object = Fixtures.runtimeObject(name: "NSSample", kind: .objc(.type(.class)))
+        let ownLanguageEntry = NavigationEntry(object: object)
+        let generatedInterfaceEntry = NavigationEntry(object: object, interfaceLanguage: .swift)
 
-        let ownLanguageItem = MainViewModel.historyItem(for: NavigationEntry(object: object), at: 0)
-        let generatedInterfaceItem = MainViewModel.historyItem(for: NavigationEntry(object: object, interfaceLanguage: .swift), at: 1)
+        let ownLanguageItem = NavigationHistoryItem(entry: ownLanguageEntry, index: 0)
+        let generatedInterfaceItem = NavigationHistoryItem(entry: generatedInterfaceEntry, index: 1)
 
+        #expect(ownLanguageEntry.historyTitle == "NSSample")
+        #expect(generatedInterfaceEntry.historyTitle == "NSSample (Generated Interface)")
         #expect(ownLanguageItem.displayName == "NSSample")
         #expect(generatedInterfaceItem.displayName == "NSSample (Generated Interface)")
     }

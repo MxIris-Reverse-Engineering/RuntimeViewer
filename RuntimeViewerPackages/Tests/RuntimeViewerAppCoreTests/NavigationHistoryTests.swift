@@ -169,4 +169,33 @@ struct NavigationHistoryTests {
         #expect(history.currentEntry?.imagePath == Fixtures.sampleImagePath)
         #expect(history.currentEntry?.object == nil)
     }
+
+    // MARK: - History menu snapshot
+
+    @Test("a snapshot lists every entry, oldest first, with the step on screen")
+    func snapshotListsEveryEntryWithTheCurrentIndex() {
+        var history = historyOfThree()
+        history.goBackward()
+
+        let snapshot = NavigationHistorySnapshot(history: history)
+
+        #expect(snapshot.items == history.entries.enumerated().map { entryIndex, entry in
+            NavigationHistoryItem(entry: entry, index: entryIndex)
+        })
+        #expect(snapshot.items.map(\.displayName) == ["First", "Second", "Third"])
+        #expect(snapshot.items.map(\.index) == [0, 1, 2])
+        #expect(snapshot.currentIndex == 1)
+        #expect(snapshot.backwardItems.map(\.index) == [0])
+        #expect(snapshot.forwardItems.map(\.index) == [2])
+    }
+
+    @Test("the snapshot of a tab that has shown nothing has no rows and no current step")
+    func emptyHistorySnapshotHasNoCurrentIndex() {
+        let snapshot = NavigationHistorySnapshot(history: NavigationHistory())
+
+        #expect(snapshot.items.isEmpty)
+        #expect(snapshot.currentIndex == -1)
+        #expect(snapshot.backwardItems.isEmpty)
+        #expect(snapshot.forwardItems.isEmpty)
+    }
 }

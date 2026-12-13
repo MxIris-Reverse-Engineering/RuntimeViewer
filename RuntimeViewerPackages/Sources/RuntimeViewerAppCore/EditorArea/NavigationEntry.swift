@@ -60,6 +60,13 @@ public struct NavigationEntry: Hashable, Sendable {
         }
     }
 
+    /// What a history menu and an unbound iOS page call the step: the display name, with
+    /// " (Generated Interface)" when the step shows an Objective-C object as Swift imports it. An
+    /// object and its Generated Interface are two steps, and the title tells them apart.
+    public var historyTitle: String {
+        showsGeneratedInterface ? "\(displayName) (Generated Interface)" : displayName
+    }
+
     /// The file name of the image at `imagePath`, which is what the image tree names it.
     public static func imageName(ofImageAt imagePath: String) -> String {
         (imagePath as NSString).lastPathComponent
