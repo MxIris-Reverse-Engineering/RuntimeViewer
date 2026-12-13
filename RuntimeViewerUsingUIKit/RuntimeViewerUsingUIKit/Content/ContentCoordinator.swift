@@ -58,7 +58,9 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
         let currentSteps = currentPages.map(\.navigationStackStep)
 
         let highlightRequest: ContentHighlightRequest? = if case .open(_, _, let highlightRequest?, _) = selectionRoute { highlightRequest } else { nil }
-        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: highlightRequest != nil)
+        // An explicit opening builds the page on screen again, as the Mac's content coordinator
+        // binds anew: opening it once more retries an interface that failed and reveals a highlight.
+        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: selectionRoute?.rebuildsTopPage ?? false)
 
         switch change {
         case .none:

@@ -14,15 +14,19 @@ public enum NavigationStackChange: Hashable, Sendable {
     case pop(keepingCount: Int)
 
     /// The first `keepingCount` pages stay and `appending` goes on top of them; animated while the
-    /// stack stays on the same tab.
+    /// stack stays on the same tab and goes to another step, not when only the top page is built
+    /// again.
     case replace(keepingCount: Int, appending: [NavigationStackStep], isAnimated: Bool)
 
     /// - Parameter rebuildingTopPage: the top page is built again even when it shows the desired
-    ///   step already — a Find hit to reveal in it.
+    ///   step already — an explicit opening of the object on screen (`SelectionRoute.rebuildsTopPage`),
+    ///   which retries its interface or reveals a Find hit in it. The new page takes the old one's
+    ///   place without animation: the stack goes nowhere.
     public init(from currentSteps: [NavigationStackStep], to desiredSteps: [NavigationStackStep], rebuildingTopPage: Bool = false) {
-        var keepingCount = zip(currentSteps, desiredSteps).prefix { currentStep, desiredStep in currentStep == desiredStep }.count
+        let keepingCount = zip(currentSteps, desiredSteps).prefix { currentStep, desiredStep in currentStep == desiredStep }.count
         if rebuildingTopPage, keepingCount > 0, keepingCount == currentSteps.count, keepingCount == desiredSteps.count {
-            keepingCount -= 1
+            self = .replace(keepingCount: keepingCount - 1, appending: [desiredSteps[keepingCount - 1]], isAnimated: false)
+            return
         }
 
         if keepingCount == currentSteps.count, keepingCount == desiredSteps.count {

@@ -53,8 +53,12 @@ yourself**: change the history with a route, and the screen follows it.
 
 - **`MainCoordinator` follows `documentState.routeSignal`** and hands each route, once it has changed the
   document, to the column it changes, as the Mac's `fanOut`: `.switchImage` to the sidebar (`.clickedNode` /
-  `.back`), everything else but `.switchEngine` to the `EditorAreaCoordinator` as `.apply(route)`; `.open`,
-  `.selectAtRoot` and `.openImage` also bring the content column forward on a collapsed split view. As on the
+  `.back`), everything else but `.switchEngine` to the `EditorAreaCoordinator` as `.apply(route)`; a route
+  whose `SelectionRoute.bringsContentForward` holds — one that opens something or changes the tab on screen,
+  `.switchTab` included, which an opening of an object another tab shows becomes — also brings the content
+  column forward on a collapsed split view. Never list those cases again in a coordinator. When the split
+  view expands, the window lines the content column up with the active tab (`EditorAreaRoute.sync`): Back to
+  the lists in one column takes the content pages off the shared stack and leaves the history. As on the
   Mac, the editor area coordinator binds the pane's `EditorPaneViewModel` — to `ContentNavigationController`,
   the content column's navigation controller — and has its `ContentCoordinator` line the pages up. The window
   has one pane, whose ID it takes as it is made; nothing replaces the editor area until the window sends
@@ -64,7 +68,10 @@ yourself**: change the history with a route, and the screen follows it.
   so, until the image page comes to iOS, is a step showing an image. After every route,
   `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out AppCore's
   `NavigationStackChange` — push one page, pop to one, or keep the common bottom and replace the rest
-  (animated within a tab, not across tabs; a Find hit rebuilds the top page so it can reveal the hit). It acts
+  (animated within a tab, not across tabs). An explicit opening (`SelectionRoute.rebuildsTopPage`: `.open`,
+  `.selectAtRoot`) rebuilds the top page even when it shows that step already, without animation, as the
+  Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
+  hit; the highlight goes to the top page only. It acts
   on the navigation controller that actually holds the pages: its own while the split view is expanded, the
   sidebar's when a collapsed one has moved them there, leaving the sidebar's pages under them alone. Decide
   how the stack changes in `NavigationStackChange`, where it is tested, not in the coordinator, which performs
@@ -94,8 +101,11 @@ yourself**: change the history with a route, and the screen follows it.
   read at the click (`splitViewController?.isCollapsed`; a list outside a split view counts as collapsed):
   beside the content it opens as a step of the history (`runtimeObjectClicked` → `.open(…, in: .focusedTab)`,
   as on the Mac), so Back returns to the previous object; in one column it replaces the history
-  (`runtimeObjectClickedInCollapsedColumn` → `.selectAtRoot`), so Back leads to the list. The rule is in the
-  view model; the view controller only picks the input.
+  (`runtimeObjectClickedInCollapsedColumn` → `.selectAtRoot`), so Back leads to the list. A command chosen
+  in a row's long-press menu follows the layout read when it is chosen the same way: in one column it goes
+  through `runtimeObjectActionRequestedInCollapsedColumn`, where Open Generated Interface starts the history
+  over at the object's header and records the Generated Interface after it, so Back leads to the header and
+  then to the list. The rule is in the view model; the view controller only picks the input.
 - **Object menus offer only what a one-pane window can do**: `RuntimeObjectAction.actionsInSinglePaneWindow(for:)`
   on a sidebar row's long press, `actionsInSinglePaneWindow(forLinkTo:)` on a link in a content page. Neither
   has Open in Next Editor Pane (one pane) or Find Type References (no Find yet), and a link's has no Open

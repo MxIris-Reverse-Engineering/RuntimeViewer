@@ -24,8 +24,11 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
     private let runtimeObjectActionRequestedRelay = PublishRelay<RuntimeObjectActionRequest>()
 
+    private let runtimeObjectActionRequestedInCollapsedColumnRelay = PublishRelay<RuntimeObjectActionRequest>()
+
     /// Whether the list and the content share one column — an iPhone, or an iPad window too narrow
-    /// for both. Read when a row is clicked, since a window can change between the two at any time.
+    /// for both. Read when a row is clicked or a command chosen in its menu, since a window can change
+    /// between the two at any time.
     /// A list outside a split view counts as sharing one: Back from the object then leads back to it.
     private var sharesColumnWithContent: Bool {
         splitViewController?.isCollapsed ?? true
@@ -102,7 +105,8 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             // any change to the flag's polarity — it was missed the last
             // time (PR #88 review) and shipped iOS a case-sensitive search.
             isSearchCaseSensitive: .just(false),
-            runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal()
+            runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal(),
+            runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumnRelay.asSignal()
         )
 
         let output = viewModel.transform(input)
@@ -149,7 +153,9 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
     #if !os(tvOS)
     /// A row's long-press menu: the commands a window with one editor pane offers on its object
     /// (`RuntimeObjectAction.actionsInSinglePaneWindow(for:)`). Only for one object's row — never for
-    /// several selected at once.
+    /// several selected at once. A command chosen while the list shares one column with the content
+    /// goes through the view model's collapsed-column input, so Back from what it opens leads back
+    /// to this list.
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
         guard indexPaths.count == 1, let indexPath = indexPaths.first,
               let cellViewModel: SidebarRuntimeObjectCellViewModel = try? collectionView.rx.model(at: indexPath)
@@ -161,7 +167,12 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             UIMenu(children: actions.map { action in
                 UIAction(title: action.menuTitle, image: action.menuImage) { [weak self] _ in
                     guard let self else { return }
-                    runtimeObjectActionRequestedRelay.accept(RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject))
+                    let request = RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject)
+                    if sharesColumnWithContent {
+                        runtimeObjectActionRequestedInCollapsedColumnRelay.accept(request)
+                    } else {
+                        runtimeObjectActionRequestedRelay.accept(request)
+                    }
                 }
             })
         })

@@ -279,6 +279,14 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         /// family's long-press menu.
         @Init(default: Signal<RuntimeObjectActionRequest>.empty())
         public let runtimeObjectActionRequested: Signal<RuntimeObjectActionRequest>
+        /// A command chosen in a row's menu while the list and the content share
+        /// one column (a collapsed split view). Open Generated Interface starts
+        /// the tab over at the object's header and records the Generated
+        /// Interface after it, so Back leads to the header and then to this
+        /// list, as Back from a click does; every other command does what it
+        /// does through `runtimeObjectActionRequested`. The Mac never sends it.
+        @Init(default: Signal<RuntimeObjectActionRequest>.empty())
+        public let runtimeObjectActionRequestedInCollapsedColumn: Signal<RuntimeObjectActionRequest>
         /// A click on one of a row's tags (`RuntimeObjectCellTag`). macOS only.
         @Init(default: Signal<TagClick>.empty())
         public let runtimeObjectTagClicked: Signal<TagClick>
@@ -438,6 +446,19 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         input.runtimeObjectActionRequested
             .emitOnNextMainActor { [weak self] request in
                 guard let self else { return }
+                perform(request.action, on: request.runtimeObject)
+            }
+            .disposed(by: rx.disposeBag)
+
+        input.runtimeObjectActionRequestedInCollapsedColumn
+            .emitOnNextMainActor { [weak self] request in
+                guard let self else { return }
+                // The content covers the list, so Back has to lead back to it: the Generated
+                // Interface goes on top of a history that starts over at the object's header,
+                // as a click on the row starts it.
+                if request.action == .openGeneratedInterface, request.runtimeObject.hasGeneratedInterface {
+                    documentState.selectionRouter.trigger(.selectAtRoot(request.runtimeObject))
+                }
                 perform(request.action, on: request.runtimeObject)
             }
             .disposed(by: rx.disposeBag)

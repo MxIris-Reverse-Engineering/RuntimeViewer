@@ -419,3 +419,9 @@ when picking up follow-up work.
   `IM.11`–`IM.23` from the second round: wording across the five repositories, a test
   pinning that renderings use their session, a pointer kept inside its closure, and the idle
   session's release closure; three not fixed. `IM.24` onwards from the third and last round.
+- [2026-12-13-ios-tabs-history-review-findings.md](2026-12-13-ios-tabs-history-review-findings.md) —
+  multi-round self-review of proposal `draft-ios-tabs-history-and-content-jumps` (the iOS family's
+  tabs, history and content jumps) on `feature/ios-tabs-history-and-content-jumps`. `TH.1`–`TH.6` from
+  the first round, all fixed: the content column brought forward for a new tab and a tab switch, a
+  collapsed sidebar's Generated Interface starting the tab over, the top page rebuilt on an explicit
+  opening, a sync when the split view expands (no reproduction test: no iOS test target), and wording.

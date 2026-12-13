@@ -96,11 +96,14 @@ struct NavigationStackChangeTests {
         #expect(NavigationStackChange(from: Array(currentSteps.prefix(1)), to: currentSteps) == .replace(keepingCount: 1, appending: Array(currentSteps[1...]), isAnimated: true))
     }
 
-    @Test("rebuilding the top page replaces it even when the stack shows the desired steps, and only then")
+    @Test("rebuilding the top page replaces it without animation even when the stack shows the desired steps, and only then")
     func rebuildingTopPageReplacesTheTop() {
         let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let oneStep = Array(steps.prefix(1))
 
-        #expect(NavigationStackChange(from: steps, to: steps, rebuildingTopPage: true) == .replace(keepingCount: 1, appending: [steps[1]], isAnimated: true))
+        // The same step gets a new page: no push animation, as nothing was navigated to.
+        #expect(NavigationStackChange(from: steps, to: steps, rebuildingTopPage: true) == .replace(keepingCount: 1, appending: [steps[1]], isAnimated: false))
+        #expect(NavigationStackChange(from: oneStep, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: false))
         #expect(NavigationStackChange(from: Array(steps.prefix(1)), to: steps, rebuildingTopPage: true) == .push(steps[1]))
         #expect(NavigationStackChange(from: [], to: [], rebuildingTopPage: true) == .none)
     }

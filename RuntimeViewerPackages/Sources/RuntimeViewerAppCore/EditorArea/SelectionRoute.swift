@@ -78,4 +78,35 @@ public enum SelectionRoute: Routable {
         /// one, a pane made after it along the root.
         case nextEditorPane
     }
+
+    /// Whether a window that shows its content in one column with the lists — a collapsed split
+    /// view, the iPhone's — brings the content column forward once the route is applied: the routes
+    /// that open something (`open`, `openImage`, `selectAtRoot`, `newTab`) or change the tab on screen
+    /// (`switchTab`, which an opening of an object another tab shows already becomes). The others
+    /// leave the column where it is.
+    public var bringsContentForward: Bool {
+        switch self {
+        case .open, .openImage, .selectAtRoot, .newTab, .switchTab:
+            true
+        case .switchEngine, .switchImage, .backward, .forward, .jump, .closeTab, .moveTab,
+             .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
+            false
+        }
+    }
+
+    /// Whether the page showing the route's step is built again when it is on screen already: an
+    /// explicit opening of an object (`open`, wherever and however, and `selectAtRoot`). That is what
+    /// the Mac's content coordinator does by binding its view model anew on every explicit opening,
+    /// so that opening the object on screen again retries an interface that failed to generate and
+    /// shows a highlight or another form of the same object. Moving along the history, switching
+    /// tabs and opening an image keep the page they find.
+    public var rebuildsTopPage: Bool {
+        switch self {
+        case .open, .selectAtRoot:
+            true
+        case .switchEngine, .switchImage, .openImage, .backward, .forward, .jump, .newTab, .switchTab, .closeTab, .moveTab,
+             .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
+            false
+        }
+    }
 }

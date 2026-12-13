@@ -627,9 +627,9 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         /// The interface to show, each a new one; the view themes it and reports it displayed.
         public let interface: Driver<ContentInterface>
         public let imageNameOfRuntimeObject: Driver<String?>
-        /// The name of the object this pane shows — its own, not the document's selection: on iOS
-        /// each page of the navigation stack is titled with it, and the back button shows the
-        /// page below's.
+        /// The name of the object this pane shows — its own, not the document's selection. No view
+        /// binds it at present: the iOS family's pages are titled with the step they show
+        /// (`NavigationEntry.historyTitle`), which also names a Generated Interface.
         public let runtimeObjectName: Driver<String>
         public let runtimeObjectNotFound: Signal<Void>
         /// Scroll to and flash this range: a Find navigator hit located in the

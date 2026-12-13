@@ -43,7 +43,8 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 ### 历史：导航栈就是当前标签的历史
 
 - 内容栏的导航栈从下到上是当前标签历史里第一步到当前那一步，每步一页。空标签只有一页占位页。镜像那一步（`.openImage` 记下的）暂时也显示占位页，标题是镜像名：镜像页随跳转栏那一篇来，现在 iOS 上也没有入口会记下这种步。
-- **文档的路由一律经编辑区协调器对齐导航栈**，和 Mac 的 `fanOut` → `EditorAreaCoordinator` 一样：每条进内容区的路由作用到文档之后，比较屏幕上的页和当前标签应有的页，保留相同的前缀，再决定怎么改。多一页就压栈（带动画）；只是少了几页就退到那一页（带动画）；其余情况整栈替换，同一标签内带动画，换了标签不带。一个查找结果（带 highlight 的 `.open`）落在屏幕上已有的那一步时，重建顶上那一页，好让它滚到结果并闪一下。
+- **文档的路由一律经编辑区协调器对齐导航栈**，和 Mac 的 `fanOut` → `EditorAreaCoordinator` 一样：每条进内容区的路由作用到文档之后，比较屏幕上的页和当前标签应有的页，保留相同的前缀，再决定怎么改。多一页就压栈（带动画）；只是少了几页就退到那一页（带动画）；其余情况整栈替换，同一标签内带动画，换了标签不带。明确的打开（`.open`、`.selectAtRoot`，`SelectionRoute.rebuildsTopPage`）落在屏幕上已有的那一步时，不带动画地重建顶上那一页，与 Mac 对明确打开强制重新绑定一致：生成失败后再点一次能重试，同一对象的新形式能显示出来，查找结果能滚到位置并闪一下。
+- **打开东西或换了屏幕上标签的路由把内容栏带到前面**（`SelectionRoute.bringsContentForward`：`.open`、`.selectAtRoot`、`.openImage`、`.newTab`、`.switchTab`），折叠的 iPhone 上从列表开到别的标签也看得见。**分栏从折叠变为展开时再对齐一次**（`.sync`）：折叠时退回列表会弹掉内容页而历史不动，展开后要把页放回内容栏。
 - **返回、侧滑、长按返回键都由系统完成，再回报给历史。** 页面离开导航栈时（判定沿用 0116 的下一轮主线程确认），看导航栈上还剩下的最上面一页：它属于当前标签，而历史的位置比它深，就跳到它那一步（`.jump(toIndex:)`）。一次退了好几页时，第一个回报就把历史跳到位，其余的回报什么都不做，不管它们以什么顺序到。协调器自己换栈（换标签、替换历史）时离开的页回报不出任何路由，因为剩下的页已经和历史对上了。
 - **前进按钮**：放在每一页导航栏的右侧，点一下 `.forward`，长按弹出之后各步的菜单（最近的在上，图标与 Mac 的历史菜单一样），选中即 `.jump(toIndex:)`。没有下一步时灰掉，不隐藏，免得导航栏上的按钮左右跳。后退不另设按钮，用系统的返回键。
 - **深的历史不一次建好**：换标签或一次前进好几步时要新建好几页。每页先只用这一步的标题占位（Generated Interface 那一步带「(Generated Interface)」），第一次出现在屏幕上时才建它的 `ContentTextViewModel` 并绑定，避免为看不到的页生成接口。新页按条目的语言建，Generated Interface 那一步显示的是 Swift 形式。
@@ -57,7 +58,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 ### 侧栏点对象：按布局定
 
 - 侧栏和内容并排（iPad，分栏展开）时，点对象照 Mac 记进当前标签的历史（`.open(…, in: .focusedTab)`），内容栏压一页，返回回到上一个对象。
-- 两者折叠成一栏（iPhone，或窄的 iPad 窗口）时，点对象照今天换掉当前标签的历史（`.selectAtRoot`），返回直接回到对象列表。
+- 两者折叠成一栏（iPhone，或窄的 iPad 窗口）时，点对象照今天换掉当前标签的历史（`.selectAtRoot`），返回直接回到对象列表。折叠时长按选 Open Generated Interface 同理：先把历史换成这个对象，再切到它的 Swift 形式（Generated Interface 仍是单独一步），返回先回头文件、再回列表。
 - 侧栏的视图控制器在点击时看分栏折叠了没有，把点击交给 ViewModel 的两个输入之一；规则本身在 ViewModel 里，Mac 只用前一个。
 
 ### 内容区的跳转与菜单
@@ -91,14 +92,16 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `T/MainViewModelTests.swift` | 修改 | 两例改测 `NavigationHistoryItem(entry:index:)` | 被测函数搬家 | 1 |
 | `T/NavigationHistoryTests.swift` | 修改 | 加 `snapshotListsEveryEntryWithTheCurrentIndex`、`emptyHistorySnapshotHasNoCurrentIndex` | 新初始化方法 | 1 |
 | `AC/EditorArea/NavigationStackStep.swift` · `NavigationStackStep` | 新增 | 一页导航栈对应的一步（标签、步号、条目）；`steps(showing:)` | 一步一页的导航栈要比对的值 | 2 |
-| `AC/EditorArea/NavigationStackChange.swift` · `NavigationStackChange` | 新增 | 从屏幕上的步到应有的步要怎么改：不动、压一页、退到第 n 页、保留前 n 页再替换 | 对齐算法放在能测的地方 | 2 |
+| `AC/EditorArea/NavigationStackChange.swift` · `NavigationStackChange` | 新增 | 从屏幕上的步到应有的步要怎么改：不动、压一页、退到第 n 页、保留前 n 页再替换；只为重建顶页的替换不带动画 | 对齐算法放在能测的地方 | 2、审查 |
+| `AC/EditorArea/SelectionRoute.swift` · `bringsContentForward`、`rebuildsTopPage` | 修改 | 哪些路由在折叠时带出内容栏、哪些明确打开要重建顶页 | 第 1 轮自审：折叠时开到别的标签看不见、再次打开不重建 | 审查 |
+| `T/SelectionRouteContentColumnTests.swift` | 新增 | 逐个路由核对两个属性；开到已在别的标签的对象也带出内容栏 | 回归测试 | 审查 |
 | `AC/EditorArea/EditorArea.swift` · `EditorArea.historyRoute(afterStackShrankTo:)` | 修改 | 新增：导航栈被用户退短后要发的 `.jump`，或 `nil` | 返回、侧滑、长按返回键回报给历史 | 2 |
 | `T/NavigationStackChangeTests.swift` | 新增 | 步的生成、各种改法、回报路由（见落地步骤 2） | 验收 | 2 |
 | `AC/EditorArea/EditorPaneViewModel.swift` · `EditorPaneViewModel` | 修改 | Input 加 `forwardClicked`、`navigationHistorySelected`、`newTabClicked`（默认 `.empty()`）；Output 加 `canGoForward`、`navigationHistory`（本栏当前标签） | iOS 的前进与标签按钮属于窗格 | 3 |
 | `AC/EditorArea/TabBarSnapshot.swift` · `TabBarItem.iconDescriptor` | 修改 | 新增：标签图标的描述值 | iOS 的标签菜单画图标，与 Mac 标签栏同一来源 | 3 |
 | `T/EditorPaneViewModelTests.swift` | 修改 | 加前进、跳转、新建标签、输出跟随本栏的用例 | 验收 | 3 |
 | `AC/ContextMenus/RuntimeObjectAction.swift` · `RuntimeObjectAction.actionsInSinglePaneWindow(for:)`、`actionsInSinglePaneWindow(forLinkTo:)` | 修改 | 新增：`actions(for:)` 去掉 Open in Next Editor Pane 与 Find Type References；链接上再去掉 Open Generated Interface | iOS 窗口能执行的命令 | 4、9 |
-| `AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `Input` | 修改 | 去掉 `runtimeObjectClicked` 的 `#if`，一律 `.open(…, in: .focusedTab)`；加 `runtimeObjectClickedInCollapsedColumn`（默认 `.empty()`）→ `.selectAtRoot` | 侧栏点击按布局定 | 4 |
+| `AC/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `Input` | 修改 | 去掉 `runtimeObjectClicked` 的 `#if`，一律 `.open(…, in: .focusedTab)`；加 `runtimeObjectClickedInCollapsedColumn`（默认 `.empty()`）→ `.selectAtRoot`；加 `runtimeObjectActionRequestedInCollapsedColumn`：Open Generated Interface 先 `.selectAtRoot` 再切形式 | 侧栏点击与长按按布局定 | 4、审查 |
 | `T/RuntimeObjectActionTests.swift`、`T/SidebarRuntimeObjectViewModelTests.swift` | 修改 | 加单栏命令清单与两种点击的用例 | 验收 | 4 |
 | `MAC/Base/RuntimeObjectAction+Menu.swift` | 删除 | 挪到 AppUI | iOS 也要同样的标题与图标 | 5 |
 | `AUI/ContextMenus/RuntimeObjectAction+Menu.swift` | 新增 | `public` 的 `menuTitle`、`menuImage: NSUIImage?`，图标经 `SystemSymbol` 画 | 同上 | 5 |
@@ -111,7 +114,7 @@ iOS 版的每个窗口有了标签页和完整的浏览历史。内容栏的导�
 | `IOS/Content/ContentCoordinator.swift` · `ContentCoordinator` | 修改 | 不再按 `ContentRoute` 推页；`synchronize(after:)` 读出页面、算 `NavigationStackChange`、在实际装着页面的导航控制器上执行；按步建页、首次显示才绑定；页面离开时发 `historyRoute(afterStackShrankTo:)` | 导航栈即历史 | 6 |
 | `IOS/Base/ViewControllers.swift` · `UIKitViewController.bindWhenFirstShown(_:)` | 修改 | 新增：第一次 `viewIsAppearing` 时建 ViewModel 并 `setupBindings` | 深历史不一次生成接口 | 6 |
 | `IOS/Content/ContentSourceEditorViewController.swift`、`ContentTextViewController.swift`、`ContentPlaceholderViewController.swift` | 修改 | 采纳 `ContentNavigationStackPage`，把 `paneBarButtonItems` 放进右侧按钮 | 每页带窗格按钮 | 6 |
-| `IOS/Main/MainCoordinator.swift` · `MainCoordinator` | 修改 | 持有 `EditorAreaCoordinator`；`fanOut` 把 `.switchImage` 以外的路由交给它（`.apply`），`.open` / `.selectAtRoot` / `.openImage` 在折叠时带出内容栏；`.main` 先 `.sync` | 照 Mac 分发 | 6 |
+| `IOS/Main/MainCoordinator.swift` · `MainCoordinator` | 修改 | 持有 `EditorAreaCoordinator`；`fanOut` 把 `.switchImage` 以外的路由交给它（`.apply`），`bringsContentForward` 的路由在折叠时带出内容栏；`.main` 与分栏展开（`splitViewControllerDidExpand`）时 `.sync` | 照 Mac 分发 | 6、审查 |
 | `IOS/Main/MainSplitViewController.swift` | 修改 | doc comment：前进与标签在窗格的导航栏里 | 说明现状 | 6 |
 | `IOS/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 点击按 `splitViewController?.isCollapsed` 分到两个输入（取不到分栏按折叠算）；行的长按菜单（`actionsInSinglePaneWindow`）全部经 `runtimeObjectActionRequested` | 侧栏点击与开新标签 | 8 |
 | `AC/EditorArea/NavigationEntry.swift` · `generatedInterfaceToggleTitle`，`AC/Content/ContentTextViewModel.swift` · 同名属性 | 修改 | 切换项的标题：显示头文件时「Show Generated Interface」，显示 Swift 形式时「Show Objective-C Interface」，没有 Generated Interface 时 nil | 两种内容页共用、可测 | 9 |
@@ -313,7 +316,7 @@ public enum NavigationStackChange: Hashable, Sendable {
 }
 ```
 
-算法：`keepingCount` 是两边从底部起相等（`==`，条目按对象身份与语言比）的最长前缀；`rebuildingTopPage` 为真且两边相同时，前缀减一。然后：
+算法：`keepingCount` 是两边从底部起相等（`==`，条目按对象身份与语言比）的最长前缀；`rebuildingTopPage` 为真且两边相同时，结果是不带动画地替换顶页（`.replace(keepingCount: 页数 - 1, appending: [顶页], isAnimated: false)`）。否则：
 
 | 条件 | 结果 |
 |---|---|
@@ -368,7 +371,17 @@ extension NavigationEntry {
     public var generatedInterfaceToggleTitle: String? { get }
 }
 
+extension SelectionRoute {
+    /// Opens something or changes the tab on screen: a window that shows the content in the same column
+    /// as the lists brings the content forward.
+    public var bringsContentForward: Bool { get }   // .open, .selectAtRoot, .openImage, .newTab, .switchTab
+    /// An explicit opening: a page-per-step stack rebuilds its top page even on the same step.
+    public var rebuildsTopPage: Bool { get }        // .open, .selectAtRoot
+}
+
 // SidebarRuntimeObjectViewModel.Input
+@Init(default: Signal<RuntimeObjectActionRequest>.empty())
+public let runtimeObjectActionRequestedInCollapsedColumn: Signal<RuntimeObjectActionRequest>  // Open Generated Interface: .selectAtRoot first
 /// A click on the list while it and the content share one column (a collapsed split view): the
 /// object becomes the tab's only step, so Back from it leads back to this list.
 @Init(default: Signal<SidebarRuntimeObjectCellViewModel>.empty())
@@ -411,7 +424,7 @@ final class EditorAreaCoordinator: BaseCoordinator<EditorAreaRoute, Transition<C
     // .sync / .apply(route): contentCoordinator.synchronize(after:), then .none()
 }
 
-final class ContentCoordinator: NavigationCoordinator<ContentRoute> {
+class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     /// Brings the pages in line with the focused pane's active tab after `selectionRoute` changed
     /// the document (`nil` for the first time), on the navigation controller holding them — this
     /// coordinator's own while the split view is expanded, the sidebar's when a collapsed split view
@@ -427,7 +440,7 @@ extension UIKitViewController {
 }
 ```
 
-- 新页：对象那一步是 SourceEditor 页（这个构建带 SourceEditor 时）或文本页，`navigationItem.title = entry.historyTitle`，`bindWhenFirstShown { ContentTextViewModel(runtimeObject:, interfaceLanguage: entry.interfaceLanguage, highlightRequest:, documentState:, router: self) }`，只有顶上那页拿到 highlight；空标签与镜像那一步是占位页。每页的 `leftNavigationStackHandler` 调协调器的 `pagesDidLeave()`：取实际装着页面的导航控制器上最后一个内容页的步，交给 `historyRoute(afterStackShrankTo:)`，有路由就发。
+- 新页：对象那一步是 SourceEditor 页（这个构建带 SourceEditor 时）或文本页，`navigationItem.title = entry.historyTitle`，`bindWhenFirstShown { ContentTextViewModel(runtimeObject:, interfaceLanguage: entry.interfaceLanguage, highlightRequest:, documentState:, router: self) }`，只有顶上那页拿到 highlight；空标签与镜像那一步是占位页。每页的 `leftNavigationStackHandler` 调协调器的 `pageDidLeaveNavigationStack()`：取实际装着页面的导航控制器上最后一个内容页的步，交给 `historyRoute(afterStackShrankTo:)`，有路由就发。
 - 执行 `.pop(keepingCount:)` 用 `popToViewController(_:animated: true)`，`.replace` 用 `setViewControllers(下面的非内容页 + 保留的页 + 新页, animated:)`，`.push` 用 `pushViewController(_:animated: true)`。
 - `ContentNavigationController.makePaneBarButtonItems()` 返回 `[tabsItem, forwardItem]`（`rightBarButtonItems` 里第一个在最右），各存进一张 `NSHashTable<UIBarButtonItem>.weakObjects()`；`setupBindings` 订阅 `canGoForward`、`navigationHistory`、`tabBarSnapshot`，每次变化给表里每个按钮重设 `isEnabled` 与 `menu`。菜单图标经 `IconDescriptor.image`。
 
@@ -545,3 +558,4 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 | 2026-12-13 | 侧栏长按菜单的 Open in New Tab 也走 `runtimeObjectActionRequested` | 实现时定。`perform(.openInNewTab, on:)` 与 `runtimeObjectOpenedInNewTab` 都发 `.open(…, in: .newTab)`，一条路更简单；那两个输入的 doc comment 随之改写。 |
 | 2026-12-13 | 链接菜单不提供 Open Generated Interface；Open in New Tab 走链接的打开路径 | 实现时发现：链接的目标要经引擎解析才是真正的对象，`perform(_:on:)` 会打开未解析的目标；Mac 的链接菜单同样不提供这一项。侧栏行的菜单保留它。 |
 | 2026-12-13 | 切换项的标题放进 AppCore（`NavigationEntry.generatedInterfaceToggleTitle`） | 实现时定。两种内容页共用，能在包测试里验。 |
+| 2026-12-13 | 第 1 轮自审修了四处 | 折叠时开到已在别的标签的对象看不见内容 → 带出内容栏的路由加上 `.newTab`、`.switchTab`；折叠时长按 Open Generated Interface 接在旧历史后 → 先换掉历史；明确的再次打开不重建页面 → 不带动画地重建顶页；分栏展开后内容栏可能为空 → 展开时 `.sync`（这一条没有复现测试，iOS 没有测试 target，待模拟器验证）。 |
