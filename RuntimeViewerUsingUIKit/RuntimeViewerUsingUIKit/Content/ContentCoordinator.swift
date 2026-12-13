@@ -78,10 +78,13 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
         synchronize(fulfilling: request)
     }
 
-    /// Lines the stack up now, or once the transition running on it ends.
-    private func synchronize(fulfilling request: NavigationStackSynchronizationRequest) {
+    /// Lines the stack up now, or once the transition running on it ends. `endedTransitionCoordinator`
+    /// is the transition whose completion handler is lining up: the navigation controller can still
+    /// answer it as its transition while the handler runs, and waiting for it again would wait for a
+    /// completion that has been and gone, holding every route after it.
+    private func synchronize(fulfilling request: NavigationStackSynchronizationRequest, endedTransitionCoordinator: UIViewControllerTransitionCoordinator? = nil) {
         let navigationController = navigationControllerHoldingPages
-        if let transitionCoordinator = navigationController.transitionCoordinator {
+        if let transitionCoordinator = navigationController.transitionCoordinator, transitionCoordinator !== endedTransitionCoordinator {
             waitForTransition(transitionCoordinator, on: navigationController, holding: request)
             return
         }
@@ -140,7 +143,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
                 return
             }
             pendingSynchronizationRequest = nil
-            synchronize(fulfilling: waitingRequest)
+            synchronize(fulfilling: waitingRequest, endedTransitionCoordinator: transitionCoordinator)
         }
         // A transition that has ended already queues no completion, and a request left waiting for
         // one would hold every route after it for good: line up on the main queue's next turn

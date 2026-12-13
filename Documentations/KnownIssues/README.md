@@ -427,4 +427,6 @@ when picking up follow-up work.
   opening, a sync when the split view expands (no reproduction test: no iOS test target), and wording.
   `TH.7`–`TH.9` from the second round: the content column waits for a running transition before it
   changes its stack (the UIKit timing untested without a simulator), the proposal's wording, and a
-  report-delay race not fixed (no input lands in it).
+  report-delay race not fixed (no input lands in it). `TH.10`–`TH.11` from the third and last round:
+  the completion handler no longer waits for the transition that has just ended (unreviewed, untested
+  without a simulator), and a two-handed race during a swipe back not fixed.

@@ -7,7 +7,7 @@
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第五步「5a 导航」拆成的三篇里的第一篇；Inspector 与跳转栏各是后面一篇）
 - **关联提案**: [0076-editor-panes](0076-editor-panes.md)（标签与每个标签的历史）、[0084-objc-generated-interface](0084-objc-generated-interface.md)（Generated Interface 是历史里单独的一步）、[0086-context-menus](0086-context-menus.md)（各处共用的对象命令 `RuntimeObjectAction`）、[0102-window-model-on-ios](0102-window-model-on-ios.md)（iOS 每个窗口一份 `DocumentState`）、[0115-source-editor-on-ios](0115-source-editor-on-ios.md)（iOS 内容区的 SourceEditor 与点一下弹出的菜单）、[0116-app-core-off-macos-gate](0116-app-core-off-macos-gate.md)（iOS 照 Mac 经 `SelectionRoute` 导航、页面离开导航栈时报告）
 - **实现分支 / PR**: `feature/ios-tabs-history-and-content-jumps`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-IOSTabsHistory`
-- **配套文档**: 待定 —— 规则写进 `RuntimeViewerUsingUIKit/AGENTS.md` 的「Navigation」一节
+- **配套文档**: 无单独文档；规则在 `RuntimeViewerUsingUIKit/AGENTS.md` 的「Navigation」与 SourceEditor 内容区两节；自审记录 [`KnownIssues/2026-12-13-ios-tabs-history-review-findings.md`](../KnownIssues/2026-12-13-ios-tabs-history-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -530,7 +530,16 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 
 ## 实测结果
 
-实现后填写。
+最终验证（功能分支最后一次提交，Mac Studio Ultra，Xcode 27.2）：
+
+| 验证 | 结果 |
+|---|---|
+| `RuntimeViewer iOS`（generic iOS Simulator，带 SourceEditor）、`RuntimeViewer iOS Jailbroken`（generic iOS，arm64e）、`RuntimeViewer visionOS`（generic visionOS Simulator） | 三个都 `BUILD SUCCEEDED`，无 `error:` |
+| Tuist workspace `RuntimeViewer macOS`（Debug） | `BUILD SUCCEEDED` |
+| AppCore + AppUI 全量 `swift test` | 1229 例，退出码 1；失败的都是这台机器上的既有红灯：必红的 4 条（Call Hierarchy 超时、标题悬停副标题、`BackgroundWorkProcessActivityTests` 与 `ReportSharedByEngineTests` 的语料构建），满载才红的 8 条单独重跑（6 个套件 48 例）全过 |
+| 新加与改过的测试 | `NavigationStackChangeTests`、`NavigationStackSynchronizationRequestTests`、`SelectionRouteContentColumnTests`、`EditorPaneViewModelTests`、`SidebarRuntimeObjectViewModelTests`、`RuntimeObjectActionTests`、`RuntimeObjectActionMenuTests`、`NavigationHistoryTests`、`MainViewModelTests` 全过 |
+
+**没做的验证**：iOS 界面一次都没在模拟器或真机上看过（没有授权模拟器）。检查点 C1、自审的 TH.3（分栏展开后内容栏）、TH.7 与 TH.10（转场中的路由）都只编过、读过代码，要你看。
 
 ## 后续项
 
@@ -538,6 +547,9 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 - **跳转栏与镜像页上 iOS**（5a 第三篇）：届时镜像那一步不再显示占位页。
 - **iPad 的标签条**：随 5e 的多栏编辑区。
 - **iPad 接键盘时的历史与标签快捷键**（⌘[、⌘]、⌘T、⌘W）。
+- **在模拟器上走一遍检查点 C1**，连同 TH.3、TH.7、TH.10：这几处只能在界面上验证。
+- **`ContentTextViewModel.Output.runtimeObjectName` 已没有视图使用**，可连同它的测试删掉；不在本提案范围。
+- **窗口带出内容栏（`show(.secondary)`）与侧栏协调器的压栈不看转场**：侧滑进行中恰好收到路由才会叠转场，风险低，与内容栏的等待一并在模拟器上看过再定。
 
 ## 决策日志
 
@@ -564,3 +576,5 @@ C1. **检查点：iOS 上完整走一遍导航**（待你看） —— 依赖：
 | 2026-12-13 | 切换项的标题放进 AppCore（`NavigationEntry.generatedInterfaceToggleTitle`） | 实现时定。两种内容页共用，能在包测试里验。 |
 | 2026-12-13 | 第 1 轮自审修了四处 | 折叠时开到已在别的标签的对象看不见内容 → 带出内容栏的路由加上 `.newTab`、`.switchTab`；折叠时长按 Open Generated Interface 接在旧历史后 → 先换掉历史；明确的再次打开不重建页面 → 不带动画地重建顶页；分栏展开后内容栏可能为空 → 展开时 `.sync`（这一条没有复现测试，iOS 没有测试 target，待模拟器验证）。 |
 | 2026-12-13 | 第 2 轮自审：转场进行中不改栈；一处发现不修 | 同一轮连来两条路由时第二次改栈会落在转场中 → 等转场结束一起对齐（没有复现测试，UIKit 转场时序需模拟器验证；合并规则有包测试）。页面离开的报告推迟到下一轮主线程、期间路由把退掉的页压回来 → 不修：窗口只有几毫秒，人的点按落不进去。 |
+| 2026-12-13 | 第 3 轮自审：一处修、一处不修 | 完成回调里对齐时可能再去等那段已结束的转场、待办永远挂住 → 对齐时不再等它（没有复现测试，未复审）；侧滑中途另一只手点侧栏，打开的对象落进前进历史 → 不修：要双手同时操作，前进键仍能打开。 |
+| 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：不另写使用指南或实现说明，规则在 `RuntimeViewerUsingUIKit/AGENTS.md`；用户手册不写 iOS 版，不改 Wiki；没有新术语。 |
