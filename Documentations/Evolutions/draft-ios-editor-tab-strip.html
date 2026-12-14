@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - iOS 的编辑区标签条</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> iOS 的编辑区标签条</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-ios-editor-tab-strip.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>iOS、越狱版与 visionOS 的内容页导航栏下面多一条标签条，和 Mac 编辑栏的标签栏一样：窗口有两个以上标签时出现，点一下切换，当前标签上有关闭按钮，长按弹出与 Mac 相同的标签命令，按住拖动可以排序，条尾的「+」新建标签。导航栏上原来的标签菜单按钮去掉。iPad 外接键盘可以用 ⌘T、⌘W、⌘⇧[ 与 ⌘⇧]。iPhone 与 iPad 一样。Mac 版不变。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">批准这份方案即可开工（轻量档）</p>
+    <ol>
+      <li>按这份方案实现标签条吗？产品上的两个问题（iPhone 与 iPad 都用、照 Mac 两个以上标签才出现）已经定了。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 430" role="img" aria-label="Architecture">
+    <rect class="group" x="10" y="10" width="480" height="190" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerAppCore/EditorArea</text>
+    <rect class="box-changed" x="25" y="42" width="450" height="44" rx="6"/><text x="35" y="60">EditorPaneViewModel</text><text class="caption" x="35" y="77">+ allowsMultipleEditorPanes, + Input.adjacentTabRequested</text>
+    <rect class="box-added" x="25" y="94" width="450" height="44" rx="6"/><text x="35" y="112">EditorTabStripMetrics</text><text class="caption" x="35" y="129">height 36, minimum tab width 120, width rule</text>
+    <rect class="box-added" x="25" y="146" width="450" height="40" rx="6"/><text x="35" y="171">EditorTabDirection</text>
+
+    <rect class="group" x="510" y="10" width="480" height="190" rx="10"/>
+    <text class="group-label" x="522" y="30">RuntimeViewerAppUI/EditorArea</text>
+    <rect class="box-added" x="525" y="42" width="450" height="44" rx="6"/><text x="535" y="60">EditorTabStripAdapter (UIKit)</text><text class="caption" x="535" y="77">TabBarSnapshot → TabStripView, actions → DocumentTab.ID</text>
+    <rect class="box-added" x="525" y="94" width="450" height="44" rx="6"/><text x="535" y="112">EditorTabCommand+Menu</text><text class="caption" x="535" y="129">moved from the Mac pane controller</text>
+    <rect class="box-kept" x="525" y="146" width="450" height="40" rx="6"/><text x="535" y="171">EditorTabBarAdapter (AppKit)</text>
+
+    <rect class="group" x="10" y="220" width="480" height="100" rx="10"/>
+    <text class="group-label" x="22" y="240">RuntimeViewerUI/UIKit</text>
+    <rect class="box-added" x="25" y="252" width="450" height="54" rx="6"/><text x="35" y="272">TabStripView, TabStripView.Cell</text><text class="caption" x="35" y="290">closures only, no RxSwift, no DocumentTab</text>
+
+    <rect class="group" x="510" y="220" width="480" height="200" rx="10"/>
+    <text class="group-label" x="522" y="240">RuntimeViewerUsingUIKit</text>
+    <rect class="box-changed" x="525" y="252" width="450" height="44" rx="6"/><text x="535" y="270">ContentNavigationController</text><text class="caption" x="535" y="287">hosts TabStripView; Tabs bar item removed</text>
+    <rect class="box-changed" x="525" y="302" width="450" height="34" rx="6"/><text x="535" y="324">ContentNavigationStackPage + edgeEffectScrollView</text>
+    <rect class="box-changed" x="525" y="342" width="450" height="34" rx="6"/><text x="535" y="364">EditorAreaCoordinator (allowsMultipleEditorPanes: false)</text>
+    <rect class="box-changed" x="525" y="382" width="450" height="30" rx="6"/><text x="535" y="402">MainSplitViewController + key commands</text>
+
+    <path class="arrow" d="M 525 64 L 475 64"/>
+    <path class="arrow" d="M 525 64 Q 500 200 475 279"/>
+    <path class="arrow" d="M 975 274 L 986 274 L 986 64 L 975 64"/>
+  </svg>
+  </div>
+  <p class="figure-caption">适配器把 AppCore 的快照放上通用的 UIKit 标签条，把操作回报给 <code>EditorPaneViewModel</code>；内容导航控制器持有标签条并绑定 ViewModel。</p>
+<pre><code>expanded (iPad)                          collapsed (iPhone, narrow iPad window)
+UISplitViewController                    UISplitViewController
+  primary: SidebarNavigationController     primary: SidebarNavigationController
+  secondary: ContentNavigationController     [ SidebarRootPage, ..., ContentNavigationController ]  &lt;- nested
+    navigationBar (visible)                     navigationBar of the sidebar (visible)
+    + TabStripView  y = own bar.maxY            ContentNavigationController
+    pages (safe area + 36)                        navigationBar (hidden, off screen)
+                                                  + TabStripView  y = outer bar.maxY
+                                                  pages (safe area + 36)</code></pre>
+  <p class="figure-caption">标签条挂在哪：展开时贴内容导航控制器自己的栏；折叠时 UIKit 把整个内容导航控制器嵌进侧栏的栈，贴外层侧栏的栏。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure figure-narrow">
+  <svg viewBox="0 0 640 400" role="img" aria-label="Interface wireframe">
+    <rect class="group" x="10" y="10" width="620" height="380" rx="10"/>
+    <text class="group-label" x="22" y="30">ContentNavigationController : UINavigationController</text>
+    <rect class="box-changed" x="25" y="42" width="590" height="44" rx="6"/><text x="35" y="60">UINavigationBar   ‹   UIView   ›</text><text class="caption" x="35" y="77">rightBarButtonItems: [Forward] (Tabs item removed)</text>
+    <rect class="box-added" x="25" y="94" width="590" height="96" rx="6"/><text x="35" y="112">TabStripView : UIView (36 pt)</text><text class="caption" x="35" y="128">adapter: EditorTabStripAdapter · shown while some pane has 2+ tabs</text>
+    <rect class="box-added" x="40" y="138" width="140" height="40" rx="18"/><text x="52" y="163">C NSObject</text>
+    <rect class="box-changed" x="188" y="138" width="150" height="40" rx="18"/><text x="198" y="163">⊗ C UIView</text>
+    <rect class="box-added" x="346" y="138" width="190" height="40" rx="18"/><text x="358" y="163">C UIViewController</text>
+    <rect class="box-added" x="550" y="138" width="50" height="40" rx="8"/><text x="568" y="163">+</text>
+    <rect class="box-kept" x="25" y="200" width="590" height="176" rx="6"/><text x="35" y="220">ContentSourceEditorViewController</text><text class="caption" x="35" y="237">additionalSafeAreaInsets.top = 36 while the strip shows</text>
+    <text class="caption" x="35" y="262">tap → tabSelected · ⊗ → tabClosed · long press → commands(forTab:)</text>
+    <text class="caption" x="35" y="280">drag → tabsReordered · + → newTabClicked</text>
+  </svg>
+  </div>
+  <pre><code>  ContentNavigationController : UINavigationController     bound to EditorPaneViewModel
+    UINavigationBar
+      UINavigationItem (per page)
+~       rightBarButtonItems: [Forward]                      - Tabs item removed
++   TabStripView : UIView                                   adapter: EditorTabStripAdapter
++     UICollectionView (horizontal)                         dataSource: UICollectionViewDiffableDataSource&lt;Int, AnyHashable&gt; (TabStripView)
++                                                           delegate, dragDelegate, dropDelegate: TabStripView
++       TabStripView.Cell : UICollectionViewCell            tap -&gt; selectionHandler -&gt; adapter.tabSelected
++         closeButton : UIButton                            -&gt; closeHandler -&gt; adapter.tabClosed
++         iconView : UIImageView                            TabBarItem.iconDescriptor
++         titleLabel : UILabel                              TabBarItem.title
++       (long press)  UIContextMenuConfiguration            menuProvider -&gt; commands(forTab:) -&gt; tabCommandChosen
++       (drag)        reorder                               reorderHandler -&gt; adapter.tabsReordered
++     addButton : UIButton  (plus)                          -&gt; addHandler -&gt; adapter.newTabClicked
++     UIScrollEdgeElementContainerInteraction (iOS 26+)     scrollView: top page's edgeEffectScrollView
+    pages: ContentSourceEditorViewController / ContentTextViewController / ContentPlaceholderViewController
+~     additionalSafeAreaInsets.top = 36 while the strip shows</code></pre>
+  <p class="figure-caption">iPhone，三个标签、第二个为当前。只有一个标签时整条隐藏，页面不留空。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>AppCore/EditorArea/EditorTabStripMetrics.swift</code></td><td><span class="tag tag-added">新增</span></td><td>高度、最窄宽度、间距、「+」宽度；<code>itemWidth(forItemCount:availableWidth:)</code></td><td>数值与宽度规则可测</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/EditorArea/EditorPaneViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>allowsMultipleEditorPanes</code>；<code>Input.adjacentTabRequested</code></td><td>单栏的标签菜单；键盘切换的逻辑可测</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/EditorArea/EditorTabDirection.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>previous</code> / <code>next</code></td><td>上一个 / 下一个标签</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tests/…/EditorPaneViewModelTests.swift</code>、<code>EditorTabStripMetricsTests.swift</code></td><td><span class="tag tag-changed">修改</span> <span class="tag tag-added">新增</span></td><td>单栏命令、首尾相接、宽度规则</td><td>验收</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppUI/EditorArea/EditorTabCommand+Menu.swift</code></td><td><span class="tag tag-moved">移动</span></td><td>从 Mac 窗格控制器搬来，两端共用</td><td>标题一致</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerUI/UIKit/TabStripView.swift</code>、<code>TabStripView+Cell.swift</code></td><td><span class="tag tag-added">新增</span></td><td>通用 UIKit 标签条</td><td>通用视图进 RuntimeViewerUI</td><td class="numeric">3</td></tr>
+      <tr><td><code>AppUI/EditorArea/EditorTabStripAdapter.swift</code></td><td><span class="tag tag-added">新增</span></td><td>快照与操作的胶水</td><td>与 Mac 的适配器对称</td><td class="numeric">4</td></tr>
+      <tr><td><code>iOS/Content/ContentNavigationController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>持有标签条、摆放、页面安全区、去掉标签按钮</td><td>标签条的宿主</td><td class="numeric">5</td></tr>
+      <tr><td><code>iOS/Content/ContentNavigationStackPage.swift</code> 与两个内容页</td><td><span class="tag tag-changed">修改</span></td><td><code>edgeEffectScrollView</code></td><td>滚动边缘交互</td><td class="numeric">5</td></tr>
+      <tr><td><code>iOS/EditorArea/EditorAreaCoordinator.swift</code>、<code>Content/ContentCoordinator.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>单栏参数；注释改为「嵌套」</td><td>单栏菜单；与实测一致</td><td class="numeric">5</td></tr>
+      <tr><td><code>iOS/Main/MainSplitViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>⌘T、⌘W、⌘⇧[、⌘⇧]</td><td>侧栏有焦点时也能用</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code>、根 <code>AGENTS.md</code>、愿景与索引</td><td><span class="tag tag-changed">修改</span></td><td>Navigation 一节、RuntimeViewerUI 的 UIKit 目录、登记</td><td>文档与代码同批</td><td class="numeric">7</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <details open>
+    <summary>摆放、外观与交互</summary>
+    <div class="details-body">
+      <ul>
+        <li>每个内容栏一条，高 36 点，贴在<strong>可见的那条导航栏</strong>底边：自己的栏显示时取它，折叠嵌进侧栏的栈时取外层侧栏的栏。它是内容导航控制器 <code>view</code> 的子视图，内容页之间推入、退出时不动。</li>
+        <li>任何一栏有两个以上标签时显示，否则整条隐藏、不占地方；显示时每页 <code>additionalSafeAreaInsets.top</code> 等于 36（覆写推入与整栈替换来设，不用被 XCoordinator 占用的 delegate）。</li>
+        <li>背景透明压在主题色上；iOS 26 起挂 <code>UIScrollEdgeElementContainerInteraction</code>，<code>scrollView</code> 跟着栈顶页的 <code>edgeEffectScrollView</code>。</li>
+        <li>标签等宽铺满，最窄 120 点，放不下就横向滚动，当前标签滚到可见；胶囊里是图标加标题，当前标签填充、带前端的关闭按钮，其余在 iPad 指针悬停时显示关闭按钮；条尾固定一个「+」。</li>
+        <li>点标签切换；关闭按钮回报、以下一份快照为准；长按弹出 <code>commands(forTab:)</code>（单栏窗口只给单栏能做的对象命令）；按住拖动排序（<code>tabsReordered</code>）；「+」新建。</li>
+        <li>iPad 键盘：⌘T 新建；⌘W 两个以上标签时关当前标签；⌘⇧[ / ⌘⇧] 首尾相接切换，算法在 <code>EditorPaneViewModel</code>。命令挂在分栏控制器上，侧栏有焦点时也有效。</li>
+        <li>导航栏的标签按钮去掉，窗格按钮只剩前进键。标签命令的标题搬进 AppUI 两端共用。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>非目标</summary>
+    <div class="details-body">
+      <ul>
+        <li>多栏编辑区：5e 一篇做；标签条已属于栏。</li>
+        <li>iPadOS 菜单栏里的标签菜单项：这次只加键盘命令。</li>
+        <li>标签拖出成新窗口、跨窗口拖放：Mac 也不支持。</li>
+        <li>标签的悬停预览、Safari 式标签总览：Mac 没有。</li>
+        <li>非当前栏的标签变暗：iOS 只有一栏。</li>
+        <li>iOS 18–25 的外观专门调整：照样工作，只是没有滚动边缘效果；本机没有运行时验证。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>AppCore、RuntimeViewerUI 与 AppUI 的接口</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">EditorTabDirection</span>: <span class="token-type">Sendable</span> { <span class="token-keyword">case</span> previous, next }
+
+<span class="token-keyword">public struct</span> <span class="token-type">EditorTabStripMetrics</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public static let</span> height: <span class="token-type">CGFloat</span> = 36
+    <span class="token-keyword">public static let</span> minimumItemWidth: <span class="token-type">CGFloat</span> = 120
+    <span class="token-keyword">public static let</span> itemSpacing: <span class="token-type">CGFloat</span> = 6
+    <span class="token-keyword">public static let</span> horizontalInset: <span class="token-type">CGFloat</span> = 8
+    <span class="token-keyword">public static let</span> addButtonWidth: <span class="token-type">CGFloat</span> = 36
+    <span class="token-keyword">public static func</span> itemWidth(forItemCount itemCount: <span class="token-type">Int</span>, availableWidth: <span class="token-type">CGFloat</span>) -&gt; <span class="token-type">CGFloat</span>
+    <span class="token-keyword">public static func</span> scrollsHorizontally(itemCount: <span class="token-type">Int</span>, availableWidth: <span class="token-type">CGFloat</span>) -&gt; <span class="token-type">Bool</span>
+}
+
+<span class="token-comment">// EditorPaneViewModel</span>
+<span class="token-keyword">public init</span>(paneID: <span class="token-type">EditorPane.ID</span>, documentState: <span class="token-type">DocumentState</span>, router: <span class="token-keyword">any</span> <span class="token-type">Router</span>&lt;<span class="token-type">EditorAreaRoute</span>&gt;, allowsMultipleEditorPanes: <span class="token-type">Bool</span> = <span class="token-keyword">true</span>)
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">EditorTabDirection</span>&gt;.empty())
+<span class="token-keyword">public let</span> adjacentTabRequested: <span class="token-type">Signal</span>&lt;<span class="token-type">EditorTabDirection</span>&gt;
+
+<span class="token-keyword">public final class</span> <span class="token-type">TabStripView</span>: <span class="token-type">UIView</span> {
+    <span class="token-keyword">public struct</span> <span class="token-type">Item</span>: <span class="token-type">Hashable</span> { identifier: <span class="token-type">AnyHashable</span>; title: <span class="token-type">String</span>; image: <span class="token-type">UIImage</span>? }
+    <span class="token-keyword">public var</span> selectionHandler, closeHandler, reorderHandler, addHandler, menuProvider
+    <span class="token-keyword">public func</span> apply(items: [<span class="token-type">Item</span>], selectedIdentifier: <span class="token-type">AnyHashable</span>?, animated: <span class="token-type">Bool</span>)
+}
+
+<span class="token-keyword">public final class</span> <span class="token-type">EditorTabStripAdapter</span>: <span class="token-type">NSObject</span> {
+    <span class="token-keyword">public func</span> apply(_ snapshot: <span class="token-type">TabBarSnapshot</span>)
+    <span class="token-keyword">public var</span> tabSelected, tabClosed: <span class="token-type">Signal</span>&lt;<span class="token-type">DocumentTab.ID</span>&gt;
+    <span class="token-keyword">public var</span> tabsReordered: <span class="token-type">Signal</span>&lt;[<span class="token-type">DocumentTab.ID</span>]&gt;
+    <span class="token-keyword">public var</span> newTabClicked: <span class="token-type">Signal</span>&lt;<span class="token-type">Void</span>&gt;
+    <span class="token-keyword">public var</span> menuProvider: ((<span class="token-type">DocumentTab.ID</span>) -&gt; <span class="token-type">UIMenu</span>?)?
+}</code></pre>
+      <p><code>adjacentTabRequested</code>：少于两个标签不发；否则 <code>(activeTabIndex ± 1 + count) % count</code>，发 <code>.switchTab</code>，与 Mac 的 <code>selectTab(offsetFromActiveTab:)</code> 同一规则。摆放规则：自己的栏隐藏时取 <code>navigationController?.navigationBar</code>，把它的底边换算到自己的 <code>view</code> 坐标，标签条放在那里并置于最上层。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>现状、上游与小实验</summary>
+    <div class="details-body">
+      <ul>
+        <li>Mac：<code>NSTabBar</code> 加 <code>EditorTabBarAdapter</code>；任何一栏有第二个标签就显示；右键菜单来自 <code>commands(forTab:)</code>；没有「+」，⌘T 与 ⌘⇧[ / ⌘⇧] 在菜单里。</li>
+        <li>UIKitPlus 不编 Tab Bar 模块；iOS 27.2 SDK 的导航栏没有挂底部视图的公开接口。</li>
+        <li>内容页钉在安全区里；XCoordinator 占着内容导航控制器的 delegate。</li>
+        <li><strong>小实验</strong>（iOS 27.2 模拟器，iPhone 17 Pro 与 iPad Pro 11，每帧记位置）：iPad 展开时推入、退出，标签条始终在 <code>(0, 86, 834, 36)</code>；iPhone 折叠时 UIKit 把整个内容导航控制器嵌进侧栏的栈、它自己的栏在屏幕外，改取外层栏后标签条在 <code>(0, 116, 402, 36)</code>，推入、退出不动且点得到；iPad 窗口变窄折叠再展开，页面留在内容栏。三种背景截图：无背景时正文与标签叠在一起，不透明背景是色带，挂 <code>UIScrollEdgeElementContainerInteraction</code> 时边缘模糊延伸到标签条底边。</li>
+        <li>没验证到：手指侧滑返回到一半取消；iOS 18–25 的外观。</li>
+        <li>现有注释说折叠时「把页面搬到侧栏的栈上」，与实测的嵌套不符；代码按页面所在的导航控制器去找，两种都对，只改文字。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li>iOS 家族：两个以上标签时出现标签条；导航栏的标签按钮去掉，原菜单里的操作都在标签条、对象菜单的 Open in New Tab 与 ⌘T 上；标签长按菜单多 Close Tabs to the Right 与对象命令；iPad 键盘四个命令。</li>
+    <li>Mac：无变化。</li>
+    <li>最低系统不变；滚动边缘交互只在 iOS 26 / visionOS 26 起挂上。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>AppCore：数值与 ViewModel 的两处补充</strong> —— 宽度铺满与滚动、单栏命令、首尾相接、一个标签不发路由。</li>
+    <li><strong>AppUI：标签命令的标题搬进来</strong> —— Mac 菜单不变。</li>
+    <li><strong>RuntimeViewerUI：<code>TabStripView</code></strong> —— 选中滚到可见、删除带动画、点选 / 关闭 / 长按 / 拖动 / 「+」回报。</li>
+    <li><strong>AppUI：<code>EditorTabStripAdapter</code></strong> —— 按 <code>DocumentTab.ID</code> 对上，四种操作回报。</li>
+    <li><strong>iOS：挂上标签条，去掉标签按钮</strong> —— 出现与隐藏、页面安全区、推入不动、iPhone 折叠时位置、单栏菜单。</li>
+    <li><strong>iOS：键盘命令</strong> —— ⌘T、⌘W、⌘⇧[、⌘⇧]，侧栏有焦点时也有效。</li>
+    <li><strong>文档</strong> —— AGENTS.md、愿景、索引；Wiki 没有 iOS 页面，不改。</li>
+  </ol>
+  <p>每步：包测试，iOS、越狱版、visionOS 与 Mac 各编一遍；模拟器上的界面实测届时另取授权。</p>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li>iPadOS 菜单栏的 Tab 菜单。</li>
+    <li>内容页改成铺满、从导航栏与标签条下滚过（交互已挂好）。</li>
+    <li>5e 多栏编辑区：每栏一条，非焦点栏变淡。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>7 条，最近一条：标签条不自己删标签，等快照</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-14</td><td>Created as Draft</td><td>iOS 的标签只是导航栏上的一个菜单按钮，看不见、切换要点两下、不能排序；改成 Mac 那样的标签条</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>可选工序</td><td>用了做小实验；没用带验收、独立方案对比</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>小实验定下摆放方式</td><td>作为内容导航控制器的子视图贴可见导航栏；折叠时 UIKit 嵌套整个内容导航控制器，所以取外层导航栏</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>iPhone 与 iPad 都用标签条</td><td>用户选定；实验证明 iPhone 折叠时同样可行</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>显示规则照 Mac，去掉标签按钮，条尾加「+」</td><td>用户选定照 Mac；iOS 常没有键盘，补一个 Mac 没有的「+」</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>背景透明、iOS 26 起挂滚动边缘交互</td><td>不透明背景是色带；交互让边缘模糊盖住标签条</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>标签条不自己删标签，等快照</td><td>iOS 不需要 Mac 那种指针下保持宽度，以快照为准更简单</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
