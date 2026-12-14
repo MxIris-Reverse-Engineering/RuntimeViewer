@@ -79,7 +79,7 @@ let sourceDependencyTargetNames = [
     "ObjCInterface",
     "ObjCTypeIndexing",
     // MachOSwiftSection
-    "Utilities",
+    "SwiftSectionUtilities",
     "SwiftOutputTransformer",
     "SwiftSymbols",
     "SwiftSymbolsRegistration",
