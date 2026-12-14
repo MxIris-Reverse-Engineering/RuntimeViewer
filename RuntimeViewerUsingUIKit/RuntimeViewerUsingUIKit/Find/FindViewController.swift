@@ -53,7 +53,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     // MARK: - Results
 
     private let summaryLabel = UILabel()
-    private let filterBar = UISearchBar()
+    /// The results' filter, the field every navigator filters with; the query field above it is of the
+    /// same kind, so the two match.
+    private let filterField = NavigatorFilterField()
     private let runtimeCallsButton = UIButton(type: .system)
 
     private lazy var resultsView: UICollectionView = {
@@ -109,23 +111,27 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.spacing = 8
             $0.alignment = .center
         }
-        let filterRow = UIStackView(arrangedSubviews: [filterBar, runtimeCallsButton]).then {
+        let filterRow = UIStackView(arrangedSubviews: [filterField, runtimeCallsButton]).then {
             $0.axis = .horizontal
-            $0.spacing = 4
+            $0.spacing = 8
             $0.alignment = .center
+        }
+        // The fields and the summary share the lists' 16-point margins and are stacked, so the summary
+        // takes no room while it is hidden.
+        let fieldsStackView = UIStackView(arrangedSubviews: [queryField, summaryLabel, filterRow]).then {
+            $0.axis = .vertical
+            $0.spacing = 8
         }
 
         hierarchy {
             modePathStackView
             parameterRow
-            queryField
-            summaryLabel
-            filterRow
+            fieldsStackView
             resultsView
         }
 
         modePathStackView.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide).offset(8)
+            make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.equalTo(view.safeAreaLayoutGuide).inset(16)
             make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(16)
         }
@@ -133,20 +139,12 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             make.top.equalTo(modePathStackView.snp.bottom).offset(6)
             make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
         }
-        queryField.snp.makeConstraints { make in
+        fieldsStackView.snp.makeConstraints { make in
             make.top.equalTo(parameterRow.snp.bottom).offset(8)
-            make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(12)
-        }
-        summaryLabel.snp.makeConstraints { make in
-            make.top.equalTo(queryField.snp.bottom).offset(8)
             make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
         }
-        filterRow.snp.makeConstraints { make in
-            make.top.equalTo(summaryLabel.snp.bottom).offset(4)
-            make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(4)
-        }
         resultsView.snp.makeConstraints { make in
-            make.top.equalTo(filterRow.snp.bottom)
+            make.top.equalTo(fieldsStackView.snp.bottom).offset(8)
             make.leading.trailing.bottom.equalToSuperview()
         }
 
@@ -221,12 +219,6 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.textColor = .secondaryLabel
             $0.isHidden = true
         }
-        filterBar.do {
-            $0.placeholder = "Filter"
-            $0.searchBarStyle = .minimal
-            $0.autocapitalizationType = .none
-            $0.autocorrectionType = .no
-        }
         runtimeCallsButton.do {
             $0.accessibilityLabel = "Show Runtime Calls"
             $0.isHidden = true
@@ -269,7 +261,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
         )
         let output = viewModel.transform(input)
 
-        filterBar.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes()
+        filterField.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes()
             .drive(filterRelay)
             .disposed(by: rx.disposeBag)
 
@@ -354,8 +346,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
 
         output.isFilterEnabled.driveOnNext { [weak self] isFilterEnabled in
             guard let self else { return }
-            filterBar.isUserInteractionEnabled = isFilterEnabled
-            filterBar.alpha = isFilterEnabled ? 1 : 0.4
+            filterField.isEnabled = isFilterEnabled
+            filterField.alpha = isFilterEnabled ? 1 : 0.4
         }
         .disposed(by: rx.disposeBag)
 

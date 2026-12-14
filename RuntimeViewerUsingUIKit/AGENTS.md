@@ -136,10 +136,18 @@ Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
 
 ## Sidebar navigators
 
-Each sidebar level — the image list, and an image's objects — is a `SidebarNavigatorViewController`: a row of
-navigator buttons under the navigation bar (RuntimeViewerUI's `NavigatorSwitcherView`) and the navigator on
-screen below it, in the Mac's order: the level's list, the bookmarks, Find and the Report. Background:
+Each sidebar level — the image list, and an image's objects — is a `SidebarNavigatorViewController`: a
+segmented control of navigators under the navigation bar (RuntimeViewerUI's `NavigatorSwitcherView`, the
+selected segment filled with the tint colour as the Mac's is with the accent colour) and the navigator on
+screen 8 points below it, in the Mac's order: the level's list, the bookmarks, Find and the Report. Background:
 `Documentations/Evolutions/draft-ios-sidebar-navigators.md`.
+
+- **The navigators share one set of margins and one filter field.** The switcher, the fields and the rows
+  sit 16 points from the sidebar's sides; a list spans the page and lets its sidebar appearance inset the
+  rows, never insets of its own, and runs to the bottom edge, its safe area keeping the last row clear of
+  the home indicator. Every navigator filters through RuntimeViewerUI's `NavigatorFilterField` — the
+  compact search field with the filter symbol — never a `UISearchBar`, whose taller glass capsule does not
+  match Find's query field.
 
 - **Each level has a coordinator of its own, routed by the Mac's routes**: `SidebarRootCoordinator` by
   `SidebarRootRoute`, `SidebarRuntimeObjectCoordinator` by `SidebarRuntimeObjectRoute`, which RuntimeViewerAppCore
@@ -149,7 +157,8 @@ screen below it, in the Mac's order: the level's list, the bookmarks, Find and t
   level is made at once and kept, so a navigator keeps its state while another is on screen; the container
   holds no view model, as the Mac's tab view controllers hold none.
 - **Both levels' Find and Report bind the same `FindSession` and the same engine's work**, so a search and the
-  Report survive a push or a pop. The Report's button carries an activity mark while `reportActivity` holds.
+  Report survive a push or a pop. The Report's segment carries an activity mark while `reportActivity` holds,
+  and VoiceOver reads it as "Report, In Progress".
 - **Bookmarks**: image and object rows add themselves from their long-press menu (Add to Bookmarks, after the
   image commands `imageActionsInIOSFamilyWindow(for:)` or the object commands); the bookmark pages' rows
   offer Move Up, Move Down — while the list is not filtered — and Remove from Bookmarks; a row listed

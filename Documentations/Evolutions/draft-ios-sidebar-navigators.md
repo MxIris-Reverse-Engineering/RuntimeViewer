@@ -3,7 +3,7 @@
 - **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-14
-- **最后更新**: 2026-12-14
+- **最后更新**: 2026-12-15
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第五步「5b 侧栏」：书签、Find（含交叉引用）、Report（含 iOS 的引擎图标）；Filter Scope 与 Find 语料的派生数据不在这一篇）
 - **关联提案**: [draft-ios-editor-tab-strip](draft-ios-editor-tab-strip.md)（同批的另一篇，先实现）、[0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的历史与对象命令；`actionsInSinglePaneWindow` 去掉 Find Type References 的理由在那里）、[0029-find-navigator](0029-find-navigator.md)、[0050-find-patterns-and-recent-queries](0050-find-patterns-and-recent-queries.md) 与 [0056-cross-references](0056-cross-references.md)（Mac 的 Find、pattern 与交叉引用）、[0030-report-navigator](0030-report-navigator.md)（Mac 的 Report）、[0033-runtime-bookmark-scope](0033-runtime-bookmark-scope.md)（书签按 engine 存放）、[0055-engine-scoped-background-work](0055-engine-scoped-background-work.md)（Report 显示的后台工作按 engine 共享）、[0101-settings-screen-on-ios](0101-settings-screen-on-ios.md)（iOS 设置页「功能在 iOS 上可用才加页」的规则）
 - **实现分支 / PR**: `feature/ios-sidebar-navigators`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-IOSSidebarNavigators`
@@ -12,7 +12,7 @@
 
 ## 摘要
 
-iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac 一样分四页：镜像（或对象）列表、书签、Find、Report。书签可以从镜像行与对象行的长按菜单加入，在书签页用长按菜单上移、下移与移除。Find 与 Mac 全套一致：文本、正则与成员查找，交叉引用（Callers、Callees、Type References），范围选择，最近查询，结果过滤；对象菜单里的 Find Type References 在 iOS 上也有了。Report 列出 engine 的后台索引、语料构建与交叉引用准备，可取消、推出、清空历史。设置里多出 Indexing 与 Search 两页。Mac 版不变。
+iOS、越狱版与 visionOS 的侧栏顶部多一个导航器分段控件，和 Mac 一样分四页：镜像（或对象）列表、书签、Find、Report。书签可以从镜像行与对象行的长按菜单加入，在书签页用长按菜单上移、下移与移除。Find 与 Mac 全套一致：文本、正则与成员查找，交叉引用（Callers、Callees、Type References），范围选择，最近查询，结果过滤；对象菜单里的 Find Type References 在 iOS 上也有了。Report 列出 engine 的后台索引、语料构建与交叉引用准备，可取消、推出、清空历史。设置里多出 Indexing 与 Search 两页。Mac 版不变。
 
 ## 动机
 
@@ -39,10 +39,11 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 
 ### 侧栏的导航器切换
 
-- 两层侧栏页（镜像列表那层、进到镜像后的对象那层）都换成一个导航器容器：导航栏下方一排四个图标按钮，下面是当前那一页。图标与 Mac 相同：`folder`（对象层是对象列表的图标）、`bookmark`、`magnifyingglass`、Report 的符号；选中的用填充版并着色。Report 的按钮在 engine 有工作进行时带一个小活动标记（跟随 `documentState.reportActivity`）。
+- 两层侧栏页（镜像列表那层、进到镜像后的对象那层）都换成一个导航器容器：导航栏下方一个四段的分段控件（`UISegmentedControl`），左右各缩进 16 点，与列表行对齐；当前那一页从控件下方 8 点开始，与 Mac 的页面从分段控件下方 8 点开始一致。图标与 Mac 相同：`folder`（对象层是对象列表的图标）、`bookmark`、`magnifyingglass`、Report 的符号，15 点；选中段整块填 tint 色、图标换填充版并变白，与 Mac 选中段填强调色一致。Report 那一段在 engine 有工作进行时带一个小活动标记（跟随 `documentState.reportActivity`），VoiceOver 读作「Report, In Progress」。
 - 每层的四页各有一个协调器管：iOS 新增 `SidebarRootCoordinator` 与 `SidebarRuntimeObjectCoordinator`，路由就是 Mac 的 `SidebarRootRoute` 与 `SidebarRuntimeObjectRoute`（AppCore 去掉 iOS 上的别名，两端一份），`.find` / `.findResults` / `.reports` 等选中对应的页。只在 Mac 上有界面的路由（Filter Scope 的 `.scope`、Private 标签的 `.privateDeclaration`、`.revealSelectedRuntimeObject`）在 iOS 上不做任何事。
 - 原来的侧栏协调器照旧管两层之间的推入与退出，推入的是对象层协调器的容器；镜像根页的齿轮、打开按钮与文件窗口的关闭按钮仍在根层的导航栏上。`SidebarRoute.showFind`、`.showFindResults`、`.showReports` 交给栈顶那一层，和 Mac 一样。
 - 两层的 Find 与 Report 绑同一个 `FindSession` 与同一份 engine 后台工作，推入、退出不丢搜索与报告。
+- 镜像列表与对象列表都横跨整页、一直滚到屏幕底边，行的左右缩进交给列表自己的侧栏样式，最后一行由安全区让开 home 指示条；对象列表顶部的过滤框换成与 Find、Report 相同的 `NavigatorFilterField`（见 Find 一节），左右缩进 16 点。
 
 ### 书签
 
@@ -58,7 +59,9 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 2. **查询框**：一个搜索框，回车提交（`searchCommitted`），右侧显示搜索中的进度。框左侧的放大镜是菜单：最近查询（每个来源最近 10 条，与 Mac 共用存储）与 Clear Recents。查询框换模式时换占位文字。
 3. **摘要**：有结果时一行摘要（`summary`），没有时不占地方。
 4. **结果**：集合视图的大纲列表（可展开的节），行照 Mac 的样子画：图标徽标加 `RowText` 的 Find 样式（命中的那一行与强调的成员名）。展开、收起回报给 ViewModel（交叉引用的行按需加载子行）；ViewModel 给的 `FindResultsPresentation`（展开哪些、选中哪行）照做。
-5. **结果过滤**：结果上方一个过滤框（与 iOS 对象页同样的 `UISearchBar`），`isFilterEnabled` 为假时灰掉；Callees 模式时它旁边多一个 Show Runtime Calls 开关。
+5. **结果过滤**：结果上方一个过滤框，`isFilterEnabled` 为假时灰掉；Callees 模式时它旁边多一个 Show Runtime Calls 开关。
+
+查询框、摘要与过滤框叠成一列，左右与列表行一样缩进 16 点；摘要隐藏时不占位置。三个导航器（对象列表、Find、Report）的过滤框是同一个 `NavigatorFilterField`（RuntimeViewerUI）：一个紧凑的 `UISearchTextField`，与查询框同一种外观、同样高，左边是过滤符号（`line.3.horizontal.decrease.circle`）而不是放大镜，免得和查询框混淆；回车只收起键盘，过滤随输入生效。
 
 交互：
 
@@ -73,7 +76,7 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 
 - 列表用集合视图的大纲：engine 分组、各类工作（Background Indexing、Searchable Interfaces、Cross References、Manual Loading）、批次与镜像，ViewModel 第一次给出的 `nodesToExpand` 自动展开。每行左边图标与标题（`RowText` 的列表样式），右边按状态有进度（进行中）、取消按钮、推出按钮（Searchable Interfaces 与 Cross References 两行，显示占用）。
 - 点「Turned off in Settings」的行打开设置（`doubleClickedNode` 在 iOS 上由单击发）。
-- 顶部过滤框（`UISearchBar`）右边一个「…」菜单：Only Show Work in Progress（开关）、Cancel All（没有可取消的工作时灰掉）、Clear History（没有历史时灰掉）。什么都没有时显示「No Reports」。
+- 顶部过滤框（`NavigatorFilterField`，左右缩进 16 点）右边一个「…」菜单：Only Show Work in Progress（开关）、Cancel All（没有可取消的工作时灰掉）、Clear History（没有历史时灰掉）。什么都没有时显示「No Reports」。
 - 页面只在屏幕上时建树（`isVisible` 跟随页面出现与消失），与 Mac 一样。
 - **引擎分组行有图标了**：`ReportGroupWork` 在所有平台都给 `.runtimeEngine(engineID:)`；AppUI 在 UIKit 上按来源画一个系统符号——本机是这台设备的符号（`iphone` / `ipad` / `visionpro`），局域网里的设备按它的类型，附加的进程与读取的文件各有通用符号。Mac 上附加进程的 App 图标与镜像来的图标这次不搬（见后续项）。
 
@@ -86,7 +89,7 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 - **Filter Scope**：愿景 5b 里的另一项，不在这次范围内；对象层的 `.scope` 路由在 iOS 上照旧不做事。
 - **iOS 上 Find 语料的派生数据**：iOS 的本机 engine 在 App 进程里，开了就是 App 自己读写，要单独定存放位置与清理；这次每次启动重建语料，与今天的索引一样。
 - **find pattern（Insert Pattern）**：UIKitPlus 没有 pattern 框、`UISearchTextField` 的 token 只能在文字前面，要做得对得先把 `NSFindPatternSearchField` 移植进 UIKitPlus，另起一篇。
-- **把 iOS 的过滤框换成 UIKitPlus 的 token 框**：今天 iOS 的对象页用 `UISearchBar`，新页面跟它一致；全部换成 `NSFilterTokenField` 另做一次。
+- **把 iOS 的过滤框换成 UIKitPlus 的 token 框**：三个导航器都用 `NavigatorFilterField`（普通的 `UISearchTextField`）；全部换成 `NSFilterTokenField` 另做一次。
 - **Mac 上附加进程的 App 图标、镜像来的引擎图标在 iOS 上显示**：要搬 `RuntimeEngineIconProvider` 的记录与缓存，这次只给按来源的符号。
 - **iPadOS 菜单栏与 Find 的快捷键（⌘⇧F、⌘9 等）**：与标签条那篇的菜单栏项一起做。
 - **Naming Word Cloud 与 Show in Finder 的镜像命令**：iOS 没有对应功能。
@@ -112,12 +115,13 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 | `…/RuntimeViewerAppUI/Find/Results/FindResultsPresentation+CollectionView.swift` | 新增 | 把 `FindResultsPresentation` 应用到集合视图的大纲（节快照的展开状态与选中） | Mac 的那份只给 `NSOutlineView` | 2 |
 | `…/RuntimeViewerAppUI/Find/Query/FindMenus+UIKit.swift` · `FindMenus` | 新增 | 模式路径每一段的下拉菜单、范围菜单、成员种类菜单、放大镜的最近查询菜单（pattern 写成 `‹名字›`） | iOS 的 Find 页；Mac 的路径适配器与菜单适配器是 AppKit 的 | 2 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/…` | 新增 | `RuntimeEngineSymbol` 的选择；Mac 的引擎图标不变 | 验收 | 2 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift` · `NavigatorSwitcherView` | 新增 | 一排图标按钮、选中态、某个按钮的活动标记；回调用闭包 | 通用视图进 RuntimeViewerUI | 3 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift` · `NavigatorSwitcherView` | 新增 | 包一个 `UISegmentedControl`：每段一个符号、选中段填 tint 色并换填充符号、某段的活动标记；回调用闭包 | 通用视图进 RuntimeViewerUI | 3 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/NavigatorFilterField.swift` · `NavigatorFilterField` | 新增 | `UISearchTextField` 子类：Filter 占位、过滤符号、关掉自动大写与纠错、回车收键盘 | 三个导航器的过滤框长一个样 | 3 |
 | `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Sidebar/SidebarNavigatorViewController.swift` · `SidebarNavigatorViewController` | 新增 | 容器：`NavigatorSwitcherView` 在导航栏下，当前页作为子控制器在它下面；`select(index:)` | 两层侧栏共用的容器（对应 Mac 的 `TabViewController`） | 4 |
 | `…/Sidebar/SidebarRootCoordinator.swift` · `SidebarRootCoordinator` | 新增 | `SidebarRootRoute`：建四页（镜像、书签、Find、Report），`.find` 选中 Find 页并聚焦查询框，`.findResults` 只选中，`.findScopeChooser` 弹出范围选择，`.reports` 选中 Report | 根层的导航器 | 4 |
 | `…/Sidebar/SidebarRuntimeObjectCoordinator.swift` · `SidebarRuntimeObjectCoordinator` | 新增 | `SidebarRuntimeObjectRoute`：对象、书签、Find、Report 四页，同上；只在 Mac 有界面的路由返回 `.none()` | 对象层的导航器 | 4 |
 | `…/Sidebar/SidebarCoordinator.swift` · `SidebarCoordinator` | 修改 | `.root` 推入根层协调器的容器（齿轮、打开、关闭按钮放它的导航项上），`.clickedNode` 推入对象层的；`.showFind` / `.showFindResults` / `.showReports` 交给栈顶那一层 | 两层换成导航器容器 | 4 |
-| `…/Sidebar/SidebarRootViewController.swift`、`…/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 镜像行长按出 `imageActionsInIOSFamilyWindow` 的命令；两个基类加子类补菜单项的钩子 `additionalMenuElements(for:)` 与空状态文字 | 书签入口与书签页 | 5 |
+| `…/Sidebar/SidebarRootViewController.swift`、`…/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 镜像行长按出 `imageActionsInIOSFamilyWindow` 的命令；两个基类加子类补菜单项的钩子 `additionalMenuElements(for:)` 与空状态文字；两张列表滚到屏幕底；对象列表的 `UISearchBar` 换成 `NavigatorFilterField`，去掉列表四边 15 点的缩进 | 书签入口与书签页；与 Find、Report 的过滤框和边距一致 | 5 |
 | `…/Sidebar/SidebarRootViewController.swift` · `SidebarRootDirectoryViewController`、`SidebarRootBookmarkViewController`；`…/Sidebar/SidebarRuntimeObjectViewController.swift` · `SidebarRuntimeObjectListViewController`、`SidebarRuntimeObjectBookmarkViewController` | 新增 | 列表页加 Add to Bookmarks，书签页绑 `moveBookmark` / `removeBookmark`（菜单里的上移、下移、移除）与空状态；与基类同文件 | 书签 | 5 |
 | `…/Find/FindViewController.swift` · `FindViewController<Route>` | 新增 | iOS 的 Find 页（结构见界面原型图） | Find | 6、7 |
 | `…/Find/FindScopeChooserViewController.swift` · `FindScopeChooserViewController<Route>` | 新增 | 范围选择表单页 | 同上 | 7 |
@@ -191,8 +195,11 @@ ContentSourceEditorViewController (menu: Find Type References)
 ┌─ SidebarNavigatorViewController : UIViewController (pushed on SidebarNavigationController) ─┐
 │ UINavigationBar   [<]  UIKitCore                                                             │
 ├─ + NavigatorSwitcherView : UIView ─────────────────────────────────────────────────────────┤
-│   [list]   [bookmark]   [(magnifyingglass)]   [report •]                                     │
-├─ + FindViewController<SidebarRuntimeObjectRoute> : UIKitViewController ──────────────────────┤
+│  ╭─ UISegmentedControl (16 pt from each side) ────────────────────────────────────────╮    │
+│  │   list   │   bookmark   │ ▓▓ magnifyingglass ▓▓ │   report •                       │    │
+│  ╰────────────────────────────────────────────────────────────────────────────────────╯    │
+│                                                       (selected segment: tint fill, white) │
+├─ + FindViewController<SidebarRuntimeObjectRoute> : UIKitViewController  (8 pt below) ──────┤
 │ ┌ query parameters ──────────────────────────────────────────────────────────────────────┐ │
 │ │ [Find v] > [Call Hierarchy v] > [Callers v]   (UIButton menus)                           │ │
 │ │ [In Searchable Images v]                        [Aa]                                     │ │
@@ -201,7 +208,7 @@ ContentSourceEditorViewController (menu: Find Type References)
 │ │ └────────────────────────────────────────────────────────────────────────┘              │ │
 │ └─────────────────────────────────────────────────────────────────────────────────────────┘ │
 │ 12 callers in 3 images                                              (summary label)        │
-│ [ UISearchBar  filter results ]                                                            │
+│ [ NavigatorFilterField  (filter symbol) Filter ]                   [gearshape.2] (Callees) │
 │ ┌ UICollectionView (list, outline) ─────────────────────────────────────────────────────┐ │
 │ │ v UIKitCore                                                                             │ │
 │ │   v C UIViewController                                                                  │ │
@@ -210,11 +217,11 @@ ContentSourceEditorViewController (menu: Find Type References)
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Report 页（同一容器里切到第四个图标）：
+Report 页（同一容器里切到第四段）：
 
 ```text
 ├─ + ReportViewController<SidebarRuntimeObjectRoute> : UIKitViewController ─────────────────┤
-│ [ UISearchBar  filter ]                                                   [...] menu       │
+│ [ NavigatorFilterField  (filter symbol) Filter ]                          [...] menu       │
 │                                                     (Only Show Work in Progress, Cancel All, Clear History)
 │ ┌ UICollectionView (list, outline) ─────────────────────────────────────────────────────┐ │
 │ │ v [iphone] This iPhone                                                                  │ │
@@ -232,13 +239,15 @@ Report 页（同一容器里切到第四个图标）：
   SidebarNavigationController : UINavigationController
 ~   SidebarCoordinator (NavigationCoordinator<SidebarRoute>)  pushes level containers
 +   SidebarNavigatorViewController : UIViewController         owned by SidebarRootCoordinator / SidebarRuntimeObjectCoordinator
-+     NavigatorSwitcherView : UIView                          tap -> coordinator.trigger(.directory/.objects, .bookmarks, .findResults, .reports)
-                                                              activity mark: documentState.reportActivity
++     NavigatorSwitcherView : UIView
++       UISegmentedControl                                    valueChanged -> coordinator.trigger(.directory/.objects, .bookmarks, .findResults, .reports)
++       UIActivityIndicatorView (one per segment)             activity mark: documentState.reportActivity; hidden from VoiceOver
 +     (child, one of four)
         SidebarRootViewController<SidebarRootDirectoryViewModel>          existing; ~ long-press menu + Add to Bookmarks
 +       SidebarRootBookmarkViewController : SidebarRootViewController<SidebarRootBookmarkViewModel>
                                                               row menu: Move Up / Move Down -> moveBookmark, Remove -> removeBookmark
         SidebarRuntimeObjectViewController<SidebarRuntimeObjectListViewModel>   existing; ~ menu + Add to Bookmarks
+~         filterField : NavigatorFilterField                  was UISearchBar; -> filter
 +       SidebarRuntimeObjectBookmarkViewController : SidebarRuntimeObjectViewController<SidebarRuntimeObjectBookmarkViewModel>
 +       FindViewController<Route> : UIKitViewController<FindViewModel<Route>>
 +         modePathButtons : [UIButton] (menu each)            FindMenus.modePathMenu -> modePathChoiceSelected
@@ -247,13 +256,13 @@ Report 页（同一容器里切到第四个图标）：
 +         memberKindButton : UIButton (menu)                  -> memberKindFilterSelected (Members mode only)
 +         queryField : UISearchTextField                      return -> searchCommitted; leftView menu -> recentQuerySelected / clearRecentQueriesSelected
 +         summaryLabel : UILabel                              Output.summary
-+         filterBar : UISearchBar                             -> filter; enabled by isFilterEnabled
++         filterField : NavigatorFilterField                  -> filter; enabled by isFilterEnabled
 +         runtimeCallsButton : UIButton (toggle)              -> runtimeHelperCallsToggled (Callees only)
 +         resultsView : UICollectionView (list, outline)      dataSource: UICollectionViewDiffableDataSource<Int, FindResultNode>
                                                               delegate: FindViewController (tap, expand, context menu)
 +           UICollectionViewListCell                          content configuration: RowText(.findResult) + icon
 +       ReportViewController<Route> : UIKitViewController<ReportViewModel<Route>>
-+         filterBar : UISearchBar                             -> filter
++         filterField : NavigatorFilterField                  -> filter
 +         moreButton : UIButton (menu)                        -> showsOnlyInProgress, cancelAll, clearHistory
 +         reportsView : UICollectionView (list, outline)      dataSource: diffable <Int, ReportNode>, delegate: ReportViewController
 +           ReportCell : UICollectionViewListCell             ReportCellViewModel.appearance; accessories: spinner, cancel -> cancel, eject -> eject, disclosure
@@ -306,7 +315,9 @@ public enum RuntimeEngineSymbol {
 RuntimeViewerUI：
 
 ```swift
-#if canImport(UIKit) && !os(watchOS)
+#if os(iOS) || os(visionOS)
+/// Wraps a UISegmentedControl, 16 points from either side; the selected segment is filled with the
+/// tint colour and shows `selectedImage` in white.
 public final class NavigatorSwitcherView: UIView {
     public struct Item {
         public let image: UIImage?
@@ -316,8 +327,15 @@ public final class NavigatorSwitcherView: UIView {
     public init(items: [Item])
     public var selectedIndex: Int
     public var selectionHandler: ((Int) -> Void)?
-    /// Marks the item at `index` as having work in progress (the Report's).
+    /// Marks the item at `index` as having work in progress (the Report's); VoiceOver reads the
+    /// segment as "<label>, In Progress".
     public func setShowsActivity(_ showsActivity: Bool, at index: Int)
+}
+
+/// The filter field every navigator uses: "Filter", the filter symbol in place of the magnifying
+/// glass, no autocapitalization or autocorrection; Return puts the keyboard away.
+public final class NavigatorFilterField: UISearchTextField {
+    public override init(frame: CGRect)
 }
 #endif
 ```
@@ -340,7 +358,7 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 ### 用户可见变化
 
-- 侧栏顶部多一排四个图标，镜像列表与对象列表都在第一个图标下，原来的样子不变，只是下移了一行。
+- 侧栏顶部多一个四段的分段控件，镜像列表与对象列表都在第一段下，下移了一行。对象列表的过滤框换成与 Find、Report 相同的紧凑过滤框，列表的行与镜像列表一样宽，两张列表都滚到屏幕底边。
 - 镜像行第一次有长按菜单（Open、Find in Image、三种 Copy、Add to Bookmarks）；对象行的长按菜单多 Add to Bookmarks 与 Find Type References。内容区与标签的对象菜单也多 Find Type References。
 - 新的 Find、Report、书签三页；设置多 Indexing、Search 两页。
 - iPhone 上点 Find 结果会换掉当前标签的历史，返回回到结果列表，与点对象列表的行一致。
@@ -362,23 +380,23 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 1. **AppCore：几处补充**（完成） —— 改动地图里步骤列为 1 的各行
    - 行为：`iosFamilyImageCommands`（iOS 窗口里的镜像命令没有 Show in Finder 与词云）；`singlePaneWindowOmitsNextPane`（单栏对象命令保留 Find Type References）；`clickingHitInCollapsedColumnStartsTheHistoryOver`、`clickingSameHitAgainInCollapsedColumnShowsItAgain`（单栏点结果换掉历史并带高亮，再点同一条照样带回内容）；`selectAtRootHighlighting`、`selectAtRootCarriesItsHighlight`（`.selectAtRoot` 的高亮到达内容）；引擎分组行的图标由既有的 `groupRowsShowTheirEnginesIcons` 钉住（包测试只在 macOS 上跑，平台限定测不出，由 iOS 构建与界面确认）；Mac 的所有既有测试不变
-2. **AppUI：UIKit 上画引擎图标、Find 行与菜单**（完成） —— 第 10–18 行
+2. **AppUI：UIKit 上画引擎图标、Find 行与菜单**（完成） —— 第 11–17、30 行
    - 行为：`localEngineIsThisDevice`、`attachedProcessIsAnApp`、`otherDevicesByPlatform`、`filesAndFrameworks`（`RuntimeEngineSymbol` 的选择）；Mac 的引擎图标不变；`RowTextStyle.findResult` 在 UIKit 上给出字体与颜色；`FindMenus` 的模式路径、范围与最近查询菜单的项与 Mac 一一对应
-3. **RuntimeViewerUI：`NavigatorSwitcherView`**（完成） —— 第 19 行
-   - 行为：选中项换填充图标；点按钮回报下标；活动标记显隐；iOS、越狱版、visionOS 编过
-4. **iOS：导航器容器与两层协调器**（完成） —— 第 20–23 行
+3. **RuntimeViewerUI：`NavigatorSwitcherView` 与 `NavigatorFilterField`**（完成） —— 第 18–19 行
+   - 行为：分段控件的选中段填 tint 色、换填充图标；点段回报下标；活动标记显隐，VoiceOver 读出「In Progress」且标记本身不另成元素；过滤框显示过滤符号与 Filter；iOS、越狱版、visionOS 编过
+4. **iOS：导航器容器与两层协调器**（完成） —— 第 1、9、20–23 行
    - 行为：根层四页可切换，镜像列表照旧可点进镜像；对象层四页可切换，返回回到根层；`.showFindResults` 切到栈顶层的 Find 页
-5. **iOS：书签**（完成） —— 第 24–26 行
+5. **iOS：书签**（完成） —— 第 24–25 行
    - 行为：镜像行长按出现 Open、Find in Image、Copy 三项、Add to Bookmarks；加入后出现在根层书签页；书签行长按 Move Up / Move Down 换位，重开 App 顺序保留；Remove from Bookmarks 删除；对象层同理；空时显示 No Bookmarks
-6. **iOS：Find 页的查询与结果**（完成） —— 第 27–28 行
+6. **iOS：Find 页的查询与结果**（完成） —— 第 26 行
    - 行为：`patternTitlesStandInForTokens`、`committingTheShownTextKeepsItsPatterns`（带 pattern 的最近查询显示成 `‹名字›`，原样回车照原查询搜）；文本查询回车出结果与摘要；切模式路径换占位文字；大小写开关生效；结果可展开收起；点结果在 iPad 记进历史、在 iPhone 换掉历史且返回回到结果；长按结果出现交叉引用、Open in New Tab、Copy；过滤框过滤结果；两层的 Find 显示同一个搜索
-7. **iOS：范围、交叉引用与显示结果**（完成） —— 第 27、29–30 行
+7. **iOS：范围、交叉引用与显示结果**（完成） —— 第 3、26–28 行
    - 行为：范围菜单切换范围；Custom Scope… 弹出范围选择、Done 后生效；Callees 模式出现 Show Runtime Calls；内容区选 Find Type References 后侧栏切到 Find 页显示结果（iPhone 上退回侧栏）；镜像行 Find in Image 切到 Find 页且范围是这个镜像
-8. **iOS：Report**（完成） —— 第 31 行
+8. **iOS：Report**（完成） —— 第 29 行
    - 行为：`cancellabilityIsCurrentWhenTheAppearanceArrives`、`cancellabilityAlonePublishes`（行的取消按钮随工作结束消失）；打开 App 后 Report 列出本机 engine 的后台索引并显示进度；取消一个批次；推出语料；Only Show Work in Progress；Cancel All、Clear History 的灰显；引擎分组行有设备符号；点「Turned off in Settings」打开设置；离开页面后不再建树
-9. **设置：Indexing 与 Search 两页上 iOS**（完成） —— 第 32–33 行
+9. **设置：Indexing 与 Search 两页上 iOS**（完成） —— 第 31–33 行
    - 行为：iOS 设置列表出现两页；改动存盘（`SettingsPersistenceTests` 不变）；Indexing 页在 iOS 上没有派生数据一节
-10. **文档**（完成） —— 第 34–36 行
+10. **文档**（完成） —— 第 34–35 行
     - 行为：AGENTS.md、愿景、索引与代码一致；Wiki 没有 iOS 页面，不改
 
 每步之后：包测试（经 `queued-build`，agent 专属 scratch 路径），iOS、越狱版与 visionOS 三个 scheme 与 Mac App 各编一遍。第 4–9 步的界面行为要在模拟器上看，届时另取授权，iPhone 与 iPad 各看一遍。
@@ -394,8 +412,9 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | AppCore + AppUI 全量 `swift test` | 1239 例，退出码 1，失败 8 例：Call Hierarchy、标题悬停副标题、`BackgroundWorkProcessActivityTests`、`ReportSharedByEngineTests` 的语料构建、`OwnerReportingTaskTests` 两例这 6 例是这台机器满载时的既有红灯；`SidebarImageListLoadWaitTests` 的书签等待与 `ContentImageViewModelTests` 的「已索引镜像直接显示」两例在 10 秒上下超时，同一时段在标签条分支上跑同样的全量，前者与另外几条 11 秒超时的也失败，两例单独跑都通过，本分支没有改它们走的代码 |
 | 新加与改过的测试 | `clickingSameHitAgainInCollapsedColumnShowsItAgain`、`cancellabilityIsCurrentWhenTheAppearanceArrives`、`cancellabilityAlonePublishes` 修复前失败、修复后通过；`committingTheShownTextKeepsItsPatterns`、`iPadByItsModel` 在去掉对应判断时失败；其余步骤的测试全过 |
 | 模拟器（iPad Pro 11，iOS 27.2，只启动与截图） | App 启动正常；侧栏顶部出现镜像、书签、Find、Report 四个导航器图标，镜像列表选中，下面是镜像列表 |
+| 布局调整后的模拟器（iPad Pro 11 横屏、iPhone 17 Pro 竖屏，iOS 27.2，深色；这次获准点击） | 分段控件左右缩进 16 点，选中段填 tint 色、图标白色填充版；点四段切换四页；Find 的查询框与过滤框同高同样式、都缩进 16 点；Report 的过滤框与「…」按钮同行；对象列表的行与镜像列表一样宽、滚到屏幕底；Report 段在有工作时读作「Report, In Progress」，转圈标记不另成元素；iOS、越狱版、visionOS 三个都 `BUILD SUCCEEDED`（Mac 不编这些 UIKit 文件，没有重编） |
 
-**没做的验证**：四个导航器的切换、书签的加入与上移下移、Find 的查询与结果、范围选择、Report 的取消与推出、设置的两页——都要点击或输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iPhone 单栏下点结果返回结果页；iOS 18–25 上的背景色（本机没有这几个运行时）；大纲在结果更新时保持层级与展开（第 3 轮改了写法，没在界面上看过）。
+**没做的验证**：书签的加入与上移下移、Find 的查询与结果、范围选择、Report 的取消与推出、设置的两页——都要点击或输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iPhone 单栏下点结果返回结果页；iOS 18–25 上的背景色（本机没有这几个运行时）；大纲在结果更新时保持层级与展开（第 3 轮改了写法，没在界面上看过）。
 
 ## 后续项
 
@@ -432,3 +451,4 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | 第 2 轮自审后：对象书签页改为按存储顺序的平铺列表、空时 No Bookmarks；书签下的子行不给书签命令；Report 的自动展开只做一次、Cancel 按钮不随进度重建；Find 的展开箭头随子行增减；iOS 26 以前容器画背景；局域网 iPad 按型号认；设置页脚按平台分写 | 审查发现，见 KnownIssues 的 SN.11–SN.24；分节与重排互斥，Mac 的书签页本就平铺 |
 | 2026-12-14 | 第 3 轮自审后：Report 与根层书签页的空状态在首次打开时显示；最近查询在放大镜菜单里直接展开；Find 与 Report 的大纲改为按最新节点就地重配屏幕上的单元格，不再用普通快照重配；Find 的强调色继承 tint；搜索指示只在搜索时占查询框右侧；提案的接口描述对齐实现 | 审查发现，见 KnownIssues 的 SN.25–SN.31；大纲上混用普通快照会不会拍平层级读代码定不了，换成不依赖它的写法 |
 | 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 31 条，全部已修或已裁决；最后一轮的修复没有复审 |
+| 2026-12-15 | 用户看过界面后改布局：导航器切换从一排图标按钮改为分段控件，选中段填 tint 色；三个导航器的过滤框统一为紧凑的 `NavigatorFilterField`，与列表同用 16 点边距；对象列表去掉四边 15 点缩进，两张列表滚到屏幕底 | 用户觉得布局不好看。一排按钮选中时是实心蓝文件夹，与下面列表行的图标一样，看着像列表的一行；Mac 这里本是分段控件。Find 页的两个搜索框一高一矮、样式不同，三页过滤框边距各异。用户在分段控件与微调图标行之间选了分段控件，在紧凑输入框与系统搜索栏之间选了紧凑输入框。对象列表的缩进是早于本提案的旧代码，用户同意一并改 |

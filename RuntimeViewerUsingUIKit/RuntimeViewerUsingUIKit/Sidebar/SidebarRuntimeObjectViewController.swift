@@ -49,8 +49,11 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             imageTabBarController
         }
 
+        // Down to the bottom edge: the list scrolls under the home indicator, its safe area keeping
+        // the last row clear of it.
         imageTabBarController.view.snp.makeConstraints { make in
-            make.edges.equalTo(view.safeAreaLayoutGuide)
+            make.top.leading.trailing.equalTo(view.safeAreaLayoutGuide)
+            make.bottom.equalToSuperview()
         }
 
         if #available(iOS 18.0, *) {
@@ -107,7 +110,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 imageNotLoadedView.loadImageButton.rx.tap.asSignal(),
                 imageLoadErrorView.loadImageButton.rx.tap.asSignal()
             ).merge(),
-            filter: imageLoadedView.searchBar.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes(),
+            filter: imageLoadedView.filterField.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes(),
             // No Match Case control on iOS, so pin it off: case-insensitive
             // search, the platform default. This constant has to flip with
             // any change to the flag's polarity — it was missed the last
@@ -162,7 +165,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             output.emptyText.drive(imageLoadedView.emptyLabel.rx.text).disposed(by: rx.disposeBag)
         }
 
-        output.isEmpty.drive(imageLoadedView.searchBar.rx.isHidden).disposed(by: rx.disposeBag)
+        output.isEmpty.drive(imageLoadedView.filterField.rx.isHidden).disposed(by: rx.disposeBag)
 
         output.isEmpty.not().drive(imageLoadedView.emptyLabel.rx.isHidden).disposed(by: rx.disposeBag)
 
@@ -250,9 +253,10 @@ extension SidebarRuntimeObjectViewController {
 
     class ImageLoadedView: XiblessView {
         #if os(tvOS)
-        let searchBar = UISearchBar.make()
+        let filterField = UISearchBar.make()
         #else
-        let searchBar = UISearchBar()
+        /// The field every navigator filters with, in the lists' 16-point margins.
+        let filterField = NavigatorFilterField()
         #endif
 
         let listView = UICollectionView(frame: .zero, collectionViewLayout: makeListLayout(showsSectionHeaders: true))
@@ -279,24 +283,26 @@ extension SidebarRuntimeObjectViewController {
             super.init(frame: frame)
 
             hierarchy {
-                searchBar
+                filterField
                 listView
                 emptyLabel
             }
 
-            searchBar.snp.makeConstraints { make in
+            filterField.snp.makeConstraints { make in
                 make.top.equalToSuperview()
-                make.left.right.equalToSuperview().inset(15)
+                make.left.right.equalToSuperview().inset(16)
             }
 
+            // The list spans the page's width and reaches its bottom edge, as the image list does:
+            // its sidebar appearance insets the rows by itself.
             listView.snp.makeConstraints { make in
-                make.top.equalTo(searchBar.snp.bottom)
-                make.bottom.left.right.equalToSuperview().inset(15)
+                make.top.equalTo(filterField.snp.bottom).offset(8)
+                make.bottom.left.right.equalToSuperview()
             }
 
             emptyLabel.snp.makeConstraints { make in
                 make.center.equalToSuperview()
-                make.left.right.equalToSuperview().inset(15)
+                make.left.right.equalToSuperview().inset(16)
             }
 
             emptyLabel.do {
@@ -304,9 +310,11 @@ extension SidebarRuntimeObjectViewController {
                 $0.numberOfLines = 0
             }
 
-            searchBar.do {
+            #if os(tvOS)
+            filterField.do {
                 $0.backgroundImage = .image(withColor: .clear)
             }
+            #endif
         }
     }
 
