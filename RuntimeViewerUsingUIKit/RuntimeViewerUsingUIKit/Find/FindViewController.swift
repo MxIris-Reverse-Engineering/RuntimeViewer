@@ -84,6 +84,14 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     /// disclosure, which has to follow children that came or went. Rows no longer shown are dropped.
     private var configuredRows: [String: ConfiguredRow] = [:]
 
+    /// The latest node of each identifier in the results. The data source may keep the node it was
+    /// first given under an identifier, so cells and the reports to the view model take this one.
+    private var latestNodes: [String: FindResultNode] = [:]
+
+    private func latestNode(for node: FindResultNode) -> FindResultNode {
+        latestNodes[node.identifier] ?? node
+    }
+
     /// The latest values the menus are built from when they open.
     private var query = FindQuery()
     private var modePath: [FindModePathComponent] = []
@@ -179,7 +187,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.autocorrectionType = .no
             $0.smartQuotesType = .no
             $0.smartDashesType = .no
-            $0.rightView = searchingIndicator
+            // The spinner takes the trailing place only while a search runs, leaving it to the
+            // clear button otherwise.
             $0.rightViewMode = .always
         }
         recentQueriesButton.do {
@@ -189,7 +198,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.showsMenuAsPrimaryAction = true
             $0.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
                 guard let self else { return completion([]) }
-                completion([FindMenus.recentQueriesMenu(
+                completion(FindMenus.recentQueriesMenu(
                     for: recentQueries,
                     querySelected: { [weak self] query in
                         guard let self else { return }
@@ -200,7 +209,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
                         recentQuerySelectedRelay.accept(query)
                     },
                     clearSelected: { [clearRecentQueriesSelectedRelay] in clearRecentQueriesSelectedRelay.accept(()) }
-                )])
+                ).children)
             }])
         }
         queryField.leftView = recentQueriesButton
@@ -235,6 +244,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
 
     override func setupBindings(for viewModel: FindViewModel<Route>) {
         super.setupBindings(for: viewModel)
+        // The coordinator binds the page before it first comes on screen; `viewDidLoad` sets the
+        // controls' first state, which the bindings then take over, so it has to run first.
+        loadViewIfNeeded()
 
         let input = FindViewModel<Route>.Input(
             modePathChoiceSelected: modePathChoiceSelectedRelay.asSignal(),
@@ -264,7 +276,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
         output.query.driveOnNext { [weak self] query in
             guard let self else { return }
             self.query = query
-            caseSensitiveButton.tintColor = query.isCaseSensitive ? view.tintColor : .secondaryLabel
+            caseSensitiveButton.tintColor = query.isCaseSensitive ? nil : .secondaryLabel
             caseSensitiveButton.accessibilityValue = query.isCaseSensitive ? "On" : "Off"
             memberKindButton.isHidden = query.mode != .members
             memberKindButton.setTitle(query.memberKindFilter.title, for: .normal)
@@ -285,7 +297,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
         Driver.combineLatest(output.scopeTitle, output.isScopeAccented).driveOnNext { [weak self] scopeTitle, isScopeAccented in
             guard let self else { return }
             scopeButton.setTitle(scopeTitle, for: .normal)
-            scopeButton.tintColor = isScopeAccented ? view.tintColor : .label
+            scopeButton.tintColor = isScopeAccented ? nil : .label
         }
         .disposed(by: rx.disposeBag)
 
@@ -325,9 +337,11 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
         output.isSearching.driveOnNext { [weak self] isSearching in
             guard let self else { return }
             if isSearching {
+                queryField.rightView = searchingIndicator
                 searchingIndicator.startAnimating()
             } else {
                 searchingIndicator.stopAnimating()
+                queryField.rightView = nil
             }
         }
         .disposed(by: rx.disposeBag)
@@ -384,7 +398,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             let componentButton = UIButton(type: .system)
             componentButton.setTitle(component.title, for: .normal)
             componentButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
-            componentButton.tintColor = component.isAccented ? view.tintColor : .label
+            componentButton.tintColor = component.isAccented ? nil : .label
             if let menu = FindMenus.menu(for: component, handler: { [modePathChoiceSelectedRelay] choice in modePathChoiceSelectedRelay.accept(choice) }) {
                 componentButton.menu = menu
                 componentButton.showsMenuAsPrimaryAction = true
@@ -401,18 +415,18 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     private func makeResultsDataSource() -> UICollectionViewDiffableDataSource<Int, FindResultNode> {
         let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, FindResultNode> { [weak self] cell, _, node in
             guard let self else { return }
-            configure(cell, for: node)
+            configure(cell, for: latestNode(for: node))
         }
         let dataSource = UICollectionViewDiffableDataSource<Int, FindResultNode>(collectionView: resultsView) { collectionView, indexPath, node in
             collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: node)
         }
         dataSource.sectionSnapshotHandlers.willExpandItem = { [weak self] node in
             guard let self else { return }
-            resultExpandedRelay.accept(node)
+            resultExpandedRelay.accept(latestNode(for: node))
         }
         dataSource.sectionSnapshotHandlers.willCollapseItem = { [weak self] node in
             guard let self else { return }
-            resultCollapsedRelay.accept(node)
+            resultCollapsedRelay.accept(latestNode(for: node))
         }
         return dataSource
     }
@@ -431,21 +445,32 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
         cell.accessories = node.children.isEmpty ? [] : [.outlineDisclosure()]
     }
 
-    /// Shows the presentation's rows, expands what it names and puts the selection back; a row
-    /// whose appearance or children changed under the same identifier is configured again.
+    /// Shows the presentation's rows, expands what it names and puts the selection back. A row on
+    /// screen whose appearance or children changed under the same identifier is configured again in
+    /// place — not through a reconfiguring snapshot, which would be a flat one over the outline's
+    /// section snapshot; a row off screen is configured from the latest node when it comes on.
     private func apply(_ presentation: FindResultsPresentation) {
+        var nodesByIdentifier: [String: FindResultNode] = [:]
+        func record(_ nodes: [FindResultNode]) {
+            for node in nodes {
+                nodesByIdentifier[node.identifier] = node
+                record(node.children)
+            }
+        }
+        record(presentation.nodes)
+        latestNodes = nodesByIdentifier
+        configuredRows = configuredRows.filter { nodesByIdentifier[$0.key] != nil }
         resultsDataSource.apply(presentation.sectionSnapshot(), to: 0, animatingDifferences: false) { [weak self] in
             guard let self else { return }
-            var snapshot = resultsDataSource.snapshot()
-            let shownIdentifiers = Set(snapshot.itemIdentifiers.map(\.identifier))
-            configuredRows = configuredRows.filter { shownIdentifiers.contains($0.key) }
-            let changedNodes = snapshot.itemIdentifiers.filter { node in
-                guard let configuredRow = self.configuredRows[node.identifier] else { return false }
-                return configuredRow != ConfiguredRow(node)
-            }
-            if !changedNodes.isEmpty {
-                snapshot.reconfigureItems(changedNodes)
-                resultsDataSource.apply(snapshot, animatingDifferences: false)
+            for indexPath in resultsView.indexPathsForVisibleItems {
+                guard let shownNode = resultsDataSource.itemIdentifier(for: indexPath),
+                      let configuredRow = configuredRows[shownNode.identifier],
+                      let cell = resultsView.cellForItem(at: indexPath) as? UICollectionViewListCell
+                else { continue }
+                let node = latestNode(for: shownNode)
+                if configuredRow != ConfiguredRow(node) {
+                    configure(cell, for: node)
+                }
             }
             presentation.applySelection(to: resultsView, dataSource: resultsDataSource)
         }
@@ -459,7 +484,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard let node = resultsDataSource.itemIdentifier(for: indexPath) else { return }
+        guard let shownNode = resultsDataSource.itemIdentifier(for: indexPath) else { return }
+        let node = latestNode(for: shownNode)
         resultsSelectedRelay.accept([node])
         if sharesColumnWithContent {
             resultClickedInCollapsedColumnRelay.accept(node)
@@ -472,7 +498,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     /// A row's long-press menu, as the Mac's: the cross references the row can start from, then Open
     /// in New Tab where the row opens something, then Copy.
     func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
-        guard indexPaths.count == 1, let node = resultsDataSource.itemIdentifier(for: indexPaths[0]) else { return nil }
+        guard indexPaths.count == 1, let shownNode = resultsDataSource.itemIdentifier(for: indexPaths[0]) else { return nil }
+        let node = latestNode(for: shownNode)
         let crossReferenceActions: [UIMenuElement] = node.crossReferenceModes.map { mode in
             UIAction(title: "Find \(mode.title)") { [weak self] _ in
                 guard let self else { return }

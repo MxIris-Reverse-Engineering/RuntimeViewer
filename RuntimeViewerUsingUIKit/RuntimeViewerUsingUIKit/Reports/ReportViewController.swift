@@ -23,7 +23,9 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
 
     private let filterBar = UISearchBar()
     private let moreButton = UIButton(type: .system)
-    private let emptyLabel = UILabel()
+    /// Hidden until the view model says the Report is empty: the binding runs before the view loads,
+    /// so nothing in `viewDidLoad` may set it again.
+    private let emptyLabel = UILabel().then { $0.isHidden = true }
 
     private lazy var reportsView: UICollectionView = {
         #if os(tvOS)
@@ -41,6 +43,14 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     /// the first time it is shown; after that the row stays as the user leaves it. And whether the
     /// filter is narrowing the outline, which opens every row.
     private var nodesPendingExpansion: Set<ReportNodeIdentifier> = []
+
+    /// The latest node of each identifier in the outline. The data source may keep the node it was
+    /// first given under an identifier, so cells bind, and taps report, this one.
+    private var latestNodes: [ReportNodeIdentifier: ReportNode] = [:]
+
+    private func latestNode(for node: ReportNode) -> ReportNode {
+        latestNodes[node.identifier] ?? node
+    }
     private var isFiltering = false
     private var hasCancellableWork = false
     private var hasHistory = false
@@ -91,7 +101,6 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
             $0.text = "No Reports"
             $0.textColor = .secondaryLabel
             $0.font = .preferredFont(forTextStyle: .body)
-            $0.isHidden = true
         }
 
         reportsView.delegate = self
@@ -189,35 +198,42 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     private func makeReportsDataSource() -> UICollectionViewDiffableDataSource<Int, ReportNode> {
         let cellRegistration = UICollectionView.CellRegistration<ReportCell, ReportNode> { [weak self] cell, _, node in
             guard let self else { return }
-            cell.bind(
-                to: node,
-                cancelHandler: { [cancelRelay] in cancelRelay.accept(node) },
-                ejectHandler: { [ejectRelay] in ejectRelay.accept(node) }
-            )
+            bind(cell, to: latestNode(for: node))
         }
         return UICollectionViewDiffableDataSource<Int, ReportNode>(collectionView: reportsView) { collectionView, indexPath, node in
             collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: node)
         }
     }
 
+    private func bind(_ cell: ReportCell, to node: ReportNode) {
+        cell.bind(
+            to: node,
+            cancelHandler: { [cancelRelay] in cancelRelay.accept(node) },
+            ejectHandler: { [ejectRelay] in ejectRelay.accept(node) }
+        )
+    }
+
     /// Shows `nodes`, keeping open what was open: the rows the view model asked to open, the rows the
-    /// user opened, and every row while the filter narrows the outline. A row whose cell view model
-    /// changed under the same identifier binds again, and so does one whose children came or went,
-    /// for its disclosure.
+    /// user opened, and every row while the filter narrows the outline. A row on screen whose cell
+    /// view model changed under the same identifier, or whose children came or went, binds again in
+    /// place — not through a reconfiguring snapshot, which would be a flat one over the outline's
+    /// section snapshot; a row off screen binds the latest node when it comes on.
     private func apply(_ nodes: [ReportNode]) {
         let previousSnapshot = reportsDataSource.snapshot(for: 0)
         let previouslyExpanded = Set(previousSnapshot.items.filter { previousSnapshot.isExpanded($0) }.map(\.identifier))
-        let previousNodes = Dictionary(previousSnapshot.items.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+        let previousNodes = latestNodes
 
         var sectionSnapshot = NSDiffableDataSourceSectionSnapshot<ReportNode>()
+        var nodesByIdentifier: [ReportNodeIdentifier: ReportNode] = [:]
         var nodesToExpand: [ReportNode] = []
-        var reboundNodes: [ReportNode] = []
+        var reboundIdentifiers: Set<ReportNodeIdentifier> = []
         func append(_ nodes: [ReportNode], to parent: ReportNode?) {
             sectionSnapshot.append(nodes, to: parent)
             for node in nodes {
+                nodesByIdentifier[node.identifier] = node
                 if let previousNode = previousNodes[node.identifier],
                    previousNode.cellViewModel !== node.cellViewModel || previousNode.children.isEmpty != node.children.isEmpty {
-                    reboundNodes.append(node)
+                    reboundIdentifiers.insert(node.identifier)
                 }
                 guard !node.children.isEmpty else { continue }
                 if isFiltering || previouslyExpanded.contains(node.identifier) || nodesPendingExpansion.remove(node.identifier) != nil {
@@ -227,12 +243,17 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
             }
         }
         append(nodes, to: nil)
+        latestNodes = nodesByIdentifier
         sectionSnapshot.expand(nodesToExpand)
         reportsDataSource.apply(sectionSnapshot, to: 0, animatingDifferences: false) { [weak self] in
-            guard let self, !reboundNodes.isEmpty else { return }
-            var snapshot = reportsDataSource.snapshot()
-            snapshot.reconfigureItems(reboundNodes.filter { snapshot.indexOfItem($0) != nil })
-            reportsDataSource.apply(snapshot, animatingDifferences: false)
+            guard let self, !reboundIdentifiers.isEmpty else { return }
+            for indexPath in reportsView.indexPathsForVisibleItems {
+                guard let shownNode = reportsDataSource.itemIdentifier(for: indexPath),
+                      reboundIdentifiers.contains(shownNode.identifier),
+                      let cell = reportsView.cellForItem(at: indexPath) as? ReportCell
+                else { continue }
+                bind(cell, to: latestNode(for: shownNode))
+            }
         }
     }
 
@@ -240,7 +261,7 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     private func expandPendingNodes() {
         var sectionSnapshot = reportsDataSource.snapshot(for: 0)
         let nodesToExpand = sectionSnapshot.items.filter { node in
-            !node.children.isEmpty && nodesPendingExpansion.contains(node.identifier)
+            !latestNode(for: node).children.isEmpty && nodesPendingExpansion.contains(node.identifier)
         }
         guard !nodesToExpand.isEmpty else { return }
         nodesPendingExpansion.subtract(nodesToExpand.map(\.identifier))
@@ -251,7 +272,7 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let node = reportsDataSource.itemIdentifier(for: indexPath) else { return }
-        tappedNodeRelay.accept(node)
+        tappedNodeRelay.accept(latestNode(for: node))
     }
 }
 

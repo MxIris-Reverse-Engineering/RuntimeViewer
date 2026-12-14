@@ -105,7 +105,7 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 | `…/RuntimeViewerAppCore/Reports/ReportGroupWork.swift` · `icon(for:)` | 修改 | 所有平台都返回 `.runtimeEngine(engineID:)` | iOS 的引擎分组行要图标 | 1 |
 | `…/RuntimeViewerAppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` 里用到 `.scope` / `.privateDeclaration` 的两处 | 修改 | 去掉 `#if os(macOS)`：路由放开后这两个 case 在所有平台都有，AppCore 不因只有 Mac 用就加平台限定；iOS 的协调器对它们返回 `.none()` | 与 `RuntimeViewerPackages/Sources/AGENTS.md` 一致 | 4 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/…` | 新增 / 修改 | 镜像命令在 iOS 窗口里的列表；单栏对象命令含 Find Type References；折叠时点 Find 结果发 `.selectAtRoot` 带高亮；`.selectAtRoot` 的高亮到达内容；引擎分组有图标 | 验收 | 1 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineSymbol.swift` · `RuntimeEngineSymbol` | 新增 | 按来源、主机与系统版本选系统符号（纯函数，macOS 上也能测）；`SystemSymbol` 加 `iphone`、`ipad`、`visionpro`、`desktopcomputer`、`appletv`、`applewatch`、`appDashed` | iOS 画引擎图标 | 2 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineSymbol.swift` · `RuntimeEngineSymbol` | 新增 | 按来源、主机、系统版本与型号选系统符号（纯函数，macOS 上也能测；只给 iOS 一族用）；`SystemSymbol` 加 `iphone`、`ipad`、`visionpro`、`desktopcomputer`、`appletv`、`applewatch`、`appDashed` | iOS 画引擎图标 | 2 |
 | `…/RuntimeViewerAppUI/Presentation/IconDescriptor+Image.swift` | 修改 | UIKit 上 `.runtimeEngine` 按 `RuntimeEngineSymbol` 画系统符号，不再是空图 | 同上 | 2 |
 | `…/RuntimeViewerAppUI/Find/Results/FindResultCellStyle.swift` | 修改 | 两端共用；UIKit 上的命中行与强调用系统的 label 色 | iOS 的结果行 | 2 |
 | `…/RuntimeViewerAppUI/Presentation/RowText+AttributedString.swift` · `RowTextStyle.findResult(_:)` | 修改 | 去掉 AppKit 限定 | 同上 | 2 |
@@ -144,7 +144,7 @@ RuntimeViewerAppCore
   ~ ReportGroupWork          engine icon on every platform
 
 RuntimeViewerAppUI
-  + Engine/RuntimeEngineSymbol           (shared by both platforms)
+  + Engine/RuntimeEngineSymbol           (iOS family; the Mac keeps RuntimeEngineIconProvider)
   ~ Presentation/IconDescriptor+Image    UIKit draws .runtimeEngine
   ~ Find/Results/FindResultCellStyle     fonts and colours on UIKit too
   + Find/Results/FindResultsPresentation+CollectionView
@@ -287,11 +287,19 @@ extension FindViewModel.Input {
 AppUI：
 
 ```swift
-/// Which system symbol stands for an engine where no picture of it is recorded: this device,
-/// a device on the network by its kind, an attached process, a file. Shared by the Mac's
-/// RuntimeEngineIconProvider and the iOS family's IconDescriptor drawing.
+/// Which system symbol stands for an engine in the iOS family, where no picture of a device or a
+/// process is at hand: this device, a process attached on it, another device by its system and
+/// model (an iPad by its model), a file, loaded frameworks. A pure function, tested on macOS; the
+/// Mac itself keeps RuntimeEngineIconProvider.
 public enum RuntimeEngineSymbol {
-    public static func symbolName(for engine: RuntimeEngine) -> String
+    public static func symbol(
+        forSource source: RuntimeSource,
+        hostIdentifier: String,
+        operatingSystemVersion: String,
+        modelIdentifier: String,
+        localHostIdentifier: String,
+        localDeviceSymbol: SystemSymbol
+    ) -> SystemSymbol
 }
 ```
 
@@ -301,8 +309,8 @@ RuntimeViewerUI：
 #if canImport(UIKit) && !os(watchOS)
 public final class NavigatorSwitcherView: UIView {
     public struct Item {
-        public let image: UIImage
-        public let selectedImage: UIImage
+        public let image: UIImage?
+        public let selectedImage: UIImage?
         public let accessibilityLabel: String
     }
     public init(items: [Item])
@@ -377,7 +385,17 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 ## 实测结果
 
-实现后填写。
+最终验证（Mac Studio Ultra，Xcode 27.2）：
+
+| 验证 | 结果 |
+|---|---|
+| `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer iOS Jailbroken`（generic iOS）、`RuntimeViewer visionOS`（generic visionOS Simulator） | 功能分支最后一次提交上三个都 `BUILD SUCCEEDED` |
+| Tuist workspace `RuntimeViewer macOS`（Debug） | 第 2 轮修复后 `BUILD SUCCEEDED`；第 3 轮只改了 iOS 页面与只在 UIKit 上编的 `FindMenus`，Mac 不受影响 |
+| AppCore + AppUI 全量 `swift test` | 1239 例，退出码 1，失败 8 例：Call Hierarchy、标题悬停副标题、`BackgroundWorkProcessActivityTests`、`ReportSharedByEngineTests` 的语料构建、`OwnerReportingTaskTests` 两例这 6 例是这台机器满载时的既有红灯；`SidebarImageListLoadWaitTests` 的书签等待与 `ContentImageViewModelTests` 的「已索引镜像直接显示」两例在 10 秒上下超时，同一时段在标签条分支上跑同样的全量，前者与另外几条 11 秒超时的也失败，两例单独跑都通过，本分支没有改它们走的代码 |
+| 新加与改过的测试 | `clickingSameHitAgainInCollapsedColumnShowsItAgain`、`cancellabilityIsCurrentWhenTheAppearanceArrives`、`cancellabilityAlonePublishes` 修复前失败、修复后通过；`committingTheShownTextKeepsItsPatterns`、`iPadByItsModel` 在去掉对应判断时失败；其余步骤的测试全过 |
+| 模拟器（iPad Pro 11，iOS 27.2，只启动与截图） | App 启动正常；侧栏顶部出现镜像、书签、Find、Report 四个导航器图标，镜像列表选中，下面是镜像列表 |
+
+**没做的验证**：四个导航器的切换、书签的加入与上移下移、Find 的查询与结果、范围选择、Report 的取消与推出、设置的两页——都要点击或输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iPhone 单栏下点结果返回结果页；iOS 18–25 上的背景色（本机没有这几个运行时）；大纲在结果更新时保持层级与展开（第 3 轮改了写法，没在界面上看过）。
 
 ## 后续项
 
@@ -412,3 +430,5 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | `RuntimeViewerPackages/Sources/AGENTS.md` 不改 | 它没有把侧栏路由列为平台阻塞，规则本身不变 |
 | 2026-12-14 | 对象视图模型里 `.scope` / `.privateDeclaration` 两处去掉平台限定 | 路由在所有平台都有了，照 `Sources/AGENTS.md` 不因只有 Mac 用就加限定；改动地图原写「不动」 |
 | 2026-12-14 | 第 2 轮自审后：对象书签页改为按存储顺序的平铺列表、空时 No Bookmarks；书签下的子行不给书签命令；Report 的自动展开只做一次、Cancel 按钮不随进度重建；Find 的展开箭头随子行增减；iOS 26 以前容器画背景；局域网 iPad 按型号认；设置页脚按平台分写 | 审查发现，见 KnownIssues 的 SN.11–SN.24；分节与重排互斥，Mac 的书签页本就平铺 |
+| 2026-12-14 | 第 3 轮自审后：Report 与根层书签页的空状态在首次打开时显示；最近查询在放大镜菜单里直接展开；Find 与 Report 的大纲改为按最新节点就地重配屏幕上的单元格，不再用普通快照重配；Find 的强调色继承 tint；搜索指示只在搜索时占查询框右侧；提案的接口描述对齐实现 | 审查发现，见 KnownIssues 的 SN.25–SN.31；大纲上混用普通快照会不会拍平层级读代码定不了，换成不依赖它的写法 |
+| 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 31 条，全部已修或已裁决；最后一轮的修复没有复审 |

@@ -48,8 +48,9 @@ public enum FindMenus {
         })
     }
 
-    /// The query field's recent queries, most recent first, each run again as it was when chosen, and
-    /// Clear Recents; `No Recent Searches`, dimmed, while there are none.
+    /// The query field's recent queries, most recent first under a Recent Searches heading, each run
+    /// again as it was when chosen, and Clear Recents; `No Recent Searches`, dimmed, while there are
+    /// none. A menu to show its `children` in place, as the field's magnifying glass does.
     public static func recentQueriesMenu(
         for recentQueries: [FindQuery],
         querySelected: @escaping (FindQuery) -> Void,
@@ -61,8 +62,8 @@ public enum FindMenus {
         let queryActions = recentQueries.map { query in
             UIAction(title: recentQueryTitle(for: query)) { _ in querySelected(query) }
         }
-        return UIMenu(title: "Recent Searches", children: [
-            UIMenu(options: .displayInline, children: queryActions),
+        return UIMenu(children: [
+            UIMenu(title: "Recent Searches", options: .displayInline, children: queryActions),
             UIMenu(options: .displayInline, children: [
                 UIAction(title: "Clear Recents", attributes: .destructive) { _ in clearSelected() },
             ]),

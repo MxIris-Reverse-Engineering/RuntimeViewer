@@ -27,8 +27,9 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
         return collectionView
     }()
 
-    /// Shown over the list while it has no rows: the bookmarks' "No Bookmarks".
-    let emptyLabel = UILabel()
+    /// Shown over the list while it has no rows: the bookmarks' "No Bookmarks". Hidden until a binding
+    /// says otherwise: the bindings run before the view loads, so nothing in `viewDidLoad` may set it.
+    let emptyLabel = UILabel().then { $0.isHidden = true }
 
     private let imageActionRequestedRelay = PublishRelay<(action: RuntimeImageAction, node: RuntimeImageNode)>()
 
@@ -53,7 +54,6 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
         emptyLabel.do {
             $0.textColor = .secondaryLabel
             $0.font = .preferredFont(forTextStyle: .body)
-            $0.isHidden = true
         }
 
         if #unavailable(iOS 26.0) {

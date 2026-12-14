@@ -225,7 +225,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
     <rect class="group" x="510" y="10" width="480" height="250" rx="10"/>
     <text class="group-label" x="522" y="30">RuntimeViewerAppUI · RuntimeViewerUI · SettingsUI</text>
-    <rect class="box-added" x="525" y="42" width="450" height="30" rx="6"/><text x="535" y="62">RuntimeEngineSymbol (shared)</text>
+    <rect class="box-added" x="525" y="42" width="450" height="30" rx="6"/><text x="535" y="62">RuntimeEngineSymbol (iOS family)</text>
     <rect class="box-changed" x="525" y="78" width="450" height="30" rx="6"/><text x="535" y="98">IconDescriptor+Image: UIKit draws engines</text>
     <rect class="box-changed" x="525" y="114" width="450" height="30" rx="6"/><text x="535" y="134">FindResultCellStyle, RowText .findResult on UIKit</text>
     <rect class="box-added" x="525" y="150" width="450" height="30" rx="6"/><text x="535" y="170">FindResultsPresentation+CollectionView, menus (UIKit)</text>
@@ -330,7 +330,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>AppCore/EditorArea/SelectionRoute.swift</code>、<code>Document/DocumentState.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.selectAtRoot(_, highlighting:)</code></td><td>iPhone 点结果也滚到命中处</td><td class="numeric">1</td></tr>
       <tr><td><code>AppCore/Find/FindViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>resultClickedInCollapsedColumn</code></td><td>折叠规则</td><td class="numeric">1</td></tr>
       <tr><td><code>AppCore/Reports/ReportGroupWork.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>所有平台给引擎图标</td><td>iOS 的分组行</td><td class="numeric">1</td></tr>
-      <tr><td><code>AppUI/Engine/RuntimeEngineSymbol.swift</code> 与图标绘制</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>按来源选系统符号，UIKit 画出</td><td>iOS 画引擎图标</td><td class="numeric">2</td></tr>
+      <tr><td><code>AppUI/Engine/RuntimeEngineSymbol.swift</code> 与图标绘制</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>按来源、主机、系统与型号选系统符号，UIKit 画出；Mac 不用</td><td>iOS 画引擎图标</td><td class="numeric">2</td></tr>
       <tr><td><code>AppUI/Find/…</code>（单元格样式、结果呈现、<code>FindMenus</code>）、<code>ContextMenus/RuntimeImageAction+Menu.swift</code>（从 Mac 搬来）</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>UIKit 版</td><td>Find 页</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一排图标按钮与活动标记</td><td>通用视图</td><td class="numeric">3</td></tr>
       <tr><td><code>iOS/Sidebar/SidebarNavigatorViewController.swift</code>、两个层级协调器、<code>SidebarCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>导航器容器与两层协调器</td><td>四页切换</td><td class="numeric">4</td></tr>
@@ -402,7 +402,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <span class="token-keyword">public let</span> resultClickedInCollapsedColumn: <span class="token-type">Signal</span>&lt;<span class="token-type">FindResultNode</span>&gt;
 
 <span class="token-keyword">public enum</span> <span class="token-type">RuntimeEngineSymbol</span> {
-    <span class="token-keyword">public static func</span> symbolName(for engine: <span class="token-type">RuntimeEngine</span>) -&gt; <span class="token-type">String</span>
+    <span class="token-keyword">public static func</span> symbol(forSource source: <span class="token-type">RuntimeSource</span>, hostIdentifier: <span class="token-type">String</span>,
+        operatingSystemVersion: <span class="token-type">String</span>, modelIdentifier: <span class="token-type">String</span>,
+        localHostIdentifier: <span class="token-type">String</span>, localDeviceSymbol: <span class="token-type">SystemSymbol</span>) -&gt; <span class="token-type">SystemSymbol</span>
 }
 
 <span class="token-keyword">public final class</span> <span class="token-type">NavigatorSwitcherView</span>: <span class="token-type">UIView</span> {
@@ -466,7 +468,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <ul>
+    <li>iOS、越狱版、visionOS 三个 App 编过；Tuist 的 Mac App 在第 2 轮修复后编过（第 3 轮只改 iOS）。</li>
+    <li>AppCore + AppUI 全量 1239 例：失败的 8 例都是满载时的既有红灯或 10 秒超时，同条件下基线也有，单独跑通过。</li>
+    <li>修复带的测试修前失败、修后通过；两条在去掉对应判断时失败。</li>
+    <li>iPad 模拟器（只启动与截图）：侧栏顶部出现四个导航器图标，镜像列表正常。</li>
+    <li>没验证：导航器的各项交互（要点击或输入）、iPhone 单栏的返回、iOS 18–25 上的背景、大纲更新时的层级与展开。</li>
+  </ul>
 </section>
 
 <section id="follow-ups">
@@ -484,20 +492,34 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>8 条，最近一条：派生数据与 Filter Scope 不在本篇</summary>
+    <summary>22 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
         <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td class="numeric">2026-12-14</td><td>Created as Draft</td><td>iOS 侧栏查不了东西、看不到后台工作、不能收藏；ViewModel 已跨平台，补上 iOS 界面</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>可选工序</td><td>用了做小实验（针对标签条那篇）；没用带验收、独立方案对比</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>Find 做全套</td><td>用户选定与 Mac 一样全套</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>不做 find pattern</td><td>UIKitPlus 没有 pattern 框，正确做法是上游移植</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>导航器放在侧栏顶部一排图标</td><td>与 Mac 相同；路由用 Mac 的两个枚举</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>iPhone 上点 Find 结果换掉历史</td><td>与 0128 的侧栏对象行规则一致；<code>.selectAtRoot</code> 带上高亮</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>Indexing 与 Search 设置页上 iOS</td><td>Report 的「Turned off in Settings」指向这两页</td></tr>
-          <tr><td class="numeric">2026-12-14</td><td>派生数据与 Filter Scope 不在本篇</td><td>派生数据要另定存放与清理；Filter Scope 这次没要</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Created as Draft</td><td>iOS 侧栏只有镜像与对象列表，查不了东西、看不到后台工作、不能收藏；Find、Report、书签的 ViewModel 已跨平台，补上 iOS 界面</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>可选工序</td><td>用了做小实验（实验针对同批的标签条那篇，本篇没有要实验的未知）；没用带验收、独立方案对比</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Find 做全套</td><td>用户选定与 Mac 一样全套（文本、正则、成员、交叉引用、范围、最近查询、过滤）；ViewModel 共用，交叉引用命令 iOS 已装好</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>不做 find pattern</td><td>UIKitPlus 没有 pattern 框，<code>UISearchTextField</code> 的 token 只能在文字前面；正确做法是上游移植，另起一篇</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>导航器放在侧栏顶部一排图标</td><td>与 Mac 相同的位置与图标；两层各一个容器，路由用 Mac 的两个枚举</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>iPhone 上点 Find 结果换掉历史</td><td>与 0128 定的侧栏对象行规则一致，返回能回到结果列表；为此 <code>.selectAtRoot</code> 带上高亮参数</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Indexing 与 Search 设置页上 iOS</td><td>Report 的「Turned off in Settings」指向这两页；照 0101「功能在 iOS 上可用才加页」</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>派生数据与 Filter Scope 不在本篇</td><td>派生数据要另定 App 进程内的存放与清理；Filter Scope 用户这次没要</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Accepted</td><td>用户批准，开始实现（排在标签条那篇之后）；实现在当前会话里做、不带验收，可以启动 agent 自己的模拟器截图（不点击）</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>路由放开挪到第 4 步，Find Type References 挪到第 7 步</td><td>路由放开后 iOS 的侧栏协调器当不了根层 ViewModel 的 router，要与两层协调器同时落地；对象菜单早一步出现 Find Type References 会是一个没反应的命令</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>iOS 的模式路径不用 UIKitPlus 的 <code>NSPopUpPathControl</code></td><td>Mac 的路径适配器用了只在 macOS 有的 cell 类型，UIKitPlus 的委托接口也不同；改为每段一个带下拉菜单的按钮（<code>FindMenus</code>），不动 Mac 的适配器</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td><code>RuntimeEngineSymbol</code> 只给 iOS 用</td><td>Mac 的引擎图标经 CoreTypes 按机型解析，比按来源选符号更准，改它会改变 Mac 的样子；iOS 另用按来源、主机与系统版本选的符号</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>加 <code>FindResultPlacement</code></td><td>Find 与 Inspector 共用的打开函数原来只收 <code>SelectionRoute.Destination</code>，折叠时还要「换掉历史」这一种去处</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 1 步的提交单独编不过 iOS</td><td>镜像命令放开后在 iOS 上调用了 <code>.find</code>，那时侧栏路由在 iOS 上仍是 <code>SidebarRoute</code> 的别名；第 4 步放开路由后恢复。提交已推送，不改写历史</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>书签不做拖动与左滑，改为菜单里的上移、下移、移除</td><td>两张列表经 RxCocoa 的适配器绑定，数据源归适配器，接拖动重排与左滑要换掉绑定；菜单命令用现成的 <code>ListMove</code> 就够</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>结果行不单独建单元格类型</td><td>用系统列表单元格加内容配置画 <code>RowText</code> 的 Find 样式就够，改动地图删掉 <code>FindResultCell</code></td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 1 轮自审后：单栏再点同一条 Find 结果照样带回内容；Report 行的可取消状态在外观发出前更新、单独变化也发出；范围选择行跟随状态；Report 行的展开箭头随子行增减；导航器的活动标记在换切换栏后保留；带 pattern 的查询原样回车照原查询搜；<code>hostID</code> 参数拼全</td><td>审查发现；能在包里测的三处各带先变红的测试，其余在 iOS 页面里，App target 没有测试</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td><code>RuntimeViewerPackages/Sources/AGENTS.md</code> 不改</td><td>它没有把侧栏路由列为平台阻塞，规则本身不变</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>对象视图模型里 <code>.scope</code> / <code>.privateDeclaration</code> 两处去掉平台限定</td><td>路由在所有平台都有了，照 <code>Sources/AGENTS.md</code> 不因只有 Mac 用就加限定；改动地图原写「不动」</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 2 轮自审后：对象书签页改为按存储顺序的平铺列表、空时 No Bookmarks；书签下的子行不给书签命令；Report 的自动展开只做一次、Cancel 按钮不随进度重建；Find 的展开箭头随子行增减；iOS 26 以前容器画背景；局域网 iPad 按型号认；设置页脚按平台分写</td><td>审查发现，见 KnownIssues 的 SN.11–SN.24；分节与重排互斥，Mac 的书签页本就平铺</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 3 轮自审后：Report 与根层书签页的空状态在首次打开时显示；最近查询在放大镜菜单里直接展开；Find 与 Report 的大纲改为按最新节点就地重配屏幕上的单元格，不再用普通快照重配；Find 的强调色继承 tint；搜索指示只在搜索时占查询框右侧；提案的接口描述对齐实现</td><td>审查发现，见 KnownIssues 的 SN.25–SN.31；大纲上混用普通快照会不会拍平层级读代码定不了，换成不依赖它的写法</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>实现完成，待用户看过后收尾</td><td>三轮自审共 31 条，全部已修或已裁决；最后一轮的修复没有复审</td></tr>
         </tbody>
       </table>
       </div>

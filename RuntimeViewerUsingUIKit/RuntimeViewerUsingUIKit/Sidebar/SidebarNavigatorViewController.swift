@@ -102,7 +102,8 @@ final class SidebarNavigatorViewController: UIViewController {
         super.didMove(toParent: parent)
         guard parent == nil, let leftNavigationStackHandler else { return }
         DispatchQueue.main.async { [weak self] in
-            if let self, self.parent != nil { return }
+            // A level gone with its window still counts as having left.
+            if self?.parent != nil { return }
             leftNavigationStackHandler()
         }
     }

@@ -165,6 +165,12 @@ screen below it, in the Mac's order: the level's list, the bookmarks, Find and t
   follows the layout as a sidebar row does: beside the content `resultClicked`, in one column
   `resultClickedInCollapsedColumn`, which starts the tab's history over with the hit highlighted
   (`.selectAtRoot(_:highlighting:)`), so Back leads back to the results. Custom Scope… is a form sheet.
+- **The Find and Report outlines are section snapshots, and are refreshed in place.** Each page keeps the latest
+  node of every identifier and configures cells from it; after a snapshot is applied, the cells on screen
+  whose row changed — appearance, cell view model, children come or gone — are configured again directly.
+  Never reconfigure through `dataSource.snapshot()` and `apply(_:)`: that is a flat snapshot laid over the
+  outline's section snapshot. A page whose bindings depend on what `viewDidLoad` sets up loads its view
+  first (`loadViewIfNeeded()`): the coordinators bind pages before they come on screen.
 - **A cross-reference command from outside the page** — Find Type References in any object menu — makes
   `FindSession.showResultsRequested` fire; `MainCoordinator` shows the primary column (in one column, Back
   to the lists) and sends `.showFindResults`.

@@ -39,3 +39,17 @@ iOS target 里的页面与协调器编不进 macOS 的包测试，App target 也
 | SN.22（R2-12） | iOS 的 `FindViewController` | 记录配置过的行只增不减 | 已修 | 每次应用快照后只保留屏幕上的行 |
 | SN.23（R2-13） | 网页版、`RuntimeViewerUsingUIKit/AGENTS.md` | 网页版仍是 Accepted 与旧做法；AGENTS 仍写对象列表发 `.switchImage(nil)` | 已修（文档） | 网页版对齐提案；AGENTS 改为对象层的导航器容器发这个路由 |
 | SN.24（R2-14） | 书签页的长按菜单 | 书签下列出的子行（特化）也有 Remove from Bookmarks，选了没反应 | 已修 | `bookmarkMenuElements` 对不是书签本身的行不给书签命令，与 Mac 一致 |
+
+## 第 3 轮（2026-12-14，最后一轮）
+
+第 2 轮 14 条的复核：13 条已修好；SN.23 只修了一部分（网页版的决策日志、接口段与架构图标签，`.md` 自己的架构图与详细设计），并入这一轮的 SN.27 一起改完。这一轮的修复是最后一轮才做的，没有下一轮复审。
+
+| 编号 | 位置 | 发现 | 裁决 | 理由与处理 |
+|---|---|---|---|---|
+| SN.25（R3-1） | iOS 的 `ReportViewController`、`SidebarRootViewController` | 绑定先于视图加载，`viewDidLoad` 又把空状态标签设回隐藏，第一次打开时空的 Report 与根层书签页不显示提示 | 已修 | 空状态标签在创建时就隐藏，`viewDidLoad` 不再设；同类的 Find 页本来靠读 `view.tintColor` 顺带先加载视图，SN.28 去掉这个读之后改为在绑定开头 `loadViewIfNeeded()` |
+| SN.26（R3-2） | iOS 的 `FindViewController`、`FindMenus.recentQueriesMenu` | 放大镜菜单里最近查询包成一层子菜单 | 已修 | 交出菜单的 `children`；查询一节带 Recent Searches 标题、直接展开 |
+| SN.27（R3-3） | 提案、网页版 | 架构图写 `RuntimeEngineSymbol` 两端共用、详细设计的签名与 `Item` 的图片可选性与实现不符；网页版决策日志停在 8 条 | 已修（文档） | 提案改为只给 iOS 一族、实际签名与可选图片；网页版决策日志按提案重建，接口段与架构图标签对齐 |
+| SN.28（R3-4） | iOS 的 `FindViewController` | 强调色抄的是当时的 `view.tintColor`，之后 tint 变化不跟 | 已修 | 强调时设 `nil`，继承上层的 tint |
+| SN.29（R3-5） | iOS 的 `FindViewController` 查询框 | 搜索指示常驻右侧，占了清除按钮的位置 | 已修 | 只在搜索进行时放进 `rightView`，结束后拿掉 |
+| SN.30（R3-6） | `SidebarNavigatorViewController.didMove(toParent:)` | `[weak self]` 后写了 `if let self` | 已修 | 改为 `self?.parent != nil`：`self` 已释放时照样要报离开，不能写成 `guard`。基类 `UIKitViewController.didMove` 的同一写法是基线上的，不在本分支修 |
+| SN.31（R3-7） | iOS 的 Find 与 Report 大纲 | 按节快照建的大纲又用普通快照 `reconfigureItems` 整体应用，可能拍平层级、丢展开状态 | 已修（换写法） | 读代码定不了会不会拍平，改成不依赖它的写法：记下每个标识的最新节点，单元格从它配置；快照应用后只就地重配屏幕上变了的单元格，屏幕外的在出现时按最新节点配置 |

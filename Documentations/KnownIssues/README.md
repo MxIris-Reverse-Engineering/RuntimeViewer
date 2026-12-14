@@ -455,4 +455,7 @@ when picking up follow-up work.
   bookmarks made one flat list in stored order with No Bookmarks when empty, the Report's openings
   carried out once and its Cancel button kept under a finger, Find's disclosures following their
   children, the background before iOS 26, an iPad told apart by its model, the settings footers
-  written for each platform, and closures and access levels put to the project's rules.
+  written for each platform, and closures and access levels put to the project's rules. `SN.25`–`SN.31`
+  from the third and last round (unreviewed): the empty states shown the first time a page opens, the
+  recent queries opened in place, the outlines' rows configured again in place instead of through a
+  flat snapshot, the accent following the tint, and the proposal's interfaces brought up to date.
