@@ -47,9 +47,7 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case swift
     case docOnDoc = "doc.on.doc"
 
-    // The iOS content pane: Jump to Definition, forward, the tab button and Close Tab
+    // The iOS content pane: Jump to Definition and Forward
     case arrowTurnDownRight = "arrow.turn.down.right"
     case chevronForward = "chevron.forward"
-    case squareOnSquare = "square.on.square"
-    case xmark
 }

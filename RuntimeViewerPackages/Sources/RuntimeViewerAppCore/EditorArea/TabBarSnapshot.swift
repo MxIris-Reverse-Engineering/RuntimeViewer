@@ -46,7 +46,7 @@ public struct TabBarItem: Hashable, Identifiable, Sendable {
         self.init(id: tab.id, title: tab.title, icon: icon)
     }
 
-    /// The tab's icon as a value, for a menu that lists the tabs (the iOS family's tab button): the
+    /// The tab's icon as a value, for the iOS family's tab strip (`EditorTabStripAdapter`): the
     /// object's glyph at `NavigationHistorySnapshot.iconSize`, the size the Mac's tab bar draws it
     /// at, or the image kind, as a history menu shows a step; `nil` for an empty tab.
     public var iconDescriptor: IconDescriptor? {

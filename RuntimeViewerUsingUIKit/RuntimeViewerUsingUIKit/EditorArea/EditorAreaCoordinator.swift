@@ -26,7 +26,13 @@ final class EditorAreaCoordinator: BaseCoordinator<EditorAreaRoute, EditorAreaTr
         self.contentCoordinator = contentCoordinator
         super.init(rootViewController: contentCoordinator.contentNavigationController, initialRoute: nil)
         addChild(contentCoordinator)
-        let viewModel = EditorPaneViewModel(paneID: documentState.editorArea.focusedPaneID, documentState: documentState, router: self)
+        // One pane, so the tabs' menus offer only what a window with one pane can do.
+        let viewModel = EditorPaneViewModel(
+            paneID: documentState.editorArea.focusedPaneID,
+            documentState: documentState,
+            router: self,
+            allowsMultipleEditorPanes: false
+        )
         rootViewController.setupBindings(for: viewModel)
     }
 

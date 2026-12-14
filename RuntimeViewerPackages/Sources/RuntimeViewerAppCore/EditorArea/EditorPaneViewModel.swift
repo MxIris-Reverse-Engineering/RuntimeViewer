@@ -207,8 +207,9 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         }
         .disposed(by: rx.disposeBag)
 
-        // The pane's own history and tab buttons act on this pane: it takes the focus first, as for
-        // the jump bar's choice, because the routes act on the focused pane's active tab.
+        // The pane's own Forward, its history menu, the tab strip's add button and the tab keyboard
+        // commands act on this pane: it takes the focus first, as for the jump bar's choice, because
+        // the routes act on the focused pane's active tab.
         input.forwardClicked.emitOnNext { [weak self] in
             guard let self else { return }
             documentState.selectionRouter.trigger(.focusEditorPane(paneID))

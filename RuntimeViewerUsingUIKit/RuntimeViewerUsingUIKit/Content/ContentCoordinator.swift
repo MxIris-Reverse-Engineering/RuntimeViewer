@@ -27,7 +27,9 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     let contentNavigationController: ContentNavigationController
 
     /// Every page this coordinator made that still exists, to find the navigation controller holding
-    /// them: a collapsed split view moves them onto the sidebar's.
+    /// them. On iOS 27 they stay on the content navigation controller even in a collapsed split view,
+    /// which puts that whole controller on the sidebar's stack (proposal `ios-editor-tab-strip`);
+    /// looking them up holds whichever way UIKit arranges it.
     private let pages = NSHashTable<UIViewController>.weakObjects()
 
     init(documentState: DocumentState) {
@@ -54,10 +56,10 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
 
     /// Brings the pages in line with the focused pane's active tab after `selectionRoute` changed the
     /// document (`nil` for the first time), on the navigation controller holding them — this
-    /// coordinator's own while the split view is expanded, the sidebar's when a collapsed split view
-    /// has moved them there; the sidebar's pages below them stay as they are. With no page on any
-    /// stack — a collapsed iPhone back at its lists — the pages go on this coordinator's own stack,
-    /// and the window brings the content column forward.
+    /// coordinator's own, which a collapsed split view puts on the sidebar's stack whole, or whichever
+    /// one a page is on; the sidebar's pages stay as they are. With no page on any stack — a collapsed
+    /// iPhone back at its lists — the pages go on this coordinator's own stack, and the window brings
+    /// the content column forward.
     ///
     /// While a transition runs on that stack — a page this coordinator pushed a moment ago, the
     /// window bringing the content column forward on an iPhone, the user's swipe back — the stack is

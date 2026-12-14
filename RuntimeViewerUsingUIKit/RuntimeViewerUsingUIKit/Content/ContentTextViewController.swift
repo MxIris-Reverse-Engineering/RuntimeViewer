@@ -13,6 +13,10 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel>, Cont
 
     var paneBarButtonItems: [UIBarButtonItem] = []
 
+    var edgeEffectScrollView: UIScrollView? {
+        textView
+    }
+
     init(navigationStackStep: NavigationStackStep) {
         self.navigationStackStep = navigationStackStep
         super.init(nibName: nil, bundle: nil)

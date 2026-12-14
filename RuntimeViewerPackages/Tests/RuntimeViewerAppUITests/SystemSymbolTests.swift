@@ -16,13 +16,13 @@ struct SystemSymbolTests {
         )
     }
 
-    /// The runtime object commands' symbols and the iOS content pane's — Jump to Definition, forward and
-    /// the tab button, Close Tab — are named here, so neither platform spells one by hand.
+    /// The runtime object commands' symbols and the iOS content pane's — Jump to Definition and Forward —
+    /// are named here, so neither platform spells one by hand.
     @Test(
         "The module names the symbols of the object commands and the iOS content pane",
         arguments: [
             "plus.square.on.square", "inset.filled.righthalf.rectangle", "swift", "magnifyingglass", "doc.on.doc",
-            "arrow.turn.down.right", "chevron.forward", "square.on.square", "xmark",
+            "arrow.turn.down.right", "chevron.forward",
         ]
     )
     func moduleNamesSymbol(name: String) {
