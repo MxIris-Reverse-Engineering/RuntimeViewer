@@ -17,19 +17,20 @@ public enum SidebarRoute: Routable {
     case revealSelectedRuntimeObject
     /// Show the Find navigator tab of whichever sidebar level is on screen
     /// and put the keyboard focus in its search field (Edit ▸ Find ▸ Find in
-    /// Indexed Images). macOS only.
+    /// Indexed Images).
     case showFind
     /// Show the Find navigator tab of whichever sidebar level is on screen,
     /// the focus left where it is: a cross-reference command ran from outside
     /// the page, as Xcode's Find Call Hierarchy shows its results without
-    /// focusing the query field. macOS only.
+    /// focusing the query field.
     case showFindResults
     /// Show the Report navigator tab of whichever sidebar level is on
-    /// screen (View ▸ Show Report Navigator). macOS only.
+    /// screen (View ▸ Show Report Navigator).
     case showReports
 }
 
-#if os(macOS)
+/// The routes of the sidebar's first level, the image list with its navigators — on the Mac a tab view,
+/// in the iOS family a row of navigator buttons (proposal `ios-sidebar-navigators`).
 @AssociatedValue(.public)
 @CaseCheckable(.public)
 public enum SidebarRootRoute: Routable {
@@ -79,6 +80,8 @@ public enum SidebarRuntimeObjectRoute: Routable {
         availableProperties: RuntimeObject.Properties
     )
     /// The popover a row's `Private` tag opens (`PrivateDeclarationViewModel`).
+    /// Only the Mac's sidebar has the tag's popover and the Filter Scope
+    /// popover above; the iOS family's level answers both with nothing.
     /// Carries the row rather than the tag: the coordinator asks the list for
     /// the tag to anchor at, so neither this route nor a view model holds a
     /// view.
@@ -89,10 +92,6 @@ public enum SidebarRuntimeObjectRoute: Routable {
 // the requirement's witnesses.
 extension SidebarRootRoute: FindNavigatorRoutable {}
 extension SidebarRuntimeObjectRoute: FindNavigatorRoutable {}
-#else
-public typealias SidebarRootRoute = SidebarRoute
-public typealias SidebarRuntimeObjectRoute = SidebarRoute
-#endif
 
 
 

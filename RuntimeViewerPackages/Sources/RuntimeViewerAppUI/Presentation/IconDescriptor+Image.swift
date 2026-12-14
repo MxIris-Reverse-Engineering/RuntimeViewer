@@ -1,6 +1,8 @@
 import Foundation
 import Dependencies
 import RuntimeViewerAppCore
+import RuntimeViewerCommunication
+import RuntimeViewerEngineManagement
 #if os(macOS)
 import AppKit
 #else
@@ -42,9 +44,36 @@ extension IconDescriptor {
         @Dependency(\.runtimeEngineIconProvider) var runtimeEngineIconProvider
         return runtimeEngineIconProvider.icon(forEngineID: engineID)
         #else
-        return IconDescriptorImageCache.image(for: .runtimeEngine(engineID: engineID)) { UIImage() }
+        // The symbol for the engine's kind of source, drawn once per symbol; an engine the manager no
+        // longer holds keeps a generic app.
+        @Dependency(\.runtimeEngineManager) var runtimeEngineManager
+        let symbol: SystemSymbol = if let engine = runtimeEngineManager.runtimeEngines.first(where: { $0.engineID == engineID }) {
+            RuntimeEngineSymbol.symbol(
+                forSource: engine.source,
+                hostIdentifier: engine.hostInfo.hostID,
+                operatingSystemVersion: engine.hostInfo.metadata.osVersion,
+                modelIdentifier: engine.hostInfo.metadata.modelIdentifier,
+                localHostIdentifier: RuntimeNetworkBonjour.localInstanceID,
+                localDeviceSymbol: localDeviceSymbol
+            )
+        } else {
+            .appDashed
+        }
+        return IconDescriptor.systemSymbol(symbol).image
         #endif
     }
+
+    #if !os(macOS)
+    /// The device the app runs on.
+    @MainActor
+    private static var localDeviceSymbol: SystemSymbol {
+        #if os(visionOS)
+        return .visionpro
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? .ipad : .iphone
+        #endif
+    }
+    #endif
 }
 
 extension FindResultSymbol {

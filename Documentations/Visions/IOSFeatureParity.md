@@ -210,7 +210,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
      定了导航栈即当前标签的历史、加前进按钮，标签用导航栏上的菜单，侧栏点对象在 iPad 上记进历史、在 iPhone 上换掉历史），
      然后是 Inspector，再是跳转栏与镜像页。2026-12-14 标签菜单换成 Mac 那样的标签条（[draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md)），
      iPhone 与 iPad 都用。
-   - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。
+   - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。2026-12-14 起书签、Find 与 Report 由 [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) 做（不含 find pattern），Filter Scope 与派生数据留待以后。
    - **5c 工具**：导出与批量导出（走分享面板）、泛型特化、按镜像的生成选项、Open Quickly、命名词云、起始页。
    - **5d 来源**：来源选择器、越狱设备给自己的进程注入（新流程，载荷经回环地址连回）、连接断开的通知。
    - **5e iPad**：多栏编辑区。
@@ -253,7 +253,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 | [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) | Implemented | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
 | [0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md) | Implemented | 第五步 5a 的第一篇：导航栈即当前标签的历史、前进按钮与它的历史菜单、导航栏的标签菜单；侧栏行与内容区链接上单栏窗口能执行的对象命令（链接上不含 Open Generated Interface）、内容页的 Generated Interface 切换、`UITextView` 内容页的链接 |
 | [draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md) | In Progress | 第五步 5a 的标签部分：内容页导航栏下与 Mac 相同的标签条取代 0128 的标签菜单按钮，iPhone 与 iPad 都用 |
-| [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) | Accepted | 第五步 5b 的书签、Find（含交叉引用，不含 find pattern）与 Report（含按来源的引擎符号），设置加 Indexing 与 Search；Filter Scope 与 iOS 的派生数据留待以后 |
+| [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) | In Progress | 第五步 5b 的书签、Find（含交叉引用，不含 find pattern）与 Report（含按来源的引擎符号），设置加 Indexing 与 Search；Filter Scope 与 iOS 的派生数据留待以后 |
 
 ---
 

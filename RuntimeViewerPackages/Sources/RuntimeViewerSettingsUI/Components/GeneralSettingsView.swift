@@ -37,13 +37,4 @@ struct GeneralSettingsView: View {
     }
 }
 
-extension Binding where Value: BinaryInteger {
-    var asDouble: Binding<Double> {
-        Binding<Double>(
-            get: { Double(self.wrappedValue) },
-            set: { self.wrappedValue = Value($0.rounded()) }
-        )
-    }
-}
-
 #endif

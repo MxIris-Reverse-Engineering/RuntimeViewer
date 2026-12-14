@@ -492,10 +492,8 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
             }
             .disposed(by: rx.disposeBag)
 
-        // The tag's popover and the Filter Scope popover are routes of the Mac's sidebar levels,
-        // which the iOS family's sidebar does not have yet (the iOS feature parity vision's sidebar
-        // step).
-        #if os(macOS)
+        // The tag's popover and the Filter Scope popover are shown by the Mac's sidebar levels only;
+        // the iOS family's sends neither input yet, and its levels answer the routes with nothing.
         input.runtimeObjectTagClicked
             .emitOnNextMainActor { [weak self] tagClick in
                 guard let self else { return }
@@ -515,7 +513,6 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
                 router.trigger(.scope(relay: $scope, availableKinds: availableKinds, availableProperties: availableProperties))
             }
             .disposed(by: rx.disposeBag)
-        #endif
 
         input.loadImageClicked.emitOnNextMainActor { [weak self] in
             guard let self else { return }

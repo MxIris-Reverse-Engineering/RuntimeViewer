@@ -456,3 +456,17 @@ when picking up follow-up work.
   again on every layout. `TS.18`–`TS.22` from the third and last round (unreviewed): the single-tab
   test made to catch a missing guard, two members made private, image tabs drawn in their kind's
   colour, Dynamic Type capped on the strip, two descriptions of the nesting brought up to date.
+- [2026-12-14-ios-sidebar-navigators-review-findings.md](2026-12-14-ios-sidebar-navigators-review-findings.md) —
+  multi-round self-review of proposal `draft-ios-sidebar-navigators` (the iOS family's bookmarks, Find
+  and Report navigators) on `feature/ios-sidebar-navigators`. `SN.1`–`SN.10` from the first round: a
+  Find hit clicked again in one column brought forward again, a Report row's Cancel button kept current
+  with its work, the scope chooser's rows and the Report's disclosures following their models, the
+  navigator switcher keeping its activity mark, a recent query with patterns run again as it was, and
+  the proposal brought in line with what was built. `SN.11`–`SN.24` from the second: the object
+  bookmarks made one flat list in stored order with No Bookmarks when empty, the Report's openings
+  carried out once and its Cancel button kept under a finger, Find's disclosures following their
+  children, the background before iOS 26, an iPad told apart by its model, the settings footers
+  written for each platform, and closures and access levels put to the project's rules. `SN.25`–`SN.31`
+  from the third and last round (unreviewed): the empty states shown the first time a page opens, the
+  recent queries opened in place, the outlines' rows configured again in place instead of through a
+  flat snapshot, the accent following the tint, and the proposal's interfaces brought up to date.

@@ -21,7 +21,7 @@ struct ReportGroupWork {
     /// What the group's row shows before the name: the engine's icon as the runtime source picker
     /// lists it. Resolved once, with the session: the row is built again each time any work under
     /// it moves on, and an icon resolved each time is a new image each time, which the row would
-    /// take for a change and set again. None off macOS, where nothing resolves an engine's icon.
+    /// take for a change and set again.
     let engineIcon: IconDescriptor?
 
     let backgroundWork: RuntimeEngineBackgroundWork
@@ -43,14 +43,11 @@ struct ReportGroupWork {
         self.backgroundWork = backgroundWork
     }
 
-    /// The engine's icon, which RuntimeViewerAppUI draws from the manager's engine of that identifier;
-    /// no icon off macOS, where nothing draws engines.
+    /// The engine's icon, which RuntimeViewerAppUI draws from the manager's engine of that identifier:
+    /// on the Mac the picture it has for it, in the iOS family the system symbol for its kind of source
+    /// (proposal `ios-sidebar-navigators`).
     private static func icon(for engine: RuntimeEngine) -> IconDescriptor? {
-        #if os(macOS)
-        return .runtimeEngine(engineID: engine.engineID)
-        #else
-        return nil
-        #endif
+        .runtimeEngine(engineID: engine.engineID)
     }
 
     /// `node`, built as the engine's own Report has it, as this group lists it.

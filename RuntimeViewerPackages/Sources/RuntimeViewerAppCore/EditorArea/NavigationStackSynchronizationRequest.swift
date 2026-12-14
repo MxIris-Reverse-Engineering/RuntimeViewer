@@ -27,7 +27,10 @@ public struct NavigationStackSynchronizationRequest: Hashable, Sendable {
             return
         }
         openedStep = topStep
-        highlightRequest = if case .open(_, _, let highlightRequest?, _) = selectionRoute { highlightRequest } else { nil }
+        highlightRequest = switch selectionRoute {
+        case .open(_, _, let highlightRequest?, _), .selectAtRoot(_, let highlightRequest?): highlightRequest
+        default: nil
+        }
     }
 
     /// This request followed by `laterRequest`, lined up together: the later opening replaces this

@@ -41,8 +41,10 @@ extension ContentRoute {
             self = .nextHighlighting(object, highlightRequest)
         case .openImage(let imagePath, _):
             self = .image(imagePath)
-        case .selectAtRoot(let object):
+        case .selectAtRoot(let object, nil):
             self = .root(object)
+        case .selectAtRoot(let object, let highlightRequest?):
+            self = .rootHighlighting(object, highlightRequest)
         default:
             return nil
         }

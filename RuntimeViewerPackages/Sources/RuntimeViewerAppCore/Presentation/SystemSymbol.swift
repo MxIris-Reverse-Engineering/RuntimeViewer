@@ -41,6 +41,19 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case curlybraces
     case rectangleSplit2x1 = "rectangle.split.2x1"
 
+    // Engines in the iOS family, which has no picture of a device (`RuntimeEngineSymbol` in
+    // RuntimeViewerAppUI; a file is `doc`, loaded frameworks `shippingbox`)
+    case iphone
+    case ipad
+    case visionpro
+    case desktopcomputer
+    case appletv
+    case applewatch
+    case appDashed = "app.dashed"
+
+    // Image commands (`RuntimeImageAction`; also `arrowRightCircle`, `magnifyingglass`, `docOnDoc`, `folder`)
+    case cloud
+
     // Runtime object commands (`RuntimeObjectAction`; Find Type References is `magnifyingglass`)
     case plusSquareOnSquare = "plus.square.on.square"
     case insetFilledRighthalfRectangle = "inset.filled.righthalf.rectangle"
