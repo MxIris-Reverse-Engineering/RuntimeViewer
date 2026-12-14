@@ -654,23 +654,3 @@ private struct EditorTabCommandMenuItemPayload {
     let command: EditorTabCommand
     let tabID: DocumentTab.ID
 }
-
-extension EditorTabCommand {
-    /// Xcode's titles for the closing commands; the object commands keep the title they have in
-    /// every other menu.
-    fileprivate var menuTitle: String {
-        switch self {
-        case .close: "Close Tab"
-        case .closeOthers: "Close Other Tabs"
-        case .closeToTheRight: "Close Tabs to the Right"
-        case .runtimeObjectAction(let action): action.menuTitle
-        }
-    }
-
-    fileprivate var menuImage: NSImage? {
-        switch self {
-        case .close, .closeOthers, .closeToTheRight: nil
-        case .runtimeObjectAction(let action): action.menuImage
-        }
-    }
-}
