@@ -72,8 +72,10 @@ yourself**: change the history with a route, and the screen follows it.
   `.selectAtRoot`) rebuilds the top page even when it shows that step already, without animation, as the
   Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
   hit; the highlight goes to the top page only. It acts
-  on the navigation controller that actually holds the pages: its own while the split view is expanded, the
-  sidebar's when a collapsed one has moved them there, leaving the sidebar's pages under them alone. **While a
+  on the navigation controller that actually holds the pages — its own, which a collapsed split view puts on
+  the sidebar's stack whole (iOS 27 nests the content navigation controller, its own bar hidden off screen,
+  rather than moving the pages; measured for proposal `ios-editor-tab-strip`) — leaving the sidebar's pages
+  alone. **While a
   transition runs on that stack it is left alone**: the routes that arrive meanwhile — two in one go, such as
   Open Generated Interface in one column, or one during the push that brings the content forward — wait for
   the transition's end and are lined up once, `NavigationStackSynchronizationRequest` merging what they ask
@@ -96,13 +98,29 @@ yourself**: change the history with a route, and the screen follows it.
   only the interface on screen is generated. The view model is made with the step's language, so a
   Generated Interface step comes back as Swift. The title stays the step's, not the view model's object
   name: the back button's menu lists the pages by it.
-- **Forward and Tabs belong to the pane.** `ContentNavigationController.makePaneBarButtonItems()` makes a
-  pair for each page — a bar item belongs to one navigation item — which the page puts to the right of its
-  own items (`ContentNavigationStackPage`), and updates every pair still alive as the pane's
-  `EditorPaneViewModel` changes. Forward goes one step on, its long-press menu lists the later steps, and it
-  dims rather than hides at the end, so the items beside it stay put. Tabs lists the pane's tabs, then New
-  Tab, Close Tab (dimmed with one tab: the pane keeps its last) and, with another tab, Close Other Tabs.
-  There is no Back item of our own.
+- **Forward belongs to the pane.** `ContentNavigationController.makePaneBarButtonItems()` makes one for
+  each page — a bar item belongs to one navigation item — which the page puts to the right of its own items
+  (`ContentNavigationStackPage`), and updates every one still alive as the pane's `EditorPaneViewModel`
+  changes. Forward goes one step on, its long-press menu lists the later steps, and it dims rather than hides
+  at the end, so the items beside it stay put. There is no Back item of our own.
+- **The pane's tabs are a tab strip under the navigation bar**, as the Mac's pane has its tab bar (proposal
+  `ios-editor-tab-strip`): RuntimeViewerUI's `TabStripView`, set up by RuntimeViewerAppUI's
+  `EditorTabStripAdapter` and measured by AppCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
+  some pane has a second tab (`isTabBarHidden`) — and then every page's `additionalSafeAreaInsets.top` is
+  its height, which `ContentNavigationController` sets as pages are pushed or replaced (XCoordinator holds
+  the navigation controller's delegate, so the controller overrides `pushViewController` and
+  `setViewControllers` instead). **The strip is a subview of the content navigation controller's view,
+  laid out under the navigation bar on screen**: its own, or the sidebar's while a collapsed split view
+  has nested the whole controller there and hidden its own bar off screen — lay it out from that bar and
+  it is off screen too. So it stays put while pages are pushed and popped, and slides in and out with the
+  content in one column. The strip reports and decides nothing: a tap selects (`tabSelected`), the close
+  button and ⌘W close (`tabClosed`), a long press brings up `commands(forTab:)`, which a window with one
+  pane fills with what it can do (`allowsMultipleEditorPanes: false`), a drag reorders (`tabsReordered`),
+  and the add button and ⌘T add a tab; the next snapshot puts the row in place. ⌘⇧[ and ⌘⇧] go through
+  `adjacentTabRequested`. The keyboard commands are `MainSplitViewController`'s, so they work wherever the
+  focus is; ⌘W with a single tab is left to the system, which closes the window. From iOS 26 the strip
+  carries a `UIScrollEdgeElementContainerInteraction` on the top page's `edgeEffectScrollView`, so that a
+  page whose content runs under it gets the edge effect beneath it.
 - **A sidebar row**: an image switches the document's image (`.switchImage`). An object follows the layout,
   read at the click (`splitViewController?.isCollapsed`; a list outside a split view counts as collapsed):
   beside the content it opens as a step of the history (`runtimeObjectClicked` → `.open(…, in: .focusedTab)`,
@@ -130,7 +148,7 @@ yourself**: change the history with a route, and the screen follows it.
 - Back to the sidebar's root leaves the content pane as it is, as on the Mac.
 
 Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
-`Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`.
+`Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`, `Documentations/Evolutions/draft-ios-editor-tab-strip.md`.
 
 ## Opening files
 

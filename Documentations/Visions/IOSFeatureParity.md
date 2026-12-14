@@ -208,7 +208,8 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
    - **5a 导航**：标签页与历史（返回、前进、历史菜单）、内容区的全部跳转与长按菜单（含 `UITextView` 内容页的链接）、
      Inspector、跳转栏。2026-12-13 拆成三篇：标签页、历史与内容区跳转（[0128](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)，
      定了导航栈即当前标签的历史、加前进按钮，标签用导航栏上的菜单，侧栏点对象在 iPad 上记进历史、在 iPhone 上换掉历史），
-     然后是 Inspector，再是跳转栏与镜像页。
+     然后是 Inspector，再是跳转栏与镜像页。2026-12-14 标签菜单换成 Mac 那样的标签条（[draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md)），
+     iPhone 与 iPad 都用。
    - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。
    - **5c 工具**：导出与批量导出（走分享面板）、泛型特化、按镜像的生成选项、Open Quickly、命名词云、起始页。
    - **5d 来源**：来源选择器、越狱设备给自己的进程注入（新流程，载荷经回环地址连回）、连接断开的通知。

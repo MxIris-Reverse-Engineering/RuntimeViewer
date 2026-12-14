@@ -87,6 +87,7 @@ iOS、越狱版与 visionOS 的内容页导航栏下面多一条标签条，和 
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/EditorTabStripMetricsTests.swift` | 新增 | 等宽铺满、到最窄宽度后滚动、零个标签 | 验收 | 1 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/EditorArea/EditorTabCommand+Menu.swift` · `EditorTabCommand.menuTitle` / `menuImage` | 新增 | 从 Mac 窗格控制器搬来，改为 `public`，AppKit 与 UIKit 两份图像类型都用 `NSUIImage` | 两端菜单标题一致 | 2 |
 | `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/EditorArea/EditorPaneViewController.swift` · `EditorTabCommand` 扩展 | 删除 | 删掉 `fileprivate` 的 `menuTitle` / `menuImage`，改用 AppUI 的 | 只留一处 | 2 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/EditorTabCommandMenuTests.swift` | 新增 | 关闭类命令的 Xcode 标题、没有图标；对象命令沿用自己的 | 验收 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/TabStripView.swift` · `TabStripView` | 新增 | UIKit 标签条：横向集合视图（diffable data source，按标识符比对）、标签胶囊单元格、当前标签的关闭按钮与指针悬停、「+」、长按菜单提供者、拖动排序回报、当前标签滚到可见；全部回调用闭包，不依赖 RxSwift | 通用视图进 RuntimeViewerUI | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/TabStripView+Cell.swift` · `TabStripView.Cell` | 新增 | 标签单元格：图标、标题、关闭按钮、选中态、无障碍 | 同上 | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/EditorArea/EditorTabStripAdapter.swift` · `EditorTabStripAdapter` | 新增 | 把 `TabBarSnapshot` 放上 `TabStripView`，回报 `tabSelected` / `tabClosed` / `tabsReordered` / `newTabClicked`（`Signal<DocumentTab.ID>` 等）；`menuProvider` 交给控制器建菜单 | 与 Mac 的 `EditorTabBarAdapter` 对称，UI 胶水进 AppUI | 4 |
@@ -95,7 +96,9 @@ iOS、越狱版与 visionOS 的内容页导航栏下面多一条标签条，和 
 | `…/Content/ContentSourceEditorViewController.swift`、`…/Content/ContentTextViewController.swift` | 修改 | 实现 `edgeEffectScrollView`（SourceEditor 的编辑视图、`UITextView`） | 同上 | 5 |
 | `…/EditorArea/EditorAreaCoordinator.swift` · `EditorAreaCoordinator` | 修改 | 建 `EditorPaneViewModel` 时传 `allowsMultipleEditorPanes: false` | 单栏窗口的标签菜单 | 5 |
 | `…/Content/ContentCoordinator.swift` | 修改 | 注释：折叠时是整个内容导航控制器嵌进侧栏的栈，页面仍在它自己的栈上 | 与实测一致 | 5 |
-| `…/Main/MainSplitViewController.swift` · `MainSplitViewController` | 修改 | `keyCommands`：⌘T、⌘W（本栏两个以上标签时）、⌘⇧[、⌘⇧]，转给内容导航控制器；doc comment 更新 | 侧栏有焦点时也能用 | 6 |
+| `…/Main/MainSplitViewController.swift` · `MainSplitViewController` | 修改 | `keyCommands`：⌘T、⌘W、⌘⇧[、⌘⇧]，转给内容导航控制器；`canPerformAction` 在只有一个标签时不接 ⌘W 与上 / 下一个；doc comment 更新 | 侧栏有焦点时也能用 | 6 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Presentation/SystemSymbol.swift` · `squareOnSquare`、`xmark` | 删除 | 只给旧的标签按钮与 Close Tab 菜单项用，已无引用；`SystemSymbolTests` 的名单同步 | 不留死代码 | 5 |
+| `…/RuntimeViewerAppCore/EditorArea/TabBarSnapshot.swift`、`EditorPaneViewModel.swift` | 修改 | 注释从「标签按钮」改为标签条 | 与代码一致 | 5 |
 | `RuntimeViewerUsingUIKit/AGENTS.md` | 修改 | Navigation 一节：「Forward and Tabs belong to the pane」改写为前进键加标签条；新增标签条一条（摆放、可见导航栏、页面的安全区、嵌套的实测、键盘）；折叠时的描述改为嵌套 | 规则文档与代码同批 | 7 |
 | `AGENTS.md`（根） | 修改 | Package Structure 里 `RuntimeViewerUI` 一行补「UIKit 视图在 `UIKit/`」 | 新目录 | 7 |
 | `Documentations/Visions/IOSFeatureParity.md` | 修改 | 相关提案表加一行；5a 的描述补「标签条取代标签菜单」 | 愿景跟进 | 7 |
@@ -319,17 +322,17 @@ view.bringSubviewToFront(tabStripView)
 
 1. **AppCore：标签条的数值与 ViewModel 的两处补充**（完成） —— 改动地图第 1–5 行
    - 行为：`itemWidthFillsTheStripEqually`；`itemWidthStopsAtTheMinimumAndScrolls`；`singlePaneTabCommandsOmitOpenInNextEditorPane`；`multiplePaneTabCommandsAreUnchanged`；`adjacentTabWrapsAroundForward`；`adjacentTabWrapsAroundBackward`；`adjacentTabWithOneTabSendsNothing`
-2. **AppUI：标签命令的标题搬进来** —— 第 6–7 行
+2. **AppUI：标签命令的标题搬进来**（完成） —— 第 6–8 行
    - 行为：`tabCommandTitlesMatchXcode`（Close Tab / Close Other Tabs / Close Tabs to the Right）；Mac 标签右键菜单的标题与图标不变；Mac App 照常编过
-3. **RuntimeViewerUI：`TabStripView`** —— 第 8–9 行
+3. **RuntimeViewerUI：`TabStripView`**（完成） —— 第 9–10 行
    - 行为：放上一组标签、选中的高亮且滚到可见；标题变化不换单元格；删一个标签带动画；点标签回报标识符、点当前标签不回报；关闭按钮只在当前标签（与指针悬停的标签）上；长按弹出 `menuProvider` 给的菜单；拖动后回报新顺序；「+」回报；iOS、越狱版与 visionOS 编过（UIKit 代码在 macOS 的单元测试里跑不了，这一步的行为在第 5 步之后的模拟器上看）
-4. **AppUI：`EditorTabStripAdapter`** —— 第 10 行
+4. **AppUI：`EditorTabStripAdapter`**（完成） —— 第 11 行
    - 行为：快照按 `DocumentTab.ID` 对上标签；四种操作回报成对应的信号；没有用户操作时不发任何信号
-5. **iOS：内容导航控制器挂上标签条，去掉标签按钮** —— 第 11–15 行
+5. **iOS：内容导航控制器挂上标签条，去掉标签按钮**（完成） —— 第 12–16、18–19 行
    - 行为：两个以上标签时标签条出现在可见导航栏下、页面内容从它下面开始；一个标签时隐藏且页面不留空；推入、退出内容页时标签条不动；iPhone 折叠时标签条在侧栏导航栏下；导航栏右侧只剩前进键；单栏窗口的标签菜单里没有 Open in Next Editor Pane
-6. **iOS：键盘命令** —— 第 16 行
+6. **iOS：键盘命令**（完成） —— 第 17 行
    - 行为：⌘T 新建；⌘W 在两个以上标签时关当前标签、一个标签时不接；⌘⇧[ / ⌘⇧] 首尾相接地切换；侧栏有焦点时同样有效
-7. **文档** —— 第 17–20 行
+7. **文档**（完成） —— 第 20–23 行
    - 行为：AGENTS.md、愿景、索引与代码一致；Wiki 没有 iOS 页面，不改
 
 每步之后：`RuntimeViewerPackages` 的包测试（经 `queued-build`，agent 专属 scratch 路径），iOS、越狱版与 visionOS 三个 scheme 各编一遍，Mac App 编一遍。界面在模拟器上的实测要另外取得授权，届时用 iPhone 与 iPad 两台各看一遍上面第 5、6 步的行为。
@@ -357,3 +360,5 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 标签条不自己删标签，等快照 | iOS 没有 Mac 那种「指针下保持宽度」的需要，以快照为准更简单，也不用处理路由拒绝 |
 | 2026-12-14 | Accepted | 用户批准，开始实现；实现在当前会话里做、不带验收，可以启动 agent 自己的模拟器截图（不点击） |
 | 2026-12-14 | `EditorTabStripMetrics` 改成 enum、按行宽算 | 只放静态值的类型用 enum；先由 `rowWidth(inStripWidth:)` 扣掉留白与「+」，再按行宽分标签，`TabStripView` 拿到的就是集合视图自己的宽度 |
+| 2026-12-14 | 删掉 `SystemSymbol.squareOnSquare` 与 `xmark` | 只有被去掉的标签按钮与它菜单里的 Close Tab 用；标签条的关闭与「+」按钮在 RuntimeViewerUI 里直接用系统符号名（那里不依赖 AppCore） |
+| 2026-12-14 | ⌘W 与上 / 下一个由 `canPerformAction` 判断 | 只有一个标签时返回 false，UIKit 把 ⌘W 交给后面的响应者（系统的关闭窗口） |
