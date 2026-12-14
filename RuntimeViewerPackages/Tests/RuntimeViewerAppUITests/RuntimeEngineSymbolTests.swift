@@ -9,28 +9,28 @@ import RuntimeViewerCommunication
 /// this device, a process attached on it, another device by its platform, a file, loaded frameworks.
 @Suite("Runtime engine symbols")
 struct RuntimeEngineSymbolTests {
-    private static let localHostID = "local-host"
-    private static let otherHostID = "other-host"
+    private static let localHostIdentifier = "local-host"
+    private static let otherHostIdentifier = "other-host"
 
-    private static func symbol(for source: RuntimeSource, hostID: String = otherHostID, operatingSystemVersion: String = "macOS 27.2") -> SystemSymbol {
+    private static func symbol(for source: RuntimeSource, hostIdentifier: String = otherHostIdentifier, operatingSystemVersion: String = "macOS 27.2") -> SystemSymbol {
         RuntimeEngineSymbol.symbol(
             forSource: source,
-            hostID: hostID,
+            hostIdentifier: hostIdentifier,
             operatingSystemVersion: operatingSystemVersion,
-            localHostID: localHostID,
+            localHostIdentifier: localHostIdentifier,
             localDeviceSymbol: .ipad
         )
     }
 
     @Test("this device's own runtime is the device the app runs on")
     func localEngineIsThisDevice() {
-        #expect(Self.symbol(for: .local, hostID: Self.localHostID) == .ipad)
+        #expect(Self.symbol(for: .local, hostIdentifier: Self.localHostIdentifier) == .ipad)
     }
 
     @Test("a process attached on this device is a generic app")
     func attachedProcessIsAnApp() {
         let source = RuntimeSource.injectedTCP(name: "Mail", host: "127.0.0.1", port: 1234, identifier: "mail", role: .client)
-        #expect(Self.symbol(for: source, hostID: Self.localHostID, operatingSystemVersion: "iOS 27.2") == .appDashed)
+        #expect(Self.symbol(for: source, hostIdentifier: Self.localHostIdentifier, operatingSystemVersion: "iOS 27.2") == .appDashed)
     }
 
     @Test("another device is its platform's device, a Mac for anything unknown")
@@ -48,7 +48,7 @@ struct RuntimeEngineSymbolTests {
     @Test("a file read from disk is a document, frameworks loaded into an instance a package")
     func filesAndFrameworks() {
         let fileURL = URL(fileURLWithPath: "/tmp/Example.dylib")
-        #expect(Self.symbol(for: .file(name: "Example", url: fileURL), hostID: Self.localHostID) == .doc)
-        #expect(Self.symbol(for: .frameworkInstance(name: "Example", frameworkURL: fileURL, identifier: "instance"), hostID: Self.localHostID) == .shippingbox)
+        #expect(Self.symbol(for: .file(name: "Example", url: fileURL), hostIdentifier: Self.localHostIdentifier) == .doc)
+        #expect(Self.symbol(for: .frameworkInstance(name: "Example", frameworkURL: fileURL, identifier: "instance"), hostIdentifier: Self.localHostIdentifier) == .shippingbox)
     }
 }

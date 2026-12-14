@@ -31,6 +31,9 @@ final class SidebarNavigatorViewController: UIViewController {
 
     private var switcherView: NavigatorSwitcherView?
 
+    /// The activity marks `showActivity(_:onNavigatorAt:)` last set, by navigator index.
+    private var navigatorIndexesShowingActivity: [Int: Bool] = [:]
+
     private let pageContainerView = UIView()
 
     private var pages: [Page] = []
@@ -78,10 +81,12 @@ final class SidebarNavigatorViewController: UIViewController {
         viewController.didMove(toParent: self)
     }
 
-    /// Marks the navigator at `index` while `activity` says work is in progress — the Report's.
+    /// Marks the navigator at `index` while `activity` says work is in progress — the Report's. The
+    /// mark is kept, so buttons put up later, when the pages are set, carry it too.
     func showActivity(_ activity: Driver<Bool>, onNavigatorAt index: Int) {
         activity.driveOnNext { [weak self] isInProgress in
             guard let self else { return }
+            navigatorIndexesShowingActivity[index] = isInProgress
             switcherView?.setShowsActivity(isInProgress, at: index)
         }
         .disposed(by: disposeBag)
@@ -104,6 +109,9 @@ final class SidebarNavigatorViewController: UIViewController {
         switcherView.selectionHandler = { [weak self] index in
             guard let self else { return }
             navigatorSelectionHandler?(index)
+        }
+        for (index, isInProgress) in navigatorIndexesShowingActivity where pages.indices.contains(index) {
+            switcherView.setShowsActivity(isInProgress, at: index)
         }
         view.addSubview(switcherView)
         switcherView.snp.makeConstraints { make in

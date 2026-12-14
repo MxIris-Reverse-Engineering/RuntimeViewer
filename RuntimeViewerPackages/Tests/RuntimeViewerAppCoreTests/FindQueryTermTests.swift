@@ -31,6 +31,23 @@ struct FindQueryTermTests {
         #expect(query.relationshipSearchText == FindSearchText(text: "NSView", matchMode: .matchingWord))
     }
 
+    @Test("a field without tokens shows each pattern by its token title in angle quotes")
+    func patternTitlesStandInForTokens() {
+        let digits = FindPattern.digits(identifier: "digits")
+        #expect(Self.term([.text("build."), .pattern(digits)]).textWithPatternTitles == "build.‹\(digits.tokenTitle)›")
+        #expect(FindQueryTerm(text: "NSView").textWithPatternTitles == "NSView")
+    }
+
+    /// The iOS family's query field shows a recent query's patterns as text; returning it unchanged
+    /// searched for that text, which no interface holds.
+    @Test("a field without tokens commits the term it shows while its text is unchanged, and the text once edited")
+    func committingTheShownTextKeepsItsPatterns() {
+        let shownTerm = Self.term([.text("build."), .pattern(FindPattern.digits(identifier: "digits"))])
+
+        #expect(FindQueryTerm.committed(fieldText: shownTerm.textWithPatternTitles, showing: shownTerm) == shownTerm)
+        #expect(FindQueryTerm.committed(fieldText: "build.1", showing: shownTerm) == FindQueryTerm(text: "build.1"))
+    }
+
     @Test("a term with patterns is a regular expression: the text escaped, each token its pattern, bounded like the match style")
     func patternsMakeABoundedRegularExpression() throws {
         let digits = FindPattern.digits(identifier: "digits")

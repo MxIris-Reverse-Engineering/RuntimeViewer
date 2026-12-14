@@ -201,10 +201,11 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
 
         // A split view collapsed to one column (the iOS family's iPhone): the row's object becomes
         // the focused tab's only step, so Back leads to the results, as it leads to a sidebar list
-        // (proposal `ios-sidebar-navigators`). Clicking the row on screen again changes nothing.
+        // (proposal `ios-sidebar-navigators`). The results cover the content there, so the row the
+        // document still shows is not on screen: clicking it again brings it forward again, as a
+        // sidebar row does.
         input.resultClickedInCollapsedColumn.emitOnNext { [weak self] node in
             guard let self else { return }
-            guard !isShowingNavigation(to: node) else { return }
             navigate(to: node, placement: .focusedTabRoot)
         }
         .disposed(by: rx.disposeBag)

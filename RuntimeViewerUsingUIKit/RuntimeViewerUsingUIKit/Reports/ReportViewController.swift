@@ -195,11 +195,12 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
 
     /// Shows `nodes`, keeping open what was open: the rows the view model asked to open, the rows the
     /// user opened, and every row while the filter narrows the outline. A row whose cell view model
-    /// changed under the same identifier binds again.
+    /// changed under the same identifier binds again, and so does one whose children came or went,
+    /// for its disclosure.
     private func apply(_ nodes: [ReportNode]) {
         let previousSnapshot = reportsDataSource.snapshot(for: 0)
         let previouslyExpanded = Set(previousSnapshot.items.filter { previousSnapshot.isExpanded($0) }.map(\.identifier))
-        let previousCellViewModels = Dictionary(previousSnapshot.items.map { ($0.identifier, $0.cellViewModel) }, uniquingKeysWith: { first, _ in first })
+        let previousNodes = Dictionary(previousSnapshot.items.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
 
         var sectionSnapshot = NSDiffableDataSourceSectionSnapshot<ReportNode>()
         var nodesToExpand: [ReportNode] = []
@@ -207,7 +208,8 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
         func append(_ nodes: [ReportNode], to parent: ReportNode?) {
             sectionSnapshot.append(nodes, to: parent)
             for node in nodes {
-                if let previousCellViewModel = previousCellViewModels[node.identifier], previousCellViewModel !== node.cellViewModel {
+                if let previousNode = previousNodes[node.identifier],
+                   previousNode.cellViewModel !== node.cellViewModel || previousNode.children.isEmpty != node.children.isEmpty {
                     reboundNodes.append(node)
                 }
                 guard !node.children.isEmpty else { continue }

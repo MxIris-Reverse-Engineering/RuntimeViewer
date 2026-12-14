@@ -50,9 +50,9 @@ extension IconDescriptor {
         let symbol: SystemSymbol = if let engine = runtimeEngineManager.runtimeEngines.first(where: { $0.engineID == engineID }) {
             RuntimeEngineSymbol.symbol(
                 forSource: engine.source,
-                hostID: engine.hostInfo.hostID,
+                hostIdentifier: engine.hostInfo.hostID,
                 operatingSystemVersion: engine.hostInfo.metadata.osVersion,
-                localHostID: RuntimeNetworkBonjour.localInstanceID,
+                localHostIdentifier: RuntimeNetworkBonjour.localInstanceID,
                 localDeviceSymbol: localDeviceSymbol
             )
         } else {

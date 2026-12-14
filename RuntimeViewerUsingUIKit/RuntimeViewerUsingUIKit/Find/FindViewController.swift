@@ -252,7 +252,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             memberKindButton.setTitle(query.memberKindFilter.title, for: .normal)
             // The field shows the query unless the user is typing another one.
             if !queryField.isEditing {
-                queryField.text = FindMenus.displayText(of: query.term)
+                queryField.text = query.term.textWithPatternTitles
             }
         }
         .disposed(by: rx.disposeBag)
@@ -341,7 +341,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     // MARK: - Query Field
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        searchCommittedRelay.accept(FindQueryTerm(text: textField.text ?? ""))
+        // A query with patterns shows them as text; returned unchanged, it searches as it was.
+        searchCommittedRelay.accept(FindQueryTerm.committed(fieldText: textField.text ?? "", showing: query.term))
         textField.resignFirstResponder()
         return true
     }

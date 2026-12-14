@@ -445,3 +445,10 @@ when picking up follow-up work.
   map's line numbers left to its own reconciliation; and the command-line tool and MCP no
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-14-ios-sidebar-navigators-review-findings.md](2026-12-14-ios-sidebar-navigators-review-findings.md) —
+  multi-round self-review of proposal `draft-ios-sidebar-navigators` (the iOS family's bookmarks, Find
+  and Report navigators) on `feature/ios-sidebar-navigators`. `SN.1`–`SN.10` from the first round: a
+  Find hit clicked again in one column brought forward again, a Report row's Cancel button kept current
+  with its work, the scope chooser's rows and the Report's disclosures following their models, the
+  navigator switcher keeping its activity mark, a recent query with patterns run again as it was, and
+  the proposal brought in line with what was built.

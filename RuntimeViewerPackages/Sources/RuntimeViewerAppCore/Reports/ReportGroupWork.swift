@@ -21,7 +21,7 @@ struct ReportGroupWork {
     /// What the group's row shows before the name: the engine's icon as the runtime source picker
     /// lists it. Resolved once, with the session: the row is built again each time any work under
     /// it moves on, and an icon resolved each time is a new image each time, which the row would
-    /// take for a change and set again. None off macOS, where nothing resolves an engine's icon.
+    /// take for a change and set again.
     let engineIcon: IconDescriptor?
 
     let backgroundWork: RuntimeEngineBackgroundWork

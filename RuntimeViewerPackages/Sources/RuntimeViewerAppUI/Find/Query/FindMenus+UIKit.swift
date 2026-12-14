@@ -72,19 +72,7 @@ public enum FindMenus {
     /// A recent query's title, as the Mac's menu words it: its scope, how it searches and its term, a
     /// pattern by its token title in angle quotes, since a UIKit menu item shows no tokens.
     static func recentQueryTitle(for query: FindQuery) -> String {
-        FindRecentQueries.titlePrefix(for: query) + displayText(of: query.term) + FindRecentQueries.titleSuffix(for: query)
-    }
-
-    /// A term as text, each pattern written as its token title in angle quotes.
-    public static func displayText(of term: FindQueryTerm) -> String {
-        term.components.reduce(into: "") { displayText, component in
-            switch component {
-            case .text(let text):
-                displayText += text
-            case .pattern(let pattern):
-                displayText += "‹\(pattern.tokenTitle)›"
-            }
-        }
+        FindRecentQueries.titlePrefix(for: query) + query.term.textWithPatternTitles + FindRecentQueries.titleSuffix(for: query)
     }
 }
 

@@ -112,14 +112,9 @@ final class FindScopeChooserViewController<Route: FindNavigatorRoutable>: UIKitV
     }
 
     private func makeImagesDataSource() -> UICollectionViewDiffableDataSource<Int, String> {
-        let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, imagePath in
+        let cellRegistration = UICollectionView.CellRegistration<FindScopeImageCell, String> { [weak self] cell, _, imagePath in
             guard let self, let row = rowsByImagePath[imagePath] else { return }
-            var content = cell.defaultContentConfiguration()
-            content.text = row.name
-            content.secondaryText = row.status.isEmpty ? nil : row.status
-            content.secondaryTextProperties.color = .secondaryLabel
-            cell.contentConfiguration = content
-            cell.accessories = [.multiselect(displayed: .always)]
+            cell.bind(to: row)
         }
         return UICollectionViewDiffableDataSource<Int, String>(collectionView: imagesView) { collectionView, indexPath, imagePath in
             collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: imagePath)
@@ -149,6 +144,31 @@ final class FindScopeChooserViewController<Route: FindNavigatorRoutable>: UIKitV
 
     func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
         reportSelection()
+    }
+}
+
+/// A row of the Custom Scope… sheet: the image's name, and under it what the image holds as it changes
+/// — waiting, building, not indexed — following its cell view model's `status`.
+private final class FindScopeImageCell: UICollectionViewListCell {
+    private var disposeBag = DisposeBag()
+
+    func bind(to row: FindScopeImageCellViewModel) {
+        disposeBag = DisposeBag()
+        accessories = [.multiselect(displayed: .always)]
+        row.$status.asDriver().driveOnNext { [weak self] status in
+            guard let self else { return }
+            var content = defaultContentConfiguration()
+            content.text = row.name
+            content.secondaryText = status.isEmpty ? nil : status
+            content.secondaryTextProperties.color = .secondaryLabel
+            contentConfiguration = content
+        }
+        .disposed(by: disposeBag)
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        disposeBag = DisposeBag()
     }
 }
 

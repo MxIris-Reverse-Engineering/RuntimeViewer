@@ -11,15 +11,15 @@ import RuntimeViewerAppCore
 /// app; another device, reached over the network, is its platform's device; a file read from disk is a
 /// document and frameworks loaded into an instance a package.
 public enum RuntimeEngineSymbol {
-    /// The symbol of an engine of `source`, served by the host `hostID` that runs `operatingSystemVersion`
-    /// (`RuntimeDeviceMetadata.osVersion`, such as `iOS 27.2`). `localHostID` is this process's own
+    /// The symbol of an engine of `source`, served by the host `hostIdentifier` that runs `operatingSystemVersion`
+    /// (`RuntimeDeviceMetadata.osVersion`, such as `iOS 27.2`). `localHostIdentifier` is this process's own
     /// instance (`RuntimeNetworkBonjour.localInstanceID`), and `localDeviceSymbol` the symbol of the device
     /// the app runs on.
     public static func symbol(
         forSource source: RuntimeSource,
-        hostID: String,
+        hostIdentifier: String,
         operatingSystemVersion: String,
-        localHostID: String,
+        localHostIdentifier: String,
         localDeviceSymbol: SystemSymbol
     ) -> SystemSymbol {
         switch source {
@@ -31,7 +31,7 @@ public enum RuntimeEngineSymbol {
             return .shippingbox
         default:
             // An engine served from this device that is not its own runtime is a process attached here.
-            guard hostID != localHostID else { return .appDashed }
+            guard hostIdentifier != localHostIdentifier else { return .appDashed }
             return deviceSymbol(forOperatingSystemVersion: operatingSystemVersion)
         }
     }
