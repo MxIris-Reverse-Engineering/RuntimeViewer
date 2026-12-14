@@ -35,20 +35,21 @@ struct RuntimeObjectActionTests {
 
     // MARK: - A window with one editor pane
 
-    @Test("a window with one pane drops Open in Next Editor Pane and Find Type References")
-    func singlePaneWindowOmitsNextPaneAndTypeReferences() {
+    @Test("a window with one pane drops Open in Next Editor Pane and keeps Find Type References")
+    func singlePaneWindowOmitsNextPane() {
         let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
 
-        // Find Type References is in the full list, so leaving it out is the window's doing.
-        #expect(RuntimeObjectAction.actions(for: url).contains(.findTypeReferences))
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: url) == [.openInNewTab, .copyName])
+        // Open in Next Editor Pane is in the full list, so leaving it out is the window's doing; the
+        // iOS family has the Find navigator, so Find Type References stays (proposal `ios-sidebar-navigators`).
+        #expect(RuntimeObjectAction.actions(for: url).contains(.openInNextEditorPane))
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: url) == [.openInNewTab, .findTypeReferences, .copyName])
     }
 
     @Test("a window with one pane keeps the Generated Interface of an object that has one, in menu order")
     func singlePaneWindowKeepsGeneratedInterfaceWhenOffered() {
         let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
 
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == [.openInNewTab, .openGeneratedInterface, .copyName])
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == [.openInNewTab, .openGeneratedInterface, .findTypeReferences, .copyName])
     }
 
     @Test("a link in a window with one pane leaves out Open Generated Interface, which would skip resolving the link's target")
@@ -57,7 +58,7 @@ struct RuntimeObjectActionTests {
 
         // The object offers it, so leaving it out is the link's doing.
         #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject).contains(.openGeneratedInterface))
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: nsObject) == [.openInNewTab, .copyName])
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: nsObject) == [.openInNewTab, .findTypeReferences, .copyName])
     }
 
     @Test("Open in New Tab opens the object in a new tab of the focused pane")

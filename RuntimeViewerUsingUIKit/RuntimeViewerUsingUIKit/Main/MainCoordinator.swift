@@ -38,6 +38,8 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
 
     private var selectionRouteDisposable: Disposable?
 
+    private var findResultsDisposable: Disposable?
+
     init(documentState: DocumentState, isFileWindow: Bool = false) {
         self.documentState = documentState
         self.isFileWindow = isFileWindow
@@ -67,6 +69,15 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
     /// whose content column is brought forward on a collapsed iPhone when the route opens something
     /// or changes the tab on screen (`SelectionRoute.bringsContentForward`).
     private func followSelectionRoutes() {
+        findResultsDisposable?.dispose()
+        // A cross-reference command ran from outside the Find navigator — Find Type References in a
+        // menu: the sidebar comes forward on its Find page, the focus left where it is. In one column
+        // that is Back to the lists, which leaves the history as it is.
+        findResultsDisposable = documentState.findSession.showResultsRequested.emitOnNext { [weak self] in
+            guard let self else { return }
+            rootViewController.show(.primary)
+            sidebarCoordinator.trigger(.showFindResults)
+        }
         selectionRouteDisposable?.dispose()
         selectionRouteDisposable = documentState.routeSignal.emitOnNext { [weak self] selectionRoute in
             guard let self else { return }
@@ -90,6 +101,7 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
     }
 
     deinit {
+        findResultsDisposable?.dispose()
         selectionRouteDisposable?.dispose()
     }
 }

@@ -1,11 +1,17 @@
 #if canImport(UIKit)
 
 import UIKit
+import RuntimeViewerCore
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewController<ViewModel> {
+/// A list of images: the image list's navigator and the bookmarks' (proposal `ios-sidebar-navigators`).
+/// A tap on an image switches the document's image; a long press on a row brings up the image commands
+/// a window of the iOS family can carry out (`imageActionsInIOSFamilyWindow(for:)`), then the page's
+/// own (`additionalMenuElements(for:)`) — Add to Bookmarks on the image list, the bookmark commands on
+/// the bookmarks.
+class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewController<ViewModel>, UICollectionViewDelegate {
     let collectionView: UICollectionView = {
         #if os(tvOS)
         var configuration = UICollectionLayoutListConfiguration(appearance: .grouped)
@@ -21,34 +27,33 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
         return collectionView
     }()
 
-    #if os(tvOS)
-    let searchBar = UISearchBar.make()
-    #else
-    let searchBar = UISearchBar()
-    #endif
+    /// Shown over the list while it has no rows: the bookmarks' "No Bookmarks".
+    let emptyLabel = UILabel()
+
+    private let imageActionRequestedRelay = PublishRelay<(action: RuntimeImageAction, node: RuntimeImageNode)>()
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
         hierarchy {
-//            searchBar
             collectionView
+            emptyLabel
         }
 
-//        searchBar.snp.makeConstraints { make in
-//            make.top.equalTo(view.safeAreaLayoutGuide)
-//            make.left.right.equalTo(view.safeAreaLayoutGuide).inset(15)
-//        }
-
         collectionView.snp.makeConstraints { make in
-//            make.top.equalTo(searchBar.snp.bottom)
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.bottom.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
         }
 
-        searchBar.do {
-            $0.backgroundImage = .image(withColor: .clear)
+        emptyLabel.snp.makeConstraints { make in
+            make.center.equalTo(view.safeAreaLayoutGuide)
+        }
+
+        emptyLabel.do {
+            $0.textColor = .secondaryLabel
+            $0.font = .preferredFont(forTextStyle: .body)
+            $0.isHidden = true
         }
 
         if #unavailable(iOS 26.0) {
@@ -65,7 +70,16 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
     override func setupBindings(for viewModel: ViewModel) {
         super.setupBindings(for: viewModel)
 
-        let input = ViewModel.Input(clickedNode: collectionView.rx.modelSelected(SidebarRootCellViewModel.self).asSignal(), selectedNode: .never(), filter: searchBar.rx.text.asSignalOnErrorJustComplete().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes())
+        // The rows' long-press menu (`collectionView(_:contextMenuConfigurationForItemsAt:point:)`),
+        // behind RxCocoa's delegate proxy, which `modelSelected` observes too.
+        collectionView.rx.setDelegate(self).disposed(by: rx.disposeBag)
+
+        let input = SidebarRootViewModel.Input(
+            clickedNode: collectionView.rx.modelSelected(SidebarRootCellViewModel.self).asSignal(),
+            selectedNode: .never(),
+            filter: .never(),
+            imageActionRequested: imageActionRequestedRelay.asSignal()
+        )
 
         let output = viewModel.transform(input)
 
@@ -82,6 +96,106 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
 
         output.nodes.map { Optional.some($0) }.drive(collectionView.rx.filteredNodes).disposed(by: rx.disposeBag)
     }
+
+    /// The commands the page adds after the image commands on `cellViewModel`'s row; none by default.
+    func additionalMenuElements(for cellViewModel: SidebarRootCellViewModel) -> [UIMenuElement] {
+        []
+    }
+
+    #if !os(tvOS)
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard indexPaths.count == 1, let indexPath = indexPaths.first,
+              let viewModel,
+              let cellViewModel: SidebarRootCellViewModel = try? collectionView.rx.model(at: indexPath)
+        else { return nil }
+        let node = cellViewModel.node
+        let imageActions = viewModel.imageActionsInIOSFamilyWindow(for: node).map { action in
+            UIAction(title: action.menuTitle, image: action.menuImage) { [weak self] _ in
+                guard let self else { return }
+                imageActionRequestedRelay.accept((action, node))
+            }
+        }
+        let additionalElements = additionalMenuElements(for: cellViewModel)
+        guard !imageActions.isEmpty || !additionalElements.isEmpty else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { _ in
+            UIMenu(children: [
+                UIMenu(options: .displayInline, children: imageActions),
+                UIMenu(options: .displayInline, children: additionalElements),
+            ])
+        })
+    }
+    #endif
+}
+
+/// The image list's navigator: the engine's images, which Add to Bookmarks files under the engine.
+final class SidebarRootDirectoryViewController: SidebarRootViewController<SidebarRootDirectoryViewModel> {
+    private let addBookmarkRelay = PublishRelay<SidebarRootCellViewModel>()
+
+    override func setupBindings(for viewModel: SidebarRootDirectoryViewModel) {
+        super.setupBindings(for: viewModel)
+        _ = viewModel.transform(SidebarRootDirectoryViewModel.Input(addBookmark: addBookmarkRelay.asSignal()))
+    }
+
+    override func additionalMenuElements(for cellViewModel: SidebarRootCellViewModel) -> [UIMenuElement] {
+        guard cellViewModel.node.isLeaf else { return [] }
+        return [
+            UIAction(title: "Add to Bookmarks", image: UIImage(systemName: "bookmark")) { [weak self] _ in
+                guard let self else { return }
+                addBookmarkRelay.accept(cellViewModel)
+            },
+        ]
+    }
+}
+
+/// The bookmarks navigator: the images bookmarked under the engine, which a row's menu removes or moves.
+final class SidebarRootBookmarkViewController: SidebarRootViewController<SidebarRootBookmarkViewModel> {
+    private let moveBookmarkRelay = PublishRelay<ListMove>()
+
+    private let removeBookmarkRelay = PublishRelay<SidebarRootCellViewModel>()
+
+    private var isMoveBookmarkEnabled = false
+
+    override func setupBindings(for viewModel: SidebarRootBookmarkViewModel) {
+        super.setupBindings(for: viewModel)
+        emptyLabel.text = "No Bookmarks"
+        let output = viewModel.transform(SidebarRootBookmarkViewModel.Input(
+            moveBookmark: moveBookmarkRelay.asSignal(),
+            removeBookmark: removeBookmarkRelay.asSignal()
+        ))
+        output.isBookmarkEmpty.not().drive(emptyLabel.rx.isHidden).disposed(by: rx.disposeBag)
+        output.isMoveBookmarkEnabled.driveOnNext { [weak self] isMoveBookmarkEnabled in
+            guard let self else { return }
+            self.isMoveBookmarkEnabled = isMoveBookmarkEnabled
+        }
+        .disposed(by: rx.disposeBag)
+    }
+
+    override func additionalMenuElements(for cellViewModel: SidebarRootCellViewModel) -> [UIMenuElement] {
+        bookmarkMenuElements(
+            rowIndex: viewModel?.nodes.firstIndex { $0 === cellViewModel },
+            rowCount: viewModel?.nodes.count ?? 0,
+            isMoveEnabled: isMoveBookmarkEnabled,
+            move: { [weak self] listMove in self?.moveBookmarkRelay.accept(listMove) },
+            remove: { [weak self] in self?.removeBookmarkRelay.accept(cellViewModel) }
+        )
+    }
+}
+
+/// A bookmark row's commands: Move Up and Move Down while the list is not filtered and the row can
+/// move, then Remove from Bookmarks.
+func bookmarkMenuElements(rowIndex: Int?, rowCount: Int, isMoveEnabled: Bool, move: @escaping (ListMove) -> Void, remove: @escaping () -> Void) -> [UIMenuElement] {
+    var elements: [UIMenuElement] = []
+    if isMoveEnabled, let rowIndex {
+        let moveUp = UIAction(title: "Move Up", image: UIImage(systemName: "arrow.up"), attributes: rowIndex > 0 ? [] : .disabled) { _ in
+            move(ListMove(sourceOffsets: IndexSet(integer: rowIndex), destinationOffset: rowIndex - 1))
+        }
+        let moveDown = UIAction(title: "Move Down", image: UIImage(systemName: "arrow.down"), attributes: rowIndex < rowCount - 1 ? [] : .disabled) { _ in
+            move(ListMove(sourceOffsets: IndexSet(integer: rowIndex), destinationOffset: rowIndex + 2))
+        }
+        elements.append(UIMenu(options: .displayInline, children: [moveUp, moveDown]))
+    }
+    elements.append(UIAction(title: "Remove from Bookmarks", image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in remove() })
+    return elements
 }
 
 #endif

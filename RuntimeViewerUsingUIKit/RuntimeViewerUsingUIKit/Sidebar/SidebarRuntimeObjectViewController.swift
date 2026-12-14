@@ -162,22 +162,34 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         else { return nil }
         let runtimeObject = cellViewModel.runtimeObject
         let actions = RuntimeObjectAction.actionsInSinglePaneWindow(for: runtimeObject)
-        guard !actions.isEmpty else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-            UIMenu(children: actions.map { action in
-                UIAction(title: action.menuTitle, image: action.menuImage) { [weak self] _ in
-                    guard let self else { return }
-                    let request = RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject)
-                    if sharesColumnWithContent {
-                        runtimeObjectActionRequestedInCollapsedColumnRelay.accept(request)
-                    } else {
-                        runtimeObjectActionRequestedRelay.accept(request)
-                    }
+        let additionalElements = additionalMenuElements(for: cellViewModel)
+        guard !actions.isEmpty || !additionalElements.isEmpty else { return nil }
+        let objectActions = actions.map { action in
+            UIAction(title: action.menuTitle, image: action.menuImage) { [weak self] _ in
+                guard let self else { return }
+                let request = RuntimeObjectActionRequest(action: action, runtimeObject: runtimeObject)
+                if sharesColumnWithContent {
+                    runtimeObjectActionRequestedInCollapsedColumnRelay.accept(request)
+                } else {
+                    runtimeObjectActionRequestedRelay.accept(request)
                 }
-            })
+            }
+        }
+        return UIContextMenuConfiguration(actionProvider: { _ in
+            UIMenu(children: [
+                UIMenu(options: .displayInline, children: objectActions),
+                UIMenu(options: .displayInline, children: additionalElements),
+            ])
         })
     }
     #endif
+
+    /// The commands the page adds after the object commands on `cellViewModel`'s row: Add to
+    /// Bookmarks on the object list, the bookmark commands on the bookmarks (proposal
+    /// `ios-sidebar-navigators`); none by default.
+    func additionalMenuElements(for cellViewModel: SidebarRuntimeObjectCellViewModel) -> [UIMenuElement] {
+        []
+    }
 }
 
 extension RuntimeImageLoadState {
@@ -310,6 +322,57 @@ extension SidebarRuntimeObjectViewController {
                 $0.setTitle("Load now", for: .normal)
             }
         }
+    }
+}
+
+/// An image's object list, which Add to Bookmarks files under the image.
+final class SidebarRuntimeObjectListViewController: SidebarRuntimeObjectViewController<SidebarRuntimeObjectListViewModel> {
+    private let addBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    override func setupBindings(for viewModel: SidebarRuntimeObjectListViewModel) {
+        super.setupBindings(for: viewModel)
+        _ = viewModel.transform(SidebarRuntimeObjectListViewModel.Input(addBookmark: addBookmarkRelay.asSignal()))
+    }
+
+    override func additionalMenuElements(for cellViewModel: SidebarRuntimeObjectCellViewModel) -> [UIMenuElement] {
+        [
+            UIAction(title: "Add to Bookmarks", image: UIImage(systemName: "bookmark")) { [weak self] _ in
+                guard let self else { return }
+                addBookmarkRelay.accept(cellViewModel)
+            },
+        ]
+    }
+}
+
+/// An image's bookmarked objects, which a row's menu removes or moves.
+final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectViewController<SidebarRuntimeObjectBookmarkViewModel> {
+    private let moveBookmarkRelay = PublishRelay<ListMove>()
+
+    private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+
+    private var isMoveBookmarkEnabled = false
+
+    override func setupBindings(for viewModel: SidebarRuntimeObjectBookmarkViewModel) {
+        super.setupBindings(for: viewModel)
+        let output = viewModel.transform(SidebarRuntimeObjectBookmarkViewModel.Input(
+            moveBookmark: moveBookmarkRelay.asSignal(),
+            removeBookmark: removeBookmarkRelay.asSignal()
+        ))
+        output.isMoveBookmarkEnabled.driveOnNext { [weak self] isMoveBookmarkEnabled in
+            guard let self else { return }
+            self.isMoveBookmarkEnabled = isMoveBookmarkEnabled
+        }
+        .disposed(by: rx.disposeBag)
+    }
+
+    override func additionalMenuElements(for cellViewModel: SidebarRuntimeObjectCellViewModel) -> [UIMenuElement] {
+        bookmarkMenuElements(
+            rowIndex: viewModel?.nodes.firstIndex { $0 === cellViewModel },
+            rowCount: viewModel?.nodes.count ?? 0,
+            isMoveEnabled: isMoveBookmarkEnabled,
+            move: { [weak self] listMove in self?.moveBookmarkRelay.accept(listMove) },
+            remove: { [weak self] in self?.removeBookmarkRelay.accept(cellViewModel) }
+        )
     }
 }
 

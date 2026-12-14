@@ -44,13 +44,12 @@ public enum RuntimeObjectAction: Hashable, Sendable {
         return actions
     }
 
-    /// The commands `object` offers in a window with one editor pane and no
-    /// Find navigator — the iOS family's: `actions(for:)` less Open in Next
-    /// Editor Pane and Find Type References, in the same order.
+    /// The commands `object` offers in a window with one editor pane — the
+    /// iOS family's: `actions(for:)` less Open in Next Editor Pane, in the
+    /// same order. Find Type References stays: the iOS family has the Find
+    /// navigator too (proposal `ios-sidebar-navigators`).
     public static func actionsInSinglePaneWindow(for object: RuntimeObject) -> [RuntimeObjectAction] {
-        actions(for: object).filter { action in
-            action != .openInNextEditorPane && action != .findTypeReferences
-        }
+        actions(for: object).filter { $0 != .openInNextEditorPane }
     }
 
     /// The commands a link to `object` offers in a window with one editor
