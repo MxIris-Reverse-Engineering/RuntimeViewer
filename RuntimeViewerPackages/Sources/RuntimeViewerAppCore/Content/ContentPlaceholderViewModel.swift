@@ -154,19 +154,89 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
 
     private let recentItemsSource: RecentItemsSource
 
+    /// What reading an image's objects for its recent ones to be looked up in came to.
+    enum ImageObjectsReading: Sendable {
+        /// The image is not indexed: reading its objects would index it, which is not the page's
+        /// to start. The page reads again once it is (`RuntimeEngine.imageDidIndexPublisher`).
+        case notIndexed
+        /// The image's objects, as the engine has them now.
+        case objects([RuntimeObject])
+    }
+
+    /// Reads the objects of the image at a path on an engine: what the page looks a recent object up
+    /// in before listing it.
+    typealias ImageObjectsProvider = @Sendable (RuntimeEngine, String) async throws -> ImageObjectsReading
+
+    /// The engine's own objects of an indexed image, C++ objects included: the sidebar's list and
+    /// the image page read them, so a recent object can be one. An image that is not indexed is
+    /// left alone: reading it would index it — the sidebar's list or the image page starts that,
+    /// with its progress where the user looks — or try again a load that failed.
+    nonisolated static let engineImageObjects: ImageObjectsProvider = { engine, imagePath in
+        guard try await engine.isImageIndexed(path: imagePath) else { return .notIndexed }
+        return .objects(try await engine.objects(in: imagePath, includesCPlusPlusObjects: true))
+    }
+
+    private let imageObjectsProvider: ImageObjectsProvider
+
+    /// Fetches an object's interface, as the content pane that would show it does: what the page
+    /// asks before it opens a recent object.
+    private let interfaceProvider: ContentTextViewModel.InterfaceProvider
+
+    /// A recent object was opened that has no interface: nothing opened, and the view says so.
+    private let runtimeObjectNotFoundRelay = PublishRelay<Void>()
+
     /// - Parameters:
     ///   - editorPaneID: the editor pane showing the page; the focused pane when `nil`, which is
     ///     what a test that has a single pane passes.
     ///   - recentItemsSource: what the recent list lists: what the sidebar picks for an empty tab,
     ///     an image's recent objects for an image page.
-    public init(
+    public convenience init(
         documentState: DocumentState,
         router: any Router<ContentRoute>,
         editorPaneID: EditorPane.ID? = nil,
         recentItemsSource: RecentItemsSource = .sidebar
     ) {
+        self.init(
+            documentState: documentState,
+            router: router,
+            editorPaneID: editorPaneID,
+            recentItemsSource: recentItemsSource,
+            imageObjectsProvider: nil,
+            interfaceProvider: nil
+        )
+    }
+
+    /// - Parameters:
+    ///   - imageObjectsProvider: the image's objects the recent ones are looked up in;
+    ///     `engineImageObjects` when `nil`.
+    ///   - interfaceProvider: the interface asked for before a recent object opens; the document's
+    ///     interface cache's when `nil`, as the content pane asks for it.
+    init(
+        documentState: DocumentState,
+        router: any Router<ContentRoute>,
+        editorPaneID: EditorPane.ID? = nil,
+        recentItemsSource: RecentItemsSource = .sidebar,
+        imageObjectsProvider: ImageObjectsProvider?,
+        interfaceProvider: ContentTextViewModel.InterfaceProvider?
+    ) {
         self.editorPaneID = editorPaneID
         self.recentItemsSource = recentItemsSource
+        self.imageObjectsProvider = imageObjectsProvider ?? Self.engineImageObjects
+        let interfaceCache = documentState.interfaceCache
+        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options in
+            try await ContentTextViewModel.interface(
+                of: runtimeObject,
+                fetchingWith: { try await interfaceCache.interface(for: runtimeObject, options: options) },
+                runtimeEngine: { await documentState?.runtimeEngine },
+                indexingImage: { imagePath, runtimeEngine in
+                    if let documentState {
+                        try await documentState.indexImageForUser(at: imagePath)
+                    } else {
+                        try await runtimeEngine.indexImageIfNeeded(at: imagePath)
+                    }
+                }
+            )
+        }
         super.init(documentState: documentState, router: router)
         if case .objects = recentItemsSource {
             recentItemsTitle = Self.recentObjectsTitle
@@ -251,6 +321,13 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     ///
     /// An image page's list (`RecentItemsSource.objects(ofImageAt:)`) is the recent objects of its
     /// image, compared and kept up to date the same way, with no regard for the sidebar and no wait.
+    ///
+    /// Either way the recent objects listed are only those the image may still hold
+    /// (`imageContents(ofImageAt:on:listingWith:listsEverythingUntilIndexed:)`), read once the list is
+    /// to show and the image is indexed: after the wait, when the sidebar's list or the image page has
+    /// the image's objects in hand. They are read again only when the sidebar's list shows its
+    /// loading page anew — the image loaded from it, say — never at a record or a reload of the
+    /// engine's data.
     private func followRecentItems() {
         let recentImagesByEngine = appDefaults.$recentRuntimeImagesByEngine
         let listedImagePath: Observable<String?> = switch recentItemsSource {
@@ -262,25 +339,51 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
             .just(imagePath)
         }
         let waitsForSidebarImageList = recentItemsSource == .sidebar
-        Observable.combineLatest(
+        let imageObjectsProvider = imageObjectsProvider
+        let listedSources = Observable.combineLatest(
             documentState.$runtimeEngineSession.asObservable()
                 .map(\.engine)
                 .distinctUntilChanged { $0 === $1 },
             listedImagePath
         )
-        .flatMapLatest { [documentState] engine, listedImagePath in
+        .share(replay: 1)
+        // Show All goes off as soon as the sidebar picks another list, not only once that list has
+        // come: an image's recent objects wait for the image's objects to be read, and a sidebar that
+        // goes into an image and out again before then gets back the very list it left.
+        listedSources
+            .skip(1)
+            .observeOnMainScheduler()
+            .subscribeOnNext { [weak self] _ in
+                guard let self, isShowingAllRecentItems else { return }
+                isShowingAllRecentItems = false
+                updateShownRecentItems()
+            }
+            .disposed(by: rx.disposeBag)
+        listedSources.flatMapLatest { [documentState] engine, listedImagePath in
             let recentImages = RecentRuntimeImages(engine: engine)
             let recentLists: Observable<(String?, RecentList)>
             if let listedImagePath {
-                let recentObjects = recentImagesByEngine
-                    .map { imagesByEngine -> (String?, RecentList) in
-                        let canonicalImagePath = engine.canonicalImagePath(listedImagePath)
-                        return (canonicalImagePath, .objects(recentImages.objects(ofImageAt: canonicalImagePath, in: imagesByEngine)))
-                    }
+                let recentObjects = Observable.combineLatest(
+                    recentImagesByEngine,
+                    Self.imageContents(
+                        ofImageAt: listedImagePath,
+                        on: engine,
+                        listingWith: imageObjectsProvider,
+                        listsEverythingUntilIndexed: waitsForSidebarImageList
+                    )
+                )
+                .map { imagesByEngine, imageContents -> (String?, RecentList) in
+                    let canonicalImagePath = engine.canonicalImagePath(listedImagePath)
+                    let recordedObjects = recentImages.objects(ofImageAt: canonicalImagePath, in: imagesByEngine)
+                    let heldObjects = imageContents.map { imageContents in recordedObjects.filter(imageContents.mayHold) } ?? recordedObjects
+                    return (canonicalImagePath, .objects(heldObjects))
+                }
                 if waitsForSidebarImageList {
-                    recentLists = Observable.combineLatest(recentObjects, Self.waitsForImageList(ofImageAt: listedImagePath, in: documentState))
-                        .map { recentObjects, waitsForImageList in
-                            waitsForImageList ? (recentObjects.0, .waitingForImageList) : recentObjects
+                    // The image's objects are read only once the sidebar's list has them: read during
+                    // the list's own build, they would wait for it anyway.
+                    recentLists = Self.waitsForImageList(ofImageAt: listedImagePath, in: documentState)
+                        .flatMapLatest { waitsForImageList -> Observable<(String?, RecentList)> in
+                            waitsForImageList ? .just((engine.canonicalImagePath(listedImagePath), .waitingForImageList)) : recentObjects
                         }
                 } else {
                     recentLists = recentObjects
@@ -384,6 +487,54 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
                     )
             }
             .distinctUntilChanged()
+    }
+
+    /// What the image at `imagePath` holds now, for its recent objects to be looked up in: read once
+    /// the image is indexed — at once when it is, when the engine reports it indexed otherwise — and
+    /// not again on this subscription. `nil` when it cannot tell: its objects could not be read, or
+    /// it lists none (an image that is not loaded). The page then lists every recent object, and one
+    /// that turns out to be gone says so when opened (`Output.runtimeObjectNotFound`), which also
+    /// covers an object gone while the page is up.
+    ///
+    /// While the image is not indexed, `nil` too when `listsEverythingUntilIndexed` — the sidebar's
+    /// list has settled on an image it could not or did not load, and the page shows what it has —
+    /// and nothing otherwise: an image page shows its start page only once the image is indexed, by
+    /// which time the read is under way, so its list never shows an object only to take it away.
+    ///
+    /// The reads go one after another and end with the first that is not `.notIndexed`: a read
+    /// itself reports the image indexed, which must not start another.
+    ///
+    /// Nonisolated: a large image's tree is walked off the main thread.
+    nonisolated static func imageContents(
+        ofImageAt imagePath: String,
+        on engine: RuntimeEngine,
+        listingWith imageObjectsProvider: @escaping ImageObjectsProvider,
+        listsEverythingUntilIndexed: Bool
+    ) -> Observable<RecentRuntimeImages.ImageContents?> {
+        let canonicalImagePath = engine.canonicalImagePath(imagePath)
+        let imageIndexed = engine.imageDidIndexPublisher.asObservable()
+            .filter { indexedImagePath in engine.canonicalImagePath(indexedImagePath) == canonicalImagePath }
+            .map { _ in () }
+        return Observable.merge(.just(()), imageIndexed)
+            .concatMap { _ in
+                Observable<ImageObjectsReading?>.async {
+                    try? await imageObjectsProvider(engine, imagePath)
+                }
+            }
+            .take(until: { reading in
+                guard case .notIndexed? = reading else { return true }
+                return false
+            }, behavior: .inclusive)
+            .compactMap { reading -> RecentRuntimeImages.ImageContents?? in
+                switch reading {
+                case .notIndexed?:
+                    listsEverythingUntilIndexed ? .some(nil) : nil
+                case .objects(let objects)? where !objects.isEmpty:
+                    .some(RecentRuntimeImages.ImageContents(objects: objects))
+                case .objects?, nil:
+                    .some(nil)
+                }
+            }
     }
 
     /// Keeps `imageListLoadingProgress` at the progress the sidebar's object list reports.
@@ -554,6 +705,9 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
         public let search: Driver<Search>
         /// The field's text has to go: the search ended.
         public let clearSearchField: Signal<Void>
+        /// A recent object opened that the engine has no interface for — gone from its image since
+        /// it was recorded: nothing opened, and the view tells the user.
+        public let runtimeObjectNotFound: Signal<Void>
     }
 
     public func transform(_ input: Input) -> Output {
@@ -610,11 +764,32 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
         }
         .disposed(by: rx.disposeBag)
 
-        input.recentItemOpened.emitOnNext { [weak self] opening in
-            guard let self else { return }
-            open(opening.item.item, in: opening.destination)
-        }
-        .disposed(by: rx.disposeBag)
+        // A recent object opens only once its interface is found, as a link in the text does: one
+        // gone from its image since it was recorded would open an empty page. Asking warms the
+        // document's interface cache, which the pane that shows it then reads. A newer opening
+        // supersedes one still being asked about.
+        input.recentItemOpened
+            .flatMapLatest { [weak self] opening -> Signal<ContentStartPageItemOpening?> in
+                guard let self else { return .empty() }
+                guard case .object(let object) = opening.item.item else { return .just(opening) }
+                let interfaceProvider = interfaceProvider
+                let options = mergedGenerationOptions(for: object)
+                return Observable.async {
+                    try await interfaceProvider(object, options)
+                }
+                .trackActivity(_commonLoading)
+                .map { interface in interface == nil ? nil : opening }
+                .asSignal(onErrorJustReturn: nil)
+            }
+            .emitOnNext { [weak self] opening in
+                guard let self else { return }
+                guard let opening else {
+                    runtimeObjectNotFoundRelay.accept(())
+                    return
+                }
+                open(opening.item.item, in: opening.destination)
+            }
+            .disposed(by: rx.disposeBag)
 
         return Output(
             placeholder: $placeholder.asDriver(),
@@ -624,7 +799,8 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
             showAllButton: $showAllButton.asDriver(),
             startedOver: startedOverRelay.asSignal(),
             search: $search.asDriver(),
-            clearSearchField: clearSearchFieldRelay.asSignal()
+            clearSearchField: clearSearchFieldRelay.asSignal(),
+            runtimeObjectNotFound: runtimeObjectNotFoundRelay.asSignal()
         )
     }
 

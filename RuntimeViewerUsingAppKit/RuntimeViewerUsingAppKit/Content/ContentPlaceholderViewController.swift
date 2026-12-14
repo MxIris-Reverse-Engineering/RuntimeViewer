@@ -408,6 +408,17 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
             )
         }
         .disposed(by: rx.disposeBag)
+
+        // A recent object gone from its image: nothing opened, and the HUD a link to a type that
+        // cannot be found shows, with a word on why.
+        output.runtimeObjectNotFound.emitOnNextMainActor { [weak self] in
+            guard let self else { return }
+            var configuration = HUDView.Configuration.standard()
+            configuration.title = "Object Not Found"
+            configuration.image = SFSymbols(systemName: .questionmark, pointSize: 80, weight: .light).nsuiImage
+            view.window?.showHUD(with: configuration)
+        }
+        .disposed(by: rx.disposeBag)
     }
 
     // MARK: - Actions
