@@ -384,7 +384,8 @@ The project uses three Swift Package Manager packages:
 - `RuntimeViewerCore` — Runtime inspection engine using MachOObjCSection (ObjC), MachOSwiftSection (Swift)
   and MachOKitExtensions' `CPlusPlusSymbols` (C++). **An image's C++ section is no part of indexing**: it
   is built the first time a request asks for C++ objects (`objects(in:includesCPlusPlusObjects:)`, which
-  only the sidebar's list, the jump bar, the image page and the app's two exports pass `true` to), and
+  only the sidebar's list, the jump bar, the image page, the start page's recent objects (of an image
+  already indexed) and the app's two exports pass `true` to), and
   Find, the word cloud, MCP, the CLI and background indexing never see a C++ object. The flag is an
   optional field of `objectsInImage`, never a command of its own, so a peer of an earlier build answers it
   with Objective-C and Swift objects. An export asks only when `RuntimeInterfaceExportConfiguration`'s

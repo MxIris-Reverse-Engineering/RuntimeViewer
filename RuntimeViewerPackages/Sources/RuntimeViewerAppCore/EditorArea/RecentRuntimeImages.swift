@@ -146,6 +146,47 @@ struct RecentRuntimeImages: Hashable, Sendable {
         return object.withChildren([])
     }
 
+    /// What an image holds now, as far as its recent objects go: the name and kind of every object of
+    /// the image's tree, nested ones included. A recent object is listed only while its image may
+    /// hold it: one recorded under a name the engine no longer gives it — an update of the app or of
+    /// the system changed how the type is named — has nothing to open, and would open an empty page.
+    ///
+    /// Matched by name and kind, not by `RuntimeObject.==`, which also compares image paths: every
+    /// object looked up here is one of the image's, while the path it was recorded with is the
+    /// engine's spelling of the image at the time, which an engine that learns its root only after
+    /// it connects spells otherwise.
+    struct ImageContents: Sendable {
+        private struct Identity: Hashable, Sendable {
+            let name: String
+            let kind: RuntimeObjectKind
+
+            init(_ object: RuntimeObject) {
+                self.name = object.name
+                self.kind = object.kind
+            }
+        }
+
+        private let identities: Set<Identity>
+
+        init(objects: [RuntimeObject]) {
+            var identities: Set<Identity> = []
+            var pendingObjects = objects
+            while let object = pendingObjects.popLast() {
+                identities.insert(Identity(object))
+                pendingObjects.append(contentsOf: object.children)
+            }
+            self.identities = identities
+        }
+
+        /// Whether the image may still hold `object`: `false` only when its tree does not name it.
+        /// A specialization of a generic type always may: the engine lists the specializations made
+        /// before it first listed the image and none made since, so its tree cannot tell. One made
+        /// in an earlier run is gone, which opening it finds out.
+        func mayHold(_ object: RuntimeObject) -> Bool {
+            object.properties.contains(.isSpecialized) || identities.contains(Identity(object))
+        }
+    }
+
     /// Whether two lists name the same objects in the same forms, which `==` on the lists does not
     /// tell: it compares objects by identity alone.
     static func listsAreAlike(_ firstObjects: [RuntimeObject], _ secondObjects: [RuntimeObject]) -> Bool {
