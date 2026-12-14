@@ -82,13 +82,26 @@ public final class EditorTabStripAdapter: NSObject {
     /// without animation.
     public func apply(_ snapshot: TabBarSnapshot) {
         let items = snapshot.items.map { item in
-            TabStripView.Item(identifier: AnyHashable(item.id), title: item.title, image: item.iconDescriptor?.image)
+            TabStripView.Item(identifier: AnyHashable(item.id), title: item.title, image: Self.image(for: item))
         }
         let selectedIdentifier = snapshot.items.indices.contains(snapshot.activeIndex)
             ? AnyHashable(snapshot.items[snapshot.activeIndex].id)
             : nil
         tabStripView.apply(items: items, selectedIdentifier: selectedIdentifier, animated: hasAppliedSnapshot)
         hasAppliedSnapshot = true
+    }
+
+    /// A tab's icon as it is drawn: an object's glyph as it is, an image's kind in the kind's own
+    /// colour, as the Mac's tabs draw `coloredIcon` — never the strip's tint.
+    private static func image(for item: TabBarItem) -> UIImage? {
+        switch item.icon {
+        case .image(let kind)?:
+            kind.icon.withTintColor(kind.iconColor, renderingMode: .alwaysOriginal)
+        case .object?:
+            item.iconDescriptor?.image
+        case nil:
+            nil
+        }
     }
 
     /// The menu `commands` make for the tab `tabID`, each item sending its command through `handler`.

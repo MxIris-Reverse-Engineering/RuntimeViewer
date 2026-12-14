@@ -453,4 +453,6 @@ when picking up follow-up work.
   the settings are presented, and the proposal's test names and signatures put right. `TS.13`–`TS.17`
   from the second: the descriptions of the collapsed split view and of a drag made to match the code,
   the nesting measured again on iOS 26.5 (iOS 18–25 left unverified), and the pages' safe area set
-  again on every layout.
+  again on every layout. `TS.18`–`TS.22` from the third and last round (unreviewed): the single-tab
+  test made to catch a missing guard, two members made private, image tabs drawn in their kind's
+  colour, Dynamic Type capped on the strip, two descriptions of the nesting brought up to date.

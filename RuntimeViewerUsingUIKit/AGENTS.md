@@ -74,7 +74,7 @@ yourself**: change the history with a route, and the screen follows it.
   Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
   hit; the highlight goes to the top page only. It acts
   on the navigation controller that actually holds the pages — its own, which a collapsed split view puts on
-  the sidebar's stack whole (iOS 27 nests the content navigation controller, its own bar hidden off screen,
+  the sidebar's stack whole (iOS 26 and 27 nest the content navigation controller, its own bar hidden off screen,
   rather than moving the pages; measured for proposal `ios-editor-tab-strip`) — leaving the sidebar's pages
   alone. **While a
   transition runs on that stack it is left alone**: the routes that arrive meanwhile — two in one go, such as

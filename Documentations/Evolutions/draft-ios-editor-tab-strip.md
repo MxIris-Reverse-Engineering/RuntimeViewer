@@ -337,7 +337,19 @@ view.bringSubviewToFront(tabStripView)
 
 ## 实测结果
 
-实现后填写。
+最终验证（功能分支最后一次提交，Mac Studio Ultra，Xcode 27.2）：
+
+| 验证 | 结果 |
+|---|---|
+| `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer iOS Jailbroken`（generic iOS）、`RuntimeViewer visionOS`（generic visionOS Simulator） | 三个都 `BUILD SUCCEEDED` |
+| Tuist workspace `RuntimeViewer macOS`（Debug） | `BUILD SUCCEEDED` |
+| AppCore + AppUI 全量 `swift test` | 1239 例，退出码 1；失败的 7 例都是这台机器的既有红灯（标题悬停副标题、Call Hierarchy 超时、`ReportSharedByEngineTests` 与 `BackgroundWorkProcessActivityTests` 的语料构建、Always Index 那条 120 秒贴线），满载才红的 `OwnerReportingTaskTests`、`FindSessionCorpusTests` 单独重跑全过 |
+| 新加与改过的测试 | `EditorTabCommandTests`、`EditorTabStripMetricsTests`、`EditorPaneViewModelTests`、`EditorTabCommandMenuTests`、`SystemSymbolTests` 全过；`adjacentTabWithOneTabDoesNothing` 在去掉单标签守卫时变红 |
+| 模拟器（iPad Pro 11，iOS 27.2，只启动与截图） | App 启动正常；只有一个标签时导航栏右侧只剩前进键、没有标签条 |
+
+**摆放的小实验**：iOS 26.5 与 27.2 的 iPhone、27.2 的 iPad 上，标签条在推入、退出时不动、点得到（见前期调研）。
+
+**没做的验证**：两个以上标签时标签条的样子、点选、长按菜单、拖动排序、关闭按钮、「+」与 iPad 键盘命令——都要点击或键盘输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iOS 18–25 上折叠时的嵌套（本机没有这几个运行时）；手指侧滑返回到一半取消。
 
 ## 后续项
 
@@ -365,3 +377,5 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 第 1 轮自审后：删掉 `rowWidth(inStripWidth:)` 与 `scrollsHorizontally` | 产品代码里没人用，前者还与视图的实际留白对不上；视图从自己的布局量出行宽交给 `itemWidth` |
 | 2026-12-14 | 第 1 轮自审后：键盘命令拼上分栏控制器自己的、加 `{` `}` 的隐藏变体，弹出设置时不接 | 不吞掉系统给分栏的快捷键；Shift 之后的字符因键盘布局而异；设置页的响应链经过分栏控制器，⌘W 不该关掉背后的标签 |
 | 2026-12-14 | 第 2 轮自审后：在 iOS 26.5 上补测嵌套，文档对齐拖动的实际做法，布局时给栈上全部页面补设安全区 | 嵌套在 26.5 上同样成立，18–25 无运行时可测，记为未验证；侧滑取消后回来的页面可能错过一次显隐切换 |
+| 2026-12-14 | 第 3 轮自审后：单标签测试改为直接断言没有相邻标签，两个属性改 private，镜像类标签用种类的颜色，标签条封顶动态字体 | 文档对已在前面的标签本就不发路由，原测试抓不住缺失的守卫；其余见 KnownIssues 的 TS.19–TS.22 |
+| 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 22 条，全部已修或已裁决；最后一轮的修复没有复审 |

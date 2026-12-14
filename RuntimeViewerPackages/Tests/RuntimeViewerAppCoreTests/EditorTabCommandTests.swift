@@ -171,13 +171,18 @@ struct EditorTabCommandTests {
         environment.documentState.selectionRouter.trigger(.open(nsObject, in: .focusedTab))
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let editorAreaBefore = environment.documentState.editorArea
+        let pane = environment.documentState.editorArea.focusedPane
+
+        // No neighbour to show, so the view model triggers no route at all — not even a
+        // `.switchTab` to the tab on screen, which the document would swallow without a sign.
+        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .next) == nil)
+        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .previous) == nil)
 
         adjacentTabRequestedRelay.accept(.next)
         adjacentTabRequestedRelay.accept(.previous)
 
-        #expect(environment.documentState.editorArea.focusedPane.activeTabID == editorAreaBefore.focusedPane.activeTabID)
-        #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == editorAreaBefore.focusedPane.tabs.map(\.id))
+        #expect(environment.documentState.editorArea.focusedPane.activeTabID == pane.activeTabID)
+        #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == pane.tabs.map(\.id))
     }
 
     @Test("the adjacent tab wraps around in both directions")

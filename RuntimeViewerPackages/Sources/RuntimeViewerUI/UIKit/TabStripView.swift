@@ -74,7 +74,7 @@ public final class TabStripView: UIView {
     /// The menu of a tab the user long-pressed; `nil` for none.
     public var menuProvider: ((AnyHashable) -> UIMenu?)?
 
-    public let metrics: Metrics
+    private let metrics: Metrics
 
     private var items: [Item] = []
 
@@ -131,6 +131,8 @@ public final class TabStripView: UIView {
 
     private func setup() {
         backgroundColor = .clear
+        // The capsules are a fixed height; past this size a title would no longer fit on its line.
+        maximumContentSizeCategory = .extraExtraExtraLarge
         addSubview(collectionView)
         addSubview(addButton)
 

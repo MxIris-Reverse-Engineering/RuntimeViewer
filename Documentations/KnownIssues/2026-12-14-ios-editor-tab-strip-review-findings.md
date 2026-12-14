@@ -32,3 +32,15 @@ UIKit 的视图代码（`RuntimeViewerUI/UIKit/`、`EditorTabStripAdapter`、iOS
 | TS.15（R2-3） | `ContentNavigationController` 的整套摆放 | iPhone 上标签条能否出现只在 iOS 27.2 上验证过 | 部分验证 | 在 iOS 26.5 的 iPhone 模拟器上补跑小实验，同样嵌套、标签条正常；iOS 18–25 本机没有运行时，记为未验证，写进提案与 AGENTS |
 | TS.16（R2-4） | `EditorTabStripAdapter.hasAppliedSnapshot` | 注释像存着快照 | 已修 | 改为说明它是「是否已放过快照」 |
 | TS.17（R2-5） | `ContentNavigationController` | 侧滑返回中途标签条显隐切换后取消，回来的页面边距是旧的 | 已修 | `viewDidLayoutSubviews` 每次给栈上全部页面补设安全区（值不变时不写） |
+
+## 第 3 轮（2026-12-14，最后一轮）
+
+第 2 轮的 5 条复核为已修好或拒绝成立。这一轮的修复是最后一轮才做的，没有下一轮复审。
+
+| 编号 | 位置 | 发现 | 裁决 | 理由与处理 |
+|---|---|---|---|---|
+| TS.18（R3-1） | `EditorTabCommandTests.adjacentTabWithOneTabDoesNothing` | 测试证明不了「一个标签时不发路由」：去掉守卫后照样通过 | 已修 | 文档对「切到已在前面的标签」本就不发路由，看路由信号分辨不出；改为直接断言单标签时 `adjacentTabID` 为 `nil`。去掉 `guard tabCount > 1` 后这条测试变红，还原后通过 |
+| TS.19（R3-2） | `TabStripView.metrics`、`EditorPaneViewModel.allowsMultipleEditorPanes` | 访问级别比需要的宽 | 已修 | 两者改为 `private` |
+| TS.20（R3-3） | `EditorTabStripAdapter` | 镜像类标签的图标会被染成强调色 | 已修 | 镜像种类的图标用种类自己的颜色画（`withTintColor(_:renderingMode: .alwaysOriginal)`），与 Mac 标签的 `coloredIcon` 一致 |
+| TS.21（R3-4） | `TabStripView.Cell` | 辅助功能字号下标题溢出胶囊 | 已修 | 标签条把动态字体封顶在 `extraExtraExtraLarge` |
+| TS.22（R3-5） | `RuntimeViewerUsingUIKit/AGENTS.md`、`ContentCoordinator` | 两处仍写「只在 iOS 27 嵌套」 | 已修 | 改为 iOS 26 与 27 |

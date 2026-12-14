@@ -17,7 +17,7 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
 
     /// Whether the window can show more than one editor pane. The iOS family's window has one, so its
     /// tabs' menus leave out Open in Next Editor Pane (`RuntimeObjectAction.actionsInSinglePaneWindow(for:)`).
-    public let allowsMultipleEditorPanes: Bool
+    private let allowsMultipleEditorPanes: Bool
 
     public init(paneID: EditorPane.ID, documentState: DocumentState, router: any Router<EditorAreaRoute>, allowsMultipleEditorPanes: Bool = true) {
         self.paneID = paneID

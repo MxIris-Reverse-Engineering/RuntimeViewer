@@ -27,7 +27,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     let contentNavigationController: ContentNavigationController
 
     /// Every page this coordinator made that still exists, to find the navigation controller holding
-    /// them. On iOS 27 they stay on the content navigation controller even in a collapsed split view,
+    /// them. On iOS 26 and 27 they stay on the content navigation controller even in a collapsed split view,
     /// which puts that whole controller on the sidebar's stack (proposal `ios-editor-tab-strip`);
     /// looking them up holds whichever way UIKit arranges it.
     private let pages = NSHashTable<UIViewController>.weakObjects()
