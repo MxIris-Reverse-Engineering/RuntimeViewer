@@ -21,7 +21,7 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     private let showsOnlyInProgressRelay = BehaviorRelay<Bool>(value: false)
     private let ejectRelay = PublishRelay<ReportNode>()
 
-    private let filterBar = UISearchBar()
+    private let filterField = NavigatorFilterField()
     private let moreButton = UIButton(type: .system)
     /// Hidden until the view model says the Report is empty: the binding runs before the view loads,
     /// so nothing in `viewDidLoad` may set it again.
@@ -58,9 +58,9 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        let filterRow = UIStackView(arrangedSubviews: [filterBar, moreButton]).then {
+        let filterRow = UIStackView(arrangedSubviews: [filterField, moreButton]).then {
             $0.axis = .horizontal
-            $0.spacing = 4
+            $0.spacing = 8
             $0.alignment = .center
         }
 
@@ -70,24 +70,19 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
             emptyLabel
         }
 
+        // The lists' 16-point margins, as every navigator's filter row has.
         filterRow.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(4)
+            make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
         }
         reportsView.snp.makeConstraints { make in
-            make.top.equalTo(filterRow.snp.bottom)
+            make.top.equalTo(filterRow.snp.bottom).offset(8)
             make.leading.trailing.bottom.equalToSuperview()
         }
         emptyLabel.snp.makeConstraints { make in
             make.center.equalTo(reportsView.safeAreaLayoutGuide)
         }
 
-        filterBar.do {
-            $0.placeholder = "Filter"
-            $0.searchBarStyle = .minimal
-            $0.autocapitalizationType = .none
-            $0.autocorrectionType = .no
-        }
         moreButton.do {
             $0.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
             $0.accessibilityLabel = "More"
@@ -120,7 +115,7 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
     override func setupBindings(for viewModel: ReportViewModel<Route>) {
         super.setupBindings(for: viewModel)
 
-        filterBar.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes()
+        filterField.rx.text.asDriver().filterNil().map { NavigatorTextFilter(typedText: $0) }.coalescingKeystrokes()
             .drive(filterRelay)
             .disposed(by: rx.disposeBag)
 

@@ -41,10 +41,11 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: UIKitViewContr
             emptyLabel
         }
 
+        // Down to the bottom edge: the list scrolls under the home indicator, its safe area keeping
+        // the last row clear of it.
         collectionView.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
-            make.bottom.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalToSuperview()
+            make.leading.trailing.bottom.equalToSuperview()
         }
 
         emptyLabel.snp.makeConstraints { make in

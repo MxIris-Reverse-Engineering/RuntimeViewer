@@ -7,7 +7,7 @@ import RuntimeViewerArchitectures
 
 /// One level of the sidebar — the image list's or an image's — with its navigators, the counterpart
 /// of the Mac's `SidebarRootTabViewController` and `SidebarRuntimeObjectTabViewController` (proposal
-/// `ios-sidebar-navigators`): a row of navigator buttons under the navigation bar and, below it, the
+/// `ios-sidebar-navigators`): a segmented control of navigators under the navigation bar and, below it, the
 /// navigator on screen as a child view controller. It holds no view model of its own, as the Mac's
 /// tab view controllers hold none: its level's coordinator gives it the pages (`setPages(_:)`) and
 /// selects them.
@@ -108,7 +108,8 @@ final class SidebarNavigatorViewController: UIViewController {
         }
     }
 
-    /// Puts the buttons of the current pages under the navigation bar and the pages below them.
+    /// Puts the switcher of the current pages under the navigation bar and the pages below it, 8 points
+    /// under its segmented control, as the Mac's pages start below theirs.
     private func installSwitcher() {
         switcherView?.removeFromSuperview()
         let switcherView = NavigatorSwitcherView(items: pages.map(\.item))
@@ -126,7 +127,7 @@ final class SidebarNavigatorViewController: UIViewController {
             make.leading.trailing.equalToSuperview()
         }
         pageContainerView.snp.remakeConstraints { make in
-            make.top.equalTo(switcherView.snp.bottom)
+            make.top.equalTo(switcherView.snp.bottom).offset(4)
             make.leading.trailing.bottom.equalToSuperview()
         }
         self.switcherView = switcherView
