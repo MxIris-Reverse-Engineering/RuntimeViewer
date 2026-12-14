@@ -1,12 +1,12 @@
-# Draft - Filter Scope 筛出 C 导入类型
+# 0129 - Filter Scope 筛出 C 导入类型
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-13
-- **最后更新**: 2026-12-13
+- **最后更新**: 2026-12-14
 - **所属愿景**: 无
 - **关联提案**: [0049 Filter Scope 补齐 RuntimeObject 的全部属性](0049-scope-filter-all-object-properties.md)、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)
-- **实现分支 / PR**: `feature/c-imported-type-filter`，从 `next` 切出，worktree 在 `.worktrees/RuntimeViewer-CImportedTypeFilter`
+- **实现分支 / PR**: `feature/c-imported-type-filter`，从 `next` 切出，已合进 `next`；worktree 在 `.worktrees/RuntimeViewer-CImportedTypeFilter`，等检查点 C1 验收后再删
 - **配套文档**: 用户手册 [Browsing Images and Objects](../Wiki/Browsing-Images-and-Objects.md)（Filter Scope 一节）；实现说明 [`SwiftObjectTreeWalkthrough.md`](../SwiftObjectTreeWalkthrough.md)（第 3 节「C 导入类型例外」）；术语表「C 导入类型」
 - **网页版**: 同目录同名的 `.html`
 
@@ -351,7 +351,7 @@ case .cImported:
 
 C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步骤 1、2
    - 验收：要你看：用这次的 Debug 构建打开 SwiftUI，Filter Scope 里把 **Imported from C** 设成 Exclude，列表里不再有 `__C.` 开头的 Struct / Enum，`NSControlSize` 的扩展条目还在；设成 Only，只剩 `__C.` 条目。
-   - 证据：（实现时填）
+   - 证据：落地时还没看，待用户验收
 
 ## 实测结果
 
@@ -391,3 +391,4 @@ C1. **检查点：在真实镜像里排除 C 导入类型** —— 依赖：步�
 | 2026-12-13 | 实现完成，待用户看过后收尾 | 文档判断：用户手册的 Filter Scope 一节、走读文档与术语表都已同批更新，不另写指南；新术语「C 导入类型」已进术语表。检查点 C1 等用户；CT.14 已按用户选定的做法在步骤 3 修掉，CLI 指南、Wiki 与插件 skill 同批更新 |
 | 2026-12-13 | 自审第 3 轮 | 提案索引行补上 CF 类型；模块地图的行号按它的核对基准批量对账，不零星改。CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展（CT.14），修它要改两处按名查找、插件 skill 与版本，超出范围，停下来问用户 |
 | 2026-12-13 | 改写 `CImportedTypeNameSpellingEngineTests` 的两条拼写用例 | 它们在 `__C.AGWeakAttribute` 的类型条目里找扩展；拆分后 AttributeGraph 自己写的一致性在一致性条目里，测试改为分两个条目核对拼写，本意（声明、成员、扩展拼写一致）不变 |
+| 2026-12-14 | Implemented，编号 0129 | 两次合并已随 `next` 推送。检查点 C1 还没验收：功能分支与 worktree 先留着，有问题在那里修。文档判断同 2026-12-13「实现完成」一行：不另写指南，新术语已进术语表 |

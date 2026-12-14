@@ -160,18 +160,18 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> Filter Scope 筛出 C 导入类型</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0129</span></p>
+  <h1><span class="proposal-number">0129</span> Filter Scope 筛出 C 导入类型</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-13</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
     <div><dt>创建日期</dt><dd>2026-12-13</dd></div>
     <div><dt>作者</dt><dd>JH</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>所属愿景</dt><dd>无</dd></div>
     <div><dt>关联提案</dt><dd><a href="0049-scope-filter-all-object-properties.md">0049</a>、<a href="0085-filter-scope-memory.md">0085</a></dd></div>
-    <div><dt>原文</dt><dd><code>draft-c-imported-type-filter.md</code></dd></div>
-    <div><dt>实现分支</dt><dd><code>feature/c-imported-type-filter</code>，从 <code>next</code> 切出，worktree 在 <code>.worktrees/RuntimeViewer-CImportedTypeFilter</code></dd></div>
+    <div><dt>原文</dt><dd><code>0129-c-imported-type-filter.md</code></dd></div>
+    <div><dt>实现分支</dt><dd><code>feature/c-imported-type-filter</code>，从 <code>next</code> 切出，已合进 <code>next</code>；worktree 在 <code>.worktrees/RuntimeViewer-CImportedTypeFilter</code>，等检查点 C1 验收后再删</dd></div>
   </dl>
 </header>
 
@@ -209,9 +209,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="decide">
   <h2>要你定</h2>
   <div class="callout">
-    <p class="callout-title">实现已完成，等你看过效果</p>
+    <p class="callout-title">已落地 next，等你验收</p>
     <ol>
-      <li>检查点 C1：用这次的 Debug 构建打开 SwiftUI，把 Imported from C 设成 Exclude 与 Only 各看一次。看过后用 <code>finish-feature</code> 收尾。</li>
+      <li>检查点 C1：用这次的 Debug 构建打开 SwiftUI，把 Imported from C 设成 Exclude 与 Only 各看一次。功能分支与 worktree 先留着，有问题在那里修。</li>
     </ol>
   </div>
 </section>
@@ -549,7 +549,7 @@ RuntimeViewerUsingAppKit
   </ol>
   <div class="callout callout-note">
     <p class="callout-title">C1. 检查点：在真实镜像里排除 C 导入类型 —— 依赖：步骤 1、2</p>
-    <p>验收：要你看：用这次的 Debug 构建打开 SwiftUI，Filter Scope 里把 <strong>Imported from C</strong> 设成 Exclude，列表里不再有 <code>__C.</code> 开头的类型条目，<code>NSControlSize</code> 的扩展条目还在；设成 Only，只剩 <code>__C.</code> 类型条目。证据：（等你看过后填）</p>
+    <p>验收：要你看：用这次的 Debug 构建打开 SwiftUI，Filter Scope 里把 <strong>Imported from C</strong> 设成 Exclude，列表里不再有 <code>__C.</code> 开头的类型条目，<code>NSControlSize</code> 的扩展条目还在；设成 Only，只剩 <code>__C.</code> 类型条目。证据：落地时还没看，待用户验收</p>
   </div>
 </section>
 
@@ -589,6 +589,7 @@ RuntimeViewerUsingAppKit
           <tr><td class="numeric">2026-12-13</td><td>自审第 3 轮</td><td>索引行补上 CF 类型；模块地图的行号按它的核对基准对账；CLI 与 MCP 按名字拿不到镜像给 C 类型写的扩展，超出范围，问用户</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审第 2 轮</td><td>位值表补新标志、模块地图改计数；证据补上修复后的运行；写清成员地址与描述符不在本镜像时的种类；拼写测试补「同一份接口里拼写一致」</td></tr>
           <tr><td class="numeric">2026-12-13</td><td>自审</td><td>见 <code>KnownIssues/2026-12-13-c-imported-type-filter-review-findings.md</code></td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Implemented，编号 0129</td><td>两次合并已随 <code>next</code> 推送；检查点 C1 还没验收，功能分支与 worktree 先留着。不另写指南，新术语已进术语表</td></tr>
         </tbody>
       </table>
       </div>

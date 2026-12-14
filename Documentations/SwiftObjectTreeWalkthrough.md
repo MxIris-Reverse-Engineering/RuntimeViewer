@@ -100,7 +100,7 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 
 「在不在」只按**键是否相等**判断。所以同一个类型的扩展，可能一部分并入、一部分单独列出（第 7 节的 SwiftUI）。
 
-**C 导入类型例外**（提案 [`c-imported-type-filter`](Evolutions/draft-c-imported-type-filter.md)）。描述符在 `__C` 或
+**C 导入类型例外**（提案 [`c-imported-type-filter`](Evolutions/0129-c-imported-type-filter.md)）。描述符在 `__C` 或
 `__C_Synthesized` 里的类型（导入的结构体、枚举，以及导入成类的 Core Foundation 类型），节点带 `RuntimeObject.Properties.isCImported`，
 侧栏的 Filter Scope 用它一键排除或只看。本镜像只是带着它们描述符的副本，所以本镜像给它们写的扩展与协议遵循不并入，单独列成扩展节点与遵循节点，
 类型节点只留导入的声明和 ClangImporter 合成的遵循。这些扩展节点与遵循节点的种类按类型的描述符取（`extensionEntryKind(of:)`、

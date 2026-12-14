@@ -1,6 +1,6 @@
 # 2026-12-13 Filter Scope 筛出 C 导入类型的自审
 
-来由：提案 [`c-imported-type-filter`](../Evolutions/draft-c-imported-type-filter.md)
+来由：提案 [`c-imported-type-filter`](../Evolutions/0129-c-imported-type-filter.md)
 实现完成后，对 `feature/c-imported-type-filter` 相对 `next`（`10a4c363`，提交提案的那个提交）的全部改动做多轮独立审查：
 每轮新开一个审查者，只给 diff 范围、提案、agent 指令文件与已裁决清单。每条发现按四问核实：能否复现、`next` 上有没有、
 值不值得修、以前修过没有。涉及的代码与文档都是这条分支新写或新改的，所以「`next` 上有没有」一律是没有；
