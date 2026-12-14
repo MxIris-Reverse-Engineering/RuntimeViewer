@@ -6,34 +6,23 @@ import Testing
 /// share of the row, never narrower than the minimum, past which the row scrolls.
 @Suite("EditorTabStripMetrics")
 struct EditorTabStripMetricsTests {
-    @Test("the row is the strip less its insets and the add button")
-    func rowWidthLeavesRoomForTheInsetsAndTheAddButton() {
-        let stripWidth: CGFloat = 402
-        let expected = stripWidth - EditorTabStripMetrics.horizontalInset * 2 - EditorTabStripMetrics.addButtonWidth
-        #expect(EditorTabStripMetrics.rowWidth(inStripWidth: stripWidth) == expected)
-        #expect(EditorTabStripMetrics.rowWidth(inStripWidth: 10) == 0)
-    }
-
     @Test("tabs share the row equally while they fit")
     func itemWidthFillsTheRowEqually() {
         let rowWidth: CGFloat = 606
         let width = EditorTabStripMetrics.itemWidth(forItemCount: 3, rowWidth: rowWidth)
         #expect(width == 198)
         #expect(width * 3 + EditorTabStripMetrics.itemSpacing * 2 == rowWidth)
-        #expect(!EditorTabStripMetrics.scrollsHorizontally(itemCount: 3, rowWidth: rowWidth))
     }
 
-    @Test("tabs stop at the minimum width and the row scrolls")
-    func itemWidthStopsAtTheMinimumAndScrolls() {
+    @Test("tabs stop at the minimum width, past which the row scrolls")
+    func itemWidthStopsAtTheMinimum() {
         let rowWidth: CGFloat = 350
         #expect(EditorTabStripMetrics.itemWidth(forItemCount: 3, rowWidth: rowWidth) == EditorTabStripMetrics.minimumItemWidth)
-        #expect(EditorTabStripMetrics.scrollsHorizontally(itemCount: 3, rowWidth: rowWidth))
-        #expect(!EditorTabStripMetrics.scrollsHorizontally(itemCount: 2, rowWidth: rowWidth))
+        #expect(EditorTabStripMetrics.itemWidth(forItemCount: 2, rowWidth: rowWidth) == 172)
     }
 
-    @Test("an empty row neither scrolls nor divides by zero")
+    @Test("an empty row does not divide by zero")
     func emptyRow() {
         #expect(EditorTabStripMetrics.itemWidth(forItemCount: 0, rowWidth: 300) == EditorTabStripMetrics.minimumItemWidth)
-        #expect(!EditorTabStripMetrics.scrollsHorizontally(itemCount: 0, rowWidth: 300))
     }
 }

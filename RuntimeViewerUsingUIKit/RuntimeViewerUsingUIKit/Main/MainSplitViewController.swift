@@ -75,21 +75,32 @@ class MainSplitViewController: UISplitViewController {
         viewController(for: .secondary) as? ContentNavigationController
     }
 
-    /// ⌘T, ⌘W, ⌘⇧[ and ⌘⇧], as the Mac's File and Window menus have them. Declared here, at the
-    /// top of every responder chain in the window, so the sidebar having the focus does not take
-    /// them away; each goes to the pane.
+    /// ⌘T, ⌘W, ⌘⇧[ and ⌘⇧], as the Mac's File and Window menus have them, after the split view's
+    /// own. Declared here, at the top of every responder chain in the window, so the sidebar having
+    /// the focus does not take them away; each goes to the pane. The bracket keys are registered a
+    /// second time, hidden, by the characters Shift makes of them on a US layout (`{`, `}`), so that
+    /// either way the system reports the key press it matches.
     override var keyCommands: [UIKeyCommand]? {
-        [
+        let tabCommands = [
             UIKeyCommand(title: "New Tab", action: #selector(newTab(_:)), input: "t", modifierFlags: .command),
             UIKeyCommand(title: "Close Tab", action: #selector(closeTab(_:)), input: "w", modifierFlags: .command),
             UIKeyCommand(title: "Show Previous Tab", action: #selector(showPreviousTab(_:)), input: "[", modifierFlags: [.command, .shift]),
             UIKeyCommand(title: "Show Next Tab", action: #selector(showNextTab(_:)), input: "]", modifierFlags: [.command, .shift]),
+            UIKeyCommand(title: "Show Previous Tab", action: #selector(showPreviousTab(_:)), input: "{", modifierFlags: [.command, .shift], attributes: .hidden),
+            UIKeyCommand(title: "Show Next Tab", action: #selector(showNextTab(_:)), input: "}", modifierFlags: [.command, .shift], attributes: .hidden),
         ]
+        return (super.keyCommands ?? []) + tabCommands
     }
 
     /// Close Tab only while the pane has another tab: ⌘W with a single tab is left to the system,
-    /// which closes the window. The previous and next tab need a second tab too.
+    /// which closes the window. The previous and next tab need a second tab too. None of them while
+    /// something is presented over the window — the settings — whose responder chain runs through
+    /// this controller: ⌘W there must not close a tab behind it.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        let isTabCommand = [#selector(newTab(_:)), #selector(closeTab(_:)), #selector(showPreviousTab(_:)), #selector(showNextTab(_:))].contains(action)
+        if isTabCommand, presentedViewController != nil {
+            return false
+        }
         switch action {
         case #selector(newTab(_:)):
             return contentNavigationController != nil

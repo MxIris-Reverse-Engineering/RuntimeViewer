@@ -19,6 +19,14 @@ extension TabStripView {
 
         private var closeHandler: (() -> Void)?
 
+        /// The selected tab's title: the footnote size, semibold, scaled with Dynamic Type. A weight
+        /// added to a text style's descriptor is not always honoured, so the font is made at the size
+        /// and scaled instead.
+        private static var selectedTitleFont: UIFont {
+            let footnoteSize = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
+            return UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: footnoteSize, weight: .semibold))
+        }
+
         private var isSelectedTab = false
 
         private var isHovered = false {
@@ -134,9 +142,7 @@ extension TabStripView {
             }
             capsuleView.backgroundColor = isSelected ? .secondarySystemFill : .clear
             titleLabel.textColor = isSelected ? .label : .secondaryLabel
-            titleLabel.font = isSelected
-                ? UIFont.preferredFont(forTextStyle: .footnote).withWeight(.semibold)
-                : .preferredFont(forTextStyle: .footnote)
+            titleLabel.font = isSelected ? Self.selectedTitleFont : .preferredFont(forTextStyle: .footnote)
             accessibilityLabel = title
             accessibilityTraits = isSelected ? [.button, .selected] : .button
             updateCloseButtonVisibility()
@@ -156,16 +162,6 @@ extension TabStripView {
             }
         }
         #endif
-    }
-}
-
-extension UIFont {
-    /// The font with its weight changed, keeping its text style and size.
-    fileprivate func withWeight(_ weight: UIFont.Weight) -> UIFont {
-        let descriptor = fontDescriptor.addingAttributes([
-            .traits: [UIFontDescriptor.TraitKey.weight: weight],
-        ])
-        return UIFont(descriptor: descriptor, size: 0)
     }
 }
 

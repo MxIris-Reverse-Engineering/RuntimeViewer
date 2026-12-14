@@ -252,7 +252,7 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 | [0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md) | Implemented | 第五步里的一项：iOS 普通版的内容区换成重建版 SourceEditor（iOS 单钉 26.6 线）；SourceEditor 页的点击跳转（点一下弹出的菜单里的 Jump to Definition）提前做了，内容协调器只接 `.open`；注释标签与其余路由仍等第四步 |
 | [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) | Implemented | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
 | [0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md) | Implemented | 第五步 5a 的第一篇：导航栈即当前标签的历史、前进按钮与它的历史菜单、导航栏的标签菜单；侧栏行与内容区链接上单栏窗口能执行的对象命令（链接上不含 Open Generated Interface）、内容页的 Generated Interface 切换、`UITextView` 内容页的链接 |
-| [draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md) | Accepted | 第五步 5a 的标签部分：内容页导航栏下与 Mac 相同的标签条取代 0128 的标签菜单按钮，iPhone 与 iPad 都用 |
+| [draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md) | In Progress | 第五步 5a 的标签部分：内容页导航栏下与 Mac 相同的标签条取代 0128 的标签菜单按钮，iPhone 与 iPad 都用 |
 | [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) | Accepted | 第五步 5b 的书签、Find（含交叉引用，不含 find pattern）与 Report（含按来源的引擎符号），设置加 Indexing 与 Search；Filter Scope 与 iOS 的派生数据留待以后 |
 
 ---

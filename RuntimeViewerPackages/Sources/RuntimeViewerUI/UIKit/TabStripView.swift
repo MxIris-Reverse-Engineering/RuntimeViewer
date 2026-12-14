@@ -8,10 +8,12 @@ import UIKit
 /// selects a tab, a long press brings up the menu `menuProvider` gives, and a long press that moves
 /// drags the tab to another place in the row.
 ///
-/// The strip decides nothing: it reports what the user does through its handlers and shows what
+/// The strip decides little: it reports what the user does through its handlers and shows what
 /// `apply(items:selectedIdentifier:animated:)` hands it. A tab the user closes stays until the next
-/// `apply` leaves it out, and so does the order a drag left — the owner's next list puts the row in
-/// place. Items are matched by `identifier`, so a tab whose title changes keeps its cell.
+/// `apply` leaves it out. A drag moves the tab in the row as it drops and reports the new order; the
+/// owner's next list confirms it, or puts the row back. Items are matched by `identifier`, so a tab
+/// whose title changes keeps its cell. The row and the add button keep inside the strip's safe area,
+/// clear of a landscape iPhone's sensor housing.
 ///
 /// How wide the tabs are is the owner's to say (`Metrics.itemWidth`): the iOS family's metrics live
 /// in RuntimeViewerAppCore, where they are tested, and this view knows nothing of the app.
@@ -89,6 +91,8 @@ public final class TabStripView: UIView {
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.alwaysBounceHorizontal = false
         collectionView.contentInset = .zero
+        // The strip lays the row out inside its own safe area; the row adds none of its own.
+        collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.delegate = self
         collectionView.dragDelegate = self
         collectionView.dropDelegate = self
@@ -104,13 +108,6 @@ public final class TabStripView: UIView {
             guard let self, let cell = cell as? Cell, let item = self.itemsByIdentifier[identifier] else { return cell }
             configure(cell, with: item)
             return cell
-        }
-        dataSource.reorderingHandlers.canReorderItem = { _ in true }
-        dataSource.reorderingHandlers.didReorder = { [weak self] transaction in
-            guard let self else { return }
-            let reorderedIdentifiers = transaction.finalSnapshot.itemIdentifiers
-            items = reorderedIdentifiers.compactMap { self.itemsByIdentifier[$0] }
-            reorderHandler?(reorderedIdentifiers)
         }
         return dataSource
     }()
@@ -144,12 +141,12 @@ public final class TabStripView: UIView {
         }, for: .primaryActionTriggered)
 
         collectionView.snp.makeConstraints { make in
-            make.leading.equalToSuperview().inset(metrics.horizontalInset)
+            make.leading.equalTo(safeAreaLayoutGuide).inset(metrics.horizontalInset)
             make.top.bottom.equalToSuperview()
             make.trailing.equalTo(addButton.snp.leading).offset(-metrics.horizontalInset)
         }
         addButton.snp.makeConstraints { make in
-            make.trailing.equalToSuperview().inset(metrics.horizontalInset)
+            make.trailing.equalTo(safeAreaLayoutGuide).inset(metrics.horizontalInset)
             make.centerY.equalToSuperview()
             make.width.equalTo(metrics.addButtonWidth)
             make.height.equalTo(metrics.height)
@@ -173,6 +170,8 @@ public final class TabStripView: UIView {
     /// Shows `items` in their order with the tab of `selectedIdentifier` selected, animating the tabs
     /// that came, went or moved, and brings the selected tab into view.
     public func apply(items: [Item], selectedIdentifier: AnyHashable?, animated: Bool) {
+        // A list the row shows already — the owner confirming the order a drag left — changes nothing.
+        guard items != self.items || selectedIdentifier != self.selectedIdentifier else { return }
         let previousIdentifiers = self.items.map(\.identifier)
         let previousSelectedIdentifier = self.selectedIdentifier
         let previousItemsByIdentifier = itemsByIdentifier
@@ -276,7 +275,25 @@ extension TabStripView: UICollectionViewDragDelegate, UICollectionViewDropDelega
     }
 
     public func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: UICollectionViewDropCoordinator) {
-        // The data source's reordering handlers move the tab and report the new order.
+        // The tab moves in the row now, so that the drop lands where the user let go; the owner hears
+        // of the new order after the row shows it, and its next list confirms it or puts it back.
+        guard let dropItem = coordinator.items.first,
+              let sourceIndexPath = dropItem.sourceIndexPath,
+              let destinationIndexPath = coordinator.destinationIndexPath,
+              items.indices.contains(sourceIndexPath.item)
+        else { return }
+        var reorderedItems = items
+        let movedItem = reorderedItems.remove(at: sourceIndexPath.item)
+        let destinationIndex = min(destinationIndexPath.item, reorderedItems.count)
+        reorderedItems.insert(movedItem, at: destinationIndex)
+        items = reorderedItems
+
+        var snapshot = NSDiffableDataSourceSnapshot<Int, AnyHashable>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(reorderedItems.map(\.identifier), toSection: 0)
+        dataSource.apply(snapshot, animatingDifferences: false)
+        coordinator.drop(dropItem.dragItem, toItemAt: IndexPath(item: destinationIndex, section: 0))
+        reorderHandler?(reorderedItems.map(\.identifier))
     }
 }
 

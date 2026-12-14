@@ -445,3 +445,9 @@ when picking up follow-up work.
   map's line numbers left to its own reconciliation; and the command-line tool and MCP no
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-14-ios-editor-tab-strip-review-findings.md](2026-12-14-ios-editor-tab-strip-review-findings.md) —
+  multi-round self-review of proposal `draft-ios-editor-tab-strip` (the iOS family's tab strip under the
+  content page's navigation bar) on `feature/ios-editor-tab-strip`. `TS.1`–`TS.12` from the first round:
+  the strip kept inside the safe area, a drag reordered by the strip itself on drop, the unused width
+  helpers removed, the tab keyboard commands made to keep the split view's own and to stay off while
+  the settings are presented, and the proposal's test names and signatures put right.
