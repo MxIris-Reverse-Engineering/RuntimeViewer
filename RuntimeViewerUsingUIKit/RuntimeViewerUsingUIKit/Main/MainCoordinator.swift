@@ -101,10 +101,10 @@ extension MainCoordinator: UISplitViewControllerDelegate {
 
     func splitViewControllerDidCollapse(_ svc: UISplitViewController) {}
 
-    /// The content column gets its pages back. Back to the lists in a collapsed split view pops the
-    /// content pages off the shared stack while the history stays, so a window widened after that
-    /// can show an empty content column; lining the column up with the active tab again puts the
-    /// pages there, and changes nothing when they are there already.
+    /// The content column is lined up with the active tab again. Back to the lists in a collapsed
+    /// split view pops the nested content navigation controller off the sidebar's stack with its
+    /// pages still on it, so this usually changes nothing; it covers a column whose pages a route
+    /// changed while it was off screen.
     func splitViewControllerDidExpand(_ svc: UISplitViewController) {
         editorAreaCoordinator.trigger(.sync)
     }

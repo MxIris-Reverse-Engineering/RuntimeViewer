@@ -68,6 +68,12 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
 
     var paneBarButtonItems: [UIBarButtonItem] = []
 
+    /// The editor view, a scroll view, once the page has made it.
+    var edgeEffectScrollView: UIScrollView? {
+        guard isViewLoaded else { return nil }
+        return bridge?.editorView as? UIScrollView
+    }
+
     init(navigationStackStep: NavigationStackStep) {
         self.navigationStackStep = navigationStackStep
         super.init(nibName: nil, bundle: nil)

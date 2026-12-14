@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> iOS 的编辑区标签条</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-ios-editor-tab-strip.md</code></dd></div>
@@ -198,9 +198,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="decide">
   <h2>要你定</h2>
   <div class="callout">
-    <p class="callout-title">批准这份方案即可开工（轻量档）</p>
+    <p class="callout-title">已实现，等你看过再收尾</p>
     <ol>
-      <li>按这份方案实现标签条吗？产品上的两个问题（iPhone 与 iPad 都用、照 Mac 两个以上标签才出现）已经定了。</li>
+      <li>两个以上标签时的样子、点选、长按菜单、拖动排序、关闭、「+」与 iPad 键盘命令都要手指或键盘才看得到，请在模拟器或真机上看一遍。</li>
     </ol>
   </div>
 </section>
@@ -359,14 +359,14 @@ UISplitViewController                    UISplitViewController
     <div class="details-body">
 <pre><code><span class="token-keyword">public enum</span> <span class="token-type">EditorTabDirection</span>: <span class="token-type">Sendable</span> { <span class="token-keyword">case</span> previous, next }
 
-<span class="token-keyword">public struct</span> <span class="token-type">EditorTabStripMetrics</span>: <span class="token-type">Sendable</span> {
+<span class="token-keyword">public enum</span> <span class="token-type">EditorTabStripMetrics</span> {
     <span class="token-keyword">public static let</span> height: <span class="token-type">CGFloat</span> = 36
     <span class="token-keyword">public static let</span> minimumItemWidth: <span class="token-type">CGFloat</span> = 120
     <span class="token-keyword">public static let</span> itemSpacing: <span class="token-type">CGFloat</span> = 6
     <span class="token-keyword">public static let</span> horizontalInset: <span class="token-type">CGFloat</span> = 8
     <span class="token-keyword">public static let</span> addButtonWidth: <span class="token-type">CGFloat</span> = 36
-    <span class="token-keyword">public static func</span> itemWidth(forItemCount itemCount: <span class="token-type">Int</span>, availableWidth: <span class="token-type">CGFloat</span>) -&gt; <span class="token-type">CGFloat</span>
-    <span class="token-keyword">public static func</span> scrollsHorizontally(itemCount: <span class="token-type">Int</span>, availableWidth: <span class="token-type">CGFloat</span>) -&gt; <span class="token-type">Bool</span>
+    <span class="token-keyword">public static let</span> verticalInset: <span class="token-type">CGFloat</span> = 3
+    <span class="token-keyword">public static func</span> itemWidth(forItemCount itemCount: <span class="token-type">Int</span>, rowWidth: <span class="token-type">CGFloat</span>) -&gt; <span class="token-type">CGFloat</span>
 }
 
 <span class="token-comment">// EditorPaneViewModel</span>
@@ -381,6 +381,8 @@ UISplitViewController                    UISplitViewController
 }
 
 <span class="token-keyword">public final class</span> <span class="token-type">EditorTabStripAdapter</span>: <span class="token-type">NSObject</span> {
+    <span class="token-keyword">public init</span>()   <span class="token-comment">// makes the strip, measured by EditorTabStripMetrics</span>
+    <span class="token-keyword">public let</span> tabStripView: <span class="token-type">TabStripView</span>
     <span class="token-keyword">public func</span> apply(_ snapshot: <span class="token-type">TabBarSnapshot</span>)
     <span class="token-keyword">public var</span> tabSelected, tabClosed: <span class="token-type">Signal</span>&lt;<span class="token-type">DocumentTab.ID</span>&gt;
     <span class="token-keyword">public var</span> tabsReordered: <span class="token-type">Signal</span>&lt;[<span class="token-type">DocumentTab.ID</span>]&gt;
@@ -434,7 +436,12 @@ UISplitViewController                    UISplitViewController
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <ul>
+    <li>iOS、越狱版、visionOS 三个 App 与 Tuist 的 Mac App 都编过。</li>
+    <li>AppCore + AppUI 全量 1239 例：失败的 7 例都是这台机器的既有红灯，满载才红的两组单独重跑全过；新加与改过的测试全过，单标签那条在去掉守卫时变红。</li>
+    <li>模拟器（只启动与截图）：只有一个标签时导航栏右侧只剩前进键、没有标签条。</li>
+    <li>没验证：两个以上标签时的交互（要点击或键盘）、iOS 18–25 上的嵌套、侧滑返回到一半取消。</li>
+  </ul>
 </section>
 
 <section id="follow-ups">
@@ -449,7 +456,7 @@ UISplitViewController                    UISplitViewController
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>7 条，最近一条：标签条不自己删标签，等快照</summary>
+    <summary>14 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -462,6 +469,13 @@ UISplitViewController                    UISplitViewController
           <tr><td class="numeric">2026-12-14</td><td>显示规则照 Mac，去掉标签按钮，条尾加「+」</td><td>用户选定照 Mac；iOS 常没有键盘，补一个 Mac 没有的「+」</td></tr>
           <tr><td class="numeric">2026-12-14</td><td>背景透明、iOS 26 起挂滚动边缘交互</td><td>不透明背景是色带；交互让边缘模糊盖住标签条</td></tr>
           <tr><td class="numeric">2026-12-14</td><td>标签条不自己删标签，等快照</td><td>iOS 不需要 Mac 那种指针下保持宽度，以快照为准更简单</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Accepted / In Progress</td><td>用户批准；当前会话里做、不带验收，可启动模拟器截图</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td><code>EditorTabStripMetrics</code> 改成 enum、按行宽算</td><td>视图从自己的布局量出行宽交给 <code>itemWidth</code></td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 1 轮自审后</td><td>拖动由 <code>performDrop</code> 自己挪；行与「+」贴安全区；删掉没人用的宽度函数；键盘命令拼上分栏自己的、加 <code>{</code> <code>}</code> 变体、弹出设置时不接</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 2 轮自审后</td><td>在 iOS 26.5 上补测嵌套；文档对齐拖动的实际做法；布局时给栈上全部页面补设安全区</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 3 轮自审后</td><td>单标签测试直接断言没有相邻标签；两个属性改 private；镜像类标签用种类的颜色；封顶动态字体</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>删掉 <code>SystemSymbol.squareOnSquare</code> 与 <code>xmark</code></td><td>只给被去掉的标签按钮用</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>实现完成，待用户看过后收尾</td><td>三轮自审共 22 条，全部已修或已裁决；最后一轮的修复没有复审</td></tr>
         </tbody>
       </table>
       </div>

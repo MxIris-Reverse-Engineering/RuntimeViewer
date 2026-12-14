@@ -1,38 +1,44 @@
 #if canImport(UIKit)
 
 import UIKit
+import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
 /// The content column's navigation controller, the window's one editor pane: its stack is the active
 /// tab's history a page per step (`ContentCoordinator`), and it is bound to the pane's
-/// `EditorPaneViewModel` (`EditorAreaCoordinator`), whose bar items every page carries.
+/// `EditorPaneViewModel` (`EditorAreaCoordinator`).
 ///
-/// Back is the system's back button, its menu and the swipe; Forward and Tabs are the pane's own
-/// items, made once per page by `makePaneBarButtonItems()` and kept up to date with the pane for as
-/// long as the page holds them.
+/// Back is the system's back button, its menu and the swipe; Forward is the pane's own item, made once
+/// per page by `makePaneBarButtonItems()` and kept up to date with the pane for as long as the page
+/// holds it. The pane's tabs are the tab strip under the navigation bar (proposal
+/// `ios-editor-tab-strip`), shown while some pane has a second tab, as the Mac's tab bar is.
+///
+/// The strip is a subview of this controller's view, in front of the pages, so it stays where it is
+/// while pages are pushed and popped. It sits under the navigation bar on screen: this controller's
+/// own, or — when a collapsed split view has put this whole controller on the sidebar's stack, its own
+/// bar hidden off screen — the sidebar's. While it shows, every page's safe area starts below it.
 class ContentNavigationController: UINavigationController {
     private(set) var viewModel: EditorPaneViewModel?
 
     private let disposeBag = DisposeBag()
 
+    private let tabStripAdapter = EditorTabStripAdapter()
+
     private let forwardClickedRelay = PublishRelay<Void>()
 
     private let navigationHistorySelectedRelay = PublishRelay<Int>()
 
-    private let tabSelectedRelay = PublishRelay<DocumentTab.ID>()
-
-    private let tabClosedRelay = PublishRelay<DocumentTab.ID>()
-
     private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
 
-    private let newTabClickedRelay = PublishRelay<Void>()
+    private let newTabRequestedRelay = PublishRelay<Void>()
+
+    private let tabCloseRequestedRelay = PublishRelay<DocumentTab.ID>()
+
+    private let adjacentTabRequestedRelay = PublishRelay<EditorTabDirection>()
 
     /// Every Forward item a page still holds; each is updated as the pane's history changes.
     private let forwardItems = NSHashTable<UIBarButtonItem>.weakObjects()
-
-    /// Every Tabs item a page still holds; each gets a new menu as the pane's tabs change.
-    private let tabsItems = NSHashTable<UIBarButtonItem>.weakObjects()
 
     /// The latest state of the pane, which an item made after it changed starts from.
     private var canGoForward = false
@@ -41,19 +47,78 @@ class ContentNavigationController: UINavigationController {
 
     private var tabBarSnapshot = TabBarSnapshot(items: [], activeIndex: -1)
 
+    private var tabStripView: TabStripView {
+        tabStripAdapter.tabStripView
+    }
+
+    /// Whether the tab strip shows: some pane has a second tab (`EditorPaneViewModel.Output.isTabBarHidden`).
+    private var isTabStripShown = false {
+        didSet {
+            guard isTabStripShown != oldValue else { return }
+            tabStripView.isHidden = !isTabStripShown
+            applyTabStripInset(to: viewControllers)
+        }
+    }
+
+    /// The scroll edge effect's view of the strip, iOS 26 and visionOS 26 on: kept pointed at the
+    /// page on top, so that a page whose content runs under the strip gets the edge effect under it.
+    private var scrollEdgeElementContainerInteraction: UIInteraction?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tabStripView.isHidden = !isTabStripShown
+        view.addSubview(tabStripView)
+        if #available(iOS 26.0, visionOS 26.0, *) {
+            let interaction = UIScrollEdgeElementContainerInteraction()
+            interaction.edge = .top
+            tabStripView.addInteraction(interaction)
+            scrollEdgeElementContainerInteraction = interaction
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Every page on the stack again: a page an interactive pop took off and then gave back missed
+        // a change of the strip's visibility made while it was off the stack.
+        applyTabStripInset(to: viewControllers)
+        layoutTabStrip()
+        updateScrollEdgeEffectScrollView()
+    }
+
+    override func pushViewController(_ viewController: UIViewController, animated: Bool) {
+        applyTabStripInset(to: [viewController])
+        super.pushViewController(viewController, animated: animated)
+    }
+
+    override func setViewControllers(_ viewControllers: [UIViewController], animated: Bool) {
+        applyTabStripInset(to: viewControllers)
+        super.setViewControllers(viewControllers, animated: animated)
+    }
+
     func setupBindings(for viewModel: EditorPaneViewModel) {
         self.viewModel = viewModel
         let input = EditorPaneViewModel.Input(
-            tabSelected: tabSelectedRelay.asSignal(),
-            tabClosed: tabClosedRelay.asSignal(),
+            tabSelected: tabStripAdapter.tabSelected,
+            tabClosed: Signal.merge(tabStripAdapter.tabClosed, tabCloseRequestedRelay.asSignal()),
             closeButtonClicked: .empty(),
             backgroundClicked: .empty(),
             tabCommandChosen: tabCommandChosenRelay.asSignal(),
+            tabsReordered: tabStripAdapter.tabsReordered,
             forwardClicked: forwardClickedRelay.asSignal(),
             navigationHistorySelected: navigationHistorySelectedRelay.asSignal(),
-            newTabClicked: newTabClickedRelay.asSignal()
+            newTabClicked: Signal.merge(tabStripAdapter.newTabClicked, newTabRequestedRelay.asSignal()),
+            adjacentTabRequested: adjacentTabRequestedRelay.asSignal()
         )
         let output = viewModel.transform(input)
+
+        tabStripAdapter.menuProvider = { [weak self, weak viewModel] tabID in
+            guard let self, let viewModel else { return nil }
+            let title = tabBarSnapshot.items.first { $0.id == tabID }?.title ?? ""
+            return EditorTabStripAdapter.menu(for: viewModel.commands(forTab: tabID), title: title) { [weak self] command in
+                guard let self else { return }
+                tabCommandChosenRelay.accept((command, tabID))
+            }
+        }
 
         output.canGoForward.driveOnNext { [weak self] canGoForward in
             guard let self else { return }
@@ -76,75 +141,52 @@ class ContentNavigationController: UINavigationController {
         output.tabBarSnapshot.driveOnNext { [weak self] tabBarSnapshot in
             guard let self else { return }
             self.tabBarSnapshot = tabBarSnapshot
-            for tabsItem in tabsItems.allObjects {
-                tabsItem.menu = makeTabsMenu()
-            }
+            tabStripAdapter.apply(tabBarSnapshot)
+        }
+        .disposed(by: disposeBag)
+
+        output.isTabBarHidden.driveOnNext { [weak self] isTabBarHidden in
+            guard let self else { return }
+            isTabStripShown = !isTabBarHidden
         }
         .disposed(by: disposeBag)
     }
 
-    /// The pane's items for one page's navigation bar, rightmost first: Tabs, then Forward. Each
-    /// page gets its own, as a bar item belongs to one navigation item.
+    // MARK: - Commands from the keyboard
+
+    /// ⌘T: a new tab after the active one.
+    func requestNewTab() {
+        newTabRequestedRelay.accept(())
+    }
+
+    /// Whether ⌘W closes a tab: the pane has another tab to show. The pane keeps its last tab, so
+    /// with one tab ⌘W is left to the system, which closes the window.
+    var canCloseActiveTab: Bool {
+        tabBarSnapshot.items.count > 1 && tabBarSnapshot.items.indices.contains(tabBarSnapshot.activeIndex)
+    }
+
+    /// ⌘W: the active tab closes.
+    func requestClosingActiveTab() {
+        guard canCloseActiveTab else { return }
+        tabCloseRequestedRelay.accept(tabBarSnapshot.items[tabBarSnapshot.activeIndex].id)
+    }
+
+    /// Whether ⌘⇧[ and ⌘⇧] have another tab to go to.
+    var canShowAdjacentTab: Bool {
+        tabBarSnapshot.items.count > 1
+    }
+
+    /// ⌘⇧[ and ⌘⇧]: the tab before or after the active one, wrapping around.
+    func requestAdjacentTab(_ direction: EditorTabDirection) {
+        adjacentTabRequestedRelay.accept(direction)
+    }
+
+    // MARK: - The pane's bar items
+
+    /// The pane's items for one page's navigation bar: Forward. Each page gets its own, as a bar item
+    /// belongs to one navigation item.
     func makePaneBarButtonItems() -> [UIBarButtonItem] {
-        [makeTabsItem(), makeForwardItem()]
-    }
-
-    /// Tabs: a tap brings up the pane's tabs and the commands on them. There even with a single
-    /// tab, which is where a second one is made.
-    private func makeTabsItem() -> UIBarButtonItem {
-        let tabsItem = UIBarButtonItem(
-            title: nil,
-            image: IconDescriptor.systemSymbol(.squareOnSquare).image,
-            primaryAction: nil,
-            menu: makeTabsMenu()
-        )
-        tabsItem.accessibilityLabel = "Tabs"
-        tabsItems.add(tabsItem)
-        return tabsItem
-    }
-
-    /// The pane's tabs, as the Mac's tab bar shows them, the active one checked; then New Tab, Close
-    /// Tab and — with another tab — Close Other Tabs, both on the active tab.
-    private func makeTabsMenu() -> UIMenu {
-        let tabActions = tabBarSnapshot.items.enumerated().map { itemIndex, item in
-            let tabAction = UIAction(title: item.title, image: item.iconDescriptor?.image) { [weak self] _ in
-                guard let self else { return }
-                tabSelectedRelay.accept(item.id)
-            }
-            tabAction.state = itemIndex == tabBarSnapshot.activeIndex ? .on : .off
-            return tabAction
-        }
-
-        var commandActions: [UIMenuElement] = [
-            UIAction(title: "New Tab", image: IconDescriptor.systemSymbol(.plusSquareOnSquare).image) { [weak self] _ in
-                guard let self else { return }
-                newTabClickedRelay.accept(())
-            },
-        ]
-        if tabBarSnapshot.items.indices.contains(tabBarSnapshot.activeIndex) {
-            let activeTabID = tabBarSnapshot.items[tabBarSnapshot.activeIndex].id
-            // The window's one pane keeps its last tab (`EditorArea.closeTab(_:)`), so Close Tab is
-            // dimmed while there is no other.
-            commandActions.append(UIAction(
-                title: "Close Tab",
-                image: IconDescriptor.systemSymbol(.xmark).image,
-                attributes: tabBarSnapshot.items.count > 1 ? [] : .disabled
-            ) { [weak self] _ in
-                guard let self else { return }
-                tabClosedRelay.accept(activeTabID)
-            })
-            if tabBarSnapshot.items.count > 1 {
-                commandActions.append(UIAction(title: "Close Other Tabs") { [weak self] _ in
-                    guard let self else { return }
-                    tabCommandChosenRelay.accept((.closeOthers, activeTabID))
-                })
-            }
-        }
-
-        return UIMenu(children: [
-            UIMenu(options: .displayInline, children: tabActions),
-            UIMenu(options: .displayInline, children: commandActions),
-        ])
+        [makeForwardItem()]
     }
 
     /// Forward: a tap goes one step forward; holding it brings up the steps after the one on screen,
@@ -172,6 +214,36 @@ class ContentNavigationController: UINavigationController {
                 navigationHistorySelectedRelay.accept(historyItem.index)
             }
         })
+    }
+
+    // MARK: - The tab strip's place
+
+    /// Puts the strip under the navigation bar on screen, in front of the pages.
+    private func layoutTabStrip() {
+        let visibleNavigationBar = (isNavigationBarHidden || navigationBar.isHidden)
+            ? (navigationController?.navigationBar ?? navigationBar)
+            : navigationBar
+        let stripTop = visibleNavigationBar.convert(visibleNavigationBar.bounds, to: view).maxY
+        tabStripView.frame = CGRect(x: 0, y: stripTop, width: view.bounds.width, height: EditorTabStripMetrics.height)
+        view.bringSubviewToFront(tabStripView)
+    }
+
+    /// Makes the pages among `viewControllers` start their safe area below the strip while it shows.
+    private func applyTabStripInset(to viewControllers: [UIViewController]) {
+        let topInset = isTabStripShown ? EditorTabStripMetrics.height : 0
+        for page in viewControllers where page is ContentNavigationStackPage && page.additionalSafeAreaInsets.top != topInset {
+            page.additionalSafeAreaInsets.top = topInset
+        }
+    }
+
+    private func updateScrollEdgeEffectScrollView() {
+        guard #available(iOS 26.0, visionOS 26.0, *),
+              let interaction = scrollEdgeElementContainerInteraction as? UIScrollEdgeElementContainerInteraction
+        else { return }
+        let scrollView = (topViewController as? ContentNavigationStackPage)?.edgeEffectScrollView
+        if interaction.scrollView !== scrollView {
+            interaction.scrollView = scrollView
+        }
     }
 }
 
