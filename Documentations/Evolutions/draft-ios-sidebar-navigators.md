@@ -48,13 +48,13 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 
 - 根层书签页列出这个 engine 的镜像书签，对象层书签页列出当前镜像的对象书签，复用现有的列表页（`SidebarRootViewController`、`SidebarRuntimeObjectViewController`）各绑书签 ViewModel，点行的行为与列表页相同。
 - **加入**：镜像行（根层列表页）与对象行（对象层列表页）的长按菜单加「Add to Bookmarks」。镜像行今天没有长按菜单，这次一并加上，内容是 Mac 镜像菜单里 iOS 能做的：Open、Find in Image、Copy Name、Copy Path、Copy Full Path（不含 Show in Finder 与 Show Naming Word Cloud，前者 iOS 没有 Finder，后者词云还没到 iOS），再加 Add to Bookmarks。
-- **删除**：行的左滑删除按钮，或长按菜单里的「Remove from Bookmarks」。**排序**：按住行拖动。空时显示「No Bookmarks」。
+- **删除与排序**：书签行的长按菜单里有 Move Up、Move Down（列表没在过滤时）与 Remove from Bookmarks。不做拖动与左滑：这两张列表经 RxCocoa 的适配器绑定，数据源归适配器管。根层书签页空时显示「No Bookmarks」。
 
 ### Find
 
 页面从上到下：
 
-1. **查询参数区**：模式路径（UIKitPlus 的 `NSPopUpPathControl`，`Find ▸ Text ▸ Containing` 这样一段段的菜单，交给现有的 `FindModePathControlAdapter`，它改为 AppKitPlus 与 UIKitPlus 两边都编）；一行放范围按钮（菜单来自 `scopeMenuItems`，标题在范围非默认时着强调色，Custom Scope… 弹出范围选择）、大小写开关（`Aa`）与成员种类菜单（只在 Members 模式）。
+1. **查询参数区**：模式路径（每段一个带下拉菜单的按钮，`Find › Text › Containing`，菜单由 `FindMenus` 建）；一行放范围按钮（菜单来自 `scopeMenuItems`，标题在范围非默认时着强调色，Custom Scope… 弹出范围选择）、大小写开关（`Aa`）与成员种类菜单（只在 Members 模式）。
 2. **查询框**：一个搜索框，回车提交（`searchCommitted`），右侧显示搜索中的进度。框左侧的放大镜是菜单：最近查询（每个来源最近 10 条，与 Mac 共用存储）与 Clear Recents。查询框换模式时换占位文字。
 3. **摘要**：有结果时一行摘要（`summary`），没有时不占地方。
 4. **结果**：集合视图的大纲列表（可展开的节），行照 Mac 的样子画：图标徽标加 `RowText` 的 Find 样式（命中的那一行与强调的成员名）。展开、收起回报给 ViewModel（交叉引用的行按需加载子行）；ViewModel 给的 `FindResultsPresentation`（展开哪些、选中哪行）照做。
@@ -119,12 +119,13 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 | `…/Sidebar/SidebarCoordinator.swift` · `SidebarCoordinator` | 修改 | `.root` 推入根层协调器的容器（齿轮、打开、关闭按钮放它的导航项上），`.clickedNode` 推入对象层的；`.showFind` / `.showFindResults` / `.showReports` 交给栈顶那一层 | 两层换成导航器容器 | 4 |
 | `…/Sidebar/SidebarRootViewController.swift` | 修改 | 镜像行的长按菜单（`imageActionsInIOSFamilyWindow` 加 Add to Bookmarks），书签页用的删除与拖动排序开关 | 书签入口与书签页 | 5 |
 | `…/Sidebar/SidebarRuntimeObjectViewController.swift` | 修改 | 对象行长按菜单加 Add to Bookmarks；书签页用的删除与拖动排序开关 | 同上 | 5 |
-| `…/Sidebar/SidebarRootBookmarkViewController.swift`、`SidebarRuntimeObjectBookmarkViewController.swift` | 新增 | 两个书签页：绑书签 ViewModel 的 `moveBookmark` / `removeBookmark`、空状态 | 书签页 | 5 |
+| `…/Sidebar/SidebarRootViewController.swift` · `SidebarRootDirectoryViewController`、`SidebarRootBookmarkViewController`；`…/Sidebar/SidebarRuntimeObjectViewController.swift` · `SidebarRuntimeObjectListViewController`、`SidebarRuntimeObjectBookmarkViewController` | 新增 | 列表页加 Add to Bookmarks，书签页绑 `moveBookmark` / `removeBookmark`（菜单里的上移、下移、移除）与空状态；与基类同文件 | 书签 | 5 |
 | `…/Find/FindViewController.swift` · `FindViewController<Route>` | 新增 | iOS 的 Find 页（结构见界面原型图） | Find | 6、7 |
-| `…/Find/FindResultCell.swift` · `FindResultCell` | 新增 | 结果行：图标徽标与 Find 样式的 `RowText` | 同上 | 6 |
 | `…/Find/FindScopeChooserViewController.swift` · `FindScopeChooserViewController<Route>` | 新增 | 范围选择表单页 | 同上 | 7 |
 | `…/Main/MainCoordinator.swift` | 修改 | 跟随 `findSession.showResultsRequested`：`show(.primary)` 后让侧栏 `.showFindResults` | Find Type References 等命令显示结果 | 7 |
-| `…/Reports/ReportViewController.swift` · `ReportViewController<Route>`、`ReportCell` | 新增 | iOS 的 Report 页与行 | Report | 8 |
+| `…/Reports/ReportViewController.swift` · `ReportViewController<Route>`、`ReportCell` | 新增 | iOS 的 Report 页与行（行跟随自己的 cell view model 更新） | Report | 8 |
+| `…/RuntimeViewerAppUI/ContextMenus/RuntimeImageAction+Menu.swift` | 新增（移动） | 镜像命令的菜单标题与图标从 Mac 的 `SidebarRootViewController` 搬来，两端共用；`SystemSymbol` 加 `cloud` | iOS 镜像行的长按菜单 | 2 |
+| `…/RuntimeViewerSettingsUI/Components/Binding+AsDouble.swift` | 新增（移动） | 整数设置转 `Double` 的绑定扩展从只在 macOS 编的 `GeneralSettingsView.swift` 搬出 | Search 与 Indexing 页在 iOS 上要用 | 9 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/Components/SearchSettingsView.swift`、`IndexingSettingsView.swift` | 修改 | 去掉 `#if os(macOS)`；Indexing 的派生数据一节只在 macOS；有只在 macOS 的控件时照 0101 的做法加 UIKit 分支 | iOS 的设置页 | 9 |
 | `…/RuntimeViewerSettingsUI/SettingsViewController.swift` | 修改 | 列表加 Indexing、Search 两页 | 同上 | 9 |
 | `RuntimeViewerUsingUIKit/AGENTS.md` | 修改 | 新增 Sidebar navigators 一节（容器与两层协调器、书签、Find 的折叠规则与不做 pattern、Report、引擎符号）；Object menus 一条改为含 Find Type References；Settings 两节加两页、派生数据仍关 | 规则与代码同批 | 10 |
@@ -356,23 +357,23 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 1. **AppCore：几处补充**（完成） —— 改动地图里步骤列为 1 的各行
    - 行为：`sidebarRoutesAreAvailableOffMacOS`（iOS 构建里两个路由与 `FindNavigatorRoutable` 存在）；`iosFamilyImageActionsOmitFinderAndWordCloud`；`singlePaneObjectActionsKeepFindTypeReferences`；`collapsedFindResultReplacesHistoryWithHighlight`；`selectAtRootCarriesHighlightToContent`；`reportGroupHasEngineIconOnEveryPlatform`；Mac 的所有既有测试不变
-2. **AppUI：UIKit 上画引擎图标、Find 行与菜单** —— 第 10–18 行
+2. **AppUI：UIKit 上画引擎图标、Find 行与菜单**（完成） —— 第 10–18 行
    - 行为：`engineSymbolForThisDevice`、`engineSymbolForAttachedProcess`；Mac 的引擎图标不变；`RowTextStyle.findResult` 在 UIKit 上给出字体与颜色；`FindModePathControlAdapter` 在 iOS 编过；范围菜单与最近查询菜单的项与 Mac 一一对应
-3. **RuntimeViewerUI：`NavigatorSwitcherView`** —— 第 19 行
+3. **RuntimeViewerUI：`NavigatorSwitcherView`**（完成） —— 第 19 行
    - 行为：选中项换填充图标；点按钮回报下标；活动标记显隐；iOS、越狱版、visionOS 编过
-4. **iOS：导航器容器与两层协调器** —— 第 20–23 行
+4. **iOS：导航器容器与两层协调器**（完成） —— 第 20–23 行
    - 行为：根层四页可切换，镜像列表照旧可点进镜像；对象层四页可切换，返回回到根层；`.showFindResults` 切到栈顶层的 Find 页
-5. **iOS：书签** —— 第 24–26 行
+5. **iOS：书签**（完成） —— 第 24–26 行
    - 行为：镜像行长按出现 Open、Find in Image、Copy 三项、Add to Bookmarks；加入后出现在根层书签页；左滑删除；拖动排序后重开 App 顺序保留；对象层同理；空时显示 No Bookmarks
-6. **iOS：Find 页的查询与结果** —— 第 27–28 行
+6. **iOS：Find 页的查询与结果**（完成） —— 第 27–28 行
    - 行为：文本查询回车出结果与摘要；切模式路径换占位文字；大小写开关生效；结果可展开收起；点结果在 iPad 记进历史、在 iPhone 换掉历史且返回回到结果；长按结果出现交叉引用、Open in New Tab、Copy；过滤框过滤结果；两层的 Find 显示同一个搜索
-7. **iOS：范围、交叉引用与显示结果** —— 第 27、29–30 行
+7. **iOS：范围、交叉引用与显示结果**（完成） —— 第 27、29–30 行
    - 行为：范围菜单切换范围；Custom Scope… 弹出范围选择、Done 后生效；Callees 模式出现 Show Runtime Calls；内容区选 Find Type References 后侧栏切到 Find 页显示结果（iPhone 上退回侧栏）；镜像行 Find in Image 切到 Find 页且范围是这个镜像
-8. **iOS：Report** —— 第 31 行
+8. **iOS：Report**（完成） —— 第 31 行
    - 行为：打开 App 后 Report 列出本机 engine 的后台索引并显示进度；取消一个批次；推出语料；Only Show Work in Progress；Cancel All、Clear History 的灰显；引擎分组行有设备符号；点「Turned off in Settings」打开设置；离开页面后不再建树
-9. **设置：Indexing 与 Search 两页上 iOS** —— 第 32–33 行
+9. **设置：Indexing 与 Search 两页上 iOS**（完成） —— 第 32–33 行
    - 行为：iOS 设置列表出现两页；改动存盘（`SettingsPersistenceTests` 不变）；Indexing 页在 iOS 上没有派生数据一节
-10. **文档** —— 第 34–36 行
+10. **文档**（完成） —— 第 34–36 行
     - 行为：AGENTS.md、愿景、索引与代码一致；Wiki 没有 iOS 页面，不改
 
 每步之后：包测试（经 `queued-build`，agent 专属 scratch 路径），iOS、越狱版与 visionOS 三个 scheme 与 Mac App 各编一遍。第 4–9 步的界面行为要在模拟器上看，届时另取授权，iPhone 与 iPad 各看一遍。
@@ -407,3 +408,6 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | iOS 的模式路径不用 UIKitPlus 的 `NSPopUpPathControl` | Mac 的路径适配器用了只在 macOS 有的 cell 类型，UIKitPlus 的委托接口也不同；改为每段一个带下拉菜单的按钮（`FindMenus`），不动 Mac 的适配器 |
 | 2026-12-14 | `RuntimeEngineSymbol` 只给 iOS 用 | Mac 的引擎图标经 CoreTypes 按机型解析，比按来源选符号更准，改它会改变 Mac 的样子；iOS 另用按来源、主机与系统版本选的符号 |
 | 2026-12-14 | 加 `FindResultPlacement` | Find 与 Inspector 共用的打开函数原来只收 `SelectionRoute.Destination`，折叠时还要「换掉历史」这一种去处 |
+| 2026-12-14 | 第 1 步的提交单独编不过 iOS | 镜像命令放开后在 iOS 上调用了 `.find`，那时侧栏路由在 iOS 上仍是 `SidebarRoute` 的别名；第 4 步放开路由后恢复。提交已推送，不改写历史 |
+| 2026-12-14 | 书签不做拖动与左滑，改为菜单里的上移、下移、移除 | 两张列表经 RxCocoa 的适配器绑定，数据源归适配器，接拖动重排与左滑要换掉绑定；菜单命令用现成的 `ListMove` 就够 |
+| 2026-12-14 | 结果行不单独建单元格类型 | 用系统列表单元格加内容配置画 `RowText` 的 Find 样式就够，改动地图删掉 `FindResultCell` |

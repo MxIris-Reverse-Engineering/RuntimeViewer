@@ -114,8 +114,9 @@ yourself**: change the history with a route, and the screen follows it.
   then to the list. The rule is in the view model; the view controller only picks the input.
 - **Object menus offer only what a one-pane window can do**: `RuntimeObjectAction.actionsInSinglePaneWindow(for:)`
   on a sidebar row's long press, `actionsInSinglePaneWindow(forLinkTo:)` on a link in a content page. Neither
-  has Open in Next Editor Pane (one pane) or Find Type References (no Find yet), and a link's has no Open
-  Generated Interface, which would open the link's target unresolved. Open in New Tab on a link goes the way
+  has Open in Next Editor Pane (one pane), and a link's has no Open Generated Interface, which would open
+  the link's target unresolved. Find Type References runs the search and the window brings the sidebar
+  forward on its Find page (*Sidebar navigators* below). Open in New Tab on a link goes the way
   of Jump to Definition (`runtimeObjectOpenedInNewTab`), which resolves it. Titles and images come from
   RuntimeViewerAppUI's `RuntimeObjectAction+Menu`, as the Mac's do.
 - **The `UITextView` page has links too** — the page of the jailbroken variant, visionOS and any build
@@ -131,6 +132,43 @@ yourself**: change the history with a route, and the screen follows it.
 
 Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
 `Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`.
+
+## Sidebar navigators
+
+Each sidebar level — the image list, and an image's objects — is a `SidebarNavigatorViewController`: a row of
+navigator buttons under the navigation bar (RuntimeViewerUI's `NavigatorSwitcherView`) and the navigator on
+screen below it, in the Mac's order: the level's list, the bookmarks, Find and the Report. Background:
+`Documentations/Evolutions/draft-ios-sidebar-navigators.md`.
+
+- **Each level has a coordinator of its own, routed by the Mac's routes**: `SidebarRootCoordinator` by
+  `SidebarRootRoute`, `SidebarRuntimeObjectCoordinator` by `SidebarRuntimeObjectRoute`, which RuntimeViewerAppCore
+  now declares for every platform. `SidebarCoordinator` only pushes and pops the levels and hands `.showFind`,
+  `.showFindResults` and `.showReports` to the level on top. The routes only the Mac shows anything for — the
+  Filter Scope and Private tag popovers, revealing the object on screen — return `.none()`. Every page of a
+  level is made at once and kept, so a navigator keeps its state while another is on screen; the container
+  holds no view model, as the Mac's tab view controllers hold none.
+- **Both levels' Find and Report bind the same `FindSession` and the same engine's work**, so a search and the
+  Report survive a push or a pop. The Report's button carries an activity mark while `reportActivity` holds.
+- **Bookmarks**: image and object rows add themselves from their long-press menu (Add to Bookmarks, after the
+  image commands `imageActionsInIOSFamilyWindow(for:)` or the object commands); the bookmark pages' rows
+  offer Move Up, Move Down — while the list is not filtered — and Remove from Bookmarks. Rows are not dragged:
+  the lists are bound through RxCocoa's adapters, which own their data sources.
+- **Find** is the Mac's page laid out for UIKit: a pull-down per component of the mode path (`FindMenus`), the
+  scope, Match Case and member kind controls, a `UISearchTextField` whose magnifying glass lists the recent
+  queries, the summary, a filter field with Show Runtime Calls beside it in Callees mode, and the results as
+  an outline (`FindResultsPresentation.sectionSnapshot()`). **There is no pattern field on UIKit**: a recent
+  query with patterns runs again as it was, and the field shows each pattern as `‹name›`. A tapped result
+  follows the layout as a sidebar row does: beside the content `resultClicked`, in one column
+  `resultClickedInCollapsedColumn`, which starts the tab's history over with the hit highlighted
+  (`.selectAtRoot(_:highlighting:)`), so Back leads back to the results. Custom Scope… is a form sheet.
+- **A cross-reference command from outside the page** — Find Type References in any object menu — makes
+  `FindSession.showResultsRequested` fire; `MainCoordinator` shows the primary column (in one column, Back
+  to the lists) and sends `.showFindResults`.
+- **The Report** is the Mac's outline with progress, Cancel and Eject as cell accessories, a filter field and a
+  menu with Only Show Work in Progress, Cancel All and Clear History; a tap stands for the Mac's double-click
+  (a "Turned off in Settings" row opens the settings). An engine group's icon is the system symbol for its
+  kind of source (`RuntimeEngineSymbol`): the Mac's icon provider reads device model codes through CoreTypes,
+  which iOS does not have.
 
 ## Opening files
 
@@ -172,7 +210,8 @@ the macOS app's:
 - The file is `Library/Application Support/RuntimeViewer[-Debug]/settings.json` in the app's container.
   The jailbroken variant has no container (`no-container`, `no-sandbox`), so its file is under
   `/var/mobile/Library/Application Support/RuntimeViewer[-Debug]/`. The derived data of the Find corpora
-  is not enabled here: the apps have no Find yet.
+  is not enabled here: Find rebuilds its corpora each launch, and where an in-process store would live and
+  how it would be cleaned up is still to be decided.
 
 Background: `Documentations/Evolutions/0100-settings-storage-on-ios.md`.
 
@@ -187,8 +226,10 @@ Background: `Documentations/Evolutions/0100-settings-storage-on-ios.md`.
   open on a page.
 - **The pages are the macOS ones** — Appearance (the General page's appearance section,
   `AppearanceSettingsSection`), Theme, Generation Options (its global options only: an image's own
-  are set from the Mac's Editor menu, which iOS has no counterpart of), Transformer, and Editor where the
-  app carries SourceEditor (below; only the four options the UIKit build has) — hosted by UIFoundation's iOS
+  are set from the Mac's Editor menu, which iOS has no counterpart of), Transformer, Indexing (without the
+  Mac's derived data section) and Search, which the Report's "Turned off in Settings" rows point at, and
+  Editor where the app carries SourceEditor (below; only the four options the UIKit build has) — hosted by
+  UIFoundation's iOS
   `SettingsViewController`. A page joins the list when what it configures works on iOS; a page that
   reaches for AppKit gets a UIKit branch, as the Transformer page's template editor has
   (`TokenTemplateTextField+UIKit.swift`, with the placeholder rules shared with AppKit in
