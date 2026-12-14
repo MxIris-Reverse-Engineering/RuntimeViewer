@@ -9,7 +9,7 @@ extension TabStripView {
     final class Cell: UICollectionViewCell {
         static let reuseIdentifier = "TabStripView.Cell"
 
-        private let capsuleView = UIView()
+        private let capsuleView = CapsuleView()
 
         private let closeButton = UIButton(type: .system)
 
@@ -51,8 +51,6 @@ extension TabStripView {
             capsuleView.addSubview(closeButton)
             capsuleView.addSubview(iconView)
             capsuleView.addSubview(titleLabel)
-
-            capsuleView.layer.cornerCurve = .continuous
 
             var closeConfiguration = UIButton.Configuration.plain()
             closeConfiguration.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
@@ -117,11 +115,6 @@ extension TabStripView {
             ]
         }
 
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            capsuleView.layer.cornerRadius = capsuleView.bounds.height / 2
-        }
-
         override func prepareForReuse() {
             super.prepareForReuse()
             closeHandler = nil
@@ -162,6 +155,26 @@ extension TabStripView {
             }
         }
         #endif
+    }
+
+    /// A view rounded into a capsule at whatever height it is laid out to. It rounds itself in its own
+    /// layout pass: the cell's runs first, before Auto Layout has given this view its frame, so a
+    /// radius taken there is that of an empty frame and the selected tab came out square.
+    private final class CapsuleView: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            layer.cornerCurve = .continuous
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            layer.cornerRadius = bounds.height / 2
+        }
     }
 }
 
