@@ -45,7 +45,6 @@ public struct RowTextStyle {
         return paragraphStyle
     }()
 
-    #if canImport(AppKit) && !targetEnvironment(macCatalyst)
     /// The Find navigator's and the Inspector's References tab's rows at `metrics`' sizes: a name in the
     /// title font, a subtitle in the subtitle font, a hit's line in Xcode's hit-line colour with the hit in
     /// bold. The text's own size is not used: the metrics decide it.
@@ -57,7 +56,7 @@ public struct RowTextStyle {
             case .secondary:
                 [.font: metrics.subtitleFont, .foregroundColor: FindResultCellStyle.subtitleColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .tertiary:
-                [.font: metrics.subtitleFont, .foregroundColor: NSColor.tertiaryLabelColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
+                [.font: metrics.subtitleFont, .foregroundColor: NSUIColor.tertiaryLabelColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .unresolved:
                 [.font: metrics.titleFont, .foregroundColor: FindResultCellStyle.unresolvedTitleColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .hitLine:
@@ -67,7 +66,6 @@ public struct RowTextStyle {
             }
         }
     }
-    #endif
 }
 
 extension RowText {

@@ -1,0 +1,54 @@
+import Foundation
+import Testing
+import RuntimeViewerCore
+import RuntimeViewerCommunication
+@testable import RuntimeViewerAppCore
+@testable import RuntimeViewerAppUI
+
+/// The system symbol that stands for an engine in the iOS family (proposal `ios-sidebar-navigators`):
+/// this device, a process attached on it, another device by its platform, a file, loaded frameworks.
+@Suite("Runtime engine symbols")
+struct RuntimeEngineSymbolTests {
+    private static let localHostID = "local-host"
+    private static let otherHostID = "other-host"
+
+    private static func symbol(for source: RuntimeSource, hostID: String = otherHostID, operatingSystemVersion: String = "macOS 27.2") -> SystemSymbol {
+        RuntimeEngineSymbol.symbol(
+            forSource: source,
+            hostID: hostID,
+            operatingSystemVersion: operatingSystemVersion,
+            localHostID: localHostID,
+            localDeviceSymbol: .ipad
+        )
+    }
+
+    @Test("this device's own runtime is the device the app runs on")
+    func localEngineIsThisDevice() {
+        #expect(Self.symbol(for: .local, hostID: Self.localHostID) == .ipad)
+    }
+
+    @Test("a process attached on this device is a generic app")
+    func attachedProcessIsAnApp() {
+        let source = RuntimeSource.injectedTCP(name: "Mail", host: "127.0.0.1", port: 1234, identifier: "mail", role: .client)
+        #expect(Self.symbol(for: source, hostID: Self.localHostID, operatingSystemVersion: "iOS 27.2") == .appDashed)
+    }
+
+    @Test("another device is its platform's device, a Mac for anything unknown")
+    func otherDevicesByPlatform() {
+        let source = RuntimeSource.bonjour(name: "Desk", identifier: "desk", role: .client)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "macOS 27.2") == .desktopcomputer)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "iOS 27.2") == .iphone)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "visionOS 27.0") == .visionpro)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "tvOS 27.0") == .appletv)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "watchOS 27.0") == .applewatch)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "macCatalyst 27.2") == .desktopcomputer)
+        #expect(Self.symbol(for: source, operatingSystemVersion: "") == .desktopcomputer)
+    }
+
+    @Test("a file read from disk is a document, frameworks loaded into an instance a package")
+    func filesAndFrameworks() {
+        let fileURL = URL(fileURLWithPath: "/tmp/Example.dylib")
+        #expect(Self.symbol(for: .file(name: "Example", url: fileURL), hostID: Self.localHostID) == .doc)
+        #expect(Self.symbol(for: .frameworkInstance(name: "Example", frameworkURL: fileURL, identifier: "instance"), hostID: Self.localHostID) == .shippingbox)
+    }
+}
