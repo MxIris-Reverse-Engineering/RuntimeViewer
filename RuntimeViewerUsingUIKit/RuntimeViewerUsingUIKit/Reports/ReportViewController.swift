@@ -37,9 +37,10 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
 
     private lazy var reportsDataSource = makeReportsDataSource()
 
-    /// The rows the view model asked to open, which every later tree keeps open unless the user
-    /// closed them; and whether the filter is narrowing the outline, which opens every row.
-    private var nodesExpandedByViewModel: Set<ReportNodeIdentifier> = []
+    /// The rows the view model asked to open that the outline has not shown yet. Each is opened once,
+    /// the first time it is shown; after that the row stays as the user leaves it. And whether the
+    /// filter is narrowing the outline, which opens every row.
+    private var nodesPendingExpansion: Set<ReportNodeIdentifier> = []
     private var isFiltering = false
     private var hasCancellableWork = false
     private var hasHistory = false
@@ -133,10 +134,16 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
         }
         .disposed(by: rx.disposeBag)
 
-        Driver.combineLatest(output.nodes, output.nodesToExpand).driveOnNext { [weak self] nodes, nodesToExpand in
+        output.nodes.driveOnNext { [weak self] nodes in
             guard let self else { return }
-            nodesExpandedByViewModel.formUnion(nodesToExpand.map(\.identifier))
             apply(nodes)
+        }
+        .disposed(by: rx.disposeBag)
+
+        output.nodesToExpand.driveOnNext { [weak self] nodesToExpand in
+            guard let self, !nodesToExpand.isEmpty else { return }
+            nodesPendingExpansion.formUnion(nodesToExpand.map(\.identifier))
+            expandPendingNodes()
         }
         .disposed(by: rx.disposeBag)
 
@@ -184,8 +191,8 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
             guard let self else { return }
             cell.bind(
                 to: node,
-                cancelHandler: { [weak self] in self?.cancelRelay.accept(node) },
-                ejectHandler: { [weak self] in self?.ejectRelay.accept(node) }
+                cancelHandler: { [cancelRelay] in cancelRelay.accept(node) },
+                ejectHandler: { [ejectRelay] in ejectRelay.accept(node) }
             )
         }
         return UICollectionViewDiffableDataSource<Int, ReportNode>(collectionView: reportsView) { collectionView, indexPath, node in
@@ -213,7 +220,7 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
                     reboundNodes.append(node)
                 }
                 guard !node.children.isEmpty else { continue }
-                if isFiltering || previouslyExpanded.contains(node.identifier) || nodesExpandedByViewModel.contains(node.identifier) {
+                if isFiltering || previouslyExpanded.contains(node.identifier) || nodesPendingExpansion.remove(node.identifier) != nil {
                     nodesToExpand.append(node)
                 }
                 append(node.children, to: node)
@@ -229,6 +236,18 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
         }
     }
 
+    /// Opens the rows the view model asked to open that the outline shows already.
+    private func expandPendingNodes() {
+        var sectionSnapshot = reportsDataSource.snapshot(for: 0)
+        let nodesToExpand = sectionSnapshot.items.filter { node in
+            !node.children.isEmpty && nodesPendingExpansion.contains(node.identifier)
+        }
+        guard !nodesToExpand.isEmpty else { return }
+        nodesPendingExpansion.subtract(nodesToExpand.map(\.identifier))
+        sectionSnapshot.expand(nodesToExpand)
+        reportsDataSource.apply(sectionSnapshot, to: 0, animatingDifferences: false)
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let node = reportsDataSource.itemIdentifier(for: indexPath) else { return }
@@ -239,16 +258,43 @@ final class ReportViewController<Route: Routable>: UIKitViewController<ReportVie
 /// A row of the Report: its icon and title, the detail under them, and on the trailing edge what the
 /// work allows — a spinner while it runs, Cancel, Eject — following its cell view model's appearance.
 private final class ReportCell: UICollectionViewListCell {
+    /// What the trailing accessories show. They are set again only when it changes, so a progress
+    /// update does not take a Cancel button away from under a finger.
+    private struct AccessoryState: Equatable {
+        var isRunning: Bool
+        var showsEjectButton: Bool
+        var isCancellable: Bool
+        var hasChildren: Bool
+    }
+
     private var disposeBag = DisposeBag()
+
+    private var accessoryState: AccessoryState?
+
+    private var cancelHandler: (() -> Void)?
+
+    private var ejectHandler: (() -> Void)?
 
     private let activityIndicator = UIActivityIndicatorView(style: .medium)
 
+    private lazy var cancelButton = makeAccessoryButton(systemName: "xmark.circle", accessibilityLabel: "Cancel") { [weak self] in
+        guard let self else { return }
+        cancelHandler?()
+    }
+
+    private lazy var ejectButton = makeAccessoryButton(systemName: "eject.circle", accessibilityLabel: "Eject") { [weak self] in
+        guard let self else { return }
+        ejectHandler?()
+    }
+
     func bind(to node: ReportNode, cancelHandler: @escaping () -> Void, ejectHandler: @escaping () -> Void) {
         disposeBag = DisposeBag()
+        self.cancelHandler = cancelHandler
+        self.ejectHandler = ejectHandler
         let cellViewModel = node.cellViewModel
         cellViewModel.$appearance.asDriver().driveOnNext { [weak self] appearance in
             guard let self else { return }
-            apply(appearance, isCancellable: cellViewModel.isCancellable, hasChildren: !node.children.isEmpty, cancelHandler: cancelHandler, ejectHandler: ejectHandler)
+            apply(appearance, isCancellable: cellViewModel.isCancellable, hasChildren: !node.children.isEmpty)
         }
         .disposed(by: disposeBag)
     }
@@ -258,7 +304,7 @@ private final class ReportCell: UICollectionViewListCell {
         disposeBag = DisposeBag()
     }
 
-    private func apply(_ appearance: ReportCellViewModel.Appearance, isCancellable: Bool, hasChildren: Bool, cancelHandler: @escaping () -> Void, ejectHandler: @escaping () -> Void) {
+    private func apply(_ appearance: ReportCellViewModel.Appearance, isCancellable: Bool, hasChildren: Bool) {
         var content = defaultContentConfiguration()
         content.text = appearance.title
         content.textProperties.font = .preferredFont(forTextStyle: .subheadline)
@@ -277,18 +323,22 @@ private final class ReportCell: UICollectionViewListCell {
         contentConfiguration = content
         accessibilityHint = appearance.toolTip
 
+        let isRunning = if case .running = appearance.status { true } else { false }
+        let newAccessoryState = AccessoryState(isRunning: isRunning, showsEjectButton: appearance.showsEjectButton, isCancellable: isCancellable, hasChildren: hasChildren)
+        guard newAccessoryState != accessoryState else { return }
+        accessoryState = newAccessoryState
         var accessories: [UICellAccessory] = []
-        if case .running = appearance.status {
+        if isRunning {
             activityIndicator.startAnimating()
             accessories.append(.customView(configuration: .init(customView: activityIndicator, placement: .trailing())))
         } else {
             activityIndicator.stopAnimating()
         }
-        if appearance.showsEjectButton {
-            accessories.append(.customView(configuration: .init(customView: makeAccessoryButton(systemName: "eject.circle", accessibilityLabel: "Eject", handler: ejectHandler), placement: .trailing())))
+        if newAccessoryState.showsEjectButton {
+            accessories.append(.customView(configuration: .init(customView: ejectButton, placement: .trailing())))
         }
         if isCancellable {
-            accessories.append(.customView(configuration: .init(customView: makeAccessoryButton(systemName: "xmark.circle", accessibilityLabel: "Cancel", handler: cancelHandler), placement: .trailing())))
+            accessories.append(.customView(configuration: .init(customView: cancelButton, placement: .trailing())))
         }
         if hasChildren {
             accessories.append(.outlineDisclosure())

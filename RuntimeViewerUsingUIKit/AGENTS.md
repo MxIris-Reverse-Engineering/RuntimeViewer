@@ -88,8 +88,9 @@ yourself**: change the history with a route, and the screen follows it.
   page still on the stack and sends what `EditorArea.historyRoute(afterStackShrankTo:)` gives: a `.jump` back
   to that page's step, once however many pages left and in whatever order they report, and nothing when the
   coordinator changed the stack itself, because the history is there already. Always report the page left
-  on top, never the page that left. The object list that leaves sends `.switchImage(nil)`; the sidebar pops
-  only an object list still on its stack.
+  on top, never the page that left. The object level that leaves — its navigator container,
+  `SidebarNavigatorViewController` — sends `.switchImage(nil)`; the sidebar pops only an object level
+  still on its stack.
 - **A deep page binds late.** A stack built several pages at once — a tab switch, a jump forward — titles
   each page with its step (`NavigationEntry.historyTitle`, which marks a Generated Interface step) and makes
   its view model only when the page first comes on screen (`UIKitViewController.bindWhenFirstShown(_:)`), so
@@ -151,8 +152,11 @@ screen below it, in the Mac's order: the level's list, the bookmarks, Find and t
   Report survive a push or a pop. The Report's button carries an activity mark while `reportActivity` holds.
 - **Bookmarks**: image and object rows add themselves from their long-press menu (Add to Bookmarks, after the
   image commands `imageActionsInIOSFamilyWindow(for:)` or the object commands); the bookmark pages' rows
-  offer Move Up, Move Down — while the list is not filtered — and Remove from Bookmarks. Rows are not dragged:
-  the lists are bound through RxCocoa's adapters, which own their data sources.
+  offer Move Up, Move Down — while the list is not filtered — and Remove from Bookmarks; a row listed
+  under a bookmark, such as a specialization, offers none. The object bookmarks are one flat list in the
+  order they are stored, as on the Mac: grouped by kind, Move Up and Move Down would not follow the
+  screen. Rows are not dragged: the lists are bound through RxCocoa's adapters, which own their data
+  sources.
 - **Find** is the Mac's page laid out for UIKit: a pull-down per component of the mode path (`FindMenus`), the
   scope, Match Case and member kind controls, a `UISearchTextField` whose magnifying glass lists the recent
   queries, the summary, a filter field with Show Runtime Calls beside it in Callees mode, and the results as

@@ -175,17 +175,19 @@ final class SidebarRootBookmarkViewController: SidebarRootViewController<Sidebar
             rowIndex: viewModel?.nodes.firstIndex { $0 === cellViewModel },
             rowCount: viewModel?.nodes.count ?? 0,
             isMoveEnabled: isMoveBookmarkEnabled,
-            move: { [weak self] listMove in self?.moveBookmarkRelay.accept(listMove) },
-            remove: { [weak self] in self?.removeBookmarkRelay.accept(cellViewModel) }
+            move: { [moveBookmarkRelay] listMove in moveBookmarkRelay.accept(listMove) },
+            remove: { [removeBookmarkRelay] in removeBookmarkRelay.accept(cellViewModel) }
         )
     }
 }
 
 /// A bookmark row's commands: Move Up and Move Down while the list is not filtered and the row can
-/// move, then Remove from Bookmarks.
+/// move, then Remove from Bookmarks. None for a row that is no bookmark itself (`rowIndex` is `nil`),
+/// such as a specialization listed under one.
 func bookmarkMenuElements(rowIndex: Int?, rowCount: Int, isMoveEnabled: Bool, move: @escaping (ListMove) -> Void, remove: @escaping () -> Void) -> [UIMenuElement] {
+    guard let rowIndex else { return [] }
     var elements: [UIMenuElement] = []
-    if isMoveEnabled, let rowIndex {
+    if isMoveEnabled {
         let moveUp = UIAction(title: "Move Up", image: UIImage(systemName: "arrow.up"), attributes: rowIndex > 0 ? [] : .disabled) { _ in
             move(ListMove(sourceOffsets: IndexSet(integer: rowIndex), destinationOffset: rowIndex - 1))
         }

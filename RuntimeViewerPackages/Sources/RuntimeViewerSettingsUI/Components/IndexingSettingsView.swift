@@ -45,7 +45,7 @@ struct IndexingSettingsView: View {
             } header: {
                 Text("Heuristic Discovery")
             } footer: {
-                Text("When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.\n\nKeep Indexes of Dependencies applies here and to Recursive rows below. When off, a dependency's index is let go once its searchable interface is printed and kept in derived data, which saves memory; a dependency whose interface derived data already holds is not indexed at all. Text and member searches still find these dependencies, but Open Quickly's object search, relationship searches and cross references cover them only once you open them. The main executable and the listed images keep their indexes either way, and so does every image while Keep Interfaces Searchable is off in Search settings. A change takes effect the next time indexing starts.")
+                Text(Self.heuristicDiscoveryFooter)
             }
 
             AlwaysIndexSection(
@@ -59,6 +59,16 @@ struct IndexingSettingsView: View {
             DerivedDataSection()
             #endif
         }
+    }
+
+    /// The Mac's services keep derived data, so a dependency's interface may be at hand already; the
+    /// other platforms have none.
+    private static var heuristicDiscoveryFooter: String {
+        #if os(macOS)
+        "When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.\n\nKeep Indexes of Dependencies applies here and to Recursive rows below. When off, a dependency's index is let go once its searchable interface is printed and kept in derived data, which saves memory; a dependency whose interface derived data already holds is not indexed at all. Text and member searches still find these dependencies, but Open Quickly's object search, relationship searches and cross references cover them only once you open them. The main executable and the listed images keep their indexes either way, and so does every image while Keep Interfaces Searchable is off in Search settings. A change takes effect the next time indexing starts."
+        #else
+        "When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.\n\nKeep Indexes of Dependencies applies here and to Recursive rows below. When off, a dependency's index is let go once its searchable interface is printed, which saves memory. Text and member searches still find these dependencies, but Open Quickly's object search, relationship searches and cross references cover them only once you open them. The main executable and the listed images keep their indexes either way, and so does every image while Keep Interfaces Searchable is off in Search settings. A change takes effect the next time indexing starts."
+        #endif
     }
 }
 

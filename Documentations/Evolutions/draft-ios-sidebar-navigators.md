@@ -48,7 +48,7 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 
 - 根层书签页列出这个 engine 的镜像书签，对象层书签页列出当前镜像的对象书签，复用现有的列表页（`SidebarRootViewController`、`SidebarRuntimeObjectViewController`）各绑书签 ViewModel，点行的行为与列表页相同。
 - **加入**：镜像行（根层列表页）与对象行（对象层列表页）的长按菜单加「Add to Bookmarks」。镜像行今天没有长按菜单，这次一并加上，内容是 Mac 镜像菜单里 iOS 能做的：Open、Find in Image、Copy Name、Copy Path、Copy Full Path（不含 Show in Finder 与 Show Naming Word Cloud，前者 iOS 没有 Finder，后者词云还没到 iOS），再加 Add to Bookmarks。
-- **删除与排序**：书签行的长按菜单里有 Move Up、Move Down（列表没在过滤时）与 Remove from Bookmarks。不做拖动与左滑：这两张列表经 RxCocoa 的适配器绑定，数据源归适配器管。根层书签页空时显示「No Bookmarks」。
+- **删除与排序**：书签行的长按菜单里有 Move Up、Move Down（列表没在过滤时）与 Remove from Bookmarks；书签下列出的子行（如泛型特化）没有这些命令。对象层书签页照 Mac 是一张按存储顺序的平铺列表，不按种类分节，上移下移才与屏幕一致。不做拖动与左滑：这两张列表经 RxCocoa 的适配器绑定，数据源归适配器管。两层书签页空时都显示「No Bookmarks」。
 
 ### Find
 
@@ -411,3 +411,4 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | 第 1 轮自审后：单栏再点同一条 Find 结果照样带回内容；Report 行的可取消状态在外观发出前更新、单独变化也发出；范围选择行跟随状态；Report 行的展开箭头随子行增减；导航器的活动标记在换切换栏后保留；带 pattern 的查询原样回车照原查询搜；`hostID` 参数拼全 | 审查发现；能在包里测的三处各带先变红的测试，其余在 iOS 页面里，App target 没有测试 |
 | 2026-12-14 | `RuntimeViewerPackages/Sources/AGENTS.md` 不改 | 它没有把侧栏路由列为平台阻塞，规则本身不变 |
 | 2026-12-14 | 对象视图模型里 `.scope` / `.privateDeclaration` 两处去掉平台限定 | 路由在所有平台都有了，照 `Sources/AGENTS.md` 不因只有 Mac 用就加限定；改动地图原写「不动」 |
+| 2026-12-14 | 第 2 轮自审后：对象书签页改为按存储顺序的平铺列表、空时 No Bookmarks；书签下的子行不给书签命令；Report 的自动展开只做一次、Cancel 按钮不随进度重建；Find 的展开箭头随子行增减；iOS 26 以前容器画背景；局域网 iPad 按型号认；设置页脚按平台分写 | 审查发现，见 KnownIssues 的 SN.11–SN.24；分节与重排互斥，Mac 的书签页本就平铺 |

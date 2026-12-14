@@ -18,3 +18,24 @@ iOS target 里的页面与协调器编不进 macOS 的包测试，App target 也
 | SN.8（R1-8） | `SidebarNavigatorViewController.showActivity` | 切换栏还没建时发来的活动标记丢失 | 已修 | 容器记下每个导航器最后的标记，建切换栏时补上 |
 | SN.9（R1-9） | iOS 的 `FindViewController` 查询框 | 带 pattern 的最近查询显示为 `‹名字›`，原样回车会按字面搜 | 已修 | 新增 `FindQueryTerm.textWithPatternTitles` 与 `committed(fieldText:showing:)`：文字没改就提交原查询。测试 `patternTitlesStandInForTokens`、`committingTheShownTextKeepsItsPatterns`；把 `committed` 改成总按文字提交时后者失败 |
 | SN.10（R1-10） | 提案改动地图 | 写「两处平台限定不动」，代码去掉了 | 已修（文档） | 代码符合 `Sources/AGENTS.md`，改提案那一行并记决策日志 |
+
+## 第 2 轮（2026-12-14）
+
+第 1 轮 10 条的复核：9 条已修好，SN.6 的拒绝理由成立。SN.7 的同类问题在 Find 页（SN.14），SN.5 的网页版没跟上（SN.23），都在这一轮修。
+
+| 编号 | 位置 | 发现 | 裁决 | 理由与处理 |
+|---|---|---|---|---|
+| SN.11（R2-1） | iOS 的对象书签页 | 行按种类分节显示，Move Up / Move Down 却按存储顺序移动，界面上看不出变化 | 已修 | 照 Mac：书签页是一张按存储顺序的平铺列表（`groupsObjectsByKind` 为 `false`，经 RxUIKit 的平铺 `nodes` 绑定，列表不显示节头） |
+| SN.12（R2-2） | iOS 的对象书签页 | 空时显示「镜像里没有类或协议」，不是 No Bookmarks | 已修 | 基类加 `emptyListText`，书签页给 "No Bookmarks" |
+| SN.13（R2-3） | iOS 的 `ReportViewController` | 视图模型要求展开的行每次重建都再展开，用户收不起来 | 已修 | 改为待展开集合：每行只在第一次出现时展开一次，之后照用户留下的状态 |
+| SN.14（R2-4） | iOS 的 `FindViewController` | 展开箭头不随子行增减（SN.7 的同类） | 已修 | 记录每行的外观与有无子行，任一变化就重新配置 |
+| SN.15（R2-5） | iOS 的 `ReportCell` | 每次外观更新都换掉 Cancel / Eject 按钮，手指按着时点击被吞 | 已修 | 按钮每个单元格只建一次，附件只在显示内容（进行中、可推出、可取消、有子行）变化时重设 |
+| SN.16（R2-6） | iOS 的导航器容器 | iOS 26 以前切换栏、Find 与 Report 页没有背景 | 已修 | 容器在 iOS 26 以前画列表原来的背景色 |
+| SN.17（R2-7） | 新页面里的菜单与按钮回调 | `[weak self] … self?.relay.accept` 不合 `guard let self` 的规则 | 已修 | 只用到 relay 的闭包改为捕获 relay 本身，需要 `self` 的改写成 `guard let self` |
+| SN.18（R2-8） | `RuntimeEngineSymbol.deviceSymbol`、`FindMenus.recentQueryTitle`、`RuntimeImageAction.menuSymbol` | 访问级别比需要的宽 | 已修 | 三者改为 `private` |
+| SN.19（R2-9） | `SearchSettingsView`、`IndexingSettingsView` 的页脚 | iOS 上仍写存盘、派生数据与「Mac」 | 已修 | 页脚按平台分写：iOS 上语料不在内存时重新打印，依赖的索引在语料打印后放掉，「Mac」写作「device」 |
+| SN.20（R2-10） | iOS 的 `FindViewController` 查询框 | 编辑中选最近查询，框里仍是打的字，回车会覆盖所选查询 | 已修 | 选最近查询时结束编辑并把框里的文字换成那条查询 |
+| SN.21（R2-11） | `RuntimeEngineSymbol` | 局域网里的 iPad 显示成 iPhone | 已修 | 按 `RuntimeDeviceMetadata.modelIdentifier` 认 iPad。测试 `iPadByItsModel`；去掉型号判断时失败 |
+| SN.22（R2-12） | iOS 的 `FindViewController` | 记录配置过的行只增不减 | 已修 | 每次应用快照后只保留屏幕上的行 |
+| SN.23（R2-13） | 网页版、`RuntimeViewerUsingUIKit/AGENTS.md` | 网页版仍是 Accepted 与旧做法；AGENTS 仍写对象列表发 `.switchImage(nil)` | 已修（文档） | 网页版对齐提案；AGENTS 改为对象层的导航器容器发这个路由 |
+| SN.24（R2-14） | 书签页的长按菜单 | 书签下列出的子行（特化）也有 Remove from Bookmarks，选了没反应 | 已修 | `bookmarkMenuElements` 对不是书签本身的行不给书签命令，与 Mac 一致 |

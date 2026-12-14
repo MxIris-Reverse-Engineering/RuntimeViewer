@@ -52,6 +52,7 @@ extension IconDescriptor {
                 forSource: engine.source,
                 hostIdentifier: engine.hostInfo.hostID,
                 operatingSystemVersion: engine.hostInfo.metadata.osVersion,
+                modelIdentifier: engine.hostInfo.metadata.modelIdentifier,
                 localHostIdentifier: RuntimeNetworkBonjour.localInstanceID,
                 localDeviceSymbol: localDeviceSymbol
             )

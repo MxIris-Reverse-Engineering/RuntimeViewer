@@ -68,10 +68,21 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
 
     private lazy var resultsDataSource = makeResultsDataSource()
 
-    /// What each row showed when it was last configured, to configure again only the rows whose
-    /// appearance changed: rows are matched by identifier, so a row that keeps its identifier keeps
-    /// its cell.
-    private var configuredAppearances: [String: FindResultCellAppearance] = [:]
+    /// What a row showed when it was last configured: its appearance and whether it had children.
+    private struct ConfiguredRow: Equatable {
+        var appearance: FindResultCellAppearance
+        var hasChildren: Bool
+
+        init(_ node: FindResultNode) {
+            appearance = node.appearance
+            hasChildren = !node.children.isEmpty
+        }
+    }
+
+    /// Each shown row as it was last configured, to configure again only the rows that changed: rows
+    /// are matched by identifier, so a row that keeps its identifier keeps its cell — and its
+    /// disclosure, which has to follow children that came or went. Rows no longer shown are dropped.
+    private var configuredRows: [String: ConfiguredRow] = [:]
 
     /// The latest values the menus are built from when they open.
     private var query = FindQuery()
@@ -141,7 +152,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
             $0.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
                 guard let self else { return completion([]) }
-                completion(FindMenus.menu(for: scopeMenuItems) { [weak self] choice in self?.scopeMenuChoiceSelectedRelay.accept(choice) }.children)
+                completion(FindMenus.menu(for: scopeMenuItems) { [scopeMenuChoiceSelectedRelay] choice in scopeMenuChoiceSelectedRelay.accept(choice) }.children)
             }])
         }
         memberKindButton.do {
@@ -149,7 +160,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             $0.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
             $0.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
                 guard let self else { return completion([]) }
-                completion(FindMenus.menu(forMemberKindFilter: query.memberKindFilter) { [weak self] filter in self?.memberKindFilterSelectedRelay.accept(filter) }.children)
+                completion(FindMenus.menu(forMemberKindFilter: query.memberKindFilter) { [memberKindFilterSelectedRelay] filter in memberKindFilterSelectedRelay.accept(filter) }.children)
             }])
         }
         caseSensitiveButton.do {
@@ -180,8 +191,15 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
                 guard let self else { return completion([]) }
                 completion([FindMenus.recentQueriesMenu(
                     for: recentQueries,
-                    querySelected: { [weak self] query in self?.recentQuerySelectedRelay.accept(query) },
-                    clearSelected: { [weak self] in self?.clearRecentQueriesSelectedRelay.accept(()) }
+                    querySelected: { [weak self] query in
+                        guard let self else { return }
+                        // The chosen query replaces whatever was being typed, so the field shows it and
+                        // Return runs it.
+                        queryField.resignFirstResponder()
+                        queryField.text = query.term.textWithPatternTitles
+                        recentQuerySelectedRelay.accept(query)
+                    },
+                    clearSelected: { [clearRecentQueriesSelectedRelay] in clearRecentQueriesSelectedRelay.accept(()) }
                 )])
             }])
         }
@@ -367,7 +385,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
             componentButton.setTitle(component.title, for: .normal)
             componentButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
             componentButton.tintColor = component.isAccented ? view.tintColor : .label
-            if let menu = FindMenus.menu(for: component, handler: { [weak self] choice in self?.modePathChoiceSelectedRelay.accept(choice) }) {
+            if let menu = FindMenus.menu(for: component, handler: { [modePathChoiceSelectedRelay] choice in modePathChoiceSelectedRelay.accept(choice) }) {
                 componentButton.menu = menu
                 componentButton.showsMenuAsPrimaryAction = true
             } else {
@@ -401,7 +419,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
 
     private func configure(_ cell: UICollectionViewListCell, for node: FindResultNode) {
         let appearance = node.appearance
-        configuredAppearances[node.identifier] = appearance
+        configuredRows[node.identifier] = ConfiguredRow(node)
         var content = cell.defaultContentConfiguration()
         content.attributedText = appearance.title.attributedString(in: .findResult(.navigator))
         content.textProperties.numberOfLines = appearance.allowsWrapping ? 0 : 1
@@ -414,14 +432,16 @@ final class FindViewController<Route: FindNavigatorRoutable>: UIKitViewControlle
     }
 
     /// Shows the presentation's rows, expands what it names and puts the selection back; a row
-    /// whose appearance changed under the same identifier is configured again.
+    /// whose appearance or children changed under the same identifier is configured again.
     private func apply(_ presentation: FindResultsPresentation) {
         resultsDataSource.apply(presentation.sectionSnapshot(), to: 0, animatingDifferences: false) { [weak self] in
             guard let self else { return }
             var snapshot = resultsDataSource.snapshot()
+            let shownIdentifiers = Set(snapshot.itemIdentifiers.map(\.identifier))
+            configuredRows = configuredRows.filter { shownIdentifiers.contains($0.key) }
             let changedNodes = snapshot.itemIdentifiers.filter { node in
-                guard let configuredAppearance = self.configuredAppearances[node.identifier] else { return false }
-                return configuredAppearance != node.appearance
+                guard let configuredRow = self.configuredRows[node.identifier] else { return false }
+                return configuredRow != ConfiguredRow(node)
             }
             if !changedNodes.isEmpty {
                 snapshot.reconfigureItems(changedNodes)

@@ -34,6 +34,14 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         splitViewController?.isCollapsed ?? true
     }
 
+    /// Whether the list groups its objects under a header per kind. The bookmarks keep the order
+    /// they are stored in, which Move Up and Move Down follow, so they show one flat list, as the
+    /// Mac's bookmarks do.
+    var groupsObjectsByKind: Bool { true }
+
+    /// The text over an empty list when it is not the view model's: the bookmarks' "No Bookmarks".
+    var emptyListText: String? { nil }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -111,37 +119,48 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
         let output = viewModel.transform(input)
 
-        let sectionsSource = output.runtimeObjectSections
-            .asObservable()
-            .map { sections in
-                sections.map { CollectionViewOutlineSection(id: $0, nodes: $0.objects) }
-            }
+        let configureCell = { (_: UICollectionView, _: IndexPath, viewModel: SidebarRuntimeObjectCellViewModel, cell: UICollectionViewListCell) in
+            var content = cell.defaultContentConfiguration()
+            content.textProperties.allowsDefaultTighteningForTruncation = false
+            content.attributedText = viewModel.appearance.title.attributedString(in: .list)
+            content.image = viewModel.appearance.primaryIcon?.image
+            cell.contentConfiguration = content
+        }
 
-        imageLoadedView.listView.rx.sections(source: sectionsSource)(
-            { (headerCell: UICollectionViewListCell, section: SidebarRuntimeObjectSection) in
-                #if os(tvOS)
-                var content = UIListContentConfiguration.groupedHeader()
-                #else
-                var content = UIListContentConfiguration.sidebarHeader()
-                #endif
-                content.text = section.title
-                headerCell.contentConfiguration = content
-            },
-            { (_: UICollectionView, _: IndexPath, viewModel: SidebarRuntimeObjectCellViewModel, cell: UICollectionViewListCell) in
-                var content = cell.defaultContentConfiguration()
-                content.textProperties.allowsDefaultTighteningForTruncation = false
-                content.attributedText = viewModel.appearance.title.attributedString(in: .list)
-                content.image = viewModel.appearance.primaryIcon?.image
-                cell.contentConfiguration = content
-            }
-        )
-        .disposed(by: rx.disposeBag)
+        if groupsObjectsByKind {
+            let sectionsSource = output.runtimeObjectSections
+                .asObservable()
+                .map { sections in
+                    sections.map { CollectionViewOutlineSection(id: $0, nodes: $0.objects) }
+                }
+
+            imageLoadedView.listView.rx.sections(source: sectionsSource)(
+                { (headerCell: UICollectionViewListCell, section: SidebarRuntimeObjectSection) in
+                    #if os(tvOS)
+                    var content = UIListContentConfiguration.groupedHeader()
+                    #else
+                    var content = UIListContentConfiguration.sidebarHeader()
+                    #endif
+                    content.text = section.title
+                    headerCell.contentConfiguration = content
+                },
+                configureCell
+            )
+            .disposed(by: rx.disposeBag)
+        } else {
+            imageLoadedView.listView.collectionViewLayout = ImageLoadedView.makeListLayout(showsSectionHeaders: false)
+            imageLoadedView.listView.rx.nodes(source: output.runtimeObjects.asObservable())(configureCell).disposed(by: rx.disposeBag)
+        }
 
         output.errorText.drive(imageLoadErrorView.titleLabel.rx.text).disposed(by: rx.disposeBag)
 
         output.notLoadedText.drive(imageNotLoadedView.titleLabel.rx.text).disposed(by: rx.disposeBag)
 
-        output.emptyText.drive(imageLoadedView.emptyLabel.rx.text).disposed(by: rx.disposeBag)
+        if let emptyListText {
+            imageLoadedView.emptyLabel.text = emptyListText
+        } else {
+            output.emptyText.drive(imageLoadedView.emptyLabel.rx.text).disposed(by: rx.disposeBag)
+        }
 
         output.isEmpty.drive(imageLoadedView.searchBar.rx.isHidden).disposed(by: rx.disposeBag)
 
@@ -236,7 +255,10 @@ extension SidebarRuntimeObjectViewController {
         let searchBar = UISearchBar()
         #endif
 
-        let listView: UICollectionView = {
+        let listView = UICollectionView(frame: .zero, collectionViewLayout: makeListLayout(showsSectionHeaders: true))
+
+        /// The list's layout, with a header per kind section (see `runtimeObjectSections`) or none.
+        static func makeListLayout(showsSectionHeaders: Bool) -> UICollectionViewLayout {
             #if os(tvOS)
             var configuration = UICollectionLayoutListConfiguration(appearance: .grouped)
             #else
@@ -247,11 +269,9 @@ extension SidebarRuntimeObjectViewController {
             } else {
                 configuration.backgroundColor = UIDevice.current.userInterfaceIdiom == .phone ? .systemBackground : .secondarySystemBackground
             }
-            // Render a header per kind section (see `runtimeObjectSections`).
-            configuration.headerMode = .supplementary
-            let collectionView = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
-            return collectionView
-        }()
+            configuration.headerMode = showsSectionHeaders ? .supplementary : .none
+            return UICollectionViewCompositionalLayout.list(using: configuration)
+        }
 
         let emptyLabel = UILabel()
 
@@ -344,8 +364,12 @@ final class SidebarRuntimeObjectListViewController: SidebarRuntimeObjectViewCont
     }
 }
 
-/// An image's bookmarked objects, which a row's menu removes or moves.
+/// An image's bookmarked objects, in the order they are stored, which a row's menu removes or moves.
 final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectViewController<SidebarRuntimeObjectBookmarkViewModel> {
+    override var groupsObjectsByKind: Bool { false }
+
+    override var emptyListText: String? { "No Bookmarks" }
+
     private let moveBookmarkRelay = PublishRelay<ListMove>()
 
     private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
@@ -370,8 +394,8 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
             rowIndex: viewModel?.nodes.firstIndex { $0 === cellViewModel },
             rowCount: viewModel?.nodes.count ?? 0,
             isMoveEnabled: isMoveBookmarkEnabled,
-            move: { [weak self] listMove in self?.moveBookmarkRelay.accept(listMove) },
-            remove: { [weak self] in self?.removeBookmarkRelay.accept(cellViewModel) }
+            move: { [moveBookmarkRelay] listMove in moveBookmarkRelay.accept(listMove) },
+            remove: { [removeBookmarkRelay] in removeBookmarkRelay.accept(cellViewModel) }
         )
     }
 }

@@ -27,7 +27,7 @@ extension RuntimeImageAction {
     }
 
     /// The system symbol `menuImage` draws.
-    package var menuSymbol: SystemSymbol {
+    private var menuSymbol: SystemSymbol {
         switch self {
         case .open: .arrowRightCircle
         case .findInImage: .magnifyingglass

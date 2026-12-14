@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> iOS 侧栏的书签、Find 与 Report 导航器</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-ios-sidebar-navigators.md</code></dd></div>
@@ -192,15 +192,15 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="summary">
   <h2>摘要</h2>
-  <p>iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac 一样分四页：镜像（或对象）列表、书签、Find、Report。书签可以从镜像行与对象行的长按菜单加入，在书签页删除与拖动排序。Find 与 Mac 全套一致：文本、正则与成员查找，交叉引用（Callers、Callees、Type References），范围选择，最近查询，结果过滤；对象菜单里的 Find Type References 在 iOS 上也有了。Report 列出 engine 的后台索引、语料构建与交叉引用准备，可取消、推出、清空历史。设置里多出 Indexing 与 Search 两页。Mac 版不变。</p>
+  <p>iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac 一样分四页：镜像（或对象）列表、书签、Find、Report。书签可以从镜像行与对象行的长按菜单加入，在书签页用长按菜单上移、下移与移除。Find 与 Mac 全套一致：文本、正则与成员查找，交叉引用（Callers、Callees、Type References），范围选择，最近查询，结果过滤；对象菜单里的 Find Type References 在 iOS 上也有了。Report 列出 engine 的后台索引、语料构建与交叉引用准备，可取消、推出、清空历史。设置里多出 Indexing 与 Search 两页。Mac 版不变。</p>
 </section>
 
 <section id="decide">
   <h2>要你定</h2>
   <div class="callout">
-    <p class="callout-title">批准这份方案即可开工（轻量档，排在标签条那篇之后）</p>
+    <p class="callout-title">已实现，等你看过再收尾</p>
     <ol>
-      <li>按这份方案实现三个导航器吗？find pattern、Filter Scope 与 iOS 的派生数据不在其中。</li>
+      <li>四个导航器的切换、书签的加入与上移下移、Find 的查询与结果、Report 的取消与推出都要手指操作才看得到，请在模拟器或真机上看一遍。</li>
     </ol>
   </div>
 </section>
@@ -229,7 +229,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <rect class="box-changed" x="525" y="78" width="450" height="30" rx="6"/><text x="535" y="98">IconDescriptor+Image: UIKit draws engines</text>
     <rect class="box-changed" x="525" y="114" width="450" height="30" rx="6"/><text x="535" y="134">FindResultCellStyle, RowText .findResult on UIKit</text>
     <rect class="box-added" x="525" y="150" width="450" height="30" rx="6"/><text x="535" y="170">FindResultsPresentation+CollectionView, menus (UIKit)</text>
-    <rect class="box-changed" x="525" y="186" width="450" height="30" rx="6"/><text x="535" y="206">FindModePathControlAdapter: AppKitPlus + UIKitPlus</text>
+    <rect class="box-added" x="525" y="186" width="450" height="30" rx="6"/><text x="535" y="206">FindMenus (UIKit): mode path, scope, recents</text>
     <rect class="box-added" x="525" y="222" width="220" height="30" rx="6"/><text x="535" y="242">UIKit/NavigatorSwitcherView</text>
     <rect class="box-changed" x="755" y="222" width="220" height="30" rx="6"/><text x="765" y="242">Indexing + Search pages</text>
 
@@ -281,7 +281,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <rect class="box-kept" x="25" y="42" width="590" height="34" rx="6"/><text x="35" y="64">UINavigationBar   ‹   UIKitCore</text>
     <rect class="box-added" x="25" y="84" width="590" height="40" rx="6"/><text x="35" y="102">NavigatorSwitcherView</text><text class="caption" x="35" y="117">[list] [bookmark] [magnifyingglass, selected] [report •]</text>
     <rect class="box-added" x="25" y="132" width="590" height="316" rx="6"/><text x="35" y="150">FindViewController&lt;SidebarRuntimeObjectRoute&gt;</text><text class="caption" x="35" y="165">UIKitViewController&lt;FindViewModel&gt;</text>
-    <rect class="box-added" x="40" y="174" width="560" height="30" rx="6"/><text x="50" y="194">NSPopUpPathControl (UIKitPlus)  Find › Call Hierarchy › Callers</text>
+    <rect class="box-added" x="40" y="174" width="560" height="30" rx="6"/><text x="50" y="194">[Find ▾] › [Call Hierarchy ▾] › [Callers ▾]   (UIButton menus)</text>
     <rect class="box-added" x="40" y="210" width="300" height="28" rx="6"/><text x="50" y="229">In Searchable Images ▾</text>
     <rect class="box-added" x="350" y="210" width="60" height="28" rx="6"/><text x="365" y="229">Aa</text>
     <rect class="box-added" x="40" y="244" width="560" height="30" rx="15"/><text x="50" y="264">🔍▾  -[UIView layoutSubviews]   (progress)</text>
@@ -300,21 +300,21 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 +     NavigatorSwitcherView : UIView                          tap -&gt; coordinator route; activity mark: documentState.reportActivity
 +     (child, one of four)
         SidebarRootViewController&lt;SidebarRootDirectoryViewModel&gt;          ~ long-press menu + Add to Bookmarks
-+       SidebarRootBookmarkViewController                     swipe delete -&gt; removeBookmark, drag -&gt; moveBookmark
++       SidebarRootBookmarkViewController                     row menu: Move Up / Move Down -&gt; moveBookmark, Remove -&gt; removeBookmark
         SidebarRuntimeObjectViewController&lt;SidebarRuntimeObjectListViewModel&gt;   ~ menu + Add to Bookmarks
-+       SidebarRuntimeObjectBookmarkViewController
++       SidebarRuntimeObjectBookmarkViewController            flat list in stored order; same row menu
 +       FindViewController&lt;Route&gt; : UIKitViewController&lt;FindViewModel&lt;Route&gt;&gt;
-+         modePathControl : NSPopUpPathControl (UIKitPlus)    delegate: FindModePathControlAdapter
++         modePathButtons : [UIButton] (menu each)            FindMenus.modePathMenu -&gt; modePathChoiceSelected
 +         scopeButton, caseSensitiveButton, memberKindButton  menus / toggles
 +         queryField : UISearchTextField                      return -&gt; searchCommitted; magnifier menu -&gt; recents
 +         summaryLabel, filterBar : UISearchBar, runtimeCallsButton
 +         resultsView : UICollectionView (list, outline)      diffable &lt;Int, FindResultNode&gt;; delegate: FindViewController
-+           FindResultCell : UICollectionViewListCell         RowText(.findResult) + icon badges
++           UICollectionViewListCell                          content configuration: RowText(.findResult) + icon
 +       ReportViewController&lt;Route&gt; : UIKitViewController&lt;ReportViewModel&lt;Route&gt;&gt;
 +         filterBar : UISearchBar, moreButton (menu)          showsOnlyInProgress, cancelAll, clearHistory
 +         reportsView : UICollectionView (list, outline)      diffable &lt;Int, ReportNode&gt;
-+           ReportCell : UICollectionViewListCell             appearance; accessories: progress, cancel, eject
-+   FindScopeChooserViewController&lt;Route&gt; (form sheet)        FindScopeChooserViewModel</code></pre>
++           ReportCell : UICollectionViewListCell             appearance; accessories: spinner, cancel, eject, disclosure
++   FindScopeChooserViewController&lt;Route&gt; (form sheet)        FindScopeChooserViewModel; rows: FindScopeImageCell follows status</code></pre>
   <p class="figure-caption">Find 页的线框图（iPhone，对象层，Callers 模式有结果）与整个侧栏的层级树。Report 页在同一容器的第四个图标下：过滤框、「…」菜单与大纲列表。</p>
 </section>
 
@@ -331,14 +331,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>AppCore/Find/FindViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>resultClickedInCollapsedColumn</code></td><td>折叠规则</td><td class="numeric">1</td></tr>
       <tr><td><code>AppCore/Reports/ReportGroupWork.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>所有平台给引擎图标</td><td>iOS 的分组行</td><td class="numeric">1</td></tr>
       <tr><td><code>AppUI/Engine/RuntimeEngineSymbol.swift</code> 与图标绘制</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>按来源选系统符号，UIKit 画出</td><td>iOS 画引擎图标</td><td class="numeric">2</td></tr>
-      <tr><td><code>AppUI/Find/…</code>（单元格样式、结果呈现、模式路径、两个菜单）</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>UIKit 版</td><td>Find 页</td><td class="numeric">2</td></tr>
+      <tr><td><code>AppUI/Find/…</code>（单元格样式、结果呈现、<code>FindMenus</code>）、<code>ContextMenus/RuntimeImageAction+Menu.swift</code>（从 Mac 搬来）</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>UIKit 版</td><td>Find 页</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一排图标按钮与活动标记</td><td>通用视图</td><td class="numeric">3</td></tr>
       <tr><td><code>iOS/Sidebar/SidebarNavigatorViewController.swift</code>、两个层级协调器、<code>SidebarCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>导航器容器与两层协调器</td><td>四页切换</td><td class="numeric">4</td></tr>
-      <tr><td><code>iOS/Sidebar/</code> 两个列表页与两个书签页</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>加入、删除、排序</td><td>书签</td><td class="numeric">5</td></tr>
-      <tr><td><code>iOS/Find/</code>（页面、结果单元格、范围选择）、<code>Main/MainCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>Find 页与显示结果</td><td>Find</td><td class="numeric">6–7</td></tr>
+      <tr><td><code>iOS/Sidebar/</code> 两个列表页与两个书签页</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>加入；长按菜单上移、下移、移除；对象书签页平铺</td><td>书签</td><td class="numeric">5</td></tr>
+      <tr><td><code>iOS/Find/</code>（页面、范围选择）、<code>Main/MainCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>Find 页与显示结果</td><td>Find</td><td class="numeric">6–7</td></tr>
       <tr><td><code>iOS/Reports/ReportViewController.swift</code>、<code>ReportCell</code></td><td><span class="tag tag-added">新增</span></td><td>Report 页与行</td><td>Report</td><td class="numeric">8</td></tr>
       <tr><td><code>SettingsUI/Components/SearchSettingsView.swift</code>、<code>IndexingSettingsView.swift</code>、<code>SettingsViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>两页上 iOS，派生数据一节只在 macOS</td><td>Report 指向这两页</td><td class="numeric">9</td></tr>
-      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code>、<code>Sources/AGENTS.md</code>、愿景与索引</td><td><span class="tag tag-changed">修改</span></td><td>新增 Sidebar navigators 一节等</td><td>文档与代码同批</td><td class="numeric">10</td></tr>
+      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code>、愿景与索引</td><td><span class="tag tag-changed">修改</span></td><td>新增 Sidebar navigators 一节等</td><td>文档与代码同批</td><td class="numeric">10</td></tr>
     </tbody>
   </table>
   </div>
@@ -352,7 +352,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <ul>
         <li>两层侧栏页都换成导航器容器：导航栏下一排四个图标（与 Mac 相同），选中的填充并着色；Report 图标在有工作时带活动标记。</li>
         <li>每层一个协调器，路由就是 Mac 的 <code>SidebarRootRoute</code> / <code>SidebarRuntimeObjectRoute</code>；只在 Mac 有界面的路由在 iOS 上不做事。原侧栏协调器照旧管两层的推入与退出，<code>.showFind</code> / <code>.showFindResults</code> / <code>.showReports</code> 交给栈顶那层。</li>
-        <li>书签：镜像行（今天没有长按菜单，这次加上：Open、Find in Image、三种 Copy）与对象行的长按菜单加「Add to Bookmarks」；书签页左滑或长按删除，按住拖动排序，空时「No Bookmarks」。</li>
+        <li>书签：镜像行（今天没有长按菜单，这次加上：Open、Find in Image、三种 Copy）与对象行的长按菜单加「Add to Bookmarks」；书签行的长按菜单里上移、下移（列表没在过滤时）与移除，对象书签页按存储顺序平铺；空时「No Bookmarks」。不做拖动与左滑：两张列表经 RxCocoa 的适配器绑定，数据源归适配器。</li>
       </ul>
     </div>
   </details>
@@ -360,10 +360,10 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <summary>Find</summary>
     <div class="details-body">
       <ul>
-        <li>从上到下：模式路径（UIKitPlus 的 <code>NSPopUpPathControl</code>）、范围按钮 / 大小写 / 成员种类、查询框（回车提交，放大镜菜单是最近查询与 Clear Recents）、摘要、结果过滤框（Callees 时旁边多 Show Runtime Calls）、结果大纲。</li>
+        <li>从上到下：模式路径（每段一个带下拉菜单的按钮，<code>FindMenus</code>）、范围按钮 / 大小写 / 成员种类、查询框（回车提交，放大镜菜单是最近查询与 Clear Recents）、摘要、结果过滤框（Callees 时旁边多 Show Runtime Calls）、结果大纲。</li>
         <li>点结果看分栏：展开时记进历史；折叠时换掉历史并带出内容，返回回到结果。两种都滚到命中处并闪一下。</li>
         <li>长按结果：这一行能做的交叉引用、Open in New Tab、Copy。Find Type References 回到对象菜单，选它时侧栏切到 Find 页（iPhone 上退回侧栏）。Find in Image 设好范围并切到 Find 页。</li>
-        <li>不做 find pattern：最近查询里含 pattern 的照样列出、原样再跑，框里把 pattern 写成名字。</li>
+        <li>不做 find pattern：最近查询里含 pattern 的照样列出，框里把 pattern 写成 <code>‹名字›</code>，原样回车照原查询搜。</li>
       </ul>
     </div>
   </details>
@@ -372,7 +372,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <div class="details-body">
       <ul>
         <li>大纲列表：engine 分组、各类工作、批次与镜像；进度、取消、推出（显示占用）；点「Turned off in Settings」打开设置；过滤框加「…」菜单（Only Show Work in Progress、Cancel All、Clear History）；空时「No Reports」；只在屏幕上时建树。</li>
-        <li>引擎分组行按来源画系统符号：本机是设备符号，局域网设备按类型，附加进程与文件各有通用符号。</li>
+        <li>引擎分组行按来源画系统符号：本机是设备符号，局域网设备按系统与型号（iPad 按型号认），附加进程与文件各有通用符号。</li>
         <li>设置加 Indexing 与 Search 两页；Indexing 的派生数据一节只在 macOS。</li>
       </ul>
     </div>

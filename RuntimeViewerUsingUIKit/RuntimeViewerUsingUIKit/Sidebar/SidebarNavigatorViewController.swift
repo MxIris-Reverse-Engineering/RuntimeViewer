@@ -44,7 +44,13 @@ final class SidebarNavigatorViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
+        // From iOS 26 the sidebar's glass shows through; before it the level draws the background the
+        // lists drew, under the switcher and the Find and Report pages too.
+        if #available(iOS 26.0, *) {
+            view.backgroundColor = .clear
+        } else {
+            view.backgroundColor = traitCollection.userInterfaceIdiom == .phone ? .systemBackground : .secondarySystemBackground
+        }
         view.addSubview(pageContainerView)
         installSwitcher()
     }

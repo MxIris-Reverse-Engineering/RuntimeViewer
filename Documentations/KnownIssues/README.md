@@ -451,4 +451,8 @@ when picking up follow-up work.
   Find hit clicked again in one column brought forward again, a Report row's Cancel button kept current
   with its work, the scope chooser's rows and the Report's disclosures following their models, the
   navigator switcher keeping its activity mark, a recent query with patterns run again as it was, and
-  the proposal brought in line with what was built.
+  the proposal brought in line with what was built. `SN.11`–`SN.24` from the second: the object
+  bookmarks made one flat list in stored order with No Bookmarks when empty, the Report's openings
+  carried out once and its Cancel button kept under a finger, Find's disclosures following their
+  children, the background before iOS 26, an iPad told apart by its model, the settings footers
+  written for each platform, and closures and access levels put to the project's rules.

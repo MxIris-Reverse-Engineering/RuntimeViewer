@@ -12,13 +12,15 @@ import RuntimeViewerAppCore
 /// document and frameworks loaded into an instance a package.
 public enum RuntimeEngineSymbol {
     /// The symbol of an engine of `source`, served by the host `hostIdentifier` that runs `operatingSystemVersion`
-    /// (`RuntimeDeviceMetadata.osVersion`, such as `iOS 27.2`). `localHostIdentifier` is this process's own
-    /// instance (`RuntimeNetworkBonjour.localInstanceID`), and `localDeviceSymbol` the symbol of the device
-    /// the app runs on.
+    /// (`RuntimeDeviceMetadata.osVersion`, such as `iOS 27.2`) on the model `modelIdentifier`
+    /// (`RuntimeDeviceMetadata.modelIdentifier`, such as `iPad16,3`). `localHostIdentifier` is this
+    /// process's own instance (`RuntimeNetworkBonjour.localInstanceID`), and `localDeviceSymbol` the symbol
+    /// of the device the app runs on.
     public static func symbol(
         forSource source: RuntimeSource,
         hostIdentifier: String,
         operatingSystemVersion: String,
+        modelIdentifier: String,
         localHostIdentifier: String,
         localDeviceSymbol: SystemSymbol
     ) -> SystemSymbol {
@@ -32,14 +34,17 @@ public enum RuntimeEngineSymbol {
         default:
             // An engine served from this device that is not its own runtime is a process attached here.
             guard hostIdentifier != localHostIdentifier else { return .appDashed }
-            return deviceSymbol(forOperatingSystemVersion: operatingSystemVersion)
+            return deviceSymbol(forOperatingSystemVersion: operatingSystemVersion, modelIdentifier: modelIdentifier)
         }
     }
 
-    /// The device family a host's system version names; a Mac for anything else, as the Mac's picker
-    /// falls back to a display.
-    static func deviceSymbol(forOperatingSystemVersion operatingSystemVersion: String) -> SystemSymbol {
-        switch operatingSystemVersion.prefix(while: { $0 != " " }) {
+    /// The device family a host's system version names — an iPad by its model, since it runs iOS too;
+    /// a Mac for anything else, as the Mac's picker falls back to a display.
+    private static func deviceSymbol(forOperatingSystemVersion operatingSystemVersion: String, modelIdentifier: String) -> SystemSymbol {
+        if modelIdentifier.hasPrefix("iPad") {
+            return .ipad
+        }
+        return switch operatingSystemVersion.prefix(while: { $0 != " " }) {
         case "iOS": .iphone
         case "visionOS": .visionpro
         case "tvOS": .appletv
