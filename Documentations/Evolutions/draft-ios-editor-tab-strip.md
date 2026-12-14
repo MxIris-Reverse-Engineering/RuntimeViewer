@@ -1,6 +1,6 @@
 # Draft - iOS 的编辑区标签条
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-14
 - **最后更新**: 2026-12-14
@@ -80,7 +80,7 @@ iOS、越狱版与 visionOS 的内容页导航栏下面多一条标签条，和 
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/EditorTabStripMetrics.swift` · `EditorTabStripMetrics` | 新增 | 标签条高度 36、标签最窄 120、间距、「+」宽度；`itemWidth(forItemCount:availableWidth:)`；`scrollsHorizontally(…)` | 数值与宽度规则可测，视图只照着摆 | 1 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/EditorTabStripMetrics.swift` · `EditorTabStripMetrics` | 新增 | 标签条高度 36、标签最窄 120、间距、上下留白、「+」宽度；`rowWidth(inStripWidth:)`、`itemWidth(forItemCount:rowWidth:)`、`scrollsHorizontally(itemCount:rowWidth:)` | 数值与宽度规则可测，视图只照着摆 | 1 |
 | `…/RuntimeViewerAppCore/EditorArea/EditorPaneViewModel.swift` · `EditorPaneViewModel` | 修改 | `init` 加 `allowsMultipleEditorPanes: Bool = true`；`commands(forTab:)` 在 `false` 时对象命令走 `actionsInSinglePaneWindow(for:)`；`Input` 加 `adjacentTabRequested: Signal<EditorTabDirection>`（默认 `.empty()`），首尾相接，一个标签时不发路由 | 单栏窗口的标签菜单；键盘切换标签的逻辑进可测的 ViewModel | 1 |
 | `…/RuntimeViewerAppCore/EditorArea/EditorTabDirection.swift` · `EditorTabDirection` | 新增 | `enum EditorTabDirection { case previous, next }` | `adjacentTabRequested` 的值 | 1 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/EditorPaneViewModelTests.swift` | 修改 | 单栏时标签命令不含 Open in Next Editor Pane；上一个 / 下一个首尾相接；一个标签时不发路由 | 验收 | 1 |
@@ -205,18 +205,22 @@ public enum EditorTabDirection: Sendable {
     case next
 }
 
-public struct EditorTabStripMetrics: Sendable {
+public enum EditorTabStripMetrics {
     public static let height: CGFloat = 36
     public static let minimumItemWidth: CGFloat = 120
     public static let itemSpacing: CGFloat = 6
     public static let horizontalInset: CGFloat = 8
+    public static let verticalInset: CGFloat = 3
     public static let addButtonWidth: CGFloat = 36
 
-    /// Every tab as wide as the others, filling `availableWidth` (the strip's width less the add
-    /// button and the insets); never narrower than `minimumItemWidth`, beyond which the row scrolls.
-    public static func itemWidth(forItemCount itemCount: Int, availableWidth: CGFloat) -> CGFloat
+    /// The strip less its insets and the add button.
+    public static func rowWidth(inStripWidth stripWidth: CGFloat) -> CGFloat
 
-    public static func scrollsHorizontally(itemCount: Int, availableWidth: CGFloat) -> Bool
+    /// Every tab as wide as the others, filling the row; never narrower than `minimumItemWidth`,
+    /// beyond which the row scrolls.
+    public static func itemWidth(forItemCount itemCount: Int, rowWidth: CGFloat) -> CGFloat
+
+    public static func scrollsHorizontally(itemCount: Int, rowWidth: CGFloat) -> Bool
 }
 
 extension EditorPaneViewModel {
@@ -313,7 +317,7 @@ view.bringSubviewToFront(tabStripView)
 
 ## 落地步骤
 
-1. **AppCore：标签条的数值与 ViewModel 的两处补充** —— 改动地图第 1–5 行
+1. **AppCore：标签条的数值与 ViewModel 的两处补充**（完成） —— 改动地图第 1–5 行
    - 行为：`itemWidthFillsTheStripEqually`；`itemWidthStopsAtTheMinimumAndScrolls`；`singlePaneTabCommandsOmitOpenInNextEditorPane`；`multiplePaneTabCommandsAreUnchanged`；`adjacentTabWrapsAroundForward`；`adjacentTabWrapsAroundBackward`；`adjacentTabWithOneTabSendsNothing`
 2. **AppUI：标签命令的标题搬进来** —— 第 6–7 行
    - 行为：`tabCommandTitlesMatchXcode`（Close Tab / Close Other Tabs / Close Tabs to the Right）；Mac 标签右键菜单的标题与图标不变；Mac App 照常编过
@@ -352,3 +356,4 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 背景透明、iOS 26 起挂滚动边缘交互 | 实验里不透明背景是突兀的色带；交互让系统的边缘模糊盖住标签条 |
 | 2026-12-14 | 标签条不自己删标签，等快照 | iOS 没有 Mac 那种「指针下保持宽度」的需要，以快照为准更简单，也不用处理路由拒绝 |
 | 2026-12-14 | Accepted | 用户批准，开始实现；实现在当前会话里做、不带验收，可以启动 agent 自己的模拟器截图（不点击） |
+| 2026-12-14 | `EditorTabStripMetrics` 改成 enum、按行宽算 | 只放静态值的类型用 enum；先由 `rowWidth(inStripWidth:)` 扣掉留白与「+」，再按行宽分标签，`TabStripView` 拿到的就是集合视图自己的宽度 |

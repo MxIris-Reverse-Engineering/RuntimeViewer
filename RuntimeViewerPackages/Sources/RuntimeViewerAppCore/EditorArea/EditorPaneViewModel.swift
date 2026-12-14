@@ -15,8 +15,13 @@ import MemberwiseInit
 public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
     public let paneID: EditorPane.ID
 
-    public init(paneID: EditorPane.ID, documentState: DocumentState, router: any Router<EditorAreaRoute>) {
+    /// Whether the window can show more than one editor pane. The iOS family's window has one, so its
+    /// tabs' menus leave out Open in Next Editor Pane (`RuntimeObjectAction.actionsInSinglePaneWindow(for:)`).
+    public let allowsMultipleEditorPanes: Bool
+
+    public init(paneID: EditorPane.ID, documentState: DocumentState, router: any Router<EditorAreaRoute>, allowsMultipleEditorPanes: Bool = true) {
         self.paneID = paneID
+        self.allowsMultipleEditorPanes = allowsMultipleEditorPanes
         super.init(documentState: documentState, router: router)
     }
 
@@ -49,17 +54,22 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         /// history (`NavigationHistoryItem.index`).
         @Init(default: Signal<Int>.empty())
         public let navigationHistorySelected: Signal<Int>
-        /// New Tab in the menu of the pane's tab button (the iOS family's).
+        /// The add button at the end of the pane's tab strip, or ⌘T (the iOS family's).
         @Init(default: Signal<Void>.empty())
         public let newTabClicked: Signal<Void>
+        /// Show Previous Tab (⌘⇧[) or Show Next Tab (⌘⇧]) in the iOS family: the tab before or after
+        /// the active one, wrapping around at either end; nothing with a single tab.
+        @Init(default: Signal<EditorTabDirection>.empty())
+        public let adjacentTabRequested: Signal<EditorTabDirection>
     }
 
     /// The commands the context menu of `tabID` offers, in menu order: Close
     /// Tab; Close Other Tabs when the pane has another tab; Close Tabs to the
     /// Right when the tab is not its pane's last; then the commands on the
     /// object it shows, less Open in New Tab and Open Generated Interface,
-    /// which act on the focused pane's tab rather than this one. Empty for a
-    /// tab the pane no longer holds.
+    /// which act on the focused pane's tab rather than this one, and in a
+    /// window with one pane only what such a window can do
+    /// (`allowsMultipleEditorPanes`). Empty for a tab the pane no longer holds.
     public func commands(forTab tabID: DocumentTab.ID) -> [EditorTabCommand] {
         guard let pane = documentState.editorArea[paneID], let tabIndex = pane.index(ofTab: tabID) else { return [] }
         var commands: [EditorTabCommand] = [.close]
@@ -70,7 +80,10 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
             commands.append(.closeToTheRight)
         }
         if let runtimeObject = pane.tabs[tabIndex].object {
-            commands += RuntimeObjectAction.actions(for: runtimeObject)
+            let objectActions = allowsMultipleEditorPanes
+                ? RuntimeObjectAction.actions(for: runtimeObject)
+                : RuntimeObjectAction.actionsInSinglePaneWindow(for: runtimeObject)
+            commands += objectActions
                 .filter { $0 != .openInNewTab && $0 != .openGeneratedInterface }
                 .map(EditorTabCommand.runtimeObjectAction)
         }
@@ -97,6 +110,17 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
             guard let runtimeObject = pane.tabs[tabIndex].object else { return }
             perform(action, on: runtimeObject)
         }
+    }
+
+    /// The tab before or after `pane`'s active tab, wrapping around at either end; `nil` when the pane
+    /// holds a single tab, which has no neighbour to show. The Mac's Show Previous / Next Tab follow the
+    /// same rule (`MainWindowController.selectTab(offsetFromActiveTab:)`).
+    static func adjacentTabID(in pane: EditorPane, direction: EditorTabDirection) -> DocumentTab.ID? {
+        let tabCount = pane.tabs.count
+        guard tabCount > 1 else { return nil }
+        let offset = direction == .next ? 1 : -1
+        let adjacentIndex = (pane.activeTabIndex + offset + tabCount) % tabCount
+        return pane.tabs[adjacentIndex].id
     }
 
     /// The one tab a drag moved from `originalOrder` to `reorderedOrder`, and
@@ -203,6 +227,16 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
             guard let self else { return }
             documentState.selectionRouter.trigger(.focusEditorPane(paneID))
             documentState.selectionRouter.trigger(.newTab)
+        }
+        .disposed(by: rx.disposeBag)
+
+        input.adjacentTabRequested.emitOnNext { [weak self] direction in
+            guard let self,
+                  let pane = documentState.editorArea[paneID],
+                  let tabID = Self.adjacentTabID(in: pane, direction: direction)
+            else { return }
+            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.switchTab(tabID))
         }
         .disposed(by: rx.disposeBag)
 

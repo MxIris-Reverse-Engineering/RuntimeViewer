@@ -14,6 +14,7 @@ struct EditorTabCommandTests {
     private let router = MockRouter<EditorAreaRoute>()
     private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
     private let tabsReorderedRelay = PublishRelay<[DocumentTab.ID]>()
+    private let adjacentTabRequestedRelay = PublishRelay<EditorTabDirection>()
 
     private let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
     private let nsCopying = Fixtures.runtimeObject(name: "NSCopying", kind: .objc(.type(.protocol)), imagePath: TestImages.libobjc)
@@ -117,6 +118,78 @@ struct EditorTabCommandTests {
         #expect(EditorPaneViewModel.movedTab(from: [first, second], to: [first, third]) == nil)
     }
 
+    @Test("a tab in a window with one pane offers what such a window can do, without Open in Next Editor Pane")
+    func singlePaneWindowTabCommands() {
+        let environment = ViewModelTestEnvironment()
+        environment.documentState.selectionRouter.trigger(.open(nsObject, in: .focusedTab))
+        let viewModel = makeViewModel(in: environment, allowsMultipleEditorPanes: false)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        let tabID = environment.documentState.editorArea.focusedPane.tabs[0].id
+        let expectedObjectCommands = RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject)
+            .filter { $0 != .openInNewTab && $0 != .openGeneratedInterface }
+            .map(EditorTabCommand.runtimeObjectAction)
+
+        #expect(viewModel.commands(forTab: tabID) == [.close] + expectedObjectCommands)
+        #expect(!viewModel.commands(forTab: tabID).contains(.runtimeObjectAction(.openInNextEditorPane)))
+        #expect(viewModel.commands(forTab: tabID).contains(.runtimeObjectAction(.copyName)))
+    }
+
+    @Test("Show Next Tab goes to the tab after the active one and wraps around from the last")
+    func nextTabWrapsAround() async throws {
+        let environment = openThreeTabs()
+        let viewModel = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        #expect(environment.documentState.editorArea.focusedPane.activeTabID == tabIDs[2])
+
+        adjacentTabRequestedRelay.accept(.next)
+        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[0] }
+        #expect(wrapped.focusedPane.activeTabID == tabIDs[0])
+
+        adjacentTabRequestedRelay.accept(.next)
+        let advanced = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[1] }
+        #expect(advanced.focusedPane.activeTabID == tabIDs[1])
+    }
+
+    @Test("Show Previous Tab goes to the tab before the active one and wraps around from the first")
+    func previousTabWrapsAround() async throws {
+        let environment = openThreeTabs()
+        environment.documentState.selectionRouter.trigger(.switchTab(environment.documentState.editorArea.focusedPane.tabs[0].id))
+        let viewModel = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+
+        adjacentTabRequestedRelay.accept(.previous)
+        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[2] }
+        #expect(wrapped.focusedPane.activeTabID == tabIDs[2])
+    }
+
+    @Test("Show Next Tab with a single tab changes nothing")
+    func adjacentTabWithOneTabDoesNothing() {
+        let environment = ViewModelTestEnvironment()
+        environment.documentState.selectionRouter.trigger(.open(nsObject, in: .focusedTab))
+        let viewModel = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let editorAreaBefore = environment.documentState.editorArea
+
+        adjacentTabRequestedRelay.accept(.next)
+        adjacentTabRequestedRelay.accept(.previous)
+
+        #expect(environment.documentState.editorArea.focusedPane.activeTabID == editorAreaBefore.focusedPane.activeTabID)
+        #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == editorAreaBefore.focusedPane.tabs.map(\.id))
+    }
+
+    @Test("the adjacent tab wraps around in both directions")
+    func adjacentTabIdentifierWrapsAround() {
+        let environment = openThreeTabs()
+        let pane = environment.documentState.editorArea.focusedPane
+        let tabIDs = pane.tabs.map(\.id)
+
+        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .next) == tabIDs[0])
+        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .previous) == tabIDs[1])
+    }
+
     // MARK: - Helpers
 
     /// NSObject, NSCopying and NSString, each in a tab of its own.
@@ -128,9 +201,14 @@ struct EditorTabCommandTests {
         return environment
     }
 
-    private func makeViewModel(in environment: ViewModelTestEnvironment) -> EditorPaneViewModel {
+    private func makeViewModel(in environment: ViewModelTestEnvironment, allowsMultipleEditorPanes: Bool = true) -> EditorPaneViewModel {
         let viewModel = environment.make {
-            EditorPaneViewModel(paneID: environment.documentState.editorArea.focusedPaneID, documentState: environment.documentState, router: router)
+            EditorPaneViewModel(
+                paneID: environment.documentState.editorArea.focusedPaneID,
+                documentState: environment.documentState,
+                router: router,
+                allowsMultipleEditorPanes: allowsMultipleEditorPanes
+            )
         }
         _ = viewModel.transform(.init(
             tabSelected: .empty(),
@@ -138,7 +216,8 @@ struct EditorTabCommandTests {
             closeButtonClicked: .empty(),
             backgroundClicked: .empty(),
             tabCommandChosen: tabCommandChosenRelay.asSignal(),
-            tabsReordered: tabsReorderedRelay.asSignal()
+            tabsReordered: tabsReorderedRelay.asSignal(),
+            adjacentTabRequested: adjacentTabRequestedRelay.asSignal()
         ))
         return viewModel
     }
