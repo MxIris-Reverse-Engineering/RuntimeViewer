@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import SwiftUI
 import Dependencies
 import RuntimeViewerSettings
@@ -56,11 +54,15 @@ struct IndexingSettingsView: View {
                 masterEnabled: indexing.isEnabled
             )
 
+            // Derived data is kept by the Mac's services alone; the iOS family has none yet.
+            #if os(macOS)
             DerivedDataSection()
+            #endif
         }
     }
 }
 
+#if os(macOS)
 /// Where the derived data is, what it takes, and the two things to do with
 /// it — see `DerivedDataClient`. Measured each time the page appears.
 private struct DerivedDataSection: View {
@@ -96,6 +98,7 @@ private struct DerivedDataSection: View {
         }
     }
 }
+#endif
 
 /// Editor section for `Settings.Indexing.custom`. Renders the custom toggle,
 /// each entry as an editable row (enable switch, identifier field, labeled
@@ -317,5 +320,3 @@ private struct AlwaysIndexEngineMenu: View {
         )
     }
 }
-
-#endif

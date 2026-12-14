@@ -1,5 +1,3 @@
-#if os(macOS)
-
 import SwiftUI
 import Dependencies
 import RuntimeViewerSettings
@@ -56,5 +54,3 @@ struct SearchSettingsView: View {
         }
     }
 }
-
-#endif

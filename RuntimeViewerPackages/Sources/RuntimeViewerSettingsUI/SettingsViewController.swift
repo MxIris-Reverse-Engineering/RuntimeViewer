@@ -30,6 +30,14 @@ public final class SettingsViewController: UIFoundationSettingsUI.SettingsViewCo
             SettingsPage("Transformer", id: "transformer", plainSymbol: "arrow.triangle.2.circlepath") {
                 TransformerSettingsView()
             }
+            // Background indexing and the searchable interfaces run in the iOS family too, and the
+            // Report's "Turned off in Settings" rows point here (proposal `ios-sidebar-navigators`).
+            SettingsPage("Indexing", id: "indexing", plainSymbol: "square.stack.3d.down.right") {
+                IndexingSettingsView()
+            }
+            SettingsPage("Search", id: "search", plainSymbol: "magnifyingglass") {
+                SearchSettingsView()
+            }
             if case .available = SourceEditorFrameworks.availability {
                 SettingsPage("Editor", id: "editor", plainSymbol: "text.alignleft") {
                     EditorSettingsView()
