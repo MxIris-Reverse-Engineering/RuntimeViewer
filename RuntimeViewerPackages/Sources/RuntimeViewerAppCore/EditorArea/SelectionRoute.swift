@@ -32,8 +32,9 @@ import RuntimeViewerArchitectures
 ///   (proposal `editor-jump-bar`). A step of the tab's history like `open`;
 ///   the sidebar does not move.
 /// - `selectAtRoot`: the focused tab's history becomes one object
-///   (specialization completion, and a click on a sidebar list that shares
-///   one column with the content).
+///   (specialization completion, and a click on a sidebar list or a Find
+///   result that shares one column with the content), optionally with a place
+///   in its interface to reveal (a Find hit).
 /// - `backward` / `forward` / `jump`: move along the focused tab's history
 ///   without changing it; no-ops at either end and for the entry on screen.
 /// - `newTab`: an empty tab at the end of the focused pane.
@@ -50,7 +51,7 @@ public enum SelectionRoute: Routable {
     case switchImage(RuntimeImageNode?)
     case open(RuntimeObject, in: Destination, highlighting: ContentHighlightRequest? = nil, interfaceLanguage: RuntimeInterfaceLanguage? = nil)
     case openImage(String, in: Destination)
-    case selectAtRoot(RuntimeObject)
+    case selectAtRoot(RuntimeObject, highlighting: ContentHighlightRequest? = nil)
     case backward
     case forward
     case jump(toIndex: Int)

@@ -27,6 +27,7 @@ struct FindViewModelTests {
     private let clearRecentQueriesSelectedRelay = PublishRelay<Void>()
     private let filterStringRelay = BehaviorRelay<String>(value: "")
     private let resultClickedRelay = PublishRelay<FindResultNode>()
+    private let resultClickedInCollapsedColumnRelay = PublishRelay<FindResultNode>()
     private let resultOpenedInNewTabRelay = PublishRelay<FindResultNode>()
     private let resultCollapsedRelay = PublishRelay<FindResultNode>()
     private let resultExpandedRelay = PublishRelay<FindResultNode>()
@@ -214,6 +215,35 @@ struct FindViewModelTests {
         #expect(highlight.query == "initWithFormat:")
         #expect(highlight.showsQueryInFindBar, "a text hit's other matches belong in the content pane's find bar")
         #expect(router.triggeredRoutes.isEmpty)
+    }
+
+    @Test("in one column, clicking a hit makes its type the tab's only step and leaves the content pane its highlight")
+    func clickingHitInCollapsedColumnStartsTheHistoryOver() async throws {
+        let environment = try await Self.makeEnvironmentWithCorpus()
+        let (viewModel, output) = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        environment.documentState.selectionRouter.trigger(.open(Fixtures.runtimeObject(name: "Earlier"), in: .focusedTab))
+
+        searchCommittedRelay.accept("initWithFormat:")
+        let nodes = try await nextValue(from: output.nodes, timeout: 60) { !$0.isEmpty }
+        let hit = try #require(nodes.first?.children.first)
+        guard case .textMatch(let match) = hit.content else {
+            Issue.record("expected a text hit")
+            return
+        }
+
+        let routes = try await selectionRoutes(of: environment) {
+            resultClickedInCollapsedColumnRelay.accept(hit)
+        }
+
+        guard case .selectAtRoot(let object, let highlight?)? = routes.last else {
+            Issue.record("expected a highlighting selectAtRoot, got \(routes)")
+            return
+        }
+        #expect(object == match.object)
+        #expect(highlight.lineNumber == match.lineNumber)
+        #expect(environment.documentState.selectedRuntimeObject == match.object)
+        #expect(environment.documentState.editorArea.focusedPane.activeTab.history.entries.count == 1, "Back leads to the results, not to the object before")
     }
 
     /// The highlight a click hands the content pane used to take its case
@@ -956,6 +986,7 @@ struct FindViewModelTests {
             clearRecentQueriesSelected: clearRecentQueriesSelectedRelay.asSignal(),
             filter: filterStringRelay.asDriver().map { NavigatorTextFilter(typedText: $0) },
             resultClicked: resultClickedRelay.asSignal(),
+            resultClickedInCollapsedColumn: resultClickedInCollapsedColumnRelay.asSignal(),
             resultOpenedInNewTab: resultOpenedInNewTabRelay.asSignal(),
             resultCollapsed: resultCollapsedRelay.asSignal(),
             resultExpanded: resultExpandedRelay.asSignal(),

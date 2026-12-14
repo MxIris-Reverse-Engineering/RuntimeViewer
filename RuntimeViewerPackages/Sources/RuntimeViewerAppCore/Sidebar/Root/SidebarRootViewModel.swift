@@ -196,8 +196,8 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
         /// The filter field's content. A platform without tokens passes its
         /// search text as `NavigatorTextFilter(typedText:)`.
         public let filter: Signal<NavigatorTextFilter>
-        /// A command chosen in an image's context menu (`imageActions(for:)`).
-        /// macOS only.
+        /// A command chosen in an image's context menu (`imageActions(for:)`,
+        /// or `imageActionsInIOSFamilyWindow(for:)` in the iOS family).
         @Init(default: Signal<(action: RuntimeImageAction, node: RuntimeImageNode)>.empty())
         public let imageActionRequested: Signal<(action: RuntimeImageAction, node: RuntimeImageNode)>
     }
@@ -228,7 +228,13 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
         return actions
     }
 
-    #if os(macOS)
+    /// `imageActions(for:)` without what a window of the iOS family cannot do: Show in Finder, as
+    /// there is no Finder, and Show Naming Word Cloud, which has no window there yet (proposal
+    /// `ios-sidebar-navigators`).
+    public func imageActionsInIOSFamilyWindow(for node: RuntimeImageNode) -> [RuntimeImageAction] {
+        imageActions(for: node).filter { $0 != .showInFinder && $0 != .showNamingWordCloud }
+    }
+
     /// Carries out an image's context menu command.
     private func perform(_ action: RuntimeImageAction, on node: RuntimeImageNode) {
         switch action {
@@ -251,7 +257,6 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
             finderClient.revealFile(URL(fileURLWithPath: node.path))
         }
     }
-    #endif
 
     /// Whether an engine of `source` reads images from this Mac's disk: My Mac,
     /// Mac Catalyst and a process attached on this Mac (XPC or a local socket),
@@ -305,13 +310,11 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
         }
         .disposed(by: rx.disposeBag)
 
-        #if os(macOS)
         input.imageActionRequested.emitOnNext { [weak self] action, node in
             guard let self else { return }
             perform(action, on: node)
         }
         .disposed(by: rx.disposeBag)
-        #endif
 
         // Applied as it arrives: the fields coalesce typing themselves — the
         // macOS token field reports it after a 0.2-second pause, and the iOS

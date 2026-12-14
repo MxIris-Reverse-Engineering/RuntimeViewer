@@ -577,7 +577,8 @@ private final class SelectionRouter: Router {
             } else {
                 documentState.editorArea.open(entry, in: destination)
             }
-        case .selectAtRoot(let object):
+        case .selectAtRoot(let object, _):
+            // The highlight rides on the route itself, to the content pane, as for `.open`.
             documentState.editorArea.resetFocusedTab(to: object)
         case .backward:
             guard documentState.editorArea.goBackward() else { return }

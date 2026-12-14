@@ -1,6 +1,6 @@
 # Draft - iOS 侧栏的书签、Find 与 Report 导航器
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-14
 - **最后更新**: 2026-12-14
@@ -95,24 +95,22 @@ iOS、越狱版与 visionOS 的侧栏顶部多一排导航器图标，和 Mac �
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Sidebar/SidebarRoutes.swift` · `SidebarRootRoute`、`SidebarRuntimeObjectRoute` | 修改 | 去掉 `#if os(macOS)` 与 iOS 上的两个别名，两个路由与它们的 `FindNavigatorRoutable` 遵循对所有平台；`SidebarRoute` 三个 case 的「macOS only」注释改掉 | Find 与 Report 的 ViewModel 要这两个路由 | 1 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Sidebar/SidebarRoutes.swift` · `SidebarRootRoute`、`SidebarRuntimeObjectRoute` | 修改 | 去掉 `#if os(macOS)` 与 iOS 上的两个别名，两个路由与它们的 `FindNavigatorRoutable` 遵循对所有平台；`SidebarRoute` 三个 case 的「macOS only」注释改掉 | Find 与 Report 的 ViewModel 要这两个路由；与 iOS 的两层协调器同一步，否则 iOS 侧栏协调器当不了根层 ViewModel 的 router | 4 |
 | `…/RuntimeViewerAppCore/Sidebar/Root/SidebarRootViewModel.swift` · `SidebarRootViewModel` | 修改 | `perform(_:on:)` 与 `imageActionRequested` 去掉平台限定；新增 `imageActionsInIOSFamilyWindow(for:)`（去掉 Show in Finder、Show Naming Word Cloud） | iOS 镜像行的长按菜单 | 1 |
-| `…/RuntimeViewerAppCore/ContextMenus/RuntimeObjectAction.swift` · `actionsInSinglePaneWindow(for:)` | 修改 | 只去掉 Open in Next Editor Pane；注释更新 | iOS 有 Find 了 | 1 |
+| `…/RuntimeViewerAppCore/ContextMenus/RuntimeObjectAction.swift` · `actionsInSinglePaneWindow(for:)` | 修改 | 只去掉 Open in Next Editor Pane；注释更新 | iOS 有 Find 了；与窗口跟随「显示结果」同一步，免得中间状态出现没反应的命令 | 7 |
 | `…/RuntimeViewerAppCore/EditorArea/SelectionRoute.swift` · `SelectionRoute.selectAtRoot` | 修改 | 加 `highlighting: ContentHighlightRequest? = nil`；`DocumentState` 应用它时把高亮交给内容（与 `.open` 同一路径） | 折叠时点 Find 结果也要滚到命中处 | 1 |
 | `…/RuntimeViewerAppCore/Document/DocumentState.swift` | 修改 | `.selectAtRoot` 的处理带上高亮 | 同上 | 1 |
 | `…/RuntimeViewerAppCore/Find/FindViewModel.swift` · `FindViewModel` | 修改 | `Input` 加 `resultClickedInCollapsedColumn: Signal<FindResultNode>`（默认 `.empty()`），发 `.selectAtRoot(…, highlighting:)` | 0128 的折叠规则用到 Find | 1 |
+| `…/RuntimeViewerAppCore/Find/Results/FindResultPlacement.swift` · `FindResultPlacement` | 新增 | 结果打开到某个 `SelectionRoute.Destination`，或作为焦点标签唯一的一步；`FindCrossReferenceNavigation.open` 与 Inspector 的引用页改按它走 | Find 与 Inspector 共用的打开函数要多一种去处 | 1 |
 | `…/RuntimeViewerAppCore/Reports/ReportGroupWork.swift` · `icon(for:)` | 修改 | 所有平台都返回 `.runtimeEngine(engineID:)` | iOS 的引擎分组行要图标 | 1 |
 | 两个 `SidebarRuntimeObjectViewModel` 用到 `.scope` / `.privateDeclaration` 的 `#if os(macOS)` | 不动 | 路由放开后这两处仍只有 Mac 的视图会发，保留平台限定，注释改为「iOS 没有这两个界面」 | Filter Scope 不在范围内 | 1 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/…` | 新增 / 修改 | 镜像命令在 iOS 窗口里的列表；单栏对象命令含 Find Type References；折叠时点 Find 结果发 `.selectAtRoot` 带高亮；`.selectAtRoot` 的高亮到达内容；引擎分组有图标 | 验收 | 1 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineSymbol.swift` · `RuntimeEngineSymbol` | 新增 | 从 `RuntimeEngineIconProvider.machineSymbol(for:)` 抽出「哪个引擎用哪个系统符号」，两个平台共用 | iOS 画引擎图标 | 2 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineSymbol.swift` · `RuntimeEngineSymbol` | 新增 | 按来源、主机与系统版本选系统符号（纯函数，macOS 上也能测）；`SystemSymbol` 加 `iphone`、`ipad`、`visionpro`、`desktopcomputer`、`appletv`、`applewatch`、`appDashed` | iOS 画引擎图标 | 2 |
 | `…/RuntimeViewerAppUI/Presentation/IconDescriptor+Image.swift` | 修改 | UIKit 上 `.runtimeEngine` 按 `RuntimeEngineSymbol` 画系统符号，不再是空图 | 同上 | 2 |
-| `…/RuntimeViewerAppUI/Engine/RuntimeEngineIconProvider.swift` | 修改 | 改用 `RuntimeEngineSymbol`，行为不变 | 只留一处 | 2 |
 | `…/RuntimeViewerAppUI/Find/Results/FindResultCellStyle.swift`、`NSColor+Xcode.swift` | 修改 | 加 UIKit 分支：字体与 Xcode 的结果颜色（`UIColor` 动态色） | iOS 的结果行 | 2 |
 | `…/RuntimeViewerAppUI/Presentation/RowText+AttributedString.swift` · `RowTextStyle.findResult(_:)` | 修改 | 去掉 AppKit 限定 | 同上 | 2 |
 | `…/RuntimeViewerAppUI/Find/Results/FindResultsPresentation+CollectionView.swift` | 新增 | 把 `FindResultsPresentation` 应用到集合视图的大纲（节快照的展开状态与选中） | Mac 的那份只给 `NSOutlineView` | 2 |
-| `…/RuntimeViewerAppUI/Find/Query/FindModePathControlAdapter.swift` | 修改 | 同时为 UIKitPlus 编（同名的 `NSPopUpPathControl` 与委托），实现时逐条核对 UIKitPlus 头文件里委托方法的拼写 | 模式路径两端共用 | 2 |
-| `…/RuntimeViewerAppUI/Find/Query/FindQueryFieldMenu+UIKit.swift` | 新增 | 放大镜的 `UIMenu`：最近查询与 Clear Recents；最近查询的标题把 pattern 写成名字 | Mac 的 `FindQueryFieldMenuAdapter` 是 `NSMenu` | 2 |
-| `…/RuntimeViewerAppUI/Find/Scope/FindScopeMenu+UIKit.swift` | 新增 | 从 `[FindScopeMenuItem]` 建 `UIMenu` | 范围按钮 | 2 |
+| `…/RuntimeViewerAppUI/Find/Query/FindMenus+UIKit.swift` · `FindMenus` | 新增 | 模式路径每一段的下拉菜单、范围菜单、成员种类菜单、放大镜的最近查询菜单（pattern 写成 `‹名字›`） | iOS 的 Find 页；Mac 的路径适配器与菜单适配器是 AppKit 的 | 2 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/…` | 新增 | `RuntimeEngineSymbol` 的选择；Mac 的引擎图标不变 | 验收 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift` · `NavigatorSwitcherView` | 新增 | 一排图标按钮、选中态、某个按钮的活动标记；回调用闭包 | 通用视图进 RuntimeViewerUI | 3 |
 | `RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit/Sidebar/SidebarNavigatorViewController.swift` · `SidebarNavigatorViewController` | 新增 | 容器：`NavigatorSwitcherView` 在导航栏下，当前页作为子控制器在它下面；`select(index:)` | 两层侧栏共用的容器（对应 Mac 的 `TabViewController`） | 4 |
@@ -356,7 +354,7 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 ## 落地步骤
 
-1. **AppCore：路由放开与几处补充** —— 改动地图第 1–9 行
+1. **AppCore：几处补充**（完成） —— 改动地图里步骤列为 1 的各行
    - 行为：`sidebarRoutesAreAvailableOffMacOS`（iOS 构建里两个路由与 `FindNavigatorRoutable` 存在）；`iosFamilyImageActionsOmitFinderAndWordCloud`；`singlePaneObjectActionsKeepFindTypeReferences`；`collapsedFindResultReplacesHistoryWithHighlight`；`selectAtRootCarriesHighlightToContent`；`reportGroupHasEngineIconOnEveryPlatform`；Mac 的所有既有测试不变
 2. **AppUI：UIKit 上画引擎图标、Find 行与菜单** —— 第 10–18 行
    - 行为：`engineSymbolForThisDevice`、`engineSymbolForAttachedProcess`；Mac 的引擎图标不变；`RowTextStyle.findResult` 在 UIKit 上给出字体与颜色；`FindModePathControlAdapter` 在 iOS 编过；范围菜单与最近查询菜单的项与 Mac 一一对应
@@ -405,3 +403,7 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | Indexing 与 Search 设置页上 iOS | Report 的「Turned off in Settings」指向这两页；照 0101「功能在 iOS 上可用才加页」 |
 | 2026-12-14 | 派生数据与 Filter Scope 不在本篇 | 派生数据要另定 App 进程内的存放与清理；Filter Scope 用户这次没要 |
 | 2026-12-14 | Accepted | 用户批准，开始实现（排在标签条那篇之后）；实现在当前会话里做、不带验收，可以启动 agent 自己的模拟器截图（不点击） |
+| 2026-12-14 | 路由放开挪到第 4 步，Find Type References 挪到第 7 步 | 路由放开后 iOS 的侧栏协调器当不了根层 ViewModel 的 router，要与两层协调器同时落地；对象菜单早一步出现 Find Type References 会是一个没反应的命令 |
+| 2026-12-14 | iOS 的模式路径不用 UIKitPlus 的 `NSPopUpPathControl` | Mac 的路径适配器用了只在 macOS 有的 cell 类型，UIKitPlus 的委托接口也不同；改为每段一个带下拉菜单的按钮（`FindMenus`），不动 Mac 的适配器 |
+| 2026-12-14 | `RuntimeEngineSymbol` 只给 iOS 用 | Mac 的引擎图标经 CoreTypes 按机型解析，比按来源选符号更准，改它会改变 Mac 的样子；iOS 另用按来源、主机与系统版本选的符号 |
+| 2026-12-14 | 加 `FindResultPlacement` | Find 与 Inspector 共用的打开函数原来只收 `SelectionRoute.Destination`，折叠时还要「换掉历史」这一种去处 |

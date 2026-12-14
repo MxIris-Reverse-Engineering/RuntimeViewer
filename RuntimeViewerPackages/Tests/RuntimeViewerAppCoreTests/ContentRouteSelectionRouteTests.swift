@@ -63,6 +63,15 @@ struct ContentRouteSelectionRouteTests {
         #expect(object == Self.object)
     }
 
+    @Test("selectAtRoot with a highlight makes the object the history's only step and reveals the highlight there")
+    func selectAtRootHighlighting() throws {
+        guard case .rootHighlighting(let object, let highlightRequest) = try #require(ContentRoute(.selectAtRoot(Self.object, highlighting: Self.highlightRequest))) else {
+            Issue.record("not .rootHighlighting"); return
+        }
+        #expect(object == Self.object)
+        #expect(highlightRequest == Self.highlightRequest)
+    }
+
     @Test(
         "routes that only show the active tab, or change no pane, map to nothing",
         arguments: [

@@ -43,14 +43,11 @@ struct ReportGroupWork {
         self.backgroundWork = backgroundWork
     }
 
-    /// The engine's icon, which RuntimeViewerAppUI draws from the manager's engine of that identifier;
-    /// no icon off macOS, where nothing draws engines.
+    /// The engine's icon, which RuntimeViewerAppUI draws from the manager's engine of that identifier:
+    /// on the Mac the picture it has for it, in the iOS family the system symbol for its kind of source
+    /// (proposal `ios-sidebar-navigators`).
     private static func icon(for engine: RuntimeEngine) -> IconDescriptor? {
-        #if os(macOS)
-        return .runtimeEngine(engineID: engine.engineID)
-        #else
-        return nil
-        #endif
+        .runtimeEngine(engineID: engine.engineID)
     }
 
     /// `node`, built as the engine's own Report has it, as this group lists it.

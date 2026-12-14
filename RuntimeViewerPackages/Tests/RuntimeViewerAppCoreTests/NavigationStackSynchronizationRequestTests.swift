@@ -35,6 +35,17 @@ struct NavigationStackSynchronizationRequestTests {
         #expect(NavigationStackSynchronizationRequest(after: .selectAtRoot(firstObject), showing: topStep).rebuildsTopPage(showing: topStep))
     }
 
+    @Test("a history started over with a highlight reveals the highlight on its one page")
+    func selectAtRootCarriesItsHighlight() {
+        let topStep = steps(showing: [firstObject]).last
+
+        let request = NavigationStackSynchronizationRequest(after: .selectAtRoot(firstObject, highlighting: firstHighlightRequest), showing: topStep)
+
+        #expect(request.rebuildsTopPage(showing: topStep))
+        #expect(request.highlightRequest(forTopPageShowing: topStep) == firstHighlightRequest)
+        #expect(NavigationStackSynchronizationRequest(after: .selectAtRoot(firstObject), showing: topStep).highlightRequest(forTopPageShowing: topStep) == nil)
+    }
+
     @Test("a route that opens nothing, or the first lining up, asks nothing of the top page")
     func otherRoutesAskNothing() {
         let topStep = steps(showing: [firstObject]).last

@@ -57,6 +57,24 @@ struct ImageAndFindResultCommandTests {
         try await waitUntil { requestedImagePaths == [TestImages.libobjc] }
     }
 
+    @Test("a window of the iOS family offers neither Show Naming Word Cloud nor Show in Finder")
+    func iosFamilyImageCommands() async throws {
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("RuntimeViewer.ImageCommands.\(UUID().uuidString).dylib")
+        try Data().write(to: fileURL)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let environment = try await Self.environment()
+        let viewModel = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let tree = Fixtures.imageTree(rootName: "Others", imagePaths: [TestImages.libobjc, fileURL.path])
+        let cachedLeaf = try #require(tree.leaf(forImagePath: TestImages.libobjc))
+        let onDiskLeaf = try #require(tree.leaf(forImagePath: fileURL.path))
+
+        #expect(viewModel.imageActionsInIOSFamilyWindow(for: cachedLeaf) == [.open, .findInImage, .copyName, .copyPath, .copyFullPath])
+        #expect(viewModel.imageActions(for: onDiskLeaf).contains(.showInFinder))
+        #expect(!viewModel.imageActionsInIOSFamilyWindow(for: onDiskLeaf).contains(.showInFinder))
+        #expect(viewModel.imageActionsInIOSFamilyWindow(for: try #require(cachedLeaf.parent)) == viewModel.imageActions(for: try #require(cachedLeaf.parent)))
+    }
+
     @Test("an image whose file is on this Mac's disk also offers Show in Finder, which selects the file")
     func imageOnDiskOffersShowInFinder() async throws {
         let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("RuntimeViewer.ImageCommands.\(UUID().uuidString).dylib")
