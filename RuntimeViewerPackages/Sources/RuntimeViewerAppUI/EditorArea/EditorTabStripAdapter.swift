@@ -10,9 +10,9 @@ import RuntimeViewerArchitectures
 /// stays free of the app's types.
 ///
 /// The pane's `TabBarSnapshot` decides what the strip shows; what the user does comes back as the
-/// tab's `DocumentTab.ID`, which the view model turns into a route. The strip changes nothing by
-/// itself — a close or a drag only reports — so the next snapshot is what puts the row in place, and
-/// a close or a move the router turns down simply never shows. Applying a snapshot reports nothing.
+/// tab's `DocumentTab.ID`, which the view model turns into a route. A close only reports, so a close
+/// the router turns down never shows; a drag moves the tab on drop and then reports the new order,
+/// which the next snapshot confirms. Applying a snapshot reports nothing.
 @MainActor
 public final class EditorTabStripAdapter: NSObject {
     /// The strip, measured by `EditorTabStripMetrics`.
@@ -26,7 +26,7 @@ public final class EditorTabStripAdapter: NSObject {
 
     private let newTabClickedRelay = PublishRelay<Void>()
 
-    /// The snapshot last applied, whether one has been.
+    /// Whether a snapshot has been applied: the first shows without animation.
     private var hasAppliedSnapshot = false
 
     /// A tab the user selected.

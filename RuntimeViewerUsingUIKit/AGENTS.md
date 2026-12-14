@@ -58,7 +58,8 @@ yourself**: change the history with a route, and the screen follows it.
   `.switchTab` included, which an opening of an object another tab shows becomes — also brings the content
   column forward on a collapsed split view. Never list those cases again in a coordinator. When the split
   view expands, the window lines the content column up with the active tab (`EditorAreaRoute.sync`): Back to
-  the lists in one column takes the content pages off the shared stack and leaves the history. As on the
+  the lists in one column pops the nested content navigation controller off the sidebar's stack, its pages
+  still on it, and leaves the history; lining up again costs nothing when the pages are there. As on the
   Mac, the editor area coordinator binds the pane's `EditorPaneViewModel` — to `ContentNavigationController`,
   the content column's navigation controller — and has its `ContentCoordinator` line the pages up. The window
   has one pane, whose ID it takes as it is made; nothing replaces the editor area until the window sends
@@ -113,10 +114,11 @@ yourself**: change the history with a route, and the screen follows it.
   laid out under the navigation bar on screen**: its own, or the sidebar's while a collapsed split view
   has nested the whole controller there and hidden its own bar off screen — lay it out from that bar and
   it is off screen too. So it stays put while pages are pushed and popped, and slides in and out with the
-  content in one column. The strip reports and decides nothing: a tap selects (`tabSelected`), the close
-  button and ⌘W close (`tabClosed`), a long press brings up `commands(forTab:)`, which a window with one
-  pane fills with what it can do (`allowsMultipleEditorPanes: false`), a drag reorders (`tabsReordered`),
-  and the add button and ⌘T add a tab; the next snapshot puts the row in place. ⌘⇧[ and ⌘⇧] go through
+  content in one column (measured on iOS 26.5 and 27.2; iOS 18–25 not, for want of a runtime). The strip
+  decides next to nothing: a tap selects (`tabSelected`), the close button and ⌘W close (`tabClosed`), a long
+  press brings up `commands(forTab:)`, which a window with one pane fills with what it can do
+  (`allowsMultipleEditorPanes: false`), and the add button and ⌘T add a tab, each shown once the next
+  snapshot has it; a drag moves the tab on drop and then reports the new order (`tabsReordered`). ⌘⇧[ and ⌘⇧] go through
   `adjacentTabRequested`. The keyboard commands are `MainSplitViewController`'s, so they work wherever the
   focus is; ⌘W with a single tab is left to the system, which closes the window. From iOS 26 the strip
   carries a `UIScrollEdgeElementContainerInteraction` on the top page's `edgeEffectScrollView`, so that a

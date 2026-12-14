@@ -20,3 +20,15 @@ UIKit 的视图代码（`RuntimeViewerUI/UIKit/`、`EditorTabStripAdapter`、iOS
 | TS.10（R1-10） | `MainSplitViewController.canPerformAction` | 设置页盖在窗口上时 ⌘W 关掉背后的标签 | 已修 | 有 `presentedViewController` 时四个标签命令都不接 |
 | TS.11（R1-11） | `TabStripView.Cell` | 往文本样式的描述符里加字重可能不生效 | 已修 | 改为按脚注字号做 semibold 系统字体，再经 `UIFontMetrics` 缩放 |
 | TS.12（R1-12） | 提案详细设计 | 适配器的 `init` 与 `Item` 的相等性和提案写的不同 | 已修（文档） | 提案改为实际做法：适配器自己建标签条；`Item` 整体比较，用来判断要重配哪些单元格 |
+
+## 第 2 轮（2026-12-14）
+
+第 1 轮的 12 条复核为已修好或拒绝成立。
+
+| 编号 | 位置 | 发现 | 裁决 | 理由与处理 |
+|---|---|---|---|---|
+| TS.13（R2-1） | `RuntimeViewerUsingUIKit/AGENTS.md`、`MainCoordinator.splitViewControllerDidExpand` | 两处仍写折叠时「把页面从共用的栈上取下」，与嵌套的实测不符 | 已修 | 改为弹出嵌套的内容导航控制器、页面仍在它的栈上 |
+| TS.14（R2-2） | `EditorTabStripAdapter`、`RuntimeViewerUsingUIKit/AGENTS.md`、`TabStripView` 的说明 | 仍写「标签条只回报、等快照」，与第 1 轮改成的落点自挪不符 | 已修 | 三处说明改为实际做法：关闭只回报，拖动落点时自挪再回报 |
+| TS.15（R2-3） | `ContentNavigationController` 的整套摆放 | iPhone 上标签条能否出现只在 iOS 27.2 上验证过 | 部分验证 | 在 iOS 26.5 的 iPhone 模拟器上补跑小实验，同样嵌套、标签条正常；iOS 18–25 本机没有运行时，记为未验证，写进提案与 AGENTS |
+| TS.16（R2-4） | `EditorTabStripAdapter.hasAppliedSnapshot` | 注释像存着快照 | 已修 | 改为说明它是「是否已放过快照」 |
+| TS.17（R2-5） | `ContentNavigationController` | 侧滑返回中途标签条显隐切换后取消，回来的页面边距是旧的 | 已修 | `viewDidLayoutSubviews` 每次给栈上全部页面补设安全区（值不变时不写） |

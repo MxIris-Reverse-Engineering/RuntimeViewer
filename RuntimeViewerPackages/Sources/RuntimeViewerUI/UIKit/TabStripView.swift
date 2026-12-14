@@ -10,8 +10,9 @@ import UIKit
 ///
 /// The strip decides little: it reports what the user does through its handlers and shows what
 /// `apply(items:selectedIdentifier:animated:)` hands it. A tab the user closes stays until the next
-/// `apply` leaves it out. A drag moves the tab in the row as it drops and reports the new order; the
-/// owner's next list confirms it, or puts the row back. Items are matched by `identifier`, so a tab
+/// `apply` leaves it out. A drag moves the tab in the row as it drops and reports the new order, which
+/// the owner's next list confirms; an owner that turns the move down hands the old order back with a
+/// new list. Items are matched by `identifier`, so a tab
 /// whose title changes keeps its cell. The row and the add button keep inside the strip's safe area,
 /// clear of a landscape iPhone's sensor housing.
 ///

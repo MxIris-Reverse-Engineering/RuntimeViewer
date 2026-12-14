@@ -450,4 +450,7 @@ when picking up follow-up work.
   content page's navigation bar) on `feature/ios-editor-tab-strip`. `TS.1`–`TS.12` from the first round:
   the strip kept inside the safe area, a drag reordered by the strip itself on drop, the unused width
   helpers removed, the tab keyboard commands made to keep the split view's own and to stay off while
-  the settings are presented, and the proposal's test names and signatures put right.
+  the settings are presented, and the proposal's test names and signatures put right. `TS.13`–`TS.17`
+  from the second: the descriptions of the collapsed split view and of a drag made to match the code,
+  the nesting measured again on iOS 26.5 (iOS 18–25 left unverified), and the pages' safe area set
+  again on every layout.

@@ -34,7 +34,8 @@ iOS、越狱版与 visionOS 的内容页导航栏下面多一条标签条，和 
   - iPad 用 trait 覆盖从展开变折叠再展开：折叠时内容导航控制器离开屏幕、页面仍在它自己的栈里；展开后标签条回到原处。
   - 背景三种都截了图：没有背景、也不挂滚动边缘交互时，从下面滚过的正文和标签文字叠在一起；不透明背景是一条突兀的色带；挂上 iOS 26 的 `UIScrollEdgeElementContainerInteraction`（`edge = .top`、`scrollView` 设为页面的滚动视图）时，系统的滚动边缘模糊一直延伸到标签条底边，和系统栏一个样子。
   - 证据：`run.sh <udid> iphone interaction` → 日志 `/Volumes/DerivedData/Agents.noindex/claude/Spikes/ios-tab-strip/results/iphone-interaction/log.txt` 中 `STACKS … primary=Nav(primary)[ListPage(Objects…),Nav(secondary)[ContentPage(A…)]]`、`FRAME collapsed.contentToContent.push … strip=(0.0,116.0,402.0,36.0) … hitInStrip=yes`；截图在同目录。实验不在项目仓库里，没有分支。
-  - 没验证到：手指侧滑返回到一半取消（模拟器里驱动不了）；iOS 18–25 的外观（本机没有 iOS 18 运行时）。
+  - iOS 26.5 的 iPhone 上同样跑了一遍：折叠时同样嵌套，标签条在 `(0, 116, 402, 36)`，推入、退出不动且点得到（`results/iphone265-interaction/log.txt`）。
+  - 没验证到：手指侧滑返回到一半取消（模拟器里驱动不了）；iOS 18–25（本机没有这几个运行时）——这些系统上折叠时若改为把页面搬到侧栏的栈，标签条就不会出现，而导航栏的标签按钮已去掉。
 - **现有注释与实测不符**：`ContentCoordinator` 与 `RuntimeViewerUsingUIKit/AGENTS.md` 都说折叠时「把页面搬到侧栏的栈上」（`Content/ContentCoordinator.swift:28-31, 54-59`）。实测是整个内容导航控制器被嵌进去；代码按「页面在哪个导航控制器上」去找，两种情况都对，只是文字要改。
 
 ## 提议方案
@@ -363,3 +364,4 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 第 1 轮自审后：标签条的行与「+」贴安全区 | 横屏 iPhone 左右各有几十点安全区，贴边会压进传感器区 |
 | 2026-12-14 | 第 1 轮自审后：删掉 `rowWidth(inStripWidth:)` 与 `scrollsHorizontally` | 产品代码里没人用，前者还与视图的实际留白对不上；视图从自己的布局量出行宽交给 `itemWidth` |
 | 2026-12-14 | 第 1 轮自审后：键盘命令拼上分栏控制器自己的、加 `{` `}` 的隐藏变体，弹出设置时不接 | 不吞掉系统给分栏的快捷键；Shift 之后的字符因键盘布局而异；设置页的响应链经过分栏控制器，⌘W 不该关掉背后的标签 |
+| 2026-12-14 | 第 2 轮自审后：在 iOS 26.5 上补测嵌套，文档对齐拖动的实际做法，布局时给栈上全部页面补设安全区 | 嵌套在 26.5 上同样成立，18–25 无运行时可测，记为未验证；侧滑取消后回来的页面可能错过一次显隐切换 |

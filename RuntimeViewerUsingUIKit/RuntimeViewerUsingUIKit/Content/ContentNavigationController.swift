@@ -78,6 +78,9 @@ class ContentNavigationController: UINavigationController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // Every page on the stack again: a page an interactive pop took off and then gave back missed
+        // a change of the strip's visibility made while it was off the stack.
+        applyTabStripInset(to: viewControllers)
         layoutTabStrip()
         updateScrollEdgeEffectScrollView()
     }
