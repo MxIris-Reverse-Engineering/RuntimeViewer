@@ -3,7 +3,7 @@
 - **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-14
-- **最后更新**: 2026-12-14
+- **最后更新**: 2026-12-15
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第五步「5a 导航」里的标签部分：0128 用菜单先顶上，这一篇换成 Mac 那样的标签条；与 5e 的多栏编辑区无关，标签条属于栏，以后多栏时每栏一条）
 - **关联提案**: [0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的标签与历史，导航栏上的标签按钮由本篇取代）、[0118-appkitplus-tab-bar](0118-appkitplus-tab-bar.md)（Mac 编辑栏的标签栏，行为照它）、[0076-editor-panes](0076-editor-panes.md)（标签模型）、[draft-ios-sidebar-navigators](draft-ios-sidebar-navigators.md)（同批的另一篇：iOS 侧栏的书签、Find 与 Report）
 - **实现分支 / PR**: `feature/ios-editor-tab-strip`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-IOSEditorTabStrip`
@@ -346,10 +346,11 @@ view.bringSubviewToFront(tabStripView)
 | AppCore + AppUI 全量 `swift test` | 1239 例，退出码 1；失败的 7 例都是这台机器的既有红灯（标题悬停副标题、Call Hierarchy 超时、`ReportSharedByEngineTests` 与 `BackgroundWorkProcessActivityTests` 的语料构建、Always Index 那条 120 秒贴线），满载才红的 `OwnerReportingTaskTests`、`FindSessionCorpusTests` 单独重跑全过 |
 | 新加与改过的测试 | `EditorTabCommandTests`、`EditorTabStripMetricsTests`、`EditorPaneViewModelTests`、`EditorTabCommandMenuTests`、`SystemSymbolTests` 全过；`adjacentTabWithOneTabDoesNothing` 在去掉单标签守卫时变红 |
 | 模拟器（iPad Pro 11，iOS 27.2，只启动与截图） | App 启动正常；只有一个标签时导航栏右侧只剩前进键、没有标签条 |
+| 修圆角后的模拟器（iPad Pro 11 横屏，iOS 27.2，深色；这次获准点击） | 长按对象选 Open in New Tab 开到三个标签，标签条出现在导航栏下；当前标签是两头圆的胶囊、前端有关闭按钮，其余不填充，条尾「+」；iOS、越狱版、visionOS 三个都 `BUILD SUCCEEDED` |
 
 **摆放的小实验**：iOS 26.5 与 27.2 的 iPhone、27.2 的 iPad 上，标签条在推入、退出时不动、点得到（见前期调研）。
 
-**没做的验证**：两个以上标签时标签条的样子、点选、长按菜单、拖动排序、关闭按钮、「+」与 iPad 键盘命令——都要点击或键盘输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iOS 18–25 上折叠时的嵌套（本机没有这几个运行时）；手指侧滑返回到一半取消。
+**没做的验证**：点选、长按标签的菜单、拖动排序、关闭按钮、「+」与 iPad 键盘命令；iOS 18–25 上折叠时的嵌套（本机没有这几个运行时）；手指侧滑返回到一半取消。
 
 ## 后续项
 
@@ -379,3 +380,4 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 第 2 轮自审后：在 iOS 26.5 上补测嵌套，文档对齐拖动的实际做法，布局时给栈上全部页面补设安全区 | 嵌套在 26.5 上同样成立，18–25 无运行时可测，记为未验证；侧滑取消后回来的页面可能错过一次显隐切换 |
 | 2026-12-14 | 第 3 轮自审后：单标签测试改为直接断言没有相邻标签，两个属性改 private，镜像类标签用种类的颜色，标签条封顶动态字体 | 文档对已在前面的标签本就不发路由，原测试抓不住缺失的守卫；其余见 KnownIssues 的 TS.19–TS.22 |
 | 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 22 条，全部已修或已裁决；最后一轮的修复没有复审 |
+| 2026-12-15 | 当前标签画成了直角矩形，改为胶囊自己在排版时按高度取圆角 | 用户看过界面后指出布局不好看，截图里选中的标签是直角。原写法在单元格的 `layoutSubviews` 里读胶囊的高度，那时 Auto Layout 还没给胶囊定框，高度是 0。包测试只在 macOS 上跑，UIKit 视图没有落点，靠模拟器截图核对；全仓没有同类写法 |

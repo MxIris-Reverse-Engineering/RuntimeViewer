@@ -164,7 +164,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h1><span class="proposal-number">Draft</span> iOS 的编辑区标签条</h1>
   <dl class="meta">
     <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-ios-editor-tab-strip.md</code></dd></div>
   </dl>
@@ -440,7 +440,8 @@ UISplitViewController                    UISplitViewController
     <li>iOS、越狱版、visionOS 三个 App 与 Tuist 的 Mac App 都编过。</li>
     <li>AppCore + AppUI 全量 1239 例：失败的 7 例都是这台机器的既有红灯，满载才红的两组单独重跑全过；新加与改过的测试全过，单标签那条在去掉守卫时变红。</li>
     <li>模拟器（只启动与截图）：只有一个标签时导航栏右侧只剩前进键、没有标签条。</li>
-    <li>没验证：两个以上标签时的交互（要点击或键盘）、iOS 18–25 上的嵌套、侧滑返回到一半取消。</li>
+    <li>修圆角后（iPad 横屏，深色，这次获准点击）：开到三个标签，标签条出现，当前标签是两头圆的胶囊、前端有关闭按钮，条尾「+」。</li>
+    <li>没验证：点选、长按菜单、拖动排序、关闭、「+」与键盘命令，iOS 18–25 上的嵌套，侧滑返回到一半取消。</li>
   </ul>
 </section>
 
@@ -456,7 +457,7 @@ UISplitViewController                    UISplitViewController
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>14 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>15 条，最近一条：当前标签改回两头圆的胶囊</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -476,6 +477,7 @@ UISplitViewController                    UISplitViewController
           <tr><td class="numeric">2026-12-14</td><td>第 3 轮自审后</td><td>单标签测试直接断言没有相邻标签；两个属性改 private；镜像类标签用种类的颜色；封顶动态字体</td></tr>
           <tr><td class="numeric">2026-12-14</td><td>删掉 <code>SystemSymbol.squareOnSquare</code> 与 <code>xmark</code></td><td>只给被去掉的标签按钮用</td></tr>
           <tr><td class="numeric">2026-12-14</td><td>实现完成，待用户看过后收尾</td><td>三轮自审共 22 条，全部已修或已裁决；最后一轮的修复没有复审</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>当前标签画成了直角矩形，改为胶囊自己在排版时按高度取圆角</td><td>原写法在单元格的 <code>layoutSubviews</code> 里读胶囊的高度，那时胶囊还没定框，高度是 0。UIKit 视图在只跑 macOS 的包测试里没有落点，靠模拟器截图核对；全仓没有同类写法</td></tr>
         </tbody>
       </table>
       </div>
