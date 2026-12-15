@@ -38,7 +38,8 @@ runtime-viewer-cli --version
 There is no installer step: to call it by its short name, symlink that file into a directory on
 `PATH`. A checkout of the repository also builds it — `swift build -c release --product
 runtime-viewer-cli` in `RuntimeViewerCommandLine/`, macOS 15 or later. Build release: a debug
-build pairs with the debug app and never sees the released one (§5).
+build pairs with the debug app and never sees the released one (§5). Such a build from the public
+sources has **no cross references** (below); the copy inside the app has them.
 
 `runtime-viewer-cli help <subcommand>` is generated from the code and is authoritative for every
 flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --help` —
@@ -91,6 +92,13 @@ are unslid, as IDA and `dyld_info` show them. `--json` rows carry hexadecimal-st
 addresses and the same fields as the MCP tools; `isComplete: false` means `--limit` cut the
 result short. A file source cannot answer (`crossReferencesUnavailable`).
 
+**`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` exist in
+official builds only** — the tool inside a released app. A tool built from the public sources
+leaves them out of `--help` and fails every one of them with `crossReferencesUnavailable`
+(*This build of RuntimeViewer does not include cross references; official releases do.*). The
+host that runs the command decides: the running app, or else the background host the tool starts
+from itself. Missing from `--help`? Use the app's copy, not a checkout's build.
+
 ```bash
 runtime-viewer-cli callers '-[NSWindow makeKeyAndOrderFront:]' --image AppKit --scope image
 runtime-viewer-cli callers makeKeyAndOrderFront: --selector --limit 200 --json
@@ -98,10 +106,9 @@ runtime-viewer-cli callees _objc_storeStrong --image libobjc --include-runtime
 runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
 ```
 
-`functions` and `disassemble` print the lines `swift-section functions` / `disassemble` print, word
-for word — a C name keeps its leading underscore here, unlike in `callers` / `callees`. When
-nothing matches, `functions` prints `No functions matched in <image>.` where `swift-section` prints
-nothing; each reports its count on stderr. Both need
+`functions` and `disassemble` print a Swift name demangled with its module, and a C name with its
+leading underscore — unlike `callers` / `callees`, which drop it. When nothing matches,
+`functions` prints `No functions matched in <image>.`; each reports its count on stderr. Both need
 `--image`; the image need not be indexed. A function nothing names is listed and headed with
 who calls it and where its address is taken (`(only called from …)`, `(no caller found)`),
 which takes a scan of the whole image. `--name` must equal the whole name, as spelled
@@ -115,8 +122,7 @@ runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
 runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' --compact
 ```
 
-`disassemble --compact` prints the text `swift-section disassemble --compact` prints, word for
-word: the same heading and every name but a repeated selector stub's, in about 30% fewer characters. Use it for a long
+`disassemble --compact` prints the same heading and every name but a repeated selector stub's, in about 30% fewer characters. Use it for a long
 function, or whenever the text is for you to read rather than for a person to line up against
 IDA. What changes, and nothing else does:
 
@@ -136,7 +142,7 @@ IDA. What changes, and nothing else does:
 +0x8c bl 0x180d82f80 ; __NSMethodExceptionProem
 ```
 
-Unlike `swift-section`, `--compact` goes with `--json`: the result's `text` is the compact text.
+`--compact` goes with `--json`: the result's `text` is the compact text.
 The MCP tool `Disassemble` takes the same choice as `compact: true`. A source running an older
 RuntimeViewer (a process attached before an update, an older Bonjour peer) answers with the
 default layout instead.
@@ -254,7 +260,9 @@ script can parse standard output whole. A type appears as `name`, `displayName`,
 The failure codes: `imageNotFound`, `imageLoadFailed`, `typeNotFound`, `sourceUnavailable`,
 `invalidArgument`, `specializationFailed`, `exportFailed`, `helperUnavailable`,
 `applicationBundleNotFound`, `processNotFound`, `ambiguousProcessName`, `attachFailed`,
-`hostBusy`, `unsupportedProtocolVersion`, `cancelled`, `internalError`.
+`hostBusy`, `unsupportedProtocolVersion`, `cancelled`, `internalError`, and for the
+cross-reference subcommands `crossReferencesUnavailable` (a file source, an older peer, or a
+build without cross references).
 
 ## 4. Exporting a whole image
 

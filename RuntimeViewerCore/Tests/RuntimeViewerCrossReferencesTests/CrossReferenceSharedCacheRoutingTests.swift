@@ -72,7 +72,10 @@ struct CrossReferenceSharedCacheRoutingTests {
         Declaration(RuntimeCrossReferences.DisassembleCommand(function: .name("_objc_release"), imagePath: imagePath), .subjectImageOwner),
     ]
 
-    @Test("Every cross-reference command install() puts on a connection declares how it is routed")
+    @Test(
+        "Every cross-reference command install() puts on a connection declares how it is routed",
+        .enabled(if: RuntimeCrossReferences.isAvailable, "a build without the analysis installs nothing")
+    )
     func everyInstalledCommandIsDeclared() {
         #expect(Set(Self.declarations.map(\.commandName)) == Set(InstalledCrossReferenceCommands.installedNames()))
     }

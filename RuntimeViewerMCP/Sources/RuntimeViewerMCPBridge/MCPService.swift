@@ -115,7 +115,11 @@ public final class MCPService {
     func startTransport(on port: UInt16, for documentProvider: some MCPBridgeDocumentProvider) async {
         let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
         let boundTransport = HTTPSSETransport(server: mcpServer, host: "127.0.0.1", port: Int(port))
+        // Assigned before the first suspension point: a start task cancelled
+        // while it waits must not overwrite the transport of the task that
+        // replaced it. The tools are registered before the listener exists.
         transport = boundTransport
+        await mcpServer.registerCrossReferenceToolsIfAvailable()
         do {
             try await boundTransport.start()
             guard !Task.isCancelled else {

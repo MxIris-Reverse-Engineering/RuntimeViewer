@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import Foundation
+import RuntimeViewerCrossReferences
 
 /// Every onboarding page the app has: the welcome page, and What's New by feature release.
 ///
@@ -8,6 +9,9 @@ import Foundation
 /// `MARKETING_VERSION` from `Configurations/Version.xcconfig` and fails while the catalog has no page for
 /// its feature release. The pages are written by hand from the release's changelogs (`Changelogs/`),
 /// whose entries are whole sentences: a row here is a short title, one sentence and a symbol.
+///
+/// A build without cross references (`RuntimeCrossReferences.isAvailable`) leaves out what speaks of
+/// them: the welcome page's Find row says Find alone, and What's New has no Cross References row.
 public struct OnboardingCatalog: Sendable {
     public var welcomePage: OnboardingPage
     /// What's New, by feature release. A release without an entry shows none.
@@ -40,7 +44,7 @@ extension OnboardingCatalog {
                 .init("Every Interface", description: "Browse the Objective-C, Swift and C++ objects of any image, printed with Xcode’s syntax highlighting.", symbol: .squareStack3dUp),
                 .init("Jump Through Types", description: "Click a type in an interface to open it, and go back the way you came.", symbol: .arrowRightCircle),
                 .init("Beyond This Process", description: "Attach to a running app, a Mac Catalyst app, the Simulator or a device, or open files from disk.", symbol: .appConnectedToAppBelowFill),
-                .init("Find and Cross References", description: "Search every indexed interface and follow callers, callees and type references.", symbol: .magnifyingglass),
+                welcomeFindFeature,
                 .init("Made for Agents", description: "An MCP server and runtime-viewer-cli give coding agents the same interfaces.", symbol: .terminal),
             ]
         ),
@@ -50,7 +54,7 @@ extension OnboardingCatalog {
                 title: "What’s New in RuntimeViewer 3.0",
                 features: [
                     .init("Find Navigator", description: "Search the interfaces of every indexed image, find types with their hierarchy, and find members.", symbol: .magnifyingglass),
-                    .init("Cross References", description: "See who calls a method, what it calls and which functions use a type.", symbol: .arrowTriangleBranch),
+                ] + crossReferenceFeatures + [
                     .init("Files from Disk", description: "Open Mach-O files, bundles, folders and dyld shared caches, each in its own window.", symbol: .folder),
                     .init("C++ Interfaces", description: "Classes and namespaces recovered from RTTI, vtables and symbols, printed and exported as headers.", symbol: .curlybraces),
                     .init("Editor Panes", description: "Split the content area; each pane has its own tabs, history and jump bar.", symbol: .rectangleSplit2x1),
@@ -59,6 +63,16 @@ extension OnboardingCatalog {
             ),
         ]
     )
+
+    /// The welcome page's row on Find, which names cross references only in a build that has them.
+    private static let welcomeFindFeature: OnboardingPage.Feature = RuntimeCrossReferences.isAvailable
+        ? OnboardingPage.Feature("Find and Cross References", description: "Search every indexed interface and follow callers, callees and type references.", symbol: .magnifyingglass)
+        : OnboardingPage.Feature("Find Across Images", description: "Search every indexed interface for text and members, and find types with their hierarchy.", symbol: .magnifyingglass)
+
+    /// What's New 3.0's Cross References row, in a build that has them.
+    private static let crossReferenceFeatures: [OnboardingPage.Feature] = RuntimeCrossReferences.isAvailable
+        ? [OnboardingPage.Feature("Cross References", description: "See who calls a method, what it calls and which functions use a type.", symbol: .arrowTriangleBranch)]
+        : []
 }
 
 #endif

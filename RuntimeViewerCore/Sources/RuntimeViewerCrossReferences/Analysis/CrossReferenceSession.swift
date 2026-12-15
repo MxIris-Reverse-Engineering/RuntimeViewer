@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -768,3 +769,4 @@ private enum CrossReferenceSessionLog {
         #log(.info, "A query asked about an image loaded since: renewed the cross-reference analyzer (generation \(generation, privacy: .public)) for \(loadedImageCount, privacy: .public) images loaded outside the shared cache, keeping \(keptPreparedImageCount, privacy: .public) prepared images")
     }
 }
+#endif

@@ -1,3 +1,6 @@
+// The cross-reference tools' fixtures come from the swift-disassembler products,
+// which only the SwiftDisassembler trait links.
+#if SwiftDisassembler
 import Foundation
 import Testing
 import RuntimeViewerCore
@@ -247,10 +250,13 @@ struct MCPCrossReferenceToolTests {
     @Test("Disassemble advertises compact as an optional parameter, and its description tells a client to pass it for a shorter text")
     func disassembleToolAdvertisesCompact() async throws {
         let server = MCPBridgeServer(documentProvider: MockMCPBridgeDocumentProvider())
+        await server.registerCrossReferenceToolsIfAvailable()
         let tool = try #require(await server.mcpToolMetadata.first { $0.name == "Disassemble" })
         let compact = try #require(tool.parameters.first { $0.name == "compact" })
         #expect(compact.isOptional)
-        #expect(compact.description?.contains("swift-section disassemble --compact") == true)
+        #expect(compact.description?.contains("the instruction's offset into the function (+0x1c)") == true)
+        // swift-section no longer has a disassemble command to compare with.
+        #expect(compact.description?.contains("swift-section") == false)
         #expect(tool.description?.contains("Pass compact true") == true)
         // An offset is no address `address` takes: the description must say
         // how to turn one into an address before it is passed back.
@@ -271,3 +277,4 @@ struct MCPCrossReferenceToolTests {
         return Set(object?.keys ?? [:].keys)
     }
 }
+#endif

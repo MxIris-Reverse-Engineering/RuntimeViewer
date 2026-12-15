@@ -451,8 +451,8 @@ public struct FunctionListResult: Codable, Sendable, Hashable {
     }
 }
 
-/// `disassemble`: the function's heading, as `functions` lists it, and the
-/// annotated text `swift-section disassemble` prints for it.
+/// `disassemble`: the function's heading, as `functions` lists it, and its
+/// annotated disassembly.
 public struct DisassemblyResult: Codable, Sendable, Hashable {
     public let function: RuntimeFunctionRow
     public let text: String

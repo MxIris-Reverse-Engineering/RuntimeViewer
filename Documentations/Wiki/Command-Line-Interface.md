@@ -56,6 +56,12 @@ runtime-viewer-cli --help
 | `attach <target>` / `detach [<target>]` | Attaches to a running process to make it a source, or drops one. |
 | `host [status]`, `host stop`, `host restart`, `host run` | Manages the background host; see [The Background Host](#the-background-host). |
 
+`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` are in the official
+releases only. The tool in a copy of Runtime Viewer built from the public sources leaves them out of its
+help, and fails them with `crossReferencesUnavailable` and the message *This build of RuntimeViewer does
+not include cross references; official releases do.* Whether a call succeeds depends on the copy that
+answers it: the running app, or else the background host the tool starts from itself.
+
 `--kind` takes `objc-class`, `objc-protocol`, `objc-category`, `swift-class`, `swift-struct`,
 `swift-enum`, `swift-protocol`, `swift-typealias`, `swift-extension`, `swift-conformance`, `c-struct`
 and `c-union`, and can be given more than once.
@@ -198,8 +204,7 @@ calls it and where its address is taken instead, such as `(only called from -[NS
 `disassemble` prints one function, decoded instruction by instruction, its operands as Capstone prints
 them — a call's or a branch's target included, as an address. A comment at the end of each line names
 what a call or a branch reaches, then every other address an instruction uses — a class, a
-selector, a string, a variable. The text is the same as
-`swift-section disassemble` prints for the function.
+selector, a string, a variable.
 
 ```bash
 runtime-viewer-cli functions --image Foundation --matching 'NSOperation '
@@ -216,15 +221,14 @@ runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' 
 - `--name` must equal the function's whole name, as the image spells it (`-[NSOperation start]`,
   `_CFRelease`) or demangled (`Foundation.Data.init(_:)`). When several functions share the name, the
   error lists their addresses: pick one with `--address`, which takes any address inside the function.
-- Names here keep a C function's leading underscore and print a Swift name with its module, as
-  `swift-section` does.
+- Names here keep a C function's leading underscore and print a Swift name with its module.
 - `--compact` prints the same heading and the same names in about 30% fewer characters — for a
   long function, or text handed to an agent. Each line starts with the instruction's offset into
   the function (`+0x1c`) instead of its address, and no column is padded. A branch to an
   instruction of the function goes to that offset (`cbz x0, +0x40`); a target outside it keeps
   its address, with its name in the comment. A message send's comment names the method alone
-  (`-[NSOperation isReady]`), without the `_objc_msgSend$isReady` stub before it. The text is the
-  one `swift-section disassemble --compact` prints; with `--json`, the `text` field holds it.
+  (`-[NSOperation isReady]`), without the `_objc_msgSend$isReady` stub before it. With `--json`, the
+  `text` field holds the compact text.
 
   ```text
   +0x34 cbz x0, +0x40
@@ -358,7 +362,7 @@ The failure codes:
 | `specializationFailed` | The type could not be specialized with those arguments. |
 | `exportFailed` | The export could not be written. |
 | `targetNotFound` | No method, member, symbol or function answers to a cross-reference target. |
-| `crossReferencesUnavailable` | The source cannot answer cross references. |
+| `crossReferencesUnavailable` | The source cannot answer cross references, or this copy of Runtime Viewer was built without them. |
 | `helperUnavailable` | The helper service is not installed or cannot be reached. |
 | `applicationBundleNotFound` | No copy of Runtime Viewer was found to attach with. |
 | `processNotFound` | No running process matches the identifier or name. |

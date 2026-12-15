@@ -63,10 +63,35 @@ let package = Package(
             targets: ["RuntimeViewerMCPBridge"]
         ),
     ],
+    traits: [
+        // Off by default. Passed on to RuntimeViewerCore, so that
+        // `swift test --traits SwiftDisassembler` here builds cross references,
+        // and it gives the tests of the cross-reference tools the
+        // swift-disassembler products they import.
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
+        ),
+    ],
     dependencies: [
-        .package(path: "../RuntimeViewerCore"),
+        .package(
+            path: "../RuntimeViewerCore",
+            traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]
+        ),
         .package(path: "../RuntimeViewerPackages"),
         .package(url: "https://github.com/Cocoanetics/SwiftMCP", from: "1.9.0", traits: ["Server", "Client", "OpenAPI"]),
+        // Private: only the SwiftDisassembler trait reaches it, the same
+        // dependency RuntimeViewerCore declares.
+        .package(
+            local: .package(
+                path: "../../swift-disassembler",
+                isRelative: true
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
+                branch: "main"
+            )
+        ),
     ],
     targets: [
         .target(
@@ -87,6 +112,9 @@ let package = Package(
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerAppCore", package: "RuntimeViewerPackages"),
+                // MCPCrossReferenceToolTests builds its fixtures from them.
+                .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .product(name: "AnnotatedDisassembly", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
             ]
         ),
     ],

@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 import Testing
 import RxSwift
 import RuntimeViewerArchitectures
@@ -29,12 +30,10 @@ struct EditorTabCommandTests {
 
         let tabID = environment.documentState.editorArea.focusedPane.tabs[0].id
 
-        #expect(viewModel.commands(forTab: tabID) == [
-            .close,
-            .runtimeObjectAction(.openInNextEditorPane),
-            .runtimeObjectAction(.findTypeReferences),
-            .runtimeObjectAction(.copyName),
-        ])
+        // A build without cross references offers no Find Type References (`CrossReferenceAvailabilityTests`).
+        let findTypeReferences: [EditorTabCommand] = RuntimeCrossReferences.isAvailable ? [.runtimeObjectAction(.findTypeReferences)] : []
+        let expectedCommands: [EditorTabCommand] = [.close, .runtimeObjectAction(.openInNextEditorPane)] + findTypeReferences + [.runtimeObjectAction(.copyName)]
+        #expect(viewModel.commands(forTab: tabID) == expectedCommands)
     }
 
     @Test("the closing commands follow the tabs around the one clicked")

@@ -173,8 +173,11 @@ public final class CrossReferencePreparationCoordinator {
 
     // MARK: - Settings read
 
+    /// Keep Cross References Ready, which a build without cross references
+    /// (`RuntimeCrossReferences.isAvailable`) treats as off whatever Settings
+    /// say: nothing is asked of the engine then.
     private var isEnabled: Bool {
-        settings.search.isCrossReferencePreparationEnabled
+        RuntimeCrossReferences.isAvailable && settings.search.isCrossReferencePreparationEnabled
     }
 
     private var preparationOptions: RuntimeCrossReferencePreparationOptions {

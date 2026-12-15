@@ -1,10 +1,12 @@
-import CrossReferenceAnalysis
-import Demangling
-import ObjectiveC
 import RuntimeViewerCore
 
 /// An Objective-C method's name, split: `-[NSWindow(NSWindowTabbing) addTabbedWindow:ordered:]`
 /// is an instance method of `NSWindow` with that selector.
+///
+/// Outside `Analysis/` because resolving a target the command line or an MCP
+/// client names (`RuntimeCrossReferenceTargetResolution`) reads it in every
+/// build; reading a function's names, which needs the analysis, is in
+/// `Analysis/ObjectiveCMethodName+CodeFunction.swift`.
 struct ObjectiveCMethodName: Hashable, Sendable {
     let className: String
     let selector: String
@@ -39,23 +41,6 @@ struct ObjectiveCMethodName: Hashable, Sendable {
         self.className = className
         self.selector = selector
         self.isClassMethod = isClassMethod
-    }
-
-    /// Every Objective-C method `function` is, by its names: one, or several
-    /// when identical code folding gave one body to several methods.
-    static func all(of function: CodeFunction?) -> [ObjectiveCMethodName] {
-        guard let function else { return [] }
-        var names: [ObjectiveCMethodName] = []
-        switch function.name {
-        case .symbol(let symbol)?:
-            if let name = ObjectiveCMethodName(symbol: symbol) { names.append(name) }
-        case .objectiveCMethod(let className, let selector, let isClassMethod)?:
-            names.append(ObjectiveCMethodName(className: className, selector: selector, isClassMethod: isClassMethod))
-        case .swiftMetadata?, nil:
-            break
-        }
-        names.append(contentsOf: function.foldedSymbolNames.compactMap(ObjectiveCMethodName.init(symbol:)))
-        return names
     }
 
     /// Root classes, whose instance methods a class object reaches too: a

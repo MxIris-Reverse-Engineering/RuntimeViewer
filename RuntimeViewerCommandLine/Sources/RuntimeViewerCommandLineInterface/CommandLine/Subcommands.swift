@@ -178,7 +178,8 @@ extension RuntimeViewerCommandLineTool {
                 a symbol (_objc_msgSend, CFRelease, a mangled Swift name), or 0x… with --image; with \
                 --selector, a selector. Only images the engine has indexed are scanned: `load` the others \
                 first. Addresses are unslid.
-                """
+                """,
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -218,7 +219,8 @@ extension RuntimeViewerCommandLineTool {
     public struct Callees: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
             abstract: "List what a function or method references, in instruction order.",
-            discussion: "The target is spelled as for `callers`, without --selector: a selector has no code of its own."
+            discussion: "The target is spelled as for `callers`, without --selector: a selector has no code of its own.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -250,7 +252,8 @@ extension RuntimeViewerCommandLineTool {
 
     public struct References: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
-            abstract: "List the code that references a type — an Objective-C class, or a Swift struct, enum or class — across the indexed images."
+            abstract: "List the code that references a type — an Objective-C class, or a Swift struct, enum or class — across the indexed images.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -283,7 +286,8 @@ extension RuntimeViewerCommandLineTool {
 
     public struct Symbolicate: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
-            abstract: "Say what each unslid address is: inside which function, a stub and where it leads, a pointer slot and what it holds, a string, or the nearest symbol."
+            abstract: "Say what each unslid address is: inside which function, a stub and where it leads, a pointer slot and what it holds, a string, or the nearest symbol.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -319,10 +323,11 @@ extension RuntimeViewerCommandLineTool {
             abstract: "List an image's functions in address order: start, size, where the name came from, and the name — or, for a function nothing names, who calls it and where its address is taken.",
             discussion: """
                 Name sources: symbol (the symbol table or the export trie), objc (an Objective-C method \
-                list), swift (Swift metadata), - (nothing). Names are printed as `swift-section functions` \
-                prints them: Swift names demangled with their module, C symbols with their underscore. \
+                list), swift (Swift metadata), - (nothing). Swift names are printed demangled with their \
+                module, C symbols with their underscore. \
                 Finding who calls a function nothing names scans the whole image's code. Addresses are unslid.
-                """
+                """,
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -356,13 +361,12 @@ extension RuntimeViewerCommandLineTool {
         public static let configuration = CommandConfiguration(
             abstract: "Print a function's annotated disassembly: Capstone's operands, addresses included, and a comment at the end of each line naming what a call or a branch reaches and every other address an instruction makes.",
             discussion: """
-                The text is the one `swift-section disassemble` prints, and with --compact the one \
-                `swift-section disassemble --compact` prints. Pick the function with --address, \
-                any unslid address in it, or with --name, its name as the image spells it \
-                (-[NSOperation start], _CFRelease, a mangled Swift name) or demangled — the whole name, \
-                not part of it. A function nothing names is headed with who calls it, which scans the \
-                whole image's code.
-                """
+                Pick the function with --address, any unslid address in it, or with --name, its name as \
+                the image spells it (-[NSOperation start], _CFRelease, a mangled Swift name) or demangled — \
+                the whole name, not part of it. A function nothing names is headed with who calls it, which \
+                scans the whole image's code.
+                """,
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -377,7 +381,7 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, parsing: .unconditional, help: ArgumentHelp("The function's name, as its image spells it or demangled.", valueName: "name"))
         public var name: String?
 
-        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every other name the aligned text prints stays. The text is the one `swift-section disassemble --compact` prints.")
+        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every other name the aligned text prints stays.")
         public var compact = false
 
         public init() {}

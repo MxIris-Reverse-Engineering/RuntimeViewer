@@ -372,7 +372,7 @@ struct FindCrossReferenceTreeTests {
 
 /// Call Hierarchy, Callees and Type References as the page drives them, on the shared test engine.
 /// Every query is held to Foundation, so a level is one image's scan.
-@Suite("FindViewModel cross references", .serialized)
+@Suite("FindViewModel cross references", .serialized, .enabled(if: RuntimeCrossReferences.isAvailable))
 @MainActor
 struct FindViewModelCrossReferenceTests {
     private let router = MockRouter<SidebarRootRoute>()

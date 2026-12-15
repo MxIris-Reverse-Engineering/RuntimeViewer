@@ -3,6 +3,10 @@ import RuntimeViewerCore
 // The commands run in the process that serves the engine: the analysis reads
 // that process's own images, and the dyld shared cache it maps. A host asking
 // a remote engine gets the far process's answer through the connection.
+//
+// The structs are the requests' wire format, so every build has them; only
+// their `perform` needs the analysis, which a build without the
+// `SwiftDisassembler` trait lacks (`RuntimeCrossReferences.isAvailable`).
 extension RuntimeCrossReferences {
     /// What one function references.
     struct CalleesCommand: RuntimeEngineCommand {
@@ -25,7 +29,13 @@ extension RuntimeCrossReferences {
         }
 
         func perform(on engine: RuntimeEngine) async throws -> RuntimeCrossReferenceQueryResult {
-            try await CrossReferenceQuery(engine: engine).callees(of: subject, options: options)
+            #if SwiftDisassembler
+            return try await CrossReferenceQuery(engine: engine).callees(of: subject, options: options)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -52,7 +62,13 @@ extension RuntimeCrossReferences {
             on engine: RuntimeEngine,
             reportProgress: @escaping @Sendable (RuntimeCrossReferenceQueryProgress) async -> Void
         ) async throws -> RuntimeCrossReferenceQueryResult {
-            try await CrossReferenceQuery(engine: engine).callers(of: subject, in: scope, options: options, reportProgress: reportProgress)
+            #if SwiftDisassembler
+            return try await CrossReferenceQuery(engine: engine).callers(of: subject, in: scope, options: options, reportProgress: reportProgress)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -78,7 +94,13 @@ extension RuntimeCrossReferences {
             on engine: RuntimeEngine,
             reportProgress: @escaping @Sendable (RuntimeCrossReferenceQueryProgress) async -> Void
         ) async throws -> RuntimeCrossReferenceQueryResult {
-            try await CrossReferenceQuery(engine: engine).typeReferences(to: object, in: scope, options: options, reportProgress: reportProgress)
+            #if SwiftDisassembler
+            return try await CrossReferenceQuery(engine: engine).typeReferences(to: object, in: scope, options: options, reportProgress: reportProgress)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -103,6 +125,7 @@ extension RuntimeCrossReferences {
             on engine: RuntimeEngine,
             reportProgress: @escaping @Sendable (RuntimeCrossReferencePreparationProgress) async -> Void
         ) async throws -> RuntimeCrossReferencePreparationOutcome {
+            #if SwiftDisassembler
             do {
                 return .prepared(try await CrossReferenceQuery(engine: engine).prepare(imageAt: imagePath, options: options, reportProgress: reportProgress))
             } catch is CancellationError {
@@ -110,6 +133,11 @@ extension RuntimeCrossReferences {
             } catch RuntimeCrossReferenceError.imageNotIndexed {
                 return .imageNotIndexed
             }
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -120,8 +148,14 @@ extension RuntimeCrossReferences {
         static var commandName: String { RuntimeEngine.CommandName.crossReferenceSetPreparedByteLimit.commandName }
 
         func perform(on engine: RuntimeEngine) async throws -> RuntimeEngineEmpty {
+            #if SwiftDisassembler
             CrossReferenceQuery(engine: engine).setPreparedByteLimit(byteLimit)
             return RuntimeEngineEmpty()
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -130,7 +164,13 @@ extension RuntimeCrossReferences {
         static var commandName: String { RuntimeEngine.CommandName.crossReferencePreparedByteCount.commandName }
 
         func perform(on engine: RuntimeEngine) async throws -> Int {
-            CrossReferenceQuery(engine: engine).preparedByteCount
+            #if SwiftDisassembler
+            return CrossReferenceQuery(engine: engine).preparedByteCount
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -148,7 +188,13 @@ extension RuntimeCrossReferences {
         var subjectImagePath: String? { imagePath }
 
         func perform(on engine: RuntimeEngine) async throws -> [RuntimeAddressSymbolication] {
-            try CrossReferenceQuery(engine: engine).symbolicate(addresses, inImageAt: imagePath)
+            #if SwiftDisassembler
+            return try CrossReferenceQuery(engine: engine).symbolicate(addresses, inImageAt: imagePath)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -163,7 +209,13 @@ extension RuntimeCrossReferences {
         static var commandName: String { RuntimeEngine.CommandName.crossReferenceLocateSymbol.commandName }
 
         func perform(on engine: RuntimeEngine) async throws -> [RuntimeSymbolLocation] {
-            try CrossReferenceQuery(engine: engine).locations(ofSymbolNamed: name)
+            #if SwiftDisassembler
+            return try CrossReferenceQuery(engine: engine).locations(ofSymbolNamed: name)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 }
@@ -180,7 +232,13 @@ extension RuntimeCrossReferences {
         var subjectImagePath: String? { imagePath }
 
         func perform(on engine: RuntimeEngine) async throws -> RuntimeFunctionList {
-            try await CrossReferenceQuery(engine: engine).functions(inImageAt: imagePath, options: options)
+            #if SwiftDisassembler
+            return try await CrossReferenceQuery(engine: engine).functions(inImageAt: imagePath, options: options)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 
@@ -220,7 +278,13 @@ extension RuntimeCrossReferences {
         var subjectImagePath: String? { imagePath }
 
         func perform(on engine: RuntimeEngine) async throws -> RuntimeFunctionDisassembly {
-            try await CrossReferenceQuery(engine: engine).disassembly(of: function, inImageAt: imagePath, style: style)
+            #if SwiftDisassembler
+            return try await CrossReferenceQuery(engine: engine).disassembly(of: function, inImageAt: imagePath, style: style)
+            #else
+            // Unreachable: install() registers no command in this build, and
+            // the client methods throw before dispatching.
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+            #endif
         }
     }
 }

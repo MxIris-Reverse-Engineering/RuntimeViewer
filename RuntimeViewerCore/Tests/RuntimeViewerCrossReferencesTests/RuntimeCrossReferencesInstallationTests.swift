@@ -6,7 +6,7 @@ import Foundation
 /// `RuntimeCrossReferences.install()` is the one call every process serving an
 /// engine owes this module, and forgetting it is no compile error — only a
 /// peer that looks to a host like a build too old to have these commands.
-@Suite("RuntimeCrossReferences installation")
+@Suite("RuntimeCrossReferences installation", .enabled(if: RuntimeCrossReferences.isAvailable, "a build without the analysis installs nothing"))
 struct RuntimeCrossReferencesInstallationTests {
     @Test("install() puts every cross-reference command on a new connection, once")
     func installAddsEveryCrossReferenceCommand() {

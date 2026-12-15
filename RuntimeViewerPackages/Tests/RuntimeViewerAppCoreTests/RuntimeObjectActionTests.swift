@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import Testing
@@ -12,11 +13,16 @@ import RuntimeViewerAppTestingSupport
 struct RuntimeObjectActionTests {
     private let router = MockRouter<InspectorRoute>()
 
+    /// Find Type References, which a build without cross references never offers
+    /// (`CrossReferenceAvailabilityTests`).
+    private static let findTypeReferences: [RuntimeObjectAction] = RuntimeCrossReferences.isAvailable ? [.findTypeReferences] : []
+
     @Test("an Objective-C class offers every command, in menu order")
     func objectiveCClassOffersEveryCommand() {
         let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
 
-        #expect(RuntimeObjectAction.actions(for: nsObject) == [.openInNewTab, .openInNextEditorPane, .openGeneratedInterface, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab, .openInNextEditorPane, .openGeneratedInterface] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actions(for: nsObject) == expectedActions)
     }
 
     @Test("an Objective-C protocol has a Generated Interface but no type references")
@@ -30,26 +36,29 @@ struct RuntimeObjectActionTests {
     func swiftStructHasNoGeneratedInterface() {
         let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
 
-        #expect(RuntimeObjectAction.actions(for: url) == [.openInNewTab, .openInNextEditorPane, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab, .openInNextEditorPane] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actions(for: url) == expectedActions)
     }
 
     // MARK: - A window with one editor pane
 
-    @Test("a window with one pane drops Open in Next Editor Pane and keeps Find Type References")
+    @Test("a window with one pane drops Open in Next Editor Pane and keeps Find Type References where the build has it")
     func singlePaneWindowOmitsNextPane() {
         let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
 
         // Open in Next Editor Pane is in the full list, so leaving it out is the window's doing; the
         // iOS family has the Find navigator, so Find Type References stays (proposal `ios-sidebar-navigators`).
         #expect(RuntimeObjectAction.actions(for: url).contains(.openInNextEditorPane))
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: url) == [.openInNewTab, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: url) == expectedActions)
     }
 
     @Test("a window with one pane keeps the Generated Interface of an object that has one, in menu order")
     func singlePaneWindowKeepsGeneratedInterfaceWhenOffered() {
         let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
 
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == [.openInNewTab, .openGeneratedInterface, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab, .openGeneratedInterface] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject) == expectedActions)
     }
 
     @Test("a link in a window with one pane leaves out Open Generated Interface, which would skip resolving the link's target")
@@ -58,7 +67,8 @@ struct RuntimeObjectActionTests {
 
         // The object offers it, so leaving it out is the link's doing.
         #expect(RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject).contains(.openGeneratedInterface))
-        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: nsObject) == [.openInNewTab, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actionsInSinglePaneWindow(forLinkTo: nsObject) == expectedActions)
     }
 
     @Test("Open in New Tab opens the object in a new tab of the focused pane")
@@ -76,7 +86,7 @@ struct RuntimeObjectActionTests {
         #expect(editorArea.focusedPane.tabs[1].object == nsObject)
     }
 
-    @Test("Find Type References runs the command in the Find session")
+    @Test("Find Type References runs the command in the Find session", .enabled(if: RuntimeCrossReferences.isAvailable))
     func findTypeReferencesRunsTheCommand() async throws {
         let harness = try await Harness.make(router: router)
         defer { withExtendedLifetime(harness.viewModel) {} }

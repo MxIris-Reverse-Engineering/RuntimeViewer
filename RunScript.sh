@@ -13,6 +13,9 @@
 #   ./RunScript.sh --update-packages        # refresh SPM pins first
 #   ./RunScript.sh --dry-run                # print commands without running
 #   ./RunScript.sh --local-deps             # build against local dependency checkouts
+#   ./RunScript.sh --open-source            # build RuntimeViewer.xcworkspace (Debug),
+#                                           # the open-source configuration, which
+#                                           # has no cross references
 #   ./RunScript.sh --unoptimized-dependencies
 #                                           # build the third-party packages
 #                                           # unoptimized too, to step into them
@@ -39,6 +42,19 @@
 # cannot download them (no gh, no login, no access to the private release)
 # still builds: the app then shows interfaces in the built-in text view.
 #
+# The default workspace, RuntimeViewer-Debug.xcworkspace, is an official
+# build: it resolves the private package swift-disassembler, which cross
+# references are built on. Unless a workspace is chosen with --workspace, the
+# script first checks with `git ls-remote` that it can read that package. When
+# GitHub refuses the credentials (or their absence), it builds
+# RuntimeViewer.xcworkspace in the Debug configuration instead, the build
+# anyone can make from the public sources, which has no cross references; when
+# the check fails any other way (offline, a proxy, a GitHub outage), it builds
+# the official workspace anyway and warns. --open-source builds the
+# open-source workspace regardless.
+# RuntimeViewer.xcworkspace cannot build Debug-arm64e (it does not set
+# iOSPackagesShouldBuildARM64e) and gets a DerivedData of its own.
+#
 # All distribution-related flags (notarize, appcast, GitHub upload, commit)
 # are intentionally absent — see ArchiveScript.sh for those.
 set -euo pipefail
@@ -52,16 +68,25 @@ SCHEME="RuntimeViewer macOS"
 CONFIGURATION="Debug-arm64e"
 BUILD_NUMBER="$(date +"%Y%m%d.%H.%M")"
 
+# The open-source workspace and the configuration it builds. Official builds
+# take swift-disassembler from this repository; RuntimeViewerCore/Package.swift
+# names the same URL.
+OPEN_SOURCE_WORKSPACE="RuntimeViewer.xcworkspace"
+OPEN_SOURCE_CONFIGURATION="Debug"
+SWIFT_DISASSEMBLER_URL="https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+
 # DerivedData prefers the dedicated /Volumes/DerivedData cache volume so the
 # SwiftPM checkouts under DerivedData/SourcePackages stay OUT of the project
 # tree (otherwise git clients like Fork index them). Falls back to a
 # project-relative path when the volume is absent (e.g. CI). Override with
-# --derived-data.
+# --derived-data. The open-source workspace resolves a different package
+# graph, so it builds in a directory of its own (chosen after the arguments).
 if [[ -d "/Volumes/DerivedData" ]]; then
-    DERIVED_DATA="/Volumes/DerivedData/RuntimeViewer/Debug-arm64e"
+    DERIVED_DATA_PARENT="/Volumes/DerivedData/RuntimeViewer"
 else
-    DERIVED_DATA="$PROJECT_DIR/DerivedData/Debug-arm64e"
+    DERIVED_DATA_PARENT="$PROJECT_DIR/DerivedData"
 fi
+DERIVED_DATA=""
 
 UPDATE_PACKAGES=false
 LAUNCH=true
@@ -70,9 +95,13 @@ LOCAL_DEPENDENCIES=false
 OPTIMIZE_DEPENDENCIES=true
 INCREMENTAL_DEPENDENCIES_OVERRIDDEN=false
 INCREMENTAL_DEPENDENCIES_OVERRIDE=""
+OPEN_SOURCE=false
+WORKSPACE_GIVEN=false
+CONFIGURATION_GIVEN=false
 
 fail() { echo "error: $*" >&2; exit 1; }
 log()  { echo "[RunScript] $*"; }
+warn() { echo "[RunScript] warning: $*" >&2; }
 
 # Pipe xcodebuild output through xcbeautify when it is installed; otherwise
 # fall back to cat so that runs do not depend on the tool.
@@ -112,28 +141,90 @@ run_piped() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --workspace) WORKSPACE="$2"; shift 2;;
+        --workspace) WORKSPACE="$2"; WORKSPACE_GIVEN=true; shift 2;;
         --scheme) SCHEME="$2"; shift 2;;
-        --configuration) CONFIGURATION="$2"; shift 2;;
+        --configuration) CONFIGURATION="$2"; CONFIGURATION_GIVEN=true; shift 2;;
         --build-number) BUILD_NUMBER="$2"; shift 2;;
         --derived-data) DERIVED_DATA="$2"; shift 2;;
         --update-packages) UPDATE_PACKAGES=true; shift;;
         --no-launch) LAUNCH=false; shift;;
         --dry-run) DRY_RUN=true; shift;;
         --local-deps) LOCAL_DEPENDENCIES=true; shift;;
+        --open-source) OPEN_SOURCE=true; shift;;
         --unoptimized-dependencies) OPTIMIZE_DEPENDENCIES=false; shift;;
         --incremental-dependencies)
             [[ $# -ge 2 ]] || fail "--incremental-dependencies needs a comma-separated list of libraries (\"\" for none)"
             INCREMENTAL_DEPENDENCIES_OVERRIDDEN=true; INCREMENTAL_DEPENDENCIES_OVERRIDE="$2"; shift 2;;
-        -h|--help) sed -n '2,43p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,59p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
 
+# Whether this machine can read swift-disassembler, the private package the
+# official workspaces resolve. Sets SWIFT_DISASSEMBLER_ACCESS to "readable";
+# to "denied" when GitHub refused the credentials or their absence (a private
+# repository answers "not found" to anyone who may not read it); or to
+# "unreachable" when the check failed any other way — offline, a proxy, a
+# timeout, a GitHub outage — which says nothing about access. In the last two
+# cases SWIFT_DISASSEMBLER_ACCESS_ERROR holds git's message.
+# GIT_TERMINAL_PROMPT=0 makes a missing credential fail at once instead of
+# waiting for input that never comes. UpdatePackagesScript.sh has the same
+# check; keep the two alike.
+check_swift_disassembler_access() {
+    local git_error_output
+    if git_error_output="$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$SWIFT_DISASSEMBLER_URL" HEAD 2>&1 >/dev/null)"; then
+        SWIFT_DISASSEMBLER_ACCESS="readable"
+        SWIFT_DISASSEMBLER_ACCESS_ERROR=""
+        return
+    fi
+    SWIFT_DISASSEMBLER_ACCESS_ERROR="$(printf '%s\n' "$git_error_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+    if grep -qiE "could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or password|Repository not found|Permission denied|returned error: (401|403)|HTTP (401|403)" <<<"$git_error_output"; then
+        SWIFT_DISASSEMBLER_ACCESS="denied"
+    else
+        SWIFT_DISASSEMBLER_ACCESS="unreachable"
+    fi
+}
+
+# Official builds resolve the private package swift-disassembler; without read
+# access the Debug workspace cannot resolve, so build the open-source workspace.
+# A check that could not reach GitHub proves nothing either way, so it builds
+# the official workspace, which may still resolve from the local package
+# mirrors. A workspace chosen with --workspace is built as chosen.
+if $OPEN_SOURCE; then
+    if $WORKSPACE_GIVEN && [[ "$(basename "$WORKSPACE")" != "$OPEN_SOURCE_WORKSPACE" ]]; then
+        fail "--open-source builds $OPEN_SOURCE_WORKSPACE; drop --workspace $WORKSPACE"
+    fi
+elif ! $WORKSPACE_GIVEN; then
+    check_swift_disassembler_access
+    case "$SWIFT_DISASSEMBLER_ACCESS" in
+        denied)
+            warn "no read access to swift-disassembler ($SWIFT_DISASSEMBLER_URL; git: $SWIFT_DISASSEMBLER_ACCESS_ERROR): building $OPEN_SOURCE_WORKSPACE ($OPEN_SOURCE_CONFIGURATION) without cross references; if you do have access, build the official workspace with --workspace $WORKSPACE"
+            OPEN_SOURCE=true;;
+        unreachable)
+            warn "could not confirm read access to swift-disassembler ($SWIFT_DISASSEMBLER_URL; git: $SWIFT_DISASSEMBLER_ACCESS_ERROR): building the official workspace $WORKSPACE anyway; without access, add --open-source";;
+    esac
+fi
+if $OPEN_SOURCE; then
+    WORKSPACE="$OPEN_SOURCE_WORKSPACE"
+    if ! $CONFIGURATION_GIVEN; then
+        CONFIGURATION="$OPEN_SOURCE_CONFIGURATION"
+    elif [[ "$CONFIGURATION" == "Debug-arm64e" ]]; then
+        fail "$OPEN_SOURCE_WORKSPACE cannot build Debug-arm64e, which only the official workspaces set up; build $OPEN_SOURCE_CONFIGURATION instead"
+    fi
+fi
+
+if [[ -z "$DERIVED_DATA" ]]; then
+    if $OPEN_SOURCE; then
+        DERIVED_DATA="$DERIVED_DATA_PARENT/OpenSource"
+    else
+        DERIVED_DATA="$DERIVED_DATA_PARENT/Debug-arm64e"
+    fi
+fi
+
 [[ -d "$WORKSPACE" ]] || fail "workspace not found: $WORKSPACE"
 
 log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER"
-log "derived_data=$DERIVED_DATA update_packages=$UPDATE_PACKAGES launch=$LAUNCH optimize_dependencies=$OPTIMIZE_DEPENDENCIES"
+log "derived_data=$DERIVED_DATA update_packages=$UPDATE_PACKAGES launch=$LAUNCH optimize_dependencies=$OPTIMIZE_DEPENDENCIES open_source=$OPEN_SOURCE"
 
 # Build against the local sibling checkouts of the dependency repos rather
 # than the pinned remote versions. Needed whenever a change under test lives

@@ -132,16 +132,16 @@ extension RuntimeEngine {
     }
 
     /// One function of an image the engine's process maps, decoded
-    /// instruction by instruction and annotated the way `swift-section
-    /// disassemble` prints it: Capstone's operands, addresses included, and
+    /// instruction by instruction and annotated by swift-disassembler's
+    /// annotated disassembly: Capstone's operands, addresses included, and
     /// a comment at the end of each line naming what a call or a branch
     /// reaches and every other address an instruction makes. A function nothing names is headed with who
     /// calls it and where its address is taken, which takes a scan of the
     /// whole image's code. Throws for a peer older than the command.
     ///
-    /// `style` lays the text out as `swift-section disassemble` does, or as
-    /// its `--compact` does. A peer that predates the style ignores it and
-    /// answers with the aligned text.
+    /// `style` picks the annotated disassembly's aligned or compact layout.
+    /// A peer that predates the style ignores it and answers with the
+    /// aligned text.
     public func disassembly(
         of function: RuntimeFunctionSelector,
         inImageAt imagePath: String,
@@ -153,6 +153,13 @@ extension RuntimeEngine {
 }
 
 extension RuntimeEngine {
+    /// Throws before anything is dispatched when no answer can come.
+    ///
+    /// A build without the analysis asks nothing at all and throws
+    /// ``RuntimeCrossReferenceError/unavailableInThisBuild``: its own processes
+    /// installed no command, and over XPC a command the serving process has no
+    /// handler for is dropped, not answered — the request would wait forever.
+    ///
     /// Cross references are read from arm64 code mapped into the process
     /// serving the engine, and a file's images are never mapped into
     /// one. So an engine reading a file — whether its own process reads it or
@@ -161,6 +168,9 @@ extension RuntimeEngine {
     /// every caller already reads that answer as a source that cannot serve
     /// cross references.
     fileprivate func checkCrossReferencesAreServed(_ commandName: RuntimeEngine.CommandName) throws {
+        guard RuntimeCrossReferences.isAvailable else {
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+        }
         guard case .file = source else { return }
         throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
     }

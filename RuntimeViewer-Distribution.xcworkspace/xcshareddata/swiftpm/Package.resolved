@@ -177,7 +177,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "f3d72924d48b1a44eb2817fe7f171e508f45e855"
+        "revision" : "ef87b10641907f7ebe9b845be63c48d8d352d455"
       }
     },
     {
@@ -475,6 +475,15 @@
       "state" : {
         "revision" : "2f83b70a6fbf45795dd40ccaa907bad3c8d93fe1",
         "version" : "1.17.2"
+      }
+    },
+    {
+      "identity" : "swift-disassembler",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
+      "state" : {
+        "branch" : "main",
+        "revision" : "2a0e561635a3d5b062f7205b8174f4495eabf48d"
       }
     },
     {

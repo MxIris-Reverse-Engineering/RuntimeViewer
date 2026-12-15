@@ -330,12 +330,19 @@ public actor CommandExecutor {
     }
 
     /// The query's errors, as the command line words and codes them.
+    ///
+    /// A build without the analysis fails before it resolves anything, so
+    /// every cross-reference command says the same thing there — not
+    /// typeNotFound or imageNotFound for a target it would never query.
     private func crossReferenceFailures<Outcome>(_ body: () async throws -> Outcome) async throws -> Outcome {
+        guard RuntimeCrossReferences.isAvailable else {
+            throw CommandFailure(code: .crossReferencesUnavailable, message: RuntimeCrossReferenceError.unavailableInThisBuild.localizedDescription)
+        }
         do {
             return try await body()
         } catch let error as RuntimeCrossReferenceError {
             switch error {
-            case .unsupportedArchitecture:
+            case .unsupportedArchitecture, .unavailableInThisBuild:
                 throw CommandFailure(code: .crossReferencesUnavailable, message: error.localizedDescription)
             case .imageNotFound, .imageNotIndexed:
                 throw CommandFailure(code: .imageNotFound, message: error.localizedDescription)

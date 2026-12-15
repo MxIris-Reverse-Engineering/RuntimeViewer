@@ -14,9 +14,10 @@ import Testing
 @Suite("FindModePathControlAdapter")
 @MainActor
 struct FindModePathControlAdapterTests {
-    /// Every path the view model can send: each mode with each of its match styles.
+    /// Every path the view model can send: each mode this build offers with each of its match
+    /// styles. A build without cross references sends none of their modes (`FindMode.availableCases`).
     private static var allQueries: [FindQuery] {
-        FindMode.allCases.flatMap { mode -> [FindQuery] in
+        FindMode.availableCases.flatMap { mode -> [FindQuery] in
             if mode.hasTextMatchStyles {
                 return FindTextMatchStyle.allCases.map { FindQuery(mode: mode, textMatchStyle: $0) }
             } else if mode.hasMemberKinds {

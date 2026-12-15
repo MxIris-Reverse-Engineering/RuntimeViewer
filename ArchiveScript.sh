@@ -9,6 +9,7 @@
 #                      [--update-packages] [--local-deps] \
 #                      [--derived-data <dir>] \
 #                      [--update-appcast] [--upload-to-github] [--commit-push]
+#   ./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
 #   ./ArchiveScript.sh --help
 #
 # Run without --update-appcast / --upload-to-github / --commit-push for a
@@ -18,7 +19,9 @@
 # --update-packages to refresh SwiftPM pins before archiving. Pass
 # --local-deps to build against local dependency checkouts. Pass
 # --derived-data to build in a DerivedData of your own instead of the
-# script's shared one.
+# script's shared one. --verify-cross-references only runs the check every
+# archive ends with on an app built elsewhere: that its service plugin carries
+# the cross-reference analysis, which official builds must.
 #
 # Publishing a stable release (--version-tag vX.Y.Z) also retires its
 # pre-releases (vX.Y.Z-*): --update-appcast drops their appcast items, and
@@ -60,6 +63,7 @@ SKIP_NOTARIZATION=false
 SKIP_OPEN_FINDER=false
 KEEP_INTERMEDIATE=false
 DRY_RUN=false
+CROSS_REFERENCES_APP_TO_VERIFY=""
 
 NOTARY_PROFILE="notarytool-password"
 NOTARY_API_KEY=""
@@ -138,14 +142,45 @@ while [[ $# -gt 0 ]]; do
         --skip-open-finder) SKIP_OPEN_FINDER=true; shift;;
         --keep-intermediate) KEEP_INTERMEDIATE=true; shift;;
         --dry-run) DRY_RUN=true; shift;;
+        --verify-cross-references)
+            [[ $# -ge 2 ]] || fail "--verify-cross-references needs the path of a built RuntimeViewer app"
+            CROSS_REFERENCES_APP_TO_VERIFY="$2"; shift 2;;
         --notary-profile) NOTARY_PROFILE="$2"; shift 2;;
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,26p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,29p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
+
+# Official builds carry cross references, which are built on the private package
+# swift-disassembler: the official workspaces turn RuntimeViewerCore's
+# SwiftDisassembler trait on, and RuntimeViewer.xcworkspace, the open-source one,
+# leaves it off and builds without them. The analysis runs in the service
+# plugin, so look there. swift-disassembler's Swift symbols carry the name of its
+# CrossReferenceAnalysis module, and they survive the archive's stripping, so an
+# app without one of them was built without the trait. Same rule as the
+# SourceEditor check below: stop rather than ship an app that silently lacks
+# the feature.
+verify_cross_references() {
+    local app="$1"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+    local analysis_symbol_count
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    # grep -c reads all of nm's output: grep -q would stop early and fail the
+    # pipeline on nm's SIGPIPE under pipefail.
+    analysis_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "22CrossReferenceAnalysis" || true)
+    [[ "$analysis_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry cross references, and the service plugin has no CrossReferenceAnalysis code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves swift-disassembler"
+    log "Verified the service plugin carries cross references ($analysis_symbol_count CrossReferenceAnalysis symbols)"
+}
+
+if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
+    [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
+    verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
+    exit 0
+fi
 
 PUBLISHING=false
 if $UPLOAD_TO_GITHUB || $UPDATE_APPCAST || $COMMIT_PUSH; then
@@ -242,6 +277,13 @@ log "xcodebuild logs: $LOG_DIR"
 # Documentations/ResolvedIssues/2026-09-27-release-archive-packages-lost-x86-64.md
 XCODEBUILD_USER_DEFAULTS=(-IDEEnableNewPackagePIFBuilder=NO)
 
+# Resolve and fetch packages with the system's git rather than Xcode's built-in
+# one, as CI does: the official workspaces resolve the private package
+# swift-disassembler, and CI reaches it only through a git `insteadOf` rule with
+# a token, which only the system's git reads. Locally the system's git uses the
+# same credentials as RunScript.sh's access check.
+XCODEBUILD_SOURCE_CONTROL_ARGUMENTS=(-scmProvider system)
+
 # Update package pins through the workspace ONLY. Do not run
 # `swift package update` on RuntimeViewerCore / RuntimeViewerPackages
 # individually: the workspace unifies swift-syntax via the local
@@ -277,7 +319,8 @@ update_packages() {
         -scheme "$SCHEME" \
         -derivedDataPath "$DERIVED_DATA" \
         -skipPackagePluginValidation -skipMacroValidation \
-        "${XCODEBUILD_USER_DEFAULTS[@]}"
+        "${XCODEBUILD_USER_DEFAULTS[@]}" \
+        "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}"
 }
 
 # Resolve the generate_appcast binary. Prefer PATH (CI installs Sparkle there);
@@ -384,7 +427,7 @@ verify_marketing_version() {
     local expected="${VERSION_TAG#v}"
     expected="${expected%%-*}"
     local actual
-    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" -showBuildSettings 2>/dev/null \
+    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" -showBuildSettings 2>/dev/null \
         | awk -F' = ' '$1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; exit }')
     [[ -n "$actual" ]] || fail "could not read MARKETING_VERSION from scheme '$SCHEME'; run --update-packages or verify the workspace path."
     if [[ "$actual" != "$expected" ]]; then
@@ -589,6 +632,7 @@ XCODEBUILD_LOG_NAME="archive-main" run_piped xcodebuild archive \
     -derivedDataPath "$DERIVED_DATA" \
     -skipPackagePluginValidation -skipMacroValidation \
     "${XCODEBUILD_USER_DEFAULTS[@]}" \
+    "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" \
     "${MAIN_APP_XCODEBUILD_SETTINGS[@]}"
 verify_application_archive "$MAIN_ARCHIVE"
 
@@ -628,6 +672,7 @@ if ! $DRY_RUN; then
     done < "$PROJECT_DIR/RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt"
     log "Verified embedded SourceEditor frameworks"
 
+    verify_cross_references "$APP_PATH"
     verify_embedded_run_paths
     verify_no_lookinside_server "$APP_PATH" "the app" "Configurations/RuntimeViewerUsingAppKit/Release.xcconfig"
 fi
@@ -671,6 +716,7 @@ if $INCLUDE_IOS_SIMULATOR; then
         -derivedDataPath "$DERIVED_DATA" \
         -skipPackagePluginValidation -skipMacroValidation \
         "${XCODEBUILD_USER_DEFAULTS[@]}" \
+        "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" \
         CODE_SIGNING_ALLOWED=NO
 
     IOS_APP="$DERIVED_DATA/Build/Products/${CONFIGURATION}-iphonesimulator/RuntimeViewer.app"

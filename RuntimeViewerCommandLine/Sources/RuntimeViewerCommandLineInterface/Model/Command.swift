@@ -449,9 +449,8 @@ public struct DisassembleCommand: Codable, Sendable, Hashable {
     public var image: String
     /// The function holding an unslid address, or the one a name names.
     public var function: RuntimeFunctionSelector
-    /// How the text is laid out: as `swift-section disassemble` prints it,
-    /// or as `swift-section disassemble --compact` does. New in protocol
-    /// version 5.
+    /// How the text is laid out: in aligned columns, or in the compact
+    /// layout `--compact` asks for. New in protocol version 5.
     public var textStyle: RuntimeDisassemblyTextStyle
 
     public init(source: SourceSelector = .local, image: String, function: RuntimeFunctionSelector, textStyle: RuntimeDisassemblyTextStyle = .aligned) {

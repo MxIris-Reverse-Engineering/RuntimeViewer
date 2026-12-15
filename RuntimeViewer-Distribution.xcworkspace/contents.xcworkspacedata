@@ -14,6 +14,9 @@
       location = "group:RuntimeViewerCommandLine">
    </FileRef>
    <FileRef
+      location = "group:RuntimeViewerOfficialBuild">
+   </FileRef>
+   <FileRef
       location = "group:RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit.xcodeproj">
    </FileRef>
    <FileRef

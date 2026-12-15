@@ -1,5 +1,5 @@
 {
-  "originHash" : "30577232ed9f50833dc1935bf19cd1c2d505a0480f7d8449463614e957e0169a",
+  "originHash" : "ea61e2247cb9baee8be6c3335144d916bb4b5254fb35cf5df902f7237660f721",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -160,7 +160,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "f3d72924d48b1a44eb2817fe7f171e508f45e855"
+        "revision" : "ef87b10641907f7ebe9b845be63c48d8d352d455"
       }
     },
     {

@@ -25,7 +25,8 @@ declares which kind it is:
 
 `SharedCacheRoutingDeclarationTests` lists every built-in command with its kind and fails on one it
 does not list; a command extension's module tests its own the same way, against what its `install()`
-puts on a connection (`CrossReferenceSharedCacheRoutingTests`).
+puts on a connection (`CrossReferenceSharedCacheRoutingTests`; that check runs in official builds only,
+since an open-source build installs no cross-reference command).
 Never make a payload answer a new command before it can work: an injected payload of an earlier
 release drops the connection on a command it does not know (PR121.73). Background:
 `Documentations/Evolutions/0081-shared-cache-images-across-engines.md`.
@@ -90,7 +91,17 @@ per transport: `DirectTCP/`, `LocalSocket/`, `Network/` (with the Bonjour discov
 daemon's request protocols, its mach service name and the protocol version.
 
 `RuntimeViewerCrossReferences`: the commands and the engine interface at the root, the wire types in
-`Models/`, scanning and querying in `Analysis/`. `RuntimeViewerInjection`, `RuntimeViewerService` (the
+`Models/`, scanning and querying in `Analysis/`. **Only `Analysis/` may import swift-disassembler's
+`CrossReferenceAnalysis` or `AnnotatedDisassembly`**, and each of its files is wrapped whole in
+`#if SwiftDisassembler`: the package's trait of that name, off by default, is what official builds turn on,
+and the public sources must build without it. Everything else in the module compiles in both builds —
+the wire types, the command structs (the request's wire format), the client methods, `install()`, and the
+helpers they use that need no analysis (`MemberAddressMatching`, `ObjectiveCMethodName`, at the root). An
+extension of such a type that takes the analysis's types goes into `Analysis/` as `Type+CodeFunction.swift`
+(`RuntimeFunctionRow+CodeFunction.swift`); a command's `perform(on:)` that calls the analysis sits in
+`#if SwiftDisassembler` and throws `RuntimeCrossReferenceError.unavailableInThisBuild` otherwise. Build
+and test with and without `--traits SwiftDisassembler`. Behaviour of the two builds:
+`RuntimeCrossReferences.isAvailable`. `RuntimeViewerInjection`, `RuntimeViewerService` (the
 helper daemon's entry point) and `RuntimeViewerUtilities` are flat.
 
 This file sits in `Sources/` rather than in a target's directory because SwiftPM reports any file it

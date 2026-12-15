@@ -67,8 +67,20 @@ let package = Package(
             targets: ["runtime-viewer-cli"]
         ),
     ],
+    traits: [
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits SwiftDisassembler` here builds cross references;
+        // the app's copy of the tool gets the trait from the official workspaces.
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
+        ),
+    ],
     dependencies: [
-        .package(path: "../RuntimeViewerCore"),
+        .package(
+            path: "../RuntimeViewerCore",
+            traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]
+        ),
         // Engine management (all runtime sources, attach) and the helper
         // client it needs. Only the UI-free products are linked.
         .package(path: "../RuntimeViewerPackages"),

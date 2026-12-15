@@ -8,10 +8,13 @@ import RuntimeViewerCommunication
 /// code to scan: an engine reading a file answers every cross-reference
 /// command the way a peer without the commands does, which the app already
 /// shows as a source that cannot serve cross references.
-@Suite("Cross references on an engine reading a file")
+///
+/// Only in a build with the analysis: one without it answers every engine
+/// that it does not include them (`RuntimeCrossReferencesAvailabilityTests`).
+@Suite("Cross references on an engine reading a file", .enabled(if: RuntimeCrossReferences.isAvailable, "a build without the analysis throws unavailableInThisBuild first"))
 struct FileEngineCrossReferencesTests {
     @Test("An engine reading a file answers cross-reference commands as a peer without them, without asking")
-    func fileEngineAnswersUnknownCommand() async throws {
+    func fileEnginesStillAnswerUnknownCommandInOfficialBuilds() async throws {
         let file = try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true"))
         let engine = try RuntimeEngine(reading: file, engineID: "file-cross-references-test")
         try await engine.connect()

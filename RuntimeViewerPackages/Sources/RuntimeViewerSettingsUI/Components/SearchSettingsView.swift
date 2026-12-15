@@ -1,6 +1,7 @@
 import SwiftUI
 import Dependencies
 import RuntimeViewerSettings
+import RuntimeViewerCrossReferences
 import UIFoundationSettingsUI
 
 struct SearchSettingsView: View {
@@ -28,29 +29,37 @@ struct SearchSettingsView: View {
                 Text(Self.corpusFooter)
             }
 
-            Section {
-                Toggle("Keep Cross References Ready", isOn: $search.isCrossReferencePreparationEnabled)
-
-                Stepper(
-                    "Resident Limit (MB)",
-                    value: $search.crossReferenceResidentByteLimitMegabytes.asDouble,
-                    in: 32...4096,
-                    step: 32,
-                    format: .number.precision(.fractionLength(0))
-                )
-                .disabled(!search.isCrossReferencePreparationEnabled)
-
-                Stepper(
-                    "Max Concurrent Scans",
-                    value: $search.maximumConcurrentCrossReferenceScans.asDouble,
-                    in: 1...Double(Self.maximumConcurrentScansUpperBound),
-                    format: .number.precision(.fractionLength(0))
-                )
-            } header: {
-                Text("Cross References")
-            } footer: {
-                Text("Call Hierarchy and Type References, in the Find navigator and the Inspector, read the machine code of indexed images only. Kept ready, indexed images are read in the background, Always Index images first, until the resident limit is full — the Report navigator shows how far — and queries answer from what was read. A query reads any other image it needs, and the images queried least recently are dropped to stay within the limit. Max Concurrent Scans limits how many images are read at the same time, each keeping a core busy: higher values finish sooner, lower ones leave more of the \(Self.deviceName) to everything else.")
+            // A build without cross references keeps their settings, unshown: the same
+            // settings.json serves an official build too.
+            if RuntimeCrossReferences.isAvailable {
+                crossReferencesSection
             }
+        }
+    }
+
+    private var crossReferencesSection: some View {
+        Section {
+            Toggle("Keep Cross References Ready", isOn: $search.isCrossReferencePreparationEnabled)
+
+            Stepper(
+                "Resident Limit (MB)",
+                value: $search.crossReferenceResidentByteLimitMegabytes.asDouble,
+                in: 32...4096,
+                step: 32,
+                format: .number.precision(.fractionLength(0))
+            )
+            .disabled(!search.isCrossReferencePreparationEnabled)
+
+            Stepper(
+                "Max Concurrent Scans",
+                value: $search.maximumConcurrentCrossReferenceScans.asDouble,
+                in: 1...Double(Self.maximumConcurrentScansUpperBound),
+                format: .number.precision(.fractionLength(0))
+            )
+        } header: {
+            Text("Cross References")
+        } footer: {
+            Text("Call Hierarchy and Type References, in the Find navigator and the Inspector, read the machine code of indexed images only. Kept ready, indexed images are read in the background, Always Index images first, until the resident limit is full — the Report navigator shows how far — and queries answer from what was read. A query reads any other image it needs, and the images queried least recently are dropped to stay within the limit. Max Concurrent Scans limits how many images are read at the same time, each keeping a core busy: higher values finish sooner, lower ones leave more of the \(Self.deviceName) to everything else.")
         }
     }
 

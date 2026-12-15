@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import RuntimeViewerCrossReferences
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import Testing
@@ -95,7 +96,10 @@ struct FindViewModelTests {
         #expect(path.map(\.isAccented) == [false, false, false])
         #expect(path[0].menuChoices.isEmpty)
         #expect(path[1].choice == .mode(.text))
-        #expect(path[1].menuChoices.map(\.title) == ["Text", "Regular Expression", "Ancestor Types", "Descendent Types", "Conforming Types", "Members", "Call Hierarchy", "Callees", "Type References"])
+        // A build without cross references leaves their three modes out (`CrossReferenceAvailabilityTests`).
+        let crossReferenceModeTitles: [String] = RuntimeCrossReferences.isAvailable ? ["Call Hierarchy", "Callees", "Type References"] : []
+        let expectedModeTitles: [String] = ["Text", "Regular Expression", "Ancestor Types", "Descendent Types", "Conforming Types", "Members"] + crossReferenceModeTitles
+        #expect(path[1].menuChoices.map(\.title) == expectedModeTitles)
         #expect(path[2].choice == .textMatchStyle(.containing))
         #expect(path[2].menuChoices.map(\.title) == ["Containing", "Matching Word", "Starting With", "Ending With"])
     }

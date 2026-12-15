@@ -493,3 +493,23 @@ when picking up follow-up work.
   (each factory lists the cache's images once, under a hundredth of a second). `SF.11`–`SF.13` from
   the third and last round: the proposal's evidence and follow-ups fixed (unreviewed), and two opt-in
   acceptance tests that now count the harvest left as a follow-up.
+- [2026-12-15-cross-references-official-builds-only-review-findings.md](2026-12-15-cross-references-official-builds-only-review-findings.md) —
+  multi-round self-review of `feature/cross-references-official-builds-only` (proposal
+  `cross-references-official-builds-only`: cross references come from the private
+  swift-disassembler package behind the `SwiftDisassembler` trait, which only the official
+  workspaces turn on; a build from `RuntimeViewer.xcworkspace` hides every cross-reference
+  entry). `XO.1`–`XO.4` from the first round: the user manual and the CLI plugin skill
+  updated in a commit of their own, not fixed (rewriting the pushed branch needs a force
+  push; the branch merges into `next` as one merge); help and MCP tool descriptions still
+  naming `swift-section`'s removed subcommands, the Indexing settings footer mentioning
+  cross references in an open-source build, and the proposal's change map, all fixed.
+  `XO.5`–`XO.11` from the second round: wording that still claimed RV's text matches
+  swift-disassembler's own command line, the proposal's record of the first round's fixes, a
+  lock-file test stricter than UpdatePackagesScript.sh keeps, the error message quoted in the
+  manual, the switch package's test covering one trait of four, and the Troubleshooting entry
+  forgetting SourceEditor, all fixed; recent queries of a hidden mode still counting toward the
+  limit, not fixed. `XO.12`–`XO.16` from the third and last round, all fixed and unreviewed:
+  the manual saying a self-built app's settings carry over to a release, the README not
+  mentioning signing, RunScript.sh falling back to the open-source workspace whenever GitHub
+  is unreachable, two test names in the proposal, and MCPService suspending before it records
+  its transport.

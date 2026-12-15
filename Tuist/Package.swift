@@ -245,10 +245,18 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
 let package = Package(
     name: "RuntimeViewerTuistDependencies",
     dependencies: [
-        .package(path: "../RuntimeViewerCore"),
-        .package(path: "../RuntimeViewerPackages"),
-        .package(path: "../RuntimeViewerMCP"),
-        .package(path: "../RuntimeViewerCommandLine"),
+        // This workspace is an official build, like the Debug, Distribution and Local workspaces that
+        // contain RuntimeViewerOfficialBuild: RuntimeViewerCore's SwiftDisassembler trait builds cross
+        // references on the private swift-disassembler package. The other three packages only forward
+        // the trait to RuntimeViewerCore; it is on for them too so that their tests, which this
+        // workspace's test scheme runs, are built the way `swift test --traits SwiftDisassembler`
+        // builds them (proposal cross-references-official-builds-only). Tuist turns each enabled trait
+        // into a compilation condition of the package's targets and links the products a target
+        // depends on under an enabled trait.
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler"]),
         // Stands in for swift-syntax in every macro package, as it does as a member of the native
         // workspaces: SwiftPM matches it by package identity.
         .package(path: "../RuntimeViewerPrecompiledLibraries/swift-syntax"),

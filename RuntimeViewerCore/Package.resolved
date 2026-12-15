@@ -1,5 +1,5 @@
 {
-  "originHash" : "c5196021e6d5d1d05045ddbd2de5e57f6a00d2138046a3dd0150874c2152f73d",
+  "originHash" : "d5b2059a63e580c85de7894c9fdbdbcfce23a212d05fe0576b0bb19fa8113f69",
   "pins" : [
     {
       "identity" : "associatedobject",
@@ -79,7 +79,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "f3d72924d48b1a44eb2817fe7f171e508f45e855"
+        "revision" : "ef87b10641907f7ebe9b845be63c48d8d352d455"
       }
     },
     {

@@ -57,6 +57,14 @@ Rules for both test targets:
   engine state. ViewModels bound to it through `.switchEngine` do not need `withSharedLocalEngineLock`;
   that lock is for tests coupled to `RuntimeEngine.local`. Anchor assertions on stable symbols
   (`NSObject`, `NSString`, `NSMutableString`).
+- **Cross references exist only in official builds, so every suite passes in both.** A test about a
+  cross-reference feature that a build without the analysis hides takes
+  `.enabled(if: RuntimeCrossReferences.isAvailable, "…")`; a test whose expected list merely contains a
+  cross-reference entry (a menu, the Find modes) computes it from `RuntimeCrossReferences.isAvailable` or
+  uses `FindMode.availableCases`, rather than skipping. What a build without them hides is pinned in
+  `CrossReferenceAvailabilityTests`. Run the suites without a trait and with `--traits SwiftDisassembler`
+  (root `AGENTS.md`, *Testing*); `OfficialBuildWorkspaceTests` checks which workspaces are official and
+  which lock files may pin swift-disassembler.
 - **Keep the ViewModel alive until the assertion** (`defer { withExtendedLifetime(viewModel) {} }`):
   `transform` handlers capture `[weak self]`, so a dropped ViewModel silently does nothing.
 - **Await Rx through the helpers**: `nextValue(from:where:)` for the first matching element,

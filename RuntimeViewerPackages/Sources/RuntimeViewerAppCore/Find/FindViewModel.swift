@@ -320,7 +320,7 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
             appDefaults.$findRecentQueriesByScope.asDriver(onErrorJustReturn: [:]),
             documentState.$runtimeEngineSession.asDriver()
         ) { recentQueriesByScope, runtimeEngineSession in
-            recentQueriesByScope[runtimeEngineSession.engine.bookmarkScope.bookmarkKey] ?? []
+            FindRecentQueries.offered(recentQueriesByScope[runtimeEngineSession.engine.bookmarkScope.bookmarkKey] ?? [])
         }
         .distinctUntilChanged()
 

@@ -35,7 +35,7 @@ RuntimeViewerService ───────────▶ RuntimeViewerCommunica
 ```
 
 - **Core 不认识两个命令扩展**：注入与交叉引用依赖 Core，反过来不行。它们在运行时经 `RuntimeEngine.addCommandExtension(named:install:)` 把命令装进命令表。这样 Core 仍能编给 watchOS、tvOS 这些没有注入能力的平台，注入的载荷也能链接这两个模块（`RuntimeViewerCore/Package.swift:78` 的注释）。
-- **上游库**：Core 读镜像靠 MachOKit、MachOObjCSection、MachOSwiftSection、MachOKitExtensions、swift-demangling、swift-semantic-string，以及只在 macOS 用的 swift-type-indexing；Communication 靠 SwiftyXPC、swift-helper-service、swift-injection-peer（三个都只在 macOS）。各自分担什么，见两份大地图的「上游库分工」。这七个读镜像的库里，MachOKit、MachOObjCSection、MachOSwiftSection、swift-semantic-string、swift-demangling 钉 `branch: "next"`，MachOKitExtensions 与 swift-type-indexing 按版本（`RuntimeViewerCore/Package.swift:108` 起）。
+- **上游库**：Core 读镜像靠 MachOKit、MachOObjCSection、MachOSwiftSection、MachOKitExtensions、swift-demangling、swift-semantic-string，以及只在 macOS 用的 swift-type-indexing；Communication 靠 SwiftyXPC、swift-helper-service、swift-injection-peer（三个都只在 macOS）。各自分担什么，见两份大地图的「上游库分工」。这七个读镜像的库里，MachOKit、MachOObjCSection、MachOSwiftSection、swift-semantic-string、swift-demangling 钉 `branch: "next"`，MachOKitExtensions 与 swift-type-indexing 按版本（`RuntimeViewerCore/Package.swift:108` 起）。交叉引用的分析另取私有包 swift-disassembler（钉 `branch: "main"`），只在 `SwiftDisassembler` trait 打开的官方构建里解析与链接，见 [RuntimeViewerCrossReferences.md](RuntimeViewerCrossReferences.md)。
 
 ## 谁在用、跑在哪些进程
 

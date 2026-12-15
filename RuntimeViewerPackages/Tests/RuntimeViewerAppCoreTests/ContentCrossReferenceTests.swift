@@ -127,7 +127,7 @@ struct ContentCrossReferenceTests {
         #expect(environment.documentState.cursorMember == nil)
     }
 
-    @Test("the main menu's commands act on the insertion point's member and on the type on screen")
+    @Test("the main menu's commands act on the insertion point's member and on the type on screen", .enabled(if: RuntimeCrossReferences.isAvailable))
     func mainMenuCommandsFollowTheDocument() async throws {
         let environment = ViewModelTestEnvironment()
         let documentState = environment.documentState

@@ -6,7 +6,9 @@ import Testing
 
 /// `callers`, `callees`, `references` and `symbolicate` against the local
 /// engine, with libobjc indexed: their results, and the JSON the MCP tools
-/// share.
+/// share. The tests that query run only in a build with the analysis
+/// (`RuntimeCrossReferences.isAvailable`); what a build without it does is in
+/// `CrossReferenceAvailabilityCommandTests`.
 @Suite("Cross-reference commands", .serialized)
 struct CrossReferenceCommandTests {
     private static let libobjcPath = TestLocalEngine.libobjcPath
@@ -54,7 +56,7 @@ struct CrossReferenceCommandTests {
         #expect(try aligned.command.textStyle == .aligned)
     }
 
-    @Test("A function list prints swift-section's columns in address order, and its JSON rows the fields RuntimeFunctionRow spells")
+    @Test("A function list prints its columns in address order, and its JSON rows the fields RuntimeFunctionRow spells", .enabled(if: RuntimeCrossReferences.isAvailable))
     func functionsListAnImage() async throws {
         let result = try await executor().execute(.functions(FunctionsCommand(image: Self.libobjcPath, limit: 5)))
         guard case .functionList(let list) = result else {
@@ -86,7 +88,7 @@ struct CrossReferenceCommandTests {
         #expect(document["isComplete"] as? Bool == false)
     }
 
-    @Test("A function picked by name prints its annotated text as the engine gave it; an address picks the same function")
+    @Test("A function picked by name prints its annotated text as the engine gave it; an address picks the same function", .enabled(if: RuntimeCrossReferences.isAvailable))
     func disassembleByNameAndByAddress() async throws {
         let executor = try await executor()
         let result = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"))))
@@ -109,7 +111,7 @@ struct CrossReferenceCommandTests {
         #expect((document["function"] as? [String: Any])?["address"] as? String == disassembly.function.address)
     }
 
-    @Test("A compact disassemble prints the engine's compact text for the function, the aligned text's header first")
+    @Test("A compact disassemble prints the engine's compact text for the function, the aligned text's header first", .enabled(if: RuntimeCrossReferences.isAvailable))
     func disassembleCompactPrintsTheEnginesCompactText() async throws {
         let executor = try await executor()
         let compactResult = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"), textStyle: .compact)))
@@ -129,7 +131,7 @@ struct CrossReferenceCommandTests {
         #expect(compactLines.dropFirst().first?.hasPrefix("+0x0 ") == true)
     }
 
-    @Test("A name no function of the image has is targetNotFound")
+    @Test("A name no function of the image has is targetNotFound", .enabled(if: RuntimeCrossReferences.isAvailable))
     func disassembleUnknownNameFails() async throws {
         do {
             _ = try await executor().execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_NoSuchFunctionAnywhereAtAll"))))
@@ -140,7 +142,7 @@ struct CrossReferenceCommandTests {
         }
     }
 
-    @Test("A name several functions of the image share is invalidArgument, and the message points at --address")
+    @Test("A name several functions of the image share is invalidArgument, and the message points at --address", .enabled(if: RuntimeCrossReferences.isAvailable))
     func disassembleSharedNameFails() async throws {
         // libobjc's names are all distinct; Swift overloads print alike.
         // Resolving the image loads it, so the shared engine stays out.
@@ -161,7 +163,7 @@ struct CrossReferenceCommandTests {
         }
     }
 
-    @Test("functions and disassemble need an image: an empty one is invalidArgument, not the first loaded image")
+    @Test("functions and disassemble need an image: an empty one is invalidArgument, not the first loaded image", .enabled(if: RuntimeCrossReferences.isAvailable))
     func functionCommandsRejectAnEmptyImage() async throws {
         let executor = try await executor()
         let commands: [Command] = [
@@ -180,7 +182,7 @@ struct CrossReferenceCommandTests {
     }
 
     /// `objc_storeStrong` calls `objc_release`, in libobjc itself.
-    @Test("A callers result prints the fields the MCP tools' references have, every address a hexadecimal string")
+    @Test("A callers result prints the fields the MCP tools' references have, every address a hexadecimal string", .enabled(if: RuntimeCrossReferences.isAvailable))
     func callersCommandJSONMatchesTheMCPResponseFields() async throws {
         let result = try await executor().execute(.callers(CallersCommand(target: "_objc_release", image: Self.libobjcPath, scope: .image)))
         guard case .crossReferences(let references) = result else {
@@ -201,7 +203,7 @@ struct CrossReferenceCommandTests {
         #expect(document["isComplete"] as? Bool == true)
     }
 
-    @Test("Callees of a function name what it calls, in instruction order")
+    @Test("Callees of a function name what it calls, in instruction order", .enabled(if: RuntimeCrossReferences.isAvailable))
     func calleesListWhatAFunctionCalls() async throws {
         let result = try await executor().execute(.callees(CalleesCommand(target: "objc_storeStrong", image: Self.libobjcPath, includesRuntimeHelperCalls: true)))
         guard case .crossReferences(let references) = result else {
@@ -213,7 +215,7 @@ struct CrossReferenceCommandTests {
         #expect(sites == sites.sorted())
     }
 
-    @Test("Symbolicate works on the local source: a function and the offset into it, and an address nothing maps")
+    @Test("Symbolicate works on the local source: a function and the offset into it, and an address nothing maps", .enabled(if: RuntimeCrossReferences.isAvailable))
     func symbolicateCommandWorksOnTheLocalSource() async throws {
         let executor = try await executor()
         let callers = try await executor.execute(.callers(CallersCommand(target: "_objc_release", image: Self.libobjcPath, scope: .image, limit: 1)))
@@ -238,7 +240,7 @@ struct CrossReferenceCommandTests {
         #expect(TextRenderer.render(result).output.contains("unmapped"))
     }
 
-    @Test("A target nothing names, and an address without its image, are told apart")
+    @Test("A target nothing names, and an address without its image, are told apart", .enabled(if: RuntimeCrossReferences.isAvailable))
     func unresolvedTargetsFailWithTheirCodes() async throws {
         let executor = try await executor()
         await #expect(throws: CommandFailure.self, performing: {

@@ -10,7 +10,7 @@ import RuntimeViewerAppTestingSupport
 /// indexed images get prepared, an image indexed later too, the switch going
 /// off withdraws everything, and a withdrawn request goes to the history as
 /// cancelled.
-@Suite("CrossReferencePreparationCoordinator", .serialized)
+@Suite("CrossReferencePreparationCoordinator", .serialized, .enabled(if: RuntimeCrossReferences.isAvailable))
 @MainActor
 struct CrossReferencePreparationCoordinatorTests {
     private func makeCoordinator(on engine: RuntimeEngine, in environment: ViewModelTestEnvironment) -> CrossReferencePreparationCoordinator {

@@ -1,14 +1,15 @@
 import Foundation
-import CrossReferenceAnalysis
 
 /// One function of an image as the function list, a disassembly's heading,
 /// the command line's `--json` and the MCP tools report it: flat, every
 /// address a hexadecimal string, like ``RuntimeCrossReferenceRow``.
 ///
 /// The one place these field names are spelled. The names and the context
-/// are MachOSwiftSection's spelling — the one `swift-section functions` and
-/// the annotated disassembly print — so a Swift name is demangled with its
-/// module and a C symbol keeps its leading underscore.
+/// are spelled as swift-disassembler's annotated disassembly spells them
+/// (`CodeFunction.Name.displayName` and `UnnamedFunctionContext.summary`),
+/// so a Swift name is demangled with its module and a C symbol keeps its
+/// leading underscore. A row made from the
+/// analysis's `CodeFunction` is made in `Analysis/RuntimeFunctionRow+CodeFunction.swift`.
 public struct RuntimeFunctionRow: Hashable, Codable, Sendable {
     /// A function a context names: where it starts and what names it.
     public struct Mention: Hashable, Codable, Sendable {
@@ -73,37 +74,5 @@ public struct RuntimeFunctionRow: Hashable, Codable, Sendable {
         self.nameSource = nameSource
         self.displayName = displayName
         self.context = context
-    }
-
-    /// `displayName` is the function's, already spelled when a filter read
-    /// it; `nil` spells it here.
-    init(_ function: CodeFunction, imagePath: String, displayName: String? = nil, context: UnnamedFunctionContext?) {
-        let nameSource: String? = switch function.name {
-        case .symbol?: "symbol"
-        case .objectiveCMethod?: "objc"
-        case .swiftMetadata?: "swift"
-        case nil: nil
-        }
-        self.init(
-            imagePath: imagePath,
-            address: RuntimeCrossReferenceRow.hexadecimal(function.location.address),
-            size: function.size,
-            name: function.name?.spelling,
-            nameSource: nameSource,
-            displayName: displayName ?? function.name?.displayName(),
-            context: context.map { context in
-                Context(
-                    summary: context.summary(),
-                    callers: context.callers.map(Mention.init),
-                    addressTakers: context.addressTakers.map(Mention.init)
-                )
-            }
-        )
-    }
-}
-
-extension RuntimeFunctionRow.Mention {
-    init(_ function: CodeFunction) {
-        self.init(address: RuntimeCrossReferenceRow.hexadecimal(function.location.address), name: function.name?.displayName())
     }
 }

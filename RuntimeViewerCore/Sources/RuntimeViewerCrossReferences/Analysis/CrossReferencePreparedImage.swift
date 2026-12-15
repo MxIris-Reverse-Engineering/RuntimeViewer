@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -17,3 +18,4 @@ struct CrossReferencePreparedImage: Sendable {
         index.approximateByteCount + namingByteCount
     }
 }
+#endif
