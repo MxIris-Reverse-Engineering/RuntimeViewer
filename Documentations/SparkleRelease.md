@@ -19,6 +19,26 @@ override. Pre-releases are only offered to clients that opt in via
 **Settings → Updates → Include pre-release versions**; stable releases go to
 all users.
 
+**A stable release retires its own pre-releases.** Publishing `vX.Y.Z`
+(`ArchiveScript.sh` with a tag of exactly that form) removes every
+`vX.Y.Z-*` pre-release from the feed and from GitHub:
+
+- `--update-appcast` drops the `<item>`s downloaded from
+  `…/releases/download/vX.Y.Z-…/` in the same update that adds the stable
+  item, so they leave `main` through the same pull request.
+- `--upload-to-github` deletes the GitHub Releases marked pre-release whose
+  tag starts with `vX.Y.Z-`, with their assets (zip, dSYMs, iOS Simulator
+  app), as the run's last step. Their **tags stay**, and so do their notes in
+  `Changelogs/`. A failure to list or delete them only warns (a GitHub
+  Actions annotation on CI), since the stable release has already shipped;
+  delete what is left with `gh release delete <tag> --yes`.
+
+Nothing a client is offered changes: a pre-release was archived before its
+stable release, so its build number is lower, and Sparkle offers only the
+highest. Pre-releases of other versions — the next version's, or those of a
+version that never shipped — are left alone; delete the latter by hand if they
+are no longer wanted.
+
 Release notes live at `Changelogs/<tag>.md` and are picked up automatically by
 `release.yml` when that file exists.
 
@@ -142,7 +162,8 @@ gh workflow run release.yml -f tag=v2.0.0 -f create_release=false   # build only
 CI watches `.github/workflows/release.yml`; it writes the
 `SPARKLE_PRIVATE_KEY` secret to a tempfile and passes
 `--ed-key-file` to `ArchiveScript.sh`. Tag pushes always create/upload the
-GitHub Release and commit the updated `docs/appcast.xml` back to `main`.
+GitHub Release and commit the updated `docs/appcast.xml` back to `main`; a
+stable tag also retires its pre-releases (see *Release cadence*).
 
 **After the appcast pull request has merged, merge `main` into `next`**
 (`git fetch origin && git switch next && git merge origin/main`). Releases are
@@ -315,6 +336,22 @@ is the Pages copy, which lags the commit by a build:
 curl -s https://mxiris-reverse-engineering.github.io/RuntimeViewer/appcast.xml | head -20
 ```
 
+**For a stable release, finish what the run did not get to.** Retiring the
+pre-releases is the run's last step, so a run that failed at the appcast left
+them in place:
+
+- Before committing, also delete from `docs/appcast.xml` every `<item>` whose
+  enclosure URL is under `…/releases/download/<tag>-…/` (the stable item,
+  under `…/<tag>/`, stays).
+- After the feed is live, delete the GitHub Releases of those pre-releases;
+  their tags stay:
+
+  ```bash
+  gh release list --limit 1000 --json tagName,isPrerelease \
+      --jq '.[] | select(.isPrerelease and (.tagName | startswith("<tag>-"))) | .tagName' |
+      while IFS= read -r preReleaseTag; do gh release delete "$preReleaseTag" --yes; done
+  ```
+
 ## Verifying a signed archive locally
 
 ```bash
@@ -342,8 +379,9 @@ drifted from the one baked into the build.
 
 ## Symbolicating a crash report
 
-Every release after v3.0.0-beta.10 carries `RuntimeViewer-macOS-dSYMs.zip`
-beside the app: the dSYMs of every binary in the app that the archive built —
+Every stable release from v3.0.0 on carries `RuntimeViewer-macOS-dSYMs.zip`
+beside the app, and so does each pre-release until its stable release ships
+and deletes it (see *Release cadence*): the dSYMs of every binary in the app that the archive built —
 the executable, the service plugin, the XPC services, the Catalyst helper, the
 helper daemon, the command-line tool, the injection payloads and the frameworks
 built here. The archive's other dSYMs, those of the macro plugins, are left out:
@@ -354,10 +392,10 @@ Archiving strips the app's executable, so without its dSYM a crash report shows
 the frames of everything linked into it (the whole application layer) only as
 `RuntimeViewer + <offset>`. The service plugin keeps its symbol table: the
 frames of the processes it runs in (My Mac, files, Mac Catalyst, Load
-Frameworks) come with function names, but no file or line. **Releases up to and
-including v3.0.0-beta.10 kept no dSYMs**, and a rebuild of their tag does not
-reproduce their UUIDs; frames in their executable can only be located by
-reverse engineering the released binary.
+Frameworks) come with function names, but no file or line. **Releases before
+v3.0.0 kept no dSYMs, and a retired pre-release's went with it**; a rebuild of
+their tag does not reproduce their UUIDs, so frames in their executable can only
+be located by reverse engineering the released binary.
 
 A dSYM serves only the build it came from. Compare the UUID the report lists for
 the image (`Binary Images`, or `usedImages` in an `.ips` file) with the dSYM's,
@@ -385,8 +423,9 @@ Mac).
 - Feed URL declaration: `Info.plist` key `SUFeedURL` (hardcoded because
   xcconfig's `//` comment rule mangles URLs).
 - Release notes: `Changelogs/<tag>.md`.
-- Symbols for crash reports: `RuntimeViewer-macOS-dSYMs.zip` on each GitHub
-  Release after v3.0.0-beta.10 (see *Symbolicating a crash report*).
+- Symbols for crash reports: `RuntimeViewer-macOS-dSYMs.zip` on each stable
+  GitHub Release from v3.0.0 on, and on the pre-releases not yet retired (see
+  *Symbolicating a crash report*).
 - CI workflow: `.github/workflows/release.yml`.
 - Release driver: `ArchiveScript.sh`.
 - Outstanding integration follow-ups:

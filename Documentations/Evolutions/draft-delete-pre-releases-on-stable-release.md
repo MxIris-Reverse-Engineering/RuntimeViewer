@@ -222,7 +222,7 @@ fi
    - 行为：dryRunPrintsDeletionsAndAppcastRewriteWithoutRunningThem
    - 行为：scriptRunsUnderBash32WithSetU
    - 验证方式：`bash -n ArchiveScript.sh`；再写一个一次性的验证脚本（放 `/tmp`，不提交），从 `ArchiveScript.sh` 取出判定与两个函数，在 `/bin/bash` 3.2 下运行。appcast 用 `90697fcb` 那份（清理前、带 `v3.0.0-beta.12` 条目）的副本，外加手工插入的 `v3.0.10`、`v3.1.0-beta.1` 条目；`gh` 换成 `PATH` 里的替身，它返回构造的 Release 列表（含 `v3.0.1` 对 `v3.0.10-beta.1` 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。
-2. **文档同步** —— 改动地图里 `SparkleRelease.md`、`Installation-and-Updates.md`、`AGENTS.md` 三行
+2. **文档同步**（已完成） —— 改动地图里 `SparkleRelease.md`、`Installation-and-Updates.md`、`AGENTS.md` 三行
    - 行为：sparkleRunbookDescribesRetiringAndManualRecovery
    - 行为：dSYMScopeMatchesWhatReleasesCarry
    - 行为：wikiDescribesReleasesPageAfterRetiring
