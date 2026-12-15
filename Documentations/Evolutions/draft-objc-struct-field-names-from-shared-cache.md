@@ -92,11 +92,13 @@
 | MachOObjCSection `Tests/ObjCInterfaceTests/FieldNameIndexRenderingTests.swift` | 新增 | 自己的嵌套定义、传入的结果、两者先后、已全名不动、列出的名字不变 | 步骤 2 的行为 | 2 |
 | MachOObjCSection `Documentations/Guides/ObjCSectionCommandLine.md` | 修改 | 「库调用方」部分加一节：从别的镜像借字段名 | 调用方怎么用新参数 | 2 |
 | MachOObjCSection `Documentations/Internal/ObjCRenderingAndIndexingImplementation.md` | 修改 | 加一节：结构体定义的字段名从哪来、何时借、何时不借 | 维护者要知道借用规则 | 2 |
-| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift` · `RuntimeImageCatalog` | 修改 | 新要求 `sharedCacheImageFiles()`，不给默认实现 | 收集的来源由目录决定；没有默认实现，新目录漏写会编译不过 | 3 |
-| `Images/RuntimeProcessImageCatalog.swift` · `RuntimeProcessImageCatalog` | 修改 | 返回 `FullDyldCache.host` 的全部镜像文件 | 本进程引擎读本机 cache | 3 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift` · `RuntimeImageCatalog` | 修改 | 新要求 `sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles?`，不给默认实现 | 收集的来源由目录决定；没有默认实现，新目录漏写会编译不过 | 3 |
+| `Images/RuntimeSharedCacheImageFiles.swift` · `RuntimeSharedCacheImageFiles` | 新增 | 一份 cache 的镜像文件（按 install name 去重）与主 cache 文件的 UUID | UUID 是进程内共享收集的键，和文件一起交出，两者不会对不上 | 3 |
+| `Images/RuntimeProcessImageCatalog.swift` · `RuntimeProcessImageCatalog` | 修改 | 返回 `FullDyldCache.cachedHost` 的镜像文件与 UUID | 本进程引擎读本机 cache，用进程共用的那一份打开结果 | 3 |
 | `FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift` · `RuntimeFrameworkInstanceImageCatalog` | 修改 | 同上 | framework service 进程映射的也是本机 cache | 3 |
-| `Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 返回 `cacheImages` 的全部文件 | 文件引擎读它打开或配对的 cache | 3 |
+| `Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 返回 `cacheImages` 的文件与那份 cache 的 UUID（init 时记下） | 文件引擎读它打开或配对的 cache | 3 |
 | `Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift` | 新增 | 串行收集 cache 的镜像，`#signpostInterval` 与一条 `.info` 日志记耗时 | 收集的计时与日志只写一处 | 3 |
+| `Sections/ObjC/RuntimeSharedCacheFieldNameHarvests.swift` · `RuntimeSharedCacheFieldNameHarvests` | 新增 | 进程级的表：按 cache UUID 各起一个后台收集任务，之后都等它，结果常驻进程 | 同一进程里同一份 cache 只收一次 | 3 |
 | `Sections/ObjC/RuntimeObjCSectionFactory.swift` · `RuntimeObjCSectionFactory` | 修改 | 第一次建 section 时起一个后台收集任务；新增 `fieldNameIndex()`，等这同一个任务（还没起就先起）；`init` 加可替换的收集闭包供测试计数 | 每个引擎只收一次，且多半在用户打开结构体之前收完 | 3 |
 | `Sections/ObjC/RuntimeObjCSection.swift` · `RuntimeObjCSection` | 修改 | `interface(for:)` 遇到 `.c(.struct)` / `.c(.union)` 先等 `fieldNameIndex()` 再建 builder；`markedInterface(for:…)` 加必填的 `fieldNameIndex` 参数 | 结构体第一次打印就带上借来的名字；必填防止新调用点漏传 | 3 |
 | `Sections/ObjC/RuntimeObjCSection+Corpus.swift` · `RuntimeObjCSection.corpusPrint` | 修改 | C 对象先等 `fieldNameIndex()`，其余传空结果 | 语料与内容区读起来一致 | 3 |
@@ -123,12 +125,14 @@ MachOObjCSection
 
 RuntimeViewerCore
   Images/
-~   RuntimeImageCatalog            + sharedCacheImageFiles() -> [MachOFile]
-~     RuntimeProcessImageCatalog            FullDyldCache.host.machOFiles()
-~     RuntimeFrameworkInstanceImageCatalog  FullDyldCache.host.machOFiles()
-~     RuntimeFileImageCatalog               cacheImages.values
+~   RuntimeImageCatalog            + sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles?
+~     RuntimeProcessImageCatalog            FullDyldCache.cachedHost
+~     RuntimeFrameworkInstanceImageCatalog  FullDyldCache.cachedHost
+~     RuntimeFileImageCatalog               cacheImages + the cache's UUID
++   RuntimeSharedCacheImageFiles   cacheUUID + imageFiles
   Sections/ObjC/
 +   ObjCFieldNameIndex+SharedCacheHarvest   serial harvest, timed and logged
++   RuntimeSharedCacheFieldNameHarvests     one harvest task per cache UUID and process
 ~   RuntimeObjCSectionFactory      first section build starts the harvest; + fieldNameIndex()
 ~   RuntimeObjCSection             struct/union print awaits fieldNameIndex()
 ~   RuntimeObjCSection+Corpus      corpus print of C objects awaits fieldNameIndex()
@@ -139,8 +143,11 @@ RuntimeViewerCore
 ```text
 RuntimeObjCSectionFactory.section(for: "Foundation")      first section build of the engine
   startFieldNameHarvestIfNeeded()
-    Task.detached(priority: .utility) { catalog.sharedCacheImageFiles()
-                                        -> ObjCFieldNameIndex.harvestingInstanceVariables(ofSharedCacheImages:) }
+    Task.detached(priority: .utility) {
+      RuntimeSharedCacheFieldNameHarvests.fieldNameIndex(of: catalog.sharedCacheImageFiles())
+        harvests[cacheUUID] ?? Task.detached(priority: .utility) {
+          ObjCFieldNameIndex.harvestingInstanceVariables(ofSharedCacheImages:) }   one per cache and process
+    }
 
 RuntimeObjCSection.interface(for: .c(.struct) "CGPoint")
   await factory.fieldNameIndex()                          the same task's value; waits only if it is still running
@@ -230,9 +237,25 @@ public init(
 ```swift
 // Images/RuntimeImageCatalog.swift
 /// The images of the dyld shared cache this catalog's images come from, read
-/// from the cache's files: where struct and union field names are harvested
-/// from. Empty when there is no such cache or its files cannot be read.
-func sharedCacheImageFiles() -> [MachOFile]
+/// from the cache's files, with the cache's UUID: where struct and union field
+/// names are harvested from. `nil` when there is no such cache or its files
+/// cannot be read.
+func sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles?
+
+// Images/RuntimeSharedCacheImageFiles.swift
+struct RuntimeSharedCacheImageFiles: @unchecked Sendable {
+    let cacheUUID: UUID          // the UUID in the header of the cache's main file
+    let imageFiles: [MachOFile]  // one per install name, in the cache's order
+    init(of cache: FullDyldCache)
+}
+
+// Sections/ObjC/RuntimeSharedCacheFieldNameHarvests.swift
+enum RuntimeSharedCacheFieldNameHarvests {
+    /// Waits for the process's harvest of `imageFiles`' cache, starting it unless it has started; empty without a cache.
+    static func fieldNameIndex(of imageFiles: RuntimeSharedCacheImageFiles?) async -> ObjCFieldNameIndex
+    /// The harvest of the cache `cacheUUID` names, started detached at utility priority on the first call; a test's way in.
+    static func harvest(ofCacheIdentifiedBy cacheUUID: UUID, harvesting harvest: @escaping @Sendable () -> ObjCFieldNameIndex) -> Task<ObjCFieldNameIndex, Never>
+}
 
 // Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift
 extension ObjCFieldNameIndex {
@@ -245,7 +268,7 @@ extension ObjCFieldNameIndex {
 init(
     catalog: any RuntimeImageCatalog<Reading>,
     placeholderImage: MachO,
-    harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil   // nil: harvest catalog.sharedCacheImageFiles()
+    harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil   // nil: the process's harvest of catalog.sharedCacheImageFiles()
 )
 private var fieldNameIndexTask: Task<ObjCFieldNameIndex, Never>?
 /// Starts the engine's one harvest unless it has started; called first thing in every section build.
@@ -345,19 +368,21 @@ struct CGPoint {
    - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
      库的全量测试有两处失败，`origin/next` 上同样复现：`MachOObjCSectionTests.swift:343` 强制解包 nil、`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut`。
 
-3. **RV：每个引擎收集一次，结构体打印用上**（改方案后重做）—— 改动地图 RuntimeViewerCore 第 1–9 行
+3. **RV：每个引擎收集一次，结构体打印用上**（完成）—— 改动地图 RuntimeViewerCore 第 1–9 行
    - 依赖：2
    - 行为：
      - `processCatalogListsHostSharedCacheFiles`
      - `fileCatalogListsItsCacheImageFiles`
      - `factoryStartsHarvestWithItsFirstSectionBuild`
+     - `processHarvestsEachCacheOnce`
+     - `factoriesOnOneCacheShareTheProcessHarvest`
      - `factoryHarvestsOnceForManyStructPrints`
      - `classInterfaceDoesNotWaitForHarvest`
      - `structInterfaceUsesHarvestedNames`
      - `corpusPrintOfStructMatchesItsInterface`
    - 验收：Ultra 上以本地依赖模式接 MachOObjCSection 功能分支，跑 RuntimeViewerCore 的 `ObjCFieldNameHarvestTests` → 退出码 0。
-   - 证据：Ultra，RV `6d1e8895`，RuntimeViewerCore 里 `swift package edit MachOObjCSection` 接 `cb96e1d`（workspace-state 为 `edited`），`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --filter ObjCFieldNameHarvestTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`。
-     回归 `--filter "ObjC|Export|Corpus|FileEngine|FileFolder|SectionFactory|IndexAggregate"`：253 条测试通过；把两处等待换成空结果时 3 条失败。
+   - 证据：Ultra，RV `a0f008ef`，RuntimeViewerCore 里 `swift package edit MachOObjCSection` 接功能分支（workspace-state 为 `edited`），`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --filter ObjCFieldNameHarvestTests …` → 退出码 0，`Test run with 9 tests in 1 suite passed`。
+     回归 `--filter "ObjC|Export|Corpus|FileEngine|FileFolder|SectionFactory|IndexAggregate"`：256 条测试通过；去掉建 section 时的启动、或共享表不复用任务时，对应的测试变红。
 
 4. **RV：同步文档，确认 App 编得过**（完成）—— 改动地图 RuntimeViewerCore 第 12–15 行；第 11 行（钉住新版本）在收尾时做
    - 依赖：3
@@ -368,9 +393,10 @@ struct CGPoint {
    - 证据：Ultra，临时 workspace（RV `6d1e8895`，MachOObjCSection 指向 `cb96e1d` 的检出），`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build … -scheme 'RuntimeViewer macOS' -configuration Debug … -IDEEnableNewPackagePIFBuilder=NO EXCLUDED_ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO` → 退出码 0，`** BUILD SUCCEEDED ** [192.623 sec]`。
      本机在 `Documentations/Wiki/` 下照跑链接检查 → 退出码 0。
 
-C1. **检查点：真实框架打印出真名，收集耗时达标** —— 依赖：步骤 3、4
+C1. **检查点：真实框架打印出真名，收集耗时达标**（完成）—— 依赖：步骤 3、4
    - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`）；有歧义的不借名由库的 `structDefinitionIgnoresAmbiguousSuppliedNames` 在真实的 Foundation 上验证，RV 走的是同一个构建器；引擎收集完之后第一次打印结构体与第二次的耗时差 ≤ 0.25 秒；另在同一进程里单独量一次串行收集整份 cache，≤ 2.5 秒 → 退出码 0，测试输出记下实际耗时。提前开始收集由步骤 3 的 `factoryStartsHarvestWithItsFirstSectionBuild` 验证。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
-   - 证据：
+   - 证据：Ultra（开跑前 1 分钟负载 4.97），RV `a0f008ef`，release，`RUNTIMEVIEWER_STRUCT_FIELD_NAME_ACCEPTANCE=1 … swift test --skip-build -c release -Xswiftc -enable-testing --filter ObjCStructFieldNameAcceptanceTests` → 退出码 0，`Test run with 1 test in 1 suite passed`。
+     载入三个镜像 4.313 秒后引擎的收集已结束（再等 0.000 秒），收完后第一次打印比第二次多 0.003 秒；单独串行收集 4,115 个镜像 1.581 秒；三个结构体的字段名都对。
 
 ## 实测结果
 
@@ -418,3 +444,5 @@ C1. **检查点：真实框架打印出真名，收集耗时达标** —— 依�
 | 2026-12-15 | 改为串行收集，引擎第一次建 section 时就在后台开始；C1 的目标从「首次多等 ≤ 1 秒」改为「收集 ≤ 2.5 秒、收完后打印不再多等」 | C1 实测首次多等 2.56 秒：并发被上游的全局锁拖得比串行还慢，读内存里的 cache 更慢。用户在三个做法里选了这个（另两个：照旧首次打印时串行收、接受约 2 秒等待；先去上游去掉锁）。代价是每个引擎进程即使不看结构体也多花约 1.6 秒 CPU。 |
 | 2026-12-15 | 否：读内存里映射的 cache（`MachOImage`）代替读文件 | 实测串行 2.71 秒、并发 2.2 秒，都比读文件串行的 1.6 秒慢。 |
 | 2026-12-15 | 同一进程里读同一份 cache 的引擎共用一次收集，按 cache 的 UUID 区分，结果常驻到进程结束 | 改成提前收集后，测试进程里几十个引擎各收一遍，全挤在上游那把锁上、回归跑不完；正式 App 里也有一个进程带几个引擎的情况。结果只由 cache 决定，共用不改变输出。 |
+| 2026-12-15 | 目录交出 `RuntimeSharedCacheImageFiles?`（文件加主 cache UUID），不另加一个交 UUID 的要求 | 两个要求可能对不上；没有 cache 时为 `nil`。配对本机 cache 的文件引擎因此与本机引擎共用一次收集。 |
+| 2026-12-15 | 进程级的表写成不带实例的 enum，状态放在 `private static` 的 `Mutex` 里，不走 `@Dependency` | 项目要求走 `@Dependency` 的是 `static let shared` 式的 singleton，RuntimeViewerCore 不依赖 swift-dependencies；`RuntimeDerivedData`、`RuntimeTypeNames` 的进程开关是同样写法；测试要换收集就给 factory 注入闭包，不经这张表。 |
