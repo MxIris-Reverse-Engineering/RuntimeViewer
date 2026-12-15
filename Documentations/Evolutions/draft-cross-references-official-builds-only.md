@@ -193,11 +193,14 @@
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CrossReferenceAvailabilityTests.swift` | 新增 | 两种配置下 `FindMode.availableCases`、对象菜单、预备协调器与 Report 树的断言 | 把隐藏规则钉住 | 3 |
 | `RuntimeViewerCommandLineInterface/CommandLine/Subcommands.swift` · Callers、Callees、References、Symbolicate、Functions、Disassemble | 修改 | `CommandConfiguration(shouldDisplay: RuntimeCrossReferences.isAvailable)` | 帮助里隐去 | 4 |
 | `RuntimeViewerCommandLineInterface/Execution/CommandExecutor.swift` | 修改 | `unavailableInThisBuild` 与 `unsupportedArchitecture` 同一支，映射成 `crossReferencesUnavailable`，信息用错误自带的说明 | 调用时给出明确原因；穷尽的 `switch` 不处理新 case 就编不过 | 2 |
-| `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/CrossReferenceCommandTests.swift` | 修改 | 真实查询的测试按 `isAvailable` 启用；新增开源配置下的帮助与报错测试 | 把命令行的行为钉住 | 4 |
-| `RuntimeViewerMCPBridge/MCPBridgeServer.swift` | 修改 | 移走六个交叉引用工具和只为它们服务的私有辅助方法 | `@MCPServer` 跳过 `#if` 里的成员 | 4 |
-| `RuntimeViewerMCPBridge/MCPBridgeServer+CrossReferences.swift` | 新增 | `@MCPExtension("CrossReferences") extension MCPBridgeServer`，收下这六个工具 | 能按条件注册 | 4 |
-| `RuntimeViewerMCPBridge/MCPService.swift` | 修改 | 创建 `MCPBridgeServer` 后，`isAvailable` 为真时注册这个扩展 | 开源版的工具列表里没有它们 | 4 |
-| `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPCrossReferenceToolTests.swift` | 修改 | 整文件 `#if SwiftDisassembler`（第 2 步）；新增工具列表在两种配置下的断言（第 4 步） | 开源配置下没有那两个模块 | 2、4 |
+| `RuntimeViewerCommandLineInterface/Execution/CommandExecutor.swift` · 六个交叉引用命令的入口；`Model/CommandFailure.swift` | 修改 | 不带分析的构建在解析目标之前就报 `crossReferencesUnavailable`；`crossReferencesUnavailable` 的说明补上「这个构建不带交叉引用」 | 目标解析会先用到别的查询，不先查就会报 `typeNotFound` 之类，见不到「官方发布版才有」 | 4 |
+| `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/CrossReferenceCommandTests.swift` | 修改 | 真实查询的 10 个测试按 `isAvailable` 启用 | 开源配置下没有结果 | 4 |
+| `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/CrossReferenceAvailabilityCommandTests.swift` | 新增 | 两种配置下帮助列不列六个子命令；开源配置下每个子命令都报 `crossReferencesUnavailable` | 把命令行的行为钉住 | 4 |
+| `RuntimeViewerMCPBridge/MCPBridgeServer.swift` | 修改 | 移走六个交叉引用工具和只为它们服务的辅助方法；仍被扩展用到的 `documentProvider`、`crossReferenceTimeLimit`、`resolveImagePaths`、`findObject` 从 `private` 放宽到 internal | `@MCPServer` 跳过 `#if` 里的成员；扩展在另一个文件里 | 4 |
+| `RuntimeViewerMCPBridge/MCPBridgeServer+CrossReferences.swift` | 新增 | `@MCPExtension("CrossReferences") extension MCPBridgeServer`，收下这六个工具与 `defaultFunctionListLimit`；工具名显式写成 `Callers` 等，加 `registerCrossReferenceToolsIfAvailable()` | 能按条件注册；服务器的 `toolNaming: .pascalCase` 管不到扩展里的工具 | 4 |
+| `RuntimeViewerMCPBridge/MCPService.swift` | 修改 | 启动 transport 之前调 `registerCrossReferenceToolsIfAvailable()` | 开源版的工具列表里没有它们 | 4 |
+| `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPCrossReferenceToolTests.swift` | 修改 | 整文件 `#if SwiftDisassembler`（第 2 步）；`Disassemble` 元数据那条先注册再读（第 4 步） | 开源配置下没有那两个模块；工具要注册后才在服务器上 | 2、4 |
+| `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPToolListTests.swift` | 新增 | 开源配置下工具列表没有这六个、调用时是未知工具；官方配置下每个只出现一次、名字照旧、能分派 | 把 MCP 的行为钉住 | 4 |
 | `RunScript.sh` | 修改 | 检查能否读 swift-disassembler，读不到时改编 `RuntimeViewer.xcworkspace` 的 Debug 配置；新参数 `--open-source` | 贡献者也能用脚本编 | 5 |
 | `ArchiveScript.sh` | 修改 | 解析与构建加 `-scmProvider system`；归档后检查分析层在 App 里 | 发版不能漏掉功能；与 CI 的取包方式一致 | 5 |
 | `UpdatePackagesScript.sh` | 修改 | 先检查能否读 swift-disassembler，读不到就停下并说明 | 否则官方工作区解析失败、只留一句含糊的报错 | 5 |
@@ -483,21 +486,22 @@ case .unavailableInThisBuild:
     )
 ```
 
-MCP：六个工具原样搬进扩展，服务器创建后按条件注册：
+MCP：六个工具原样搬进扩展。服务器的 `toolNaming: .pascalCase` 管不到扩展里的工具，所以名字显式写出；服务器创建后、transport 启动前按条件注册：
 
 ```swift
 @MCPExtension("CrossReferences")
 extension MCPBridgeServer {
-    @MCPTool(hints: [.readOnly])
+    @MCPTool(name: "Callers", hints: [.readOnly])
     func callers(windowIdentifier: String, target: String, isSelector: Bool = false, imagePath: String? = nil, imageName: String? = nil, scope: String? = nil, receiverClassName: String? = nil, limit: Int? = nil) async throws -> MCPCrossReferencesResponse
-    // callees, typeReferences, symbolicate, functions, disassemble
+    // Callees, TypeReferences, Symbolicate, Functions, Disassemble
+
+    /// Registers the six tools when this build carries cross references.
+    func registerCrossReferenceToolsIfAvailable()
 }
 
-// MCPService
+// MCPService, before the transport starts
 let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
-if RuntimeCrossReferences.isAvailable {
-    MCPBridgeServer.CrossReferences.register(in: mcpServer)
-}
+mcpServer.registerCrossReferenceToolsIfAvailable()
 ```
 
 `release.yml` 新增的一步：
@@ -639,14 +643,16 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
      开源工作区 App（`Debug`）`** BUILD SUCCEEDED **`，交叉引用模块的编译命令都不带 `-DSwiftDisassembler`；官方工作区 App（`Debug-arm64e`）同样成功（实现者跑）。
      界面：要你看（公司那台不编 RV，Ultra 经 ssh 签不了名、启动不了 App）。
 
-4. **CLI 与 MCP** —— 改动地图里步骤 4 的各行
+4. **CLI 与 MCP**（已完成） —— 改动地图里步骤 4 的各行
    - 依赖：步骤 1
-   - 行为：`crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable`、`aCrossReferenceSubcommandFailsWithCrossReferencesUnavailableWhenUnavailable`、`mcpToolListOmitsCrossReferenceToolsWhenUnavailable`、`mcpToolListIncludesThemInOfficialBuilds`
+   - 行为：`crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable`、`crossReferenceSubcommandsAreListedInOfficialBuilds`、`aCrossReferenceSubcommandFailsWithCrossReferencesUnavailableWhenUnavailable`、`mcpToolListOmitsCrossReferenceToolsWhenUnavailable`、`mcpToolListIncludesThemInOfficialBuilds`
    - 验收：
-     - 在 `RuntimeViewerCommandLine` 里不带 trait `swift build` 出的 `runtime-viewer-cli`：`--help` 不列六个子命令；`callers '-[NSView setNeedsDisplay:]'` 以 `crossReferencesUnavailable` 的退出码失败，信息说明官方发布版才有。
+     - 在 `RuntimeViewerCommandLine` 里不带 trait `swift build` 出的 `runtime-viewer-cli`：`--help` 不列六个子命令；`callers -- '-[NSView setNeedsDisplay:]'` 以 `crossReferencesUnavailable` 失败，信息说明官方发布版才有。
      - 带 trait 编出的 `--help` 列出它们。
      - 两个包的测试在两种配置下退出码都是 0。
-   - 证据：（实现时填）
+   - 证据：Ultra 上 CommandLine 两种配置各 146 个测试、MCP 开源 97 个与官方 107 个，退出码都是 0。
+     开源版 `--help` 列出的交叉引用子命令 0 个、官方版 6 个；开源版 `callers -- '-[NSView setNeedsDisplay:]'` 退出码 1，`error: This build of RuntimeViewer does not include cross references; official releases do. [crossReferencesUnavailable]`。
+     改前改后导出的六个 MCP 工具描述逐字节相同（50,016 字节，实现者比对）。
 
 5. **构建脚本** —— 改动地图里步骤 5 的各行
    - 依赖：步骤 2
@@ -721,4 +727,6 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | 第 2 步与 C1 的验收改用不签名的原生构建和隔离的独立 CLI host | ssh 会话拿不到钥匙串，App 签不了名也就启动不了；独立 host 在自己进程里服务 My Mac，走的是同一套带 trait 的分析代码，也不碰用户在 Ultra 上开着的 RV |
 | 2026-12-15 | 编辑区、Find 结果行的菜单与主窗口 action 的隐藏放在 AppCore，三个 App 视图控制器不改 | 它们已经只读 AppCore 的请求列表与 `crossReferenceRequest`，在那里判断一处就够，还能在两种配置下测到 |
 | 2026-12-15 | 开源版的引导：欢迎页那一行改叫 Find Across Images，What's New 3.0 去掉 Cross References 一行 | 引导页同样不提用不了的功能 |
+| 2026-12-15 | CLI 在解析目标之前先判断构建带不带分析 | 目标解析会先跑别的查询，开源版不先判断就报 `typeNotFound`，用户看不到「官方发布版才有」 |
+| 2026-12-15 | MCP 的六个工具显式写名字，挪进扩展后排到工具列表末尾 | `toolNaming: .pascalCase` 只作用于服务器类型体内的工具；改前改后导出的工具描述逐字节相同，只有顺序变了，MCP 客户端不依赖顺序 |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |

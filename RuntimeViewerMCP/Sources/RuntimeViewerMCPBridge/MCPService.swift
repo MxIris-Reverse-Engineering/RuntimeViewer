@@ -114,6 +114,7 @@ public final class MCPService {
     /// state must report `.stopped` truthfully (proposal 0006).
     func startTransport(on port: UInt16, for documentProvider: some MCPBridgeDocumentProvider) async {
         let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
+        await mcpServer.registerCrossReferenceToolsIfAvailable()
         let boundTransport = HTTPSSETransport(server: mcpServer, host: "127.0.0.1", port: Int(port))
         transport = boundTransport
         do {

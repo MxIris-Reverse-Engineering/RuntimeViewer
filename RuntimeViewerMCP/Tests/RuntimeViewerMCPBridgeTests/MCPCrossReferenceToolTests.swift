@@ -250,6 +250,7 @@ struct MCPCrossReferenceToolTests {
     @Test("Disassemble advertises compact as an optional parameter, and its description tells a client to pass it for a shorter text")
     func disassembleToolAdvertisesCompact() async throws {
         let server = MCPBridgeServer(documentProvider: MockMCPBridgeDocumentProvider())
+        await server.registerCrossReferenceToolsIfAvailable()
         let tool = try #require(await server.mcpToolMetadata.first { $0.name == "Disassemble" })
         let compact = try #require(tool.parameters.first { $0.name == "compact" })
         #expect(compact.isOptional)
