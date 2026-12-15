@@ -22,6 +22,11 @@
 # script's shared one. --verify-cross-references only runs the check every
 # archive ends with on an app built elsewhere: that its service plugin carries
 # the cross-reference analysis, which official builds must.
+#
+# Publishing a stable release (--version-tag vX.Y.Z) also retires its
+# pre-releases (vX.Y.Z-*): --update-appcast drops their appcast items, and
+# --upload-to-github deletes their GitHub Releases once the stable one is out.
+# Their tags stay.
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -71,6 +76,14 @@ RELEASE_NOTES_URL_PREFIX="https://github.com/MxIris-Reverse-Engineering/RuntimeV
 
 fail() { echo "error: $*" >&2; exit 1; }
 log()  { echo "[ArchiveScript] $*"; }
+# A problem that must not fail the run; on GitHub Actions it also shows up in
+# the run's summary.
+warn() {
+    log "warning: $*"
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        echo "::warning::$*"
+    fi
+}
 
 # Pipe xcodebuild output through xcbeautify when it is installed; otherwise
 # fall back to cat so that neither CI nor local runs depend on the tool.
@@ -136,7 +149,7 @@ while [[ $# -gt 0 ]]; do
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,24p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,29p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -183,6 +196,20 @@ if [[ -z "$CHANNEL" && -n "$VERSION_TAG" ]]; then
     esac
 fi
 
+# A stable release vX.Y.Z retires its own pre-releases, the tags vX.Y.Z-*. A
+# tag with a suffix forced into the stable channel has no pre-releases of its
+# own to retire.
+RETIRES_PRE_RELEASES=false
+if [[ "$CHANNEL" == "stable" && "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    RETIRES_PRE_RELEASES=true
+elif [[ "$CHANNEL" == "stable" && -n "$VERSION_TAG" ]]; then
+    log "Tag $VERSION_TAG is not vX.Y.Z; no pre-releases are retired"
+fi
+# Whether this run put the appcast on main, the branch the live feed is served
+# from. Only the detached-HEAD (tag-triggered CI) path does: a local run
+# pushes the appcast to the branch it is on.
+APPCAST_REACHED_MAIN=false
+
 if ! $SKIP_NOTARIZATION; then
     if [[ -n "$NOTARY_API_KEY" ]]; then
         [[ -n "$NOTARY_KEY_ID" && -n "$NOTARY_ISSUER_ID" ]] \
@@ -192,7 +219,7 @@ fi
 
 log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER derived_data=$DERIVED_DATA"
 log "version_tag=${VERSION_TAG:-<none>} channel=${CHANNEL:-<none>}"
-log "update_packages=$UPDATE_PACKAGES update_appcast=$UPDATE_APPCAST upload_to_github=$UPLOAD_TO_GITHUB commit_push=$COMMIT_PUSH"
+log "update_packages=$UPDATE_PACKAGES update_appcast=$UPDATE_APPCAST upload_to_github=$UPLOAD_TO_GITHUB commit_push=$COMMIT_PUSH retires_pre_releases=$RETIRES_PRE_RELEASES"
 
 BUILD_PATH="$PROJECT_DIR/Products/Archives"
 EXPORT_PATH="$BUILD_PATH/Products/Export"
@@ -320,6 +347,74 @@ resolve_generate_appcast() {
         return
     fi
     fail "generate_appcast not found on PATH, under $DERIVED_DATA/SourcePackages/artifacts/sparkle, or DerivedData/${workspace_name}-*/SourcePackages/artifacts/sparkle. Install Sparkle (brew install --cask sparkle) or run xcodebuild -resolvePackageDependencies first."
+}
+
+# Drops every appcast <item> downloaded from one of the stable release's
+# pre-releases (…/releases/download/vX.Y.Z-…/). The stable item itself
+# (…/releases/download/vX.Y.Z/) and every other version's items stay.
+# A pre-release item is never chosen once the stable item is in the feed: its
+# build number is older, and Sparkle offers only the highest one.
+remove_pre_release_items_from_appcast() {
+    local appcast_path="$1"
+    local stable_tag="$2"
+    local item_count_before
+    item_count_before=$(grep -c '^[[:space:]]*<item>' "$appcast_path" || true)
+    run env STABLE_TAG="$stable_tag" perl -0777 -i -pe '
+        my $download_prefix = quotemeta("/releases/download/$ENV{STABLE_TAG}-");
+        s{\n[ \t]*<item>(?:(?!</item>).)*?$download_prefix(?:(?!</item>).)*?</item>}{}gs;
+    ' "$appcast_path"
+    if $DRY_RUN; then
+        return 0
+    fi
+    local item_count_after
+    item_count_after=$(grep -c '^[[:space:]]*<item>' "$appcast_path" || true)
+    log "Removed $((item_count_before - item_count_after)) pre-release item(s) of $stable_tag from the appcast"
+}
+
+# Deletes the GitHub Releases of the stable release's pre-releases: those
+# marked pre-release whose tag starts with "vX.Y.Z-". Their tags stay, so a
+# Release page can be recreated from one. Runs once the stable release is
+# published, so a failure only warns: failing the run would report a release
+# that did go out as failed.
+delete_pre_releases_on_github() {
+    local stable_tag="$1"
+    local pre_release_tags
+    if ! pre_release_tags=$(gh release list --limit 1000 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease and (.tagName | startswith(\"${stable_tag}-\"))) | .tagName"); then
+        warn "Could not list the GitHub Releases; delete the pre-releases of $stable_tag by hand (gh release delete <tag> --yes)"
+        return 0
+    fi
+    if [[ -z "$pre_release_tags" ]]; then
+        log "No pre-releases of $stable_tag on GitHub"
+        return 0
+    fi
+    # A string, not an array: bash 3.2 treats an empty array as unbound under set -u.
+    local undeleted_tags=""
+    local pre_release_tag
+    while IFS= read -r pre_release_tag; do
+        log "Deleting the GitHub Release $pre_release_tag (its tag stays)"
+        # stdin is the list being read; gh must not consume the tags still to delete.
+        run gh release delete "$pre_release_tag" --yes < /dev/null || undeleted_tags="$undeleted_tags $pre_release_tag"
+    done <<< "$pre_release_tags"
+    if [[ -n "$undeleted_tags" ]]; then
+        warn "Could not delete the GitHub Releases of:$undeleted_tags; run gh release delete <tag> --yes for each"
+    fi
+}
+
+# The run's last step for a published stable release. Its pre-releases are
+# deleted only once the feed on main carries the stable item: until then the
+# feed still offers the newest pre-release to the beta channel, and deleting
+# it would leave those clients a download that is gone. A local run pushes the
+# appcast to its own branch, so it leaves the deletion for later and says so.
+retire_pre_releases_on_github() {
+    if ! $UPLOAD_TO_GITHUB || ! $RETIRES_PRE_RELEASES; then
+        return 0
+    fi
+    if $DRY_RUN || $APPCAST_REACHED_MAIN; then
+        delete_pre_releases_on_github "$VERSION_TAG"
+    else
+        warn "The appcast for $VERSION_TAG did not reach main in this run, so its pre-releases stay on GitHub; delete them once main's docs/appcast.xml carries $VERSION_TAG (Documentations/SparkleRelease.md, Release cadence)"
+    fi
 }
 
 # Catch version drift early: --version-tag vX.Y.Z[-beta.N] must agree with the
@@ -715,6 +810,10 @@ if $UPDATE_APPCAST; then
     log "Running generate_appcast ($GENERATE_APPCAST_BIN)"
     run "$GENERATE_APPCAST_BIN" "${GENERATE_APPCAST_ARGS[@]}"
 
+    if $RETIRES_PRE_RELEASES; then
+        remove_pre_release_items_from_appcast "$APPCAST_PATH" "$VERSION_TAG"
+    fi
+
     if ! $KEEP_INTERMEDIATE; then
         run rm -rf "$STAGING"
     fi
@@ -778,6 +877,7 @@ if $COMMIT_PUSH; then
         rm -f "$tmp_appcast"
         if git diff --quiet docs/appcast.xml; then
             log "docs/appcast.xml on main already matches; nothing to push"
+            APPCAST_REACHED_MAIN=true
         else
             run git add docs/appcast.xml
             run git commit -m "chore: update appcast for $VERSION_TAG"
@@ -786,9 +886,14 @@ if $COMMIT_PUSH; then
                 --title "chore: update appcast for $VERSION_TAG" \
                 --body "Automated appcast update from the release CI run for $VERSION_TAG."
             run gh pr merge "$APPCAST_BRANCH" --squash --delete-branch
+            APPCAST_REACHED_MAIN=true
         fi
     fi
 fi
+
+# Last, so that nothing is deleted before the stable release is out and the
+# feed on main offers it.
+retire_pre_releases_on_github
 
 if ! $SKIP_OPEN_FINDER; then
     run open "$EXPORT_PATH"
