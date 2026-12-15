@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 发正式版时删除它的测试版</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 发正式版时删除它的测试版</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-delete-pre-releases-on-stable-release.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#plan">方案</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>发布正式版 <code>vX.Y.Z</code> 时，<code>ArchiveScript.sh</code> 顺带把这个版本的测试版（<code>vX.Y.Z-beta.N</code>、<code>vX.Y.Z-RC.N</code>、<code>vX.Y.Z-alpha.N</code>）收掉：Sparkle 更新源 <code>docs/appcast.xml</code> 里它们的条目与正式版条目同一次更新删掉，正式版的 appcast 进了 main（CI 的 PR 合并）之后再删掉它们的 GitHub Release（连同 zip 与 dSYM），本机发版只警告、留待手动删。git tag 保留。GitHub 的 Releases 页面从此只剩正式版和正在进行的下一个版本的测试版。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">没有待定的事</p>
+    <p>已批准并实现完毕，两个落地步骤都已完成；配套文档是 <code>Documentations/SparkleRelease.md</code> 的「Release cadence」一节。</p>
+  </div>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <ul>
+    <li><strong>Releases 页面堆满了过期的测试版。</strong>到 2026-12-15，仓库共有 43 个 GitHub Release，其中 34 个是早已有了正式版的测试版：3.0.0 的 beta.1–12、2.1.0 的 8 个 beta 与 3 个 RC、2.0.0 的 7 个 beta 与 4 个 RC。用户手册的安装一节让人去 Releases 页面下载，页面上翻几屏都是过期的 beta。</li>
+    <li><strong>appcast 留着指向测试版的条目。</strong>3.0.0 发布后，<code>docs/appcast.xml</code> 里仍有一条 beta 频道条目指向 <code>v3.0.0-beta.12</code> 的 zip。它不再有用，却要等后面发了 3 个更新的测试版，才会被 <code>generate_appcast</code> 挤掉。</li>
+    <li><strong>全靠手动清理。</strong>2026-12-15 手动删了这 34 个 Release，又经 PR #140 删掉 appcast 里那条失效条目。发版流程里没有这一步，每个版本都要有人记得做。</li>
+  </ul>
+</section>
+
+<section id="plan">
+  <h2>方案</h2>
+  <ul>
+    <li><strong>什么时候执行。</strong>只在发正式版时执行：频道是 <code>stable</code>，而且 <code>--version-tag</code> 正好是 <code>v&lt;数字&gt;.&lt;数字&gt;.&lt;数字&gt;</code>。用 <code>--channel stable</code> 强行发一个带后缀的 tag 时不执行，并在日志里说明跳过了。发测试版、只打包不发布的演练都不受影响。</li>
+    <li><strong>哪些算「它的测试版」。</strong>tag 以 <code>vX.Y.Z-</code> 开头的版本，即正式版 tag 加一个连字符。GitHub Release 还要求标着 pre-release，标成正式版的 Release 一律不删，<code>v3.0.1</code> 也不会被 <code>v3.0.10</code> 误伤。更早、没发正式版就跳过的版本，它们的测试版不碰；正在进行的更高版本的测试版也不碰。</li>
+    <li><strong>appcast。</strong>带 <code>--update-appcast</code> 时，<code>generate_appcast</code> 写完正式版条目后，再删掉地址落在 <code>/releases/download/vX.Y.Z-…/</code> 下的所有 <code>&lt;item&gt;</code>。删多少条记进日志。改动留在同一个 <code>docs/appcast.xml</code> 里，所以 <code>--commit-push</code> 把它和正式版条目放进同一个提交：CI 走 main 的那个 PR，本机直接提交到当前分支。</li>
+    <li><strong>GitHub Release。</strong>带 <code>--upload-to-github</code> 时，在脚本的最后一步列出这个版本的测试版 Release，逐个执行 <code>gh release delete &lt;tag&gt; --yes</code>。tag 保留，Release 上的 zip、dSYM、iOS Simulator 包随 Release 一起删掉。放在最后：前面任何一步失败，脚本会因 <code>set -e</code> 先退出，不会出现「正式版没发出来、测试版先没了」的情况。</li>
+    <li><strong>只在 appcast 已进 main 之后删。</strong>线上更新源是 main 上的 <code>docs/appcast.xml</code>。main 还没有正式版条目时，它仍向 beta 频道提供最新的测试版；这时删掉那个 Release，这些客户端就会拿到一个下载不了的更新。所以只有这次运行确实把 appcast 放进了 main，才删：tag 触发的 CI 是 detached HEAD，经 PR 合进 main，合并后（或 main 上已经是同一份）才算。本机发版的 appcast 只推到当前分支，脚本不删，只给一条警告，说明等 main 上有了正式版条目再删、命令见发版手册。<code>--dry-run</code> 照常打印会删哪些。PR 合并后到 GitHub Pages 重建完之间，仍有一小段时间旧的更新源在线，这期间检查更新的 beta 客户端可能下载失败，下一次检查就会拿到正式版；不为这段时间等待。</li>
+    <li><strong>失败只警告。</strong>列 Release 失败、或某个 Release 删除失败时，脚本不退出，也不改变退出码。它在日志里列出没删掉的 tag 和补删命令；在 GitHub Actions 里还会输出 <code>::warning::</code> 注解，让警告显示在运行摘要上。正式版此时已经发出，把整次发版报成失败会误导人。</li>
+    <li><strong>演练。</strong><code>--dry-run</code> 时照常列出要删的 Release（只读查询），删除命令与 appcast 改写只打印、不执行。</li>
+    <li><strong>没有关闭开关。</strong>规则是发正式版必收测试版，不加 <code>--keep-pre-releases</code> 一类的选项。</li>
+  </ul>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>不删 git tag</strong>：tag 是代码历史，需要时还能从 tag 重建 Release 页面。</li>
+    <li><strong>不收跳过的版本的测试版</strong>：跳过的版本很少，判断起来也比「同一版本」复杂，遇到时手动删。</li>
+    <li><strong>不保留测试版的 dSYM</strong>：beta 用户很快会被自动更新到正式版，把 dSYM 搬到正式版上只会让下载列表变杂。</li>
+    <li><strong>不动发测试版的流程</strong>：测试版仍照旧上传、进 beta 频道，<code>generate_appcast</code> 的 3 版上限不变。</li>
+    <li><strong>不删 <code>Changelogs/</code> 里测试版的更新说明</strong>：它们是仓库内容，不是 Release 附件。</li>
+    <li><strong>不为 <code>ArchiveScript.sh</code> 建 shell 测试设施</strong>：仓库里没有，这次用一次性的验证脚本跑一遍（见落地步骤），不提交。</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 410" role="img" aria-label="ArchiveScript.sh flow for a stable release">
+    <rect class="group" x="10" y="10" width="560" height="390" rx="10"/>
+    <text class="group-label" x="22" y="30">ArchiveScript.sh --version-tag vX.Y.Z (channel: stable)</text>
+    <rect class="box-kept" x="30" y="44" width="520" height="40" rx="6"/><text x="42" y="62">archive → export → notarize → zip</text><text class="caption" x="42" y="77">unchanged</text>
+    <rect class="box-kept" x="30" y="100" width="520" height="40" rx="6"/><text x="42" y="118">generate_appcast → docs/appcast.xml</text><text class="caption" x="42" y="133">--update-appcast · adds the vX.Y.Z item</text>
+    <rect class="box-added" x="30" y="156" width="520" height="40" rx="6"/><text x="42" y="174">remove_pre_release_items_from_appcast</text><text class="caption" x="42" y="189">drops items under /releases/download/vX.Y.Z-*/</text>
+    <rect class="box-kept" x="30" y="212" width="520" height="40" rx="6"/><text x="42" y="230">gh release create vX.Y.Z</text><text class="caption" x="42" y="245">--upload-to-github</text>
+    <rect class="box-changed" x="30" y="268" width="520" height="40" rx="6"/><text x="42" y="286">--commit-push: (CI) PR → main · (local) current branch</text><text class="caption" x="42" y="301">CI path sets APPCAST_REACHED_MAIN=true after the squash merge</text>
+    <rect class="box-added" x="30" y="324" width="520" height="66" rx="6"/><text x="42" y="342">retire_pre_releases_on_github</text><text class="caption" x="42" y="357">only with --upload-to-github · APPCAST_REACHED_MAIN or --dry-run, else warn</text><text class="caption" x="42" y="370">delete_pre_releases_on_github: pre-release, tag starts with "vX.Y.Z-"</text><text class="caption" x="42" y="383">gh release delete &lt;tag&gt; --yes &lt; /dev/null · tag kept · failure → warning only</text>
+    <path class="arrow" d="M 290 84 L 290 99"/>
+    <path class="arrow" d="M 290 140 L 290 155"/>
+    <path class="arrow" d="M 290 196 L 290 211"/>
+    <path class="arrow" d="M 290 252 L 290 267"/>
+    <path class="arrow" d="M 290 308 L 290 323"/>
+    <rect class="group" x="610" y="10" width="380" height="390" rx="10"/>
+    <text class="group-label" x="622" y="30">GitHub</text>
+    <rect class="box-changed" x="630" y="110" width="340" height="80" rx="6"/><text x="642" y="130">main: docs/appcast.xml</text><text class="caption" x="642" y="150">+ item vX.Y.Z (stable channel)</text><text class="caption" x="642" y="166">- items vX.Y.Z-* (beta channel)</text><text class="caption" x="642" y="182">other versions' items kept</text>
+    <rect class="box-changed" x="630" y="240" width="340" height="96" rx="6"/><text x="642" y="260">Releases</text><text class="caption" x="642" y="280">+ vX.Y.Z (latest)</text><text class="caption" x="642" y="296">- vX.Y.Z-beta.* / -RC.* (assets deleted)</text><text class="caption" x="642" y="312">tags vX.Y.Z-* kept</text><text class="caption" x="642" y="328">other versions' pre-releases kept</text>
+    <path class="arrow" d="M 550 288 L 629 160"/>
+    <path class="arrow" d="M 550 232 L 629 270"/>
+    <path class="arrow" d="M 550 357 L 629 310"/>
+  </svg>
+  </div>
+  <p class="figure-caption">发正式版时脚本的流程：新增两步，一步在 appcast 生成之后，一步在脚本的最后；后一步只在这次运行把 appcast 放进了 main（CI 的 PR 合并）之后才删。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>发布前后留下什么</th><th>vX.Y.Z 发布前</th><th>vX.Y.Z 发布后</th></tr></thead>
+    <tbody>
+      <tr><td>Release <code>vX.Y.Z-beta.1 … vX.Y.Z-RC.N</code></td><td>pre-release</td><td><span class="tag tag-removed">删除</span>（tag 保留）</td></tr>
+      <tr><td>Release <code>vX.Y.Z</code></td><td>—</td><td><span class="tag tag-added">新增</span>（latest）</td></tr>
+      <tr><td>Release <code>vX.Y+1.0-beta.1</code>（如有）</td><td>pre-release</td><td>保留（别的版本）</td></tr>
+      <tr><td>Release <code>vX.Y.(Z-1)-beta.1</code>（从没发正式版）</td><td>pre-release</td><td>保留（不是这个版本）</td></tr>
+      <tr><td>appcast 条目 <code>vX.Y.Z-beta.N</code>（beta 频道）</td><td>存在</td><td><span class="tag tag-removed">删除</span></td></tr>
+      <tr><td>appcast 条目 <code>vX.Y.Z</code>（stable 频道）</td><td>—</td><td><span class="tag tag-added">新增</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <p>无。改动只在发版脚本与文档里，App 的界面不变。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>ArchiveScript.sh</code> · 参数解析之后</td><td><span class="tag ">修改</span></td><td>新增 <code>RETIRES_PRE_RELEASES</code>：频道为 <code>stable</code> 且 tag 匹配 <code>^v[0-9]+\.[0-9]+\.[0-9]+$</code> 时为 <code>true</code>；<code>--channel stable</code> 配带后缀的 tag 时记一行日志说明跳过；开头的状态日志加上这个值。另加 <code>APPCAST_REACHED_MAIN</code>，初值 <code>false</code></td><td>一处判定，两个调用点共用；后者记录这次运行有没有把 appcast 放进 main</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>warn</code></td><td><span class="tag ">新增</span></td><td>打一行 <code>warning:</code> 日志，GitHub Actions 里再输出 <code>::warning::</code></td><td>失败只警告时让警告在运行摘要上看得见</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>remove_pre_release_items_from_appcast</code></td><td><span class="tag ">新增</span></td><td>用 perl 删掉 appcast 里地址落在 <code>/releases/download/&lt;tag&gt;-</code> 下的 <code>&lt;item&gt;</code>，记录删了几条；经 <code>run</code>，<code>--dry-run</code> 时只打印</td><td>让测试版条目和正式版条目进同一次 appcast 更新</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>delete_pre_releases_on_github</code></td><td><span class="tag ">新增</span></td><td>用 <code>gh release list</code> 取出 pre-release 且 tag 以 <code>&lt;tag&gt;-</code> 开头的 Release，逐个 <code>gh release delete --yes &lt; /dev/null</code>（不带 <code>--cleanup-tag</code>）；任何失败只警告</td><td>删掉过期的测试版 Release，同时不让删除失败把已发出的正式版报成失败</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>retire_pre_releases_on_github</code></td><td><span class="tag ">新增</span></td><td><code>UPLOAD_TO_GITHUB</code> 与 <code>RETIRES_PRE_RELEASES</code> 都为真时：<code>APPCAST_REACHED_MAIN</code> 为真或 <code>--dry-run</code> 时调用 <code>delete_pre_releases_on_github</code>，否则警告并说明之后怎么删</td><td>线上更新源还没有正式版条目时不删测试版</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--update-appcast</code> 段</td><td><span class="tag ">修改</span></td><td><code>generate_appcast</code> 之后，<code>RETIRES_PRE_RELEASES</code> 为真时调用 <code>remove_pre_release_items_from_appcast</code></td><td>见上</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--commit-push</code> 段的 detached HEAD 分支</td><td><span class="tag ">修改</span></td><td><code>gh pr merge</code> 之后、以及 main 上已是同一份 appcast 时，置 <code>APPCAST_REACHED_MAIN=true</code></td><td>只有这条路径会把 appcast 放进 main</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--commit-push</code> 段之后</td><td><span class="tag ">修改</span></td><td>调用 <code>retire_pre_releases_on_github</code></td><td>放在最后，前面失败就不会删</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · 文件头注释（<code>--help</code> 的来源）</td><td><span class="tag ">修改</span></td><td>加一句：正式版发布时会收掉它的测试版</td><td><code>--help</code> 打印的就是这段注释</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/SparkleRelease.md</code></td><td><span class="tag ">修改</span></td><td>「Release cadence」加一段正式版收掉测试版的规则（含只在 appcast 进了 main 后删、本机发版不删）；「Local release」提一句本机正式版不删测试版；「CI release」那句说 tag 推送会做什么的话补上这一步；「Recovering when CI publishes but the appcast push fails」补手动收尾（删 appcast 条目、补删 Release 的命令）；「Symbolicating a crash report」与「Where things live」改正 dSYM 的范围</td><td>发版手册要与脚本一致；dSYM 的说法已经过时</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Wiki/Installation-and-Updates.md</code></td><td><span class="tag ">修改</span></td><td>第 16 行改成：正在进行的版本的 beta 与 RC 也在 Releases 页面上，正式版发布后撤下</td><td>手册描述的 Releases 页面变了</td><td class="numeric">2</td></tr>
+      <tr><td><code>AGENTS.md</code> · Branching Model 的 <code>next</code> 条</td><td><span class="tag ">修改</span></td><td>加一句：发正式版 <code>vX.Y.Z</code> 会删掉 <code>vX.Y.Z-*</code> 的 Release 与 appcast 条目、保留 tag，详见 <code>SparkleRelease.md</code></td><td>agent 发版时不会把自动删除误当成事故</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag ">修改</span></td><td>登记本提案</td><td>索引规则</td><td class="numeric">0（随提案）</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>判定、warn、三个函数与调用点（摘自 ArchiveScript.sh）</summary>
+    <div class="details-body">
+      <p>判定、<code>warn</code> 与三个函数，摘自 <code>ArchiveScript.sh</code>（bash 3.2 也能跑；<code>run</code>、<code>log</code> 是脚本里已有的函数）：</p>
+<pre><code><span class="token-comment"># A stable release vX.Y.Z retires its own pre-releases, the tags vX.Y.Z-*. A</span>
+<span class="token-comment"># tag with a suffix forced into the stable channel has no pre-releases of its</span>
+<span class="token-comment"># own to retire.</span>
+RETIRES_PRE_RELEASES=false
+if [[ "$CHANNEL" == "stable" &amp;&amp; "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    RETIRES_PRE_RELEASES=true
+elif [[ "$CHANNEL" == "stable" &amp;&amp; -n "$VERSION_TAG" ]]; then
+    log "Tag $VERSION_TAG is not vX.Y.Z; no pre-releases are retired"
+fi
+<span class="token-comment"># Whether this run put the appcast on main, the branch the live feed is served</span>
+<span class="token-comment"># from. Only the detached-HEAD (tag-triggered CI) path does: a local run</span>
+<span class="token-comment"># pushes the appcast to the branch it is on.</span>
+APPCAST_REACHED_MAIN=false
+
+<span class="token-comment"># A problem that must not fail the run; on GitHub Actions it also shows up in</span>
+<span class="token-comment"># the run's summary.</span>
+warn() {
+    log "warning: $*"
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        echo "::warning::$*"
+    fi
+}
+
+<span class="token-comment"># Drops every appcast &lt;item&gt; downloaded from one of the stable release's</span>
+<span class="token-comment"># pre-releases (…/releases/download/vX.Y.Z-…/). The stable item itself</span>
+<span class="token-comment"># (…/releases/download/vX.Y.Z/) and every other version's items stay.</span>
+<span class="token-comment"># A pre-release item is never chosen once the stable item is in the feed: its</span>
+<span class="token-comment"># build number is older, and Sparkle offers only the highest one.</span>
+remove_pre_release_items_from_appcast() {
+    local appcast_path="$1"
+    local stable_tag="$2"
+    local item_count_before
+    item_count_before=$(grep -c '^[[:space:]]*&lt;item&gt;' "$appcast_path" || true)
+    run env STABLE_TAG="$stable_tag" perl -0777 -i -pe '
+        my $download_prefix = quotemeta("/releases/download/$ENV{STABLE_TAG}-");
+        s{\n[ \t]*&lt;item&gt;(?:(?!&lt;/item&gt;).)*?$download_prefix(?:(?!&lt;/item&gt;).)*?&lt;/item&gt;}{}gs;
+    ' "$appcast_path"
+    if $DRY_RUN; then
+        return 0
+    fi
+    local item_count_after
+    item_count_after=$(grep -c '^[[:space:]]*&lt;item&gt;' "$appcast_path" || true)
+    log "Removed $((item_count_before - item_count_after)) pre-release item(s) of $stable_tag from the appcast"
+}
+
+<span class="token-comment"># Deletes the GitHub Releases of the stable release's pre-releases: those</span>
+<span class="token-comment"># marked pre-release whose tag starts with "vX.Y.Z-". Their tags stay, so a</span>
+<span class="token-comment"># Release page can be recreated from one. Runs once the stable release is</span>
+<span class="token-comment"># published, so a failure only warns: failing the run would report a release</span>
+<span class="token-comment"># that did go out as failed.</span>
+delete_pre_releases_on_github() {
+    local stable_tag="$1"
+    local pre_release_tags
+    if ! pre_release_tags=$(gh release list --limit 1000 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease and (.tagName | startswith(\"${stable_tag}-\"))) | .tagName"); then
+        warn "Could not list the GitHub Releases; delete the pre-releases of $stable_tag by hand (gh release delete &lt;tag&gt; --yes)"
+        return 0
+    fi
+    if [[ -z "$pre_release_tags" ]]; then
+        log "No pre-releases of $stable_tag on GitHub"
+        return 0
+    fi
+<span class="token-comment">    # A string, not an array: bash 3.2 treats an empty array as unbound under set -u.</span>
+    local undeleted_tags=""
+    local pre_release_tag
+    while IFS= read -r pre_release_tag; do
+        log "Deleting the GitHub Release $pre_release_tag (its tag stays)"
+<span class="token-comment">        # stdin is the list being read; gh must not consume the tags still to delete.</span>
+        run gh release delete "$pre_release_tag" --yes &lt; /dev/null || undeleted_tags="$undeleted_tags $pre_release_tag"
+    done &lt;&lt;&lt; "$pre_release_tags"
+    if [[ -n "$undeleted_tags" ]]; then
+        warn "Could not delete the GitHub Releases of:$undeleted_tags; run gh release delete &lt;tag&gt; --yes for each"
+    fi
+}
+
+<span class="token-comment"># The run's last step for a published stable release. Its pre-releases are</span>
+<span class="token-comment"># deleted only once the feed on main carries the stable item: until then the</span>
+<span class="token-comment"># feed still offers the newest pre-release to the beta channel, and deleting</span>
+<span class="token-comment"># it would leave those clients a download that is gone. A local run pushes the</span>
+<span class="token-comment"># appcast to its own branch, so it leaves the deletion for later and says so.</span>
+retire_pre_releases_on_github() {
+    if ! $UPLOAD_TO_GITHUB || ! $RETIRES_PRE_RELEASES; then
+        return 0
+    fi
+    if $DRY_RUN || $APPCAST_REACHED_MAIN; then
+        delete_pre_releases_on_github "$VERSION_TAG"
+    else
+        warn "The appcast for $VERSION_TAG did not reach main in this run, so its pre-releases stay on GitHub; delete them once main's docs/appcast.xml carries $VERSION_TAG (Documentations/SparkleRelease.md, Release cadence)"
+    fi
+}</code></pre>
+      <p>调用点：</p>
+<pre><code><span class="token-comment"># In the --update-appcast block, right after generate_appcast:</span>
+if $RETIRES_PRE_RELEASES; then
+    remove_pre_release_items_from_appcast "$APPCAST_PATH" "$VERSION_TAG"
+fi
+
+<span class="token-comment"># In the --commit-push block's detached-HEAD (CI) branch, once main has the appcast:</span>
+run gh pr merge "$APPCAST_BRANCH" --squash --delete-branch
+APPCAST_REACHED_MAIN=true      # also when main already had the same appcast
+
+<span class="token-comment"># After the --commit-push block, before opening Finder:</span>
+retire_pre_releases_on_github</code></pre>
+      <ul>
+        <li>没删掉的 tag 用字符串累积，不用数组：bash 3.2 在 <code>set -u</code> 下展开空数组会报 unbound variable。</li>
+        <li><code>run … || …</code> 放在 <code>||</code> 左侧，<code>set -e</code> 不会因为删除失败退出。</li>
+        <li>删除用 <code>--yes</code>，没有交互；不带 <code>--cleanup-tag</code>，所以 tag 保留；stdin 接 <code>/dev/null</code>，<code>gh</code> 读不到循环正在读的列表。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>前期调研（10 条）</summary>
+    <div class="details-body">
+      <p>行号指基线 <code>d466313e</code>（改动前的 <code>next</code>）。</p>
+      <ul>
+        <li><strong>发版都经 <code>ArchiveScript.sh</code></strong>：CI（<code>.github/workflows/release.yml</code> 的 Run ArchiveScript 步骤）和本机手动发版（<code>Documentations/SparkleRelease.md</code>「Local release」）调用的是同一个脚本，发布由三个开关控制：<code>--update-appcast</code>、<code>--upload-to-github</code>、<code>--commit-push</code>。</li>
+        <li><strong>频道由 tag 推断</strong>（<code>ArchiveScript.sh:143-148</code>）：<code>*-RC*|*-beta*|*-alpha*</code> 归 <code>beta</code>，其余 <code>v[0-9]*</code> 归 <code>stable</code>；<code>--channel</code> 可以覆盖。<code>--upload-to-github</code> 给 beta 频道的 Release 加 <code>--prerelease</code>（<code>ArchiveScript.sh:681</code>），所以测试版在 GitHub 上都标着 pre-release。</li>
+        <li><strong>appcast 的生成</strong>（<code>ArchiveScript.sh:644-674</code>）：<code>generate_appcast</code> 读入现有的 <code>docs/appcast.xml</code>，只为 staging 目录里的这一个 zip 生成新条目，保留其余条目。每个频道最多保留最近 3 个版本（2026-10 发 beta.8 时挤掉了 beta.4，从 appcast 历史看到的）。每个 <code>&lt;item&gt;</code> 都是格式固定的一段，<code>enclosure</code> 的地址是 <code>https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases/download/&lt;tag&gt;/RuntimeViewer-macOS.zip</code>，所以条目属于哪个 tag，看地址里的 <code>/releases/download/&lt;tag&gt;/</code> 就知道。</li>
+        <li><strong>删掉测试版条目不改变任何客户端拿到的更新</strong>：Sparkle 只提供 build 号比正在运行的版本更高的条目（<code>SparkleRelease.md</code>「Rolling back a bad release」）。允许进 beta 频道的客户端是在默认频道之外<strong>另外</strong>查看 beta 条目，频道本身就是「在默认频道追上来之前」的分支（Sparkle 文档 <em>Publishing an update › Channels</em>，sparkle-project.org/documentation/publishing/）。build 号是打包时刻 <code>date +"%Y%m%d.%H.%M"</code>（<code>ArchiveScript.sh:31</code>），同一版本的测试版一定比正式版早打包、号更小。所以正式版条目一出现，同版本的测试版条目就不会再被任何客户端选中。</li>
+        <li><strong>删条目的写法已在真实文件上验证过</strong>：2026-12-15 清理 PR #140 用的 perl 多行替换，只匹配地址含 <code>/releases/download/v&lt;版本&gt;-</code> 的 <code>&lt;item&gt;</code> 块。对 main 上的 appcast 跑，正好删掉 <code>v3.0.0-beta.12</code> 那 9 行，其余三条不变，<code>xmllint --noout</code> 通过。</li>
+        <li><strong>CI 有删 Release 的权限</strong>：<code>release.yml</code> 的 job 声明了 <code>permissions: contents: write</code>（第 39 行），ArchiveScript 步骤带着 <code>GH_TOKEN: ${{ github.token }}</code>，2026-12-15 用同一类令牌删除 Release 成功。</li>
+        <li><strong><code>gh release delete</code> 默认保留 tag</strong>：只有加 <code>--cleanup-tag</code> 才会删 tag。2026-12-15 删掉 34 个 Release 后，远端 36 个测试版 tag 都还在。</li>
+        <li><strong>测试版的更新说明不靠 Release 页面保存</strong>：<code>Changelogs/</code> 里有 25 个测试版的 <code>&lt;tag&gt;.md</code>，<code>release.yml</code> 从那里取 Release 正文。</li>
+        <li><strong>会过时的文档</strong>：手册 <code>Documentations/Wiki/Installation-and-Updates.md:16</code> 写着 Releases 页面也列出 beta 与 RC；<code>SparkleRelease.md</code> 的「Symbolicating a crash report」与「Where things live」说 v3.0.0-beta.10 之后的每个 Release 都带 dSYM，而 beta.11、beta.12 的 dSYM 已随 2026-12-15 的清理删掉；仓库 <code>AGENTS.md</code>「Branching Model」只讲测试版怎么打 tag，没提正式版会收掉它们。</li>
+        <li><strong>仓库没有 shell 脚本的测试设施</strong>：所有 <code>*Script.sh</code> 都是独立脚本，互不 <code>source</code>，仓库里没有 <code>.bats</code> 或 shell 测试目录，本机也没有 <code>shellcheck</code>。本机 <code>/bin/bash</code> 是 3.2。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>GitHub 的 Releases 页面上，某个版本的正式版一发布，它的 beta 与 RC 就从页面上消失，下载链接随之失效。想装测试版的用户只能装正在进行的下一个版本的测试版。</li>
+    <li>已装测试版的用户不受影响：开着 beta 频道的会被提供同版本的正式版（build 号更高）；没开的照常等正式版。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>手册 <code>Installation-and-Updates</code> 页说明 Releases 页面只保留正在进行的版本的测试版。</p>
+  <h3>发布</h3>
+  <ul>
+    <li>Sparkle 更新源：正式版那次 appcast 更新同时删掉同版本的测试版条目，不影响任何客户端选到的版本。</li>
+    <li>公证与签名不变；CI 不需要新的权限或机密，现有的 <code>contents: write</code> 已够删 Release。</li>
+    <li>测试版的 dSYM 随 Release 删掉：正式版发布后，测试版的崩溃报告无法还原函数名。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong><code>ArchiveScript.sh</code> 收掉测试版</strong>（已完成） —— 改动地图里 <code>ArchiveScript.sh</code> 的九行
+      <ul>
+        <li>行为：stableReleaseRemovesItsPreReleaseItemsFromAppcast</li>
+        <li>行为：stableReleaseKeepsItsOwnItemAndOtherVersionsItems（<code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 的条目不动）</li>
+        <li>行为：preReleaseRunLeavesAppcastAndReleasesAlone</li>
+        <li>行为：stableTagWithSuffixUnderForcedStableChannelSkipsRetiring</li>
+        <li>行为：stableReleaseDeletesOnlyItsOwnPreReleasesOnGitHub（标成正式版的、别的版本的不删）</li>
+        <li>行为：deletingPreReleasesKeepsTheirTags（命令里没有 <code>--cleanup-tag</code>）</li>
+        <li>行为：failedListingOrDeletionWarnsAndExitsZero</li>
+        <li>行为：dryRunPrintsDeletionsAndAppcastRewriteWithoutRunningThem</li>
+        <li>行为：scriptRunsUnderBash32WithSetU</li>
+        <li>行为：localReleaseWhoseAppcastIsNotOnMainDeletesNothingAndSaysWhatIsLeft</li>
+        <li>行为：ciReleaseDeletesOnceTheAppcastPullRequestHasMerged</li>
+        <li>行为：ghReadingStdinDoesNotSwallowTheTagsStillToDelete</li>
+        <li>验证方式：<code>bash -n ArchiveScript.sh</code>；再写一个一次性的验证脚本（放 <code>/tmp</code>，不提交），从 <code>ArchiveScript.sh</code> 取出判定、<code>warn</code> 与三个函数，在 <code>/bin/bash</code> 3.2 下运行。appcast 用 <code>90697fcb</code> 那份（清理前、带 <code>v3.0.0-beta.12</code> 条目）的副本，外加手工插入的 <code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 条目；<code>gh</code> 换成 <code>PATH</code> 里的替身，它返回构造的 Release 列表（含 <code>v3.0.1</code> 对 <code>v3.0.10-beta.1</code> 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、<code>gh</code> 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。另用替身 <code>git</code> 跑真实的 <code>--commit-push</code> 段，核对「appcast 已进 main」的标记只在 CI 的 PR 合并后（或 main 上已是同一份）成立，本机分支、没有变化、合并失败三种情况都不成立。</li>
+      </ul>
+    </li>
+    <li><strong>文档同步</strong>（已完成） —— 改动地图里 <code>SparkleRelease.md</code>、<code>Installation-and-Updates.md</code>、<code>AGENTS.md</code> 三行
+      <ul>
+        <li>行为：sparkleRunbookDescribesRetiringAndManualRecovery</li>
+        <li>行为：dSYMScopeMatchesWhatReleasesCarry</li>
+        <li>行为：wikiDescribesReleasesPageAfterRetiring</li>
+        <li>行为：agentsBranchingModelMentionsRetiring</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <ul>
+    <li><code>bash -n ArchiveScript.sh</code> 在 <code>/bin/bash</code> 3.2 下通过（本机没有 bash 5，CI runner 上的新版 bash 没单独测；改动没用到两者行为不同的写法）；<code>./ArchiveScript.sh --help</code> 打印新增的说明。</li>
+    <li>一次性验证脚本在 <code>/bin/bash</code> 3.2、<code>set -euo pipefail</code> 下 64 项全过，退出码 0。三次变异（去掉两处前缀里的连字符、在本机分支路径里也设「appcast 已进 main」）各让对应用例变红。</li>
+    <li>三轮独立审查，第三轮结论 clean；11 条发现中 8 条已修、3 条不修，记录见 <code>Documentations/KnownIssues/2026-12-15-retire-pre-releases-review-findings.md</code>。</li>
+    <li>没做：完整跑一次 <code>ArchiveScript.sh</code>（要归档、公证、真发布）。第一次真实运行是下一个正式版发布时，那时核对 Releases 页面与 appcast，结果补进这里。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>15 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-15</td><td>Created as Draft</td><td>用户把「发布正式版后删除它的全部测试版」定为发版收尾的固定一步。当天已手动删除 34 个测试版 Release，并经 PR #140 删掉 appcast 里指向 <code>v3.0.0-beta.12</code> 的失效条目</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>走完整档</td><td>改的是发版流程，属于工作流变更</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>可选工序</td><td>没用带验收、独立方案对比、做小实验：改动小、做法基本唯一，删条目的写法已在清理时验证</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>只收本版本 <code>vX.Y.Z-*</code> 的测试版</td><td>规则最简单；跳过的版本的测试版很少，遇到时手动删。否了「版本号不高于 X.Y.Z 的全删」</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>保留 tag</td><td>tag 是代码历史，以后还能从 tag 重建 Release 页面；与当天手动清理的做法一致</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>dSYM 随 Release 删除</td><td>beta 用户很快会被更新到正式版；否了「把测试版 dSYM 改名搬到正式版 Release」，因为它会让正式版的下载列表变杂</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>删除失败只警告</td><td>删除发生在正式版发出之后，报失败会误导；日志与 Actions 注解给出补删命令</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>不加关闭开关</td><td>规则是发正式版必收测试版，少一个选项，也不会有人顺手关掉</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>实现放进 <code>ArchiveScript.sh</code>，不放 <code>release.yml</code></td><td>本机手动发版也走这个脚本，两条路径行为一致</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>GitHub 上同时要求 pre-release 标记与 <code>vX.Y.Z-</code> 前缀</td><td>双重条件，不会误删标成正式版的 Release</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>用户批准，开始实现</td><td>在当前会话里实现，不交给 subagent；不带验收</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>只在 appcast 进了 main 之后删 GitHub 上的测试版</td><td>自审发现本机发版的 appcast 只推到当前分支，原先的做法会在线上更新源还提供测试版时就删掉它的下载。改为只在这次运行把 appcast 放进 main（CI 的 PR 合并）后删，本机发版只警告并说明之后怎么删</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>不为 GitHub Pages 的重建等待</td><td>PR 合并到 Pages 上线之间，检查更新的 beta 客户端可能下载失败一次，下一次检查就拿到正式版；为这段时间轮询 Pages 得不偿失</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td><code>gh release delete</code> 的 stdin 接 <code>/dev/null</code></td><td>删除在逐行读 tag 列表的循环里运行，防止 <code>gh</code> 读 stdin 时吃掉还没删的 tag；目前带 <code>--yes</code> 的 <code>gh</code> 不读，这是加固</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>实现完成，待用户看过后收尾</td><td>两个落地步骤完成，三轮自审结束；配套文档是 <code>SparkleRelease.md</code>，没有引入新术语</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

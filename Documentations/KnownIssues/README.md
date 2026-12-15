@@ -445,3 +445,13 @@ when picking up follow-up work.
   map's line numbers left to its own reconciliation; and the command-line tool and MCP no
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-15-retire-pre-releases-review-findings.md](2026-12-15-retire-pre-releases-review-findings.md) —
+  multi-round self-review of proposal `draft-delete-pre-releases-on-stable-release` (a stable
+  release deletes its own pre-releases' GitHub Releases and appcast items, keeping the tags).
+  `RP.1`–`RP.6` from the first round: four fixed (deleting the GitHub Releases only once the
+  run has put the appcast on main, after a local release had deleted them while the live feed
+  still offered one; the proposal page; the proposal's companion document; gh's stdin
+  detached), two not (the GitHub Pages rebuild window; the wiki page and the script in
+  separate commits of one merge). `RP.7`–`RP.10` from the second round, all fixed: a check of
+  how the run decides the appcast is on main, and wording. `RP.11` from the third and last
+  round, not fixed by design: `--dry-run` lists the deletions even for a local release.
