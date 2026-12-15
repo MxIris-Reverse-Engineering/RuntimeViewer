@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - ObjC 结构体从整个 shared cache 借字段名</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> ObjC 结构体从整个 shared cache 借字段名</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-objc-struct-field-names-from-shared-cache.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>侧栏列出的 C 结构体与联合体，打开后字段常常是 <code>x0</code>、<code>x1</code>：这个镜像只在方法签名里用到它，而方法的类型编码不带字段名。同一个 dyld shared cache 里别的镜像往往拿它声明过实例变量，实例变量的编码带着字段名。改为每个引擎第一次打印结构体时把整个 shared cache 的实例变量编码读一遍，名字、内存布局都一致且只有一套字段名时借过来。内容区、导出、Find、MCP 与命令行看到的结构体声明随之带上真名，例如 Foundation 的 <code>CGPoint</code> 从 <code>double x0; double x1;</code> 变成 <code>double x; double y;</code>。匿名结构体（<code>audit_token_t</code> 这类）与 typedef 名不在本提案内。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">轻量档提案，看过简报点头即可开工</p>
+    <ol>
+      <li>方案是否可以照此开工？</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 350" role="img" aria-label="What changes in MachOObjCSection and RuntimeViewerCore">
+    <rect class="group" x="10" y="10" width="475" height="240" rx="10"/>
+    <text class="group-label" x="22" y="30">MachOObjCSection</text>
+    <rect class="box-added" x="25" y="42" width="440" height="44" rx="6"/><text x="35" y="60">ObjCFieldNameIndex</text><text class="caption" x="35" y="77">harvest ivar encodings · merge · namedFields(for:)</text>
+    <rect class="box-changed" x="25" y="112" width="440" height="44" rx="6"/><text x="35" y="130">ObjCInterfaceIndexer</text><text class="caption" x="35" y="147">own index from its ivars · struct/unionSemanticString(…)</text>
+    <rect class="box-changed" x="25" y="182" width="440" height="44" rx="6"/><text x="35" y="200">ObjCInterfaceBuilder</text><text class="caption" x="35" y="217">init(…, fieldNameIndex:) · passes it to the indexer</text>
+    <path class="arrow" d="M 245 112 L 245 86"/>
+    <path class="arrow" d="M 245 182 L 245 156"/>
+
+    <rect class="group" x="505" y="10" width="485" height="335" rx="10"/>
+    <text class="group-label" x="517" y="30">RuntimeViewerCore</text>
+    <rect class="box-changed" x="525" y="42" width="450" height="44" rx="6"/><text x="535" y="60">RuntimeImageCatalog</text><text class="caption" x="535" y="77">+ sharedCacheImageFiles() -&gt; [MachOFile]</text>
+    <rect class="box-changed" x="525" y="104" width="450" height="44" rx="6"/><text x="535" y="122">Process · FrameworkInstance · File catalogs</text><text class="caption" x="535" y="139">FullDyldCache.host.machOFiles() · cacheImages.values</text>
+    <rect class="box-added" x="525" y="166" width="450" height="44" rx="6"/><text x="535" y="184">ObjCFieldNameIndex+ConcurrentHarvest</text><text class="caption" x="535" y="201">chunks on a task group, merged in chunk order</text>
+    <rect class="box-changed" x="525" y="228" width="450" height="44" rx="6"/><text x="535" y="246">RuntimeObjCSectionFactory</text><text class="caption" x="535" y="263">+ fieldNameIndex(): one lazy harvest task per engine</text>
+    <rect class="box-changed" x="525" y="290" width="450" height="44" rx="6"/><text x="535" y="308">RuntimeObjCSection (+Corpus)</text><text class="caption" x="535" y="325">struct/union print awaits fieldNameIndex()</text>
+    <path class="arrow arrow-weak" d="M 750 104 L 750 86"/>
+    <path class="arrow" d="M 750 166 L 750 148"/>
+    <path class="arrow" d="M 750 228 L 750 210"/>
+    <path class="arrow" d="M 750 290 L 750 272"/>
+    <path class="arrow" d="M 525 188 L 465 70"/>
+    <path class="arrow" d="M 525 312 L 465 210"/>
+  </svg>
+  </div>
+  <p class="figure-caption">左边是库新增的收集结果类型与两处入口，右边是 RuntimeViewerCore：目录交出 cache 的镜像文件，工厂每个引擎收集一次，section 打印结构体时等它并交给 builder。虚线箭头表示遵循协议。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 340" role="img" aria-label="First print of Foundation's CGPoint">
+    <rect class="box-changed" x="25" y="20" width="520" height="44" rx="6"/><text x="35" y="38">RuntimeObjCSection.interface(for: .c(.struct) "CGPoint")</text><text class="caption" x="35" y="55">only the .c(.struct) / .c(.union) branches wait</text>
+    <rect class="box-added" x="25" y="84" width="520" height="44" rx="6"/><text x="35" y="102">await factory.fieldNameIndex()</text><text class="caption" x="35" y="119">first call starts the task; later calls await the same task</text>
+    <rect class="box-added" x="600" y="84" width="375" height="44" rx="6"/><text x="610" y="102">harvestingInstanceVariables(concurrentlyOf:)</text><text class="caption" x="610" y="119">catalog.sharedCacheImageFiles()</text>
+    <rect class="box-changed" x="25" y="148" width="520" height="44" rx="6"/><text x="35" y="166">ObjCInterfaceBuilder(indexer:, machO:, fieldNameIndex:)</text><text class="caption" x="35" y="183">.structInterface(named: "CGPoint")</text>
+    <rect class="box-changed" x="25" y="212" width="520" height="44" rx="6"/><text x="35" y="230">ObjCInterfaceIndexer.structSemanticString(…, fieldNameIndex:)</text><text class="caption" x="35" y="247">own {CGPoint=dd} unnamed → own index: nil → supplied index: x, y</text>
+    <rect class="box-kept" x="25" y="276" width="520" height="44" rx="6"/><text x="35" y="303">struct CGPoint { double x; double y; }</text>
+    <path class="arrow" d="M 285 64 L 285 84"/>
+    <path class="arrow arrow-weak" d="M 545 106 L 600 106"/>
+    <path class="arrow" d="M 285 128 L 285 148"/>
+    <path class="arrow" d="M 285 192 L 285 212"/>
+    <path class="arrow" d="M 285 256 L 285 276"/>
+  </svg>
+  </div>
+  <p class="figure-caption">第一次打印 Foundation 的 <code>CGPoint</code>：Foundation 自己没有 <code>CGPoint</code> 实例变量，名字来自整个 cache 的收集结果。虚线箭头只在第一次调用时发生。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <p>无：不改任何界面，只改结构体与联合体声明里的字段名文字。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCFieldNameIndex.swift</code> · <code>ObjCFieldNameIndex</code></td><td><span class="tag tag-added">新增</span></td><td>收集、合并、按 tag 与布局查字段名</td><td>借名字的唯一数据结构，库与 App 共用</td><td class="numeric">1</td></tr>
+      <tr><td>MachOObjCSection <code>Tests/ObjCIndexingTests/ObjCFieldNameIndexTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>收集规则、布局判等、歧义、合并、读本机 cache</td><td>步骤 1 的行为</td><td class="numeric">1</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift</code> · <code>ObjCInterfaceIndexer</code></td><td><span class="tag tag-changed">修改</span></td><td><code>prepare()</code> 顺带把本镜像实例变量收进自己的 <code>ObjCFieldNameIndex</code>；<code>structSemanticString</code> / <code>unionSemanticString</code> 加 <code>fieldNameIndex</code> 参数，打印缺名定义时先查自己的、再查传入的</td><td>借名字发生在打印时，列出的定义不变</td><td class="numeric">2</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift</code> · <code>ObjCInterfaceBuilder</code></td><td><span class="tag tag-changed">修改</span></td><td><code>init</code> 加 <code>fieldNameIndex</code> 参数并存下，<code>structInterface</code> / <code>unionInterface</code> 传给索引器</td><td>宿主交来收集结果的入口</td><td class="numeric">2</td></tr>
+      <tr><td>MachOObjCSection <code>Tests/ObjCInterfaceTests/FieldNameIndexRenderingTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>自己的嵌套定义、传入的结果、两者先后、已全名不动、列出的名字不变</td><td>步骤 2 的行为</td><td class="numeric">2</td></tr>
+      <tr><td>MachOObjCSection <code>Documentations/Guides/ObjCSectionCommandLine.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「库调用方」部分加一节：从别的镜像借字段名</td><td>调用方怎么用新参数</td><td class="numeric">2</td></tr>
+      <tr><td>MachOObjCSection <code>Documentations/Internal/ObjCRenderingAndIndexingImplementation.md</code></td><td><span class="tag tag-changed">修改</span></td><td>加一节：结构体定义的字段名从哪来、何时借、何时不借</td><td>维护者要知道借用规则</td><td class="numeric">2</td></tr>
+      <tr><td><code>Images/RuntimeImageCatalog.swift</code> · <code>RuntimeImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>新要求 <code>sharedCacheImageFiles()</code>，不给默认实现</td><td>收集的来源由目录决定；新目录漏写会编译不过</td><td class="numeric">3</td></tr>
+      <tr><td><code>Images/RuntimeProcessImageCatalog.swift</code> · <code>RuntimeProcessImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>返回 <code>FullDyldCache.host</code> 的全部镜像文件</td><td>本进程引擎读本机 cache</td><td class="numeric">3</td></tr>
+      <tr><td><code>FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>同上</td><td>framework service 进程映射的也是本机 cache</td><td class="numeric">3</td></tr>
+      <tr><td><code>Images/RuntimeFileImageCatalog.swift</code> · <code>RuntimeFileImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>返回 <code>cacheImages</code> 的全部文件</td><td>文件引擎读它打开或配对的 cache</td><td class="numeric">3</td></tr>
+      <tr><td><code>Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift</code></td><td><span class="tag tag-added">新增</span></td><td>分批并发收集、按批次顺序合并，<code>#signpostInterval</code> 与一条 <code>.info</code> 日志记耗时</td><td>把首次等待压到 1 秒内；库只给串行入口</td><td class="numeric">3</td></tr>
+      <tr><td><code>Sections/ObjC/RuntimeObjCSectionFactory.swift</code> · <code>RuntimeObjCSectionFactory</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>fieldNameIndex()</code>：第一次调用起一个收集任务，之后都等它；<code>init</code> 加可替换的收集闭包供测试计数</td><td>每个引擎只收一次</td><td class="numeric">3</td></tr>
+      <tr><td><code>Sections/ObjC/RuntimeObjCSection.swift</code> · <code>RuntimeObjCSection</code></td><td><span class="tag tag-changed">修改</span></td><td><code>interface(for:)</code> 遇到 C 种类先等 <code>fieldNameIndex()</code>；<code>markedInterface(for:…)</code> 加必填的 <code>fieldNameIndex</code></td><td>第一次打印就带上借来的名字；必填防止新调用点漏传</td><td class="numeric">3</td></tr>
+      <tr><td><code>Sections/ObjC/RuntimeObjCSection+Corpus.swift</code> · <code>corpusPrint</code></td><td><span class="tag tag-changed">修改</span></td><td>C 对象先等 <code>fieldNameIndex()</code>，其余传空结果</td><td>语料与内容区读起来一致</td><td class="numeric">3</td></tr>
+      <tr><td><code>Tests/RuntimeViewerCoreTests/ObjCFieldNameHarvestTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>目录来源、并发等于串行、只收一次、类不等待、语料与内容区一致</td><td>步骤 3 的行为</td><td class="numeric">3</td></tr>
+      <tr><td><code>Tests/RuntimeViewerCoreTests/ObjCStructFieldNameAcceptanceTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>进程内 <code>.local</code> 引擎打印真实框架的结构体并量首次等待</td><td>检查点 C1 的验收</td><td class="numeric">C1</td></tr>
+      <tr><td><code>RuntimeViewerCore/Package.resolved</code> 及三个 workspace 的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOObjCSection 钉到含步骤 1、2 的 <code>next</code></td><td>RV 按 <code>branch: "next"</code> 依赖它</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Wiki/Reading-Interfaces.md</code></td><td><span class="tag tag-changed">修改</span></td><td>讲 C 结构体那句后补一句：字段名可能取自 cache 里别的镜像，哪里都没有就打印 <code>x0</code></td><td>手册描述用户看到的输出</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>ObjC section 流程补一步：结构体打印先等字段名收集</td><td>模块地图写关键流程</td><td class="numeric">4</td></tr>
+      <tr><td>MachOObjCSection <code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>加 cross-repository 一行指向本提案</td><td>跨仓库改动的惯例</td><td class="numeric">4</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>本提案的索引行</td><td>文档索引</td><td class="numeric">现在 / 落地</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="figure-caption">RuntimeViewerCore 的路径都在 <code>RuntimeViewerCore/Sources/RuntimeViewerCore/</code> 或 <code>RuntimeViewerCore/Tests/</code> 下，表里省去前缀。</p>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <p><strong>收集什么。</strong>从实例变量的类型编码收集带名定义：有 tag、每个字段都有名字的结构体或联合体。递归进字段、数组元素、指针指向的类型和带修饰的类型，嵌在里面的定义也收。按「是结构体还是联合体、tag、布局」分组，每组记下见过的每套字段名、每种完整写法及其次数。布局指去掉全部字段名、对象的类名与 block 签名，并把指针指向的结构体只留 tag 之后的类型。</p>
+  <p><strong>怎么借。</strong>一个列出的定义只要有一个字段没名字，就用它的种类、tag 和布局去查：先查本镜像实例变量里嵌套的定义，再查宿主交来的、从整个 shared cache 收集的结果。该组只有一套字段名时整份字段换成那一份；有两套以上就不借，照旧打印 <code>x0</code>。同一套字段名有几种完整写法时取出现次数最多的，次数相同取编码文本最小的，结果与收集顺序无关。全是位域的定义不借，已有全部字段名的不动。</p>
+  <p><strong>影响范围。</strong>只改结构体与联合体自己的声明：侧栏里的 C 对象、导出、Find 语料、MCP 与命令行的接口输出。类、协议里内联展开的结构体不变；列出哪些定义也不变。</p>
+  <p><strong>从哪里收。</strong>每个引擎读它自己那份 shared cache 的文件：本进程的引擎读本机 cache，文件引擎读它打开或配对的那份。cache 之外的镜像不收，所以结果只由 cache 决定。</p>
+  <p><strong>什么时候收。</strong>每个引擎第一次打印结构体或联合体时开始收集，打印等它收完，之后一直复用；打印类、协议、类别不等它。读不到 cache 文件时得到空结果，输出退回现在的样子。</p>
+  <p><strong>因此不需要的东西。</strong>输出从第一次打印起就是最终的，所以不加数据变化事件、wire 命令或语料 variant；代码变了，派生数据记录的 producer 就变，旧语料自然重建。</p>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>匿名结构体</strong>（<code>audit_token_t</code>、<code>NSFastEnumerationState</code>、<code>NSDecimal</code>）：编码里连 tag 都没有，只能靠头文件，另起提案。</li>
+    <li><strong>typedef 名</strong>（<code>CFStringRef</code>、<code>os_unfair_lock</code>）：编码只有 tag，同样要靠头文件。</li>
+    <li><strong>整个 cache 都没有实例变量用过的定义</strong>：二进制里没有这份信息。</li>
+    <li><strong>内联展开的结构体与方法签名里的匿名结构体</strong>：只改列出的定义，先看效果。</li>
+    <li><strong>从 cache 之外的镜像借</strong>：同一份打印会取决于用户先打开了什么。</li>
+    <li><strong>存进派生数据</strong>：实测串行 1.6 秒，不值得新增按系统存放的产物。</li>
+    <li><strong>swift-section 用上它</strong>：另一个仓库的命令行，列为后续项。</li>
+    <li><strong>API 快照、diff 与演进合并头文件</strong>：借来的名字会制造与二进制无关的差异。</li>
+  </ul>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>MachOObjCSection：<code>ObjCFieldNameIndex</code> 与两处入口</summary>
+    <div class="details-body">
+<pre><code>// Sources/ObjCIndexing/ObjCFieldNameIndex.swift
+
+/// Field names of C structs and unions, read from the type encodings of
+/// Objective-C instance variables — the only encodings that name fields —
+/// for a definition whose own encodings name none.
+public struct ObjCFieldNameIndex: Sendable {
+    public init()
+    public init&lt;MachO: ObjCMetadataSource&gt;(harvestingInstanceVariablesOf images: some Sequence&lt;MachO&gt;)
+    public mutating func harvestInstanceVariables&lt;MachO: ObjCMetadataSource&gt;(of image: MachO)
+    public mutating func merge(_ other: ObjCFieldNameIndex)
+    public func namedFields(for type: ObjCType) -&gt; [ObjCField]?
+    public var isEmpty: Bool { get }
+}
+
+// ObjCInterfaceIndexer
+private var ownFieldNameIndex: ObjCFieldNameIndex   // @Mutex storage, written once at the end of prepare()
+public func structSemanticString(forName name: String, context: ObjCRenderingContext&lt;MachO&gt;,
+                                 fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex()) -&gt; SemanticString?
+public func unionSemanticString(forName name: String, context: ObjCRenderingContext&lt;MachO&gt;,
+                                fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex()) -&gt; SemanticString?
+
+// ObjCInterfaceBuilder
+public let fieldNameIndex: ObjCFieldNameIndex
+public init(indexer: ObjCInterfaceIndexer&lt;MachO&gt;, machO: MachO,
+            fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex(),
+            marksCommentStructure: Bool = false)</code></pre>
+      <ul>
+        <li><strong>存储</strong>：<code>[RecordKey: [[String]: [[ObjCField]: Int]]]</code>。<code>RecordKey</code> 是「是否联合体、tag、布局」；第二层按顶层字段名分组；第三层是完整字段及出现次数。<code>merge</code> 逐层把次数相加。</li>
+        <li><strong>布局</strong>：递归去掉字段名；<code>.object(name:)</code> 一律变成 <code>.object(name: nil)</code>；<code>.block</code> 去掉签名；指针指向的结构体或联合体只留 tag；数组、修饰符、位宽原样保留。</li>
+        <li><strong>收集</strong>：每个类（四个类列表按偏移去重，与索引器相同）只读实例变量列表的类型编码，解码后递归记录带名定义；已 realize 的类经 <code>class_rw_t</code> 找只读数据；不读方法与属性。</li>
+        <li><strong>查询</strong>：没有 tag、字段为空或全是位域时返回 <code>nil</code>；顶层字段名不止一套时返回 <code>nil</code>；否则返回次数最多的完整字段，平局取 <code>encoded()</code> 文本最小的。</li>
+        <li>打印缺名定义时先用 <code>ownFieldNameIndex</code>，再用传入的 <code>fieldNameIndex</code>，都没有就照原样。<code>structs</code> / <code>unions</code> 里存的定义不改，<code>structNames</code>、API 快照与 diff 看到的仍是编码原样。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>RuntimeViewerCore：目录、并发收集、工厂与 section</summary>
+    <div class="details-body">
+<pre><code>// Images/RuntimeImageCatalog.swift
+/// The images of the dyld shared cache this catalog's images come from, read
+/// from the cache's files: where struct and union field names are harvested
+/// from. Empty when there is no such cache or its files cannot be read.
+func sharedCacheImageFiles() -&gt; [MachOFile]
+
+// Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift
+extension ObjCFieldNameIndex {
+    static func harvestingInstanceVariables(concurrentlyOf images: [MachOFile],
+                                            chunkSize: Int = 64) async -&gt; ObjCFieldNameIndex
+}
+
+// Sections/ObjC/RuntimeObjCSectionFactory.swift
+init(catalog: any RuntimeImageCatalog&lt;Reading&gt;, placeholderImage: MachO,
+     harvestFieldNameIndex: (@Sendable () async -&gt; ObjCFieldNameIndex)? = nil)
+private var fieldNameIndexTask: Task&lt;ObjCFieldNameIndex, Never&gt;?
+func fieldNameIndex() async -&gt; ObjCFieldNameIndex
+
+// Sections/ObjC/RuntimeObjCSection.swift
+nonisolated func markedInterface(for object: RuntimeObject,
+                                 transformer: Transformer.ObjCConfiguration,
+                                 swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(),
+                                 resolutionSession: ObjCResolutionSession? = nil,
+                                 fieldNameIndex: ObjCFieldNameIndex) -&gt; SemanticString?</code></pre>
+      <ul>
+        <li><code>interface(for:)</code>：只有 <code>.c(.struct)</code>、<code>.c(.union)</code> 两个分支等 <code>fieldNameIndex()</code>；其余分支照旧。</li>
+        <li><code>corpusPrint</code>：C 种类先等 <code>fieldNameIndex()</code>，否则传空结果。</li>
+        <li>收集包在 <code>#signpostInterval</code> 里，结束时 <code>#log(.info, …)</code> 记镜像数、带名定义数与耗时，类别 <code>LogCategory("FieldNameHarvest", prefixesMessages: true)</code>。</li>
+      </ul>
+<pre><code>// before
+struct CGPoint {
+    double x0;
+    double x1;
+}
+
+// after
+struct CGPoint {
+    double x;
+    double y;
+}</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>现状代码、上游能力与验证</summary>
+    <div class="details-body">
+      <ul>
+        <li><code>ObjCInterfaceIndexer.prepare()</code> 的 <code>setObjCType</code>（MachOObjCSection <code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift:288</code>）只在本镜像内合并、只看顶层类型，同一 tag 留有名字字段最多的那份；没名字的字段打印成 <code>x&lt;序号&gt;</code>（同文件 :103 起）。</li>
+        <li>RV 把每个 tag 列成 <code>.c(.struct)</code> / <code>.c(.union)</code>（<code>RuntimeObjCSection.swift:116</code>），打印走 :219–232，语料走 :264–280 与 <code>RuntimeObjCSection+Corpus.swift:32</code>，语料包括结构体（<code>Search/RuntimeEngine+Search.swift:392</code>）。</li>
+        <li>ObjC 一侧没有引擎端接口缓存；App 的 <code>RuntimeInterfaceCache</code> 只在数据变化事件时清空，所以第一次打印就必须是最终结果。</li>
+        <li>每个引擎一个 <code>RuntimeObjCSectionFactory</code>（<code>Images/RuntimeImageIndex.swift:27</code>）；借用的 cache 镜像在主人的进程里打印（<code>CommunicationAndEngineArchitecture.md</code> §7.4）。</li>
+        <li>MachOKit 的 <code>FullDyldCache.host</code> 列得出包括子 cache 在内的全部镜像；<code>DyldCache.host.machOFiles()</code> 在 macOS 27.2 上一个也列不出。</li>
+        <li>实例变量编码带字段名：<code>NSView._frame</code> 是 <code>{CGRect="origin"{CGPoint="x"d"y"d}"size"{CGSize="width"d"height"d}}</code>；方法签名里只有 <code>{CGRect={CGPoint=dd}{CGSize=dd}}</code>。</li>
+        <li><code>@encode(audit_token_t)</code> 是 <code>{?=[8I]}</code>，没有 tag，借不了。</li>
+      </ul>
+    </div>
+  </details>
+  <details open>
+    <summary>小实验：扫整个 shared cache 要多久、能补回多少</summary>
+    <div class="details-body">
+      <p>只读程序（release 构建）读 <code>FullDyldCache.host</code> 每个镜像每个类的实例变量编码，递归收集带名定义，再用现有索引器渲染 12 个框架，按 tag 加顶层字段数估计能补回多少。Ultra（M3 Ultra，macOS 27.2.1）上单线程 <strong>1.58 秒</strong>读完 4,115 个镜像、221,928 个类、968,815 个实例变量，得到 8,754 个带名定义；进程峰值内存 48 MB。同一布局有几套字段名的 5 个（位域标志、<code>Sample</code>、<code>unfair_lock</code>）。程序在 <code>/tmp/spikes/objc-struct-harvest/</code>，一次性，不进仓库。</p>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>镜像</th><th>缺名定义</th><th>能补回</th><th>补回的例子</th></tr></thead>
+        <tbody>
+          <tr><td>Foundation</td><td class="numeric">6</td><td class="numeric">5</td><td><code>CGPoint</code>、<code>CGRect</code>、<code>CGSize</code>、<code>NSEdgeInsets</code>、<code>fsid</code></td></tr>
+          <tr><td>CoreFoundation</td><td class="numeric">2</td><td class="numeric">1</td><td><code>_NSRange</code></td></tr>
+          <tr><td>AppKit</td><td class="numeric">12</td><td class="numeric">4</td><td><code>CACornerRadii</code>、<code>_mach_right_send</code>、<code>Point</code>、<code>CPSProcessSerNum</code></td></tr>
+          <tr><td>QuartzCore</td><td class="numeric">16</td><td class="numeric">8</td><td><code>CATransform3D</code>、<code>CGAffineTransform</code>、<code>CAPoint3D</code>、<code>MTLResourceID</code></td></tr>
+          <tr><td>WebKit</td><td class="numeric">43</td><td class="numeric">12</td><td><code>ObjectIdentifierGeneric&lt;…&gt;</code>、<code>span&lt;const unsigned char, …&gt;</code>、<code>_NSRange</code></td></tr>
+          <tr><td>AVFCore</td><td class="numeric">5</td><td class="numeric">1</td><td><code>CATransform3D</code></td></tr>
+          <tr><td>UIKitCore</td><td class="numeric">30</td><td class="numeric">0</td><td>—</td></tr>
+          <tr><td>CoreImage</td><td class="numeric">9</td><td class="numeric">3</td><td><code>CGAffineTransform</code>、<code>MTLResourceID</code>、<code>_NSRange</code></td></tr>
+          <tr><td>Network</td><td class="numeric">1</td><td class="numeric">1</td><td><code>_NSRange</code></td></tr>
+          <tr><td>Security、CoreData、IOKit</td><td class="numeric">0</td><td class="numeric">0</td><td>—</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>结构体与联合体的声明带上字段名：内容区、单个与批量导出、Find、MCP 的接口工具、命令行的 <code>interface</code>。抽样里约三成缺名定义补全。</li>
+    <li>每个引擎第一次打开结构体（或第一次为含结构体的镜像建 Find 语料）时多等一次收集，目标 1 秒以内；之后不再等。打开类、协议、类别不受影响。</li>
+    <li>界面不变；Find 里按 <code>x0</code> 搜到的结果会相应变少。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>没有开关，默认生效。名字取自系统二进制自己的实例变量，布局一致、只有一套名字才借，不会比 <code>x0</code> 更误导。</p>
+  <h3>数据与配置兼容</h3>
+  <p>派生数据里的 Find 语料随代码换了 producer，按新代码重建，无需迁移；不新增任何持久数据。</p>
+  <h3>平台与最低版本</h3>
+  <p>最低系统版本不变。iOS、visionOS 的 App 与注入载荷读不到 cache 文件时，输出与现在相同。</p>
+  <h3>MachOObjCSection 的源码兼容性</h3>
+  <p>纯新增：一个新类型，三处入口各多一个带默认值的参数，现有调用点不用改。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>库：<code>ObjCFieldNameIndex</code></strong> —— 依赖：无。行为：收集带名定义与嵌套定义、跳过缺名或无 tag 的、布局判等忽略对象类名与 block 签名、布局不同或有两套名字时不借、位域定义不借、合并等于一次收集、读本机 cache 时 <code>CGPoint</code> 得到 x / y 而 <code>unfair_lock</code> 有歧义。验收：Ultra 上 <code>queued-build swift test --filter ObjCFieldNameIndexTests</code> 退出码 0。</li>
+    <li><strong>库：索引器收本镜像的嵌套定义，构建器接收外来的收集结果</strong> —— 依赖：1。行为：自己的嵌套定义能补名、传入的结果能补名、自己的优先、全名定义不动、联合体同样、列出的名字不变。验收：测试读本机 Foundation，不传结果时 <code>CGPoint</code> 是 <code>x0</code>、传入后是 <code>x</code> / <code>y</code>，<code>structNames</code> 不变 → <code>FieldNameIndexRenderingTests</code> 退出码 0。</li>
+    <li><strong>RV：每个引擎收集一次，结构体打印用上</strong> —— 依赖：2。行为：两种目录交出正确的文件、并发等于串行、只收一次、类不等待、结构体用上借来的名字、语料与内容区一致。验收：Ultra 上以本地依赖模式跑 <code>ObjCFieldNameHarvestTests</code> 退出码 0。</li>
+    <li><strong>RV：钉住新版本，同步文档</strong> —— 依赖：3。验收：Ultra 上 Debug workspace 的 <code>RuntimeViewer macOS</code> 构建（<code>CODE_SIGNING_ALLOWED=NO</code>）退出码 0；Wiki 链接检查退出码 0。</li>
+    <li><strong>C1 检查点：真实框架打印出真名，首次等待达标</strong> —— 依赖：3、4。验收：<code>ObjCStructFieldNameAcceptanceTests</code> 在进程内 <code>.local</code> 引擎上打印 Foundation 的 <code>CGPoint</code>、QuartzCore 的 <code>CATransform3D</code>、CoreFoundation 的 <code>_NSRange</code> 带真名，有歧义的保持 <code>x0</code>，首次多出的等待 ≤ 1 秒。Ultra 上开着用户的 RuntimeViewer，命令行会连到它，所以不用命令行验收。</li>
+  </ol>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>匿名结构体与 typedef 名</strong>：用 SDK 与 AppleOSS 的头文件生成类型库，按编码形状认出 <code>audit_token_t</code>、<code>NSDecimal</code>，把 <code>struct __CFString *</code> 写成 <code>CFStringRef</code>；另起提案。</li>
+    <li><strong>swift-section 用上收集结果</strong>：在 MachOSwiftSection 仓库做。</li>
+    <li><strong>读不到 cache 文件的进程</strong>：改从内存映射的 cache 读，等 iOS 注入载荷真有需要再做。</li>
+    <li><strong>内联展开的具名结构体</strong>（全是位域、不单独列出的）也借名字。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>8 条，最近一条：一份提案放在 RuntimeViewer</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-15</td><td>Created as Draft</td><td>头文件里的结构体字段多是 <code>x0</code>、<code>x1</code>；先做不依赖外部数据的一步，靠头文件的部分留给下一份提案。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>可选工序：用了带验收、做小实验，没用独立方案对比</td><td>用户选择。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>只收 shared cache 的镜像，第一次打印结构体时收集并等待</td><td>输出只由 cache 决定、第一次打印就是最终结果，不必加数据变化事件与语料 variant。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>不存派生数据</td><td>串行 1.6 秒、峰值内存 48 MB，不值得新增按系统存放的产物。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>同一 tag 与布局有两套以上字段名时不借</td><td>实测有 5 个；错的名字比 <code>x0</code> 更误导。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>本进程的引擎从文件读本机 cache</td><td>小实验量的就是这条路，文件引擎也走同一条；从内存读留作后续项。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>否：从已经索引过的镜像动态借</td><td>结果取决于打开顺序，旧文本会留在缓存与派生数据的语料里。</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>一份提案放在 RuntimeViewer</td><td>沿用 0127 等跨仓库改动的做法，MachOObjCSection 的提案索引加 cross-repository 一行。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
