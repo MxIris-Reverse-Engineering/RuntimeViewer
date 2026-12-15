@@ -126,12 +126,12 @@
 - 所有钉着 MachOSwiftSection 的锁文件同批前移到删除之后的 `next`：Debug、Distribution 工作区，三个包级锁文件，以及 RuntimeViewerServer 工程内的工作区。
 - swift-disassembler 跟 `main`，记进 Debug、Distribution 工作区的锁文件。`RuntimeViewer.xcworkspace` 的锁文件本来就不受版本控制。
 - 三个包级锁文件（Core、Packages、CommandLine）**不钉** swift-disassembler：锁文件钉着的包，SwiftPM 即使 trait 关着也会去取，没有访问权的人就解析失败。代价是官方配置下包级 `swift build` / `swift test` 会把这一条写回锁文件，跑完要 `git checkout --` 还原，与包级本地依赖模式改写锁文件时的做法相同。
-- `UpdatePackagesScript.sh` 照旧一并更新；读不到私有仓库时提前停下，说明原因。
+- `UpdatePackagesScript.sh` 照旧一并更新；读不到私有仓库时提前停下，并说清是没有权限还是连不上 GitHub。
 - MachOSwiftSection 0.29.0 发版、swift-disassembler 打 tag 之后改成版本号，见后续项。
 
 **构建脚本。**
 
-- **RunScript.sh**：先用 `git ls-remote` 检查能否读 swift-disassembler。读不到时改用 `RuntimeViewer.xcworkspace` 和 Debug 配置编，并说明原因；`--open-source` 强制这样编。
+- **RunScript.sh**：先用 `git ls-remote` 检查能否读 swift-disassembler，按 git 的报错区分两种失败（两个脚本共用同一个 `check_swift_disassembler_access`）：认证或权限失败时改用 `RuntimeViewer.xcworkspace` 和 Debug 配置编，并提示可用 `--workspace RuntimeViewer-Debug.xcworkspace` 强制按官方编；连不上 GitHub 时照官方工作区编并提示。`--open-source` 强制按开源编。
 - **ArchiveScript.sh**：解析与构建都用系统 git（`-scmProvider system`），与 CI 一致；归档后检查 `RuntimeViewerServicePlugin` 里带着分析层，没有就停，与它对 SourceEditor 的检查同一规矩。
 - **BuildJailbrokenIPAScript.sh**：走 Debug 工作区，不用改。
 
@@ -513,9 +513,13 @@ extension MCPBridgeServer {
     func registerCrossReferenceToolsIfAvailable()
 }
 
-// MCPService, before the transport starts
+// MCPService.startTransport: record the transport before the first suspension,
+// as before, then register, then start
 let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
-mcpServer.registerCrossReferenceToolsIfAvailable()
+let boundTransport = HTTPSSETransport(server: mcpServer, host: "127.0.0.1", port: Int(port))
+transport = boundTransport
+await mcpServer.registerCrossReferenceToolsIfAvailable()
+try await boundTransport.start()
 ```
 
 `release.yml` 新增的一步：
@@ -565,18 +569,23 @@ jobs:
 
 `RunScript.sh` 的访问检查，只在没传 `--workspace` 时做；`--open-source` 遇到非开源的 `--workspace` 或显式的 `Debug-arm64e` 直接报错，开源构建默认用单独的 DerivedData（`/Volumes/DerivedData/RuntimeViewer/OpenSource`，没有这个卷时是 `<项目>/DerivedData/OpenSource`）：
 
+访问检查按 git 的报错分成三种结果，`UpdatePackagesScript.sh` 用逐字相同的同一个函数：
+
 ```bash
-# Official builds resolve the private package swift-disassembler; without read
-# access the Debug workspace cannot resolve, so build the open-source workspace.
-if ! $WORKSPACE_GIVEN && ! $OPEN_SOURCE && ! GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code \
-        https://github.com/MxIris-Reverse-Engineering/swift-disassembler HEAD > /dev/null 2>&1; then
-    warn "cannot read swift-disassembler: building RuntimeViewer.xcworkspace (Debug) without cross references"
-    OPEN_SOURCE=true
-fi
-if $OPEN_SOURCE; then
-    WORKSPACE="RuntimeViewer.xcworkspace"
-    CONFIGURATION="Debug"
-fi
+# readable, denied (an authentication or permission failure) or unreachable
+# (offline, a proxy, a timeout, a GitHub outage, which says nothing about access).
+check_swift_disassembler_access() {
+    local git_error_output
+    if git_error_output="$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$SWIFT_DISASSEMBLER_URL" HEAD 2>&1 >/dev/null)"; then
+        SWIFT_DISASSEMBLER_ACCESS="readable"
+        return
+    fi
+    if grep -qiE "could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or password|Repository not found|Permission denied|returned error: (401|403)|HTTP (401|403)" <<<"$git_error_output"; then
+        SWIFT_DISASSEMBLER_ACCESS="denied"        # RunScript.sh falls back to the open-source workspace
+    else
+        SWIFT_DISASSEMBLER_ACCESS="unreachable"   # RunScript.sh builds the official workspace and warns
+    fi
+}
 ```
 
 `ArchiveScript.sh` 的检查：swift-disassembler 的 Swift 符号带着模块名，所以只看服务插件的二进制里有没有它的符号；剥离过符号的归档产物同样有效（已发布的 3.0.0 里还有 295 个）。归档流程在 SourceEditor 检查之后调用它（`--dry-run` 时不调），`--verify-cross-references <app>` 只跑这一项检查就退出。用 `grep -c` 而不用 `grep -q`：在 `pipefail` 下 `grep -q` 提前退出会让 `nm` 收到 SIGPIPE，整条管道判成失败：
@@ -716,7 +725,18 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 
 ## 实测结果
 
-实现后填写。
+收尾验证在 Ultra 上对功能分支末端 `0d0fde92` 跑，两种配置（不带 trait 与 `--traits SwiftDisassembler`）各一次。当时 Ultra 连不上 GitHub，代码经 git bundle 传过去，包测试加 `--skip-update` 用已有的包缓存：
+
+| 范围 | 开源配置 | 官方配置 |
+|---|---|---|
+| RuntimeViewerCore `--filter RuntimeViewerCrossReferencesTests` | 21 条全过 | 98 条里 `CrossReferencePreparationTests` 两条在一起跑时超时（已知的负载红灯），单独重跑这一套全过 |
+| RuntimeViewerCommandLine 全量 | 147 条全过 | 147 条全过 |
+| RuntimeViewerMCP 全量（第三轮修复后） | 98 条全过 | 108 条全过 |
+| RuntimeViewerPackages `RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` | AppCore 1,247、AppUI 379 条；红的只有已知红灯：TitleActivityIndicator、ReportSharedByEngine 语料那条（基线必红），OwnerReportingTask 两条（满载才红，单独重跑见下） | 同样的条数；红的只有已知红灯：再加 FindCrossReference 的 Call Hierarchy、BackgroundWorkProcessActivity 的 120 秒超时（基线必红）与 SidebarImageListLoadWait 的书签那条（满载才红） |
+
+- 满载才红的几组单独重跑：Core 官方配置 `CrossReferencePreparationTests` 18 条、Packages 开源配置 `OwnerReportingTaskTests` 4 条、官方配置 `OwnerReportingTaskTests` 与 `SidebarImageListLoadWaitTests` 6 条，退出码都是 0。
+- 两种工作区的 App 构建在检查点 C2（`9b5e9a9a`）做过：开源 App 不带分析、检查失败，官方 App 带分析、检查通过（1,700 个符号）。之后的提交只改了包里的文字、测试、MCP 的启动顺序与脚本，包级构建与测试覆盖了它们；收尾时 Ultra 连不上 GitHub，App 没有重编。
+- 没做的验证：开源工作流与发版演练在 GitHub 上的真实运行（工作流合入默认分支前触发不了；发版演练要等 secret）；界面上隐藏入口的目视检查（「要你看」）。
 
 ## 后续项
 
@@ -767,4 +787,6 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 | 2026-12-15 | 根 `AGENTS.md` 加了约 3.5 KB，没有压回 64 KiB 以下 | 改之前就已有 79,965 字节，超过 Codex 读取的 64 KiB；瘦身要把整段规则拆到子目录的 AGENTS.md，另做 |
 | 2026-12-15 | 审查后：CLI 帮助与 MCP 工具描述不再拿 `swift-section` 对照，Settings › Indexing 的说明在开源版不提交叉引用 | `swift-section` 已没有 `functions` / `disassemble`；开源版不提用不了的功能，这一处原先漏了 |
 | 2026-12-15 | 审查后：`OfficialBuildWorkspaceTests` 不再要求工作区与 Core 包级锁文件的 MachOSwiftSection 相同，改为检查开关包对四个包都打开 trait | `UpdatePackagesScript.sh` 只更新工作区锁文件，相等的要求会让下次更新依赖时测试变红；开关包少打开一个包的 trait 原先没有测试挡 |
+| 2026-12-15 | 审查后：两个脚本区分没有权限与连不上 GitHub；README 写明怎样签名；手册改正自编 Debug 版设置不会带到发布版；MCPService 先记下 transport 再挂起 | 离线时原先会悄悄编出不带交叉引用的 App；贡献者原先会卡在签名；Debug 版设置在另一个目录；多出的挂起点加宽了已有的竞态窗口 |
+| 2026-12-15 | 实现完成，待用户看过后收尾 | 自审三轮；收尾验证见「实测结果」；开源工作流与发版演练的真实运行待合并与 secret |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |
