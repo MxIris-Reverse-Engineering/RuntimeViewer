@@ -455,4 +455,6 @@ when picking up follow-up work.
   harvest, the harvest unmeasured on iOS). `SF.7`–`SF.10` from the second round, after the harvest
   became serial, started by the first section build and shared per cache within a process: three
   fixed (the acceptance child's report written line by line, two stale documents), one not fixed
-  (each factory lists the cache's images once, under a hundredth of a second).
+  (each factory lists the cache's images once, under a hundredth of a second). `SF.11`–`SF.13` from
+  the third and last round: the proposal's evidence and follow-ups fixed (unreviewed), and two opt-in
+  acceptance tests that now count the harvest left as a follow-up.

@@ -312,7 +312,7 @@ struct CGPoint {
 
 - 结构体与联合体的声明带上字段名：内容区、单个与批量导出、Find、MCP 的接口工具、命令行的 `interface`。抽样里约三成缺名定义补全，常用的 `CGPoint`、`CGRect`、`_NSRange`、`CATransform3D`、`CGAffineTransform` 都在其中。
 - 每个引擎在第一次索引镜像后于后台收集一次，Ultra 上串行约 1.6 秒（release）。引擎刚起来就去打开结构体（或为含结构体的镜像建 Find 语料）时会等它剩下的部分，之后不再等；打开类、协议、类别不受影响。
-- 每个提供引擎的进程（local service、Catalyst service、每个文件的 service 等）因此对每份 cache 多花一次约 1.6 秒的 CPU，收集结果常驻到进程结束，即使用户从不打开结构体。
+- 每个提供引擎的进程（local service、Catalyst service、每个文件的 service 等）因此对每份 cache 多花一次约 1.6 秒的 CPU，收集结果约 22 MB（Ultra，debug 构建下量的进程常驻增量）常驻到进程结束，即使用户从不打开结构体。
 - 界面不变；原来打印 `x0` 的地方可能变成真名，Find 里按 `x0` 搜到的结果会相应变少。
 
 ### 可发现性
@@ -366,6 +366,7 @@ struct CGPoint {
      - `foundationStructTakesNamesFromHostCacheHarvest`
    - 验收：测试读本机 cache 的 Foundation：不传收集结果时 `struct CGPoint` 打印 `double x0;`，传入整个 cache 的收集结果后打印 `double x;`、`double y;`，`structNames` 前后相同 → `queued-build swift test --filter FieldNameIndexRenderingTests` 退出码 0。
    - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
+     加了 `structDefinitionIgnoresAmbiguousSuppliedNames` 之后（MachOObjCSection `07849e9`），Ultra 上同一条命令 → 退出码 0，`Test run with 8 tests in 1 suite passed`。
      库的全量测试有两处失败，`origin/next` 上同样复现：`MachOObjCSectionTests.swift:343` 强制解包 nil、`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut`。
 
 3. **RV：每个引擎收集一次，结构体打印用上**（完成）—— 改动地图 RuntimeViewerCore 第 1–9 行
@@ -400,15 +401,34 @@ C1. **检查点：真实框架打印出真名，收集耗时达标**（完成）
 
 ## 实测结果
 
-实现后填写。
+完整验证在 Ultra（macOS 27.2.1）上，RV `e3766d1b` 加 MachOObjCSection 功能分支（包级测试经 `swift package edit` 接入，App 经临时 workspace 接入）：
+
+| 项目 | 结果 |
+|---|---|
+| RuntimeViewerCore 全量测试（debug，跑时 1 分钟负载 113–136） | 四个测试 target 都有汇总行；失败的 6 个套件逐个单独重跑：4 个通过，`IndexRemovalMemoryTests` 是本分支引起的（已修，见下），`RelationshipsEquivalenceSnapshotTests` 在 `next`（`963753fa`）上以同样的 4 行差异失败，是基线既有 |
+| RuntimeViewerPackages 的 AppCore、AppUI 测试（debug） | 失败的套件都在既有红灯清单里；满载才红的 6 个逐个单独重跑全过，低负载也红的 3 个（`TitleActivityIndicatorTests`、`FindCrossReferenceTests`、`RuntimeBackgroundIndexingAlwaysIndexEngineTests`）是基线既有 |
+| App（`RuntimeViewer macOS`，Debug，`CODE_SIGNING_ALLOWED=NO`） | `** BUILD SUCCEEDED **`，493 秒 |
+| `IndexRemovalMemoryTests` 修复后（RV `8dff3603`） | 通过，删掉 AppKit 的索引还回 94%（基线 91%） |
+
+| 实测 | 数字 |
+|---|---|
+| 串行收集整份本机 cache（4,115 个镜像，release） | 1.58–1.72 秒（Ultra） |
+| 并发收集（16 / 64 / 256 个一批） | 2.0–2.6 秒，比串行慢（上游锁） |
+| 收集结果的常驻内存 | 约 22 MB（同一测试步骤下，本分支 46 MB 对基线 24 MB，debug） |
+| C1：载入三个镜像后再等收集 | 0.000 秒（已在载入期间收完） |
+| C1：收完后第一次打印结构体比第二次多 | 0.003 秒 |
+| 抽样 12 个框架的缺名定义 | 124 个里补回 35 个，0 个歧义 |
+
+本机（公司那台，M1 Max）按规矩不编译这几个工程，没有量。
 
 ## 后续项
 
 - **并发收集**：MachOKitExtensions 去掉地址换算上的全局锁之后，再把收集改回分批并发，Ultra 上 28 核应能压到零点几秒。
 
-- **在 iOS 上实测收集**：iOS、visionOS 的进程内引擎若读得到 cache 文件，第一次打印结构体会在设备上收集整份 cache，耗时与内存还没量过（要模拟器或真机）。
+- **在 iOS 上实测收集**：iOS、visionOS 的进程内引擎若读得到 cache 文件，每次启动后第一次建 section 就会在设备上收集整份 cache（约 22 MB 常驻），耗时与内存还没在设备上量过（要模拟器或真机）。
 
-- **现有测试的耗时**：新建 `RuntimeObjCSectionFactory` 后打印结构体的旧测试，现在会真的收集整份 cache，debug 下每个 factory 多约 9 秒；要压缩时给它们注入空的收集闭包。
+- **现有测试的耗时**：每个测试进程第一次建 section 时会真的收集一次整份 cache（debug 下约 9 秒 CPU，进程内共用）；要压缩时给那些 factory 注入空的收集闭包。
+- **按需开启的两份验收**：`ObjCPrintTimingAcceptanceTests` 第一次语料构建会包含等收集的时间，`SearchBatchMemoryAcceptanceTests` 的读数会多出收集结果的常驻内存；下次拿它们与本分支之前的结果比较时，先等引擎的收集结束再计时、计量。
 
 - **匿名结构体与 typedef 名**：用 SDK 与 AppleOSS 的头文件生成类型库，按编码形状认出 `audit_token_t`、`NSDecimal`，把 `struct __CFString *` 写成 `CFStringRef`。要离线生成并随 App 发，另起提案。
 - **swift-section 用上收集结果**：它的 `objc` 子命令在 `--dyld-shared-cache` 模式下也能整份 cache 收集一次，在 MachOSwiftSection 仓库做。
@@ -446,3 +466,5 @@ C1. **检查点：真实框架打印出真名，收集耗时达标**（完成）
 | 2026-12-15 | 同一进程里读同一份 cache 的引擎共用一次收集，按 cache 的 UUID 区分，结果常驻到进程结束 | 改成提前收集后，测试进程里几十个引擎各收一遍，全挤在上游那把锁上、回归跑不完；正式 App 里也有一个进程带几个引擎的情况。结果只由 cache 决定，共用不改变输出。 |
 | 2026-12-15 | 目录交出 `RuntimeSharedCacheImageFiles?`（文件加主 cache UUID），不另加一个交 UUID 的要求 | 两个要求可能对不上；没有 cache 时为 `nil`。配对本机 cache 的文件引擎因此与本机引擎共用一次收集。 |
 | 2026-12-15 | 进程级的表写成不带实例的 enum，状态放在 `private static` 的 `Mutex` 里，不走 `@Dependency` | 项目要求走 `@Dependency` 的是 `static let shared` 式的 singleton，RuntimeViewerCore 不依赖 swift-dependencies；`RuntimeDerivedData`、`RuntimeTypeNames` 的进程开关是同样写法；测试要换收集就给 factory 注入闭包，不经这张表。 |
+| 2026-12-15 | 整体自审三轮：第 2 轮修好结果上报，第 3 轮只改文档；共 13 条，修 9 条、不修 4 条 | 裁决见 [KnownIssues](../KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md)；最后一轮的两处文档修改没有再经审查。 |
+| 2026-12-15 | 实现完成，待用户看过后收尾 | 文档已同步：用户手册 Reading Interfaces、RuntimeViewerCore 模块地图、MachOObjCSection 的使用指南与实现说明、两边的提案索引；没有新术语，不另写实现说明或使用指南（库的两份文档已覆盖借名规则）。收尾时还要把 MachOObjCSection 合进它的 `next`、钉住新版本。 |

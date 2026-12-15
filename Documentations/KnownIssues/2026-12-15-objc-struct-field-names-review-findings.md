@@ -38,3 +38,14 @@
 | SF.8 | 每个 factory 开始收集前都先列一遍整份 cache 的约 4,000 个镜像，同一份 cache 已收完时这一遍白做 | Suggestion | 能，但代价小：Ultra 上 release 列一遍 0.006–0.011 秒（`separate-harvest.list-images.seconds`），每个 factory 一次 | 不修：省下的不到百分之一秒，改法要把 UUID 与镜像列表拆开交，两者对不上的风险更大 | 一个进程里引擎多到列表开销可见时 |
 | SF.9 | 本记录的 SF.2、SF.4 还写着改方案前的文件名与「并发更短」 | Suggestion | 能：读本文件 | 已修：两条加注改方案后的情况，原裁决不变 | — |
 | SF.10 | 提案索引的摘要还写着「第一次打印结构体时读一遍」 | Suggestion | 能：读 `Evolutions/README.md` | 已修：摘要改成第一次建 section 时后台串行收集、同一进程共用一次 | — |
+
+## 第三轮
+
+第一部分结论 issues：没有严重级，1 条一般级（提案证据没跟上），2 条建议，都只涉及文档与按需开启的验收测试。复核：SF.7、SF.9、SF.10 确认修好，SF.8 的拒绝成立；完整验证里改的 `IndexRemovalMemoryTests`（取第一次读数前先等引擎的字段名收集）确认口径成立。
+这一轮的处理只改了文档，没有第四轮，SF.11、SF.12 的修改没有再经审查。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| SF.11 | 提案第 2 步的证据是加歧义测试之前跑的 7 条，C1 依赖的 `structDefinitionIgnoresAmbiguousSuppliedNames` 没有运行记录 | Minor | 能：读提案与 MachOObjCSection `07849e9` | 已修：补上 `07849e9` 上 `Test run with 8 tests in 1 suite passed` 的记录（主会话在 Ultra 上跑过，审查时没写进提案） | — |
+| SF.12 | 提案两条后续项还是改方案前的说法：每个 factory 多约 9 秒、iOS 上第一次打印才收集 | Suggestion | 能：读提案 | 已修：改为每个测试进程一次、每次启动后第一次建 section 就收集，并写上约 22 MB 的常驻内存 | — |
+| SF.13 | 按需开启的 `ObjCPrintTimingAcceptanceTests`、`SearchBatchMemoryAcceptanceTests` 会把收集的等待与常驻内存算进读数，与本分支之前的结果比较时会被当成回归 | Suggestion | 能读代码看出（计时一项）；内存一项现在有数：收集结果约 22 MB | 不修代码：两份验收只在比较某次改动前后时按需开启，这次没有要比的；记入提案后续项：下次比较时先等引擎的收集结束再计时、计量 | 下次有人开启这两份验收时 |
