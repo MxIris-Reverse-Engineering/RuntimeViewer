@@ -452,4 +452,7 @@ when picking up follow-up work.
   its tag and layout). `SF.1`–`SF.6` from the first round: three fixed (the acceptance test's checks,
   with ambiguity verified in the library on real Foundation; the proposal index; step 4's evidence),
   three not fixed (a log line without a count, a cancelled first corpus build waiting for the
-  harvest, the harvest unmeasured on iOS).
+  harvest, the harvest unmeasured on iOS). `SF.7`–`SF.10` from the second round, after the harvest
+  became serial, started by the first section build and shared per cache within a process: three
+  fixed (the acceptance child's report written line by line, two stale documents), one not fixed
+  (each factory lists the cache's images once, under a hundredth of a second).

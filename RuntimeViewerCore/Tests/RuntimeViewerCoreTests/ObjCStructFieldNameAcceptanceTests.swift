@@ -38,22 +38,17 @@ struct ObjCStructFieldNameAcceptanceTests {
         try? FileManager.default.removeItem(at: reportURL)
         defer { try? FileManager.default.removeItem(at: reportURL) }
 
-        let result = await #expect(processExitsWith: .success, observing: [\.standardErrorContent]) {
+        await #expect(processExitsWith: .success) {
             await ObjCStructFieldNameAcceptance.measure()
         }
-        // The child writes its measurements and failures to the report file
-        // too: a failed exit test returns no result to read its output from.
-        if let report = try? String(contentsOf: reportURL, encoding: .utf8) {
+        // The child appends each measurement and failure to the report file
+        // the moment it takes it: a failed exit test returns no result, and an
+        // output stream the test does not observe goes nowhere. A child that
+        // crashes leaves the lines it wrote before.
+        if let report = try? String(contentsOf: reportURL, encoding: .utf8), !report.isEmpty {
             print(report, terminator: "")
         } else {
-            print("The acceptance child wrote no report; it ended before measuring anything.")
-        }
-        // A crash in the child shows only as an exit status; its backtrace is here.
-        if let result {
-            if case .exitCode(let exitCode) = result.exitStatus, exitCode == EXIT_SUCCESS {
-                return
-            }
-            print(String(decoding: result.standardErrorContent, as: UTF8.self), terminator: "")
+            print("The acceptance child wrote no report line: it ended before its first measurement.")
         }
     }
 }
@@ -89,16 +84,24 @@ enum ObjCStructFieldNameAcceptance {
         let description: String
     }
 
-    /// The child's measurements and failures, printed and written to the
+    /// The child's measurements and failures, printed and appended to the
     /// report file as they come.
     private final class Report {
         private(set) var failures: [String] = []
 
-        private var lines: [String] = []
+        private let reportFileHandle: FileHandle?
 
+        init() {
+            let reportURL = ObjCStructFieldNameAcceptance.reportURL(forParentProcess: getppid())
+            FileManager.default.createFile(atPath: reportURL.path, contents: nil)
+            reportFileHandle = try? FileHandle(forWritingTo: reportURL)
+        }
+
+        /// Prints `line` and appends it to the report file at once, so a crash
+        /// later on keeps it.
         func record(_ line: String) {
             print(line)
-            lines.append(line)
+            try? reportFileHandle?.write(contentsOf: Data((line + "\n").utf8))
         }
 
         func fail(_ failure: String) {
@@ -106,13 +109,12 @@ enum ObjCStructFieldNameAcceptance {
             record("FAILED: \(failure)")
         }
 
-        /// Writes the report and ends the process, unsuccessfully when
+        /// Closes the report and ends the process, unsuccessfully when
         /// anything failed: an error thrown out of an exit test ends it with
         /// a trap that tells nothing.
         func finish() -> Never {
             record(failures.isEmpty ? "PASSED" : "FAILED: \(failures.count) check(s)")
-            let reportURL = ObjCStructFieldNameAcceptance.reportURL(forParentProcess: getppid())
-            try? (lines.joined(separator: "\n") + "\n").write(to: reportURL, atomically: true, encoding: .utf8)
+            try? reportFileHandle?.close()
             fflush(stdout)
             exit(failures.isEmpty ? EXIT_SUCCESS : EXIT_FAILURE)
         }
