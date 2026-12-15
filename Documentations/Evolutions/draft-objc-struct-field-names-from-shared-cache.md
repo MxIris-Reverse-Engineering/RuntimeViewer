@@ -12,7 +12,7 @@
 
 ## 摘要
 
-侧栏列出的 C 结构体与联合体，打开后字段常常是 `x0`、`x1`：这个镜像只在方法签名里用到它，而方法的类型编码不带字段名。同一个 dyld shared cache 里别的镜像往往拿它声明过实例变量，实例变量的编码带着字段名。改为每个引擎第一次打印结构体时把整个 shared cache 的实例变量编码读一遍，名字、内存布局都一致且只有一套字段名时借过来。内容区、导出、Find、MCP 与命令行看到的结构体声明随之带上真名，例如 Foundation 的 `CGPoint` 从 `double x0; double x1;` 变成 `double x; double y;`。匿名结构体（`audit_token_t` 这类）与 typedef 名不在本提案内。
+侧栏列出的 C 结构体与联合体，打开后字段常常是 `x0`、`x1`：这个镜像只在方法签名里用到它，而方法的类型编码不带字段名。同一个 dyld shared cache 里别的镜像往往拿它声明过实例变量，实例变量的编码带着字段名。改为每个引擎在后台把整个 shared cache 的实例变量编码读一遍（引擎第一次建镜像索引时开始），名字、内存布局都一致且只有一套字段名时借过来。内容区、导出、Find、MCP 与命令行看到的结构体声明随之带上真名，例如 Foundation 的 `CGPoint` 从 `double x0; double x1;` 变成 `double x; double y;`。匿名结构体（`audit_token_t` 这类）与 typedef 名不在本提案内。
 
 ## 动机
 
@@ -54,6 +54,7 @@
     | CoreImage | 9 | 3 | `CGAffineTransform`、`MTLResourceID`、`_NSRange` |
     | Network | 1 | 1 | `_NSRange` |
     | Security、CoreData、IOKit | 0 | 0 | — |
+  - **并发收集帮不上忙**（实现 C1 时量的，Ultra，release，同一进程内）：从 cache 文件读，串行 1.59–1.71 秒，分 16 / 64 / 256 个镜像一批并发都在 2.0–2.6 秒；读内存里映射的 cache（`MachOImage`）串行 2.71 秒、并发 2.2 秒。`sample` 采到线程大多停在 `MachOFile.cacheAndFileOffset(for:)` → `MachOCached.subCacheTable`（经 `objc_getAssociatedObject`，全进程一把锁）与 `DyldCacheSubCacheTable.subCache(at:)`（`os_unfair_lock`）上，外加多线程争抢同一批共享对象的引用计数。锁在上游 MachOKitExtensions，不在本提案的两个仓库里。
 
 ## 提议方案
 
@@ -65,7 +66,7 @@
 
 **从哪里收。** 每个引擎读它自己那份 shared cache 的文件：本进程的引擎（local service、Catalyst service、framework service、命令行的独立 host、注入的载荷）读本机 cache，文件引擎读它打开或配对的那份。cache 之外的镜像（已加载的 App、Load Frameworks 载入的框架）不收：结果只由 cache 决定，同一份 cache 上每次打印都一样，派生数据里的语料不会因为先开了哪个镜像而不同。
 
-**什么时候收。** 每个引擎第一次打印结构体或联合体时开始收集，打印等它收完，之后一直复用；打印类、协议、类别不等它。收集把镜像分成几批并发读，按批次顺序合并，结果与串行读完全相同。读不到 cache 文件时（例如沙盒里的注入进程）得到空结果，输出退回现在的样子。
+**什么时候收。** 每个引擎第一次建 ObjC section（也就是第一次索引某个镜像）时，在后台开始串行收集，之后一直复用。打印结构体或联合体要等它收完，所以引擎刚起来就去打开结构体时才会等，通常收集早已结束；打印类、协议、类别从不等它。读不到 cache 文件时（例如沙盒里的注入进程）得到空结果，输出退回现在的样子。不并发：读 cache 文件时每次地址换算都要过 MachOKitExtensions 里全进程共用的锁，并发反而更慢（见前期调研）。
 
 **因此不需要的东西。** 输出从第一次打印起就是最终的，所以不加数据变化事件、wire 命令或语料 variant。代码变了，派生数据记录的 producer 就变，旧语料自然不再读取、按新代码重建。
 
@@ -95,12 +96,12 @@
 | `Images/RuntimeProcessImageCatalog.swift` · `RuntimeProcessImageCatalog` | 修改 | 返回 `FullDyldCache.host` 的全部镜像文件 | 本进程引擎读本机 cache | 3 |
 | `FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift` · `RuntimeFrameworkInstanceImageCatalog` | 修改 | 同上 | framework service 进程映射的也是本机 cache | 3 |
 | `Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 返回 `cacheImages` 的全部文件 | 文件引擎读它打开或配对的 cache | 3 |
-| `Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift` | 新增 | 分批并发收集、按批次顺序合并，`#signpostInterval` 与一条 `.info` 日志记耗时 | 把首次等待压到 1 秒内；库只给串行入口 | 3 |
-| `Sections/ObjC/RuntimeObjCSectionFactory.swift` · `RuntimeObjCSectionFactory` | 修改 | 新增 `fieldNameIndex()`：第一次调用起一个收集任务，之后都等这同一个任务；`init` 加可替换的收集闭包供测试计数 | 每个引擎只收一次 | 3 |
+| `Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift` | 新增 | 串行收集 cache 的镜像，`#signpostInterval` 与一条 `.info` 日志记耗时 | 收集的计时与日志只写一处 | 3 |
+| `Sections/ObjC/RuntimeObjCSectionFactory.swift` · `RuntimeObjCSectionFactory` | 修改 | 第一次建 section 时起一个后台收集任务；新增 `fieldNameIndex()`，等这同一个任务（还没起就先起）；`init` 加可替换的收集闭包供测试计数 | 每个引擎只收一次，且多半在用户打开结构体之前收完 | 3 |
 | `Sections/ObjC/RuntimeObjCSection.swift` · `RuntimeObjCSection` | 修改 | `interface(for:)` 遇到 `.c(.struct)` / `.c(.union)` 先等 `fieldNameIndex()` 再建 builder；`markedInterface(for:…)` 加必填的 `fieldNameIndex` 参数 | 结构体第一次打印就带上借来的名字；必填防止新调用点漏传 | 3 |
 | `Sections/ObjC/RuntimeObjCSection+Corpus.swift` · `RuntimeObjCSection.corpusPrint` | 修改 | C 对象先等 `fieldNameIndex()`，其余传空结果 | 语料与内容区读起来一致 | 3 |
-| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCFieldNameHarvestTests.swift` | 新增 | 目录来源、并发等于串行、只收一次、类不等待、语料与内容区一致 | 步骤 3 的行为 | 3 |
-| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCStructFieldNameAcceptanceTests.swift` | 新增 | 进程内 `.local` 引擎打印真实框架的结构体并量首次等待 | 检查点 C1 的验收 | C1 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCFieldNameHarvestTests.swift` | 新增 | 目录来源、建第一个 section 就开始收、只收一次、类不等待、语料与内容区一致 | 步骤 3 的行为 | 3 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCStructFieldNameAcceptanceTests.swift` | 新增 | 进程内 `.local` 引擎打印真实框架的结构体，量收集耗时与收完后的打印 | 检查点 C1 的验收 | C1 |
 | `RuntimeViewerCore/Package.resolved` 及三个 workspace 的 `Package.resolved` | 修改 | MachOObjCSection 钉到含步骤 1、2 的 `next` | RV 按 `branch: "next"` 依赖它 | 收尾 |
 | `Documentations/Wiki/Reading-Interfaces.md` | 修改 | 讲 C 结构体的那句后补一句：字段名可能取自 cache 里别的镜像，哪里都没有就打印 `x0`、`x1` | 手册描述用户看到的输出 | 4 |
 | `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | ObjC section 流程（第 124–125 行附近）补一步：结构体打印先等引擎的字段名收集 | 模块地图写关键流程 | 4 |
@@ -127,21 +128,22 @@ RuntimeViewerCore
 ~     RuntimeFrameworkInstanceImageCatalog  FullDyldCache.host.machOFiles()
 ~     RuntimeFileImageCatalog               cacheImages.values
   Sections/ObjC/
-+   ObjCFieldNameIndex+ConcurrentHarvest    chunks on a task group, merged in chunk order
-~   RuntimeObjCSectionFactory      + fieldNameIndex(): one lazy harvest task per engine
++   ObjCFieldNameIndex+SharedCacheHarvest   serial harvest, timed and logged
+~   RuntimeObjCSectionFactory      first section build starts the harvest; + fieldNameIndex()
 ~   RuntimeObjCSection             struct/union print awaits fieldNameIndex()
 ~   RuntimeObjCSection+Corpus      corpus print of C objects awaits fieldNameIndex()
 ```
 
-第一次打印 Foundation 的 `CGPoint`：
+引擎第一次建 section，之后打印 Foundation 的 `CGPoint`：
 
 ```text
+RuntimeObjCSectionFactory.section(for: "Foundation")      first section build of the engine
+  startFieldNameHarvestIfNeeded()
+    Task.detached(priority: .utility) { catalog.sharedCacheImageFiles()
+                                        -> ObjCFieldNameIndex.harvestingInstanceVariables(ofSharedCacheImages:) }
+
 RuntimeObjCSection.interface(for: .c(.struct) "CGPoint")
-  await factory.fieldNameIndex()
-    first call  -> Task { catalog.sharedCacheImageFiles()
-                          -> ObjCFieldNameIndex.harvestingInstanceVariables(concurrentlyOf:)
-                               chunk 0..n on a task group -> merge in chunk order }
-    later calls -> the same task's value
+  await factory.fieldNameIndex()                          the same task's value; waits only if it is still running
   ObjCInterfaceBuilder(indexer:, machO:, fieldNameIndex:)
     .structInterface(named: "CGPoint")
       ObjCInterfaceIndexer.structSemanticString(forName:context:fieldNameIndex:)
@@ -232,14 +234,11 @@ public init(
 /// from. Empty when there is no such cache or its files cannot be read.
 func sharedCacheImageFiles() -> [MachOFile]
 
-// Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift
+// Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift
 extension ObjCFieldNameIndex {
-    /// Harvests `images` in chunks of `chunkSize` on a task group and merges
-    /// the chunks in order, so the result equals a sequential harvest.
-    static func harvestingInstanceVariables(
-        concurrentlyOf images: [MachOFile],
-        chunkSize: Int = 64
-    ) async -> ObjCFieldNameIndex
+    /// Harvests the instance variables of `images` one after another, inside
+    /// a signpost interval, and logs how many images it read and how long it took.
+    static func harvestingInstanceVariables(ofSharedCacheImages images: [MachOFile]) -> ObjCFieldNameIndex
 }
 
 // Sections/ObjC/RuntimeObjCSectionFactory.swift
@@ -249,7 +248,9 @@ init(
     harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil   // nil: harvest catalog.sharedCacheImageFiles()
 )
 private var fieldNameIndexTask: Task<ObjCFieldNameIndex, Never>?
-/// The engine's field name index, harvested on the first call and shared by every later one.
+/// Starts the engine's one harvest unless it has started; called first thing in every section build.
+private func startFieldNameHarvestIfNeeded()
+/// The engine's field name index: the value of that harvest, started now if no section build started it.
 func fieldNameIndex() async -> ObjCFieldNameIndex
 
 // Sections/ObjC/RuntimeObjCSection.swift
@@ -287,7 +288,8 @@ struct CGPoint {
 ### 用户可见变化
 
 - 结构体与联合体的声明带上字段名：内容区、单个与批量导出、Find、MCP 的接口工具、命令行的 `interface`。抽样里约三成缺名定义补全，常用的 `CGPoint`、`CGRect`、`_NSRange`、`CATransform3D`、`CGAffineTransform` 都在其中。
-- 每个引擎第一次打开结构体（或第一次为含结构体的镜像建 Find 语料）时多等一次收集，目标 1 秒以内；之后不再等。打开类、协议、类别不受影响。
+- 每个引擎在第一次索引镜像后于后台收集一次，Ultra 上串行约 1.6 秒（release）。引擎刚起来就去打开结构体（或为含结构体的镜像建 Find 语料）时会等它剩下的部分，之后不再等；打开类、协议、类别不受影响。
+- 每个提供引擎的进程（local service、Catalyst service、每个文件的 service 等）因此多花一次约 1.6 秒的 CPU 与常驻的收集结果内存，即使用户从不打开结构体。
 - 界面不变；原来打印 `x0` 的地方可能变成真名，Find 里按 `x0` 搜到的结果会相应变少。
 
 ### 可发现性
@@ -343,12 +345,12 @@ struct CGPoint {
    - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
      库的全量测试有两处失败，`origin/next` 上同样复现：`MachOObjCSectionTests.swift:343` 强制解包 nil、`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut`。
 
-3. **RV：每个引擎收集一次，结构体打印用上**（完成）—— 改动地图 RuntimeViewerCore 第 1–9 行
+3. **RV：每个引擎收集一次，结构体打印用上**（改方案后重做）—— 改动地图 RuntimeViewerCore 第 1–9 行
    - 依赖：2
    - 行为：
      - `processCatalogListsHostSharedCacheFiles`
      - `fileCatalogListsItsCacheImageFiles`
-     - `concurrentHarvestEqualsSequentialHarvest`
+     - `factoryStartsHarvestWithItsFirstSectionBuild`
      - `factoryHarvestsOnceForManyStructPrints`
      - `classInterfaceDoesNotWaitForHarvest`
      - `structInterfaceUsesHarvestedNames`
@@ -366,8 +368,8 @@ struct CGPoint {
    - 证据：Ultra，临时 workspace（RV `6d1e8895`，MachOObjCSection 指向 `cb96e1d` 的检出），`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build … -scheme 'RuntimeViewer macOS' -configuration Debug … -IDEEnableNewPackagePIFBuilder=NO EXCLUDED_ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO` → 退出码 0，`** BUILD SUCCEEDED ** [192.623 sec]`。
      本机在 `Documentations/Wiki/` 下照跑链接检查 → 退出码 0。
 
-C1. **检查点：真实框架打印出真名，首次等待达标** —— 依赖：步骤 3、4
-   - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`）；有歧义的不借名由库的 `structDefinitionIgnoresAmbiguousSuppliedNames` 在真实的 Foundation 上验证，RV 走的是同一个构建器；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
+C1. **检查点：真实框架打印出真名，收集耗时达标** —— 依赖：步骤 3、4
+   - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`）；有歧义的不借名由库的 `structDefinitionIgnoresAmbiguousSuppliedNames` 在真实的 Foundation 上验证，RV 走的是同一个构建器；引擎收集完之后第一次打印结构体与第二次的耗时差 ≤ 0.25 秒；另在同一进程里单独量一次串行收集整份 cache，≤ 2.5 秒 → 退出码 0，测试输出记下实际耗时。提前开始收集由步骤 3 的 `factoryStartsHarvestWithItsFirstSectionBuild` 验证。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
    - 证据：
 
 ## 实测结果
@@ -375,6 +377,8 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 实现后填写。
 
 ## 后续项
+
+- **并发收集**：MachOKitExtensions 去掉地址换算上的全局锁之后，再把收集改回分批并发，Ultra 上 28 核应能压到零点几秒。
 
 - **在 iOS 上实测收集**：iOS、visionOS 的进程内引擎若读得到 cache 文件，第一次打印结构体会在设备上收集整份 cache，耗时与内存还没量过（要模拟器或真机）。
 
@@ -391,7 +395,7 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 |------|------|------|
 | 2026-12-15 | Created as Draft | 头文件里的结构体字段多是 `x0`、`x1`。先做不依赖外部数据的一步：从整个 shared cache 的实例变量编码借名字；靠头文件的匿名结构体与 typedef 名留给下一份提案。 |
 | 2026-12-15 | 可选工序：用了带验收、做小实验，没用独立方案对比 | 用户选择。 |
-| 2026-12-15 | 只收 shared cache 的镜像，第一次打印结构体时收集并等待 | 输出只由 cache 决定、第一次打印就是最终结果，不必加数据变化事件与语料 variant。 |
+| 2026-12-15 | 只收 shared cache 的镜像，结构体打印等收集完 | 输出只由 cache 决定、第一次打印就是最终结果，不必加数据变化事件与语料 variant。 |
 | 2026-12-15 | 不存派生数据 | 小实验串行 1.6 秒、峰值内存 48 MB，不值得新增按系统存放的产物。 |
 | 2026-12-15 | 同一 tag 与布局有两套以上字段名时不借 | 实测有 5 个；错的名字比 `x0` 更误导。 |
 | 2026-12-15 | 本进程的引擎从文件读本机 cache | 小实验量的就是这条路，文件引擎也走同一条；从内存读留作后续项。 |
@@ -411,3 +415,5 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 | 2026-12-15 | `RuntimeObjCSection.factory` 改为 `nonisolated let`（internal）；计时用 `DispatchTime` | 语料打印在另一个文件里也要拿收集结果；包最低支持 macOS 10.15，`ContinuousClock` 要 macOS 13。 |
 | 2026-12-15 | 收集结束的日志只记镜像数、耗时和是否收到带名定义 | `ObjCFieldNameIndex` 只公开 `isEmpty`，为一条日志不值得加公开的计数。 |
 | 2026-12-15 | 第 1 轮自审：1 条一般、5 条建议，修 3 条、不修 3 条 | 裁决见 [KnownIssues](../KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md)；C1 的歧义一项改由库的渲染测试在真实的 Foundation 上验证，cache 里没有已知的、某个镜像列出且有歧义的定义。 |
+| 2026-12-15 | 改为串行收集，引擎第一次建 section 时就在后台开始；C1 的目标从「首次多等 ≤ 1 秒」改为「收集 ≤ 2.5 秒、收完后打印不再多等」 | C1 实测首次多等 2.56 秒：并发被上游的全局锁拖得比串行还慢，读内存里的 cache 更慢。用户在三个做法里选了这个（另两个：照旧首次打印时串行收、接受约 2 秒等待；先去上游去掉锁）。代价是每个引擎进程即使不看结构体也多花约 1.6 秒 CPU。 |
+| 2026-12-15 | 否：读内存里映射的 cache（`MachOImage`）代替读文件 | 实测串行 2.71 秒、并发 2.2 秒，都比读文件串行的 1.6 秒慢。 |
