@@ -78,13 +78,9 @@ struct RuntimeProcessImageCatalog: RuntimeImageCatalog {
 
     /// The images of this Mac's dyld shared cache, read from the files of the
     /// process's one opening of it (`FullDyldCache.cachedHost`) — the cache
-    /// dyld maps into this process. Empty where the cache's files cannot be
+    /// dyld maps into this process. `nil` where the cache's files cannot be
     /// read, as in a sandboxed process.
-    func sharedCacheImageFiles() -> [MachOFile] {
-        guard let hostCache = FullDyldCache.cachedHost else { return [] }
-        var seenImagePaths: Set<String> = []
-        return hostCache.machOFiles().filter { machOFile in
-            seenImagePaths.insert(machOFile.imagePath).inserted
-        }
+    func sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles? {
+        FullDyldCache.cachedHost.map(RuntimeSharedCacheImageFiles.init(of:))
     }
 }

@@ -5,17 +5,23 @@ import Testing
 
 /// Checkpoint C1 of proposal `objc-struct-field-names-from-shared-cache`:
 /// structs of real frameworks print the field names the rest of this Mac's
-/// dyld shared cache gives them, and the first struct an engine prints waits
-/// at most a second longer than the next one for the harvest.
+/// dyld shared cache gives them, a struct printed once the engine's harvest
+/// is done waits no longer than any other, and harvesting the whole cache
+/// takes at most 2.5 seconds.
 ///
 /// One run, in a process of its own (an exit test) so that the engine's
-/// harvest starts with this measurement, prints through an in-process
-/// `.local` engine:
+/// harvest starts with this measurement, through an in-process `.local`
+/// engine:
 ///
-/// - Foundation's `CGPoint` first — Foundation has no `CGPoint` instance
-///   variable of its own, so its names come from the harvest — timed;
-/// - QuartzCore's `CATransform3D` next, timed: the harvest is done by then;
-/// - CoreFoundation's `_NSRange`.
+/// - loading Foundation, QuartzCore and CoreFoundation builds the engine's
+///   first sections, which starts its harvest; the run then waits for the
+///   harvest, timed;
+/// - Foundation's `CGPoint` is printed first — Foundation has no `CGPoint`
+///   instance variable of its own, so its names come from the harvest —
+///   then QuartzCore's `CATransform3D`, both timed, then CoreFoundation's
+///   `_NSRange`;
+/// - last, the whole cache is harvested once more on its own — directly, not
+///   through the process's shared harvest, which is done by then — timed.
 ///
 /// Run it with `RUNTIMEVIEWER_STRUCT_FIELD_NAME_ACCEPTANCE=1`, in a Release
 /// build (`-c release -Xswiftc -enable-testing`): a Debug build reads the
@@ -26,13 +32,21 @@ import Testing
     .enabled(if: ObjCStructFieldNameAcceptance.isEnabled, "set RUNTIMEVIEWER_STRUCT_FIELD_NAME_ACCEPTANCE=1 to run")
 )
 struct ObjCStructFieldNameAcceptanceTests {
-    @Test("Real frameworks' structs print borrowed field names, and the first print waits at most a second for them")
+    @Test("Real frameworks' structs print borrowed field names, a print after the harvest waits for nothing, and the harvest takes at most 2.5 seconds")
     func printsBorrowedFieldNames() async {
-        let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent, \.standardErrorContent]) {
-            try await ObjCStructFieldNameAcceptance.measure()
+        let reportURL = ObjCStructFieldNameAcceptance.reportURL(forParentProcess: getpid())
+        try? FileManager.default.removeItem(at: reportURL)
+        defer { try? FileManager.default.removeItem(at: reportURL) }
+
+        let result = await #expect(processExitsWith: .success, observing: [\.standardErrorContent]) {
+            await ObjCStructFieldNameAcceptance.measure()
         }
-        if let standardOutputContent = result?.standardOutputContent {
-            print(String(decoding: standardOutputContent, as: UTF8.self), terminator: "")
+        // The child writes its measurements and failures to the report file
+        // too: a failed exit test returns no result to read its output from.
+        if let report = try? String(contentsOf: reportURL, encoding: .utf8) {
+            print(report, terminator: "")
+        } else {
+            print("The acceptance child wrote no report; it ended before measuring anything.")
         }
         // A crash in the child shows only as an exit status; its backtrace is here.
         if let result {
@@ -53,25 +67,90 @@ enum ObjCStructFieldNameAcceptance {
 
     static let coreFoundationPath = "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
 
-    /// How much longer the first struct print may take than the second.
-    static let firstPrintAllowance: Duration = .seconds(1)
+    /// How much longer the first struct print after the harvest may take than
+    /// the second.
+    static let firstPrintAllowance: Duration = .milliseconds(250)
+
+    /// How long harvesting the whole cache may take.
+    static let harvestAllowance: Duration = .milliseconds(2500)
 
     static var isEnabled: Bool {
         ProcessInfo.processInfo.environment[environmentKey] == "1"
+    }
+
+    /// Where the child started by the test process `parentProcessIdentifier`
+    /// writes its report: both find it without passing anything to the other.
+    static func reportURL(forParentProcess parentProcessIdentifier: pid_t) -> URL {
+        URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("runtime-viewer-struct-field-name-acceptance-\(parentProcessIdentifier).txt")
     }
 
     struct Failure: Error, CustomStringConvertible {
         let description: String
     }
 
-    static func measure() async throws {
+    /// The child's measurements and failures, printed and written to the
+    /// report file as they come.
+    private final class Report {
+        private(set) var failures: [String] = []
+
+        private var lines: [String] = []
+
+        func record(_ line: String) {
+            print(line)
+            lines.append(line)
+        }
+
+        func fail(_ failure: String) {
+            failures.append(failure)
+            record("FAILED: \(failure)")
+        }
+
+        /// Writes the report and ends the process, unsuccessfully when
+        /// anything failed: an error thrown out of an exit test ends it with
+        /// a trap that tells nothing.
+        func finish() -> Never {
+            record(failures.isEmpty ? "PASSED" : "FAILED: \(failures.count) check(s)")
+            let reportURL = ObjCStructFieldNameAcceptance.reportURL(forParentProcess: getppid())
+            try? (lines.joined(separator: "\n") + "\n").write(to: reportURL, atomically: true, encoding: .utf8)
+            fflush(stdout)
+            exit(failures.isEmpty ? EXIT_SUCCESS : EXIT_FAILURE)
+        }
+    }
+
+    static func measure() async {
+        let report = Report()
+        do {
+            try await measure(into: report)
+        } catch {
+            report.fail("\(error)")
+        }
+        report.finish()
+    }
+
+    private static func measure(into report: Report) async throws {
         let engine = RuntimeEngine(source: .local, engineID: "struct-field-name-acceptance")
         try await engine.connect()
-        for imagePath in [foundationPath, quartzCorePath, coreFoundationPath] {
-            try await engine.loadImage(at: imagePath)
+        // Another module reads an actor's constant only across the actor.
+        let objcSectionFactory = await engine.objcSectionFactory
+        guard let factory = objcSectionFactory as? RuntimeObjCSectionFactory<RuntimeLoadedImageReading> else {
+            throw Failure(description: "the .local engine's Objective-C section factory reads no loaded images: \(type(of: objcSectionFactory))")
         }
 
         let clock = ContinuousClock()
+        let loadStartInstant = clock.now
+        for imagePath in [foundationPath, quartzCorePath, coreFoundationPath] {
+            try await engine.loadImage(at: imagePath)
+        }
+        report.record("load-images.seconds=\(seconds(clock.now - loadStartInstant))")
+
+        let harvestWaitStartInstant = clock.now
+        let engineFieldNameIndex = await factory.fieldNameIndex()
+        report.record("wait-for-engine-harvest.seconds=\(seconds(clock.now - harvestWaitStartInstant))")
+        if engineFieldNameIndex.isEmpty {
+            report.fail("the engine's harvest found no named definition")
+        }
+
         let firstStartInstant = clock.now
         let pointText = try await structText(named: "CGPoint", in: foundationPath, engine: engine)
         let firstPrintDuration = clock.now - firstStartInstant
@@ -82,30 +161,42 @@ enum ObjCStructFieldNameAcceptance {
 
         let rangeText = try await structText(named: "_NSRange", in: coreFoundationPath, engine: engine)
 
-        print("first-print.seconds=\(seconds(firstPrintDuration))")
-        print("second-print.seconds=\(seconds(secondPrintDuration))")
-        print("first-print-extra.seconds=\(seconds(firstPrintDuration - secondPrintDuration))")
-        print("Foundation.CGPoint:\n\(pointText)")
-        print("QuartzCore.CATransform3D:\n\(transformText)")
-        print("CoreFoundation._NSRange:\n\(rangeText)")
+        report.record("first-print.seconds=\(seconds(firstPrintDuration))")
+        report.record("second-print.seconds=\(seconds(secondPrintDuration))")
+        report.record("first-print-extra.seconds=\(seconds(firstPrintDuration - secondPrintDuration))")
+        report.record("Foundation.CGPoint:\n\(pointText)")
+        report.record("QuartzCore.CATransform3D:\n\(transformText)")
+        report.record("CoreFoundation._NSRange:\n\(rangeText)")
 
-        var failures: [String] = []
         if !(pointText.contains("double x;") && pointText.contains("double y;")) {
-            failures.append("Foundation's CGPoint has no x / y")
+            report.fail("Foundation's CGPoint has no x / y")
         }
         if !(transformText.contains("double m11;") && transformText.contains("double m44;")) {
-            failures.append("QuartzCore's CATransform3D has no m11 / m44")
+            report.fail("QuartzCore's CATransform3D has no m11 / m44")
         }
         if !(rangeText.contains("unsigned long long location;") && rangeText.contains("unsigned long long length;")) {
-            failures.append("CoreFoundation's _NSRange has no location / length")
+            report.fail("CoreFoundation's _NSRange has no location / length")
         }
         if firstPrintDuration - secondPrintDuration > firstPrintAllowance {
-            failures.append("the first struct print took \(seconds(firstPrintDuration - secondPrintDuration)) s longer than the second")
+            report.fail("the first struct print after the harvest took \(seconds(firstPrintDuration - secondPrintDuration)) s longer than the second, more than \(seconds(firstPrintAllowance)) s")
+        }
+
+        let listingStartInstant = clock.now
+        let cacheImageFiles = RuntimeProcessImageCatalog().sharedCacheImageFiles()?.imageFiles ?? []
+        let listingDuration = clock.now - listingStartInstant
+        let harvestStartInstant = clock.now
+        let separateFieldNameIndex = ObjCFieldNameIndex.harvestingInstanceVariables(ofSharedCacheImages: cacheImageFiles)
+        let harvestDuration = clock.now - harvestStartInstant
+        report.record("separate-harvest.images=\(cacheImageFiles.count)")
+        report.record("separate-harvest.list-images.seconds=\(seconds(listingDuration))")
+        report.record("separate-harvest.seconds=\(seconds(harvestDuration))")
+        if listingDuration + harvestDuration > harvestAllowance {
+            report.fail("listing and harvesting the whole cache took \(seconds(listingDuration + harvestDuration)) s, more than \(seconds(harvestAllowance)) s")
+        }
+        if separateFieldNameIndex != engineFieldNameIndex {
+            report.fail("the separate harvest found other field names than the engine's")
         }
         withExtendedLifetime(engine) {}
-        guard failures.isEmpty else {
-            throw Failure(description: failures.joined(separator: "; "))
-        }
     }
 
     /// The printed declaration of the C struct named `name` that `imagePath`

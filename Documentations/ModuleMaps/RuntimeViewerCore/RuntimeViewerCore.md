@@ -20,7 +20,7 @@
 | 上游（产品） | 它提供什么 | RuntimeViewer 自己做什么 |
 |------|------|------|
 | MachOKit | 读 Mach-O 与 dyld shared cache | 镜像目录、路径规范化、dlopen（`Images/`） |
-| MachOObjCSection（`ObjCIndexing`、`ObjCDeclarationRendering`、`ObjCInterface`、`ObjCOutputTransformer`…） | 解析 ObjC 元数据；整段 `@interface` 的拼装与渲染（`ObjCInterfaceBuilder`）；`ObjCGenerationOptions` | 翻译成 `RuntimeObject`；反向关系表 `RuntimeObjCRelationshipTables`；每个引擎把整个 shared cache 的结构体字段名并发收集一次（`ObjCFieldNameIndex` 在上游） |
+| MachOObjCSection（`ObjCIndexing`、`ObjCDeclarationRendering`、`ObjCInterface`、`ObjCOutputTransformer`…） | 解析 ObjC 元数据；整段 `@interface` 的拼装与渲染（`ObjCInterfaceBuilder`）；`ObjCGenerationOptions` | 翻译成 `RuntimeObject`；反向关系表 `RuntimeObjCRelationshipTables`；每个进程对每份 shared cache 在后台串行收集一次结构体字段名，同一份 cache 上的引擎共用（`ObjCFieldNameIndex` 在上游） |
 | MachOSwiftSection（`SwiftIndexing`、`SwiftPrinting`、`SwiftSpecialization`、`SwiftObjCInterop`、`SwiftPrivateDiscriminators`…） | Swift 元数据索引、声明打印、泛型特化、ObjC 与 Swift 两面配对、私有鉴别器 | 选项映射、对象树、按对象缓存接口、长类型拆行 |
 | MachOKitExtensions（`CPlusPlusSymbols`、`MachODependencies`） | 按作用域归类的 C++ 符号、从 RTTI 与 vtable 恢复的类；依赖与 rpath | C++ 对象树与打印器（`Sections/CPlusPlus/`，全在 RuntimeViewer） |
 | swift-semantic-string（`OutputTransformer`、`Semantic`） | 带语义标注的文本、Transformer 模块 | `Transformer.Configuration` 把三个 Transformer 模块的设置合成一份 |
@@ -47,7 +47,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 ├── Objects/                RuntimeObject、RuntimeObjectKey、种类、属性标志、成员地址、加载进度
 ├── Interfaces/             RuntimeObjectInterface、生成选项、回包的线上格式、注释结构
 ├── Sections/               三种 section 的协议、RuntimeSectionBuild
-│   ├── ObjC/  Swift/  CPlusPlus/    每张镜像一个 section actor，加 factory 与索引器 / 打印器；ObjC 另有结构体字段名的并发收集
+│   ├── ObjC/  Swift/  CPlusPlus/    每张镜像一个 section actor，加 factory 与索引器 / 打印器；ObjC 另有结构体字段名的收集
 ├── Relationships/          Inspector 的子类与遵循者、父类链、协议树、Find 的关系树
 ├── Specialization/         泛型特化
 ├── Bookmarks/              书签与书签作用域
@@ -121,7 +121,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 1. `objects(in:includesCPlusPlusObjects:)` 发 `ObjectsInImageCommand`：单镜像命令，标了前台加载与索引；C++ 的两个字段只在为 true 时才编码 — `RuntimeEngine.swift:1457`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift:161`
 2. 服务方：前台加载包在 `performingForegroundLoad` 里，后台索引暂停发新任务 — `RuntimeEngine.swift:1507`
 3. 先规范化路径（模拟器的 `DYLD_ROOT_PATH`）— `RuntimeEngine.swift:1565`
-4. ObjC section：factory 有缓存就返回，没有就由 `RuntimeSectionBuild` 建一次，后到的请求也收到进度 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSectionFactory.swift:69`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeSectionBuild.swift:30`
+4. ObjC section：factory 有缓存就返回，没有就由 `RuntimeSectionBuild` 建一次，后到的请求也收到进度；每次建 section 先确保引擎的字段名收集已在后台开始（见第 6 节） — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSectionFactory.swift:128`、`:173`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeSectionBuild.swift:30`
 5. ObjC 对象按 C struct、union、class、protocol、category 的顺序产出 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:97`
 6. Swift section 同理，拼出根类型、协议、`@objc` 协议、extension 与 conformance — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:285`
 7. 没要 C++ 就到此为止；要了才建 C++ section — `RuntimeEngine.swift:1581`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift:40`
@@ -133,9 +133,10 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 2. `_interface` 按种类分派 — `RuntimeEngine.swift:866`
 3. Swift：先等打印闸门（一次只打印一种配置），再映射选项（配置变了清缓存），打印并按对象缓存 — `RuntimeSwiftSection.swift:475`、`:1916`
 4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder`。类、协议、category 经本镜像「闲置即放」的解析会话打印：接连到来的打印（导出逐个对象发请求）共用父类与协议的解析结果，最后一次打印约 2 秒后无新请求就释放；建语料用自己的会话、不碰它 — `RuntimeObjCSection.swift:173`、`RuntimeObjCIdleResolutionSession.swift`
-5. ObjC 的结构体与联合体打印前先等引擎的字段名收集（`RuntimeObjCSectionFactory.fieldNameIndex()`），再把结果交给 `ObjCInterfaceBuilder`：本镜像没给名字的字段，向整个 shared cache 里拿它声明过实例变量的镜像借。每个引擎只在第一次打印结构体时收一次，之后都等同一个任务；类、协议、category 不等 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:189`、`RuntimeObjCSectionFactory.swift:81`
-   - 收哪些镜像由镜像目录决定（`sharedCacheImageFiles()`，没有默认实现）：本进程与框架实例读本机 cache 的文件，文件引擎读它打开或配对的那份；cache 之外的镜像不收，所以同一份 cache 上每次打印都一样 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift:85`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeProcessImageCatalog.swift:83`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift:316`
-   - 镜像分批放进 task group 并发读，按批次顺序合并，结果与串行相同 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift:15`
+5. ObjC 的结构体与联合体打印前先等引擎的字段名收集（`RuntimeObjCSectionFactory.fieldNameIndex()`），再把结果交给 `ObjCInterfaceBuilder`：本镜像没给名字的字段，向整个 shared cache 里拿它声明过实例变量的镜像借。每个引擎第一次建 section 时以 utility 优先级在后台要这份收集，所以通常在打开结构体之前就已收完；之后的打印都等同一个任务，没有 section 建过时由第一次打印开始；类、协议、category 不等 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:189`、`RuntimeObjCSectionFactory.swift:88`、`:99`
+   - 收集按 cache 在进程里共用：`RuntimeSharedCacheFieldNameHarvests` 以 cache 主文件的 UUID 为键，同一个键只起一个后台任务，后来的引擎等它；结果常驻进程，不随引擎释放。没有 cache 时得到空结果。测试注入的收集闭包只属于那个 factory，不经这张表 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeSharedCacheFieldNameHarvests.swift:33`、`:48`
+   - 收哪些镜像由镜像目录决定（`sharedCacheImageFiles()`，没有默认实现，交出 cache 的镜像与 UUID，即 `RuntimeSharedCacheImageFiles`；没有 cache 时为 `nil`）：本进程与框架实例读本机 cache 的文件，文件引擎读它打开或配对的那份；cache 之外的镜像不收，所以同一份 cache 上每次打印都一样 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift:86`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeProcessImageCatalog.swift:83`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift:325`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeSharedCacheImageFiles.swift:13`
+   - 一个镜像接一个串行读，包在 signpost 区间里，收完记一条 `.info` 日志（镜像数、耗时、有没有收到带名定义）。不并发：读 cache 文件时每次地址换算都要过 MachOKitExtensions 里全进程共用的锁，并发反而更慢 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift:17`
 6. 本镜像里没有定义时去别的镜像找：Swift 按 mangled 名、ObjC 按类名或协议名、C++ 按 typeinfo — `RuntimeEngine.swift:885`、`:899`、`:925`
 7. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
 8. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`

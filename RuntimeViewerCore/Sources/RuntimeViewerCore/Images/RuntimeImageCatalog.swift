@@ -75,14 +75,15 @@ protocol RuntimeImageCatalog<Reading>: Sendable {
 
     /// The images of the dyld shared cache this catalog's images come from,
     /// read from the cache's files, one per install name in the cache's
-    /// order: where the field names of C structs and unions are harvested
-    /// from (`RuntimeObjCSectionFactory.fieldNameIndex()`). Empty when there
-    /// is no such cache or its files cannot be read.
+    /// order, with the cache's UUID: where the field names of C structs and
+    /// unions are harvested from (`RuntimeObjCSectionFactory.fieldNameIndex()`),
+    /// once per process and cache (`RuntimeSharedCacheFieldNameHarvests`).
+    /// `nil` when there is no such cache or its files cannot be read.
     ///
     /// No default: a new catalog has to say which cache, if any, its images
     /// come from, or what an engine over it prints would depend on images
     /// outside that cache.
-    func sharedCacheImageFiles() -> [MachOFile]
+    func sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles?
 
     /// Where MachOSwiftSection looks for the images the image at `imagePath`
     /// links when it reads one from a file: the Swift indexer's dependency

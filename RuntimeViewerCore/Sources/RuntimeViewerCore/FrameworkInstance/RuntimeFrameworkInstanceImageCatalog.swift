@@ -134,7 +134,7 @@ final class RuntimeFrameworkInstanceImageCatalog: RuntimeImageCatalog {
     /// The service maps this Mac's dyld shared cache like any other process,
     /// though the instance borrows those images from My Mac rather than
     /// listing them.
-    func sharedCacheImageFiles() -> [MachOFile] {
+    func sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles? {
         processCatalog.sharedCacheImageFiles()
     }
 
