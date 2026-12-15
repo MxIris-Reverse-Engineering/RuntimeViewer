@@ -3,7 +3,7 @@
 - **核对基准**: `be8e9fd5`（`next`，提交于 2026-12-08）——下面每个 `file:line` 与数字都对照过这个 commit，之后的改动从这里对账
 - **所属**: [RuntimeViewerCore 包总览](README.md)
 - **规则**: 根目录 `AGENTS.md` 的 *Injection commands* 一节（交叉引用命令同样适用）与 Development Guideline 第 8 条（命令扩展）、`RuntimeViewerCore/Sources/AGENTS.md`（每个命令声明路由）
-- **提案**: [0056-cross-references](../../Evolutions/0056-cross-references.md)；常驻内存与按需预建见 0065、0066；分两层、只进官方构建见 [交叉引用只进官方构建](../../Evolutions/draft-cross-references-official-builds-only.md)（核对基准之后的改动，下文涉及它的地方只写文件与符号，不写行号）
+- **提案**: [0056-cross-references](../../Evolutions/0056-cross-references.md)；常驻内存与按需预建见 0065、0066；分两层、只进官方构建见 [交叉引用只进官方构建](../../Evolutions/0134-cross-references-official-builds-only.md)（核对基准之后的改动，下文涉及它的地方只写文件与符号，不写行号）
 
 ## 这是什么
 

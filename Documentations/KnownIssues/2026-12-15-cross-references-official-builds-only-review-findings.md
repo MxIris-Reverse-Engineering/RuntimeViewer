@@ -1,6 +1,6 @@
 # 2026-12-15 交叉引用只进官方构建的自审
 
-来由：提案 [`cross-references-official-builds-only`](../Evolutions/draft-cross-references-official-builds-only.md)
+来由：提案 [`cross-references-official-builds-only`](../Evolutions/0134-cross-references-official-builds-only.md)
 实现完成后，对 `feature/cross-references-official-builds-only` 相对 `next`（`8fae3c49`，提交提案的那个提交）的全部改动做多轮独立审查：
 每轮新开一个审查者，只给 diff 范围、提案、agent 指令文件与已裁决清单。每条发现按四问核实：能否复现、`next` 上有没有、
 值不值得修、以前修过没有。涉及的代码与文档都是这条分支新写或新改的，或者因这条分支前移依赖而过时，所以「`next` 上有没有」一律是没有；

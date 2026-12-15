@@ -1,7 +1,7 @@
 # 使用指南：`runtime-viewer-cli`
 
 - **面向**: 在终端或脚本里查本机运行时的人；把 RuntimeViewer 接进 agent 工作流的人
-- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的六个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/draft-cross-references-official-builds-only.md)
+- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的六个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
 - **最后更新**: 2026-12-15
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像

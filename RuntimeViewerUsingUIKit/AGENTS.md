@@ -152,7 +152,7 @@ yourself**: change the history with a route, and the screen follows it.
 - Back to the sidebar's root leaves the content pane as it is, as on the Mac.
 
 Background: `Documentations/Evolutions/0116-app-core-off-macos-gate.md`,
-`Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`, `Documentations/Evolutions/draft-ios-editor-tab-strip.md`.
+`Documentations/Evolutions/0128-ios-tabs-history-and-content-jumps.md`, `Documentations/Evolutions/0131-ios-editor-tab-strip.md`.
 
 ## Sidebar navigators
 
@@ -160,7 +160,7 @@ Each sidebar level — the image list, and an image's objects — is a `SidebarN
 segmented control of navigators under the navigation bar (RuntimeViewerUI's `NavigatorSwitcherView`, the
 selected segment filled with the tint colour as the Mac's is with the accent colour) and the navigator on
 screen 8 points below it, in the Mac's order: the level's list, the bookmarks, Find and the Report. Background:
-`Documentations/Evolutions/draft-ios-sidebar-navigators.md`.
+`Documentations/Evolutions/0132-ios-sidebar-navigators.md`.
 
 - **The navigators share one set of margins and one filter field.** The switcher, the fields and the rows
   sit 16 points from the sidebar's sides; a list spans the page and lets its sidebar appearance inset the

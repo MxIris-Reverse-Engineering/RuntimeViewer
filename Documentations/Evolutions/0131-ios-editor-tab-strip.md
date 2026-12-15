@@ -1,11 +1,11 @@
-# Draft - iOS 的编辑区标签条
+# 0131 - iOS 的编辑区标签条
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-14
 - **最后更新**: 2026-12-15
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第五步「5a 导航」里的标签部分：0128 用菜单先顶上，这一篇换成 Mac 那样的标签条；与 5e 的多栏编辑区无关，标签条属于栏，以后多栏时每栏一条）
-- **关联提案**: [0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的标签与历史，导航栏上的标签按钮由本篇取代）、[0118-appkitplus-tab-bar](0118-appkitplus-tab-bar.md)（Mac 编辑栏的标签栏，行为照它）、[0076-editor-panes](0076-editor-panes.md)（标签模型）、[draft-ios-sidebar-navigators](draft-ios-sidebar-navigators.md)（同批的另一篇：iOS 侧栏的书签、Find 与 Report）
+- **关联提案**: [0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的标签与历史，导航栏上的标签按钮由本篇取代）、[0118-appkitplus-tab-bar](0118-appkitplus-tab-bar.md)（Mac 编辑栏的标签栏，行为照它）、[0076-editor-panes](0076-editor-panes.md)（标签模型）、[0132-ios-sidebar-navigators](0132-ios-sidebar-navigators.md)（同批的另一篇：iOS 侧栏的书签、Find 与 Report）
 - **实现分支 / PR**: `feature/ios-editor-tab-strip`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-IOSEditorTabStrip`
 - **配套文档**: 无单独文档；规则写进 `RuntimeViewerUsingUIKit/AGENTS.md` 的 Navigation 一节；自审记录 [`KnownIssues/2026-12-14-ios-editor-tab-strip-review-findings.md`](../KnownIssues/2026-12-14-ios-editor-tab-strip-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
@@ -352,6 +352,13 @@ view.bringSubviewToFront(tabStripView)
 
 **没做的验证**：点选、长按标签的菜单、拖动排序、关闭按钮、「+」与 iPad 键盘命令；iOS 18–25 上折叠时的嵌套（本机没有这几个运行时）；手指侧滑返回到一半取消。
 
+**合进 `next` 后的落地验证**（2026-12-15，Ultra，Xcode 27.2）：0131–0134 四篇与起始页最近对象的修复一起合进 `next`，MachOObjCSection 改钉推送后的 `next`。
+
+- `RuntimeViewer-Debug.xcworkspace` 的 `RuntimeViewer macOS`（Debug-arm64e）与 `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，编译参数带 `-DSwiftDisassembler`）都 `BUILD SUCCEEDED`。
+- 开源工作区按 CI 的方式从空白解析（不带锁文件），编 `RuntimeViewer macOS`（Debug）`BUILD SUCCEEDED`，日志里没有出现 swift-disassembler。
+- 官方配置（`--traits SwiftDisassembler`）的 AppCore 与 AppUI 全量：1,276 条与 386 条，与上面的 App 构建同时跑，13 个套件有失败。逐个单独重跑，只有 `TitleActivityIndicatorTests` 悬停时副标题那条仍红，它在基线上就红；其余 12 个套件全过。
+- 合并时改过的 `RuntimeObjectActionTests`，连同 `IndexingSettingsFooterTests`、`CrossReferenceAvailabilityTests`，在开源与官方两种配置下单独跑都通过。
+
 ## 后续项
 
 - iPadOS 菜单栏里的 Tab 菜单（New Tab、Close Tab、Show Previous / Next Tab），与其他菜单项一起做。
@@ -381,3 +388,4 @@ view.bringSubviewToFront(tabStripView)
 | 2026-12-14 | 第 3 轮自审后：单标签测试改为直接断言没有相邻标签，两个属性改 private，镜像类标签用种类的颜色，标签条封顶动态字体 | 文档对已在前面的标签本就不发路由，原测试抓不住缺失的守卫；其余见 KnownIssues 的 TS.19–TS.22 |
 | 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 22 条，全部已修或已裁决；最后一轮的修复没有复审 |
 | 2026-12-15 | 当前标签画成了直角矩形，改为胶囊自己在排版时按高度取圆角 | 用户看过界面后指出布局不好看，截图里选中的标签是直角。原写法在单元格的 `layoutSubviews` 里读胶囊的高度，那时 Auto Layout 还没给胶囊定框，高度是 0。包测试只在 macOS 上跑，UIKit 视图没有落点，靠模拟器截图核对；全仓没有同类写法 |
+| 2026-12-15 | Implemented | 用户看过界面后要求收尾，与 0132、0133、0134 一起推进 `next`；合并后的落地验证见「实测结果」。不另写使用指南或实现说明：规则已写进 `RuntimeViewerUsingUIKit/AGENTS.md`；没有新术语 |

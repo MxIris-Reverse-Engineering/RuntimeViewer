@@ -1,13 +1,13 @@
-# Draft - 交叉引用只进官方构建：改接私有的 swift-disassembler
+# 0134 - 交叉引用只进官方构建：改接私有的 swift-disassembler
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-15
 - **最后更新**: 2026-12-15
 - **所属愿景**: 无
 - **关联提案**: [0056 交叉引用](0056-cross-references.md)、[0066 语料与交叉引用按需准备](0066-on-demand-corpora-and-cross-references.md)、[0081 系统镜像的数据跨 engine 只存一份](0081-shared-cache-images-across-engines.md)；swift-disassembler 的 0001「把反汇编与代码交叉引用从开源库迁进 swift-disassembler」（私有仓库 `MxIris-Reverse-Engineering/swift-disassembler`，`Documentations/Evolutions/0001-move-disassembly-from-open-source-packages.md`）
 - **实现分支 / PR**: `feature/cross-references-official-builds-only`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: 无单独文档。规则在根 `AGENTS.md` 的「Official and open-source builds」；使用指南 [本地依赖](../Guides/LocalDependencies.md)、[Tuist 开发 workspace](../Guides/TuistDevelopment.md)、[命令行工具](../Guides/CommandLineInterface.md)；[RuntimeViewerCrossReferences 模块地图](../ModuleMaps/RuntimeViewerCore/RuntimeViewerCrossReferences.md)；用户手册 [Find and Cross References](../Wiki/Find-and-Cross-References.md)、[Command Line Interface](../Wiki/Command-Line-Interface.md)、[MCP Integration](../Wiki/MCP-Integration.md)、[Settings Reference](../Wiki/Settings-Reference.md)、[Troubleshooting](../Wiki/Troubleshooting.md)；自审记录 [`KnownIssues/2026-12-15-cross-references-official-builds-only-review-findings.md`](../KnownIssues/2026-12-15-cross-references-official-builds-only-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -738,6 +738,13 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 - 两种工作区的 App 构建在检查点 C2（`9b5e9a9a`）做过：开源 App 不带分析、检查失败，官方 App 带分析、检查通过（1,700 个符号）。之后的提交只改了包里的文字、测试、MCP 的启动顺序与脚本，包级构建与测试覆盖了它们；收尾时 Ultra 连不上 GitHub，App 没有重编。
 - 没做的验证：开源工作流与发版演练在 GitHub 上的真实运行（工作流合入默认分支前触发不了；发版演练要等 secret）；界面上隐藏入口的目视检查（「要你看」）。
 
+**合进 `next` 后的落地验证**（2026-12-15，Ultra，Xcode 27.2）：0131–0134 四篇与起始页最近对象的修复一起合进 `next`，MachOObjCSection 改钉推送后的 `next`。
+
+- `RuntimeViewer-Debug.xcworkspace` 的 `RuntimeViewer macOS`（Debug-arm64e）与 `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，编译参数带 `-DSwiftDisassembler`）都 `BUILD SUCCEEDED`。
+- 开源工作区按 CI 的方式从空白解析（不带锁文件），编 `RuntimeViewer macOS`（Debug）`BUILD SUCCEEDED`，日志里没有出现 swift-disassembler。
+- 官方配置（`--traits SwiftDisassembler`）的 AppCore 与 AppUI 全量：1,276 条与 386 条，与上面的 App 构建同时跑，13 个套件有失败。逐个单独重跑，只有 `TitleActivityIndicatorTests` 悬停时副标题那条仍红，它在基线上就红；其余 12 个套件全过。
+- 合并时改过的 `RuntimeObjectActionTests`，连同 `IndexingSettingsFooterTests`、`CrossReferenceAvailabilityTests`，在开源与官方两种配置下单独跑都通过。
+
 ## 后续项
 
 - MachOSwiftSection 0.29.0 发版、swift-disassembler 打出第一个 tag 后，RV 对两者改用版本号（`from:`）。到时 RuntimeViewerCore 对 MachOSwiftSection 的 `branch: "next"` 要一并改，否则根包的分支要求与 swift-disassembler 的版本要求要再核对一次能否解析。
@@ -747,6 +754,7 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 - 插件 skill 的失败码清单原本就漏了 `targetNotFound`，本提案只补了 `crossReferencesUnavailable`。
 - `SourceCommandTests.attachByProcessIdentifier` 时有时无地失败（基线上 3 次挂 1 次）：`EngineManagerSourceResolver.swift:229` 把每个 attach 阶段经一个单独的 `Task` 转发，进度可能乱序到达，用户在 stderr 上看到的进度也会乱序。与本提案无关，另修。
 - Tuist 工作区里 `RuntimeViewerCoreTests` 编不过：`ObjCIdleResolutionSessionTests.swift:8` 的 `@testable import ObjCIndexing` 报 `Unable to resolve Swift module dependency`。这个 import 来自 `next` 上已有的提交，推测是 Tuist 按 `-O`、关闭 testability 编第三方包所致，与本提案无关，测试 scheme 的 build-for-testing 因此没跑通。
+- 发版前确认 GitHub secret `SWIFT_DISASSEMBLER_READ_TOKEN` 已建好（只读 swift-disassembler 的细粒度 token），并做一次发版演练；组织级 secret 列不出来，落地时不知道建了没有。没有它，发版工作流取不到 swift-disassembler。
 - `RuntimeViewerServer.xcodeproj` 内工作区的锁文件在基线上就已过时（缺 capstone、swift-capstone、swift-type-indexing 等，swift-syntax 停在 601），本提案只前移了 MachOSwiftSection 一行。
 
 ## 决策日志
@@ -790,3 +798,4 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 | 2026-12-15 | 审查后：两个脚本区分没有权限与连不上 GitHub；README 写明怎样签名；手册改正自编 Debug 版设置不会带到发布版；MCPService 先记下 transport 再挂起 | 离线时原先会悄悄编出不带交叉引用的 App；贡献者原先会卡在签名；Debug 版设置在另一个目录；多出的挂起点加宽了已有的竞态窗口 |
 | 2026-12-15 | 实现完成，待用户看过后收尾 | 自审三轮；收尾验证见「实测结果」；开源工作流与发版演练的真实运行待合并与 secret |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |
+| 2026-12-15 | Implemented | 用户看过后要求收尾。合进 `next` 时与 0131、0132 有 5 处冲突，都两边保留着解：Indexing、Search 两个设置页保留 iOS 的文案并按构建隐藏交叉引用；`RuntimeObjectActionTests` 里 0132 新加的三条断言改成按构建计算 Find Type References。配套文档登记为根 `AGENTS.md`、三份使用指南、模块地图与用户手册，不另写；术语表新增「官方构建 / 开源构建」 |

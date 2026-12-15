@@ -1,6 +1,6 @@
 # iOS 编辑区标签条：自审发现与裁决
 
-提案 [draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md) 实现后的整体自审。编号为 `TS.<N>`，括号里是审查者交回时的编号；修掉的条目注明处理，不删。每轮由新开的审查者审功能分支相对 `next` 的全部改动；这里记每条发现的裁决，之后的审查先对照它，理由仍成立的不再报。
+提案 [0131-ios-editor-tab-strip](../Evolutions/0131-ios-editor-tab-strip.md) 实现后的整体自审。编号为 `TS.<N>`，括号里是审查者交回时的编号；修掉的条目注明处理，不删。每轮由新开的审查者审功能分支相对 `next` 的全部改动；这里记每条发现的裁决，之后的审查先对照它，理由仍成立的不再报。
 
 UIKit 的视图代码（`RuntimeViewerUI/UIKit/`、`EditorTabStripAdapter`、iOS target）编不进 macOS 的包测试，这一类修复没有回归测试，靠 iOS、越狱版与 visionOS 三个构建和模拟器上的观察验证；能落到 AppCore 的规则（宽度、上 / 下一个标签、单栏的命令）都有测试。
 

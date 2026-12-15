@@ -1,11 +1,11 @@
-# Draft - iOS 侧栏的书签、Find 与 Report 导航器
+# 0132 - iOS 侧栏的书签、Find 与 Report 导航器
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-14
 - **最后更新**: 2026-12-15
 - **所属愿景**: [iOS 版功能对齐](../Visions/IOSFeatureParity.md)（第五步「5b 侧栏」：书签、Find（含交叉引用）、Report（含 iOS 的引擎图标）；Filter Scope 与 Find 语料的派生数据不在这一篇）
-- **关联提案**: [draft-ios-editor-tab-strip](draft-ios-editor-tab-strip.md)（同批的另一篇，先实现）、[0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的历史与对象命令；`actionsInSinglePaneWindow` 去掉 Find Type References 的理由在那里）、[0029-find-navigator](0029-find-navigator.md)、[0050-find-patterns-and-recent-queries](0050-find-patterns-and-recent-queries.md) 与 [0056-cross-references](0056-cross-references.md)（Mac 的 Find、pattern 与交叉引用）、[0030-report-navigator](0030-report-navigator.md)（Mac 的 Report）、[0033-runtime-bookmark-scope](0033-runtime-bookmark-scope.md)（书签按 engine 存放）、[0055-engine-scoped-background-work](0055-engine-scoped-background-work.md)（Report 显示的后台工作按 engine 共享）、[0101-settings-screen-on-ios](0101-settings-screen-on-ios.md)（iOS 设置页「功能在 iOS 上可用才加页」的规则）
+- **关联提案**: [0131-ios-editor-tab-strip](0131-ios-editor-tab-strip.md)（同批的另一篇，先实现）、[0128-ios-tabs-history-and-content-jumps](0128-ios-tabs-history-and-content-jumps.md)（iOS 的历史与对象命令；`actionsInSinglePaneWindow` 去掉 Find Type References 的理由在那里）、[0029-find-navigator](0029-find-navigator.md)、[0050-find-patterns-and-recent-queries](0050-find-patterns-and-recent-queries.md) 与 [0056-cross-references](0056-cross-references.md)（Mac 的 Find、pattern 与交叉引用）、[0030-report-navigator](0030-report-navigator.md)（Mac 的 Report）、[0033-runtime-bookmark-scope](0033-runtime-bookmark-scope.md)（书签按 engine 存放）、[0055-engine-scoped-background-work](0055-engine-scoped-background-work.md)（Report 显示的后台工作按 engine 共享）、[0101-settings-screen-on-ios](0101-settings-screen-on-ios.md)（iOS 设置页「功能在 iOS 上可用才加页」的规则）
 - **实现分支 / PR**: `feature/ios-sidebar-navigators`，从 `next` 切出，worktree `.worktrees/RuntimeViewer-IOSSidebarNavigators`
 - **配套文档**: 无单独文档；规则写进 `RuntimeViewerUsingUIKit/AGENTS.md`（新增 Sidebar navigators 一节）
 - **网页版**: 同目录同名的 `.html`
@@ -416,6 +416,13 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 
 **没做的验证**：书签的加入与上移下移、Find 的查询与结果、范围选择、Report 的取消与推出、设置的两页——都要点击或输入才看得到，这次只授权了启动与截图，要你在模拟器或真机上看；iPhone 单栏下点结果返回结果页；iOS 18–25 上的背景色（本机没有这几个运行时）；大纲在结果更新时保持层级与展开（第 3 轮改了写法，没在界面上看过）。
 
+**合进 `next` 后的落地验证**（2026-12-15，Ultra，Xcode 27.2）：0131–0134 四篇与起始页最近对象的修复一起合进 `next`，MachOObjCSection 改钉推送后的 `next`。
+
+- `RuntimeViewer-Debug.xcworkspace` 的 `RuntimeViewer macOS`（Debug-arm64e）与 `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，编译参数带 `-DSwiftDisassembler`）都 `BUILD SUCCEEDED`。
+- 开源工作区按 CI 的方式从空白解析（不带锁文件），编 `RuntimeViewer macOS`（Debug）`BUILD SUCCEEDED`，日志里没有出现 swift-disassembler。
+- 官方配置（`--traits SwiftDisassembler`）的 AppCore 与 AppUI 全量：1,276 条与 386 条，与上面的 App 构建同时跑，13 个套件有失败。逐个单独重跑，只有 `TitleActivityIndicatorTests` 悬停时副标题那条仍红，它在基线上就红；其余 12 个套件全过。
+- 合并时改过的 `RuntimeObjectActionTests`，连同 `IndexingSettingsFooterTests`、`CrossReferenceAvailabilityTests`，在开源与官方两种配置下单独跑都通过。
+
 ## 后续项
 
 - iOS 的 find pattern：先把 `NSFindPatternSearchField` 移植进 UIKitPlus（AppKitPlus 仓库），再给 Find 页换上。
@@ -452,3 +459,4 @@ final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNav
 | 2026-12-14 | 第 3 轮自审后：Report 与根层书签页的空状态在首次打开时显示；最近查询在放大镜菜单里直接展开；Find 与 Report 的大纲改为按最新节点就地重配屏幕上的单元格，不再用普通快照重配；Find 的强调色继承 tint；搜索指示只在搜索时占查询框右侧；提案的接口描述对齐实现 | 审查发现，见 KnownIssues 的 SN.25–SN.31；大纲上混用普通快照会不会拍平层级读代码定不了，换成不依赖它的写法 |
 | 2026-12-14 | 实现完成，待用户看过后收尾 | 三轮自审共 31 条，全部已修或已裁决；最后一轮的修复没有复审 |
 | 2026-12-15 | 用户看过界面后改布局：导航器切换从一排图标按钮改为分段控件，选中段填 tint 色；三个导航器的过滤框统一为紧凑的 `NavigatorFilterField`，与列表同用 16 点边距；对象列表去掉四边 15 点缩进，两张列表滚到屏幕底 | 用户觉得布局不好看。一排按钮选中时是实心蓝文件夹，与下面列表行的图标一样，看着像列表的一行；Mac 这里本是分段控件。Find 页的两个搜索框一高一矮、样式不同，三页过滤框边距各异。用户在分段控件与微调图标行之间选了分段控件，在紧凑输入框与系统搜索栏之间选了紧凑输入框。对象列表的缩进是早于本提案的旧代码，用户同意一并改 |
+| 2026-12-15 | Implemented | 用户看过界面后要求收尾，与 0131、0133、0134 一起推进 `next`；合并后的落地验证见「实测结果」。0134 合进来后，开源构建里 Find 的交叉引用模式与对象菜单的 Find Type References 一并隐藏。不另写使用指南或实现说明：规则已写进 `RuntimeViewerUsingUIKit/AGENTS.md`；没有新术语 |

@@ -1,13 +1,13 @@
-# Draft - ObjC 结构体从整个 shared cache 借字段名
+# 0133 - ObjC 结构体从整个 shared cache 借字段名
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-15
 - **最后更新**: 2026-12-15
 - **所属愿景**: 无
 - **关联提案**: [0127 索引瘦身](0127-index-memory-slimming.md)（ObjC 索引的现状：`prepare()` 之后只留记录）；MachOObjCSection 一侧的改动也由本提案维护，落地时在它的提案索引加一行 cross-repository
 - **实现分支 / PR**: RuntimeViewer 与 MachOObjCSection 各一条 `feature/objc-struct-field-names-from-shared-cache`，都从 `next` 切出；worktree 分别在 `.worktrees/RuntimeViewer-ObjCStructFieldNames` 与 `.worktrees/MachOObjCSection-ObjCStructFieldNames`
-- **配套文档**: 待定 —— 落地时登记
+- **配套文档**: 无单独文档。用户手册 [Reading Interfaces](../Wiki/Reading-Interfaces.md)；[RuntimeViewerCore 模块地图](../ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md)；借名规则在 MachOObjCSection 的使用指南 `Documentations/Guides/ObjCSectionCommandLine.md`（「库调用方：从别的镜像借结构体的字段名」）与实现说明 `Documentations/Internal/ObjCRenderingAndIndexingImplementation.md`（「结构体定义的字段名从哪来」）；自审记录 [`KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md`](../KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -421,6 +421,13 @@ C1. **检查点：真实框架打印出真名，收集耗时达标**（完成）
 
 本机（公司那台，M1 Max）按规矩不编译这几个工程，没有量。
 
+**合进 `next` 后的落地验证**（2026-12-15，Ultra，Xcode 27.2）：0131–0134 四篇与起始页最近对象的修复一起合进 `next`，MachOObjCSection 改钉推送后的 `next`。
+
+- `RuntimeViewer-Debug.xcworkspace` 的 `RuntimeViewer macOS`（Debug-arm64e）与 `RuntimeViewer iOS`（generic iOS Simulator）、`RuntimeViewer-Local.xcworkspace` 的 `RuntimeViewer macOS`（Debug，编译参数带 `-DSwiftDisassembler`）都 `BUILD SUCCEEDED`。
+- 开源工作区按 CI 的方式从空白解析（不带锁文件），编 `RuntimeViewer macOS`（Debug）`BUILD SUCCEEDED`，日志里没有出现 swift-disassembler。
+- 官方配置（`--traits SwiftDisassembler`）的 AppCore 与 AppUI 全量：1,276 条与 386 条，与上面的 App 构建同时跑，13 个套件有失败。逐个单独重跑，只有 `TitleActivityIndicatorTests` 悬停时副标题那条仍红，它在基线上就红；其余 12 个套件全过。
+- 合并时改过的 `RuntimeObjectActionTests`，连同 `IndexingSettingsFooterTests`、`CrossReferenceAvailabilityTests`，在开源与官方两种配置下单独跑都通过。
+
 ## 后续项
 
 - **并发收集**：MachOKitExtensions 去掉地址换算上的全局锁之后，再把收集改回分批并发，Ultra 上 28 核应能压到零点几秒。
@@ -468,3 +475,4 @@ C1. **检查点：真实框架打印出真名，收集耗时达标**（完成）
 | 2026-12-15 | 进程级的表写成不带实例的 enum，状态放在 `private static` 的 `Mutex` 里，不走 `@Dependency` | 项目要求走 `@Dependency` 的是 `static let shared` 式的 singleton，RuntimeViewerCore 不依赖 swift-dependencies；`RuntimeDerivedData`、`RuntimeTypeNames` 的进程开关是同样写法；测试要换收集就给 factory 注入闭包，不经这张表。 |
 | 2026-12-15 | 整体自审三轮：第 2 轮修好结果上报，第 3 轮只改文档；共 13 条，修 9 条、不修 4 条 | 裁决见 [KnownIssues](../KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md)；最后一轮的两处文档修改没有再经审查。 |
 | 2026-12-15 | 实现完成，待用户看过后收尾 | 文档已同步：用户手册 Reading Interfaces、RuntimeViewerCore 模块地图、MachOObjCSection 的使用指南与实现说明、两边的提案索引；没有新术语，不另写实现说明或使用指南（库的两份文档已覆盖借名规则）。收尾时还要把 MachOObjCSection 合进它的 `next`、钉住新版本。 |
+| 2026-12-15 | Implemented | 用户看过后要求收尾。MachOObjCSection 的 `next` 推送后，RV 六个锁文件里的 MachOObjCSection 改钉它，Debug、Distribution 工作区与包级构建从此不再需要本地检出；合进 `next` 后的验证见「实测结果」。配套文档登记为用户手册、模块地图与库的两份文档，不另写；没有新术语 |

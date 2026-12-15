@@ -2,7 +2,7 @@
 
 - **状态**: Active
 - **最后更新**: 2026-12-14
-- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md)（第四步，已落地）、[0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)（5a 的第一篇，已落地）、[draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md)（5a 的标签条，已批准）、[draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md)（5b 的书签、Find 与 Report，已批准）
+- **相关提案**: [0099-engine-management-on-ios](../Evolutions/0099-engine-management-on-ios.md)（第一步，已落地）、[0100-settings-storage-on-ios](../Evolutions/0100-settings-storage-on-ios.md)（第二步，已落地）、[0101-settings-screen-on-ios](../Evolutions/0101-settings-screen-on-ios.md)（第五步里的设置页，提前做，已落地）、[0102-window-model-on-ios](../Evolutions/0102-window-model-on-ios.md)（第三步，已落地）、[0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md)（第五步里的内容区，已落地）、[0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md)（第四步，已落地）、[0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)（5a 的第一篇，已落地）、[0131-ios-editor-tab-strip](../Evolutions/0131-ios-editor-tab-strip.md)（5a 的标签条，已批准）、[0132-ios-sidebar-navigators](../Evolutions/0132-ios-sidebar-navigators.md)（5b 的书签、Find 与 Report，已批准）
 
 愿景**不做具体决定**，它划定一个方向的边界与取舍原则，让后续每个提案不必重新论证一遍。
 
@@ -208,9 +208,9 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
    - **5a 导航**：标签页与历史（返回、前进、历史菜单）、内容区的全部跳转与长按菜单（含 `UITextView` 内容页的链接）、
      Inspector、跳转栏。2026-12-13 拆成三篇：标签页、历史与内容区跳转（[0128](../Evolutions/0128-ios-tabs-history-and-content-jumps.md)，
      定了导航栈即当前标签的历史、加前进按钮，标签用导航栏上的菜单，侧栏点对象在 iPad 上记进历史、在 iPhone 上换掉历史），
-     然后是 Inspector，再是跳转栏与镜像页。2026-12-14 标签菜单换成 Mac 那样的标签条（[draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md)），
+     然后是 Inspector，再是跳转栏与镜像页。2026-12-14 标签菜单换成 Mac 那样的标签条（[0131-ios-editor-tab-strip](../Evolutions/0131-ios-editor-tab-strip.md)），
      iPhone 与 iPad 都用。
-   - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。2026-12-14 起书签、Find 与 Report 由 [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) 做（不含 find pattern），Filter Scope 与派生数据留待以后。
+   - **5b 侧栏**：书签、Filter Scope、Find（含交叉引用）、Report（含 iOS 的引擎图标）；iOS 开启 Find 语料的派生数据。2026-12-14 起书签、Find 与 Report 由 [0132-ios-sidebar-navigators](../Evolutions/0132-ios-sidebar-navigators.md) 做（不含 find pattern），Filter Scope 与派生数据留待以后。
    - **5c 工具**：导出与批量导出（走分享面板）、泛型特化、按镜像的生成选项、Open Quickly、命名词云、起始页。
    - **5d 来源**：来源选择器、越狱设备给自己的进程注入（新流程，载荷经回环地址连回）、连接断开的通知。
    - **5e iPad**：多栏编辑区。
@@ -252,8 +252,8 @@ MachInjector）、文件引擎给不给凭据，收进几道平台接缝；其�
 | [0115-source-editor-on-ios](../Evolutions/0115-source-editor-on-ios.md) | Implemented | 第五步里的一项：iOS 普通版的内容区换成重建版 SourceEditor（iOS 单钉 26.6 线）；SourceEditor 页的点击跳转（点一下弹出的菜单里的 Jump to Definition）提前做了，内容协调器只接 `.open`；注释标签与其余路由仍等第四步 |
 | [0116-app-core-off-macos-gate](../Evolutions/0116-app-core-off-macos-gate.md) | Implemented | 第四步：AppCore 里没有硬阻塞的 40 个文件放开平台限定，iOS 的 `MainViewModel` / `MainRoute` 并进 AppCore，iOS 照 Mac 走 `SelectionRoute`，`appRouter` 有 iOS 实现 |
 | [0128-ios-tabs-history-and-content-jumps](../Evolutions/0128-ios-tabs-history-and-content-jumps.md) | Implemented | 第五步 5a 的第一篇：导航栈即当前标签的历史、前进按钮与它的历史菜单、导航栏的标签菜单；侧栏行与内容区链接上单栏窗口能执行的对象命令（链接上不含 Open Generated Interface）、内容页的 Generated Interface 切换、`UITextView` 内容页的链接 |
-| [draft-ios-editor-tab-strip](../Evolutions/draft-ios-editor-tab-strip.md) | In Progress | 第五步 5a 的标签部分：内容页导航栏下与 Mac 相同的标签条取代 0128 的标签菜单按钮，iPhone 与 iPad 都用 |
-| [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) | In Progress | 第五步 5b 的书签、Find（含交叉引用，不含 find pattern）与 Report（含按来源的引擎符号），设置加 Indexing 与 Search；Filter Scope 与 iOS 的派生数据留待以后 |
+| [0131-ios-editor-tab-strip](../Evolutions/0131-ios-editor-tab-strip.md) | Implemented | 第五步 5a 的标签部分：内容页导航栏下与 Mac 相同的标签条取代 0128 的标签菜单按钮，iPhone 与 iPad 都用 |
+| [0132-ios-sidebar-navigators](../Evolutions/0132-ios-sidebar-navigators.md) | Implemented | 第五步 5b 的书签、Find（含交叉引用，不含 find pattern）与 Report（含按来源的引擎符号），设置加 Indexing 与 Search；Filter Scope 与 iOS 的派生数据留待以后 |
 
 ---
 

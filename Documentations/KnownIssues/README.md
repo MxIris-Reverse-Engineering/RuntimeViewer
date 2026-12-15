@@ -446,7 +446,7 @@ when picking up follow-up work.
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
 - [2026-12-14-ios-editor-tab-strip-review-findings.md](2026-12-14-ios-editor-tab-strip-review-findings.md) —
-  multi-round self-review of proposal `draft-ios-editor-tab-strip` (the iOS family's tab strip under the
+  multi-round self-review of proposal `0131-ios-editor-tab-strip` (the iOS family's tab strip under the
   content page's navigation bar) on `feature/ios-editor-tab-strip`. `TS.1`–`TS.12` from the first round:
   the strip kept inside the safe area, a drag reordered by the strip itself on drop, the unused width
   helpers removed, the tab keyboard commands made to keep the split view's own and to stay off while
@@ -457,7 +457,7 @@ when picking up follow-up work.
   test made to catch a missing guard, two members made private, image tabs drawn in their kind's
   colour, Dynamic Type capped on the strip, two descriptions of the nesting brought up to date.
 - [2026-12-14-ios-sidebar-navigators-review-findings.md](2026-12-14-ios-sidebar-navigators-review-findings.md) —
-  multi-round self-review of proposal `draft-ios-sidebar-navigators` (the iOS family's bookmarks, Find
+  multi-round self-review of proposal `0132-ios-sidebar-navigators` (the iOS family's bookmarks, Find
   and Report navigators) on `feature/ios-sidebar-navigators`. `SN.1`–`SN.10` from the first round: a
   Find hit clicked again in one column brought forward again, a Report row's Cancel button kept current
   with its work, the scope chooser's rows and the Report's disclosures following their models, the

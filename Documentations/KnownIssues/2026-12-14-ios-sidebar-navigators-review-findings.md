@@ -1,6 +1,6 @@
 # iOS 侧栏导航器：自审发现与裁决
 
-提案 [draft-ios-sidebar-navigators](../Evolutions/draft-ios-sidebar-navigators.md) 实现后的整体自审。编号为 `SN.<N>`，括号里是审查者交回时的编号；修掉的条目注明处理，不删。每轮由新开的审查者审功能分支相对 `next` 的全部改动；这里记每条发现的裁决，之后的审查先对照它，理由仍成立的不再报。
+提案 [0132-ios-sidebar-navigators](../Evolutions/0132-ios-sidebar-navigators.md) 实现后的整体自审。编号为 `SN.<N>`，括号里是审查者交回时的编号；修掉的条目注明处理，不删。每轮由新开的审查者审功能分支相对 `next` 的全部改动；这里记每条发现的裁决，之后的审查先对照它，理由仍成立的不再报。
 
 iOS target 里的页面与协调器编不进 macOS 的包测试，App target 也没有测试，这一类修复没有回归测试，靠 iOS、越狱版与 visionOS 三个构建验证；能落到 AppCore 的规则都带先变红的测试。
 
