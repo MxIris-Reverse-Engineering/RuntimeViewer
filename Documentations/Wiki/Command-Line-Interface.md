@@ -58,7 +58,7 @@ runtime-viewer-cli --help
 
 `callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` are in the official
 releases only. The tool in a copy of Runtime Viewer built from the public sources leaves them out of its
-help, and fails them with `crossReferencesUnavailable` and the message *This build of Runtime Viewer does
+help, and fails them with `crossReferencesUnavailable` and the message *This build of RuntimeViewer does
 not include cross references; official releases do.* Whether a call succeeds depends on the copy that
 answers it: the running app, or else the background host the tool starts from itself.
 

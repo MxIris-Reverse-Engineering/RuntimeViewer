@@ -455,3 +455,9 @@ when picking up follow-up work.
   push; the branch merges into `next` as one merge); help and MCP tool descriptions still
   naming `swift-section`'s removed subcommands, the Indexing settings footer mentioning
   cross references in an open-source build, and the proposal's change map, all fixed.
+  `XO.5`–`XO.11` from the second round: wording that still claimed RV's text matches
+  swift-disassembler's own command line, the proposal's record of the first round's fixes, a
+  lock-file test stricter than UpdatePackagesScript.sh keeps, the error message quoted in the
+  manual, the switch package's test covering one trait of four, and the Troubleshooting entry
+  forgetting SourceEditor, all fixed; recent queries of a hidden mode still counting toward the
+  limit, not fixed.

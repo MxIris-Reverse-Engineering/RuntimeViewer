@@ -1020,8 +1020,8 @@ extension CrossReferenceQuery {
 // MARK: - Functions and disassembly
 
 extension CrossReferenceQuery {
-    /// The functions of the image at `imagePath`, in address order, as
-    /// `swift-disassembler functions` lists them: the contexts of the functions
+    /// The functions of the image at `imagePath`, in address order, named as
+    /// swift-disassembler's annotated disassembly names them: the contexts of the functions
     /// nothing names are found only when one of them is listed, since that
     /// takes a scan of the whole image's code.
     func functions(inImageAt imagePath: String, options: RuntimeFunctionListOptions) async throws -> RuntimeFunctionList {
@@ -1060,9 +1060,9 @@ extension CrossReferenceQuery {
         return RuntimeFunctionList(functions: rows, matchedCount: matchedCount, isComplete: isComplete)
     }
 
-    /// One function of the image at `imagePath`, decoded and annotated as
-    /// `swift-disassembler disassemble` prints it — with `--compact` when `style`
-    /// is ``RuntimeDisassemblyTextStyle/compact``.
+    /// One function of the image at `imagePath`, decoded and annotated by
+    /// swift-disassembler's `FunctionDisassembly.annotatedText` — in its
+    /// compact style when `style` is ``RuntimeDisassemblyTextStyle/compact``.
     func disassembly(
         of selector: RuntimeFunctionSelector,
         inImageAt imagePath: String,

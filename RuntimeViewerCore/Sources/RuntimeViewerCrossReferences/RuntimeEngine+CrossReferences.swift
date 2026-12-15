@@ -132,16 +132,16 @@ extension RuntimeEngine {
     }
 
     /// One function of an image the engine's process maps, decoded
-    /// instruction by instruction and annotated the way `swift-disassembler
-    /// disassemble` prints it: Capstone's operands, addresses included, and
+    /// instruction by instruction and annotated by swift-disassembler's
+    /// annotated disassembly: Capstone's operands, addresses included, and
     /// a comment at the end of each line naming what a call or a branch
     /// reaches and every other address an instruction makes. A function nothing names is headed with who
     /// calls it and where its address is taken, which takes a scan of the
     /// whole image's code. Throws for a peer older than the command.
     ///
-    /// `style` lays the text out as `swift-disassembler disassemble` does, or as
-    /// its `--compact` does. A peer that predates the style ignores it and
-    /// answers with the aligned text.
+    /// `style` picks the annotated disassembly's aligned or compact layout.
+    /// A peer that predates the style ignores it and answers with the
+    /// aligned text.
     public func disassembly(
         of function: RuntimeFunctionSelector,
         inImageAt imagePath: String,

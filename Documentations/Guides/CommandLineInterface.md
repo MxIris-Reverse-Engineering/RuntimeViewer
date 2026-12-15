@@ -50,7 +50,7 @@ git checkout -- Package.resolved
 | `references <类型> [--image i] [--scope image\|indexed] [--limit n]` | 谁引用了一个类型：ObjC 类，或 Swift 的 struct、enum、class |
 | `symbolicate <地址>... [--image i]` | 每个未滑动地址是什么：在哪个函数里、偏移多少，桩与它通向哪里，指针槽与里面装的东西，字符串，或最近的符号 |
 | `functions --image i [--unnamed-only] [--matching 文本] [--limit n]` | 一个镜像的函数清单，按地址排序：起点、字节数、名字来源（`symbol` / `objc` / `swift` / `-`）与显示名；无名函数改印它的上下文（唯一调用者是谁、在哪里被取了地址）。`--matching` 按显示名做区分大小写的子串过滤 |
-| `disassemble --image i (--address 地址 \| --name 名字) [--compact]` | 一个函数的带注解反汇编：操作数照 Capstone 原样印（调用与跳转的目标也是地址），名字都写在行尾注释里。文本与 swift-disassembler 命令行的 `disassemble` 出自同一个函数；加 `--compact` 印紧凑写法，同样与它的 `disassemble --compact` 同出一处 |
+| `disassemble --image i (--address 地址 \| --name 名字) [--compact]` | 一个函数的带注解反汇编：操作数照 Capstone 原样印（调用与跳转的目标也是地址），名字都写在行尾注释里。文本出自 swift-disassembler 的注解反汇编（`FunctionDisassembly.annotatedText`）；加 `--compact` 印它的紧凑写法（`FunctionDisassembly.AnnotatedTextStyle.compact`） |
 | `sources [--wait 秒]` | 按主机分组列出 host 能服务的来源，每行给出可回填 `--source` 的 selector、种类与连接状态。`--wait` 给还在连接的 Bonjour 对端留时间；列表连续 3 s 没变就提前返回 |
 | `attach <pid \| 进程名>` | 注入运行中的进程并把它变成来源，进度打到 stderr；成功后打印该用的 selector（Mac 进程 `pid:<n>`，Simulator 进程 `engine:<id>`）。前提见「来源寻址」 |
 | `detach <pid \| selector>` | 断开 attach 进的进程或一个 Bonjour 对端；不给参数时用 `--source` |
@@ -149,9 +149,9 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - `0x…`：未滑动地址，必须配 `--image`。
 - 加 `--selector` 时参数是 selector，列出它的全部发送。
 
-`functions`、`disassemble` 的文本与名字拼写来自 swift-disassembler 的 `CrossReferenceAnalysis` 与 `AnnotatedDisassembly`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`、`FunctionDisassembly.annotatedText(swiftSymbols:style:context:)`；这两个库原在 MachOSwiftSection，已移出），与 swift-disassembler 自带命令行的 `functions` / `disassemble` 同一种：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。两条命令都必须给 `--image`，镜像不必已索引。`--name` 与函数的原样拼写或 demangle 后的显示名**完全相等**才算，同名的有几个时报 `invalidArgument` 并列出候选地址，改用 `--address`；`--name` 的值可以以 `-` 开头（`-[NSOperation start]`）。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
+`functions`、`disassemble` 的文本与名字拼写来自 swift-disassembler 的 `CrossReferenceAnalysis` 与 `AnnotatedDisassembly`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`、`FunctionDisassembly.annotatedText(swiftSymbols:style:context:)`；这两个库原在 MachOSwiftSection，已移出）：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。两条命令都必须给 `--image`，镜像不必已索引。`--name` 与函数的原样拼写或 demangle 后的显示名**完全相等**才算，同名的有几个时报 `invalidArgument` 并列出候选地址，改用 `--address`；`--name` 的值可以以 `-` 开头（`-[NSOperation start]`）。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
 
-`disassemble --compact` 印紧凑写法（swift-disassembler 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本——这一点与 swift-disassembler 的命令行不同，后者的 `--compact` 不能与 `--json` 同用。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
+`disassemble --compact` 印紧凑写法（swift-disassembler 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
 
 只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源报 `crossReferencesUnavailable`。
 

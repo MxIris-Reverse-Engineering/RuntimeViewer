@@ -5,9 +5,10 @@ import Foundation
 /// address a hexadecimal string, like ``RuntimeCrossReferenceRow``.
 ///
 /// The one place these field names are spelled. The names and the context
-/// are swift-disassembler's spelling — the one `swift-disassembler functions` and
-/// the annotated disassembly print — so a Swift name is demangled with its
-/// module and a C symbol keeps its leading underscore. A row made from the
+/// are spelled as swift-disassembler's annotated disassembly spells them
+/// (`CodeFunction.Name.displayName` and `UnnamedFunctionContext.summary`),
+/// so a Swift name is demangled with its module and a C symbol keeps its
+/// leading underscore. A row made from the
 /// analysis's `CodeFunction` is made in `Analysis/RuntimeFunctionRow+CodeFunction.swift`.
 public struct RuntimeFunctionRow: Hashable, Codable, Sendable {
     /// A function a context names: where it starts and what names it.
