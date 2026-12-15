@@ -342,7 +342,7 @@ struct CGPoint {
    - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
      库的全量测试有两处失败，`origin/next` 上同样复现：`MachOObjCSectionTests.swift:343` 强制解包 nil、`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut`。
 
-3. **RV：每个引擎收集一次，结构体打印用上** —— 改动地图 RuntimeViewerCore 第 1–9 行
+3. **RV：每个引擎收集一次，结构体打印用上**（完成）—— 改动地图 RuntimeViewerCore 第 1–9 行
    - 依赖：2
    - 行为：
      - `processCatalogListsHostSharedCacheFiles`
@@ -353,7 +353,8 @@ struct CGPoint {
      - `structInterfaceUsesHarvestedNames`
      - `corpusPrintOfStructMatchesItsInterface`
    - 验收：Ultra 上以本地依赖模式接 MachOObjCSection 功能分支，跑 RuntimeViewerCore 的 `ObjCFieldNameHarvestTests` → 退出码 0。
-   - 证据：
+   - 证据：Ultra，RV `6d1e8895`，RuntimeViewerCore 里 `swift package edit MachOObjCSection` 接 `cb96e1d`（workspace-state 为 `edited`），`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --filter ObjCFieldNameHarvestTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`。
+     回归 `--filter "ObjC|Export|Corpus|FileEngine|FileFolder|SectionFactory|IndexAggregate"`：253 条测试通过；把两处等待换成空结果时 3 条失败。
 
 4. **RV：同步文档，确认 App 编得过** —— 改动地图 RuntimeViewerCore 第 12–15 行；第 11 行（钉住新版本）在收尾时做
    - 依赖：3
@@ -372,6 +373,8 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 实现后填写。
 
 ## 后续项
+
+- **现有测试的耗时**：新建 `RuntimeObjCSectionFactory` 后打印结构体的旧测试，现在会真的收集整份 cache，debug 下每个 factory 多约 9 秒；要压缩时给它们注入空的收集闭包。
 
 - **匿名结构体与 typedef 名**：用 SDK 与 AppleOSS 的头文件生成类型库，按编码形状认出 `audit_token_t`、`NSDecimal`，把 `struct __CFString *` 写成 `CFStringRef`。要离线生成并随 App 发，另起提案。
 - **swift-section 用上收集结果**：它的 `objc` 子命令在 `--dyld-shared-cache` 模式下也能整份 cache 收集一次，在 MachOSwiftSection 仓库做。
@@ -399,3 +402,8 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 | 2026-12-15 | 本镜像的收集只取 `prepare()` 已解码的实例变量类型（普通类与补充类），借名放在私有的 `CStructOrUnion.namingFields(isStruct:from:)` | 不再读一遍镜像；方法、属性、category 的编码不带字段名。 |
 | 2026-12-15 | `ObjCEvolutionInterfaceBuilder` 不传外来结果 | 合并头文件只多出本镜像嵌套定义带来的名字，与提案「API 快照、diff 与演进合并头文件不借名」一致；库的两份文档写明。 |
 | 2026-12-15 | 钉住 MachOObjCSection 的新版本挪到收尾 | RV 按 `branch: "next"` 依赖它，要先把库的功能分支合进并推送库的 `next`，开工授权不包括推送集成分支；第 4 步改用临时 workspace 验证 App 编得过。 |
+
+| 2026-12-15 | 本进程的目录读 `FullDyldCache.cachedHost`，按 install name 去重 | 进程共用的那一份打开结果，不把 cache 的几十个文件再映射一遍；去重与文件目录一致。 |
+| 2026-12-15 | 语料打印里所有 C 种类都先等收集；内容区只在 struct 与 union 两个分支等 | 语料与内容区读起来一致；C 种类目前只有这两种。 |
+| 2026-12-15 | `RuntimeObjCSection.factory` 改为 `nonisolated let`（internal）；计时用 `DispatchTime` | 语料打印在另一个文件里也要拿收集结果；包最低支持 macOS 10.15，`ContinuousClock` 要 macOS 13。 |
+| 2026-12-15 | 收集结束的日志只记镜像数、耗时和是否收到带名定义 | `ObjCFieldNameIndex` 只公开 `isEmpty`，为一条日志不值得加公开的计数。 |
