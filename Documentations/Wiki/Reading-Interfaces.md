@@ -13,6 +13,10 @@ Classes, protocols and categories print as `@interface`, `@protocol` and categor
 their instance variables, properties and methods, and the protocols they adopt. The C structs and
 unions these declarations use are listed as objects of their own.
 
+An image that uses a struct only in method signatures has no names for its fields, so their names
+may come from another image of the same dyld shared cache, one that declares an instance variable of
+that struct. A field no image names prints as `x0`, `x1` and so on.
+
 Comments can add the offset of each instance variable, a property's attributes, and the address of
 each method's implementation and of a property's accessors; turn them on in
 [Generation Options](#generation-options).
