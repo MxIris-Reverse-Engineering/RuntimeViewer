@@ -28,11 +28,18 @@ import Testing
 struct ObjCStructFieldNameAcceptanceTests {
     @Test("Real frameworks' structs print borrowed field names, and the first print waits at most a second for them")
     func printsBorrowedFieldNames() async {
-        let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
+        let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent, \.standardErrorContent]) {
             try await ObjCStructFieldNameAcceptance.measure()
         }
         if let standardOutputContent = result?.standardOutputContent {
             print(String(decoding: standardOutputContent, as: UTF8.self), terminator: "")
+        }
+        // A crash in the child shows only as an exit status; its backtrace is here.
+        if let result {
+            if case .exitCode(let exitCode) = result.exitStatus, exitCode == EXIT_SUCCESS {
+                return
+            }
+            print(String(decoding: result.standardErrorContent, as: UTF8.self), terminator: "")
         }
     }
 }
