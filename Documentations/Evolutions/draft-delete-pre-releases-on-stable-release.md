@@ -284,7 +284,10 @@ retire_pre_releases_on_github
 
 ## 实测结果
 
-实现后填写。第一次真实运行是下一个正式版发布时；那时核对 Releases 页面与 appcast，结果补进这里。
+- `bash -n ArchiveScript.sh` 在 `/bin/bash` 3.2 下通过（本机没有 bash 5，CI runner 上的新版 bash 没单独测；改动没用到两者行为不同的写法）；`./ArchiveScript.sh --help` 打印新增的说明。
+- 一次性验证脚本在 `/bin/bash` 3.2、`set -euo pipefail` 下 64 项全过，退出码 0。三次变异（去掉两处前缀里的连字符、在本机分支路径里也设「appcast 已进 main」）各让对应用例变红。
+- 三轮独立审查，第三轮结论 clean；11 条发现中 8 条已修、3 条不修，记录见 [`KnownIssues/2026-12-15-retire-pre-releases-review-findings.md`](../KnownIssues/2026-12-15-retire-pre-releases-review-findings.md)。
+- 没做：完整跑一次 `ArchiveScript.sh`（要归档、公证、真发布）。第一次真实运行是下一个正式版发布时，那时核对 Releases 页面与 appcast，结果补进这里。
 
 ## 决策日志
 
@@ -304,3 +307,4 @@ retire_pre_releases_on_github
 | 2026-12-15 | 只在 appcast 进了 main 之后删 GitHub 上的测试版 | 自审发现本机发版的 appcast 只推到当前分支，原先的做法会在线上更新源还提供测试版时就删掉它的下载。改为只在这次运行把 appcast 放进 main（CI 的 PR 合并）后删，本机发版只警告并说明之后怎么删 |
 | 2026-12-15 | 不为 GitHub Pages 的重建等待 | PR 合并到 Pages 上线之间，检查更新的 beta 客户端可能下载失败一次，下一次检查就拿到正式版；为这段时间轮询 Pages 得不偿失 |
 | 2026-12-15 | `gh release delete` 的 stdin 接 `/dev/null` | 删除在逐行读 tag 列表的循环里运行，防止 `gh` 读 stdin 时吃掉还没删的 tag；目前带 `--yes` 的 `gh` 不读，这是加固 |
+| 2026-12-15 | 实现完成，待用户看过后收尾 | 两个落地步骤完成，三轮自审结束；配套文档是 `SparkleRelease.md`，没有引入新术语 |
