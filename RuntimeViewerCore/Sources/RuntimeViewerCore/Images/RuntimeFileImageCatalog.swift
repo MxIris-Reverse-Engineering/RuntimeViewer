@@ -311,6 +311,12 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         return applicationBundlePaths(enclosing: imagePath).first.flatMap { applicationExecutablePathsByBundlePath[$0] }
     }
 
+    /// The images of the dyld shared cache the file is, or is paired with;
+    /// none for a file paired with no cache.
+    func sharedCacheImageFiles() -> [MachOFile] {
+        Array(cacheImages.values)
+    }
+
     func isSharedCacheImage(_ path: String) -> Bool {
         cacheImages[path] != nil
     }

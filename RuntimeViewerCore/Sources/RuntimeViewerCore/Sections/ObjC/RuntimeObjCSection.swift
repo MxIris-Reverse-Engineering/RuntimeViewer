@@ -32,7 +32,9 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
     private let machO: MachO
 
-    private let factory: RuntimeObjCSectionFactory<Reading>
+    /// Internal, not private: the corpus print in `RuntimeObjCSection+Corpus.swift`
+    /// asks it for the engine's field name harvest too.
+    nonisolated let factory: RuntimeObjCSectionFactory<Reading>
 
     /// Per-image Objective-C interface index: the parsed data store for this
     /// image (classes, protocols, categories, C struct/union definitions) plus
@@ -180,7 +182,18 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         // `ObjCInterfaceBuilder` consumes the library's indexer, so it takes
         // `upstream` rather than the wrapper. Mirrors `RuntimeSwiftSection`
         // handing `indexer.upstream` to `GenericSpecializer`.
-        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, marksCommentStructure: marksCommentStructure)
+        //
+        // A struct or union waits for the engine's field name harvest first,
+        // so its first print already borrows the names its own image lacks;
+        // a class, protocol or category never waits for it.
+        let fieldNameIndex: ObjCFieldNameIndex
+        switch name.kind {
+        case .c(.struct), .c(.union):
+            fieldNameIndex = await factory.fieldNameIndex()
+        default:
+            fieldNameIndex = ObjCFieldNameIndex()
+        }
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex, marksCommentStructure: marksCommentStructure)
         let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
 
         let interfaceString: SemanticString?
@@ -260,9 +273,16 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// text is the same with or without one. Without one, the object is parsed
     /// whole now: a corpus print never takes the image's idle session
     /// (`idleResolutionSession`), which is for single prints.
-    nonisolated func markedInterface(for object: RuntimeObject, transformer: Transformer.ObjCConfiguration, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(), resolutionSession: ObjCResolutionSession? = nil) -> SemanticString? {
+    ///
+    /// `fieldNameIndex` names the fields of a struct or union its image does
+    /// not name: for one, the engine's harvest (`RuntimeObjCSectionFactory.fieldNameIndex()`),
+    /// as `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
+    /// prints it, or the two would not read alike; for anything else, an
+    /// empty index. Required so that no caller prints a struct without
+    /// deciding.
+    nonisolated func markedInterface(for object: RuntimeObject, transformer: Transformer.ObjCConfiguration, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(), resolutionSession: ObjCResolutionSession? = nil, fieldNameIndex: ObjCFieldNameIndex) -> SemanticString? {
         let name = object.withImagePath(imagePath)
-        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO)
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex)
         let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
         switch name.kind {
         case .objc(.type(.class)):

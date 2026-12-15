@@ -5,7 +5,7 @@ import Semantic
 
 extension RuntimeObjCSection {
     /// The object's corpus print: its interface marked for every combination
-    /// of the Generation Options (`markedInterface(for:transformer:swiftImportNotes:resolutionSession:)`)
+    /// of the Generation Options (`markedInterface(for:transformer:swiftImportNotes:resolutionSession:fieldNameIndex:)`)
     /// with the user's transformer, separated into the text and its
     /// visibility regions, plus its members. An Objective-C interface nests
     /// nothing, so no part of it belongs to another entry.
@@ -37,7 +37,15 @@ extension RuntimeObjCSection {
         } else {
             protocolMembers = nil
         }
-        guard let markedInterface = markedInterface(for: object, transformer: transformer.objc, swiftImportNotes: swiftImportNotes, resolutionSession: resolutionSession) else {
+        // A struct or union reads with the engine's harvested field names,
+        // as the content pane shows it; nothing else waits for the harvest.
+        let fieldNameIndex: ObjCFieldNameIndex
+        if case .c = name.kind {
+            fieldNameIndex = await factory.fieldNameIndex()
+        } else {
+            fieldNameIndex = ObjCFieldNameIndex()
+        }
+        guard let markedInterface = markedInterface(for: object, transformer: transformer.objc, swiftImportNotes: swiftImportNotes, resolutionSession: resolutionSession, fieldNameIndex: fieldNameIndex) else {
             throw Error.invalidRuntimeObject
         }
         let separated = markedInterface.frozen().separatingVisibilityRegions()

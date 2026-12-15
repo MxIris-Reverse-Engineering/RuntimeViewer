@@ -1,6 +1,9 @@
 import Foundation
 import MachOKit
 import MachODependencies
+// `FullDyldCache.cachedHost` comes from MachOKitExtensions, which this
+// module reaches through MachOSwiftSection's re-export.
+import MachOSwiftSection
 
 /// The images dyld loaded into this process — what every engine read before
 /// file mode: the local runtime, the Mac Catalyst runtime, an injected
@@ -71,5 +74,17 @@ struct RuntimeProcessImageCatalog: RuntimeImageCatalog {
 
     func dependencySearchPaths(forImageAt imagePath: String) -> [DependencySearchPath] {
         [.systemDyldSharedCache]
+    }
+
+    /// The images of this Mac's dyld shared cache, read from the files of the
+    /// process's one opening of it (`FullDyldCache.cachedHost`) — the cache
+    /// dyld maps into this process. Empty where the cache's files cannot be
+    /// read, as in a sandboxed process.
+    func sharedCacheImageFiles() -> [MachOFile] {
+        guard let hostCache = FullDyldCache.cachedHost else { return [] }
+        var seenImagePaths: Set<String> = []
+        return hostCache.machOFiles().filter { machOFile in
+            seenImagePaths.insert(machOFile.imagePath).inserted
+        }
     }
 }

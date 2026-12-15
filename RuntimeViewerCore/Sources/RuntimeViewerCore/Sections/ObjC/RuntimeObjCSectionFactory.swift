@@ -41,11 +41,53 @@ actor RuntimeObjCSectionFactory<Reading: RuntimeImageReading>: RuntimeObjCSectio
     /// `RuntimeSectionBuild`.
     private var sectionBuilds: [String: RuntimeSectionBuild<RuntimeObjCSection<Reading>>] = [:]
 
+    /// Reads the field names every struct and union this engine prints may
+    /// borrow; see `fieldNameIndex()`.
+    private let harvestFieldNameIndex: @Sendable () async -> ObjCFieldNameIndex
+
+    /// The one harvest of the engine, started by the first `fieldNameIndex()`.
+    private var fieldNameIndexTask: Task<ObjCFieldNameIndex, Never>?
+
     /// `placeholderImage` stands behind the aggregate indexer, which parses no
     /// image of its own; any image of the catalog will do.
-    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO) {
+    ///
+    /// `harvestFieldNameIndex` replaces the harvest of the catalog's shared
+    /// cache (`RuntimeImageCatalog.sharedCacheImageFiles()`), for a test that
+    /// counts harvests or names fields of its own.
+    init(
+        catalog: any RuntimeImageCatalog<Reading>,
+        placeholderImage: MachO,
+        harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil
+    ) {
         self.catalog = catalog
         self.indexer = RuntimeObjCInterfaceIndexer<Reading>(machO: placeholderImage, imagePath: "")
+        self.harvestFieldNameIndex = harvestFieldNameIndex ?? { [catalog] in
+            await ObjCFieldNameIndex.harvestingInstanceVariables(concurrentlyOf: catalog.sharedCacheImageFiles())
+        }
+    }
+
+    /// The field names of C structs and unions that the instance variables of
+    /// the engine's whole dyld shared cache name, for the structs and unions
+    /// whose own image names none of their fields.
+    ///
+    /// Harvested on the first call — the first struct or union the engine
+    /// prints, in the content pane or a corpus — and shared by every later
+    /// one, which waits for the same harvest. Only the cache is read, never an
+    /// image outside it, so every print on one cache reads the same whatever
+    /// was opened first: the first print of a struct is the final one, which
+    /// the content pane's cache and the corpora in derived data rely on. An
+    /// engine whose cache files cannot be read harvests nothing and prints
+    /// `x0`, `x1` as before.
+    func fieldNameIndex() async -> ObjCFieldNameIndex {
+        if let fieldNameIndexTask {
+            return await fieldNameIndexTask.value
+        }
+        let harvestFieldNameIndex = harvestFieldNameIndex
+        let harvest = Task {
+            await harvestFieldNameIndex()
+        }
+        fieldNameIndexTask = harvest
+        return await harvest.value
     }
 
     func existingSection(for imagePath: String) -> RuntimeObjCSection<Reading>? {
