@@ -164,7 +164,7 @@
 | `RuntimeViewerCrossReferences/Analysis/*.swift`（原有的 7 个） | 修改 | 整文件包进 `#if SwiftDisassembler` | 分析层只在官方构建编译 | 1 |
 | `RuntimeViewerCrossReferences/MemberAddressMatching.swift`、`ObjectiveCMethodName.swift` | 移动 | 从 `Analysis/` 挪到模块根，去掉多余的私有库 import | 不依赖私有库，却被始终编译的 `+SpanningCommands`、`RuntimeCrossReferenceTargetResolution` 用到 | 1 |
 | `RuntimeViewerCrossReferences/Analysis/ObjectiveCMethodName+CodeFunction.swift` | 新增 | 接收 `ObjectiveCMethodName.all(of:)`，整文件 `#if SwiftDisassembler` | 它是那个类型里唯一用到 `CodeFunction` 的方法 | 1 |
-| `RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift`、`+SpanningCommands.swift` | 修改 | 引用分析层的 `perform(on:)` 实现包进 `#if`，`#else` 抛 `unavailableInThisBuild` | 命令结构体是请求的线上格式，两种构建都要 | 1 |
+| `RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift` | 修改 | 引用分析层的 `perform(on:)` 实现包进 `#if`，`#else` 抛 `unavailableInThisBuild`（`+SpanningCommands.swift` 不引用分析层，不用改） | 命令结构体是请求的线上格式，两种构建都要 | 1 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/` 中 import 两个 product 或直接用分析层的 5 个文件（FunctionCatalog、Matching、Preparation、Query、PreparedByteCount） | 修改 | 整文件 `#if SwiftDisassembler` | 开源配置下没有这些类型 | 1 |
 | 同目录里依赖真实 handler 或断言 `unknownCommand` 的测试（InstalledCrossReferenceCommands、RuntimeCrossReferencesInstallation、FileEngineCrossReferences、SharedCacheRouting） | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下行为不同 | 1 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/RuntimeCrossReferencesAvailabilityTests.swift` | 新增 | 两种配置各自断言 `isAvailable`、`install()` 注册的命令，以及客户端方法在开源配置下抛 `unavailableInThisBuild` 且不派发 | 把开关的语义钉住 | 1 |
@@ -179,12 +179,11 @@
 | `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/SwiftDisassemblerTraitForwardingTests.swift`、`RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/SwiftDisassemblerTraitForwardingTests.swift` | 新增 | 包自己的 `#if SwiftDisassembler` 与 `RuntimeCrossReferences.isAvailable` 一致 | 证明转交 trait 生效 | 2 |
 | `RuntimeViewerAppCore/Find/Query/FindMode.swift` · `FindMode` | 修改 | 加 `availableCases`：不可用时去掉三种交叉引用模式；列模式的地方改用它 | 开源版隐藏入口 | 3 |
 | `RuntimeViewerAppCore/Find/Query/FindModePath.swift` | 修改 | 模式路径菜单只列 `availableCases` | 同上 | 3 |
-| `RuntimeViewerAppCore/ContextMenus/RuntimeObjectAction.swift`、`ViewModel+RuntimeObjectAction.swift` | 修改 | Find Type References 只在可用时提供 | 同上，侧栏、Inspector、标签与 iOS 的对象菜单都走这里 | 3 |
 | `RuntimeViewerAppCore/BackgroundWork/CrossReferencePreparation/CrossReferencePreparationCoordinator.swift` · 是否开启（177 行一带） | 修改 | 开启 = `isAvailable` 且设置打开 | 开源版从不派发准备命令 | 3 |
 | `RuntimeViewerAppCore/Reports/ReportTreeBuilder.swift`、`ReportViewModel.swift` | 修改 | 不可用时不建 Cross References 行 | 同上 | 3 |
 | `RuntimeViewerAppCore/App/OnboardingCatalog.swift` | 修改 | 介绍交叉引用的页只在可用时出现 | 同上 | 3 |
 | `RuntimeViewerUsingAppKit/…/App/MainMenuController.swift` | 修改 | 三个 Find 菜单项只在可用时插入 | 同上 | 3 |
-| `RuntimeViewerAppCore/Find/CrossReferences/FindCrossReferences.swift` · `FindCrossReferenceRequest.requests(for:)`；`FindViewModel.swift` · 结果行的交叉引用模式；`DocumentState` 的 `crossReferenceRequest` | 修改 | 不可用时都给空 | 编辑区与 Find 结果行的右键菜单、主窗口三个 action 的验证都读这几个值，`ContentTextViewController`、`FindViewController`、`MainWindowController` 因此不用改，快捷键也绕不过去 | 3 |
+| `RuntimeViewerAppCore/Find/CrossReferences/FindCrossReferences.swift` · `FindCrossReferenceRequest.requests(for:)`；`FindViewModel.swift` · 结果行的交叉引用模式 | 修改 | 不可用时都给空 | 编辑区与 Find 结果行的右键菜单、对象菜单的 Find Type References（`RuntimeObjectAction`）、主窗口三个 action 的验证（经 `DocumentState.crossReferenceRequest`）都读这几个值，所以 `RuntimeObjectAction`、`DocumentState`、`ContentTextViewController`、`FindViewController`、`MainWindowController` 都不用改，快捷键也绕不过去 | 3 |
 | `RuntimeViewerAppCore/Find/Query/FindRecentQueries.swift` · `offered` | 修改 | 不列隐藏模式的最近查询 | 最近查询经 defaults 与官方构建共用，条目留着、只是不显示 | 3 |
 | `RuntimeViewerAppCore/Inspector/InspectorReferencesViewModel.swift` · `showsTab(for:)` | 新增 | 是否给对象显示 References 标签：可用且是可查引用的类型；`nonisolated` | 判定落在 AppCore 才能测 | 3 |
 | `RuntimeViewerUsingAppKit/…/Inspector/InspectorRuntimeObjectCoordinator.swift` · `TabConfiguration` | 修改 | `needsReferences` 改读 `InspectorReferencesViewModel.showsTab(for:)` | References 标签不出现 | 3 |
@@ -703,9 +702,11 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
    - 证据：在 `Documentations/Wiki` 下照抄 `wiki.yml` 的「Check links between pages」跑，退出码 0（本人复跑）。
      两份插件 manifest 都从 `1.7.0` 升到 `1.8.0`；AGENTS.md、Guides、Wiki、插件 skill、README 里不再有交叉引用来自 MachOSwiftSection 或与 `swift-section disassemble` 逐字相同的说法（本人 grep）。
 
-C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
-   - 验收：在 Ultra 上，开源工作区的 App（Debug，不签名）与 `./RunScript.sh --no-launch` 的官方 App 都构建成功。对两个产物跑步骤 5 的插件检查 → 结果与构建种类相符；开源 workflow 在合入 `next` 后的第一次推送上通过。
-   - 证据：（实现时填）
+C2. **检查点：两种构建端到端**（合并前部分已通过；开源工作流的运行待合入 `next`） —— 依赖：步骤 1–8
+   - 验收：在 Ultra 上，开源工作区的 App（Debug）与官方 Debug 工作区的 App（`Debug-arm64e`）都不签名构建成功（ssh 会话签不了名，所以不用 `RunScript.sh`）。对两个产物跑 `ArchiveScript.sh --verify-cross-references` → 结果与构建种类相符；开源 workflow 在合入 `next` 后的第一次推送上通过。
+   - 证据：功能分支末端 `9b5e9a9a`：开源 App `** BUILD SUCCEEDED **`（120 秒），官方 App `** BUILD SUCCEEDED **`（181 秒）。
+     检查 `RuntimeViewer-Debug.app`（开源）退出码 1、报 `official builds must carry cross references…`；`RuntimeViewer-Debug-arm64e.app`（官方）退出码 0、`1700 CrossReferenceAnalysis symbols`（本人跑）。
+     开源工作流的运行：待合入 `next`。
 
 ## 实测结果
 
@@ -718,6 +719,7 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 - CLI 指南与插件 skill 里 `callers '-[NSWindow makeKeyAndOrderFront:]' …` 这类示例跑不通：以 `-` 开头的目标被当成选项，报 `Missing expected argument '<target>'`，要写成 `callers … -- '-[…]'`。原有问题，与本提案无关，另行修正示例或让解析接受它。
 - 根 `AGENTS.md` 已达 83,499 字节，远超项目要求的「远低于 64 KiB」（改之前就是 79,965 字节）：Codex 只读前 64 KiB，后面的规则对它不可见。要把整段规则拆到子目录的 AGENTS.md，另做。
 - 插件 skill 的失败码清单原本就漏了 `targetNotFound`，本提案只补了 `crossReferencesUnavailable`。
+- `SourceCommandTests.attachByProcessIdentifier` 时有时无地失败（基线上 3 次挂 1 次）：`EngineManagerSourceResolver.swift:229` 把每个 attach 阶段经一个单独的 `Task` 转发，进度可能乱序到达，用户在 stderr 上看到的进度也会乱序。与本提案无关，另修。
 - Tuist 工作区里 `RuntimeViewerCoreTests` 编不过：`ObjCIdleResolutionSessionTests.swift:8` 的 `@testable import ObjCIndexing` 报 `Unable to resolve Swift module dependency`。这个 import 来自 `next` 上已有的提交，推测是 Tuist 按 `-O`、关闭 testability 编第三方包所致，与本提案无关，测试 scheme 的 build-for-testing 因此没跑通。
 - `RuntimeViewerServer.xcodeproj` 内工作区的锁文件在基线上就已过时（缺 capstone、swift-capstone、swift-type-indexing 等，swift-syntax 停在 601），本提案只前移了 MachOSwiftSection 一行。
 

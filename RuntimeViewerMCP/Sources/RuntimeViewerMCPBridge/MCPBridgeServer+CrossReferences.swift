@@ -18,8 +18,8 @@ import SwiftMCP
 extension MCPBridgeServer {
     /// How many functions the Functions tool lists when not given a limit:
     /// a framework has tens of thousands, and each one is a row of JSON in
-    /// the model's context. Only the tool has it; the command line and
-    /// `swift-section` list them all.
+    /// the model's context. Only the tool has it; the command line lists them
+    /// all.
     static let defaultFunctionListLimit = 200
 
     /// Lists the code that calls a function or method, or sends a selector, across the images the window's engine has indexed — read from their arm64 machine code. Only indexed images are scanned: call loadImage first for the others.
@@ -108,7 +108,7 @@ extension MCPBridgeServer {
     // MARK: - Function Tools
 
     /// Lists an image's functions in address order, read from its arm64 machine code: where each starts, its size, what names it and where the name came from — symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata). A function nothing names has a context instead of a name: the functions that call it and the functions that take its address, found in its own image, which takes a scan of the whole image's code.
-    /// Names are spelled as swift-section prints them: a Swift name demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: without limit the first 200 are listed, with isComplete false and a note giving how many matched when there are more — narrow the list with nameContains or unnamedOnly, or raise limit. Pass an address or a displayName to disassemble.
+    /// A Swift name is spelled demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: without limit the first 200 are listed, with isComplete false and a note giving how many matched when there are more — narrow the list with nameContains or unnamedOnly, or raise limit. Pass an address or a displayName to disassemble.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter imagePath: Full path of the image to list. Give it or imageName.
     /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
@@ -134,7 +134,7 @@ extension MCPBridgeServer {
         )
     }
 
-    /// Disassembles one function of an image, read from its arm64 machine code, into the annotated text swift-section disassemble prints.
+    /// Disassembles one function of an image, read from its arm64 machine code, into annotated text.
     /// The first line is the heading: the function's name, its image, start address, size and where the name came from. A function nothing names is headed by its address, image and size and by who calls it or where its address is taken — (no name; only called from -[NSCache initWithName:]), (no name; address taken in -[NSOperation start]). Then one line per instruction: address, mnemonic, operands.
     /// The operands stay as Capstone prints them, every address included; names go into a comment after ';' at the end of the line. A call's or a branch's target is named first: a function's name, or name+0x10 inside it, or the function a stub leads to. A branch inside this function, or into a function nothing names, adds no comment: its address, which can be passed back as address, is in the operands. Every other address an instruction makes — a class, a selector, a string, a pointer slot, a variable — is explained in the comment too, as is an Objective-C message send's method. Data inside the code prints as .long.
     /// Pass compact true for a text about 30% shorter that keeps every name but a repeated selector stub's: each line starts with the instruction's offset into the function (+0x1c) instead of its address, no column is padded, a branch inside the function goes to its offset, and a message send's comment names the method without repeating the stub's name. An offset is not an address: to pass one back as address, add it to the heading's start.
@@ -143,7 +143,7 @@ extension MCPBridgeServer {
     /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
     /// - Parameter address: An unslid address anywhere in the function, hexadecimal (0x…). Give it or name, not both.
     /// - Parameter name: The function's whole name, equal to it as the image spells it (-[NSOperation start], _CFRelease, a mangled Swift name) or as it prints demangled (Foundation.Data.init(_:)) — containing it is not enough. When several functions share the name, the error lists their addresses: pick one with address. Give it or address, not both.
-    /// - Parameter compact: Print the compact text, the one swift-section disassemble --compact prints: each line starts with the instruction's offset into the function (+0x1c), one space between the fields, a branch inside the function goes to its offset and a target outside it keeps its address, and a message send's comment names the method alone. Every other name the aligned text prints stays. False when not given.
+    /// - Parameter compact: Print the compact text: each line starts with the instruction's offset into the function (+0x1c), one space between the fields, a branch inside the function goes to its offset and a target outside it keeps its address, and a message send's comment names the method alone. Every other name the aligned text prints stays. False when not given.
     @MCPTool(name: "Disassemble", hints: [.readOnly])
     func disassemble(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, address: String? = nil, name: String? = nil, compact: Bool? = nil) async throws -> MCPDisassembleResponse {
         let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine

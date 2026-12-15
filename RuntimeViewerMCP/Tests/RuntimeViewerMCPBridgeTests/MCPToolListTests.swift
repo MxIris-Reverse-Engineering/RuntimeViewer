@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import RuntimeViewerCrossReferences
 @testable import RuntimeViewerMCPBridge
@@ -56,5 +57,26 @@ struct MCPToolListTests {
             #expect(failure?.contains("unknownTool") == false, "\(toolName): \(failure ?? "answered")")
         }
         #expect(Set(toolNames).count == toolNames.count)
+    }
+
+    /// `swift-section` no longer has the `functions` and `disassemble`
+    /// commands the Functions and Disassemble tools once compared their text
+    /// with: they moved into the private swift-disassembler with the analysis.
+    /// The check reads the tool list as a client receives it — descriptions,
+    /// parameters and output schemas — in both builds.
+    @Test("No tool's description, parameter or output schema names swift-section")
+    func mcpToolListNamesNoSwiftSectionCommand() async throws {
+        let server = await Self.registeredServer()
+        let tools = await server.mcpToolMetadata.convertedToTools()
+        let encodedToolList = try #require(String(data: try JSONEncoder().encode(tools), encoding: .utf8))
+        // The encoding has to hold the descriptions for the check to mean anything.
+        #expect(encodedToolList.contains("obtained from listWindows"))
+        if RuntimeCrossReferences.isAvailable {
+            #expect(encodedToolList.contains("\"Disassemble\""))
+        }
+        for tool in tools {
+            let encodedTool = try #require(String(data: try JSONEncoder().encode(tool), encoding: .utf8))
+            #expect(!encodedTool.contains("swift-section"), "\(tool.name): \(encodedTool)")
+        }
     }
 }

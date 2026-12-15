@@ -169,9 +169,9 @@ public enum TextRenderer {
         return RenderedOutput(output: table.render())
     }
 
-    /// One line a function, in `swift-section functions`' columns: the
-    /// address, the size right-aligned, where the name came from, and the
-    /// name — or, for a function nothing names, its context in parentheses.
+    /// One line a function, in columns: the address, the size
+    /// right-aligned, where the name came from, and the name — or, for a
+    /// function nothing names, its context in parentheses.
     private static func render(_ result: FunctionListResult) -> RenderedOutput {
         let imageName = ImageResolver.baseName(of: result.imagePath)
         let count = "\(result.matchedCount) function\(result.matchedCount == 1 ? "" : "s") in \(imageName)"

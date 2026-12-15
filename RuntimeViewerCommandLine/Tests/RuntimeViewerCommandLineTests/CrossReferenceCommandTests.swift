@@ -56,7 +56,7 @@ struct CrossReferenceCommandTests {
         #expect(try aligned.command.textStyle == .aligned)
     }
 
-    @Test("A function list prints swift-section's columns in address order, and its JSON rows the fields RuntimeFunctionRow spells", .enabled(if: RuntimeCrossReferences.isAvailable))
+    @Test("A function list prints its columns in address order, and its JSON rows the fields RuntimeFunctionRow spells", .enabled(if: RuntimeCrossReferences.isAvailable))
     func functionsListAnImage() async throws {
         let result = try await executor().execute(.functions(FunctionsCommand(image: Self.libobjcPath, limit: 5)))
         guard case .functionList(let list) = result else {

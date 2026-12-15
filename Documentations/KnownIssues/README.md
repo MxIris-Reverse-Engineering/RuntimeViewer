@@ -445,3 +445,13 @@ when picking up follow-up work.
   map's line numbers left to its own reconciliation; and the command-line tool and MCP no
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-15-cross-references-official-builds-only-review-findings.md](2026-12-15-cross-references-official-builds-only-review-findings.md) —
+  multi-round self-review of `feature/cross-references-official-builds-only` (proposal
+  `cross-references-official-builds-only`: cross references come from the private
+  swift-disassembler package behind the `SwiftDisassembler` trait, which only the official
+  workspaces turn on; a build from `RuntimeViewer.xcworkspace` hides every cross-reference
+  entry). `XO.1`–`XO.4` from the first round: the user manual and the CLI plugin skill
+  updated in a commit of their own, not fixed (rewriting the pushed branch needs a force
+  push; the branch merges into `next` as one merge); help and MCP tool descriptions still
+  naming `swift-section`'s removed subcommands, the Indexing settings footer mentioning
+  cross references in an open-source build, and the proposal's change map, all fixed.
