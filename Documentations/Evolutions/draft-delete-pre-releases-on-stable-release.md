@@ -12,7 +12,7 @@
 
 ## 摘要
 
-发布正式版 `vX.Y.Z` 时，`ArchiveScript.sh` 顺带把这个版本的测试版（`vX.Y.Z-beta.N`、`vX.Y.Z-RC.N`、`vX.Y.Z-alpha.N`）收掉：Sparkle 更新源 `docs/appcast.xml` 里它们的条目与正式版条目同一次更新删掉，正式版 Release 发出之后再删掉它们的 GitHub Release（连同 zip 与 dSYM）。git tag 保留。GitHub 的 Releases 页面从此只剩正式版和正在进行的下一个版本的测试版。
+发布正式版 `vX.Y.Z` 时，`ArchiveScript.sh` 顺带把这个版本的测试版（`vX.Y.Z-beta.N`、`vX.Y.Z-RC.N`、`vX.Y.Z-alpha.N`）收掉：Sparkle 更新源 `docs/appcast.xml` 里它们的条目与正式版条目同一次更新删掉，正式版的 appcast 进了 main（CI 的 PR 合并）之后再删掉它们的 GitHub Release（连同 zip 与 dSYM），本机发版只警告、留待手动删。git tag 保留。GitHub 的 Releases 页面从此只剩正式版和正在进行的下一个版本的测试版。
 
 ## 动机
 
@@ -21,6 +21,8 @@
 - **全靠手动清理。** 2026-12-15 手动删了这 34 个 Release，又经 PR #140 删掉 appcast 里那条失效条目。发版流程里没有这一步，每个版本都要有人记得做。
 
 ## 前期调研
+
+行号指基线 `d466313e`（改动前的 `next`）。
 
 - **发版都经 `ArchiveScript.sh`**：CI（`.github/workflows/release.yml` 的 Run ArchiveScript 步骤）和本机手动发版（`Documentations/SparkleRelease.md`「Local release」）调用的是同一个脚本，发布由三个开关控制：`--update-appcast`、`--upload-to-github`、`--commit-push`。
 - **频道由 tag 推断**（`ArchiveScript.sh:143-148`）：`*-RC*|*-beta*|*-alpha*` 归 `beta`，其余 `v[0-9]*` 归 `stable`；`--channel` 可以覆盖。`--upload-to-github` 给 beta 频道的 Release 加 `--prerelease`（`ArchiveScript.sh:681`），所以测试版在 GitHub 上都标着 pre-release。
@@ -273,7 +275,7 @@ retire_pre_releases_on_github
    - 行为：ciReleaseDeletesOnceTheAppcastPullRequestHasMerged
    - 行为：ghReadingStdinDoesNotSwallowTheTagsStillToDelete
    - 行为：scriptRunsUnderBash32WithSetU
-   - 验证方式：`bash -n ArchiveScript.sh`；再写一个一次性的验证脚本（放 `/tmp`，不提交），从 `ArchiveScript.sh` 取出判定、`warn` 与三个函数，在 `/bin/bash` 3.2 下运行。appcast 用 `90697fcb` 那份（清理前、带 `v3.0.0-beta.12` 条目）的副本，外加手工插入的 `v3.0.10`、`v3.1.0-beta.1` 条目；`gh` 换成 `PATH` 里的替身，它返回构造的 Release 列表（含 `v3.0.1` 对 `v3.0.10-beta.1` 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、`gh` 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。
+   - 验证方式：`bash -n ArchiveScript.sh`；再写一个一次性的验证脚本（放 `/tmp`，不提交），从 `ArchiveScript.sh` 取出判定、`warn` 与三个函数，在 `/bin/bash` 3.2 下运行。appcast 用 `90697fcb` 那份（清理前、带 `v3.0.0-beta.12` 条目）的副本，外加手工插入的 `v3.0.10`、`v3.1.0-beta.1` 条目；`gh` 换成 `PATH` 里的替身，它返回构造的 Release 列表（含 `v3.0.1` 对 `v3.0.10-beta.1` 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、`gh` 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。另用替身 `git` 跑真实的 `--commit-push` 段，核对「appcast 已进 main」的标记只在 CI 的 PR 合并后（或 main 上已是同一份）成立，本机分支、没有变化、合并失败三种情况都不成立。
 2. **文档同步**（已完成） —— 改动地图里 `SparkleRelease.md`、`Installation-and-Updates.md`、`AGENTS.md` 三行
    - 行为：sparkleRunbookDescribesRetiringAndManualRecovery
    - 行为：dSYMScopeMatchesWhatReleasesCarry

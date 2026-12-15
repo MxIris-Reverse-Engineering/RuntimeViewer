@@ -365,7 +365,7 @@ them in place:
   ```bash
   gh release list --limit 1000 --json tagName,isPrerelease \
       --jq '.[] | select(.isPrerelease and (.tagName | startswith("<tag>-"))) | .tagName' |
-      while IFS= read -r preReleaseTag; do gh release delete "$preReleaseTag" --yes; done
+      while IFS= read -r preReleaseTag; do gh release delete "$preReleaseTag" --yes < /dev/null; done
   ```
 
 ## Verifying a signed archive locally

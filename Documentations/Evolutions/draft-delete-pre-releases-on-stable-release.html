@@ -192,7 +192,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="summary">
   <h2>摘要</h2>
-  <p>发布正式版 <code>vX.Y.Z</code> 时，<code>ArchiveScript.sh</code> 顺带把这个版本的测试版（<code>vX.Y.Z-beta.N</code>、<code>vX.Y.Z-RC.N</code>、<code>vX.Y.Z-alpha.N</code>）收掉：Sparkle 更新源 <code>docs/appcast.xml</code> 里它们的条目与正式版条目同一次更新删掉，正式版 Release 发出之后再删掉它们的 GitHub Release（连同 zip 与 dSYM）。git tag 保留。GitHub 的 Releases 页面从此只剩正式版和正在进行的下一个版本的测试版。</p>
+  <p>发布正式版 <code>vX.Y.Z</code> 时，<code>ArchiveScript.sh</code> 顺带把这个版本的测试版（<code>vX.Y.Z-beta.N</code>、<code>vX.Y.Z-RC.N</code>、<code>vX.Y.Z-alpha.N</code>）收掉：Sparkle 更新源 <code>docs/appcast.xml</code> 里它们的条目与正式版条目同一次更新删掉，正式版的 appcast 进了 main（CI 的 PR 合并）之后再删掉它们的 GitHub Release（连同 zip 与 dSYM），本机发版只警告、留待手动删。git tag 保留。GitHub 的 Releases 页面从此只剩正式版和正在进行的下一个版本的测试版。</p>
 </section>
 
 <section id="decide">
@@ -433,6 +433,7 @@ retire_pre_releases_on_github</code></pre>
   <details>
     <summary>前期调研（10 条）</summary>
     <div class="details-body">
+      <p>行号指基线 <code>d466313e</code>（改动前的 <code>next</code>）。</p>
       <ul>
         <li><strong>发版都经 <code>ArchiveScript.sh</code></strong>：CI（<code>.github/workflows/release.yml</code> 的 Run ArchiveScript 步骤）和本机手动发版（<code>Documentations/SparkleRelease.md</code>「Local release」）调用的是同一个脚本，发布由三个开关控制：<code>--update-appcast</code>、<code>--upload-to-github</code>、<code>--commit-push</code>。</li>
         <li><strong>频道由 tag 推断</strong>（<code>ArchiveScript.sh:143-148</code>）：<code>*-RC*|*-beta*|*-alpha*</code> 归 <code>beta</code>，其余 <code>v[0-9]*</code> 归 <code>stable</code>；<code>--channel</code> 可以覆盖。<code>--upload-to-github</code> 给 beta 频道的 Release 加 <code>--prerelease</code>（<code>ArchiveScript.sh:681</code>），所以测试版在 GitHub 上都标着 pre-release。</li>
@@ -483,7 +484,7 @@ retire_pre_releases_on_github</code></pre>
         <li>行为：localReleaseWhoseAppcastIsNotOnMainDeletesNothingAndSaysWhatIsLeft</li>
         <li>行为：ciReleaseDeletesOnceTheAppcastPullRequestHasMerged</li>
         <li>行为：ghReadingStdinDoesNotSwallowTheTagsStillToDelete</li>
-        <li>验证方式：<code>bash -n ArchiveScript.sh</code>；再写一个一次性的验证脚本（放 <code>/tmp</code>，不提交），从 <code>ArchiveScript.sh</code> 取出判定、<code>warn</code> 与三个函数，在 <code>/bin/bash</code> 3.2 下运行。appcast 用 <code>90697fcb</code> 那份（清理前、带 <code>v3.0.0-beta.12</code> 条目）的副本，外加手工插入的 <code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 条目；<code>gh</code> 换成 <code>PATH</code> 里的替身，它返回构造的 Release 列表（含 <code>v3.0.1</code> 对 <code>v3.0.10-beta.1</code> 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、<code>gh</code> 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。</li>
+        <li>验证方式：<code>bash -n ArchiveScript.sh</code>；再写一个一次性的验证脚本（放 <code>/tmp</code>，不提交），从 <code>ArchiveScript.sh</code> 取出判定、<code>warn</code> 与三个函数，在 <code>/bin/bash</code> 3.2 下运行。appcast 用 <code>90697fcb</code> 那份（清理前、带 <code>v3.0.0-beta.12</code> 条目）的副本，外加手工插入的 <code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 条目；<code>gh</code> 换成 <code>PATH</code> 里的替身，它返回构造的 Release 列表（含 <code>v3.0.1</code> 对 <code>v3.0.10-beta.1</code> 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、<code>gh</code> 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。另用替身 <code>git</code> 跑真实的 <code>--commit-push</code> 段，核对「appcast 已进 main」的标记只在 CI 的 PR 合并后（或 main 上已是同一份）成立，本机分支、没有变化、合并失败三种情况都不成立。</li>
       </ul>
     </li>
     <li><strong>文档同步</strong>（已完成） —— 改动地图里 <code>SparkleRelease.md</code>、<code>Installation-and-Updates.md</code>、<code>AGENTS.md</code> 三行

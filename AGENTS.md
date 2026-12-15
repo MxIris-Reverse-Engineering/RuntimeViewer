@@ -352,8 +352,9 @@ fails without an error, and Icon Composer's SVG pipeline ignores `stroke`.
   to next directly. Releases are tagged on next (`vX.Y.Z`, pre-releases
   `vX.Y.Z-beta.N`); a pushed tag runs the `.github/workflows/release.yml` of the
   tagged commit, and a manual dispatch must pass `--ref next` or it runs main's
-  copy, which is the last stable release's. A stable `vX.Y.Z` deletes its
-  pre-releases' GitHub Releases and appcast items, keeping their tags
+  copy, which is the last stable release's. A stable `vX.Y.Z` drops its
+  pre-releases' appcast items and, once CI has the appcast on main, their
+  GitHub Releases, keeping the tags; a local release only warns
   (`Documentations/SparkleRelease.md`).
 - **`main`** — carries the Sparkle feed and the code of the latest stable
   release, which is what the repository's front page and an agent plugin
