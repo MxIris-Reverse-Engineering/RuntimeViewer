@@ -1,6 +1,6 @@
 # Draft - ObjC 结构体从整个 shared cache 借字段名
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-15
 - **最后更新**: 2026-12-15
@@ -308,7 +308,7 @@ struct CGPoint {
 
 ## 落地步骤
 
-1. **库：`ObjCFieldNameIndex`** —— 改动地图 MachOObjCSection 前两行
+1. **库：`ObjCFieldNameIndex`**（完成）—— 改动地图 MachOObjCSection 前两行
    - 依赖：无
    - 行为：
      - `harvestsNamedStructFromInstanceVariableEncoding`
@@ -320,8 +320,13 @@ struct CGPoint {
      - `namedFieldsReturnsNilForBitFieldOnlyDefinitions`
      - `mergedHarvestEqualsOneHarvestOverBothSequences`
      - `hostCacheHarvestNamesCGPointAndLeavesUnfairLockAmbiguous`
+     - `namedFieldsIgnoresTheFieldsOfAPointeeStruct`
+     - `namedFieldsPrefersTheMostFrequentSpellingThenTheSmallestEncoding`
+     - `mergedHarvestOfHostImagesEqualsOneHarvest`
+     - `loadedImageHarvestEqualsFileHarvest`
    - 验收：Ultra 上在 MachOObjCSection 功能分支跑 `queued-build swift test --filter ObjCFieldNameIndexTests` → 退出码 0，其中读本机 cache 的那条通过。
-   - 证据：
+   - 证据：Ultra，MachOObjCSection `bf2d98c`，`queued-build swift test --filter ObjCFieldNameIndexTests --scratch-path … --disable-keychain --disable-experimental-prebuilts` → 退出码 0，`Test run with 13 tests in 1 suite passed`。
+     读本机 cache 那条打印 `serial harvest of the host dyld cache took 9.44 seconds, 8899 named definitions`（debug 构建）；release 构建同一条为 1.74 秒。
 
 2. **库：索引器收本镜像的嵌套定义，构建器接收外来的收集结果** —— 改动地图 MachOObjCSection 第 3–7 行
    - 依赖：1
@@ -357,7 +362,7 @@ struct CGPoint {
    - 证据：
 
 C1. **检查点：真实框架打印出真名，首次等待达标** —— 依赖：步骤 3、4
-   - 验收：Ultra 上跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`），`unfair_lock` 这类有歧义的保持 `x0`；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
+   - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`），`unfair_lock` 这类有歧义的保持 `x0`；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
    - 证据：
 
 ## 实测结果
@@ -385,3 +390,7 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 | 2026-12-15 | 一份提案放在 RuntimeViewer，MachOObjCSection 的提案索引加 cross-repository 一行 | 沿用 0127 等跨仓库改动的做法。 |
 | 2026-12-15 | 用户批准，开始实现 | 状态改 Accepted。 |
 | 2026-12-15 | 实现方式：每步交给新开的 subagent，按提案跑验收并写证据 | 用户选择；会话上下文已长，跨两个仓库并远程构建。 |
+| 2026-12-15 | `ObjCFieldNameIndex` 公开遵循 `Equatable` | 第 3 步要在 RuntimeViewer 里比较并发与串行收集的结果，跨包拿不到 `@testable`。 |
+| 2026-12-15 | 全是位域的定义在收集时就不记；不含引号或不含 `{` / `(` 的编码不解码 | 查询本来就不借位域定义，收集时跳过省内存；这类编码里不可能有带名定义。 |
+| 2026-12-15 | 收集按来源分派：`MachOFile` 直接读只读数据，`MachOImage` 依次经 `class_ro_t`、`class_rw_t`、`class_rw_ext_t`，其他来源退回 `objcClassInfo(.headerDump)` | 只读实例变量列表，与 `MachOImage` 读类信息的路径一致；测试核对进程内与文件里的 Foundation 结果相同。 |
+| 2026-12-15 | C1 的首次等待改在 release 构建下量 | debug 构建串行收集整份 cache 要 9.4 秒、release 只要 1.74 秒；用户拿到的是 release，debug 的数字不代表产品。 |
