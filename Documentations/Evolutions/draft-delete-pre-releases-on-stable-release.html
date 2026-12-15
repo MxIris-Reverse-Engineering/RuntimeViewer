@@ -163,7 +163,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> 发正式版时删除它的测试版</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-draft">Draft</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>draft-delete-pre-releases-on-stable-release.md</code></dd></div>
@@ -197,11 +197,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="decide">
   <h2>要你定</h2>
-  <div class="callout">
-    <p class="callout-title">批准这份提案吗？</p>
-    <ol>
-      <li>完整档：状态改为 <code>Accepted</code> 之后才开始改 <code>ArchiveScript.sh</code> 与文档。</li>
-    </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">没有待定的事</p>
+    <p>已批准并实现完毕，两个落地步骤都已完成；配套文档是 <code>Documentations/SparkleRelease.md</code> 的「Release cadence」一节。</p>
   </div>
 </section>
 
@@ -220,7 +218,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><strong>什么时候执行。</strong>只在发正式版时执行：频道是 <code>stable</code>，而且 <code>--version-tag</code> 正好是 <code>v&lt;数字&gt;.&lt;数字&gt;.&lt;数字&gt;</code>。用 <code>--channel stable</code> 强行发一个带后缀的 tag 时不执行，并在日志里说明跳过了。发测试版、只打包不发布的演练都不受影响。</li>
     <li><strong>哪些算「它的测试版」。</strong>tag 以 <code>vX.Y.Z-</code> 开头的版本，即正式版 tag 加一个连字符。GitHub Release 还要求标着 pre-release，标成正式版的 Release 一律不删，<code>v3.0.1</code> 也不会被 <code>v3.0.10</code> 误伤。更早、没发正式版就跳过的版本，它们的测试版不碰；正在进行的更高版本的测试版也不碰。</li>
     <li><strong>appcast。</strong>带 <code>--update-appcast</code> 时，<code>generate_appcast</code> 写完正式版条目后，再删掉地址落在 <code>/releases/download/vX.Y.Z-…/</code> 下的所有 <code>&lt;item&gt;</code>。删多少条记进日志。改动留在同一个 <code>docs/appcast.xml</code> 里，所以 <code>--commit-push</code> 把它和正式版条目放进同一个提交：CI 走 main 的那个 PR，本机直接提交到当前分支。</li>
-    <li><strong>GitHub Release。</strong>带 <code>--upload-to-github</code> 时，在脚本的最后一步、正式版 Release 已建好且 appcast 已提交之后，列出这个版本的测试版 Release，逐个执行 <code>gh release delete &lt;tag&gt; --yes</code>。tag 保留，Release 上的 zip、dSYM、iOS Simulator 包随 Release 一起删掉。放在最后：前面任何一步失败，脚本会因 <code>set -e</code> 先退出，不会出现「正式版没发出来、测试版先没了」的情况。</li>
+    <li><strong>GitHub Release。</strong>带 <code>--upload-to-github</code> 时，在脚本的最后一步列出这个版本的测试版 Release，逐个执行 <code>gh release delete &lt;tag&gt; --yes</code>。tag 保留，Release 上的 zip、dSYM、iOS Simulator 包随 Release 一起删掉。放在最后：前面任何一步失败，脚本会因 <code>set -e</code> 先退出，不会出现「正式版没发出来、测试版先没了」的情况。</li>
+    <li><strong>只在 appcast 已进 main 之后删。</strong>线上更新源是 main 上的 <code>docs/appcast.xml</code>。main 还没有正式版条目时，它仍向 beta 频道提供最新的测试版；这时删掉那个 Release，这些客户端就会拿到一个下载不了的更新。所以只有这次运行确实把 appcast 放进了 main，才删：tag 触发的 CI 是 detached HEAD，经 PR 合进 main，合并后（或 main 上已经是同一份）才算。本机发版的 appcast 只推到当前分支，脚本不删，只给一条警告，说明等 main 上有了正式版条目再删、命令见发版手册。<code>--dry-run</code> 照常打印会删哪些。PR 合并后到 GitHub Pages 重建完之间，仍有一小段时间旧的更新源在线，这期间检查更新的 beta 客户端可能下载失败，下一次检查就会拿到正式版；不为这段时间等待。</li>
     <li><strong>失败只警告。</strong>列 Release 失败、或某个 Release 删除失败时，脚本不退出，也不改变退出码。它在日志里列出没删掉的 tag 和补删命令；在 GitHub Actions 里还会输出 <code>::warning::</code> 注解，让警告显示在运行摘要上。正式版此时已经发出，把整次发版报成失败会误导人。</li>
     <li><strong>演练。</strong><code>--dry-run</code> 时照常列出要删的 Release（只读查询），删除命令与 appcast 改写只打印、不执行。</li>
     <li><strong>没有关闭开关。</strong>规则是发正式版必收测试版，不加 <code>--keep-pre-releases</code> 一类的选项。</li>
@@ -244,30 +243,30 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><i class="swatch swatch-kept"></i>不变</li>
   </ul>
   <div class="figure">
-  <svg viewBox="0 0 1000 400" role="img" aria-label="ArchiveScript.sh flow for a stable release">
-    <rect class="group" x="10" y="10" width="560" height="380" rx="10"/>
+  <svg viewBox="0 0 1000 410" role="img" aria-label="ArchiveScript.sh flow for a stable release">
+    <rect class="group" x="10" y="10" width="560" height="390" rx="10"/>
     <text class="group-label" x="22" y="30">ArchiveScript.sh --version-tag vX.Y.Z (channel: stable)</text>
     <rect class="box-kept" x="30" y="44" width="520" height="40" rx="6"/><text x="42" y="62">archive → export → notarize → zip</text><text class="caption" x="42" y="77">unchanged</text>
     <rect class="box-kept" x="30" y="100" width="520" height="40" rx="6"/><text x="42" y="118">generate_appcast → docs/appcast.xml</text><text class="caption" x="42" y="133">--update-appcast · adds the vX.Y.Z item</text>
     <rect class="box-added" x="30" y="156" width="520" height="40" rx="6"/><text x="42" y="174">remove_pre_release_items_from_appcast</text><text class="caption" x="42" y="189">drops items under /releases/download/vX.Y.Z-*/</text>
     <rect class="box-kept" x="30" y="212" width="520" height="40" rx="6"/><text x="42" y="230">gh release create vX.Y.Z</text><text class="caption" x="42" y="245">--upload-to-github</text>
-    <rect class="box-kept" x="30" y="268" width="520" height="40" rx="6"/><text x="42" y="286">commit docs/appcast.xml → (CI) PR → main</text><text class="caption" x="42" y="301">--commit-push · squash merge</text>
-    <rect class="box-added" x="30" y="324" width="520" height="50" rx="6"/><text x="42" y="342">delete_pre_releases_on_github</text><text class="caption" x="42" y="357">only with --upload-to-github · pre-release and tag starts with "vX.Y.Z-"</text><text class="caption" x="42" y="369">gh release delete &lt;tag&gt; --yes · tag kept · failure → warning only</text>
+    <rect class="box-changed" x="30" y="268" width="520" height="40" rx="6"/><text x="42" y="286">--commit-push: (CI) PR → main · (local) current branch</text><text class="caption" x="42" y="301">CI path sets APPCAST_REACHED_MAIN=true after the squash merge</text>
+    <rect class="box-added" x="30" y="324" width="520" height="66" rx="6"/><text x="42" y="342">retire_pre_releases_on_github</text><text class="caption" x="42" y="357">only with --upload-to-github · APPCAST_REACHED_MAIN or --dry-run, else warn</text><text class="caption" x="42" y="370">delete_pre_releases_on_github: pre-release, tag starts with "vX.Y.Z-"</text><text class="caption" x="42" y="383">gh release delete &lt;tag&gt; --yes &lt; /dev/null · tag kept · failure → warning only</text>
     <path class="arrow" d="M 290 84 L 290 99"/>
     <path class="arrow" d="M 290 140 L 290 155"/>
     <path class="arrow" d="M 290 196 L 290 211"/>
     <path class="arrow" d="M 290 252 L 290 267"/>
     <path class="arrow" d="M 290 308 L 290 323"/>
-    <rect class="group" x="610" y="10" width="380" height="380" rx="10"/>
+    <rect class="group" x="610" y="10" width="380" height="390" rx="10"/>
     <text class="group-label" x="622" y="30">GitHub</text>
     <rect class="box-changed" x="630" y="110" width="340" height="80" rx="6"/><text x="642" y="130">main: docs/appcast.xml</text><text class="caption" x="642" y="150">+ item vX.Y.Z (stable channel)</text><text class="caption" x="642" y="166">- items vX.Y.Z-* (beta channel)</text><text class="caption" x="642" y="182">other versions' items kept</text>
     <rect class="box-changed" x="630" y="240" width="340" height="96" rx="6"/><text x="642" y="260">Releases</text><text class="caption" x="642" y="280">+ vX.Y.Z (latest)</text><text class="caption" x="642" y="296">- vX.Y.Z-beta.* / -RC.* (assets deleted)</text><text class="caption" x="642" y="312">tags vX.Y.Z-* kept</text><text class="caption" x="642" y="328">other versions' pre-releases kept</text>
     <path class="arrow" d="M 550 288 L 629 160"/>
     <path class="arrow" d="M 550 232 L 629 270"/>
-    <path class="arrow" d="M 550 349 L 629 310"/>
+    <path class="arrow" d="M 550 357 L 629 310"/>
   </svg>
   </div>
-  <p class="figure-caption">发正式版时脚本的流程：新增两步，一步在 appcast 生成之后，一步在脚本的最后。</p>
+  <p class="figure-caption">发正式版时脚本的流程：新增两步，一步在 appcast 生成之后，一步在脚本的最后；后一步只在这次运行把 appcast 放进了 main（CI 的 PR 合并）之后才删。</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>发布前后留下什么</th><th>vX.Y.Z 发布前</th><th>vX.Y.Z 发布后</th></tr></thead>
@@ -294,16 +293,19 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
     <tbody>
-      <tr><td><code>ArchiveScript.sh</code> · 参数解析之后</td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>RETIRES_PRE_RELEASES</code>：频道为 <code>stable</code> 且 tag 匹配 <code>^v[0-9]+\.[0-9]+\.[0-9]+$</code> 时为 <code>true</code>；<code>--channel stable</code> 配带后缀的 tag 时记一行日志说明跳过；开头的状态日志加上这个值</td><td>一处判定，两个调用点共用</td><td class="numeric">1</td></tr>
-      <tr><td><code>ArchiveScript.sh</code> · <code>remove_pre_release_items_from_appcast</code></td><td><span class="tag tag-added">新增</span></td><td>用 perl 删掉 appcast 里地址落在 <code>/releases/download/&lt;tag&gt;-</code> 下的 <code>&lt;item&gt;</code>，记录删了几条；经 <code>run</code>，<code>--dry-run</code> 时只打印</td><td>让测试版条目和正式版条目进同一次 appcast 更新</td><td class="numeric">1</td></tr>
-      <tr><td><code>ArchiveScript.sh</code> · <code>delete_pre_releases_on_github</code></td><td><span class="tag tag-added">新增</span></td><td>用 <code>gh release list</code> 取出 pre-release 且 tag 以 <code>&lt;tag&gt;-</code> 开头的 Release，逐个 <code>gh release delete --yes</code>（不带 <code>--cleanup-tag</code>）；任何失败只警告，GitHub Actions 里输出 <code>::warning::</code></td><td>删掉过期的测试版 Release，同时不让删除失败把已发出的正式版报成失败</td><td class="numeric">1</td></tr>
-      <tr><td><code>ArchiveScript.sh</code> · <code>--update-appcast</code> 段</td><td><span class="tag tag-changed">修改</span></td><td><code>generate_appcast</code> 之后，<code>RETIRES_PRE_RELEASES</code> 为真时调用 <code>remove_pre_release_items_from_appcast</code></td><td>见上</td><td class="numeric">1</td></tr>
-      <tr><td><code>ArchiveScript.sh</code> · <code>--commit-push</code> 段之后</td><td><span class="tag tag-changed">修改</span></td><td><code>UPLOAD_TO_GITHUB</code> 与 <code>RETIRES_PRE_RELEASES</code> 都为真时调用 <code>delete_pre_releases_on_github</code></td><td>放在最后，前面失败就不会删</td><td class="numeric">1</td></tr>
-      <tr><td><code>ArchiveScript.sh</code> · 文件头注释（<code>--help</code> 的来源）</td><td><span class="tag tag-changed">修改</span></td><td>加一句：正式版发布时会收掉它的测试版</td><td><code>--help</code> 打印的就是这段注释</td><td class="numeric">1</td></tr>
-      <tr><td><code>Documentations/SparkleRelease.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「Release cadence」加一段正式版收掉测试版的规则；「CI release」那句说 tag 推送会做什么的话补上这一步；「Recovering when CI publishes but the appcast push fails」补手动收尾（删 appcast 条目、补删 Release 的命令）；「Symbolicating a crash report」与「Where things live」改正 dSYM 的范围</td><td>发版手册要与脚本一致；dSYM 的说法已经过时</td><td class="numeric">2</td></tr>
-      <tr><td><code>Documentations/Wiki/Installation-and-Updates.md</code></td><td><span class="tag tag-changed">修改</span></td><td>第 16 行改成：正在进行的版本的 beta 与 RC 也在 Releases 页面上，正式版发布后撤下</td><td>手册描述的 Releases 页面变了</td><td class="numeric">2</td></tr>
-      <tr><td><code>AGENTS.md</code> · Branching Model 的 <code>next</code> 条</td><td><span class="tag tag-changed">修改</span></td><td>加一句：发正式版 <code>vX.Y.Z</code> 会删掉 <code>vX.Y.Z-*</code> 的 Release 与 appcast 条目、保留 tag，详见 <code>SparkleRelease.md</code></td><td>agent 发版时不会把自动删除误当成事故</td><td class="numeric">2</td></tr>
-      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引规则</td><td class="numeric">0（随提案）</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · 参数解析之后</td><td><span class="tag ">修改</span></td><td>新增 <code>RETIRES_PRE_RELEASES</code>：频道为 <code>stable</code> 且 tag 匹配 <code>^v[0-9]+\.[0-9]+\.[0-9]+$</code> 时为 <code>true</code>；<code>--channel stable</code> 配带后缀的 tag 时记一行日志说明跳过；开头的状态日志加上这个值。另加 <code>APPCAST_REACHED_MAIN</code>，初值 <code>false</code></td><td>一处判定，两个调用点共用；后者记录这次运行有没有把 appcast 放进 main</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>warn</code></td><td><span class="tag ">新增</span></td><td>打一行 <code>warning:</code> 日志，GitHub Actions 里再输出 <code>::warning::</code></td><td>失败只警告时让警告在运行摘要上看得见</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>remove_pre_release_items_from_appcast</code></td><td><span class="tag ">新增</span></td><td>用 perl 删掉 appcast 里地址落在 <code>/releases/download/&lt;tag&gt;-</code> 下的 <code>&lt;item&gt;</code>，记录删了几条；经 <code>run</code>，<code>--dry-run</code> 时只打印</td><td>让测试版条目和正式版条目进同一次 appcast 更新</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>delete_pre_releases_on_github</code></td><td><span class="tag ">新增</span></td><td>用 <code>gh release list</code> 取出 pre-release 且 tag 以 <code>&lt;tag&gt;-</code> 开头的 Release，逐个 <code>gh release delete --yes &lt; /dev/null</code>（不带 <code>--cleanup-tag</code>）；任何失败只警告</td><td>删掉过期的测试版 Release，同时不让删除失败把已发出的正式版报成失败</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>retire_pre_releases_on_github</code></td><td><span class="tag ">新增</span></td><td><code>UPLOAD_TO_GITHUB</code> 与 <code>RETIRES_PRE_RELEASES</code> 都为真时：<code>APPCAST_REACHED_MAIN</code> 为真或 <code>--dry-run</code> 时调用 <code>delete_pre_releases_on_github</code>，否则警告并说明之后怎么删</td><td>线上更新源还没有正式版条目时不删测试版</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--update-appcast</code> 段</td><td><span class="tag ">修改</span></td><td><code>generate_appcast</code> 之后，<code>RETIRES_PRE_RELEASES</code> 为真时调用 <code>remove_pre_release_items_from_appcast</code></td><td>见上</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--commit-push</code> 段的 detached HEAD 分支</td><td><span class="tag ">修改</span></td><td><code>gh pr merge</code> 之后、以及 main 上已是同一份 appcast 时，置 <code>APPCAST_REACHED_MAIN=true</code></td><td>只有这条路径会把 appcast 放进 main</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · <code>--commit-push</code> 段之后</td><td><span class="tag ">修改</span></td><td>调用 <code>retire_pre_releases_on_github</code></td><td>放在最后，前面失败就不会删</td><td class="numeric">1</td></tr>
+      <tr><td><code>ArchiveScript.sh</code> · 文件头注释（<code>--help</code> 的来源）</td><td><span class="tag ">修改</span></td><td>加一句：正式版发布时会收掉它的测试版</td><td><code>--help</code> 打印的就是这段注释</td><td class="numeric">1</td></tr>
+      <tr><td><code>Documentations/SparkleRelease.md</code></td><td><span class="tag ">修改</span></td><td>「Release cadence」加一段正式版收掉测试版的规则（含只在 appcast 进了 main 后删、本机发版不删）；「Local release」提一句本机正式版不删测试版；「CI release」那句说 tag 推送会做什么的话补上这一步；「Recovering when CI publishes but the appcast push fails」补手动收尾（删 appcast 条目、补删 Release 的命令）；「Symbolicating a crash report」与「Where things live」改正 dSYM 的范围</td><td>发版手册要与脚本一致；dSYM 的说法已经过时</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Wiki/Installation-and-Updates.md</code></td><td><span class="tag ">修改</span></td><td>第 16 行改成：正在进行的版本的 beta 与 RC 也在 Releases 页面上，正式版发布后撤下</td><td>手册描述的 Releases 页面变了</td><td class="numeric">2</td></tr>
+      <tr><td><code>AGENTS.md</code> · Branching Model 的 <code>next</code> 条</td><td><span class="tag ">修改</span></td><td>加一句：发正式版 <code>vX.Y.Z</code> 会删掉 <code>vX.Y.Z-*</code> 的 Release 与 appcast 条目、保留 tag，详见 <code>SparkleRelease.md</code></td><td>agent 发版时不会把自动删除误当成事故</td><td class="numeric">2</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag ">修改</span></td><td>登记本提案</td><td>索引规则</td><td class="numeric">0（随提案）</td></tr>
     </tbody>
   </table>
   </div>
@@ -311,24 +313,38 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="design">
   <h2>详细设计</h2>
-  <details>
-    <summary>判定与两个函数（bash 3.2 也能跑）</summary>
+  <details open>
+    <summary>判定、warn、三个函数与调用点（摘自 ArchiveScript.sh）</summary>
     <div class="details-body">
-<pre><code>RETIRES_PRE_RELEASES=false
+      <p>判定、<code>warn</code> 与三个函数，摘自 <code>ArchiveScript.sh</code>（bash 3.2 也能跑；<code>run</code>、<code>log</code> 是脚本里已有的函数）：</p>
+<pre><code><span class="token-comment"># A stable release vX.Y.Z retires its own pre-releases, the tags vX.Y.Z-*. A</span>
+<span class="token-comment"># tag with a suffix forced into the stable channel has no pre-releases of its</span>
+<span class="token-comment"># own to retire.</span>
+RETIRES_PRE_RELEASES=false
 if [[ "$CHANNEL" == "stable" &amp;&amp; "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     RETIRES_PRE_RELEASES=true
 elif [[ "$CHANNEL" == "stable" &amp;&amp; -n "$VERSION_TAG" ]]; then
-    log "Tag $VERSION_TAG is not vX.Y.Z; its pre-releases are not retired"
+    log "Tag $VERSION_TAG is not vX.Y.Z; no pre-releases are retired"
 fi
+<span class="token-comment"># Whether this run put the appcast on main, the branch the live feed is served</span>
+<span class="token-comment"># from. Only the detached-HEAD (tag-triggered CI) path does: a local run</span>
+<span class="token-comment"># pushes the appcast to the branch it is on.</span>
+APPCAST_REACHED_MAIN=false
 
+<span class="token-comment"># A problem that must not fail the run; on GitHub Actions it also shows up in</span>
+<span class="token-comment"># the run's summary.</span>
 warn() {
     log "warning: $*"
-    [[ "${GITHUB_ACTIONS:-}" == "true" ]] &amp;&amp; echo "::warning::$*"
-    return 0
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        echo "::warning::$*"
+    fi
 }
 
-<span class="token-comment"># Drops every &lt;item&gt; downloaded from one of the stable release's pre-releases
-# (…/releases/download/vX.Y.Z-…/). The stable item itself (…/vX.Y.Z/) stays.</span>
+<span class="token-comment"># Drops every appcast &lt;item&gt; downloaded from one of the stable release's</span>
+<span class="token-comment"># pre-releases (…/releases/download/vX.Y.Z-…/). The stable item itself</span>
+<span class="token-comment"># (…/releases/download/vX.Y.Z/) and every other version's items stay.</span>
+<span class="token-comment"># A pre-release item is never chosen once the stable item is in the feed: its</span>
+<span class="token-comment"># build number is older, and Sparkle offers only the highest one.</span>
 remove_pre_release_items_from_appcast() {
     local appcast_path="$1"
     local stable_tag="$2"
@@ -338,14 +354,19 @@ remove_pre_release_items_from_appcast() {
         my $download_prefix = quotemeta("/releases/download/$ENV{STABLE_TAG}-");
         s{\n[ \t]*&lt;item&gt;(?:(?!&lt;/item&gt;).)*?$download_prefix(?:(?!&lt;/item&gt;).)*?&lt;/item&gt;}{}gs;
     ' "$appcast_path"
-    $DRY_RUN &amp;&amp; return 0
+    if $DRY_RUN; then
+        return 0
+    fi
     local item_count_after
     item_count_after=$(grep -c '^[[:space:]]*&lt;item&gt;' "$appcast_path" || true)
     log "Removed $((item_count_before - item_count_after)) pre-release item(s) of $stable_tag from the appcast"
 }
 
-<span class="token-comment"># Deletes the GitHub Releases of the stable release's pre-releases. Tags stay.
-# Runs after the stable release is published, so a failure only warns.</span>
+<span class="token-comment"># Deletes the GitHub Releases of the stable release's pre-releases: those</span>
+<span class="token-comment"># marked pre-release whose tag starts with "vX.Y.Z-". Their tags stay, so a</span>
+<span class="token-comment"># Release page can be recreated from one. Runs once the stable release is</span>
+<span class="token-comment"># published, so a failure only warns: failing the run would report a release</span>
+<span class="token-comment"># that did go out as failed.</span>
 delete_pre_releases_on_github() {
     local stable_tag="$1"
     local pre_release_tags
@@ -358,34 +379,50 @@ delete_pre_releases_on_github() {
         log "No pre-releases of $stable_tag on GitHub"
         return 0
     fi
+<span class="token-comment">    # A string, not an array: bash 3.2 treats an empty array as unbound under set -u.</span>
     local undeleted_tags=""
     local pre_release_tag
     while IFS= read -r pre_release_tag; do
         log "Deleting the GitHub Release $pre_release_tag (its tag stays)"
-        run gh release delete "$pre_release_tag" --yes || undeleted_tags="$undeleted_tags $pre_release_tag"
+<span class="token-comment">        # stdin is the list being read; gh must not consume the tags still to delete.</span>
+        run gh release delete "$pre_release_tag" --yes &lt; /dev/null || undeleted_tags="$undeleted_tags $pre_release_tag"
     done &lt;&lt;&lt; "$pre_release_tags"
     if [[ -n "$undeleted_tags" ]]; then
         warn "Could not delete the GitHub Releases of:$undeleted_tags; run gh release delete &lt;tag&gt; --yes for each"
     fi
+}
+
+<span class="token-comment"># The run's last step for a published stable release. Its pre-releases are</span>
+<span class="token-comment"># deleted only once the feed on main carries the stable item: until then the</span>
+<span class="token-comment"># feed still offers the newest pre-release to the beta channel, and deleting</span>
+<span class="token-comment"># it would leave those clients a download that is gone. A local run pushes the</span>
+<span class="token-comment"># appcast to its own branch, so it leaves the deletion for later and says so.</span>
+retire_pre_releases_on_github() {
+    if ! $UPLOAD_TO_GITHUB || ! $RETIRES_PRE_RELEASES; then
+        return 0
+    fi
+    if $DRY_RUN || $APPCAST_REACHED_MAIN; then
+        delete_pre_releases_on_github "$VERSION_TAG"
+    else
+        warn "The appcast for $VERSION_TAG did not reach main in this run, so its pre-releases stay on GitHub; delete them once main's docs/appcast.xml carries $VERSION_TAG (Documentations/SparkleRelease.md, Release cadence)"
+    fi
 }</code></pre>
-    </div>
-  </details>
-  <details>
-    <summary>调用点与几处细节</summary>
-    <div class="details-body">
+      <p>调用点：</p>
 <pre><code><span class="token-comment"># In the --update-appcast block, right after generate_appcast:</span>
 if $RETIRES_PRE_RELEASES; then
     remove_pre_release_items_from_appcast "$APPCAST_PATH" "$VERSION_TAG"
 fi
 
+<span class="token-comment"># In the --commit-push block's detached-HEAD (CI) branch, once main has the appcast:</span>
+run gh pr merge "$APPCAST_BRANCH" --squash --delete-branch
+APPCAST_REACHED_MAIN=true      # also when main already had the same appcast
+
 <span class="token-comment"># After the --commit-push block, before opening Finder:</span>
-if $UPLOAD_TO_GITHUB &amp;&amp; $RETIRES_PRE_RELEASES; then
-    delete_pre_releases_on_github "$VERSION_TAG"
-fi</code></pre>
+retire_pre_releases_on_github</code></pre>
       <ul>
         <li>没删掉的 tag 用字符串累积，不用数组：bash 3.2 在 <code>set -u</code> 下展开空数组会报 unbound variable。</li>
         <li><code>run … || …</code> 放在 <code>||</code> 左侧，<code>set -e</code> 不会因为删除失败退出。</li>
-        <li>删除用 <code>--yes</code>，没有交互；不带 <code>--cleanup-tag</code>，所以 tag 保留。</li>
+        <li>删除用 <code>--yes</code>，没有交互；不带 <code>--cleanup-tag</code>，所以 tag 保留；stdin 接 <code>/dev/null</code>，<code>gh</code> 读不到循环正在读的列表。</li>
       </ul>
     </div>
   </details>
@@ -432,7 +469,7 @@ fi</code></pre>
 <section id="steps">
   <h2>落地步骤</h2>
   <ol>
-    <li><strong><code>ArchiveScript.sh</code> 收掉测试版</strong> —— 改动地图里 <code>ArchiveScript.sh</code> 的六行
+    <li><strong><code>ArchiveScript.sh</code> 收掉测试版</strong>（已完成） —— 改动地图里 <code>ArchiveScript.sh</code> 的九行
       <ul>
         <li>行为：stableReleaseRemovesItsPreReleaseItemsFromAppcast</li>
         <li>行为：stableReleaseKeepsItsOwnItemAndOtherVersionsItems（<code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 的条目不动）</li>
@@ -443,10 +480,13 @@ fi</code></pre>
         <li>行为：failedListingOrDeletionWarnsAndExitsZero</li>
         <li>行为：dryRunPrintsDeletionsAndAppcastRewriteWithoutRunningThem</li>
         <li>行为：scriptRunsUnderBash32WithSetU</li>
-        <li>验证方式：<code>bash -n ArchiveScript.sh</code>；再写一个一次性的验证脚本（放 <code>/tmp</code>，不提交），从 <code>ArchiveScript.sh</code> 取出判定与两个函数，在 <code>/bin/bash</code> 3.2 下运行。appcast 用 <code>90697fcb</code> 那份（清理前、带 <code>v3.0.0-beta.12</code> 条目）的副本，外加手工插入的 <code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 条目；<code>gh</code> 换成 <code>PATH</code> 里的替身，它返回构造的 Release 列表、记录收到的删除命令，并能模拟失败。</li>
+        <li>行为：localReleaseWhoseAppcastIsNotOnMainDeletesNothingAndSaysWhatIsLeft</li>
+        <li>行为：ciReleaseDeletesOnceTheAppcastPullRequestHasMerged</li>
+        <li>行为：ghReadingStdinDoesNotSwallowTheTagsStillToDelete</li>
+        <li>验证方式：<code>bash -n ArchiveScript.sh</code>；再写一个一次性的验证脚本（放 <code>/tmp</code>，不提交），从 <code>ArchiveScript.sh</code> 取出判定、<code>warn</code> 与三个函数，在 <code>/bin/bash</code> 3.2 下运行。appcast 用 <code>90697fcb</code> 那份（清理前、带 <code>v3.0.0-beta.12</code> 条目）的副本，外加手工插入的 <code>v3.0.10</code>、<code>v3.1.0-beta.1</code> 条目；<code>gh</code> 换成 <code>PATH</code> 里的替身，它返回构造的 Release 列表（含 <code>v3.0.1</code> 对 <code>v3.0.10-beta.1</code> 这类前缀重叠）、记录收到的删除命令，并能模拟失败。再把两处前缀里的连字符去掉做一次变异检查，确认验证会变红。审查发现的两个问题（appcast 没进 main 就删、<code>gh</code> 可能吃掉循环的 stdin）各加了用例，修复前变红、修复后通过。</li>
       </ul>
     </li>
-    <li><strong>文档同步</strong> —— 改动地图里 <code>SparkleRelease.md</code>、<code>Installation-and-Updates.md</code>、<code>AGENTS.md</code> 三行
+    <li><strong>文档同步</strong>（已完成） —— 改动地图里 <code>SparkleRelease.md</code>、<code>Installation-and-Updates.md</code>、<code>AGENTS.md</code> 三行
       <ul>
         <li>行为：sparkleRunbookDescribesRetiringAndManualRecovery</li>
         <li>行为：dSYMScopeMatchesWhatReleasesCarry</li>
@@ -465,7 +505,7 @@ fi</code></pre>
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>10 条，最近一条：GitHub 上同时要求 pre-release 标记与 vX.Y.Z- 前缀</summary>
+    <summary>14 条，最近一条：gh release delete 的 stdin 接 /dev/null</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -481,6 +521,10 @@ fi</code></pre>
           <tr><td class="numeric">2026-12-15</td><td>不加关闭开关</td><td>规则是发正式版必收测试版，少一个选项，也不会有人顺手关掉</td></tr>
           <tr><td class="numeric">2026-12-15</td><td>实现放进 <code>ArchiveScript.sh</code>，不放 <code>release.yml</code></td><td>本机手动发版也走这个脚本，两条路径行为一致</td></tr>
           <tr><td class="numeric">2026-12-15</td><td>GitHub 上同时要求 pre-release 标记与 <code>vX.Y.Z-</code> 前缀</td><td>双重条件，不会误删标成正式版的 Release</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>用户批准，开始实现</td><td>在当前会话里实现，不交给 subagent；不带验收</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>只在 appcast 进了 main 之后删 GitHub 上的测试版</td><td>自审发现本机发版的 appcast 只推到当前分支，原先的做法会在线上更新源还提供测试版时就删掉它的下载。改为只在这次运行把 appcast 放进 main（CI 的 PR 合并）后删，本机发版只警告并说明之后怎么删</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>不为 GitHub Pages 的重建等待</td><td>PR 合并到 Pages 上线之间，检查更新的 beta 客户端可能下载失败一次，下一次检查就拿到正式版；为这段时间轮询 Pages 得不偿失</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td><code>gh release delete</code> 的 stdin 接 <code>/dev/null</code></td><td>删除在逐行读 tag 列表的循环里运行，防止 <code>gh</code> 读 stdin 时吃掉还没删的 tag；目前带 <code>--yes</code> 的 <code>gh</code> 不读，这是加固</td></tr>
         </tbody>
       </table>
       </div>
