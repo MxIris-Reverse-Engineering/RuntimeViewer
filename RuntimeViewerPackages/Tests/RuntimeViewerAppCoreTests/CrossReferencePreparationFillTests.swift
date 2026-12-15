@@ -12,7 +12,7 @@ import RuntimeViewerAppTestingSupport
 /// asked for to be kept only within the room left, the Always Index ones first, and the first that
 /// does not fit stops the preparations until something makes room (proposal
 /// `on-demand-corpora-and-cross-references`).
-@Suite("Cross-reference preparations filling the resident limit", .serialized)
+@Suite("Cross-reference preparations filling the resident limit", .serialized, .enabled(if: RuntimeCrossReferences.isAvailable))
 @MainActor
 struct CrossReferencePreparationFillTests {
     private nonisolated static let keptImagePath = "/Scripted/libA.dylib"

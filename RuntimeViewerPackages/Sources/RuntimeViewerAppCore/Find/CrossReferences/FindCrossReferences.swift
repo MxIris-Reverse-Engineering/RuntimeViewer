@@ -129,16 +129,19 @@ public struct FindCrossReferenceRequest: Hashable, Sendable {
     }
 
     /// The commands a member offers: its callers and its callees, when it has
-    /// code.
+    /// code. None in a build without cross references
+    /// (`RuntimeCrossReferences.isAvailable`): the content pane's menus and the
+    /// main menu's commands are made from these.
     public static func requests(for member: RuntimeMemberReference) -> [FindCrossReferenceRequest] {
-        guard FindCrossReferenceRoot.memberKindsWithCode.contains(member.kind) else { return [] }
+        guard RuntimeCrossReferences.isAvailable, FindCrossReferenceRoot.memberKindsWithCode.contains(member.kind) else { return [] }
         return [.callHierarchy, .callees].map { FindCrossReferenceRequest(mode: $0, root: .member(member, declaration: nil)) }
     }
 
     /// The command a type offers: its references, when it is a type they are
-    /// found for.
+    /// found for. None in a build without cross references, as above; Find
+    /// Type References in the object menus is made from this too.
     public static func requests(for object: RuntimeObject) -> [FindCrossReferenceRequest] {
-        guard FindCrossReferenceRoot.isReferenceableType(object) else { return [] }
+        guard RuntimeCrossReferences.isAvailable, FindCrossReferenceRoot.isReferenceableType(object) else { return [] }
         return [FindCrossReferenceRequest(mode: .typeReferences, root: .type(object))]
     }
 
@@ -350,9 +353,11 @@ extension FindResultNode {
         }
     }
 
-    /// The cross-reference modes a command can run for this row.
+    /// The cross-reference modes a command can run for this row; none in a
+    /// build without cross references (`RuntimeCrossReferences.isAvailable`).
     public var crossReferenceModes: [FindMode] {
-        switch crossReferenceRoot {
+        guard RuntimeCrossReferences.isAvailable else { return [] }
+        return switch crossReferenceRoot {
         case .member, .function: [.callHierarchy, .callees]
         case .type: [.typeReferences]
         case nil: []

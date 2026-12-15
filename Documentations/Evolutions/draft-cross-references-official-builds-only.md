@@ -183,12 +183,13 @@
 | `RuntimeViewerAppCore/Reports/ReportTreeBuilder.swift`、`ReportViewModel.swift` | 修改 | 不可用时不建 Cross References 行 | 同上 | 3 |
 | `RuntimeViewerAppCore/App/OnboardingCatalog.swift` | 修改 | 介绍交叉引用的页只在可用时出现 | 同上 | 3 |
 | `RuntimeViewerUsingAppKit/…/App/MainMenuController.swift` | 修改 | 三个 Find 菜单项只在可用时插入 | 同上 | 3 |
-| `RuntimeViewerUsingAppKit/…/Main/MainWindowController.swift` | 修改 | 三个 action 在不可用时验证为不可用 | 防止快捷键绕过隐藏的菜单 | 3 |
-| `RuntimeViewerUsingAppKit/…/Content/ContentTextViewController.swift`、`Find/FindViewController.swift` | 修改 | 编辑区与 Find 结果行的右键菜单只在可用时加交叉引用项 | 开源版隐藏入口 | 3 |
-| `RuntimeViewerUsingAppKit/…/Inspector/InspectorRuntimeObjectCoordinator.swift` · `TabConfiguration` | 修改 | `needsReferences` 加上 `isAvailable` | References 标签不出现 | 3 |
+| `RuntimeViewerAppCore/Find/CrossReferences/FindCrossReferences.swift` · `FindCrossReferenceRequest.requests(for:)`；`FindViewModel.swift` · 结果行的交叉引用模式；`DocumentState` 的 `crossReferenceRequest` | 修改 | 不可用时都给空 | 编辑区与 Find 结果行的右键菜单、主窗口三个 action 的验证都读这几个值，`ContentTextViewController`、`FindViewController`、`MainWindowController` 因此不用改，快捷键也绕不过去 | 3 |
+| `RuntimeViewerAppCore/Find/Query/FindRecentQueries.swift` · `offered` | 修改 | 不列隐藏模式的最近查询 | 最近查询经 defaults 与官方构建共用，条目留着、只是不显示 | 3 |
+| `RuntimeViewerAppCore/Inspector/InspectorReferencesViewModel.swift` · `showsTab(for:)` | 新增 | 是否给对象显示 References 标签：可用且是可查引用的类型；`nonisolated` | 判定落在 AppCore 才能测 | 3 |
+| `RuntimeViewerUsingAppKit/…/Inspector/InspectorRuntimeObjectCoordinator.swift` · `TabConfiguration` | 修改 | `needsReferences` 改读 `InspectorReferencesViewModel.showsTab(for:)` | References 标签不出现 | 3 |
 | `RuntimeViewerSettingsUI/Components/SearchSettingsView.swift` · `SearchSettingsView` | 修改 | 不可用时不显示 Cross References 一组 | 开源版隐藏入口 | 3 |
 | `RuntimeViewerPackages/Package.swift` · `RuntimeViewerSettingsUI` | 修改 | 加 `RuntimeViewerCrossReferences` 依赖 | 读 `isAvailable` | 3 |
-| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/` 中依赖真实交叉引用结果的测试 | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下没有结果 | 3 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/` 中涉及交叉引用的 12 个测试文件、`RuntimeViewerAppUITests/FindModePathControlAdapterTests.swift` | 修改 | 专测交叉引用的加 `.enabled(if: RuntimeCrossReferences.isAvailable)`；列表里顺带出现交叉引用命令的，期望值按 `isAvailable` 算；模式路径测试改用 `availableCases` | 两种配置都要通过 | 3 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CrossReferenceAvailabilityTests.swift` | 新增 | 两种配置下 `FindMode.availableCases`、对象菜单、预备协调器与 Report 树的断言 | 把隐藏规则钉住 | 3 |
 | `RuntimeViewerCommandLineInterface/CommandLine/Subcommands.swift` · Callers、Callees、References、Symbolicate、Functions、Disassemble | 修改 | `CommandConfiguration(shouldDisplay: RuntimeCrossReferences.isAvailable)` | 帮助里隐去 | 4 |
 | `RuntimeViewerCommandLineInterface/Execution/CommandExecutor.swift` | 修改 | `unavailableInThisBuild` 与 `unsupportedArchitecture` 同一支，映射成 `crossReferencesUnavailable`，信息用错误自带的说明 | 调用时给出明确原因；穷尽的 `switch` 不处理新 case 就编不过 | 2 |
@@ -628,13 +629,15 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
    - 证据：`callers --image AppKit --scope image --limit 3 -- '-[NSView setNeedsDisplay:]'` → 退出码 0，3 行，其中 `-[NSView setWantsBestResolutionOpenGLSurface:]+0x68  messageSend  setNeedsDisplay: to NSView  exact`。
      `disassemble --image Foundation --name '-[NSOperation start]'` → 退出码 0，337 行，带 `; from 0x180bff38c` 这样的跳入来源注释。
 
-3. **开源构建隐藏 App 与 AppCore 里的入口** —— 改动地图里步骤 3 的各行
+3. **开源构建隐藏 App 与 AppCore 里的入口**（已完成） —— 改动地图里步骤 3 的各行
    - 依赖：步骤 1
-   - 行为：`findModesLeaveOutCrossReferenceModesWhenUnavailable`、`objectMenusLeaveOutFindTypeReferencesWhenUnavailable`、`preparationNeverDispatchesWhenUnavailable`、`reportTreeHasNoCrossReferencesRowWhenUnavailable`、`inspectorHasNoReferencesTabWhenUnavailable`、`officialBuildsKeepEveryEntry`
+   - 行为：`findModesLeaveOutCrossReferenceModesWhenUnavailable`、`objectMenusLeaveOutFindTypeReferencesWhenUnavailable`、`preparationNeverDispatchesWhenUnavailable`、`reportTreeHasNoCrossReferencesRowWhenUnavailable`、`inspectorHasNoReferencesTabWhenUnavailable`、`onboardingLeavesOutCrossReferencesWhenUnavailable`、`officialBuildsKeepEveryEntry`
    - 验收：
-     - 在 `RuntimeViewerPackages` 里，不带 trait 与带 `--traits SwiftDisassembler` 各跑一次 `swift test --filter 'RuntimeViewerAppCoreTests|RuntimeViewerAppUITests'` → 退出码都是 0。
+     - 在 `RuntimeViewerPackages` 里，不带 trait 与带 `--traits SwiftDisassembler` 各跑一次 `swift test --filter 'RuntimeViewerAppCoreTests|RuntimeViewerAppUITests'` → 除已知红灯外全部通过。
      - 要你看：开源工作区编的 App 里，Edit ▸ Find、Find 导航器的模式路径、Inspector 的标签、Settings › Search 都没有交叉引用；官方版都在。
-   - 证据：（实现时填）
+   - 证据：两种配置的全量（AppCore 1,246、AppUI 377 条）只红在已知红灯清单里的测试，逐个单独重跑都通过（实现者跑）；这一步改过的 14 个套件两种配置各重跑一次，退出码 0，151 条全过。
+     开源工作区 App（`Debug`）`** BUILD SUCCEEDED **`，交叉引用模块的编译命令都不带 `-DSwiftDisassembler`；官方工作区 App（`Debug-arm64e`）同样成功（实现者跑）。
+     界面：要你看（公司那台不编 RV，Ultra 经 ssh 签不了名、启动不了 App）。
 
 4. **CLI 与 MCP** —— 改动地图里步骤 4 的各行
    - 依赖：步骤 1
@@ -716,4 +719,6 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | MachOSwiftSection 前移到 `next` 的末端 `ef87b106` | 删除交叉引用模块之后的第一个可用点就是末端，manifest 里的各项下限都没变 |
 | 2026-12-15 | 两处改动提前到第 2 步：`MCPCrossReferenceToolTests` 整文件 `#if`，CLI 的 `CommandExecutor` 处理 `unavailableInThisBuild` | 前者在加了转交 trait 后不带 trait 就编不过，后者是第 1 步新加的 case 让穷尽的 `switch` 编不过；提前后每一步都能单独编过 |
 | 2026-12-15 | 第 2 步与 C1 的验收改用不签名的原生构建和隔离的独立 CLI host | ssh 会话拿不到钥匙串，App 签不了名也就启动不了；独立 host 在自己进程里服务 My Mac，走的是同一套带 trait 的分析代码，也不碰用户在 Ultra 上开着的 RV |
+| 2026-12-15 | 编辑区、Find 结果行的菜单与主窗口 action 的隐藏放在 AppCore，三个 App 视图控制器不改 | 它们已经只读 AppCore 的请求列表与 `crossReferenceRequest`，在那里判断一处就够，还能在两种配置下测到 |
+| 2026-12-15 | 开源版的引导：欢迎页那一行改叫 Find Across Images，What's New 3.0 去掉 Cross References 一行 | 引导页同样不提用不了的功能 |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |

@@ -260,7 +260,8 @@ extension InspectorRuntimeObjectCoordinator {
         let hierarchy: Hierarchy?
         let needsRelationships: Bool
         let needsSpecialization: Bool
-        /// The References tab: for a type whose members have code and whose references are found.
+        /// The References tab: for a type whose members have code and whose references are found,
+        /// in a build with cross references (`InspectorReferencesViewModel.showsTab(for:)`).
         var needsReferences = false
 
         static let empty = Self(hierarchy: nil, needsRelationships: false, needsSpecialization: false)
@@ -311,7 +312,7 @@ extension InspectorRuntimeObjectCoordinator {
 
         static func compute(for runtimeObject: RuntimeObject) -> TabConfiguration {
             var configuration = computeWithoutReferences(for: runtimeObject)
-            configuration.needsReferences = FindCrossReferenceRoot.isReferenceableType(runtimeObject)
+            configuration.needsReferences = InspectorReferencesViewModel.showsTab(for: runtimeObject)
             return configuration
         }
 

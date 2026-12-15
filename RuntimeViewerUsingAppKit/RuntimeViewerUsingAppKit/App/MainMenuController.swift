@@ -1,6 +1,7 @@
 import AppKit
 import DependenciesMacros
 import RuntimeViewerArchitectures
+import RuntimeViewerCrossReferences
 import RuntimeViewerSourceEditorBridge
 import SFSymbols
 import UIFoundation
@@ -156,9 +157,13 @@ final class MainMenuController {
             builder.item(for: .Edit.Find.find)?.action = #selector(NSResponder.performTextFinderAction(_:))
             builder.insertItems(after: .Edit.Find.find) {
                 findInSearchableImagesItem()
-                findCallHierarchyItem()
-                findCalleesItem()
-                findTypeReferencesItem()
+                // A build without cross references has none of their commands; their actions
+                // validate as unavailable too (`DocumentState.crossReferenceRequest(_:)`).
+                if RuntimeCrossReferences.isAvailable {
+                    findCallHierarchyItem()
+                    findCalleesItem()
+                    findTypeReferencesItem()
+                }
             }
         }
     }

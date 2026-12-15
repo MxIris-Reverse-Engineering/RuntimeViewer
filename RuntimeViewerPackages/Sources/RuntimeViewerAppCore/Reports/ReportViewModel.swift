@@ -340,7 +340,8 @@ public final class ReportViewModel<Route: Routable>: ViewModel<Route> {
                     FeatureSwitches(
                         isIndexingEnabled: trackedSettings.indexing.isEnabled,
                         isCorpusEnabled: trackedSettings.search.isCorpusEnabled,
-                        isCrossReferencePreparationEnabled: trackedSettings.search.isCrossReferencePreparationEnabled
+                        // Never on in a build without cross references, whatever Settings say.
+                        isCrossReferencePreparationEnabled: RuntimeCrossReferences.isAvailable && trackedSettings.search.isCrossReferencePreparationEnabled
                     )
                 }
             }

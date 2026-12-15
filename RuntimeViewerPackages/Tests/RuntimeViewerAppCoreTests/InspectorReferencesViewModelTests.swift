@@ -9,7 +9,7 @@ import RuntimeViewerAppTestingSupport
 /// The Inspector's References tab, on the shared test engine with every query held to Foundation:
 /// which sections apply, what they load as the insertion point moves, and what Show in Find
 /// Navigator hands the Find navigator.
-@Suite("InspectorReferencesViewModel", .serialized)
+@Suite("InspectorReferencesViewModel", .serialized, .enabled(if: RuntimeCrossReferences.isAvailable))
 @MainActor
 struct InspectorReferencesViewModelTests {
     private let router = MockRouter<InspectorRuntimeObjectRoute>()

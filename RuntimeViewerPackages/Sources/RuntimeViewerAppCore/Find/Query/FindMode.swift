@@ -1,5 +1,6 @@
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerCrossReferences
 
 /// What the Find navigator looks for — the second component of its mode
 /// path (`Find ▸ Text ▸ Containing`), in the order Xcode lists its own.
@@ -104,6 +105,17 @@ public enum FindMode: String, CaseIterable, Hashable, Sendable, Codable {
         case .text, .regularExpression, .members, .callHierarchy, .callees: true
         case .ancestorTypes, .descendantTypes, .conformingTypes, .typeReferences: false
         }
+    }
+}
+
+extension FindMode {
+    /// The modes this build offers, in `allCases` order: without cross
+    /// references (`RuntimeCrossReferences.isAvailable`, false in a build from
+    /// the public sources), Call Hierarchy, Callees and Type References are
+    /// left out. Every list of modes the user picks from reads this, never
+    /// `allCases`.
+    public static var availableCases: [FindMode] {
+        allCases.filter { $0.crossReferenceDirection == nil || RuntimeCrossReferences.isAvailable }
     }
 }
 

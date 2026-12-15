@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import Testing
@@ -12,11 +13,16 @@ import RuntimeViewerAppTestingSupport
 struct RuntimeObjectActionTests {
     private let router = MockRouter<InspectorRoute>()
 
+    /// Find Type References, which a build without cross references never offers
+    /// (`CrossReferenceAvailabilityTests`).
+    private static let findTypeReferences: [RuntimeObjectAction] = RuntimeCrossReferences.isAvailable ? [.findTypeReferences] : []
+
     @Test("an Objective-C class offers every command, in menu order")
     func objectiveCClassOffersEveryCommand() {
         let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
 
-        #expect(RuntimeObjectAction.actions(for: nsObject) == [.openInNewTab, .openInNextEditorPane, .openGeneratedInterface, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab, .openInNextEditorPane, .openGeneratedInterface] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actions(for: nsObject) == expectedActions)
     }
 
     @Test("an Objective-C protocol has a Generated Interface but no type references")
@@ -30,12 +36,13 @@ struct RuntimeObjectActionTests {
     func swiftStructHasNoGeneratedInterface() {
         let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
 
-        #expect(RuntimeObjectAction.actions(for: url) == [.openInNewTab, .openInNextEditorPane, .findTypeReferences, .copyName])
+        let expectedActions: [RuntimeObjectAction] = [.openInNewTab, .openInNextEditorPane] + Self.findTypeReferences + [.copyName]
+        #expect(RuntimeObjectAction.actions(for: url) == expectedActions)
     }
 
     // MARK: - A window with one editor pane
 
-    @Test("a window with one pane drops Open in Next Editor Pane and Find Type References")
+    @Test("a window with one pane drops Open in Next Editor Pane and Find Type References", .enabled(if: RuntimeCrossReferences.isAvailable))
     func singlePaneWindowOmitsNextPaneAndTypeReferences() {
         let url = Fixtures.runtimeObject(name: "10Foundation3URLV", kind: .swift(.type(.struct)), imagePath: TestImages.foundation)
 
@@ -75,7 +82,7 @@ struct RuntimeObjectActionTests {
         #expect(editorArea.focusedPane.tabs[1].object == nsObject)
     }
 
-    @Test("Find Type References runs the command in the Find session")
+    @Test("Find Type References runs the command in the Find session", .enabled(if: RuntimeCrossReferences.isAvailable))
     func findTypeReferencesRunsTheCommand() async throws {
         let harness = try await Harness.make(router: router)
         defer { withExtendedLifetime(harness.viewModel) {} }

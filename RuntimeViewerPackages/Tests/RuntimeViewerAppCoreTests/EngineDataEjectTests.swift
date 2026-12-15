@@ -72,7 +72,7 @@ struct EngineDataEjectTests {
         await engine.stop()
     }
 
-    @Test("ejecting Cross References drops the engine's prepared images and puts its limit back")
+    @Test("ejecting Cross References drops the engine's prepared images and puts its limit back", .enabled(if: RuntimeCrossReferences.isAvailable))
     func ejectingCrossReferencesDropsThePreparedImages() async throws {
         let peer = try await ScriptedPeer.make(label: "EngineDataEjectTests.crossReferences")
         defer { Task { await peer.stop() } }
