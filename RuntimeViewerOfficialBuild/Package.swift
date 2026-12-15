@@ -3,14 +3,19 @@
 import PackageDescription
 
 // The official workspaces (Debug, Distribution, Local) contain this package and
-// RuntimeViewer.xcworkspace does not. Its one job is to turn RuntimeViewerCore's
-// SwiftDisassembler trait on; traits merge across the graph, so every target in
-// the workspace then links RuntimeViewerCore with cross references, which come
-// from the private swift-disassembler package. Nothing links its product.
+// RuntimeViewer.xcworkspace does not. Its one job is to turn the SwiftDisassembler
+// trait on: RuntimeViewerCore's, which builds cross references on the private
+// swift-disassembler package, and the trait the other three local packages
+// forward to it, which their tests check against RuntimeViewerCore's. Traits
+// merge across the graph, so every target in the workspace then builds with
+// cross references. In a workspace the three packages are roots, whose own traits
+// stay off unless a package depending on them turns them on, as this one does.
+// Nothing links its product, and the platforms only have to be no lower than the
+// packages it depends on.
 let package = Package(
     name: "RuntimeViewerOfficialBuild",
     platforms: [
-        .macOS(.v10_15), .iOS(.v13), .macCatalyst(.v13), .watchOS(.v6), .tvOS(.v13), .visionOS(.v1),
+        .macOS(.v15), .iOS(.v18), .macCatalyst(.v18), .watchOS(.v6), .tvOS(.v18), .visionOS(.v2),
     ],
     products: [
         .library(
@@ -20,12 +25,22 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler"]),
     ],
     targets: [
         .target(
             name: "RuntimeViewerOfficialBuild",
             dependencies: [
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+                .product(
+                    name: "RuntimeViewerArchitectures",
+                    package: "RuntimeViewerPackages",
+                    condition: .when(platforms: [.macOS, .iOS, .macCatalyst, .tvOS, .visionOS])
+                ),
+                .product(name: "RuntimeViewerMCPBridge", package: "RuntimeViewerMCP", condition: .when(platforms: [.macOS])),
+                .product(name: "RuntimeViewerCommandLineInterface", package: "RuntimeViewerCommandLine", condition: .when(platforms: [.macOS])),
             ],
         ),
     ],

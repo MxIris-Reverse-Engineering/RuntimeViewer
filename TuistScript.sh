@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TuistScript.sh — RuntimeViewer-Tuist.xcworkspace, the development-only Tuist workspace: the macOS
-# app and its tests, built with the four local packages and the four often-changed third-party
-# packages in SOURCE_DEPENDENCIES as source and every other third-party dependency taken from Tuist's
+# app and its tests, built with the four local packages and the often-changed third-party packages
+# in SOURCE_DEPENDENCIES as source and every other third-party dependency taken from Tuist's
 # binary cache on this machine. Release builds, CI and every other script use the native projects and
 # are unaffected. Documentations/Guides/TuistDevelopment.md explains the setup.
 #
@@ -108,7 +108,7 @@ TUIST_PACKAGE_RESOLVED="Tuist/Package.resolved"
 LOCAL_PACKAGES=("RuntimeViewerCore" "RuntimeViewerPackages" "RuntimeViewerMCP" "RuntimeViewerCommandLine")
 # The third-party packages, by checkout directory, whose targets the cache profile keeps as source
 # (sourceDependencyTargetNames in Tuist.swift); `check` compares that list with their manifests.
-SOURCE_DEPENDENCIES=("MachOKitExtensions" "MachOObjCSection" "MachOSwiftSection" "swift-semantic-string" "swift-type-indexing")
+SOURCE_DEPENDENCIES=("MachOKitExtensions" "MachOObjCSection" "MachOSwiftSection" "swift-disassembler" "swift-semantic-string" "swift-type-indexing")
 # The configuration the workspace Xcode opens is generated for.
 RESTING_CONFIGURATION="Debug"
 # The local dependency mode: the workspace whose members beside the checkout (`group:../<name>`) are

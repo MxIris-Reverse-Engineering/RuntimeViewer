@@ -85,12 +85,12 @@
 - trait 关着时 SwiftPM 和 Xcode 都不解析 swift-disassembler，没有访问权的人照常解析与编译。
 - 代码里用 `#if SwiftDisassembler` 判断。trait 名就是编译条件，不另加 define。
 
-**工作区决定是不是官方构建。** 新增本地包 `RuntimeViewerOfficialBuild`，它只做一件事：带着 `SwiftDisassembler` trait 依赖 `../RuntimeViewerCore`。
+**工作区决定是不是官方构建。** 新增本地包 `RuntimeViewerOfficialBuild`，它只做一件事：带着 `SwiftDisassembler` trait 依赖四个本地包——RuntimeViewerCore，以及转交这个 trait 的 Packages、MCP、CommandLine。
 
 - Debug、Distribution、Local 三个工作区收录它，是官方工作区；`RuntimeViewer.xcworkspace` 不收录，是开源工作区。
-- trait 在依赖图里合并，所以官方工作区里每个链接 RuntimeViewerCore 的 target 都打开了它，Xcode 工程不用改。
+- trait 在依赖图里合并，所以官方工作区里每个链接 RuntimeViewerCore 的 target 都打开了它，Xcode 工程不用改。另外三个包在工作区里是根包，自己的 trait 默认关着，要靠开关包打开，它们检查转交的测试才与 Core 一致。
 - Local 工作区另收录 `../swift-disassembler`，用本地检出顶替远端，与另外七个库同一机制。
-- Tuist 工作区也算官方：`Tuist/Package.swift` 带着 trait 依赖 RuntimeViewerCore。
+- Tuist 工作区也算官方：`Tuist/Package.swift` 带着 trait 依赖四个本地包。Tuist 4.210.0 会把打开的 trait 变成编译条件，并只链接对应 trait 已打开的 product。
 
 **包级命令行。** RuntimeViewerPackages、RuntimeViewerMCP、RuntimeViewerCommandLine 各声明同名 trait，只用来转交给 RuntimeViewerCore。MCP 的测试 target 另在 trait 下依赖两个 product。
 
@@ -167,7 +167,7 @@
 | `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/` 中 import 两个 product 或直接用分析层的 5 个文件（FunctionCatalog、Matching、Preparation、Query、PreparedByteCount） | 修改 | 整文件 `#if SwiftDisassembler` | 开源配置下没有这些类型 | 1 |
 | 同目录里依赖真实 handler 或断言 `unknownCommand` 的测试（InstalledCrossReferenceCommands、RuntimeCrossReferencesInstallation、FileEngineCrossReferences、SharedCacheRouting） | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下行为不同 | 1 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/RuntimeCrossReferencesAvailabilityTests.swift` | 新增 | 两种配置各自断言 `isAvailable`、`install()` 注册的命令，以及客户端方法在开源配置下抛 `unavailableInThisBuild` 且不派发 | 把开关的语义钉住 | 1 |
-| `RuntimeViewerOfficialBuild/Package.swift`、`Sources/RuntimeViewerOfficialBuild/RuntimeViewerOfficialBuild.swift` · `RuntimeViewerOfficialBuild` | 新增 | 带 `SwiftDisassembler` trait 依赖 `../RuntimeViewerCore`；一个空 target | 官方工作区的开关 | 2 |
+| `RuntimeViewerOfficialBuild/Package.swift`、`Sources/RuntimeViewerOfficialBuild/RuntimeViewerOfficialBuild.swift` · `RuntimeViewerOfficialBuild` | 新增 | 带 `SwiftDisassembler` trait 依赖四个本地包；一个空 target，按平台条件依赖各包的一个 product，最低系统版本与 Packages 一致 | 官方工作区的开关；另外三个包是根包，trait 要靠它打开 | 2、6 |
 | `RuntimeViewer-Debug.xcworkspace/contents.xcworkspacedata`、`RuntimeViewer-Distribution.xcworkspace/contents.xcworkspacedata` | 修改 | 加 `group:RuntimeViewerOfficialBuild` | 这两个工作区算官方 | 2 |
 | `RuntimeViewer-Local.xcworkspace/contents.xcworkspacedata` | 修改 | 加 `group:RuntimeViewerOfficialBuild` 与 `group:../swift-disassembler` | 本地检出顶替远端 | 2 |
 | `RuntimeViewerPackages/Package.swift`、`RuntimeViewerCommandLine/Package.swift` | 修改 | 声明 trait `SwiftDisassembler`，按条件转交给 `../RuntimeViewerCore` | 包级 `swift test --traits` 能带上分析 | 2 |
@@ -204,8 +204,8 @@
 | `RunScript.sh` | 修改 | 没传 `--workspace` 时检查能否读 swift-disassembler，读不到就改编 `RuntimeViewer.xcworkspace` 的 Debug 配置并警告；新参数 `--open-source`；开源构建用单独的 DerivedData | 贡献者也能用脚本编；显式给的工作区照用 | 5 |
 | `ArchiveScript.sh` | 修改 | 会解析包的四个 `xcodebuild`（解析、`-showBuildSettings`、archive、iOS 模拟器构建）加 `-scmProvider system`；归档后检查服务插件带着分析层；新参数 `--verify-cross-references <app>` 单独跑这项检查 | 发版不能漏掉功能；与 CI 的取包方式一致；检查能对现成产物单独验证 | 5 |
 | `UpdatePackagesScript.sh` | 修改 | 选中 Debug 或 Distribution 时，先检查能否读 swift-disassembler（在拉镜像、删锁文件之前，`--dry-run` 也做），读不到就停下并说明；拉镜像时也带上开源构建的 DerivedData | 否则官方工作区解析失败、只留一句含糊的报错；只更新开源工作区时不需要访问权 | 5 |
-| `Tuist/Package.swift` | 修改 | RuntimeViewerCore 的 path 依赖带 `SwiftDisassembler` trait；本地模式加 swift-disassembler | Tuist 工作区算官方 | 6 |
-| `Tuist.swift` · `sourceDependencyTargetNames`；`Tuist/ProjectDescriptionHelpers/LocalPackages.swift` | 修改 | 删掉 MachOSwiftSection 已没有的 `SwiftCodeReferences`、`CrossReferenceAnalysis`、`AnnotatedDisassembly`；列上 swift-disassembler 的 target | `./TuistScript.sh check` 按清单核对 | 6 |
+| `Tuist/Package.swift` | 修改 | 四个本地包的 path 依赖都带 `SwiftDisassembler` trait（本地模式下 swift-disassembler 已随 Local 工作区的成员进来，不用另加） | Tuist 工作区算官方；只打开 Core 的话，三个包的转交测试会红 | 6 |
+| `Tuist.swift` · `sourceDependencyTargetNames` | 修改 | 删掉 MachOSwiftSection 已没有的 `SwiftCodeReferences`、`CrossReferenceAnalysis`、`AnnotatedDisassembly`、`CrossReferenceTestingSupport`；列上 swift-disassembler 的 9 个 library target；「five packages」改成六个 | `./TuistScript.sh check` 按清单核对 | 6 |
 | `TuistScript.sh` · `SOURCE_DEPENDENCIES` | 修改 | 加 `swift-disassembler` | 它常与 RV 一起改，按源码编 | 6 |
 | `.github/workflows/release.yml` | 修改 | Run ArchiveScript 之前加一步：用 `SWIFT_DISASSEMBLER_READ_TOKEN` 设 git `insteadOf` | job 自己的 token 读不到私有仓库 | 7 |
 | `.github/workflows/open-source-build.yml` | 新增 | 每次推送 `next`，不带 secret 编开源工作区的 App 与两个包的测试目标 | 开源配置平时没人编，靠它守住 | 7 |
@@ -359,19 +359,26 @@ let package = Package(
 import PackageDescription
 
 // The official workspaces (Debug, Distribution, Local) contain this package and
-// RuntimeViewer.xcworkspace does not. Its one job is to turn RuntimeViewerCore's
-// SwiftDisassembler trait on; traits merge across the graph, so every target in
-// the workspace then links RuntimeViewerCore with cross references.
+// RuntimeViewer.xcworkspace does not. Its one job is to turn the SwiftDisassembler
+// trait on, in RuntimeViewerCore and in the three packages that forward it; traits
+// merge across the graph, so every target in the workspace then builds with
+// cross references.
 let package = Package(
     name: "RuntimeViewerOfficialBuild",
-    platforms: [.macOS(.v10_15), .iOS(.v13), .macCatalyst(.v13), .tvOS(.v13), .watchOS(.v6), .visionOS(.v1)],
+    platforms: [.macOS(.v15), .iOS(.v18), .macCatalyst(.v18), .watchOS(.v6), .tvOS(.v18), .visionOS(.v2)],
     products: [.library(name: "RuntimeViewerOfficialBuild", targets: ["RuntimeViewerOfficialBuild"])],
     dependencies: [
         .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler"]),
     ],
     targets: [
         .target(name: "RuntimeViewerOfficialBuild", dependencies: [
             .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+            .product(name: "RuntimeViewerArchitectures", package: "RuntimeViewerPackages", condition: .when(platforms: [.macOS, .iOS, .macCatalyst, .tvOS, .visionOS])),
+            .product(name: "RuntimeViewerMCPBridge", package: "RuntimeViewerMCP", condition: .when(platforms: [.macOS])),
+            .product(name: "RuntimeViewerCommandLineInterface", package: "RuntimeViewerCommandLine", condition: .when(platforms: [.macOS])),
         ]),
     ],
 )
@@ -665,11 +672,13 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
    - 证据：本机：`--open-source --dry-run` 用 `RuntimeViewer.xcworkspace`、`-configuration Debug`；去掉凭据后 `RunScript.sh --dry-run` 先警告再回退到同一组；有访问权时、或显式 `--workspace RuntimeViewer-Debug.xcworkspace` 时仍是 Debug 工作区与 `Debug-arm64e`；去掉凭据后 `UpdatePackagesScript.sh --dry-run` 退出码 1 并说明。
      Ultra 上两个工作区各编一次（都 `** BUILD SUCCEEDED **`）：官方产物的检查退出码 0（1,700 个符号），开源产物退出码 1 并打出失败信息（实现者跑）；本机对已发布的 3.0.0 跑检查退出码 0（295 个符号）。
 
-6. **Tuist 工作区** —— 改动地图里步骤 6 的各行
+6. **Tuist 工作区**（已完成） —— 改动地图里步骤 6 的各行
    - 依赖：步骤 2
    - 行为：`tuistWorkspaceBuildsCrossReferencesWithTheTrait`、`tuistCheckAcceptsTheNewTargetLists`
-   - 验收：在 Ultra 上 `TUIST_SCRIPT_ROOT=… queued-build ./TuistScript.sh check` → 退出码 0；`./TuistScript.sh build --configuration Debug-arm64e` → 退出码 0，`RuntimeViewerCrossReferences` 的编译命令带 `-DSwiftDisassembler`。如果 Tuist 不把 trait 变成编译条件，就在 `Tuist/Package.swift` 里给这个 target 加同名 define，并在决策日志记一行。
-   - 证据：（实现时填）
+   - 验收：在 Ultra 上 `TUIST_SCRIPT_ROOT=… queued-build ./TuistScript.sh check` → 退出码 0；`./TuistScript.sh warm` 后直接对 `RuntimeViewer-Tuist.xcworkspace` 跑不签名的 `xcodebuild build`（`./TuistScript.sh build` 经 ssh 签不了名）→ 退出码 0，`RuntimeViewerCrossReferences` 的编译命令带 `-DSwiftDisassembler`。
+   - 证据：Ultra 上 `./TuistScript.sh check` 改前退出码 1（缓存例外里的 `CrossReferenceAnalysis` 等已不是 MachOSwiftSection 的 target，swift-disassembler 不在 Tuist 里），改后退出码 0（本人复跑）。
+     `warm`（Debug）后对 `RuntimeViewer-Tuist.xcworkspace` 不签名 `xcodebuild build` → `** BUILD SUCCEEDED **`，`RuntimeViewerCrossReferences` 的 6 条编译命令都带 `-DSwiftDisassembler`，swift-disassembler 的 7 个模块都编了，服务插件里 `CrossReferenceAnalysis` 符号 1,249 个（实现者跑）。
+     开关包改成打开四个包后，原生 Debug 工作区的 App（`Debug-arm64e`）`** BUILD SUCCEEDED **`，Core、Architectures、AppCore、MCPBridge、CommandLineInterface 的编译命令都带 `-DSwiftDisassembler`（本人跑）。
 
 7. **CI** —— 改动地图里步骤 7 的各行
    - 依赖：步骤 2、3、4、5；secret `SWIFT_DISASSEMBLER_READ_TOKEN` 由用户建好
@@ -701,6 +710,7 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 - MachOSwiftSection 0.29.0 发版、swift-disassembler 打出第一个 tag 后，RV 对两者改用版本号（`from:`）。到时 RuntimeViewerCore 对 MachOSwiftSection 的 `branch: "next"` 要一并改，否则根包的分支要求与 swift-disassembler 的版本要求要再核对一次能否解析。
 - MachOKitExtensions 4.0.0、MachOObjCSection 下一个破坏性版本删掉各自冻结的交叉引用模块后，核对 RV 是否还引用它们。目前 RV 只经 swift-disassembler 间接用到。
 - CLI 指南与插件 skill 里 `callers '-[NSWindow makeKeyAndOrderFront:]' …` 这类示例跑不通：以 `-` 开头的目标被当成选项，报 `Missing expected argument '<target>'`，要写成 `callers … -- '-[…]'`。原有问题，与本提案无关，另行修正示例或让解析接受它。
+- Tuist 工作区里 `RuntimeViewerCoreTests` 编不过：`ObjCIdleResolutionSessionTests.swift:8` 的 `@testable import ObjCIndexing` 报 `Unable to resolve Swift module dependency`。这个 import 来自 `next` 上已有的提交，推测是 Tuist 按 `-O`、关闭 testability 编第三方包所致，与本提案无关，测试 scheme 的 build-for-testing 因此没跑通。
 - `RuntimeViewerServer.xcodeproj` 内工作区的锁文件在基线上就已过时（缺 capstone、swift-capstone、swift-type-indexing 等，swift-syntax 停在 601），本提案只前移了 MachOSwiftSection 一行。
 
 ## 决策日志
@@ -731,4 +741,6 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | 开源版的引导：欢迎页那一行改叫 Find Across Images，What's New 3.0 去掉 Cross References 一行 | 引导页同样不提用不了的功能 |
 | 2026-12-15 | CLI 在解析目标之前先判断构建带不带分析 | 目标解析会先跑别的查询，开源版不先判断就报 `typeNotFound`，用户看不到「官方发布版才有」 |
 | 2026-12-15 | MCP 的六个工具显式写名字，挪进扩展后排到工具列表末尾 | `toolNaming: .pascalCase` 只作用于服务器类型体内的工具；改前改后导出的工具描述逐字节相同，只有顺序变了，MCP 客户端不依赖顺序 |
+| 2026-12-15 | 开关包与 Tuist 都打开四个本地包的 trait，不只 Core 的 | 另外三个包在工作区里是根包，自己的 trait 默认关着，它们检查转交的测试在 Xcode 与 Tuist 里会与 Core 不一致 |
+| 2026-12-15 | Tuist 不需要补 define | Tuist 4.210.0 自己把打开的 trait 变成 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`，并只链接 trait 已打开的 product（读了它的 `PackageInfoMapper`，也实测过） |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |

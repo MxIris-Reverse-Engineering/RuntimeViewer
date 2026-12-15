@@ -39,13 +39,13 @@ let localPackageTargetNames = [
     "RuntimeViewerCommandLineInterface",
 ]
 
-// The library and macro targets of five third-party packages that change often alongside this
-// repository — MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-semantic-string and
-// swift-type-indexing —
+// The library and macro targets of six third-party packages that change often alongside this
+// repository — MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-disassembler,
+// swift-semantic-string and swift-type-indexing —
 // which the profile keeps as source as well, so moving one of their pins never sends the binary cache
 // to be warmed again, and their sources stay in the workspace. No other third-party package depends
 // on them, so the rest of the cache is unaffected. Names match every package's targets alike, so
-// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the five
+// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the six
 // packages' manifests and reports a name another dependency's target shares.
 let sourceDependencyTargetNames = [
     // MachOKitExtensions
@@ -90,9 +90,6 @@ let sourceDependencyTargetNames = [
     "SwiftLayout",
     "SwiftDeclarationRendering",
     "SwiftThunkAnalysis",
-    "SwiftCodeReferences",
-    "CrossReferenceAnalysis",
-    "AnnotatedDisassembly",
     "SwiftDump",
     "SwiftDeclaration",
     "SwiftAttributeInference",
@@ -108,6 +105,17 @@ let sourceDependencyTargetNames = [
     "SwiftSectionFixtureSupport",
     "SwiftSectionTestingSupport",
     "SwiftSectionTestingSupportC",
+    // swift-disassembler, which MachOSwiftSection's cross-reference analysis and annotated disassembly
+    // moved to (proposal cross-references-official-builds-only). Private: Tuist/Package.swift turns
+    // RuntimeViewerCore's SwiftDisassembler trait on, as the official native workspaces do.
+    "CrossReferenceCore",
+    "DisassemblyCore",
+    "UnwindTables",
+    "CrossReferenceObjC",
+    "CrossReferenceSwift",
+    "CrossReferenceAnalysis",
+    "AnnotatedDisassembly",
+    "SwiftDisassemblerKit",
     "CrossReferenceTestingSupport",
     // swift-semantic-string
     "Semantic",
