@@ -1,8 +1,8 @@
 # 使用指南：`runtime-viewer-cli`
 
 - **面向**: 在终端或脚本里查本机运行时的人；把 RuntimeViewer 接进 agent 工作流的人
-- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)
-- **最后更新**: 2026-12-13
+- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的六个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/draft-cross-references-official-builds-only.md)
+- **最后更新**: 2026-12-15
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像
 的接口导出到目录。来源覆盖 GUI 支持的全部：本机进程内引擎（`--source local`，默认值）、Mac
@@ -21,9 +21,19 @@ swift build -c release --product runtime-viewer-cli
 第一条命令会在后台拉起一个 **CLI host**（见下文），之后的命令都复用它。要看它在做什么，
 可以在前台跑一个：`runtime-viewer-cli host run --idle-timeout 0`。
 
+上面这样不带 trait 编出的是开源构建，没有交叉引用（下文「交叉引用的六个子命令只在官方构建里」）。能读私有包
+swift-disassembler 的机器上，加 `--traits SwiftDisassembler` 编出官方构建；随 App 发布的那份（`Contents/Applications/runtime-viewer-cli`）
+是官方构建。带 trait 构建会把 swift-disassembler 的 pin 写进包级 `Package.resolved`，跑完 `git checkout -- Package.resolved` 还原：
+
+```bash
+swift build -c release --product runtime-viewer-cli --traits SwiftDisassembler
+git checkout -- Package.resolved
+```
+
 ## 命令一览
 
 全局选项对每条子命令都有效：`--source <selector>`、`--json`、`--timeout <秒>`、`--no-spawn`。
+从 `callers` 到 `disassemble` 的六条交叉引用子命令只在官方构建里，见下文「交叉引用的六个子命令只在官方构建里」。
 
 | 命令 | 作用 |
 |---|---|
@@ -40,7 +50,7 @@ swift build -c release --product runtime-viewer-cli
 | `references <类型> [--image i] [--scope image\|indexed] [--limit n]` | 谁引用了一个类型：ObjC 类，或 Swift 的 struct、enum、class |
 | `symbolicate <地址>... [--image i]` | 每个未滑动地址是什么：在哪个函数里、偏移多少，桩与它通向哪里，指针槽与里面装的东西，字符串，或最近的符号 |
 | `functions --image i [--unnamed-only] [--matching 文本] [--limit n]` | 一个镜像的函数清单，按地址排序：起点、字节数、名字来源（`symbol` / `objc` / `swift` / `-`）与显示名；无名函数改印它的上下文（唯一调用者是谁、在哪里被取了地址）。`--matching` 按显示名做区分大小写的子串过滤 |
-| `disassemble --image i (--address 地址 \| --name 名字) [--compact]` | 一个函数的带注解反汇编：操作数照 Capstone 原样印（调用与跳转的目标也是地址），名字都写在行尾注释里。文本与 `swift-section disassemble` 逐字相同；加 `--compact` 印紧凑写法，与 `swift-section disassemble --compact` 逐字相同 |
+| `disassemble --image i (--address 地址 \| --name 名字) [--compact]` | 一个函数的带注解反汇编：操作数照 Capstone 原样印（调用与跳转的目标也是地址），名字都写在行尾注释里。文本与 swift-disassembler 命令行的 `disassemble` 出自同一个函数；加 `--compact` 印紧凑写法，同样与它的 `disassemble --compact` 同出一处 |
 | `sources [--wait 秒]` | 按主机分组列出 host 能服务的来源，每行给出可回填 `--source` 的 selector、种类与连接状态。`--wait` 给还在连接的 Bonjour 对端留时间；列表连续 3 s 没变就提前返回 |
 | `attach <pid \| 进程名>` | 注入运行中的进程并把它变成来源，进度打到 stderr；成功后打印该用的 selector（Mac 进程 `pid:<n>`，Simulator 进程 `engine:<id>`）。前提见「来源寻址」 |
 | `detach <pid \| selector>` | 断开 attach 进的进程或一个 Bonjour 对端；不给参数时用 `--source` |
@@ -117,6 +127,18 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 | `full`（或 `--full`） | 全部注释与布局细节打开，宏按二进制里的样子展开，等于 App 里 MCP 用的那套（`GenerationOptions.mcp`） |
 | `app` | RuntimeViewer App 当前的全局配置：生成选项从 `~/Library/Application Support/RuntimeViewer[-Debug]/settings.json` 的 `generationOptions.global` 读（旧版 App 把它存在自己 `UserDefaults` 域的 `generationOptions` 键里，settings.json 里没有时读那里），transformer 配置从同一文件的 `transformer` 键读；哪一半读不到就用那一半的默认值。App 里给单个镜像设的选项（窗口工具栏的 Generation Options 弹窗）不带到 CLI |
 
+### 交叉引用的六个子命令只在官方构建里
+
+`callers`、`callees`、`references`、`symbolicate`、`functions`、`disassemble` 读机器码的分析来自私有包 swift-disassembler，
+只有官方构建带它：随 App 发布的 CLI、官方工作区编出的 App 里那份、包级 `--traits SwiftDisassembler` 编出的。开源构建里：
+
+- `--help` 不列这六个子命令；
+- 直接调用时在解析目标之前就失败，退出码 1，错误码 `crossReferencesUnavailable`，信息是
+  `This build of RuntimeViewer does not include cross references; official releases do.`。
+
+帮助列不列看 CLI 自己的构建；调用成不成看执行它的 host 的构建——App 在跑时是 App，否则是 CLI 从自己的可执行文件拉起的
+独立 host，与 CLI 同一构建。来源回答不了（文件来源、旧版的对端）时报的也是 `crossReferencesUnavailable`，信息不同。
+
 ### 交叉引用的目标写法
 
 `callers`、`callees` 的目标与 MCP 的 `Callers` / `Callees` 工具同一套写法，由 `RuntimeViewerCrossReferences` 的 `RuntimeCrossReferenceTargetResolution` 统一解析：
@@ -127,9 +149,9 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - `0x…`：未滑动地址，必须配 `--image`。
 - 加 `--selector` 时参数是 selector，列出它的全部发送。
 
-`functions`、`disassemble` 的文本与名字拼写来自 MachOSwiftSection 的 `CrossReferenceAnalysis`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`、`FunctionDisassembly.annotatedText(swiftSymbols:style:context:)`），与 `swift-section functions` / `disassemble` 同一种：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。两条命令都必须给 `--image`，镜像不必已索引。`--name` 与函数的原样拼写或 demangle 后的显示名**完全相等**才算，同名的有几个时报 `invalidArgument` 并列出候选地址，改用 `--address`；`--name` 的值可以以 `-` 开头（`-[NSOperation start]`）。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
+`functions`、`disassemble` 的文本与名字拼写来自 swift-disassembler 的 `CrossReferenceAnalysis` 与 `AnnotatedDisassembly`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`、`FunctionDisassembly.annotatedText(swiftSymbols:style:context:)`；这两个库原在 MachOSwiftSection，已移出），与 swift-disassembler 自带命令行的 `functions` / `disassemble` 同一种：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。两条命令都必须给 `--image`，镜像不必已索引。`--name` 与函数的原样拼写或 demangle 后的显示名**完全相等**才算，同名的有几个时报 `invalidArgument` 并列出候选地址，改用 `--address`；`--name` 的值可以以 `-` 开头（`-[NSOperation start]`）。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
 
-`disassemble --compact` 印紧凑写法（MachOSwiftSection 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本——这一点与 `swift-section` 不同，后者的 `--compact` 不能与 `--json` 同用。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
+`disassemble --compact` 印紧凑写法（swift-disassembler 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本——这一点与 swift-disassembler 的命令行不同，后者的 `--compact` 不能与 `--json` 同用。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
 
 只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源报 `crossReferencesUnavailable`。
 

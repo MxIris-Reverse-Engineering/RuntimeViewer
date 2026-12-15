@@ -17,6 +17,12 @@ How to build and run these suites: the root `AGENTS.md`, *Testing*.
   which would read the installed SDK, run sourcekitd for minutes and write the application's
   `~/Library/Caches/<bundle identifier>/TypeIndex` (or the command-line tool's). A test process prints
   `__C.` names; what the index resolves is tested in swift-type-indexing and MachOSwiftSection.
+- **Cross-reference tests pass in both builds.** A test file that imports swift-disassembler's
+  `CrossReferenceAnalysis` or `AnnotatedDisassembly`, or uses `Analysis/`, is wrapped whole in
+  `#if SwiftDisassembler`; a test that needs installed handlers or the real analysis but compiles without it
+  takes `.enabled(if: RuntimeCrossReferences.isAvailable, "…")`, and one about the open-source behaviour
+  `.enabled(if: !RuntimeCrossReferences.isAvailable, "…")`. Run the suites without a trait and with
+  `--traits SwiftDisassembler` (root `AGENTS.md`, *Testing*).
 
 Background: `Documentations/Evolutions/0061-derived-data.md`; for the type index, MachOSwiftSection's proposal
 `swift-type-indexing-package`.

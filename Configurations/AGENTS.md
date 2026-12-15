@@ -20,8 +20,8 @@ Debug and Debug-arm64e it builds every third-party package target with `-O`, who
 (`GCC_OPTIMIZATION_LEVEL = s`, `ENABLE_TESTABILITY = NO`), and gives our own targets back what the
 Debug configurations make them, so they stay debuggable. Indexing, building the Find corpora and
 preparing cross references spend most of their time in the MachO libraries (MachOKit,
-MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-semantic-string,
-swift-type-indexing) and Capstone: measured on three system images, a Debug build took 3.4 times
+MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-disassembler,
+swift-semantic-string, swift-type-indexing) and Capstone: measured on three system images, a Debug build took 3.4 times
 Release's time, 1.7 times with the packages at `-O` compiled file by file, and 1.1 times whole-module.
 Background: proposal `optimized-debug-dependencies`.
 

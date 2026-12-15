@@ -5,6 +5,10 @@ interfaces, member names, type hierarchies, and — read from the machine code �
 which functions use a type. This page covers writing a query, where the results come from, and the
 cross-reference queries.
 
+Cross references are in the official releases only. A copy you build yourself from the public sources
+has none of them: no cross-reference commands, Find modes, References tab or settings; see
+[Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
+
 ## Opening the Find Navigator
 
 The Find navigator is the magnifying-glass tab at the top of the sidebar. These open it too:
@@ -137,6 +141,12 @@ instructions call a method or function, and which ones use a type. They need a s
 runs arm64 code — on a Mac, one with Apple silicon — and are not available for a file opened from disk,
 which reports **Not supported by this source**; see
 [Opening Files](Opening-Files#what-is-different-for-a-file).
+
+They are part of the official releases only. In a copy built from the public sources every
+cross-reference entry described on this page is left out — the three commands in **Edit › Find** and
+the right-click menus, the three Find modes, the Inspector's **References** tab, the **Cross References**
+group in **Settings › Search** and the **Cross References** row of the Report — even when that copy
+connects to another Mac running an official release.
 
 ### Running a Cross-Reference Query
 

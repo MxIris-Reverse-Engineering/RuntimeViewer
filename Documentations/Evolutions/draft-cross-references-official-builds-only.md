@@ -693,14 +693,15 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
      Ultra 全新克隆、无凭据、空缓存：App `** BUILD SUCCEEDED **`，Core `swift build --build-tests` 与 MCP 构建、Packages 与 CommandLine 的 `swift package resolve` 退出码都是 0，swift-disassembler 出现 0 次；改锁文件前同样的 Core 命令报 `Failed to clone repository … swift-disassembler`、退出码 1（实现者跑）。
      只含改写规则的配置下解析 Debug 工作区退出码 0、列出 `swift-disassembler @ main (2a0e561)`；去掉规则退出码 74（实现者跑）。
 
-8. **文档** —— 改动地图里步骤 8 的各行
+8. **文档**（已完成） —— 改动地图里步骤 8 的各行
    - 依赖：步骤 1–7
    - 行为：`everyDocumentDescribingCrossReferencesSaysOfficialBuildsOnly`、`wikiLinksResolve`、`pluginVersionBumped`
    - 验收：
      - 照 `wiki.yml` 的链接检查命令在本地跑 → 退出码 0。
      - `grep -rn "CrossReferenceAnalysis" AGENTS.md Documentations/Guides Documentations/ModuleMaps` 里不再有「来自 MachOSwiftSection」的说法。
      - 两份插件 manifest 的 `version` 一致且比改动前大。
-   - 证据：（实现时填）
+   - 证据：在 `Documentations/Wiki` 下照抄 `wiki.yml` 的「Check links between pages」跑，退出码 0（本人复跑）。
+     两份插件 manifest 都从 `1.7.0` 升到 `1.8.0`；AGENTS.md、Guides、Wiki、插件 skill、README 里不再有交叉引用来自 MachOSwiftSection 或与 `swift-section disassemble` 逐字相同的说法（本人 grep）。
 
 C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
    - 验收：在 Ultra 上，开源工作区的 App（Debug，不签名）与 `./RunScript.sh --no-launch` 的官方 App 都构建成功。对两个产物跑步骤 5 的插件检查 → 结果与构建种类相符；开源 workflow 在合入 `next` 后的第一次推送上通过。
@@ -715,6 +716,8 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 - MachOSwiftSection 0.29.0 发版、swift-disassembler 打出第一个 tag 后，RV 对两者改用版本号（`from:`）。到时 RuntimeViewerCore 对 MachOSwiftSection 的 `branch: "next"` 要一并改，否则根包的分支要求与 swift-disassembler 的版本要求要再核对一次能否解析。
 - MachOKitExtensions 4.0.0、MachOObjCSection 下一个破坏性版本删掉各自冻结的交叉引用模块后，核对 RV 是否还引用它们。目前 RV 只经 swift-disassembler 间接用到。
 - CLI 指南与插件 skill 里 `callers '-[NSWindow makeKeyAndOrderFront:]' …` 这类示例跑不通：以 `-` 开头的目标被当成选项，报 `Missing expected argument '<target>'`，要写成 `callers … -- '-[…]'`。原有问题，与本提案无关，另行修正示例或让解析接受它。
+- 根 `AGENTS.md` 已达 83,499 字节，远超项目要求的「远低于 64 KiB」（改之前就是 79,965 字节）：Codex 只读前 64 KiB，后面的规则对它不可见。要把整段规则拆到子目录的 AGENTS.md，另做。
+- 插件 skill 的失败码清单原本就漏了 `targetNotFound`，本提案只补了 `crossReferencesUnavailable`。
 - Tuist 工作区里 `RuntimeViewerCoreTests` 编不过：`ObjCIdleResolutionSessionTests.swift:8` 的 `@testable import ObjCIndexing` 报 `Unable to resolve Swift module dependency`。这个 import 来自 `next` 上已有的提交，推测是 Tuist 按 `-O`、关闭 testability 编第三方包所致，与本提案无关，测试 scheme 的 build-for-testing 因此没跑通。
 - `RuntimeViewerServer.xcodeproj` 内工作区的锁文件在基线上就已过时（缺 capstone、swift-capstone、swift-type-indexing 等，swift-syntax 停在 601），本提案只前移了 MachOSwiftSection 一行。
 
@@ -751,4 +754,7 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | Tuist 不需要补 define | Tuist 4.210.0 自己把打开的 trait 变成 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`，并只链接 trait 已打开的 product（读了它的 `PackageInfoMapper`，也实测过） |
 | 2026-12-15 | 第 7 步的验收改成合并前做得到的替代检查 | `workflow_dispatch` 要求工作流文件已在默认分支 `main` 上，新工作流合并前触发不了；发版演练要等 secret，而组织级 secret 列不出来、不知道建了没有。真正的运行留到合并后 |
 | 2026-12-15 | 开源工作流加一步：无凭据 `swift package resolve` Packages 与 CommandLine | 官方配置的包级构建会把私有包的 pin 写回锁文件，Packages 自己的锁文件又没有测试能守，误提交时让 CI 报错 |
+| 2026-12-15 | 文档里删掉「与 `swift-section disassemble` 逐字相同」的说法，改说出自 swift-disassembler | `swift-section` 已没有 `functions` / `disassemble`；与 swift-disassembler 命令行逐字相同没有实测，不写 |
+| 2026-12-15 | 文档写明：CLI 帮助列不列交叉引用子命令看 CLI 自己的构建，调用能不能成看执行它的 host 的构建 | 可用性判断在执行命令的 host 进程里，App 开着时是 App，否则是 CLI 从自己的可执行文件拉起的独立 host |
+| 2026-12-15 | 根 `AGENTS.md` 加了约 3.5 KB，没有压回 64 KiB 以下 | 改之前就已有 79,965 字节，超过 Codex 读取的 64 KiB；瘦身要把整段规则拆到子目录的 AGENTS.md，另做 |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |

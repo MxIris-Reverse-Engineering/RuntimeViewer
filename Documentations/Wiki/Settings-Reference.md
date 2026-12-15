@@ -199,6 +199,10 @@ See [Find and Cross References](Find-and-Cross-References) for what these do to 
 
 ### Cross References
 
+This group is in the official releases only, as cross references are: a copy built from the public
+sources does not show it and does not read these settings, but keeps their values, so they are still
+there when you switch to a release.
+
 | Setting | Default | What it does |
 |---|---|---|
 | **Keep Cross References Ready** | On | Reads the machine code of indexed images in the background, ahead of callers and type-reference queries. |

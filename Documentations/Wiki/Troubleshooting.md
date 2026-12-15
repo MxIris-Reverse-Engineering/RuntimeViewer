@@ -245,6 +245,19 @@ silicon.
 *What to do:* Use a source with a running process, and update Runtime Viewer on the other Mac. See
 [Cross References](Find-and-Cross-References#cross-references).
 
+### A Build You Made Yourself Has No Cross References
+
+*Why:* Cross references are built on a private package that only the official releases include. A copy
+built from the public sources — `RuntimeViewer.xcworkspace`, or `./RunScript.sh` on a Mac without access
+to that package — leaves out every cross-reference command, Find mode, the Inspector's **References**
+tab and the **Cross References** settings; its `runtime-viewer-cli` hides `callers`, `callees`,
+`references`, `symbolicate`, `functions` and `disassemble` and fails them with
+`crossReferencesUnavailable`, and its MCP server lists none of the six cross-reference tools. Everything
+else works as in a release.
+
+*What to do:* Install an official release to use cross references; your settings carry over, including
+the cross-reference ones. See [Installation and Updates](Installation-and-Updates).
+
 ### Callers or Type References Are Missing
 
 *Why:* Cross references read only indexed images, within the scope of the search. A level lists at most

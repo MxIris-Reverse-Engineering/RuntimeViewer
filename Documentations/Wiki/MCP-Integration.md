@@ -101,6 +101,11 @@ usually calls `ListWindows` first.
 | `Functions` | An image's functions in address order, with their size and name — or, for a function nothing names, who calls it and where its address is taken. |
 | `Disassemble` | One function's annotated disassembly, picked by an address inside it or by its whole name; `compact: true` for the compact layout. |
 
+The last six — `Callers`, `Callees`, `TypeReferences`, `Symbolicate`, `Functions` and `Disassemble` —
+are in the official releases only: a copy of Runtime Viewer built from the public sources does not
+offer them, and a client sees neither them in the tool list nor any way to call them. See
+[Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
+
 The server also offers prompts that walk a client through inspecting a type, exploring a framework, and
 comparing two types.
 
@@ -112,17 +117,17 @@ comparing two types.
   `Callers` and `TypeReferences` answer within 30 seconds: a longer scan returns what it found so far,
   marked incomplete, and calling again continues with the images not yet scanned.
 - *Functions and disassembly* read one image, which need not be indexed. `Disassemble` returns the
-  same text as [`runtime-viewer-cli disassemble`](Command-Line-Interface#functions-and-disassembly) and
-  `swift-section disassemble`: Capstone's operands, addresses included, and a comment at the end of
+  same text as [`runtime-viewer-cli disassemble`](Command-Line-Interface#functions-and-disassembly):
+  Capstone's operands, addresses included, and a comment at the end of
   each line naming what a call or a branch reaches and every other address an instruction uses. Names keep a C function's
-  leading underscore and print a Swift name with its module, as `swift-section` does. Listing the
+  leading underscore and print a Swift name with its module. Listing the
   functions nothing names, or disassembling one, reads the whole image's code first. `Functions`
   lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete
   and says how many there are — narrow it with `nameContains` or `unnamedOnly`, or raise `limit`. The
-  command line and `swift-section` have no such default.
+  command line has no such default.
 - *Compact disassembly*: `Disassemble` with `compact: true` returns the text
-  [`runtime-viewer-cli disassemble --compact`](Command-Line-Interface#functions-and-disassembly) and
-  `swift-section disassemble --compact` print — the same heading and names in about 30% fewer
+  [`runtime-viewer-cli disassemble --compact`](Command-Line-Interface#functions-and-disassembly)
+  prints — the same heading and names in about 30% fewer
   characters. Each line starts with the instruction's offset into the function (`+0x1c`), no column is
   padded, a branch inside the function goes to its offset while a target outside it keeps its address,
   and a message send's comment names the method without repeating the stub's name. Without

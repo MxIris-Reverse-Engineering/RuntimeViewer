@@ -88,7 +88,7 @@ The MCP bridge starts automatically on app launch; check the toolbar status indi
 
 ### Command Line Interface
 
-The app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type:
+The app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type (a build from the public sources has no cross-reference subcommands; see [Building from Source](#building-from-source)):
 
 ```bash
 cd RuntimeViewerCommandLine
@@ -154,6 +154,21 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
   ```
 
   Xcode then loads the view debugger only when you capture a view hierarchy, so **Debug View Hierarchy** keeps working. Release builds and builds launched outside Xcode are not affected.
+
+## Building from Source
+
+Open `RuntimeViewer.xcworkspace` in Xcode 27.2 or later and run the **RuntimeViewer macOS** scheme in the Debug configuration, or build and launch it from the terminal:
+
+```bash
+./RunScript.sh --open-source
+```
+
+A build from the public sources is Runtime Viewer without two features, which are in the official releases only:
+
+- **Cross references** — the call hierarchy, callees and type references, and the command line tool's and MCP's `callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble`. They are built on a private package; a build without it leaves every entry to them out of the menus, the Find navigator, the Inspector and the settings, and the tool and the MCP server do not offer them.
+- **SourceEditor** — interfaces show in the built-in text view instead.
+
+The other workspaces (`RuntimeViewer-Debug`, `-Distribution` and `-Local`) are the maintainers' official builds and need read access to that private package. `./RunScript.sh` without `--open-source` builds the Debug workspace, and on a Mac that cannot read the package falls back to `RuntimeViewer.xcworkspace` by itself, saying so.
 
 ## Requirements
 
