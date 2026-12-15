@@ -25,19 +25,31 @@ all users.
 
 - `--update-appcast` drops the `<item>`s downloaded from
   `…/releases/download/vX.Y.Z-…/` in the same update that adds the stable
-  item, so they leave `main` through the same pull request.
+  item, so they leave `main` together with the stable item's arrival (on CI,
+  through the same pull request).
 - `--upload-to-github` deletes the GitHub Releases marked pre-release whose
   tag starts with `vX.Y.Z-`, with their assets (zip, dSYMs, iOS Simulator
-  app), as the run's last step. Their **tags stay**, and so do their notes in
-  `Changelogs/`. A failure to list or delete them only warns (a GitHub
+  app), as the run's last step — **only once the run has put the appcast on
+  `main`**, which a tag-triggered CI run does through its pull request. Until
+  the feed on `main` carries the stable item it still offers the newest
+  pre-release to the beta channel, and deleting that Release would leave those
+  clients a download that is gone. Their **tags stay**, and so do their notes
+  in `Changelogs/`. A failure to list or delete them only warns (a GitHub
   Actions annotation on CI), since the stable release has already shipped;
   delete what is left with `gh release delete <tag> --yes`.
+- **A local release deletes nothing** and warns instead: its appcast goes to
+  the branch the run is on, not to `main`. Once `main`'s `docs/appcast.xml`
+  carries the stable item, delete the pre-releases with the command under
+  *Recovering when CI publishes but the appcast push fails*.
 
-Nothing a client is offered changes: a pre-release was archived before its
-stable release, so its build number is lower, and Sparkle offers only the
-highest. Pre-releases of other versions — the next version's, or those of a
-version that never shipped — are left alone; delete the latter by hand if they
-are no longer wanted.
+Nothing a client is offered changes once the stable item is live: a
+pre-release was archived before its stable release, so its build number is
+lower, and Sparkle offers only the highest. Between the pull request's merge
+and GitHub Pages serving the rebuilt feed, a beta-channel client
+that checks may still be offered the newest pre-release and fail to download
+it; its next check offers the stable release. Pre-releases of other versions —
+the next version's, or those of a version that never shipped — are left alone;
+delete the latter by hand if they are no longer wanted.
 
 Release notes live at `Changelogs/<tag>.md` and are picked up automatically by
 `release.yml` when that file exists.
@@ -129,6 +141,10 @@ cutting (e.g. `v2.0.0-RC.4`, `v2.0.0`, `v2.1.0`).
                    --release-notes Changelogs/v2.0.0.md \
                    --update-appcast --upload-to-github --commit-push
 ```
+
+A local stable release leaves its pre-releases on GitHub, since the appcast it
+commits goes to the current branch rather than `main`; delete them once `main`
+serves the stable item (see *Release cadence*).
 
 Drop `--upload-to-github` and `--commit-push` (and optionally `--update-appcast`)
 for a local dry-run that only produces the signed, notarized

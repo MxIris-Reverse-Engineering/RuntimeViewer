@@ -170,6 +170,10 @@ if [[ "$CHANNEL" == "stable" && "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; 
 elif [[ "$CHANNEL" == "stable" && -n "$VERSION_TAG" ]]; then
     log "Tag $VERSION_TAG is not vX.Y.Z; no pre-releases are retired"
 fi
+# Whether this run put the appcast on main, the branch the live feed is served
+# from. Only the detached-HEAD (tag-triggered CI) path does: a local run
+# pushes the appcast to the branch it is on.
+APPCAST_REACHED_MAIN=false
 
 if ! $SKIP_NOTARIZATION; then
     if [[ -n "$NOTARY_API_KEY" ]]; then
@@ -346,10 +350,27 @@ delete_pre_releases_on_github() {
     local pre_release_tag
     while IFS= read -r pre_release_tag; do
         log "Deleting the GitHub Release $pre_release_tag (its tag stays)"
-        run gh release delete "$pre_release_tag" --yes || undeleted_tags="$undeleted_tags $pre_release_tag"
+        # stdin is the list being read; gh must not consume the tags still to delete.
+        run gh release delete "$pre_release_tag" --yes < /dev/null || undeleted_tags="$undeleted_tags $pre_release_tag"
     done <<< "$pre_release_tags"
     if [[ -n "$undeleted_tags" ]]; then
         warn "Could not delete the GitHub Releases of:$undeleted_tags; run gh release delete <tag> --yes for each"
+    fi
+}
+
+# The run's last step for a published stable release. Its pre-releases are
+# deleted only once the feed on main carries the stable item: until then the
+# feed still offers the newest pre-release to the beta channel, and deleting
+# it would leave those clients a download that is gone. A local run pushes the
+# appcast to its own branch, so it leaves the deletion for later and says so.
+retire_pre_releases_on_github() {
+    if ! $UPLOAD_TO_GITHUB || ! $RETIRES_PRE_RELEASES; then
+        return 0
+    fi
+    if $DRY_RUN || $APPCAST_REACHED_MAIN; then
+        delete_pre_releases_on_github "$VERSION_TAG"
+    else
+        warn "The appcast for $VERSION_TAG did not reach main in this run, so its pre-releases stay on GitHub; delete them once main's docs/appcast.xml carries $VERSION_TAG (Documentations/SparkleRelease.md, Release cadence)"
     fi
 }
 
@@ -810,6 +831,7 @@ if $COMMIT_PUSH; then
         rm -f "$tmp_appcast"
         if git diff --quiet docs/appcast.xml; then
             log "docs/appcast.xml on main already matches; nothing to push"
+            APPCAST_REACHED_MAIN=true
         else
             run git add docs/appcast.xml
             run git commit -m "chore: update appcast for $VERSION_TAG"
@@ -818,15 +840,14 @@ if $COMMIT_PUSH; then
                 --title "chore: update appcast for $VERSION_TAG" \
                 --body "Automated appcast update from the release CI run for $VERSION_TAG."
             run gh pr merge "$APPCAST_BRANCH" --squash --delete-branch
+            APPCAST_REACHED_MAIN=true
         fi
     fi
 fi
 
-# Last, so that nothing is deleted unless the stable release and its appcast
-# went out.
-if $UPLOAD_TO_GITHUB && $RETIRES_PRE_RELEASES; then
-    delete_pre_releases_on_github "$VERSION_TAG"
-fi
+# Last, so that nothing is deleted before the stable release is out and the
+# feed on main offers it.
+retire_pre_releases_on_github
 
 if ! $SKIP_OPEN_FINDER; then
     run open "$EXPORT_PATH"
