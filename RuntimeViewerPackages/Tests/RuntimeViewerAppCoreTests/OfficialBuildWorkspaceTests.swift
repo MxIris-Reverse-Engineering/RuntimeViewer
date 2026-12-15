@@ -24,6 +24,12 @@ struct OfficialBuildWorkspaceTests {
     /// `swift test --traits SwiftDisassembler` in each of them builds the analysis.
     static let forwardingPackageNames = ["RuntimeViewerPackages", "RuntimeViewerMCP", "RuntimeViewerCommandLine"]
 
+    /// The packages of this repository whose `Package.resolved` is under version control, but for
+    /// RuntimeViewerPackages: these tests run in it, and SwiftPM rewrites a root package's lock file
+    /// before its tests run — with the trait on it pins swift-disassembler again — so they would read
+    /// what SwiftPM wrote, not what is committed.
+    static let packageLockFilePackageNames = ["RuntimeViewerCore", "RuntimeViewerCommandLine"]
+
     static let officialBuildPackageLocation = "group:RuntimeViewerOfficialBuild"
 
     static let swiftDisassemblerCheckoutLocation = "group:../swift-disassembler"
@@ -55,12 +61,22 @@ struct OfficialBuildWorkspaceTests {
     func officialLockFilePinsSwiftDisassembler(_ workspaceName: String) throws {
         let workspacePins = try Self.pins(inLockFileAt: "\(workspaceName).xcworkspace/xcshareddata/swiftpm/Package.resolved")
         let corePins = try Self.pins(inLockFileAt: "RuntimeViewerCore/Package.resolved")
+        #expect(workspacePins[Self.swiftDisassemblerIdentity] != nil, "\(workspaceName) pins no \(Self.swiftDisassemblerIdentity), so release archives resolve whatever its branch holds")
         // swift-disassembler requires a MachOSwiftSection from after the removal of the modules it took
-        // over, and RuntimeViewerCore's own lock file records the pair that builds.
-        for identity in [Self.swiftDisassemblerIdentity, "machoswiftsection"] {
-            let workspaceRevision = try #require(workspacePins[identity], "\(workspaceName) pins no \(identity)")
-            #expect(workspaceRevision == corePins[identity], "\(workspaceName) pins \(identity) at \(workspaceRevision), RuntimeViewerCore at \(corePins[identity] ?? "nothing")")
-        }
+        // over; the official workspaces build against the MachOSwiftSection RuntimeViewerCore's own lock
+        // file records.
+        let workspaceRevision = try #require(workspacePins["machoswiftsection"], "\(workspaceName) pins no machoswiftsection")
+        #expect(workspaceRevision == corePins["machoswiftsection"], "\(workspaceName) pins machoswiftsection at \(workspaceRevision), RuntimeViewerCore at \(corePins["machoswiftsection"] ?? "nothing")")
+    }
+
+    /// SwiftPM fetches every package a lock file pins, also one that only a trait the build leaves
+    /// off uses. A package-level lock file that pinned the private package would make `swift build`
+    /// in that package fail for anyone without read access to it, so only the official workspaces'
+    /// lock files pin it.
+    @Test("a package-level lock file does not pin swift-disassembler", arguments: packageLockFilePackageNames)
+    func packageLockFileDoesNotPinSwiftDisassembler(_ packageName: String) throws {
+        let packagePins = try Self.pins(inLockFileAt: "\(packageName)/Package.resolved")
+        #expect(packagePins[Self.swiftDisassemblerIdentity] == nil, "\(packageName)/Package.resolved pins \(Self.swiftDisassemblerIdentity); without read access to it, `swift build` in \(packageName) fails")
     }
 
     // MARK: - The open-source workspace

@@ -1,0 +1,80 @@
+name: Open-source build
+
+# Builds what anyone can build from the public sources: RuntimeViewer.xcworkspace, which leaves out
+# the private package swift-disassembler and with it cross references, and the packages whose code
+# changes with the SwiftDisassembler trait, in their default configuration (trait off). The
+# maintainers build the official workspaces, so nothing else would notice when this configuration
+# stops compiling. The job uses no secret and keeps no git credential, as a contributor's clone has
+# none; it does not fetch the SourceEditor frameworks either, which only official builds carry.
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+concurrency:
+  group: open-source-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # xcode-27 is GitHub's macOS 27 + Xcode 27 image, the one release.yml defaults to.
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      # The Xcode release.yml builds with.
+      XCODE_VERSION: '27.2'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Leave no token in the checkout's git configuration: the build must resolve every
+          # package without one.
+          persist-credentials: false
+
+      - name: Check the selected Xcode
+        id: selected-xcode
+        run: |
+          # setup-xcode runs `sudo xcode-select -s` even when that Xcode is already selected.
+          # On a self-hosted runner without passwordless sudo the job then waits on a password
+          # prompt in the runner's terminal, so skip it when there is nothing to switch.
+          if [[ "$(xcodebuild -version | head -1)" == "Xcode $XCODE_VERSION" ]]; then
+            echo "matches=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select Xcode
+        if: steps.selected-xcode.outputs.matches != 'true'
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
+
+      - name: Build the app from RuntimeViewer.xcworkspace
+        # The configuration RunScript.sh --open-source builds. -scmProvider system resolves with the
+        # system's git, as ArchiveScript.sh does; -IDEEnableNewPackagePIFBuilder=NO keeps Xcode 27's
+        # new package PIF builder off, as release archives do.
+        run: |
+          xcodebuild build \
+            -workspace RuntimeViewer.xcworkspace \
+            -scheme "RuntimeViewer macOS" \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            -scmProvider system \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -IDEEnableNewPackagePIFBuilder=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build the tests of the packages with compile-time conditions
+        # RuntimeViewerCore and RuntimeViewerMCP compile parts of their sources and tests only
+        # under the SwiftDisassembler trait; without it they must still build.
+        run: |
+          (cd RuntimeViewerCore && swift build --build-tests)
+          (cd RuntimeViewerMCP && swift build --build-tests)
+
+      - name: Resolve the other packages without the private package
+        # A package-level Package.resolved must not pin swift-disassembler: SwiftPM fetches every
+        # package its lock file pins, trait or not, and a contributor's clone cannot. Building the
+        # official configuration writes the pin back, so this catches one committed by mistake.
+        run: |
+          (cd RuntimeViewerPackages && swift package resolve)
+          (cd RuntimeViewerCommandLine && swift package resolve)

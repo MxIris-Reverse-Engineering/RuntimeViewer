@@ -124,6 +124,7 @@
 
 - 所有钉着 MachOSwiftSection 的锁文件同批前移到删除之后的 `next`：Debug、Distribution 工作区，三个包级锁文件，以及 RuntimeViewerServer 工程内的工作区。
 - swift-disassembler 跟 `main`，记进 Debug、Distribution 工作区的锁文件。`RuntimeViewer.xcworkspace` 的锁文件本来就不受版本控制。
+- 三个包级锁文件（Core、Packages、CommandLine）**不钉** swift-disassembler：锁文件钉着的包，SwiftPM 即使 trait 关着也会去取，没有访问权的人就解析失败。代价是官方配置下包级 `swift build` / `swift test` 会把这一条写回锁文件，跑完要 `git checkout --` 还原，与包级本地依赖模式改写锁文件时的做法相同。
 - `UpdatePackagesScript.sh` 照旧一并更新；读不到私有仓库时提前停下，说明原因。
 - MachOSwiftSection 0.29.0 发版、swift-disassembler 打 tag 之后改成版本号，见后续项。
 
@@ -172,7 +173,7 @@
 | `RuntimeViewer-Local.xcworkspace/contents.xcworkspacedata` | 修改 | 加 `group:RuntimeViewerOfficialBuild` 与 `group:../swift-disassembler` | 本地检出顶替远端 | 2 |
 | `RuntimeViewerPackages/Package.swift`、`RuntimeViewerCommandLine/Package.swift` | 修改 | 声明 trait `SwiftDisassembler`，按条件转交给 `../RuntimeViewerCore` | 包级 `swift test --traits` 能带上分析 | 2 |
 | `RuntimeViewerMCP/Package.swift` | 修改 | 同上；另在 trait 下加 swift-disassembler 依赖，给 `RuntimeViewerMCPBridgeTests` 加两个 product | `MCPCrossReferenceToolTests` import 它们 | 2 |
-| 锁文件：Debug、Distribution 工作区，`RuntimeViewerPackages`、`RuntimeViewerCommandLine` 包级，`RuntimeViewerServer.xcodeproj` 内的工作区 | 修改 | MachOSwiftSection 前移；Debug、Distribution 新增 swift-disassembler 与它带来的传递依赖 | 同名 target 不能共存；官方构建记下私有包的版本 | 2 |
+| 锁文件：Debug、Distribution 工作区，`RuntimeViewerPackages`、`RuntimeViewerCommandLine` 包级，`RuntimeViewerServer.xcodeproj` 内的工作区 | 修改 | MachOSwiftSection 前移；Debug、Distribution 新增 swift-disassembler 与它带来的传递依赖；包级锁文件（含 Core 的）不钉 swift-disassembler | 同名 target 不能共存；官方构建记下私有包的版本；包级锁文件钉着它，开源配置也会去取 | 2、7 |
 | 两台 Mac 的 `.worktrees/swift-disassembler` 链接（不进版本控制） | 新增 | 与另外七个本地依赖的链接同样建一次 | Local 工作区与 `USING_LOCAL_DEPENDENCIES` 要用 | 2 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/OfficialBuildWorkspaceTests.swift` | 新增 | 读工作区与 manifest：三个官方工作区收录开关包、Local 收录 `../swift-disassembler`、开源工作区不收录且成员只用三种形式提到 trait、官方锁文件与 Core 的 pin 一致 | 把工作区分工钉住 | 2 |
 | `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/SwiftDisassemblerTraitForwardingTests.swift`、`RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/SwiftDisassemblerTraitForwardingTests.swift` | 新增 | 包自己的 `#if SwiftDisassembler` 与 `RuntimeCrossReferences.isAvailable` 一致 | 证明转交 trait 生效 | 2 |
@@ -207,8 +208,9 @@
 | `Tuist/Package.swift` | 修改 | 四个本地包的 path 依赖都带 `SwiftDisassembler` trait（本地模式下 swift-disassembler 已随 Local 工作区的成员进来，不用另加） | Tuist 工作区算官方；只打开 Core 的话，三个包的转交测试会红 | 6 |
 | `Tuist.swift` · `sourceDependencyTargetNames` | 修改 | 删掉 MachOSwiftSection 已没有的 `SwiftCodeReferences`、`CrossReferenceAnalysis`、`AnnotatedDisassembly`、`CrossReferenceTestingSupport`；列上 swift-disassembler 的 9 个 library target；「five packages」改成六个 | `./TuistScript.sh check` 按清单核对 | 6 |
 | `TuistScript.sh` · `SOURCE_DEPENDENCIES` | 修改 | 加 `swift-disassembler` | 它常与 RV 一起改，按源码编 | 6 |
-| `.github/workflows/release.yml` | 修改 | Run ArchiveScript 之前加一步：用 `SWIFT_DISASSEMBLER_READ_TOKEN` 设 git `insteadOf` | job 自己的 token 读不到私有仓库 | 7 |
-| `.github/workflows/open-source-build.yml` | 新增 | 每次推送 `next`，不带 secret 编开源工作区的 App 与两个包的测试目标 | 开源配置平时没人编，靠它守住 | 7 |
+| `.github/workflows/release.yml` | 修改 | Run ArchiveScript 之前加一步：用 `SWIFT_DISASSEMBLER_READ_TOKEN` 设 git `insteadOf`，secret 缺失时报明确的错；Clean up secrets 按改写目标找到这条规则删掉 | job 自己的 token 读不到私有仓库 | 7 |
+| `.github/workflows/open-source-build.yml` | 新增 | 每次推送 `next`，不带 secret、检出不留凭据：编开源工作区的 App，Core 与 MCP 的 `swift build --build-tests`，Packages 与 CommandLine 的 `swift package resolve` | 开源配置平时没人编，靠它守住；resolve 那一步挡住误提交回包级锁文件的私有包 pin | 7 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/OfficialBuildWorkspaceTests.swift` | 修改 | 官方工作区锁文件钉 swift-disassembler、MachOSwiftSection 与 Core 一致；Core 与 CommandLine 的包级锁文件不钉它（Packages 自己的不查：测试运行前 SwiftPM 已改写它） | 把锁文件规则钉住 | 7 |
 | GitHub 仓库 secret `SWIFT_DISASSEMBLER_READ_TOKEN` | 新增（用户建） | 对 swift-disassembler 只读的细粒度 token | 两个私有仓库所有者不同 | 7 |
 | 根 `AGENTS.md` | 修改 | Build Commands 写明哪些工作区是官方的；Testing 加 `--traits SwiftDisassembler`；Package Structure 里 `RuntimeViewerCrossReferences` 改为基于 swift-disassembler、只在官方构建带分析；*Injection commands* 补一句开源构建里 `install()` 不注册命令；Dependency floors 加 swift-disassembler 一条；Tuist 一节的源码依赖加 swift-disassembler | 规则跟着改 | 8 |
 | `RuntimeViewerCore/Sources/AGENTS.md`、`RuntimeViewerPackages/Tests/AGENTS.md` | 修改 | 分析层只在 trait 下编译；依赖真实分析的测试用 `.enabled(if:)` | 写给以后改这块的人 | 8 |
@@ -631,10 +633,10 @@ symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "22CrossReferenceAna
    - 验收：
      - 在 Ultra 上对 Debug 工作区 `xcodebuild -resolvePackageDependencies` → Resolved 列出 swift-disassembler；对 `RuntimeViewer.xcworkspace` → 不列。
      - 经 ssh 在 Ultra 上对 Debug 工作区跑原生 App 构建（`Debug-arm64e`、`CODE_SIGNING_ALLOWED=NO`：ssh 会话拿不到钥匙串，`RunScript.sh` 签不了名）→ 退出码 0，构建日志里 `RuntimeViewerCrossReferences` 的编译命令带 `-DSwiftDisassembler`。这一条同时验证非交互会话能经 Xcode 读私有仓库，以及 Xcode 工程 target 链接到的是打开了 trait 的模块。
-     - trait 开关来回切换各跑一次包级 `swift build` → `git status` 显示提交的包级锁文件不变。
+     - 开源配置跑包级 `swift build` → `git status` 显示提交的包级锁文件不变（官方配置会写回 swift-disassembler 那一条，跑完还原，见提议方案「依赖版本」）。
    - 证据：Ultra 上 `-resolvePackageDependencies`：Debug 工作区退出码 0，列出 `swift-disassembler @ main (2a0e561)` 与 `RuntimeViewerOfficialBuild`；`RuntimeViewer.xcworkspace` 退出码 0，两者都不出现。
      Debug 工作区原生构建 `** BUILD SUCCEEDED **`，9 条 `RuntimeViewerCrossReferences` 编译命令带 `-DSwiftDisassembler`，服务插件里 `CrossReferenceAnalysis` 的符号 1,700 个。
-     Packages、CommandLine、MCP 两种配置的测试退出码都是 0（9 / 1 / 1 与 9 / 1 / 11 个）；之后包级锁文件都没被改写。
+     Packages、CommandLine、MCP 两种配置的测试退出码都是 0（9 / 1 / 1 与 9 / 1 / 11 个）。锁文件不钉 swift-disassembler 之后的证据见第 7 步。
 
 C1. **检查点：官方构建的交叉引用照常可用**（已通过） —— 依赖：步骤 1、2
    - 验收：在 Ultra 上用带 trait 编出的 `runtime-viewer-cli`，以 `RUNTIME_VIEWER_CLI_HOST_DIRECTORY` 指向一个临时目录、起一个隔离的独立 host（不碰用户开着的 RV），对 My Mac 跑 `callers` 与 `disassemble`。两条都退出码 0，各有结果行，反汇编带 swift-disassembler 0002 的跳入来源注释。
@@ -680,13 +682,16 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
      `warm`（Debug）后对 `RuntimeViewer-Tuist.xcworkspace` 不签名 `xcodebuild build` → `** BUILD SUCCEEDED **`，`RuntimeViewerCrossReferences` 的 6 条编译命令都带 `-DSwiftDisassembler`，swift-disassembler 的 7 个模块都编了，服务插件里 `CrossReferenceAnalysis` 符号 1,249 个（实现者跑）。
      开关包改成打开四个包后，原生 Debug 工作区的 App（`Debug-arm64e`）`** BUILD SUCCEEDED **`，Core、Architectures、AppCore、MCPBridge、CommandLineInterface 的编译命令都带 `-DSwiftDisassembler`（本人跑）。
 
-7. **CI** —— 改动地图里步骤 7 的各行
-   - 依赖：步骤 2、3、4、5；secret `SWIFT_DISASSEMBLER_READ_TOKEN` 由用户建好
-   - 行为：`openSourceWorkflowBuildsWithoutSecrets`、`releaseWorkflowResolvesSwiftDisassemblerWithTheToken`
-   - 验收：
-     - 功能分支上 `gh workflow run open-source-build.yml --ref <分支>`，再 `gh run watch` → 成功。
-     - `gh workflow run release.yml --ref <分支> -f create_release=false` 的演练里，Run ArchiveScript 一步的解析输出列出 swift-disassembler，归档检查通过。
-   - 证据：（实现时填）
+7. **CI**（已完成，真正的工作流运行待合并后） —— 改动地图里步骤 7 的各行
+   - 依赖：步骤 2、3、4、5；发版演练另需用户建好 secret `SWIFT_DISASSEMBLER_READ_TOKEN`
+   - 行为：`openSourceWorkflowBuildsWithoutSecrets`、`releaseWorkflowResolvesSwiftDisassemblerWithTheToken`、`packageLockFileDoesNotPinSwiftDisassembler`
+   - 验收（合并前做得到的替代检查；真正的工作流运行见检查点 C2 与「实测结果」）：
+     - 两个工作流文件能解析，结构、action 版本与输入名与现有 release.yml 一致。
+     - 在 Ultra 上用不带任何 git 凭据、包缓存为空的全新克隆，照 open-source-build.yml 的命令跑：App 构建、两个包的 `swift build --build-tests`、两个包的 `swift package resolve` 退出码都是 0，日志里不出现 swift-disassembler。
+     - 在 Ultra 上用只含一条 `insteadOf`（把私有仓库的 HTTPS 地址改写成 SSH 地址）的空 git 配置，对 Debug 工作区 `xcodebuild -resolvePackageDependencies -scmProvider system` → 成功并列出 swift-disassembler；去掉这一条 → 因没有凭据失败。这证明 release.yml 那一步依赖的改写机制对 `xcodebuild` 生效。
+   - 证据：两个文件经 `ruby -ryaml` 解析，6 步与 15 步，每步只有 `run` 或 `uses` 之一（本人跑）；开源工作流里没有 `secrets.` 引用。
+     Ultra 全新克隆、无凭据、空缓存：App `** BUILD SUCCEEDED **`，Core `swift build --build-tests` 与 MCP 构建、Packages 与 CommandLine 的 `swift package resolve` 退出码都是 0，swift-disassembler 出现 0 次；改锁文件前同样的 Core 命令报 `Failed to clone repository … swift-disassembler`、退出码 1（实现者跑）。
+     只含改写规则的配置下解析 Debug 工作区退出码 0、列出 `swift-disassembler @ main (2a0e561)`；去掉规则退出码 74（实现者跑）。
 
 8. **文档** —— 改动地图里步骤 8 的各行
    - 依赖：步骤 1–7
@@ -733,7 +738,8 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | Accepted | 用户看过简报后批准，可以开始实现 |
 | 2026-12-15 | 实现的可选工序：每步交给 subagent，照提案跑验收 | 步骤多、跨四个包与 App，当前会话装不下 |
 | 2026-12-15 | `MemberAddressMatching`、`ObjectiveCMethodName` 挪到模块根，始终编译 | 它们不依赖私有库，却被始终编译的 `+SpanningCommands` 与 `RuntimeCrossReferenceTargetResolution` 用到；`ObjectiveCMethodName` 里唯一用 `CodeFunction` 的 `all(of:)` 拆进 `Analysis/` |
-| 2026-12-15 | Core 的包级锁文件带上 swift-disassembler 的 pin | 这种形态在两种配置下 `swift build` 都不改写；不带时官方配置每次都会把它加回去 |
+| 2026-12-15 | Core 的包级锁文件带上 swift-disassembler 的 pin | 这种形态在两种配置下 `swift build` 都不改写；不带时官方配置每次都会把它加回去（后来推翻，见下面「包级锁文件不钉 swift-disassembler」） |
+| 2026-12-15 | 包级锁文件不钉 swift-disassembler | 第 7 步在没有凭据、没有缓存的全新克隆上发现：锁文件钉着的包，SwiftPM 在 trait 关着时也会去取，Core 的 `swift build` 因此失败；删掉这一行后同样的命令通过、也不再去取。开源能编过比维护者少还原一次锁文件更要紧 |
 | 2026-12-15 | MachOSwiftSection 前移到 `next` 的末端 `ef87b106` | 删除交叉引用模块之后的第一个可用点就是末端，manifest 里的各项下限都没变 |
 | 2026-12-15 | 两处改动提前到第 2 步：`MCPCrossReferenceToolTests` 整文件 `#if`，CLI 的 `CommandExecutor` 处理 `unavailableInThisBuild` | 前者在加了转交 trait 后不带 trait 就编不过，后者是第 1 步新加的 case 让穷尽的 `switch` 编不过；提前后每一步都能单独编过 |
 | 2026-12-15 | 第 2 步与 C1 的验收改用不签名的原生构建和隔离的独立 CLI host | ssh 会话拿不到钥匙串，App 签不了名也就启动不了；独立 host 在自己进程里服务 My Mac，走的是同一套带 trait 的分析代码，也不碰用户在 Ultra 上开着的 RV |
@@ -743,4 +749,6 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | MCP 的六个工具显式写名字，挪进扩展后排到工具列表末尾 | `toolNaming: .pascalCase` 只作用于服务器类型体内的工具；改前改后导出的工具描述逐字节相同，只有顺序变了，MCP 客户端不依赖顺序 |
 | 2026-12-15 | 开关包与 Tuist 都打开四个本地包的 trait，不只 Core 的 | 另外三个包在工作区里是根包，自己的 trait 默认关着，它们检查转交的测试在 Xcode 与 Tuist 里会与 Core 不一致 |
 | 2026-12-15 | Tuist 不需要补 define | Tuist 4.210.0 自己把打开的 trait 变成 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`，并只链接 trait 已打开的 product（读了它的 `PackageInfoMapper`，也实测过） |
+| 2026-12-15 | 第 7 步的验收改成合并前做得到的替代检查 | `workflow_dispatch` 要求工作流文件已在默认分支 `main` 上，新工作流合并前触发不了；发版演练要等 secret，而组织级 secret 列不出来、不知道建了没有。真正的运行留到合并后 |
+| 2026-12-15 | 开源工作流加一步：无凭据 `swift package resolve` Packages 与 CommandLine | 官方配置的包级构建会把私有包的 pin 写回锁文件，Packages 自己的锁文件又没有测试能守，误提交时让 CI 报错 |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |

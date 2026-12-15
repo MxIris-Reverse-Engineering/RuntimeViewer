@@ -236,15 +236,6 @@
       }
     },
     {
-      "identity" : "swift-disassembler",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
-      "state" : {
-        "branch" : "main",
-        "revision" : "2a0e561635a3d5b062f7205b8174f4495eabf48d"
-      }
-    },
-    {
       "identity" : "swift-fileio",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/p-x9/swift-fileio.git",

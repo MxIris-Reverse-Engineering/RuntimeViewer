@@ -141,6 +141,23 @@ jobs:
           GH_TOKEN: ${{ secrets.SOURCE_EDITOR_RELEASES_TOKEN }}
         run: ./FetchSourceEditorScript.sh --platform all
 
+      - name: Allow reading swift-disassembler
+        # Official builds resolve the private package swift-disassembler, which carries cross
+        # references. The job's own token cannot read that repository, so a git `insteadOf` rule
+        # hands the system's git a fine-grained token with read access to it alone; ArchiveScript.sh
+        # resolves and builds with `-scmProvider system`, which is the git that reads this rule.
+        # Clean up secrets removes the rule again, which matters on a self-hosted runner.
+        env:
+          TOKEN: ${{ secrets.SWIFT_DISASSEMBLER_READ_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::The secret SWIFT_DISASSEMBLER_READ_TOKEN is missing or empty. Official builds resolve the private repository MxIris-Reverse-Engineering/swift-disassembler; give this repository a fine-grained token with read access to its contents."
+            exit 1
+          fi
+          git config --global \
+            url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/swift-disassembler".insteadOf \
+            "https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
@@ -204,3 +221,11 @@ jobs:
           rm -f "$RUNNER_TEMP/developer_id.p12" \
                 "$RUNNER_TEMP/sparkle_ed25519_priv.pem"
           rm -rf "$RUNNER_TEMP/notary_keys"
+          # Drop the git rule that carries the swift-disassembler token. The rule's name holds
+          # the token, so find it by what it rewrites instead of rebuilding it from the secret.
+          git config --global --name-only --get-regexp \
+            '^url\..*@github\.com/MxIris-Reverse-Engineering/swift-disassembler\.insteadof$' \
+            | sed 's/\.insteadof$//' \
+            | while IFS= read -r section; do
+                git config --global --remove-section "$section"
+              done || true
