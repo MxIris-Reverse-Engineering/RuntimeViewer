@@ -1,12 +1,12 @@
-# Draft - 发正式版时删除它的测试版
+# 0130 - 发正式版时删除它的测试版
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-15
 - **最后更新**: 2026-12-15
 - **所属愿景**: 无
 - **关联提案**: 无
-- **实现分支 / PR**: `feature/delete-pre-releases-on-stable-release`
+- **实现分支 / PR**: `feature/delete-pre-releases-on-stable-release`，从 `next` 切出，已合进 `next`
 - **配套文档**: [`SparkleRelease.md`](../SparkleRelease.md)（发版手册，「Release cadence」一节）
 - **网页版**: 同目录同名的 `.html`
 
@@ -308,3 +308,4 @@ retire_pre_releases_on_github
 | 2026-12-15 | 不为 GitHub Pages 的重建等待 | PR 合并到 Pages 上线之间，检查更新的 beta 客户端可能下载失败一次，下一次检查就拿到正式版；为这段时间轮询 Pages 得不偿失 |
 | 2026-12-15 | `gh release delete` 的 stdin 接 `/dev/null` | 删除在逐行读 tag 列表的循环里运行，防止 `gh` 读 stdin 时吃掉还没删的 tag；目前带 `--yes` 的 `gh` 不读，这是加固 |
 | 2026-12-15 | 实现完成，待用户看过后收尾 | 两个落地步骤完成，三轮自审结束；配套文档是 `SparkleRelease.md`，没有引入新术语 |
+| 2026-12-15 | Implemented | 合进 `next`，取号 0130。配套文档仍只有 `SparkleRelease.md`：规则、本机发版的警告和补删命令都写在那里，不另写使用指南或实现说明；没有新术语 |

@@ -446,7 +446,7 @@ when picking up follow-up work.
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
 - [2026-12-15-retire-pre-releases-review-findings.md](2026-12-15-retire-pre-releases-review-findings.md) —
-  multi-round self-review of proposal `draft-delete-pre-releases-on-stable-release` (a stable
+  multi-round self-review of proposal `0130-delete-pre-releases-on-stable-release` (a stable
   release deletes its own pre-releases' GitHub Releases and appcast items, keeping the tags).
   `RP.1`–`RP.6` from the first round: four fixed (deleting the GitHub Releases only once the
   run has put the appcast on main, after a local release had deleted them while the live feed

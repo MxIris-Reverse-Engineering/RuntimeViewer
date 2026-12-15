@@ -1,6 +1,6 @@
 # 2026-12-15 发正式版时删除测试版的自审
 
-来由：提案 [`draft-delete-pre-releases-on-stable-release`](../Evolutions/draft-delete-pre-releases-on-stable-release.md)（发正式版
+来由：提案 [`0130-delete-pre-releases-on-stable-release`](../Evolutions/0130-delete-pre-releases-on-stable-release.md)（发正式版
 时删除它的测试版）实现完成后，对功能分支 `feature/delete-pre-releases-on-stable-release` 相对基线 `d466313e`（当时的 `next`）的
 全部改动做三轮独立审查。每轮新开审查者，只给 diff 范围、提案、`AGENTS.md`、已裁决的条目，以及不提交的一次性验证脚本
 （仓库没有 shell 测试设施，见提案非目标）。每条发现按四问核实：能否复现、基线上有没有、值不值得修、以前修过没有。

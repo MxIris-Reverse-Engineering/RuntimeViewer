@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 发正式版时删除它的测试版</title>
+<title>0130 - 发正式版时删除它的测试版</title>
 <style>
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    Copy this whole <style> block verbatim. Page-specific rules, if any, go only
@@ -160,13 +160,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 发正式版时删除它的测试版</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0130</span></p>
+  <h1><span class="proposal-number">0130</span> 发正式版时删除它的测试版</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-delete-pre-releases-on-stable-release.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0130-delete-pre-releases-on-stable-release.md</code></dd></div>
   </dl>
 </header>
 
@@ -511,7 +511,7 @@ retire_pre_releases_on_github</code></pre>
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>15 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>16 条，最近一条：Implemented</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -532,6 +532,7 @@ retire_pre_releases_on_github</code></pre>
           <tr><td class="numeric">2026-12-15</td><td>不为 GitHub Pages 的重建等待</td><td>PR 合并到 Pages 上线之间，检查更新的 beta 客户端可能下载失败一次，下一次检查就拿到正式版；为这段时间轮询 Pages 得不偿失</td></tr>
           <tr><td class="numeric">2026-12-15</td><td><code>gh release delete</code> 的 stdin 接 <code>/dev/null</code></td><td>删除在逐行读 tag 列表的循环里运行，防止 <code>gh</code> 读 stdin 时吃掉还没删的 tag；目前带 <code>--yes</code> 的 <code>gh</code> 不读，这是加固</td></tr>
           <tr><td class="numeric">2026-12-15</td><td>实现完成，待用户看过后收尾</td><td>两个落地步骤完成，三轮自审结束；配套文档是 <code>SparkleRelease.md</code>，没有引入新术语</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>Implemented</td><td>合进 <code>next</code>，取号 0130。配套文档仍只有 <code>SparkleRelease.md</code>：规则、本机发版的警告和补删命令都写在那里，不另写使用指南或实现说明；没有新术语</td></tr>
         </tbody>
       </table>
       </div>
