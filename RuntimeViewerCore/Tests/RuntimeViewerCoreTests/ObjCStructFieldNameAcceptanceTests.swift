@@ -89,7 +89,7 @@ enum ObjCStructFieldNameAcceptance {
         if !(transformText.contains("double m11;") && transformText.contains("double m44;")) {
             failures.append("QuartzCore's CATransform3D has no m11 / m44")
         }
-        if !(rangeText.contains(" location;") && rangeText.contains(" length;")) {
+        if !(rangeText.contains("unsigned long long location;") && rangeText.contains("unsigned long long length;")) {
             failures.append("CoreFoundation's _NSRange has no location / length")
         }
         if firstPrintDuration - secondPrintDuration > firstPrintAllowance {

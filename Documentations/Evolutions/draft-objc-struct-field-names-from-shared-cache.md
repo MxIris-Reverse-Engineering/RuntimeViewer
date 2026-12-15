@@ -264,7 +264,7 @@ nonisolated func markedInterface(
 
 - `interface(for:)`：只有 `.c(.struct)`、`.c(.union)` 两个分支 `await factory.fieldNameIndex()`，再用 `ObjCInterfaceBuilder(indexer:machO:fieldNameIndex:marksCommentStructure:)`；其余分支照旧，不等收集。
 - `corpusPrint`：对象是 C 种类时先等 `fieldNameIndex()`，否则传 `ObjCFieldNameIndex()`。
-- 收集包在 `#signpostInterval` 里，结束时 `#log(.info, …)` 记镜像数、带名定义数与耗时，日志类别照 *Logging* 一节用 `LogCategory("FieldNameHarvest", prefixesMessages: true)`。
+- 收集包在 `#signpostInterval` 里，结束时 `#log(.info, …)` 记镜像数、耗时与是否收到带名定义，日志类别照 *Logging* 一节用 `LogCategory("FieldNameHarvest", prefixesMessages: true)`。
 
 打印前后（Foundation 的 `CGPoint`）：
 
@@ -337,6 +337,7 @@ struct CGPoint {
      - `fullyNamedDefinitionIsLeftAlone`
      - `unionDefinitionTakesNamesFromSuppliedIndex`
      - `listedStructAndUnionNamesDoNotChange`
+     - `structDefinitionIgnoresAmbiguousSuppliedNames`
      - `foundationStructTakesNamesFromHostCacheHarvest`
    - 验收：测试读本机 cache 的 Foundation：不传收集结果时 `struct CGPoint` 打印 `double x0;`，传入整个 cache 的收集结果后打印 `double x;`、`double y;`，`structNames` 前后相同 → `queued-build swift test --filter FieldNameIndexRenderingTests` 退出码 0。
    - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
@@ -356,16 +357,17 @@ struct CGPoint {
    - 证据：Ultra，RV `6d1e8895`，RuntimeViewerCore 里 `swift package edit MachOObjCSection` 接 `cb96e1d`（workspace-state 为 `edited`），`QUEUED_BUILD_NO_SLOT=1 queued-build swift test --skip-build --filter ObjCFieldNameHarvestTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`。
      回归 `--filter "ObjC|Export|Corpus|FileEngine|FileFolder|SectionFactory|IndexAggregate"`：253 条测试通过；把两处等待换成空结果时 3 条失败。
 
-4. **RV：同步文档，确认 App 编得过** —— 改动地图 RuntimeViewerCore 第 12–15 行；第 11 行（钉住新版本）在收尾时做
+4. **RV：同步文档，确认 App 编得过**（完成）—— 改动地图 RuntimeViewerCore 第 12–15 行；第 11 行（钉住新版本）在收尾时做
    - 依赖：3
    - 行为：
      - 用户手册、模块地图、两边的提案索引写到现在的样子
      - App 接上 MachOObjCSection 的功能分支能编过
    - 验收：Ultra 上照记忆「编进未推送上游的临时 workspace」建一个临时 workspace，MachOObjCSection 指向功能分支的检出，`queued-build xcodebuild build … -scheme 'RuntimeViewer macOS' … CODE_SIGNING_ALLOWED=NO` → 退出码 0；在 `Documentations/Wiki/` 下照跑 `.github/workflows/wiki.yml` 里「Check links between pages」那段检查 → 退出码 0。
-   - 证据：
+   - 证据：Ultra，临时 workspace（RV `6d1e8895`，MachOObjCSection 指向 `cb96e1d` 的检出），`QUEUED_BUILD_NO_SLOT=1 queued-build xcodebuild build … -scheme 'RuntimeViewer macOS' -configuration Debug … -IDEEnableNewPackagePIFBuilder=NO EXCLUDED_ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO` → 退出码 0，`** BUILD SUCCEEDED ** [192.623 sec]`。
+     本机在 `Documentations/Wiki/` 下照跑链接检查 → 退出码 0。
 
 C1. **检查点：真实框架打印出真名，首次等待达标** —— 依赖：步骤 3、4
-   - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`），`unfair_lock` 这类有歧义的保持 `x0`；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
+   - 验收：Ultra 上以 release 构建（`-c release -Xswiftc -enable-testing`）跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`）；有歧义的不借名由库的 `structDefinitionIgnoresAmbiguousSuppliedNames` 在真实的 Foundation 上验证，RV 走的是同一个构建器；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
    - 证据：
 
 ## 实测结果
@@ -373,6 +375,8 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 实现后填写。
 
 ## 后续项
+
+- **在 iOS 上实测收集**：iOS、visionOS 的进程内引擎若读得到 cache 文件，第一次打印结构体会在设备上收集整份 cache，耗时与内存还没量过（要模拟器或真机）。
 
 - **现有测试的耗时**：新建 `RuntimeObjCSectionFactory` 后打印结构体的旧测试，现在会真的收集整份 cache，debug 下每个 factory 多约 9 秒；要压缩时给它们注入空的收集闭包。
 
@@ -406,3 +410,4 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 | 2026-12-15 | 语料打印里所有 C 种类都先等收集；内容区只在 struct 与 union 两个分支等 | 语料与内容区读起来一致；C 种类目前只有这两种。 |
 | 2026-12-15 | `RuntimeObjCSection.factory` 改为 `nonisolated let`（internal）；计时用 `DispatchTime` | 语料打印在另一个文件里也要拿收集结果；包最低支持 macOS 10.15，`ContinuousClock` 要 macOS 13。 |
 | 2026-12-15 | 收集结束的日志只记镜像数、耗时和是否收到带名定义 | `ObjCFieldNameIndex` 只公开 `isEmpty`，为一条日志不值得加公开的计数。 |
+| 2026-12-15 | 第 1 轮自审：1 条一般、5 条建议，修 3 条、不修 3 条 | 裁决见 [KnownIssues](../KnownIssues/2026-12-15-objc-struct-field-names-review-findings.md)；C1 的歧义一项改由库的渲染测试在真实的 Foundation 上验证，cache 里没有已知的、某个镜像列出且有歧义的定义。 |

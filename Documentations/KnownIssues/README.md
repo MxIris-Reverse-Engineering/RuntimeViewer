@@ -445,3 +445,11 @@ when picking up follow-up work.
   map's line numbers left to its own reconciliation; and the command-line tool and MCP no
   longer reaching an image's own extensions of a C-imported type by name, fixed as the user
   chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-15-objc-struct-field-names-review-findings.md](2026-12-15-objc-struct-field-names-review-findings.md) —
+  multi-round self-review of `feature/objc-struct-field-names-from-shared-cache` in RuntimeViewer and
+  MachOObjCSection (proposal `objc-struct-field-names-from-shared-cache`: a struct or union whose own
+  image names no field borrows the names the instance variables of the whole dyld shared cache give
+  its tag and layout). `SF.1`–`SF.6` from the first round: three fixed (the acceptance test's checks,
+  with ambiguity verified in the library on real Foundation; the proposal index; step 4's evidence),
+  three not fixed (a log line without a count, a cancelled first corpus build waiting for the
+  harvest, the harvest unmeasured on iOS).
