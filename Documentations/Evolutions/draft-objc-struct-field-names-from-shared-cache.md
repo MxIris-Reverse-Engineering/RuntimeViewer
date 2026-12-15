@@ -101,7 +101,7 @@
 | `Sections/ObjC/RuntimeObjCSection+Corpus.swift` · `RuntimeObjCSection.corpusPrint` | 修改 | C 对象先等 `fieldNameIndex()`，其余传空结果 | 语料与内容区读起来一致 | 3 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCFieldNameHarvestTests.swift` | 新增 | 目录来源、并发等于串行、只收一次、类不等待、语料与内容区一致 | 步骤 3 的行为 | 3 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCStructFieldNameAcceptanceTests.swift` | 新增 | 进程内 `.local` 引擎打印真实框架的结构体并量首次等待 | 检查点 C1 的验收 | C1 |
-| `RuntimeViewerCore/Package.resolved` 及三个 workspace 的 `Package.resolved` | 修改 | MachOObjCSection 钉到含步骤 1、2 的 `next` | RV 按 `branch: "next"` 依赖它 | 4 |
+| `RuntimeViewerCore/Package.resolved` 及三个 workspace 的 `Package.resolved` | 修改 | MachOObjCSection 钉到含步骤 1、2 的 `next` | RV 按 `branch: "next"` 依赖它 | 收尾 |
 | `Documentations/Wiki/Reading-Interfaces.md` | 修改 | 讲 C 结构体的那句后补一句：字段名可能取自 cache 里别的镜像，哪里都没有就打印 `x0`、`x1` | 手册描述用户看到的输出 | 4 |
 | `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | ObjC section 流程（第 124–125 行附近）补一步：结构体打印先等引擎的字段名收集 | 模块地图写关键流程 | 4 |
 | MachOObjCSection `Documentations/Evolutions/README.md` | 修改 | 加 cross-repository 一行指向本提案 | 跨仓库改动的惯例 | 4 |
@@ -328,7 +328,7 @@ struct CGPoint {
    - 证据：Ultra，MachOObjCSection `bf2d98c`，`queued-build swift test --filter ObjCFieldNameIndexTests --scratch-path … --disable-keychain --disable-experimental-prebuilts` → 退出码 0，`Test run with 13 tests in 1 suite passed`。
      读本机 cache 那条打印 `serial harvest of the host dyld cache took 9.44 seconds, 8899 named definitions`（debug 构建）；release 构建同一条为 1.74 秒。
 
-2. **库：索引器收本镜像的嵌套定义，构建器接收外来的收集结果** —— 改动地图 MachOObjCSection 第 3–7 行
+2. **库：索引器收本镜像的嵌套定义，构建器接收外来的收集结果**（完成）—— 改动地图 MachOObjCSection 第 3–7 行
    - 依赖：1
    - 行为：
      - `structDefinitionTakesNamesFromItsOwnNestedInstanceVariable`
@@ -337,8 +337,10 @@ struct CGPoint {
      - `fullyNamedDefinitionIsLeftAlone`
      - `unionDefinitionTakesNamesFromSuppliedIndex`
      - `listedStructAndUnionNamesDoNotChange`
+     - `foundationStructTakesNamesFromHostCacheHarvest`
    - 验收：测试读本机 cache 的 Foundation：不传收集结果时 `struct CGPoint` 打印 `double x0;`，传入整个 cache 的收集结果后打印 `double x;`、`double y;`，`structNames` 前后相同 → `queued-build swift test --filter FieldNameIndexRenderingTests` 退出码 0。
-   - 证据：
+   - 证据：Ultra，MachOObjCSection `cb96e1d`，`queued-build swift test --filter FieldNameIndexRenderingTests …` → 退出码 0，`Test run with 7 tests in 1 suite passed`（含 `Foundation's CGPoint prints its names once the whole host cache is harvested`）。
+     库的全量测试有两处失败，`origin/next` 上同样复现：`MachOObjCSectionTests.swift:343` 强制解包 nil、`ObjectiveCSymbolLanguageTests.cAndCPlusPlusStoreLeavesObjectiveCNamesOut`。
 
 3. **RV：每个引擎收集一次，结构体打印用上** —— 改动地图 RuntimeViewerCore 第 1–9 行
    - 依赖：2
@@ -353,12 +355,12 @@ struct CGPoint {
    - 验收：Ultra 上以本地依赖模式接 MachOObjCSection 功能分支，跑 RuntimeViewerCore 的 `ObjCFieldNameHarvestTests` → 退出码 0。
    - 证据：
 
-4. **RV：钉住新版本，同步文档** —— 改动地图 RuntimeViewerCore 第 11–15 行
+4. **RV：同步文档，确认 App 编得过** —— 改动地图 RuntimeViewerCore 第 12–15 行；第 11 行（钉住新版本）在收尾时做
    - 依赖：3
    - 行为：
-     - MachOObjCSection 在各 `Package.resolved` 里钉到含步骤 1、2 的 `next`
      - 用户手册、模块地图、两边的提案索引写到现在的样子
-   - 验收：Ultra 上 `queued-build xcodebuild build -workspace RuntimeViewer-Debug.xcworkspace -scheme 'RuntimeViewer macOS' … CODE_SIGNING_ALLOWED=NO` → 退出码 0；在 `Documentations/Wiki/` 下照跑 `.github/workflows/wiki.yml` 里「Check links between pages」那段检查 → 退出码 0。
+     - App 接上 MachOObjCSection 的功能分支能编过
+   - 验收：Ultra 上照记忆「编进未推送上游的临时 workspace」建一个临时 workspace，MachOObjCSection 指向功能分支的检出，`queued-build xcodebuild build … -scheme 'RuntimeViewer macOS' … CODE_SIGNING_ALLOWED=NO` → 退出码 0；在 `Documentations/Wiki/` 下照跑 `.github/workflows/wiki.yml` 里「Check links between pages」那段检查 → 退出码 0。
    - 证据：
 
 C1. **检查点：真实框架打印出真名，首次等待达标** —— 依赖：步骤 3、4
@@ -394,3 +396,6 @@ C1. **检查点：真实框架打印出真名，首次等待达标** —— 依�
 | 2026-12-15 | 全是位域的定义在收集时就不记；不含引号或不含 `{` / `(` 的编码不解码 | 查询本来就不借位域定义，收集时跳过省内存；这类编码里不可能有带名定义。 |
 | 2026-12-15 | 收集按来源分派：`MachOFile` 直接读只读数据，`MachOImage` 依次经 `class_ro_t`、`class_rw_t`、`class_rw_ext_t`，其他来源退回 `objcClassInfo(.headerDump)` | 只读实例变量列表，与 `MachOImage` 读类信息的路径一致；测试核对进程内与文件里的 Foundation 结果相同。 |
 | 2026-12-15 | C1 的首次等待改在 release 构建下量 | debug 构建串行收集整份 cache 要 9.4 秒、release 只要 1.74 秒；用户拿到的是 release，debug 的数字不代表产品。 |
+| 2026-12-15 | 本镜像的收集只取 `prepare()` 已解码的实例变量类型（普通类与补充类），借名放在私有的 `CStructOrUnion.namingFields(isStruct:from:)` | 不再读一遍镜像；方法、属性、category 的编码不带字段名。 |
+| 2026-12-15 | `ObjCEvolutionInterfaceBuilder` 不传外来结果 | 合并头文件只多出本镜像嵌套定义带来的名字，与提案「API 快照、diff 与演进合并头文件不借名」一致；库的两份文档写明。 |
+| 2026-12-15 | 钉住 MachOObjCSection 的新版本挪到收尾 | RV 按 `branch: "next"` 依赖它，要先把库的功能分支合进并推送库的 `next`，开工授权不包括推送集成分支；第 4 步改用临时 workspace 验证 App 编得过。 |
