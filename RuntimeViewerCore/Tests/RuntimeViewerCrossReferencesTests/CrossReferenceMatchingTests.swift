@@ -1,3 +1,5 @@
+// The analysis is compiled with the SwiftDisassembler trait only.
+#if SwiftDisassembler
 import Testing
 import Foundation
 import RuntimeViewerCore
@@ -195,3 +197,4 @@ struct CrossReferenceMatchingTests {
         #expect(function(displayName: nil, symbolName: nil).language == nil)
     }
 }
+#endif

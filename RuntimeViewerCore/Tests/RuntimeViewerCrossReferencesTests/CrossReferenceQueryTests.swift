@@ -1,4 +1,5 @@
-#if arch(arm64)
+// The analysis is compiled with the SwiftDisassembler trait only.
+#if SwiftDisassembler && arch(arm64)
 import Testing
 import Foundation
 import ObjectiveC
@@ -286,7 +287,7 @@ struct CrossReferenceQueryTests {
     func swiftFunctionCandidatesFollowTheLinkage() throws {
         // The macOS 27.2 cache keeps no Swift symbol among most of its images'
         // undefined symbols: a prefilter by imports kept a few images that do
-        // and dropped every caller in the rest — MachOSwiftSection's
+        // and dropped every caller in the rest — swift-disassembler's
         // `swiftFunctionPrefilterKeepsEveryCaller` samples which.
         let symbol = "_$s10Foundation3URLV4pathSSvg"
         let address = try Self.address(of: symbol, inImageAt: Self.foundationPath)

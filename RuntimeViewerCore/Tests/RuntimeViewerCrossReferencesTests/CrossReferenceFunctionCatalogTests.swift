@@ -1,4 +1,5 @@
-#if arch(arm64)
+// The analysis is compiled with the SwiftDisassembler trait only.
+#if SwiftDisassembler && arch(arm64)
 import Testing
 import Foundation
 import RuntimeViewerCore
@@ -8,7 +9,7 @@ import AnnotatedDisassembly
 
 /// The function list and the annotated disassembly, against the images this
 /// process maps — the same code the engine's process reads in the app. The
-/// text is MachOSwiftSection's own: what the commands add is picking the
+/// text is swift-disassembler's own: what the commands add is picking the
 /// function, the context of one nothing names, and the trip to the engine's
 /// process, so every expectation is the library's answer for the same
 /// function, never text written down here.
@@ -68,7 +69,7 @@ struct CrossReferenceFunctionCatalogTests {
 
         let storeStrong = try #require(list.functions.first { $0.name == "_objc_storeStrong" })
         #expect(storeStrong.nameSource == "symbol")
-        // MachOSwiftSection's spelling: a C symbol keeps its underscore.
+        // swift-disassembler's spelling: a C symbol keeps its underscore.
         #expect(storeStrong.displayName == "_objc_storeStrong")
         #expect(storeStrong.context == nil)
     }
@@ -115,7 +116,7 @@ struct CrossReferenceFunctionCatalogTests {
 
     // MARK: - Disassembly
 
-    @Test("A function picked by name disassembles to MachOSwiftSection's annotated text, word for word")
+    @Test("A function picked by name disassembles to swift-disassembler's annotated text, word for word")
     func disassemblyByNameIsTheLibrarysText() async throws {
         let function = try Self.function(named: "-[NSOperation start]", inImageAt: Self.foundationPath)
         let expectedText = try Self.analyzer.disassembly(of: function).annotatedText()
@@ -131,7 +132,7 @@ struct CrossReferenceFunctionCatalogTests {
         #expect(disassembly.function.context == nil)
     }
 
-    @Test("The compact style disassembles to MachOSwiftSection's compact text, word for word")
+    @Test("The compact style disassembles to swift-disassembler's compact text, word for word")
     func compactDisassemblyIsTheLibrarysCompactText() async throws {
         let function = try Self.function(named: "-[NSOperation start]", inImageAt: Self.foundationPath)
         let functionDisassembly = try Self.analyzer.disassembly(of: function)

@@ -1,4 +1,5 @@
-#if arch(arm64) && os(macOS)
+// The analysis is compiled with the SwiftDisassembler trait only.
+#if SwiftDisassembler && arch(arm64) && os(macOS)
 import Foundation
 import Testing
 import RuntimeViewerCore
@@ -29,14 +30,14 @@ struct CrossReferencePreparedByteCountTests {
             session.setPreparedByteLimit(0)
 
             let freedByteCount = allocatedBeforeDropping - allocatedByteCount()
-            // The estimate is MachOSwiftSection's: CrossReferenceAnalysis's
+            // The estimate is swift-disassembler's: CrossReferenceAnalysis's
             // `CodeReferenceIndex.approximateByteCount` and the analyzer's
             // `approximateByteCount(ofImageDataAt:)` count elements, but no
             // allocation headers and none of malloc's rounding — 17.6 MB
             // against the 19.9 MB Foundation's prepared image frees
             // (2026-11-01). Once they count those, this stops being a known
             // issue and the wrapper reports it.
-            withKnownIssue("the prepared image's estimate falls about a tenth short of what it frees; it is computed in MachOSwiftSection") {
+            withKnownIssue("the prepared image's estimate falls about a tenth short of what it frees; it is computed in swift-disassembler") {
                 #expect(abs(preparation.byteCount - freedByteCount) * 10 <= freedByteCount, "estimated \(preparation.byteCount) bytes; dropping freed \(freedByteCount)")
             }
             withExtendedLifetime(session) {}

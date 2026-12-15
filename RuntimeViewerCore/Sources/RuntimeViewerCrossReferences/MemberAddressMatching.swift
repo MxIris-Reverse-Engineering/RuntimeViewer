@@ -2,10 +2,12 @@ import Foundation
 import FoundationToolbox
 import MachO
 import RuntimeViewerCore
-import CrossReferenceAnalysis
 
 /// Picks a member's rows out of `RuntimeEngine.memberAddresses(for:memberName:)`,
 /// which matches names loosely — it serves a search box.
+///
+/// Outside `Analysis/` because it needs nothing of the analysis: the spanning
+/// callers command, compiled in every build, picks a member's functions with it.
 enum MemberAddressMatching {
     static func matches(_ memberAddress: RuntimeMemberAddress, _ member: RuntimeMemberReference) -> Bool {
         let kind = memberAddress.kind

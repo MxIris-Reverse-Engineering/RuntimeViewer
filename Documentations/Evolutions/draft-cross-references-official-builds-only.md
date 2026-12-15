@@ -1,6 +1,6 @@
 # Draft - 交叉引用只进官方构建：改接私有的 swift-disassembler
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-15
 - **最后更新**: 2026-12-15
@@ -99,10 +99,10 @@
 
 **模块分两层，模块和 product 两种构建都在。**
 
-- **始终编译**：线上类型、命令名、命令结构体、客户端方法和 `install()`。
+- **始终编译**：线上类型、命令名、命令结构体、客户端方法和 `install()`，以及不依赖私有库、却被这些代码用到的两个辅助类型 `MemberAddressMatching`、`ObjectiveCMethodName`（从 `Analysis/` 挪到模块根）。
 - **只在 trait 打开时编译**：
-  - `Analysis/` 下的 9 个文件；
-  - `RuntimeFunctionRow` 的两个 `CodeFunction` 初始化方法，挪进 `Analysis/`；
+  - `Analysis/` 下的每个文件，整文件包在 `#if SwiftDisassembler` 里；
+  - 其中包括从别处挪进来的、以 `CodeFunction` 为参数的扩展：`RuntimeFunctionRow` 的两个初始化方法与 `ObjectiveCMethodName.all(of:)`；
   - 各命令 `perform(on:)` 的实现。trait 关着时 `perform` 抛错，但实际走不到。
 
 **可用性只有一个开关。** `RuntimeCrossReferences.isAvailable` 是编译期常量，表示这次构建带不带分析。不带时：
@@ -160,9 +160,11 @@
 | `RuntimeViewerCrossReferences/Models/RuntimeCrossReferenceError.swift` | 修改 | 新 case `unavailableInThisBuild` 及其说明文字 | CLI 与测试要能分辨「构建不带」和「来源不支持」 | 1 |
 | `RuntimeViewerCrossReferences/Models/RuntimeFunctionRow.swift` | 修改 | 移走两个以 `CodeFunction` 为参数的初始化方法与 `Mention.init(_:)`，删掉 `import CrossReferenceAnalysis` | `Models/` 不再碰私有库 | 1 |
 | `RuntimeViewerCrossReferences/Analysis/RuntimeFunctionRow+CodeFunction.swift` | 新增 | 接收上一行移走的初始化方法，整文件 `#if SwiftDisassembler` | 同上 | 1 |
-| `RuntimeViewerCrossReferences/Analysis/*.swift`（9 个） | 修改 | 整文件包进 `#if SwiftDisassembler` | 分析层只在官方构建编译 | 1 |
+| `RuntimeViewerCrossReferences/Analysis/*.swift`（原有的 7 个） | 修改 | 整文件包进 `#if SwiftDisassembler` | 分析层只在官方构建编译 | 1 |
+| `RuntimeViewerCrossReferences/MemberAddressMatching.swift`、`ObjectiveCMethodName.swift` | 移动 | 从 `Analysis/` 挪到模块根，去掉多余的私有库 import | 不依赖私有库，却被始终编译的 `+SpanningCommands`、`RuntimeCrossReferenceTargetResolution` 用到 | 1 |
+| `RuntimeViewerCrossReferences/Analysis/ObjectiveCMethodName+CodeFunction.swift` | 新增 | 接收 `ObjectiveCMethodName.all(of:)`，整文件 `#if SwiftDisassembler` | 它是那个类型里唯一用到 `CodeFunction` 的方法 | 1 |
 | `RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift`、`+SpanningCommands.swift` | 修改 | 引用分析层的 `perform(on:)` 实现包进 `#if`，`#else` 抛 `unavailableInThisBuild` | 命令结构体是请求的线上格式，两种构建都要 | 1 |
-| `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/` 中 import 两个 product 的 4 个文件（FunctionCatalog、Matching、Preparation、Query） | 修改 | 整文件 `#if SwiftDisassembler` | 开源配置下没有这两个模块 | 1 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/` 中 import 两个 product 或直接用分析层的 5 个文件（FunctionCatalog、Matching、Preparation、Query、PreparedByteCount） | 修改 | 整文件 `#if SwiftDisassembler` | 开源配置下没有这些类型 | 1 |
 | 同目录里依赖真实 handler 或断言 `unknownCommand` 的测试（InstalledCrossReferenceCommands、RuntimeCrossReferencesInstallation、FileEngineCrossReferences、SharedCacheRouting） | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下行为不同 | 1 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/RuntimeCrossReferencesAvailabilityTests.swift` | 新增 | 两种配置各自断言 `isAvailable`、`install()` 注册的命令，以及客户端方法在开源配置下抛 `unavailableInThisBuild` 且不派发 | 把开关的语义钉住 | 1 |
 | `RuntimeViewerOfficialBuild/Package.swift`、`Sources/RuntimeViewerOfficialBuild/RuntimeViewerOfficialBuild.swift` · `RuntimeViewerOfficialBuild` | 新增 | 带 `SwiftDisassembler` trait 依赖 `../RuntimeViewerCore`；一个空 target | 官方工作区的开关 | 2 |
@@ -244,8 +246,10 @@ RuntimeViewerCrossReferences
 ~ RuntimeEngine+CrossReferences (client)    always         + throws unavailableInThisBuild when !isAvailable
 ~ RuntimeCrossReferences.install()          always         registers commands only #if SwiftDisassembler
 + RuntimeCrossReferences.isAvailable        always
-~ Analysis/ (9 files)                       #if SwiftDisassembler
+~ MemberAddressMatching, ObjectiveCMethodName  always      (moved out of Analysis/)
+~ Analysis/ (7 files)                       #if SwiftDisassembler
 + Analysis/RuntimeFunctionRow+CodeFunction  #if SwiftDisassembler
++ Analysis/ObjectiveCMethodName+CodeFunction #if SwiftDisassembler
 ```
 
 开源构建里一次调用怎么走：
@@ -595,14 +599,16 @@ nm -U "$plugin_binary" 2>/dev/null | grep -q "22CrossReferenceAnalysis" \
 
 ## 落地步骤
 
-1. **RuntimeViewerCore 改接 swift-disassembler 并分层** —— 改动地图里步骤 1 的各行
+1. **RuntimeViewerCore 改接 swift-disassembler 并分层**（已完成） —— 改动地图里步骤 1 的各行
    - 依赖：无
    - 行为：`crossReferencesAreAvailableOnlyWithTheSwiftDisassemblerTrait`、`installRegistersNoCommandWithoutTheTrait`、`clientMethodsThrowUnavailableInThisBuildWithoutDispatching`、`fileEnginesStillAnswerUnknownCommandInOfficialBuilds`、`modelsCompileWithoutCrossReferenceAnalysis`
    - 验收：在 `RuntimeViewerCore` 里：
      - 不带 trait 跑 `swift build --build-tests` → 退出码 0，`swift package show-dependencies` 里没有 swift-disassembler；
      - 不带 trait 跑 `swift test --filter RuntimeViewerCrossReferencesTests` → 退出码 0，可用性测试按开源配置通过；
      - `swift test --traits SwiftDisassembler --filter RuntimeViewerCrossReferencesTests` → 退出码 0，原有交叉引用测试全部运行并通过。
-   - 证据：（实现时填）
+   - 证据：Ultra 上，开源配置 `swift build --build-tests` 退出码 0，`show-dependencies` 里 disassembler 0 次，`swift test --filter RuntimeViewerCrossReferencesTests` 退出码 0（21 tests passed）。
+     官方配置 build 退出码 0；同一 filter 的 98 个测试里，`CrossReferencePreparationTests` 两条在一起跑时超时变红（已知的负载红灯，基线同样），单独跑该套件退出码 0（18 tests passed）。
+     变异检查：去掉派发前的检查并照常注册，开源配置的三个行为测试变红。
 
 2. **开关包、官方工作区与锁文件** —— 改动地图里步骤 2 的各行
    - 依赖：步骤 1
@@ -698,3 +704,6 @@ C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
 | 2026-12-15 | swift-disassembler 先跟 `main` | 它还没有 tag；版本照常记在官方工作区的锁文件里 |
 | 2026-12-15 | Accepted | 用户看过简报后批准，可以开始实现 |
 | 2026-12-15 | 实现的可选工序：每步交给 subagent，照提案跑验收 | 步骤多、跨四个包与 App，当前会话装不下 |
+| 2026-12-15 | `MemberAddressMatching`、`ObjectiveCMethodName` 挪到模块根，始终编译 | 它们不依赖私有库，却被始终编译的 `+SpanningCommands` 与 `RuntimeCrossReferenceTargetResolution` 用到；`ObjectiveCMethodName` 里唯一用 `CodeFunction` 的 `all(of:)` 拆进 `Analysis/` |
+| 2026-12-15 | Core 的包级锁文件带上 swift-disassembler 的 pin | 这种形态在两种配置下 `swift build` 都不改写；不带时官方配置每次都会把它加回去 |
+| 2026-12-15 | MachOSwiftSection 前移到 `next` 的末端 `ef87b106` | 删除交叉引用模块之后的第一个可用点就是末端，manifest 里的各项下限都没变 |

@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -1020,7 +1021,7 @@ extension CrossReferenceQuery {
 
 extension CrossReferenceQuery {
     /// The functions of the image at `imagePath`, in address order, as
-    /// `swift-section functions` lists them: the contexts of the functions
+    /// `swift-disassembler functions` lists them: the contexts of the functions
     /// nothing names are found only when one of them is listed, since that
     /// takes a scan of the whole image's code.
     func functions(inImageAt imagePath: String, options: RuntimeFunctionListOptions) async throws -> RuntimeFunctionList {
@@ -1060,7 +1061,7 @@ extension CrossReferenceQuery {
     }
 
     /// One function of the image at `imagePath`, decoded and annotated as
-    /// `swift-section disassemble` prints it — with `--compact` when `style`
+    /// `swift-disassembler disassemble` prints it — with `--compact` when `style`
     /// is ``RuntimeDisassemblyTextStyle/compact``.
     func disassembly(
         of selector: RuntimeFunctionSelector,
@@ -1165,3 +1166,4 @@ extension CrossReferenceQuery {
         return contexts[function.location] ?? UnnamedFunctionContext(callers: [], addressTakers: [])
     }
 }
+#endif

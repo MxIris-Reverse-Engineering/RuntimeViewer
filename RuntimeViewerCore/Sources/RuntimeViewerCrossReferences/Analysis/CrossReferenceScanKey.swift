@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -15,3 +16,4 @@ enum CrossReferenceScanKey: Hashable, Sendable {
     /// The references to the Swift type whose descriptor lies here.
     case swiftType(CodeLocation)
 }
+#endif

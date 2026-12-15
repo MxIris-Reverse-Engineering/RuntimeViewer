@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import CrossReferenceAnalysis
 import Demangling
 import ObjectiveC
@@ -107,3 +108,4 @@ struct FunctionReferenceBuilder {
         return displayName
     }
 }
+#endif

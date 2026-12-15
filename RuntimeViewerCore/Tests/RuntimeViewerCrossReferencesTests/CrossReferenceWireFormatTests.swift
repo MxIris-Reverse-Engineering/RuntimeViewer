@@ -218,6 +218,7 @@ struct CrossReferenceWireFormatTests {
             (.ambiguousTarget("_twice", imagePaths: ["/usr/lib/libA.dylib", "/usr/lib/libB.dylib"]), ["_twice", "libA", "libB"]),
             (.functionNameNotFound(name: "-[NSNothing nothing]", imagePath: "/usr/lib/libA.dylib"), ["-[NSNothing nothing]", "libA"]),
             (.ambiguousFunctionName(name: "Foundation.Data.init(_:)", imagePath: "/usr/lib/libA.dylib", addresses: [0x3f00, 0x3f80]), ["Foundation.Data.init(_:)", "libA", "0x3f00", "0x3f80", "address"]),
+            (.unavailableInThisBuild, ["build", "official releases"]),
         ]
         for (error, mentions) in errors {
             let description = error.errorDescription ?? ""

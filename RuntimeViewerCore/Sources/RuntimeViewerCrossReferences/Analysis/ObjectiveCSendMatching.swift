@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import CrossReferenceAnalysis
 
 /// Whether an Objective-C send can reach a given method, and how surely —
@@ -77,3 +78,4 @@ enum ObjectiveCSendMatching {
         return onClassObject && method.isOfRootClass
     }
 }
+#endif

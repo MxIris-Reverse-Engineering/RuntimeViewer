@@ -28,6 +28,10 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
     /// Several functions of the image have this name: picked by address
     /// instead, one of them is disassembled.
     case ambiguousFunctionName(name: String, imagePath: String, addresses: [UInt64])
+    /// This build of RuntimeViewer does not include cross references: it was
+    /// built from the public sources, without the private analysis. Official
+    /// releases include them.
+    case unavailableInThisBuild
 
     public var errorDescription: String? {
         switch self {
@@ -55,6 +59,8 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
             "\(addresses.count) functions of \((imagePath as NSString).lastPathComponent) are named \(name) (\(addresses.map { "0x\(String($0, radix: 16))" }.joined(separator: ", "))): pick one by address."
         case .typeNotFound(let objectName):
             "\(objectName) is not an Objective-C class or a Swift struct, enum or class its image defines, so its references cannot be found."
+        case .unavailableInThisBuild:
+            "This build of RuntimeViewer does not include cross references; official releases do."
         }
     }
 }
