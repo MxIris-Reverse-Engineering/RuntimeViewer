@@ -650,7 +650,7 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
 
 3. **开源构建隐藏 App 与 AppCore 里的入口**（已完成） —— 改动地图里步骤 3 的各行
    - 依赖：步骤 1
-   - 行为：`findModesLeaveOutCrossReferenceModesWhenUnavailable`、`objectMenusLeaveOutFindTypeReferencesWhenUnavailable`、`preparationNeverDispatchesWhenUnavailable`、`reportTreeHasNoCrossReferencesRowWhenUnavailable`、`inspectorHasNoReferencesTabWhenUnavailable`、`onboardingLeavesOutCrossReferencesWhenUnavailable`、`indexingFooterLeavesOutCrossReferencesWhenUnavailable`（`IndexingSettingsFooterTests`）、`officialBuildsKeepEveryEntry`
+   - 行为：`findModesLeaveOutCrossReferenceModesWhenUnavailable`、`objectMenusLeaveOutFindTypeReferencesWhenUnavailable`、`preparationNeverDispatchesWhenUnavailable`、`reportTreeHasNoCrossReferencesRowWhenUnavailable`、`inspectorHasNoReferencesTabWhenUnavailable`、`onboardingLeavesOutCrossReferencesWhenUnavailable`、`footerLeavesOutCrossReferencesWhenUnavailable` 与 `footerNamesCrossReferencesInOfficialBuilds`（`IndexingSettingsFooterTests`）、`officialBuildsKeepEveryEntry`
    - 验收：
      - 在 `RuntimeViewerPackages` 里，不带 trait 与带 `--traits SwiftDisassembler` 各跑一次 `swift test --filter 'RuntimeViewerAppCoreTests|RuntimeViewerAppUITests'` → 除已知红灯外全部通过。
      - 要你看：开源工作区编的 App 里，Edit ▸ Find、Find 导航器的模式路径、Inspector 的标签、Settings › Search 都没有交叉引用；官方版都在。
@@ -660,7 +660,7 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
 
 4. **CLI 与 MCP**（已完成） —— 改动地图里步骤 4 的各行
    - 依赖：步骤 1
-   - 行为：`crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable`、`crossReferenceSubcommandsAreListedInOfficialBuilds`、`aCrossReferenceSubcommandFailsWithCrossReferencesUnavailableWhenUnavailable`、`mcpToolListOmitsCrossReferenceToolsWhenUnavailable`、`mcpToolListIncludesThemInOfficialBuilds`、`helpAndToolDescriptionsNameNoSwiftSectionCommand`（`HelpTextTests`、`mcpToolListNamesNoSwiftSectionCommand`）
+   - 行为：`crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable`、`crossReferenceSubcommandsAreListedInOfficialBuilds`、`aCrossReferenceSubcommandFailsWithCrossReferencesUnavailableWhenUnavailable`、`mcpToolListOmitsCrossReferenceToolsWhenUnavailable`、`mcpToolListIncludesThemInOfficialBuilds`、`helpNamesNoSwiftSectionCommand`（`HelpTextTests`）、`mcpToolListNamesNoSwiftSectionCommand`（`MCPToolListTests`）
    - 验收：
      - 在 `RuntimeViewerCommandLine` 里不带 trait `swift build` 出的 `runtime-viewer-cli`：`--help` 不列六个子命令；`callers -- '-[NSView setNeedsDisplay:]'` 以 `crossReferencesUnavailable` 失败，信息说明官方发布版才有。
      - 带 trait 编出的 `--help` 列出它们。

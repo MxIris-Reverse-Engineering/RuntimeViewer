@@ -62,7 +62,9 @@ below).
 **`RuntimeViewer.xcworkspace` is the open-source workspace**: the trait stays off, swift-disassembler is never
 resolved, and every cross-reference entry is hidden (`RuntimeCrossReferences.isAvailable`); never add the
 package or swift-disassembler to it. Without read access `RunScript.sh` falls back to it (Debug) and
-`UpdatePackagesScript.sh` stops before updating an official workspace; `ArchiveScript.sh` resolves with the system's git, as CI does, and fails an
+`UpdatePackagesScript.sh` stops before updating an official workspace; a check that only fails to reach GitHub
+is no proof of either, so `RunScript.sh` then builds the official workspace with a warning and
+`UpdatePackagesScript.sh` stops saying it could not connect (one shared check, kept alike in both); `ArchiveScript.sh` resolves with the system's git, as CI does, and fails an
 archive whose service plugin lacks the analysis. CI builds the open-source configuration on every push to
 `next`. Background: proposal `cross-references-official-builds-only`.
 

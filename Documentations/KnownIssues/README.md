@@ -460,4 +460,8 @@ when picking up follow-up work.
   lock-file test stricter than UpdatePackagesScript.sh keeps, the error message quoted in the
   manual, the switch package's test covering one trait of four, and the Troubleshooting entry
   forgetting SourceEditor, all fixed; recent queries of a hidden mode still counting toward the
-  limit, not fixed.
+  limit, not fixed. `XO.12`–`XO.16` from the third and last round, all fixed and unreviewed:
+  the manual saying a self-built app's settings carry over to a release, the README not
+  mentioning signing, RunScript.sh falling back to the open-source workspace whenever GitHub
+  is unreachable, two test names in the proposal, and MCPService suspending before it records
+  its transport.

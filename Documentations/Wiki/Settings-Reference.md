@@ -200,8 +200,11 @@ See [Find and Cross References](Find-and-Cross-References) for what these do to 
 ### Cross References
 
 This group is in the official releases only, as cross references are: a copy built from the public
-sources does not show it and does not read these settings, but keeps their values, so they are still
-there when you switch to a release.
+sources does not show it and does not read these settings, but keeps the values its settings file
+already holds. Such a copy is normally a Debug build — `RuntimeViewer.xcworkspace` and
+`./RunScript.sh --open-source` build the Debug configuration — and a Debug build keeps its settings in
+`~/Library/Application Support/RuntimeViewer-Debug/settings.json`, apart from a release's, so a release
+you switch to starts from its own settings.
 
 | Setting | Default | What it does |
 |---|---|---|

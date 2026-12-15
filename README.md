@@ -157,7 +157,9 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
 
 ## Building from Source
 
-Open `RuntimeViewer.xcworkspace` in Xcode 27.2 or later and run the **RuntimeViewer macOS** scheme in the Debug configuration, or build and launch it from the terminal:
+The project signs with the maintainers' team, set in `Configurations/CodeSigning.xcconfig`. Before the first build, copy `Configurations/custom.xcconfig.example` to `Configurations/custom.xcconfig`, which git ignores, and set `RUNTIME_VIEWER_DEVELOPMENT_TEAM` in it to your own team ID; if you publish under a different prefix, also override the bundle identifiers it lists.
+
+Then open `RuntimeViewer.xcworkspace` in Xcode 27.2 or later and run the **RuntimeViewer macOS** scheme in the Debug configuration, or build and launch it from the terminal:
 
 ```bash
 ./RunScript.sh --open-source
@@ -168,7 +170,7 @@ A build from the public sources is Runtime Viewer without two features, which ar
 - **Cross references** — the call hierarchy, callees and type references, and the command line tool's and MCP's `callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble`. They are built on a private package; a build without it leaves every entry to them out of the menus, the Find navigator, the Inspector and the settings, and the tool and the MCP server do not offer them.
 - **SourceEditor** — interfaces show in the built-in text view instead.
 
-The other workspaces (`RuntimeViewer-Debug`, `-Distribution` and `-Local`) are the maintainers' official builds and need read access to that private package. `./RunScript.sh` without `--open-source` builds the Debug workspace, and on a Mac that cannot read the package falls back to `RuntimeViewer.xcworkspace` by itself, saying so.
+The other workspaces (`RuntimeViewer-Debug`, `-Distribution` and `-Local`) are the maintainers' official builds and need read access to that private package. `./RunScript.sh` without `--open-source` builds the Debug workspace, and when GitHub refuses this Mac access to the package, falls back to `RuntimeViewer.xcworkspace` by itself, saying so. When it cannot reach GitHub to check (offline, a proxy, an outage), it builds the Debug workspace anyway and warns; add `--open-source` then if you have no access.
 
 ## Requirements
 

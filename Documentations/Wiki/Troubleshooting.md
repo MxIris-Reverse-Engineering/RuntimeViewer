@@ -256,8 +256,11 @@ tab and the **Cross References** settings; its `runtime-viewer-cli` hides `calle
 SourceEditor either: interfaces show in the built-in text view instead. Everything else works as in a
 release.
 
-*What to do:* Install an official release to use cross references; your settings carry over, including
-the cross-reference ones. See [Installation and Updates](Installation-and-Updates).
+*What to do:* Install an official release to use cross references. Your settings do not carry over from
+a copy built as described in the README: that is a Debug build, which keeps its settings in
+`~/Library/Application Support/RuntimeViewer-Debug/settings.json`, apart from a release's
+`~/Library/Application Support/RuntimeViewer/settings.json`, so set them again in the release. See
+[Installation and Updates](Installation-and-Updates).
 
 ### Callers or Type References Are Missing
 

@@ -36,3 +36,15 @@
 | XO.9 | 开源构建只是不列交叉引用模式的最近查询，这些条目仍占名额；在开源构建里清空最近查询会把官方构建记下的也删掉 | Suggestion | 能：同一个 bundle 标识的官方与自编构建共用一份 defaults | 不修：只有在同一台机器上用同一个 bundle 标识来回切换官方与自编构建的人（实际上只有维护者）会遇到，后果是少几条最近查询；清空本来就清全部 | 自编构建与官方构建改用同一个 bundle 标识发给用户时 |
 | XO.10 | `officialBuildPackageTurnsTheTraitOn` 只检查开关包对 Core 打开了 trait，另外三个包没有测试守 | Suggestion | 能：删掉开关包里 MCP 那一行，原测试照样通过 | 已修：按四个包参数化；删掉 MCP 那一行时 `RuntimeViewerMCP` 用例失败，还原后四个都通过 | — |
 | XO.11 | Troubleshooting 新增一节说自编版本「其余与发布版相同」，漏了 SourceEditor | Suggestion | 能：与 README 的 Building from Source 对照 | 已修：补上「也没有 SourceEditor，内容区用内置的文本视图」 | — |
+
+## 第三轮（最后一轮）
+
+第一部分结论 issues：没有严重级，3 条一般级、2 条建议。复核：XO.5–XO.8、XO.10、XO.11 确认修好，XO.9 的拒绝成立。这一轮的修复没有下一轮复审。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| XO.12 | Wiki 的 Troubleshooting 与 Settings Reference 说自编版本换成发布版后设置会带过去；但自编路径编的是 Debug 版，设置写在 `RuntimeViewer-Debug/settings.json`，发布版读 `RuntimeViewer/settings.json` | Minor | 能：读 `Settings.swift` 的 `#if DEBUG` 目录名 | 已修：改成与代码相符的说法（修了但没复审） | — |
+| XO.13 | README 的 Building from Source 没提签名：签名设置是维护者的团队，贡献者照着编会在签名阶段失败 | Minor | 能：读 `Configurations/CodeSigning.xcconfig` | 已修：写明照 `Configurations/custom.xcconfig.example` 建 `custom.xcconfig`（修了但没复审） | — |
+| XO.14 | `RunScript.sh` 把 `git ls-remote` 的任何失败都当成没有读权限，离线或 GitHub 故障时悄悄改编开源工作区；`UpdatePackagesScript.sh` 同样把连不上说成没权限 | Minor | 能：`env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.proxy GIT_CONFIG_VALUE_0=http://127.0.0.1:9 ./RunScript.sh --dry-run --no-launch` 改前回退到开源工作区 | 已修：两个脚本用同一个 `check_swift_disassembler_access` 区分认证失败与连不上；连不上时 RunScript 照官方工作区编并提示，UpdatePackages 说清是连不上；同一条命令改后不回退（修了但没复审，脚本没有测试框架，以 dry-run 命令为证） | — |
+| XO.15 | 提案第 3 步行为清单写的测试名不存在 | Suggestion | 能：`rg` 找不到 | 已修：换成 `footerLeavesOutCrossReferencesWhenUnavailable` 等真实测试名（修了但没复审） | — |
+| XO.16 | `MCPService.startTransport` 在给 `transport` 赋值之前多了一次 `await`，让被取消的旧启动任务能覆盖新任务的 `transport`，加宽了基线上已有的竞态窗口 | Suggestion | 推测：没有能稳定复现的时序 | 已修：改回基线的先赋值、再挂起的顺序，注明原因；没有复现测试；MCP 全量测试两种配置照旧全过（修了但没复审） | — |
