@@ -335,7 +335,7 @@ public actor CommandExecutor {
             return try await body()
         } catch let error as RuntimeCrossReferenceError {
             switch error {
-            case .unsupportedArchitecture:
+            case .unsupportedArchitecture, .unavailableInThisBuild:
                 throw CommandFailure(code: .crossReferencesUnavailable, message: error.localizedDescription)
             case .imageNotFound, .imageNotIndexed:
                 throw CommandFailure(code: .imageNotFound, message: error.localizedDescription)

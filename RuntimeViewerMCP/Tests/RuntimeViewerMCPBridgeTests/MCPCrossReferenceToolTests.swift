@@ -1,3 +1,6 @@
+// The cross-reference tools' fixtures come from the swift-disassembler products,
+// which only the SwiftDisassembler trait links.
+#if SwiftDisassembler
 import Foundation
 import Testing
 import RuntimeViewerCore
@@ -271,3 +274,4 @@ struct MCPCrossReferenceToolTests {
         return Set(object?.keys ?? [:].keys)
     }
 }
+#endif

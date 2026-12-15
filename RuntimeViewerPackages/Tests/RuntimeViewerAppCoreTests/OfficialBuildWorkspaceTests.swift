@@ -1,0 +1,214 @@
+import Foundation
+import Testing
+import RuntimeViewerCrossReferences
+
+/// Which workspaces are official builds (proposal `cross-references-official-builds-only`).
+///
+/// Cross references take their analysis from the private swift-disassembler package, behind
+/// RuntimeViewerCore's `SwiftDisassembler` trait. The Debug, Distribution and Local workspaces contain
+/// the `RuntimeViewerOfficialBuild` package, whose one job is to turn that trait on — traits merge
+/// across the graph, so every target there links RuntimeViewerCore with cross references.
+/// `RuntimeViewer.xcworkspace`, the one anybody can build from the public sources, contains nothing
+/// that turns it on, and so never resolves the private package. Neither Xcode nor SwiftPM says when a
+/// workspace changes sides, so this reads the workspaces, the manifests and the committed lock files.
+@Suite("Only the official workspaces build cross references")
+struct OfficialBuildWorkspaceTests {
+    static let officialWorkspaceNames = ["RuntimeViewer-Debug", "RuntimeViewer-Distribution", "RuntimeViewer-Local"]
+
+    static let openSourceWorkspaceName = "RuntimeViewer"
+
+    /// The workspaces whose `Package.resolved` is under version control; Local's is not.
+    static let committedLockFileWorkspaceNames = ["RuntimeViewer-Debug", "RuntimeViewer-Distribution"]
+
+    /// The packages of this repository that forward the trait to RuntimeViewerCore, so that
+    /// `swift test --traits SwiftDisassembler` in each of them builds the analysis.
+    static let forwardingPackageNames = ["RuntimeViewerPackages", "RuntimeViewerMCP", "RuntimeViewerCommandLine"]
+
+    static let officialBuildPackageLocation = "group:RuntimeViewerOfficialBuild"
+
+    static let swiftDisassemblerCheckoutLocation = "group:../swift-disassembler"
+
+    static let swiftDisassemblerIdentity = "swift-disassembler"
+
+    // MARK: - Official workspaces
+
+    @Test("an official workspace contains the package that turns the trait on", arguments: officialWorkspaceNames)
+    func debugDistributionAndLocalWorkspacesResolveSwiftDisassembler(_ workspaceName: String) throws {
+        let memberLocations = try Self.memberLocations(ofWorkspaceNamed: workspaceName)
+        #expect(memberLocations.contains(Self.officialBuildPackageLocation), "\(workspaceName).xcworkspace does not contain RuntimeViewerOfficialBuild, so it builds without cross references")
+    }
+
+    @Test("the Local workspace takes swift-disassembler from the checkout beside this one")
+    func localWorkspaceTakesSwiftDisassemblerFromItsCheckout() throws {
+        let memberLocations = try Self.memberLocations(ofWorkspaceNamed: "RuntimeViewer-Local")
+        #expect(memberLocations.contains(Self.swiftDisassemblerCheckoutLocation))
+    }
+
+    @Test("RuntimeViewerOfficialBuild depends on RuntimeViewerCore with the trait on")
+    func officialBuildPackageTurnsTheTraitOn() throws {
+        let manifest = try Self.manifestWithoutLineComments(ofPackageNamed: "RuntimeViewerOfficialBuild")
+        let pattern = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\[\s*\.defaults,\s*"SwiftDisassembler"\s*\]\s*\)"#
+        #expect(manifest.range(of: pattern, options: .regularExpression) != nil, "RuntimeViewerOfficialBuild/Package.swift no longer turns RuntimeViewerCore's SwiftDisassembler trait on")
+    }
+
+    @Test("an official workspace's committed lock file pins swift-disassembler and the MachOSwiftSection RuntimeViewerCore pins", arguments: committedLockFileWorkspaceNames)
+    func officialLockFilePinsSwiftDisassembler(_ workspaceName: String) throws {
+        let workspacePins = try Self.pins(inLockFileAt: "\(workspaceName).xcworkspace/xcshareddata/swiftpm/Package.resolved")
+        let corePins = try Self.pins(inLockFileAt: "RuntimeViewerCore/Package.resolved")
+        // swift-disassembler requires a MachOSwiftSection from after the removal of the modules it took
+        // over, and RuntimeViewerCore's own lock file records the pair that builds.
+        for identity in [Self.swiftDisassemblerIdentity, "machoswiftsection"] {
+            let workspaceRevision = try #require(workspacePins[identity], "\(workspaceName) pins no \(identity)")
+            #expect(workspaceRevision == corePins[identity], "\(workspaceName) pins \(identity) at \(workspaceRevision), RuntimeViewerCore at \(corePins[identity] ?? "nothing")")
+        }
+    }
+
+    // MARK: - The open-source workspace
+
+    @Test("the open-source workspace contains nothing that turns the trait on")
+    func theOpenSourceWorkspaceNeverResolvesSwiftDisassembler() throws {
+        let memberLocations = try Self.memberLocations(ofWorkspaceNamed: Self.openSourceWorkspaceName)
+        #expect(!memberLocations.contains(Self.officialBuildPackageLocation))
+        #expect(!memberLocations.contains(Self.swiftDisassemblerCheckoutLocation))
+
+        // Every member either never names the trait, or names it only to declare it or to pass it on
+        // under the same trait: nothing turns it on by default.
+        let memberPaths = memberLocations.compactMap { $0.hasPrefix("group:") ? String($0.dropFirst("group:".count)) : nil }
+        #expect(memberPaths.contains("RuntimeViewerCore"), "the scan does not see RuntimeViewerCore among the members")
+        for memberPath in memberPaths {
+            let memberURL = PackageSourceScan.repositoryDirectoryURL.appendingPathComponent(memberPath, isDirectory: true)
+            if memberPath.hasSuffix(".xcodeproj") {
+                for fileURL in try Self.regularFiles(in: memberURL) {
+                    let contents = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+                    #expect(!contents.contains("SwiftDisassembler"), "\(memberPath)/\(fileURL.lastPathComponent) names the SwiftDisassembler trait")
+                }
+            } else if FileManager.default.fileExists(atPath: memberURL.appendingPathComponent("Package.swift").path) {
+                let manifest = try Self.manifestWithoutLineComments(ofPackageAt: memberURL)
+                let unconditionalUses = Self.unconditionalTraitUses(inManifest: manifest)
+                #expect(unconditionalUses == 0, "\(memberPath)/Package.swift turns the SwiftDisassembler trait on unconditionally (\(unconditionalUses) place(s))")
+            }
+        }
+    }
+
+    // MARK: - Package tests
+
+    @Test("a package of this repository declares the trait and forwards it to RuntimeViewerCore", arguments: forwardingPackageNames)
+    func packageForwardsTheTrait(_ packageName: String) throws {
+        let manifest = try Self.manifestWithoutLineComments(ofPackageNamed: packageName)
+        let declaration = #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*description:"#
+        #expect(manifest.range(of: declaration, options: .regularExpression) != nil, "\(packageName) declares no SwiftDisassembler trait")
+        let forwarding = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\[\s*\.defaults,\s*\.trait\(\s*name:\s*"SwiftDisassembler",\s*condition:\s*\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)\s*\)\s*\]"#
+        #expect(manifest.range(of: forwarding, options: .regularExpression) != nil, "\(packageName) does not pass its SwiftDisassembler trait on to RuntimeViewerCore")
+    }
+
+    @Test("RuntimeViewerPackages' tests build the analysis exactly when they are run with the trait")
+    func packageTestsTakeTheTraitThroughForwarding() {
+        #if SwiftDisassembler
+        let packageTraitIsOn = true
+        #else
+        let packageTraitIsOn = false
+        #endif
+        #expect(RuntimeCrossReferences.isAvailable == packageTraitIsOn)
+    }
+
+    // MARK: - Reading
+
+    private static func memberLocations(ofWorkspaceNamed workspaceName: String) throws -> [String] {
+        let contentsURL = PackageSourceScan.repositoryDirectoryURL
+            .appendingPathComponent("\(workspaceName).xcworkspace", isDirectory: true)
+            .appendingPathComponent("contents.xcworkspacedata")
+        let contents = try String(contentsOf: contentsURL, encoding: .utf8)
+        let locationExpression = try NSRegularExpression(pattern: #"location\s*=\s*"([^"]*)""#)
+        let range = NSRange(contents.startIndex..., in: contents)
+        let locations = locationExpression.matches(in: contents, range: range).compactMap { match in
+            Range(match.range(at: 1), in: contents).map { String(contents[$0]) }
+        }
+        #expect(!locations.isEmpty, "read no member of \(workspaceName).xcworkspace")
+        return locations
+    }
+
+    private static func manifestWithoutLineComments(ofPackageNamed packageName: String) throws -> String {
+        try manifestWithoutLineComments(ofPackageAt: PackageSourceScan.repositoryDirectoryURL.appendingPathComponent(packageName, isDirectory: true))
+    }
+
+    /// The manifest with every line that is only a comment left out. A comment after code stays, which
+    /// is fine: the manifests put none on the lines the checks read, and URLs hold `//` too.
+    private static func manifestWithoutLineComments(ofPackageAt packageURL: URL) throws -> String {
+        let manifest = try String(contentsOf: packageURL.appendingPathComponent("Package.swift"), encoding: .utf8)
+        return manifest
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
+    /// How many times the manifest names the trait other than to declare it, to require it of a
+    /// dependency, or to pass it on under the same trait.
+    static func unconditionalTraitUses(inManifest manifest: String) -> Int {
+        var remainder = manifest
+        let permittedForms = [
+            #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*description:"#,
+            #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*condition:\s*\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)\s*\)"#,
+            #"\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)"#,
+        ]
+        for permittedForm in permittedForms {
+            remainder = remainder.replacingOccurrences(of: permittedForm, with: "", options: .regularExpression)
+        }
+        return remainder.components(separatedBy: #""SwiftDisassembler""#).count - 1
+    }
+
+    /// Each pin's identity and revision.
+    private static func pins(inLockFileAt relativePath: String) throws -> [String: String] {
+        let data = try Data(contentsOf: PackageSourceScan.repositoryDirectoryURL.appendingPathComponent(relativePath))
+        let lockFile = try JSONDecoder().decode(LockFile.self, from: data)
+        return Dictionary(lockFile.pins.map { ($0.identity, $0.state.revision) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func regularFiles(in directoryURL: URL) throws -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(at: directoryURL, includingPropertiesForKeys: [.isRegularFileKey]) else {
+            return []
+        }
+        return enumerator.compactMap { $0 as? URL }.filter { fileURL in
+            (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+                && fileURL.pathExtension != "resolved"
+                && !fileURL.pathComponents.contains("xcuserdata")
+        }
+    }
+
+    private struct LockFile: Decodable {
+        struct Pin: Decodable {
+            struct State: Decodable {
+                let revision: String
+            }
+
+            let identity: String
+            let state: State
+        }
+
+        let pins: [Pin]
+    }
+}
+
+@Suite("The check for a trait turned on unconditionally")
+struct OfficialBuildTraitUseScanTests {
+    @Test("declaring, requiring and forwarding the trait are no unconditional use")
+    func permittedFormsAreNotCounted() {
+        let manifest = """
+        traits: [
+            .trait(
+                name: "SwiftDisassembler",
+                description: "Forwards it."
+            ),
+        ],
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]),
+        .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
+        """
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest) == 0)
+    }
+
+    @Test("turning the trait on for a dependency, or by default, is counted")
+    func unconditionalFormsAreCounted() {
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"])"#) == 1)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".default(enabledTraits: ["SwiftDisassembler"])"#) == 1)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".package(path: "../RuntimeViewerCore", traits: [.trait(name: "SwiftDisassembler")])"#) == 1)
+    }
+}

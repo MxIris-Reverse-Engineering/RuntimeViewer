@@ -17,6 +17,9 @@
       location = "group:../swift-demangling">
    </FileRef>
    <FileRef
+      location = "group:../swift-disassembler">
+   </FileRef>
+   <FileRef
       location = "group:../swift-semantic-string">
    </FileRef>
    <FileRef
@@ -33,6 +36,9 @@
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerCommandLine">
+   </FileRef>
+   <FileRef
+      location = "group:RuntimeViewerOfficialBuild">
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit.xcodeproj">
