@@ -50,6 +50,10 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// install name.
     private let cacheImages: OrderedDictionary<String, MachOFile>
 
+    /// The UUID of that cache's main file; `nil` for a file paired with no
+    /// cache.
+    private let cacheUUID: UUID?
+
     /// What the sidebar calls the paired cache's group.
     private let pairedCacheName: String?
 
@@ -106,6 +110,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         var openedFileImages: [String: MachOFile] = [:]
         var fileSlice: RuntimeFile.Slice?
         var cacheImages: OrderedDictionary<String, MachOFile> = [:]
+        var cacheUUID: UUID?
         var pairedCacheName: String?
         var dependencySearchPaths: [DependencySearchPath] = []
 
@@ -134,6 +139,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 throw RuntimeFileError.unsupportedContent(file.url)
             }
             cacheImages = Self.images(of: cache)
+            cacheUUID = cache.mainCacheHeader.uuid
             dependencySearchPaths.append(.dyldSharedCache(path: file.url.path))
         }
 
@@ -147,6 +153,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                     throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no dyld shared cache to read")
                 }
                 cacheImages = Self.images(of: cache)
+                cacheUUID = cache.mainCacheHeader.uuid
                 pairedCacheName = "Dyld Shared Cache"
                 dependencySearchPaths.append(.systemDyldSharedCache)
             case .dyldSharedCache(let cacheURL):
@@ -157,6 +164,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                     throw RuntimeFileError.dependencyCacheUnavailable("\(cacheURL.path) is not a dyld shared cache")
                 }
                 cacheImages = Self.images(of: cache)
+                cacheUUID = cache.mainCacheHeader.uuid
                 pairedCacheName = "Dyld Shared Cache"
                 dependencySearchPaths.append(.dyldSharedCache(path: cacheURL.path))
             case nil:
@@ -172,6 +180,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         self.fileImagePathSet = Set(fileImagePaths)
         self.fileSlice = fileSlice
         self.cacheImages = cacheImages
+        self.cacheUUID = cacheUUID
         self.pairedCacheName = pairedCacheName
         self.fileImageTypes = fileImageTypes
         self.applicationExecutablePathsByBundlePath = applicationExecutablePathsByBundlePath
@@ -309,6 +318,13 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         guard let fileType = fileImageTypes[imagePath] else { return nil }
         if fileType == .execute { return imagePath }
         return applicationBundlePaths(enclosing: imagePath).first.flatMap { applicationExecutablePathsByBundlePath[$0] }
+    }
+
+    /// The images of the dyld shared cache the file is, or is paired with;
+    /// `nil` for a file paired with no cache.
+    func sharedCacheImageFiles() -> RuntimeSharedCacheImageFiles? {
+        guard let cacheUUID else { return nil }
+        return RuntimeSharedCacheImageFiles(cacheUUID: cacheUUID, imageFiles: Array(cacheImages.values))
     }
 
     func isSharedCacheImage(_ path: String) -> Bool {

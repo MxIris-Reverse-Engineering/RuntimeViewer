@@ -41,11 +41,71 @@ actor RuntimeObjCSectionFactory<Reading: RuntimeImageReading>: RuntimeObjCSectio
     /// `RuntimeSectionBuild`.
     private var sectionBuilds: [String: RuntimeSectionBuild<RuntimeObjCSection<Reading>>] = [:]
 
+    /// Reads the field names every struct and union this engine prints may
+    /// borrow; see `fieldNameIndex()`.
+    private let harvestFieldNameIndex: @Sendable () async -> ObjCFieldNameIndex
+
+    /// The one harvest of the engine, started by the first section build or,
+    /// failing that, the first `fieldNameIndex()`.
+    private var fieldNameIndexTask: Task<ObjCFieldNameIndex, Never>?
+
     /// `placeholderImage` stands behind the aggregate indexer, which parses no
     /// image of its own; any image of the catalog will do.
-    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO) {
+    ///
+    /// `harvestFieldNameIndex` replaces the harvest of the catalog's shared
+    /// cache (`RuntimeImageCatalog.sharedCacheImageFiles()`), which the
+    /// process shares with every other engine on that cache
+    /// (`RuntimeSharedCacheFieldNameHarvests`), for a test that counts
+    /// harvests or names fields of its own; it belongs to this factory alone.
+    init(
+        catalog: any RuntimeImageCatalog<Reading>,
+        placeholderImage: MachO,
+        harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil
+    ) {
         self.catalog = catalog
         self.indexer = RuntimeObjCInterfaceIndexer<Reading>(machO: placeholderImage, imagePath: "")
+        self.harvestFieldNameIndex = harvestFieldNameIndex ?? { [catalog] in
+            await RuntimeSharedCacheFieldNameHarvests.fieldNameIndex(of: catalog.sharedCacheImageFiles())
+        }
+    }
+
+    /// The field names of C structs and unions that the instance variables of
+    /// the engine's whole dyld shared cache name, for the structs and unions
+    /// whose own image names none of their fields.
+    ///
+    /// Asked for once per engine, in the background from the first section
+    /// build on (`startFieldNameHarvestIfNeeded()`), so it is usually done by
+    /// the time the first struct or union is printed; every call waits for
+    /// that one request, starting it if no section build has. The cache
+    /// itself is harvested once per process: an engine on a cache another
+    /// engine has asked for waits for that harvest
+    /// (`RuntimeSharedCacheFieldNameHarvests`). Only the cache is read, never
+    /// an image outside it, so every print on one cache reads the same
+    /// whatever was opened first: the first print of a struct is the final
+    /// one, which the content pane's cache and the corpora in derived data
+    /// rely on. An engine whose cache files cannot be read harvests nothing
+    /// and prints `x0`, `x1` as before.
+    func fieldNameIndex() async -> ObjCFieldNameIndex {
+        await startFieldNameHarvestIfNeeded().value
+    }
+
+    /// Starts the engine's one harvest unless it has started, and returns it.
+    ///
+    /// Every section build calls it first, so the harvest runs while the
+    /// engine indexes its first images rather than when the first struct is
+    /// printed. It runs detached, at utility priority, like the process's
+    /// harvest it joins: nothing but a struct print waits for it.
+    @discardableResult
+    private func startFieldNameHarvestIfNeeded() -> Task<ObjCFieldNameIndex, Never> {
+        if let fieldNameIndexTask {
+            return fieldNameIndexTask
+        }
+        let harvestFieldNameIndex = harvestFieldNameIndex
+        let harvest = Task.detached(priority: .utility) {
+            await harvestFieldNameIndex()
+        }
+        fieldNameIndexTask = harvest
+        return harvest
     }
 
     func existingSection(for imagePath: String) -> RuntimeObjCSection<Reading>? {
@@ -114,6 +174,7 @@ actor RuntimeObjCSectionFactory<Reading: RuntimeImageReading>: RuntimeObjCSectio
         for imagePath: String,
         makingSectionWith makeSection: @escaping @Sendable (RuntimeObjCSectionFactory<Reading>, LoadingEventContinuation) async throws -> RuntimeObjCSection<Reading>
     ) -> RuntimeSectionBuild<RuntimeObjCSection<Reading>> {
+        startFieldNameHarvestIfNeeded()
         if let sectionBuild = sectionBuilds[imagePath] {
             #log(.debug, "Joining the ObjC section build under way for: \(imagePath, privacy: .public)")
             return sectionBuild
