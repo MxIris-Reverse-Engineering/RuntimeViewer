@@ -13,7 +13,8 @@ remove it.
 ## Installing
 
 1. Open the [latest release](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/releases/latest)
-   on GitHub. Betas and release candidates are listed there too, marked *Pre-release*.
+   on GitHub. Betas and release candidates of the version in progress are listed there too, marked
+   *Pre-release*; they are taken down once that version's final release is out.
 2. Download `RuntimeViewer-macOS.zip` from the release's assets. (`RuntimeViewer-iOS-Simulator.zip` is
    the iOS app for the Simulator, which this manual does not cover.)
 3. Unzip it and move `RuntimeViewer.app` to your Applications folder.

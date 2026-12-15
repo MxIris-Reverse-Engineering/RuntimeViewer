@@ -1,0 +1,387 @@
+# Draft - ObjC 结构体从整个 shared cache 借字段名
+
+- **状态**: Accepted
+- **作者**: JH
+- **创建日期**: 2026-12-15
+- **最后更新**: 2026-12-15
+- **所属愿景**: 无
+- **关联提案**: [0127 索引瘦身](0127-index-memory-slimming.md)（ObjC 索引的现状：`prepare()` 之后只留记录）；MachOObjCSection 一侧的改动也由本提案维护，落地时在它的提案索引加一行 cross-repository
+- **实现分支 / PR**: RuntimeViewer 与 MachOObjCSection 各一条 `feature/objc-struct-field-names-from-shared-cache`，都从 `next` 切出；worktree 分别在 `.worktrees/RuntimeViewer-ObjCStructFieldNames` 与 `.worktrees/MachOObjCSection-ObjCStructFieldNames`
+- **配套文档**: 待定 —— 落地时登记
+- **网页版**: 同目录同名的 `.html`
+
+## 摘要
+
+侧栏列出的 C 结构体与联合体，打开后字段常常是 `x0`、`x1`：这个镜像只在方法签名里用到它，而方法的类型编码不带字段名。同一个 dyld shared cache 里别的镜像往往拿它声明过实例变量，实例变量的编码带着字段名。改为每个引擎第一次打印结构体时把整个 shared cache 的实例变量编码读一遍，名字、内存布局都一致且只有一套字段名时借过来。内容区、导出、Find、MCP 与命令行看到的结构体声明随之带上真名，例如 Foundation 的 `CGPoint` 从 `double x0; double x1;` 变成 `double x; double y;`。匿名结构体（`audit_token_t` 这类）与 typedef 名不在本提案内。
+
+## 动机
+
+- **同一个类型，换个镜像看字段名就没了。** macOS 27.2 上用与 RuntimeViewer 同一套渲染的 `swift-section objc dump` 导出：AppKit 的结构体列表里是 `struct CGPoint { double x; double y; }`、`struct CGRect { struct CGPoint origin; struct CGSize size; }`，Foundation 的却是 `double x0; double x1;` 与 `struct CGPoint x0; struct CGSize x1;`。区别只在 AppKit 有 `NSView._frame` 这样的实例变量，Foundation 没有。
+- **缺名的定义不少。** 抽样 12 个框架，列出的结构体与联合体里有 124 个至少一个字段没名字：Foundation 17 个里 6 个，QuartzCore 28 个里 16 个，UIKitCore 85 个里 30 个，WebKit 430 个里 43 个。读者看到 `CATransform3D` 的 16 个 `double x0` … `x15` 只能自己去查头文件。
+- **信息就在系统二进制里，是我们没去拿。** 索引只在一个镜像内合并，而且只看顶层类型：`CGRect` 实例变量里嵌着的 `CGPoint` 连本镜像都不记（见前期调研）。
+
+## 前期调研
+
+- **现状代码怎么走的**
+  - MachOObjCSection 的 `ObjCInterfaceIndexer.prepare()` 用 `setObjCType` 记录本镜像实例变量、方法与属性的类型里出现的结构体和联合体（`Sources/ObjCIndexing/ObjCInterfaceIndexer.swift:288`）。同一个 tag 保留有名字字段最多的那份；不递归进字段、数组元素与指针指向的类型。全是位域的定义不记。
+  - 没名字的字段按位置打印成 `x<序号>`（同文件 `CStructOrUnion.semanticString`，:103 起）。
+  - RuntimeViewer 把每个记录下的 tag 列成 `.c(.struct)` / `.c(.union)` 对象（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:116`）。
+  - 打印走 `interface(for:)` 里的 `ObjCInterfaceBuilder.structInterface` / `unionInterface`（同文件 :219–232）；Find 语料走 `markedInterface(for:…)`（:264–280），由 `corpusPrint` 调用（`RuntimeObjCSection+Corpus.swift:32`）。语料包括结构体与联合体（`Search/RuntimeEngine+Search.swift:392`、:424）。
+  - ObjC 一侧没有引擎端的接口缓存，每次打印新建 builder；App 的 `RuntimeInterfaceCache` 只在收到数据变化事件时清空（`RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift:20`）。所以一个结构体第一次打印出来的样子必须就是最终的样子，否则旧文本会留在缓存和派生数据的语料里。
+  - 每个引擎一个 `RuntimeObjCSectionFactory`（`Images/RuntimeImageIndex.swift:27`），只在提供引擎的那个进程里建 section。借用 shared cache 镜像的引擎把关于这些镜像的请求交给镜像的主人，打印发生在主人的进程里（`Documentations/CommunicationAndEngineArchitecture.md` §7.4）。
+  - 镜像目录有三种：本进程的 `RuntimeProcessImageCatalog`（读 `MachOImage`）、文件模式的 `RuntimeFileImageCatalog`（`cacheImages` 是它打开或配对的那份 cache 的 `MachOFile`，`Images/RuntimeFileImageCatalog.swift:51`）、Load Frameworks 的 `RuntimeFrameworkInstanceImageCatalog`（`FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift:17`）。
+- **上游已有的能力**
+  - MachOKit 的 `FullDyldCache.host`（`Sources/MachOKit/FullDyldCache+host.swift:12`）按本机 cache 的文件打开整份 cache，`machOFiles()` 列出包括子 cache 在内的全部镜像。`DyldCache.host.machOFiles()` 在 macOS 27.2 的 cache 上一个镜像也列不出（小实验里踩到）。
+  - swift-objc-dump 的 `ObjCType` 是 `Hashable`，有 `encoded()` 还原编码文本；`ObjCField` 带 `name` 与 `bitWidth`。
+- **验证过什么**
+  - **实例变量的编码带字段名，方法的不带。** 本机探针程序读 `ivar_getTypeEncoding`：`NSView._frame` 是 `{CGRect="origin"{CGPoint="x"d"y"d}"size"{CGSize="width"d"height"d}}`，`NSView._atomicFlagsLock` 是 `{os_unfair_lock_s="_os_unfair_lock_opaque"I}`；同一类型出现在方法签名里只有 `{CGRect={CGPoint=dd}{CGSize=dd}}`。
+  - **匿名结构体借不了。** clang 给 `@encode(audit_token_t)` 的是 `{?=[8I]}`，做实例变量时是 `{?="val"[8I]}`：没有 tag，无从按名字对应，所以列为非目标。
+  - **小实验：扫整个 shared cache 要多久、能补回多少** —— 做法：写一个只读程序，release 构建，读 `FullDyldCache.host` 每个镜像每个类的实例变量编码，递归收集「有 tag、每个字段都有名字」的定义，再用现有索引器渲染 12 个框架，按 tag 加顶层字段数估计缺名定义能补回多少。
+    - 结论：在 Ultra（M3 Ultra，macOS 27.2.1）上单线程 1.58 秒读完 4,115 个镜像、221,928 个类、968,815 个实例变量（其中 58,210 个是复合类型），得到 8,754 个带名定义。整个进程连同第二遍索引 12 个框架，峰值内存 48 MB。
+    - 同名不同布局的 105 个，多是 C++ 模板实例；同一布局有几套字段名的 5 个：`__flags`、`_mutationFlags`、`__SPFlags` 这类位域标志，以及 `Sample`、`unfair_lock`（`m_lock` / `_lock`）。
+    - 124 个缺名定义里能补回 35 个，有歧义的 0 个，89 个整个 cache 都没有实例变量用过（UIKitCore 的 30 个全在此列）。
+    - 证据：`/tmp/spikes/objc-struct-harvest/run.sh` → 构建与运行退出码都是 0，第一遍输出 `took 1.583141708 seconds`；每个框架的数字见下表。程序是一次性的，放在 `/tmp/spikes/objc-struct-harvest/`，不进仓库，没有建分支。
+
+    | 镜像 | 缺名定义 | 能补回 | 补回的例子 |
+    |---|---|---|---|
+    | Foundation | 6 | 5 | `CGPoint`、`CGRect`、`CGSize`、`NSEdgeInsets`、`fsid` |
+    | CoreFoundation | 2 | 1 | `_NSRange` |
+    | AppKit | 12 | 4 | `CACornerRadii`、`_mach_right_send`、`Point`、`CPSProcessSerNum` |
+    | QuartzCore | 16 | 8 | `CATransform3D`、`CGAffineTransform`、`CAPoint3D`、`MTLResourceID` |
+    | WebKit | 43 | 12 | `ObjectIdentifierGeneric<…>`、`span<const unsigned char, …>`、`_NSRange` |
+    | AVFCore | 5 | 1 | `CATransform3D` |
+    | UIKitCore | 30 | 0 | — |
+    | CoreImage | 9 | 3 | `CGAffineTransform`、`MTLResourceID`、`_NSRange` |
+    | Network | 1 | 1 | `_NSRange` |
+    | Security、CoreData、IOKit | 0 | 0 | — |
+
+## 提议方案
+
+**收集什么。** 从实例变量的类型编码收集带名定义：有 tag、每个字段都有名字的结构体或联合体。递归进字段、数组元素、指针指向的类型和带修饰的类型，嵌在里面的定义也收。按「是结构体还是联合体、tag、布局」分组，每组记下见过的每套字段名、每种完整写法及其次数。布局指去掉全部字段名、对象的类名与 block 签名，并把指针指向的结构体只留 tag 之后的类型：同一个结构体在两处编码里写法不同，只要内存布局一样就算同一个。
+
+**怎么借。** 一个列出的定义只要有一个字段没名字，就用它的种类、tag 和布局去查：先查本镜像实例变量里嵌套的定义，再查宿主交来的、从整个 shared cache 收集的结果。该组只有一套字段名时，整份字段换成那一份，嵌套匿名结构体的字段名和对象的类名也一起带过来；有两套以上就不借，照旧打印 `x0`。一套字段名下有几种完整写法（比如对象类名不同）时取出现次数最多的，次数相同取编码文本最小的，所以结果与收集顺序无关。全是位域的定义不借，所有字段都已有名字的定义不动。
+
+**影响范围。** 只改结构体与联合体自己的声明：侧栏里的 C 对象、单个与批量导出、Find 语料、MCP 与命令行的接口输出。类、协议里内联展开的结构体不变。列出哪些定义也不变，嵌套收集不会让侧栏多出对象。
+
+**从哪里收。** 每个引擎读它自己那份 shared cache 的文件：本进程的引擎（local service、Catalyst service、framework service、命令行的独立 host、注入的载荷）读本机 cache，文件引擎读它打开或配对的那份。cache 之外的镜像（已加载的 App、Load Frameworks 载入的框架）不收：结果只由 cache 决定，同一份 cache 上每次打印都一样，派生数据里的语料不会因为先开了哪个镜像而不同。
+
+**什么时候收。** 每个引擎第一次打印结构体或联合体时开始收集，打印等它收完，之后一直复用；打印类、协议、类别不等它。收集把镜像分成几批并发读，按批次顺序合并，结果与串行读完全相同。读不到 cache 文件时（例如沙盒里的注入进程）得到空结果，输出退回现在的样子。
+
+**因此不需要的东西。** 输出从第一次打印起就是最终的，所以不加数据变化事件、wire 命令或语料 variant。代码变了，派生数据记录的 producer 就变，旧语料自然不再读取、按新代码重建。
+
+### 非目标
+
+- **匿名结构体**（`audit_token_t`、`NSFastEnumerationState`、`NSDecimal`）：编码里连 tag 都没有，只能靠头文件，另起提案做 SDK 与 AppleOSS 头文件的类型库。
+- **typedef 名**（`CFStringRef`、`os_unfair_lock`）：编码只有 tag，同样要靠头文件。
+- **整个 cache 都没有实例变量用过的定义**（UIKitCore 抽样的 30 个全是）：二进制里没有这份信息。
+- **内联展开的结构体与方法签名里的匿名结构体**：只改列出的定义，改动面小，先看效果。
+- **从 cache 之外的镜像借**：同一份打印会取决于用户先打开了什么。
+- **存进派生数据**：实测串行 1.6 秒，不值得新增一种按系统存放的产物。
+- **swift-section 用上它**：那是 MachOSwiftSection 仓库的命令行，列为后续项。
+- **API 快照、diff 与演进合并头文件**：它们比较的是编码本身，借来的名字会制造与二进制无关的差异。
+
+## 改动地图
+
+| 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
+|---|---|---|---|---|
+| MachOObjCSection `Sources/ObjCIndexing/ObjCFieldNameIndex.swift` · `ObjCFieldNameIndex` | 新增 | 收集、合并、按 tag 与布局查字段名 | 借名字的唯一数据结构，库与 App 共用 | 1 |
+| MachOObjCSection `Tests/ObjCIndexingTests/ObjCFieldNameIndexTests.swift` | 新增 | 收集规则、布局判等、歧义、合并、读本机 cache | 步骤 1 的行为 | 1 |
+| MachOObjCSection `Sources/ObjCIndexing/ObjCInterfaceIndexer.swift` · `ObjCInterfaceIndexer` | 修改 | `prepare()` 顺带把本镜像实例变量收进自己的 `ObjCFieldNameIndex`；`structSemanticString` / `unionSemanticString` 加 `fieldNameIndex` 参数，打印缺名定义时先查自己的、再查传入的 | 借名字发生在打印时，列出的定义不变 | 2 |
+| MachOObjCSection `Sources/ObjCInterface/ObjCInterfaceBuilder.swift` · `ObjCInterfaceBuilder` | 修改 | `init` 加 `fieldNameIndex` 参数并存下，`structInterface` / `unionInterface` 传给索引器 | 宿主交来收集结果的入口 | 2 |
+| MachOObjCSection `Tests/ObjCInterfaceTests/FieldNameIndexRenderingTests.swift` | 新增 | 自己的嵌套定义、传入的结果、两者先后、已全名不动、列出的名字不变 | 步骤 2 的行为 | 2 |
+| MachOObjCSection `Documentations/Guides/ObjCSectionCommandLine.md` | 修改 | 「库调用方」部分加一节：从别的镜像借字段名 | 调用方怎么用新参数 | 2 |
+| MachOObjCSection `Documentations/Internal/ObjCRenderingAndIndexingImplementation.md` | 修改 | 加一节：结构体定义的字段名从哪来、何时借、何时不借 | 维护者要知道借用规则 | 2 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift` · `RuntimeImageCatalog` | 修改 | 新要求 `sharedCacheImageFiles()`，不给默认实现 | 收集的来源由目录决定；没有默认实现，新目录漏写会编译不过 | 3 |
+| `Images/RuntimeProcessImageCatalog.swift` · `RuntimeProcessImageCatalog` | 修改 | 返回 `FullDyldCache.host` 的全部镜像文件 | 本进程引擎读本机 cache | 3 |
+| `FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift` · `RuntimeFrameworkInstanceImageCatalog` | 修改 | 同上 | framework service 进程映射的也是本机 cache | 3 |
+| `Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 返回 `cacheImages` 的全部文件 | 文件引擎读它打开或配对的 cache | 3 |
+| `Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift` | 新增 | 分批并发收集、按批次顺序合并，`#signpostInterval` 与一条 `.info` 日志记耗时 | 把首次等待压到 1 秒内；库只给串行入口 | 3 |
+| `Sections/ObjC/RuntimeObjCSectionFactory.swift` · `RuntimeObjCSectionFactory` | 修改 | 新增 `fieldNameIndex()`：第一次调用起一个收集任务，之后都等这同一个任务；`init` 加可替换的收集闭包供测试计数 | 每个引擎只收一次 | 3 |
+| `Sections/ObjC/RuntimeObjCSection.swift` · `RuntimeObjCSection` | 修改 | `interface(for:)` 遇到 `.c(.struct)` / `.c(.union)` 先等 `fieldNameIndex()` 再建 builder；`markedInterface(for:…)` 加必填的 `fieldNameIndex` 参数 | 结构体第一次打印就带上借来的名字；必填防止新调用点漏传 | 3 |
+| `Sections/ObjC/RuntimeObjCSection+Corpus.swift` · `RuntimeObjCSection.corpusPrint` | 修改 | C 对象先等 `fieldNameIndex()`，其余传空结果 | 语料与内容区读起来一致 | 3 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCFieldNameHarvestTests.swift` | 新增 | 目录来源、并发等于串行、只收一次、类不等待、语料与内容区一致 | 步骤 3 的行为 | 3 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/ObjCStructFieldNameAcceptanceTests.swift` | 新增 | 进程内 `.local` 引擎打印真实框架的结构体并量首次等待 | 检查点 C1 的验收 | C1 |
+| `RuntimeViewerCore/Package.resolved` 及三个 workspace 的 `Package.resolved` | 修改 | MachOObjCSection 钉到含步骤 1、2 的 `next` | RV 按 `branch: "next"` 依赖它 | 4 |
+| `Documentations/Wiki/Reading-Interfaces.md` | 修改 | 讲 C 结构体的那句后补一句：字段名可能取自 cache 里别的镜像，哪里都没有就打印 `x0`、`x1` | 手册描述用户看到的输出 | 4 |
+| `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | ObjC section 流程（第 124–125 行附近）补一步：结构体打印先等引擎的字段名收集 | 模块地图写关键流程 | 4 |
+| MachOObjCSection `Documentations/Evolutions/README.md` | 修改 | 加 cross-repository 一行指向本提案 | 跨仓库改动的惯例 | 4 |
+| `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 本提案的索引行（现在加 draft，落地时改编号） | 文档索引 | 现在 / 落地 |
+
+## 架构图
+
+改了什么：
+
+```text
+MachOObjCSection
+  ObjCIndexing
++   ObjCFieldNameIndex             harvest(instance variable encodings) / merge / namedFields(for:)
+~   ObjCInterfaceIndexer           prepare(): + own ObjCFieldNameIndex from this image's ivars
+                                   struct/unionSemanticString(..., fieldNameIndex:)
+  ObjCInterface
+~   ObjCInterfaceBuilder           init(..., fieldNameIndex:) -> passes it to the indexer
+
+RuntimeViewerCore
+  Images/
+~   RuntimeImageCatalog            + sharedCacheImageFiles() -> [MachOFile]
+~     RuntimeProcessImageCatalog            FullDyldCache.host.machOFiles()
+~     RuntimeFrameworkInstanceImageCatalog  FullDyldCache.host.machOFiles()
+~     RuntimeFileImageCatalog               cacheImages.values
+  Sections/ObjC/
++   ObjCFieldNameIndex+ConcurrentHarvest    chunks on a task group, merged in chunk order
+~   RuntimeObjCSectionFactory      + fieldNameIndex(): one lazy harvest task per engine
+~   RuntimeObjCSection             struct/union print awaits fieldNameIndex()
+~   RuntimeObjCSection+Corpus      corpus print of C objects awaits fieldNameIndex()
+```
+
+第一次打印 Foundation 的 `CGPoint`：
+
+```text
+RuntimeObjCSection.interface(for: .c(.struct) "CGPoint")
+  await factory.fieldNameIndex()
+    first call  -> Task { catalog.sharedCacheImageFiles()
+                          -> ObjCFieldNameIndex.harvestingInstanceVariables(concurrentlyOf:)
+                               chunk 0..n on a task group -> merge in chunk order }
+    later calls -> the same task's value
+  ObjCInterfaceBuilder(indexer:, machO:, fieldNameIndex:)
+    .structInterface(named: "CGPoint")
+      ObjCInterfaceIndexer.structSemanticString(forName:context:fieldNameIndex:)
+        own definition      {CGPoint=dd}               fields unnamed
+        own index           namedFields(for:) -> nil   (Foundation has no CGPoint ivar)
+        supplied index      namedFields(for:) -> [x: double, y: double]
+        print               struct CGPoint { double x; double y; }
+```
+
+## 界面原型图
+
+无：不改任何界面，只改结构体与联合体声明里的字段名文字。
+
+## 详细设计
+
+### MachOObjCSection
+
+```swift
+// Sources/ObjCIndexing/ObjCFieldNameIndex.swift
+
+/// Field names of C structs and unions, read from the type encodings of
+/// Objective-C instance variables — the only encodings that name fields —
+/// for a definition whose own encodings name none.
+public struct ObjCFieldNameIndex: Sendable {
+    /// An index that names nothing.
+    public init()
+
+    /// Reads the instance variables of every class of `images`.
+    public init<MachO: ObjCMetadataSource>(harvestingInstanceVariablesOf images: some Sequence<MachO>)
+
+    /// Adds what the instance variables of `image`'s classes name.
+    public mutating func harvestInstanceVariables<MachO: ObjCMetadataSource>(of image: MachO)
+
+    /// Adds what `other` read, as if this index had read its images too.
+    public mutating func merge(_ other: ObjCFieldNameIndex)
+
+    /// The fields of `type`, a struct or union with a tag, as the one set of
+    /// names its tag and layout are seen with names them; `nil` when `type`
+    /// has no tag or only bit fields, no definition matches, or more than one
+    /// set of names does.
+    public func namedFields(for type: ObjCType) -> [ObjCField]?
+
+    /// Whether the index names nothing.
+    public var isEmpty: Bool { get }
+}
+```
+
+- **存储**：`[RecordKey: [[String]: [[ObjCField]: Int]]]`。`RecordKey` 是「是否联合体、tag、布局」；第二层按顶层字段名分组；第三层是完整字段（带嵌套名字与对象类名）及出现次数。`merge` 逐层把次数相加。
+- **布局**（内部函数 `layout(of:)`）：递归去掉字段名；`.object(name:)` 一律变成 `.object(name: nil)`；`.block` 去掉签名；指针指向的结构体或联合体只留 tag、去掉字段；数组、修饰符、位宽原样保留。
+- **收集**：对每个类（`classes64` / `classes32` 与 `nonLazyClasses64` / `nonLazyClasses32`，按偏移去重，与索引器相同），只读实例变量列表里每一项的类型编码，解码后递归：遇到有 tag、字段非空且每个字段都有名字的结构体或联合体就记一次，再继续进它的字段。内存里已 realize 的类经 `class_rw_t` 找到只读数据，与 `ObjCMetadataSource` 读类信息的路径相同；不读方法与属性。
+- **查询**：`type` 没有 tag、字段为空或全是位域时返回 `nil`；按 `RecordKey` 找到的组里顶层字段名不止一套时返回 `nil`；否则返回次数最多的完整字段，次数相同取 `ObjCType.struct(name:fields:).encoded()` 文本最小的。
+
+```swift
+// ObjCInterfaceIndexer：prepare() 之外新增的存储与两处签名变化
+private var ownFieldNameIndex: ObjCFieldNameIndex   // @Mutex 存储，prepare() 结束时整体写入
+
+public func structSemanticString(
+    forName name: String,
+    context: ObjCRenderingContext<MachO>,
+    fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex()
+) -> SemanticString?
+
+public func unionSemanticString(
+    forName name: String,
+    context: ObjCRenderingContext<MachO>,
+    fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex()
+) -> SemanticString?
+
+// ObjCInterfaceBuilder
+public let fieldNameIndex: ObjCFieldNameIndex
+
+public init(
+    indexer: ObjCInterfaceIndexer<MachO>,
+    machO: MachO,
+    fieldNameIndex: ObjCFieldNameIndex = ObjCFieldNameIndex(),
+    marksCommentStructure: Bool = false
+)
+```
+
+打印缺名定义时：`ownFieldNameIndex.namedFields(for:)` 有结果就用，否则用 `fieldNameIndex.namedFields(for:)`，都没有就按原样打印。`structs` / `unions` 里存的定义不改，`structNames`、API 快照与 diff 看到的仍是编码原样。
+
+### RuntimeViewerCore
+
+```swift
+// Images/RuntimeImageCatalog.swift
+/// The images of the dyld shared cache this catalog's images come from, read
+/// from the cache's files: where struct and union field names are harvested
+/// from. Empty when there is no such cache or its files cannot be read.
+func sharedCacheImageFiles() -> [MachOFile]
+
+// Sections/ObjC/ObjCFieldNameIndex+ConcurrentHarvest.swift
+extension ObjCFieldNameIndex {
+    /// Harvests `images` in chunks of `chunkSize` on a task group and merges
+    /// the chunks in order, so the result equals a sequential harvest.
+    static func harvestingInstanceVariables(
+        concurrentlyOf images: [MachOFile],
+        chunkSize: Int = 64
+    ) async -> ObjCFieldNameIndex
+}
+
+// Sections/ObjC/RuntimeObjCSectionFactory.swift
+init(
+    catalog: any RuntimeImageCatalog<Reading>,
+    placeholderImage: MachO,
+    harvestFieldNameIndex: (@Sendable () async -> ObjCFieldNameIndex)? = nil   // nil: harvest catalog.sharedCacheImageFiles()
+)
+private var fieldNameIndexTask: Task<ObjCFieldNameIndex, Never>?
+/// The engine's field name index, harvested on the first call and shared by every later one.
+func fieldNameIndex() async -> ObjCFieldNameIndex
+
+// Sections/ObjC/RuntimeObjCSection.swift
+nonisolated func markedInterface(
+    for object: RuntimeObject,
+    transformer: Transformer.ObjCConfiguration,
+    swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(),
+    resolutionSession: ObjCResolutionSession? = nil,
+    fieldNameIndex: ObjCFieldNameIndex
+) -> SemanticString?
+```
+
+- `interface(for:)`：只有 `.c(.struct)`、`.c(.union)` 两个分支 `await factory.fieldNameIndex()`，再用 `ObjCInterfaceBuilder(indexer:machO:fieldNameIndex:marksCommentStructure:)`；其余分支照旧，不等收集。
+- `corpusPrint`：对象是 C 种类时先等 `fieldNameIndex()`，否则传 `ObjCFieldNameIndex()`。
+- 收集包在 `#signpostInterval` 里，结束时 `#log(.info, …)` 记镜像数、带名定义数与耗时，日志类别照 *Logging* 一节用 `LogCategory("FieldNameHarvest", prefixesMessages: true)`。
+
+打印前后（Foundation 的 `CGPoint`）：
+
+```objc
+// before
+struct CGPoint {
+    double x0;
+    double x1;
+}
+
+// after
+struct CGPoint {
+    double x;
+    double y;
+}
+```
+
+## 影响
+
+### 用户可见变化
+
+- 结构体与联合体的声明带上字段名：内容区、单个与批量导出、Find、MCP 的接口工具、命令行的 `interface`。抽样里约三成缺名定义补全，常用的 `CGPoint`、`CGRect`、`_NSRange`、`CATransform3D`、`CGAffineTransform` 都在其中。
+- 每个引擎第一次打开结构体（或第一次为含结构体的镜像建 Find 语料）时多等一次收集，目标 1 秒以内；之后不再等。打开类、协议、类别不受影响。
+- 界面不变；原来打印 `x0` 的地方可能变成真名，Find 里按 `x0` 搜到的结果会相应变少。
+
+### 可发现性
+
+没有开关，默认生效。名字取自系统二进制自己的实例变量，布局逐字段一致、只有一套名字才借，不会比 `x0` 更误导，不需要让用户选择。
+
+### 数据与配置兼容
+
+派生数据里的 Find 语料：代码变了，记录的 producer 就变，旧语料不再读取，按新代码重建，无需迁移。不新增任何持久数据。
+
+### 平台与最低版本
+
+最低系统版本不变。iOS、visionOS 的 App 与注入载荷读不到 cache 文件时，收集结果为空，输出与现在相同。
+
+### MachOObjCSection 的源码兼容性
+
+纯新增：一个新类型，`ObjCInterfaceBuilder.init` 与 `structSemanticString` / `unionSemanticString` 各多一个带默认值的参数，现有调用点不用改。swift-section 等不传收集结果的调用方，只多了本镜像内嵌套定义带来的名字。
+
+## 落地步骤
+
+1. **库：`ObjCFieldNameIndex`** —— 改动地图 MachOObjCSection 前两行
+   - 依赖：无
+   - 行为：
+     - `harvestsNamedStructFromInstanceVariableEncoding`
+     - `harvestsDefinitionsNestedInFieldsArraysAndPointees`
+     - `skipsDefinitionsWithAnUnnamedFieldOrNoTag`
+     - `namedFieldsIgnoresObjectClassNamesAndBlockSignatures`
+     - `namedFieldsReturnsNilForADifferentLayout`
+     - `namedFieldsReturnsNilWhenTwoNameSetsShareALayout`
+     - `namedFieldsReturnsNilForBitFieldOnlyDefinitions`
+     - `mergedHarvestEqualsOneHarvestOverBothSequences`
+     - `hostCacheHarvestNamesCGPointAndLeavesUnfairLockAmbiguous`
+   - 验收：Ultra 上在 MachOObjCSection 功能分支跑 `queued-build swift test --filter ObjCFieldNameIndexTests` → 退出码 0，其中读本机 cache 的那条通过。
+   - 证据：
+
+2. **库：索引器收本镜像的嵌套定义，构建器接收外来的收集结果** —— 改动地图 MachOObjCSection 第 3–7 行
+   - 依赖：1
+   - 行为：
+     - `structDefinitionTakesNamesFromItsOwnNestedInstanceVariable`
+     - `structDefinitionTakesNamesFromSuppliedIndex`
+     - `ownNamesWinOverSuppliedNames`
+     - `fullyNamedDefinitionIsLeftAlone`
+     - `unionDefinitionTakesNamesFromSuppliedIndex`
+     - `listedStructAndUnionNamesDoNotChange`
+   - 验收：测试读本机 cache 的 Foundation：不传收集结果时 `struct CGPoint` 打印 `double x0;`，传入整个 cache 的收集结果后打印 `double x;`、`double y;`，`structNames` 前后相同 → `queued-build swift test --filter FieldNameIndexRenderingTests` 退出码 0。
+   - 证据：
+
+3. **RV：每个引擎收集一次，结构体打印用上** —— 改动地图 RuntimeViewerCore 第 1–9 行
+   - 依赖：2
+   - 行为：
+     - `processCatalogListsHostSharedCacheFiles`
+     - `fileCatalogListsItsCacheImageFiles`
+     - `concurrentHarvestEqualsSequentialHarvest`
+     - `factoryHarvestsOnceForManyStructPrints`
+     - `classInterfaceDoesNotWaitForHarvest`
+     - `structInterfaceUsesHarvestedNames`
+     - `corpusPrintOfStructMatchesItsInterface`
+   - 验收：Ultra 上以本地依赖模式接 MachOObjCSection 功能分支，跑 RuntimeViewerCore 的 `ObjCFieldNameHarvestTests` → 退出码 0。
+   - 证据：
+
+4. **RV：钉住新版本，同步文档** —— 改动地图 RuntimeViewerCore 第 11–15 行
+   - 依赖：3
+   - 行为：
+     - MachOObjCSection 在各 `Package.resolved` 里钉到含步骤 1、2 的 `next`
+     - 用户手册、模块地图、两边的提案索引写到现在的样子
+   - 验收：Ultra 上 `queued-build xcodebuild build -workspace RuntimeViewer-Debug.xcworkspace -scheme 'RuntimeViewer macOS' … CODE_SIGNING_ALLOWED=NO` → 退出码 0；在 `Documentations/Wiki/` 下照跑 `.github/workflows/wiki.yml` 里「Check links between pages」那段检查 → 退出码 0。
+   - 证据：
+
+C1. **检查点：真实框架打印出真名，首次等待达标** —— 依赖：步骤 3、4
+   - 验收：Ultra 上跑 `ObjCStructFieldNameAcceptanceTests`：进程内 `.local` 引擎打印 Foundation 的 `CGPoint`（`double x;`）、QuartzCore 的 `CATransform3D`（`double m11;`）、CoreFoundation 的 `_NSRange`（`unsigned long long location;`），`unfair_lock` 这类有歧义的保持 `x0`；第一次打印结构体比第二次多出的时间 ≤ 1 秒 → 退出码 0，测试输出记下实际耗时。Ultra 上开着用户的 RuntimeViewer，命令行会连到那个 App，所以不用命令行验收。
+   - 证据：
+
+## 实测结果
+
+实现后填写。
+
+## 后续项
+
+- **匿名结构体与 typedef 名**：用 SDK 与 AppleOSS 的头文件生成类型库，按编码形状认出 `audit_token_t`、`NSDecimal`，把 `struct __CFString *` 写成 `CFStringRef`。要离线生成并随 App 发，另起提案。
+- **swift-section 用上收集结果**：它的 `objc` 子命令在 `--dyld-shared-cache` 模式下也能整份 cache 收集一次，在 MachOSwiftSection 仓库做。
+- **读不到 cache 文件的进程**：改从内存里映射的 cache 读（`MachOImage`），等 iOS 注入载荷真有需要时再做。
+- **内联展开的具名结构体**（全是位域、不单独列出的那些）也借名字。
+
+## 决策日志
+
+| 日期 | 变更 | 说明 |
+|------|------|------|
+| 2026-12-15 | Created as Draft | 头文件里的结构体字段多是 `x0`、`x1`。先做不依赖外部数据的一步：从整个 shared cache 的实例变量编码借名字；靠头文件的匿名结构体与 typedef 名留给下一份提案。 |
+| 2026-12-15 | 可选工序：用了带验收、做小实验，没用独立方案对比 | 用户选择。 |
+| 2026-12-15 | 只收 shared cache 的镜像，第一次打印结构体时收集并等待 | 输出只由 cache 决定、第一次打印就是最终结果，不必加数据变化事件与语料 variant。 |
+| 2026-12-15 | 不存派生数据 | 小实验串行 1.6 秒、峰值内存 48 MB，不值得新增按系统存放的产物。 |
+| 2026-12-15 | 同一 tag 与布局有两套以上字段名时不借 | 实测有 5 个；错的名字比 `x0` 更误导。 |
+| 2026-12-15 | 本进程的引擎从文件读本机 cache | 小实验量的就是这条路，文件引擎也走同一条；从内存读留作后续项。 |
+| 2026-12-15 | 否：从已经索引过的镜像动态借 | 结果取决于用户的打开顺序，同一个结构体前后打印不同，还会把旧文本留在缓存与派生数据的语料里。 |
+| 2026-12-15 | 一份提案放在 RuntimeViewer，MachOObjCSection 的提案索引加 cross-repository 一行 | 沿用 0127 等跨仓库改动的做法。 |
+| 2026-12-15 | 用户批准，开始实现 | 状态改 Accepted。 |
+| 2026-12-15 | 实现方式：每步交给新开的 subagent，按提案跑验收并写证据 | 用户选择；会话上下文已长，跨两个仓库并远程构建。 |

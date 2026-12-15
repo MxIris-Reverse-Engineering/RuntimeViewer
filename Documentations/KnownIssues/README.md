@@ -470,3 +470,13 @@ when picking up follow-up work.
   from the third and last round (unreviewed): the empty states shown the first time a page opens, the
   recent queries opened in place, the outlines' rows configured again in place instead of through a
   flat snapshot, the accent following the tint, and the proposal's interfaces brought up to date.
+- [2026-12-15-retire-pre-releases-review-findings.md](2026-12-15-retire-pre-releases-review-findings.md) —
+  multi-round self-review of proposal `0130-delete-pre-releases-on-stable-release` (a stable
+  release deletes its own pre-releases' GitHub Releases and appcast items, keeping the tags).
+  `RP.1`–`RP.6` from the first round: four fixed (deleting the GitHub Releases only once the
+  run has put the appcast on main, after a local release had deleted them while the live feed
+  still offered one; the proposal page; the proposal's companion document; gh's stdin
+  detached), two not (the GitHub Pages rebuild window; the wiki page and the script in
+  separate commits of one merge). `RP.7`–`RP.10` from the second round, all fixed: a check of
+  how the run decides the appcast is on main, and wording. `RP.11` from the third and last
+  round, not fixed by design: `--dry-run` lists the deletions even for a local release.

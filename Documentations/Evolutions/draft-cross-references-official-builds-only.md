@@ -1,0 +1,700 @@
+# Draft - 交叉引用只进官方构建：改接私有的 swift-disassembler
+
+- **状态**: Accepted
+- **作者**: JH
+- **创建日期**: 2026-12-15
+- **最后更新**: 2026-12-15
+- **所属愿景**: 无
+- **关联提案**: [0056 交叉引用](0056-cross-references.md)、[0066 语料与交叉引用按需准备](0066-on-demand-corpora-and-cross-references.md)、[0081 系统镜像的数据跨 engine 只存一份](0081-shared-cache-images-across-engines.md)；swift-disassembler 的 0001「把反汇编与代码交叉引用从开源库迁进 swift-disassembler」（私有仓库 `MxIris-Reverse-Engineering/swift-disassembler`，`Documentations/Evolutions/0001-move-disassembly-from-open-source-packages.md`）
+- **实现分支 / PR**: `feature/cross-references-official-builds-only`
+- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **网页版**: 同目录同名的 `.html`
+
+## 摘要
+
+交叉引用（调用者、被调用者、类型引用、符号化、函数列表、反汇编）依赖的两个库已经从开源的 MachOSwiftSection 移进私有仓库 swift-disassembler。RuntimeViewer 改从 swift-disassembler 取这两个库，并且只有官方构建依赖它、带这个功能。官方构建指发布版，以及维护者用 Debug、Distribution、Local、Tuist 工作区编出的版本。任何人用公开源码在 `RuntimeViewer.xcworkspace` 里编，依赖都能照常解析、编译通过。编出的版本在菜单、Find、Inspector、设置、Report、命令行和 MCP 里都看不到交叉引用。发布版的用户看不到任何变化。
+
+## 动机
+
+- **依赖已经从上游删掉**：`RuntimeViewerCrossReferences`（`RuntimeViewerCore/Package.swift:368–372`）从 MachOSwiftSection 取 `CrossReferenceAnalysis` 与 `AnnotatedDisassembly`。MachOSwiftSection 的 `next` 在 `51797310` 删掉了这两个 product，0.29.0 起生效。RV 对 MachOSwiftSection 写的是 `branch: "next"`；Debug、Distribution 两个工作区和三个包级锁文件把它钉在删除之前的 `f3d72924`，眼下靠这一点才编得过。
+- **开源构建现在就编不过**：`RuntimeViewer.xcworkspace` 的锁文件不受版本控制（`.gitignore:26`）。新克隆打开它，会把 `branch: "next"` 解析到最新提交，也就是删过两个 product 的那一版，`RuntimeViewerCrossReferences` 编不过。`RuntimeViewer-Local.xcworkspace` 用本地的 MachOSwiftSection 检出，也编不过。
+- **RV 被钉死在旧提交上**：任何一次 `UpdatePackagesScript.sh` 或 `RunScript.sh --update-packages` 都会把 pin 挪到删过的 `next`，导致编不过。所以 RV 拿不到 MachOSwiftSection 之后的任何修复，也拿不到交叉引用的新能力。swift-disassembler 0002 的异常范围、跳入来源与字符串结尾标注只在私有仓库里。
+- **公开仓库不能无条件依赖私有仓库**：没有访问权的人解析依赖时直接失败，整个工程都打不开。
+
+## 前期调研
+
+- **模块内部分层干净**（`RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/`）：
+  - `Models/` 约 30 个线上类型里，只有 `RuntimeFunctionRow.swift` import `CrossReferenceAnalysis`，用于两个以 `CodeFunction` 为参数的初始化方法（80、105 行）。
+  - `Analysis/` 9 个文件约 2,300 行，全部 import 私有库，其中 `CrossReferenceQuery.swift` 1,167 行、`CrossReferenceSession.swift` 770 行。
+  - `RuntimeCrossReferences+Commands.swift` 里，各命令的 `perform(on:)` 调用 `CrossReferenceQuery`；命令结构体本身就是请求的线上格式。
+  - `RuntimeEngine+CrossReferences.swift` 是客户端方法，`RuntimeCrossReferences.install()` 注册 10 个命令。
+- **模块不能整个去掉**：它的类型出现在两种构建都必须有的地方，包括 `DocumentState.cursorMember: RuntimeMemberReference?`（`DocumentState.swift:288`）、`ContentInterface`、`FindResultNode`、`FindMode`，以及 MCP 响应结构体（`MCPBridgeProtocol.swift`）和 CLI 的 `Command` / `CommandResult`。`install()` 有 9 个调用点：App、5 个服务入口、2 个 CLI 入口、注入载荷，测试支持另算。三个 Xcode 工程的 9 个 target 按 product 名链接它。
+- **XPC 会丢弃没有 handler 的命令**：根 `AGENTS.md` 的 *Injection commands* 写明，XPC 上服务进程没有 handler 的命令会被丢弃、不回应。所以在不带分析的构建里，客户端方法不能把请求发给本机的 XPC 服务，否则请求永远等不到回答。
+- **现有的「不支持」路径**：
+  - 没有 handler 的 peer 回 `isUnknownCommand`。交叉引用预备协调器把它显示成 Report 行「Not supported by this source」（`CrossReferencePreparationCoordinator.swift:445–449`），`FindSession` 同样处理。
+  - CLI 把它映射成 `crossReferencesUnavailable`（`CommandExecutor.swift:349`）。
+  - 读文件的引擎在 `RuntimeEngine+CrossReferences.swift:155–167` 本地直接抛 `unknownCommand`。
+- **上游已具备的能力**：swift-disassembler（`main` 在 `2a0e5616`）提供 `CrossReferenceAnalysis`、`AnnotatedDisassembly`、`SwiftDisassemblerKit` 三个 product，类型名不变。它的依赖如下：
+  - MachOSwiftSection：`branch: "next"`。
+  - MachOKitExtensions：`from: "3.8.0"`，RV 已钉 3.8.0。
+  - MachOObjCSection：`from: "0.10.105"`。
+
+  RV 按 `branch: "next"` 取 MachOObjCSection，与 MachOSwiftSection `next` 的版本要求并存，今天就能解析，所以根包的分支要求压得住依赖的版本要求。比删除更早的 MachOSwiftSection `next` 声明了与 swift-disassembler 同名的 target，SwiftPM 不允许同一个图里出现同名 target。所以 MachOSwiftSection 的 pin 必须与接入 swift-disassembler 同批前移。删除之后的 `next` 比 `f3d72924` 多 27 个提交，几乎全是删除本身和文档。
+- **前人怎么做的**：SourceEditor 是本仓库里唯一一个「只有官方构建才有」的先例。
+  - `FetchSourceEditorScript.sh` 用 `gh` 从私有 release 下载 xcframework，代码用 `#if arch(arm64) && canImport(SourceEditor)` 守卫，`ArchiveScript.sh` 拿不到就停。
+  - `release.yml` 用 secret `SOURCE_EDITOR_RELEASES_TOKEN` 取包，因为 job 自己的 token 读不到私有仓库。
+  - swift-disassembler 不能照搬二进制分发：它的公开 API 带 MachOKit 与 MachOSwiftSection 的类型，做成二进制要求这些依赖都开 library evolution。
+- **访问权**：
+  - 本机经钥匙串用 HTTPS 能读 swift-disassembler。
+  - Ultra 的非交互 ssh 会话里，HTTPS 和 SSH 两种地址都能读：`git ls-remote` 都返回 `2a0e5616`。
+  - 两个私有仓库的所有者不同（`Mx-Iris/SourceEditor`、`MxIris-Reverse-Engineering/swift-disassembler`），一个细粒度 token 只能属于一个所有者，CI 需要新 secret。
+- **SwiftMCP 1.14.0**（RV 钉住的版本）：
+  - `@MCPServer` 只收集类型体内直接声明的函数，`#if` 里的成员会被跳过（`SwiftMCPMacros/MCPExtensionMacro.swift` 用 `memberBlock.members` 取 `FunctionDeclSyntax`）。
+  - `@MCPExtension("Name") extension Server { @MCPTool … }` 会生成 `register(in:)`，工具可以运行时再注册。
+- **验证过什么**：
+  - **小实验：关掉的 trait 背后的依赖会不会被拉取** —— 做法：`Core` 声明非默认 trait，URL 依赖指向不存在的仓库，target 依赖写 `.when(traits:)`。`App` 经 path 依赖 `Core`。分别用 `swift package resolve` 和 `xcodebuild -resolvePackageDependencies` 解析。结论：SwiftPM 6.4.2 与 Xcode 27.2 都不解析关掉的 trait 背后的依赖。证据：
+    - 两个 resolve 退出码都是 0，Resolved 只列 `App`、`Core`；
+    - 打开 trait 后报「Failed to clone repository … does not exist」，退出码 1；
+    - 编出的程序打印 `without analysis`。
+
+    实验目录 `/tmp/spikes/xref-official-build/trait-gate`，与项目代码无关，未建分支。
+  - **小实验：工作区里加一个开关包能否打开另一个根包的 trait** —— 做法：两个工作区，都含 `Core`、`App`，`Official` 多一个只写 `.package(path: "../Core", traits: [.defaults, "PrivateAnalysis"])` 的 `Enabler`，私有依赖换成本地 git 仓库。结论：trait 跨根包合并，开源工作区完全不碰私有仓库，官方工作区把它解析进自己的锁文件。证据：
+    - 两个 `xcodebuild build` 都 `BUILD SUCCEEDED`；
+    - `OpenSource` 的 Resolved 只有 `Core` / `App`，运行打印 `without analysis`；
+    - `Official` 多出 `private-repo … @ main (3864081)`，运行打印 `with analysis: PrivateAnalysis`。
+
+    目录 `/tmp/spikes/xref-official-build/trait-enabler`。
+  - **小实验：按检出目录是否存在决定依赖（被否的方向）** —— 做法：manifest 用 `FileManager` 判断包外目录，有才加 `.package(path:)` 与 `.define`。结论：默认 manifest 沙盒下 `swift build` 两种情形都对。但 Xcode 按 manifest 文本缓存求值结果（`~/Library/Caches/org.swift.swiftpm/manifests/manifest.db`），目录后出现时会悄悄沿用旧结果。证据：
+    - 先无目录编、再放回目录重编：Resolved 里已列出 `Private`，但 0.8 秒零编译、运行仍打印 `without analysis`；
+    - 单独 `-resolvePackageDependencies` 或 `touch Package.swift` 后依旧；
+    - 只有改动 manifest 的文本才打印 `with analysis`。
+
+    目录 `/tmp/spikes/xref-official-build/path-gate`。
+- **待实现时验证**（推测，已排进验收）：
+  - Xcode 工程（`project.xcproj`）里 target 链接的 package product 是否同样带上合并后的 trait。实验里链接的是 package 自己的 target。
+  - Tuist 4.210.0 生成工程时是否把 trait 变成编译条件。
+  - trait 开关来回切换时，SwiftPM 会不会改写提交的包级锁文件。
+  - `xcodebuild -scmProvider system` 在 GitHub runner 上能否经 git 的 `insteadOf` 读到私有仓库。
+
+## 提议方案
+
+**一个 trait 决定带不带。** RuntimeViewerCore 声明 trait `SwiftDisassembler`，默认关闭：
+
+- 它以 `branch: "main"` 依赖 swift-disassembler。本地模式（`USING_LOCAL_DEPENDENCIES=1`）用检出旁的 `../../swift-disassembler`，与其余本地依赖同一个帮助函数。
+- 只有 `RuntimeViewerCrossReferences` 与它的测试 target 在 trait 打开时依赖 `CrossReferenceAnalysis` 和 `AnnotatedDisassembly`；不再从 MachOSwiftSection 取。
+- trait 关着时 SwiftPM 和 Xcode 都不解析 swift-disassembler，没有访问权的人照常解析与编译。
+- 代码里用 `#if SwiftDisassembler` 判断。trait 名就是编译条件，不另加 define。
+
+**工作区决定是不是官方构建。** 新增本地包 `RuntimeViewerOfficialBuild`，它只做一件事：带着 `SwiftDisassembler` trait 依赖 `../RuntimeViewerCore`。
+
+- Debug、Distribution、Local 三个工作区收录它，是官方工作区；`RuntimeViewer.xcworkspace` 不收录，是开源工作区。
+- trait 在依赖图里合并，所以官方工作区里每个链接 RuntimeViewerCore 的 target 都打开了它，Xcode 工程不用改。
+- Local 工作区另收录 `../swift-disassembler`，用本地检出顶替远端，与另外七个库同一机制。
+- Tuist 工作区也算官方：`Tuist/Package.swift` 带着 trait 依赖 RuntimeViewerCore。
+
+**包级命令行。** RuntimeViewerPackages、RuntimeViewerMCP、RuntimeViewerCommandLine 各声明同名 trait，只用来转交给 RuntimeViewerCore。MCP 的测试 target 另在 trait 下依赖两个 product。
+
+- 官方机器跑包测试时加 `--traits SwiftDisassembler`。
+- 不加时按开源配置编，依赖真实分析的测试按 `RuntimeCrossReferences.isAvailable` 跳过。
+
+**模块分两层，模块和 product 两种构建都在。**
+
+- **始终编译**：线上类型、命令名、命令结构体、客户端方法和 `install()`。
+- **只在 trait 打开时编译**：
+  - `Analysis/` 下的 9 个文件；
+  - `RuntimeFunctionRow` 的两个 `CodeFunction` 初始化方法，挪进 `Analysis/`；
+  - 各命令 `perform(on:)` 的实现。trait 关着时 `perform` 抛错，但实际走不到。
+
+**可用性只有一个开关。** `RuntimeCrossReferences.isAvailable` 是编译期常量，表示这次构建带不带分析。不带时：
+
+- `install()` 不注册任何命令；
+- 客户端方法不发请求，直接抛 `RuntimeCrossReferenceError.unavailableInThisBuild`，因为 XPC 会把没有 handler 的命令丢掉，请求就永远挂着。
+
+只看本机构建：开源版连上官方构建的远端也不显示交叉引用。官方构建的行为一点不变。
+
+**不带分析时隐藏全部入口。** `isAvailable` 为假时：
+
+- **界面**：以下各处都不出现——Edit ▸ Find 下的 Find Call Hierarchy / Find Callees / Find Type References，Find 导航器的三种交叉引用模式，编辑区、Find 结果行和对象菜单里的同名命令，Inspector 的 References 标签，Settings › Search 的 Cross References 一组，引导页里介绍交叉引用的页。
+- **后台工作**：Keep Cross References Ready 视为关闭，预备协调器从不派发命令，Report 也就没有 Cross References 行。
+- **CLI**：callers、callees、references、symbolicate、functions、disassemble 六个子命令从帮助里隐去；直接调用时以 `crossReferencesUnavailable` 失败，说明这个构建不带交叉引用、官方发布版才有。
+- **MCP**：这六个工具挪进一个 `@MCPExtension` 扩展，`isAvailable` 为真时才注册，所以开源版的工具列表里没有它们。
+- **设置**：设置键保留，不迁移。
+
+**依赖版本。**
+
+- 所有钉着 MachOSwiftSection 的锁文件同批前移到删除之后的 `next`：Debug、Distribution 工作区，三个包级锁文件，以及 RuntimeViewerServer 工程内的工作区。
+- swift-disassembler 跟 `main`，记进 Debug、Distribution 工作区的锁文件。`RuntimeViewer.xcworkspace` 的锁文件本来就不受版本控制。
+- `UpdatePackagesScript.sh` 照旧一并更新；读不到私有仓库时提前停下，说明原因。
+- MachOSwiftSection 0.29.0 发版、swift-disassembler 打 tag 之后改成版本号，见后续项。
+
+**构建脚本。**
+
+- **RunScript.sh**：先用 `git ls-remote` 检查能否读 swift-disassembler。读不到时改用 `RuntimeViewer.xcworkspace` 和 Debug 配置编，并说明原因；`--open-source` 强制这样编。
+- **ArchiveScript.sh**：解析与构建都用系统 git（`-scmProvider system`），与 CI 一致；归档后检查 `RuntimeViewerServicePlugin` 里带着分析层，没有就停，与它对 SourceEditor 的检查同一规矩。
+- **BuildJailbrokenIPAScript.sh**：走 Debug 工作区，不用改。
+
+**CI。**
+
+- **release.yml**：在 Run ArchiveScript 之前加一步，用新 secret `SWIFT_DISASSEMBLER_READ_TOKEN` 设 git 的 `url.…insteadOf`，让系统 git 能读私有仓库。
+- **新增 open-source-build.yml**：每次推送 `next` 时在 GitHub 托管的 `xcode-27` runner 上运行，不带任何 secret。它编 `RuntimeViewer.xcworkspace` 的 RuntimeViewer macOS（Debug，不签名），并对 RuntimeViewerCore、RuntimeViewerMCP 跑 `swift build --build-tests`。这两个包有编译期条件；公开仓库的标准 runner 不收费。
+
+**文档**：用户手册、README、各级 AGENTS.md、使用指南、模块地图与 CLI 插件 skill 都写明「交叉引用只在官方构建里」，并写清怎样从源码构建。
+
+### 非目标
+
+- 不按远端 peer 的能力显示入口：功能只属于官方构建，也省掉一套随来源变化的界面逻辑。
+- 不把 RV 的分析层（`Analysis/`）搬进私有仓库：它离开私有库什么也做不了，搬走要新建一个按路径依赖 RuntimeViewerCore 的私有包，构建链复杂得多。
+- 不做二进制分发：swift-disassembler 的公开 API 带着上游库的类型。
+- 不改线上格式和命令名：两种构建之间、与旧版 peer 之间照常互通。
+- 不迁移也不删除设置键：开源版只是不显示，同一份 `settings.json` 在两种构建之间来回用不丢值。
+- 这次不换成版本号依赖：MachOSwiftSection 0.29.0 和 swift-disassembler 的第一个 tag 都还没有。
+
+## 改动地图
+
+| 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
+|---|---|---|---|---|
+| `RuntimeViewerCore/Package.swift` | 修改 | 声明 trait `SwiftDisassembler`；加 swift-disassembler 依赖（`.package(local:remote:)`，远端 `branch: "main"`）；`RuntimeViewerCrossReferences` 与 `RuntimeViewerCrossReferencesTests` 改在 trait 下依赖 swift-disassembler 的两个 product，去掉 MachOSwiftSection 的；119–134 行关于 `MachODisassembly` 的注释改指 swift-disassembler | 私有依赖只在官方构建出现 | 1 |
+| `RuntimeViewerCore/Package.resolved` | 修改 | MachOSwiftSection 前移到删除之后的 `next` | 同名 target 不能共存 | 1 |
+| `RuntimeViewerCrossReferences/RuntimeCrossReferences.swift` · `RuntimeCrossReferences` | 修改 | 加 `isAvailable`；`install()` 只在 `#if SwiftDisassembler` 下注册命令 | 唯一的可用性开关 | 1 |
+| `RuntimeViewerCrossReferences/RuntimeEngine+CrossReferences.swift` · `checkCrossReferencesAreServed` | 修改 | 先判 `isAvailable`，否则抛 `unavailableInThisBuild`、不派发；读文件的引擎照旧抛 `unknownCommand` | XPC 会丢弃没有 handler 的命令 | 1 |
+| `RuntimeViewerCrossReferences/Models/RuntimeCrossReferenceError.swift` | 修改 | 新 case `unavailableInThisBuild` 及其说明文字 | CLI 与测试要能分辨「构建不带」和「来源不支持」 | 1 |
+| `RuntimeViewerCrossReferences/Models/RuntimeFunctionRow.swift` | 修改 | 移走两个以 `CodeFunction` 为参数的初始化方法与 `Mention.init(_:)`，删掉 `import CrossReferenceAnalysis` | `Models/` 不再碰私有库 | 1 |
+| `RuntimeViewerCrossReferences/Analysis/RuntimeFunctionRow+CodeFunction.swift` | 新增 | 接收上一行移走的初始化方法，整文件 `#if SwiftDisassembler` | 同上 | 1 |
+| `RuntimeViewerCrossReferences/Analysis/*.swift`（9 个） | 修改 | 整文件包进 `#if SwiftDisassembler` | 分析层只在官方构建编译 | 1 |
+| `RuntimeViewerCrossReferences/RuntimeCrossReferences+Commands.swift`、`+SpanningCommands.swift` | 修改 | 引用分析层的 `perform(on:)` 实现包进 `#if`，`#else` 抛 `unavailableInThisBuild` | 命令结构体是请求的线上格式，两种构建都要 | 1 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/` 中 import 两个 product 的 4 个文件（FunctionCatalog、Matching、Preparation、Query） | 修改 | 整文件 `#if SwiftDisassembler` | 开源配置下没有这两个模块 | 1 |
+| 同目录里依赖真实 handler 或断言 `unknownCommand` 的测试（InstalledCrossReferenceCommands、RuntimeCrossReferencesInstallation、FileEngineCrossReferences、SharedCacheRouting） | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下行为不同 | 1 |
+| `RuntimeViewerCore/Tests/RuntimeViewerCrossReferencesTests/RuntimeCrossReferencesAvailabilityTests.swift` | 新增 | 两种配置各自断言 `isAvailable`、`install()` 注册的命令，以及客户端方法在开源配置下抛 `unavailableInThisBuild` 且不派发 | 把开关的语义钉住 | 1 |
+| `RuntimeViewerOfficialBuild/Package.swift`、`Sources/RuntimeViewerOfficialBuild/RuntimeViewerOfficialBuild.swift` · `RuntimeViewerOfficialBuild` | 新增 | 带 `SwiftDisassembler` trait 依赖 `../RuntimeViewerCore`；一个空 target | 官方工作区的开关 | 2 |
+| `RuntimeViewer-Debug.xcworkspace/contents.xcworkspacedata`、`RuntimeViewer-Distribution.xcworkspace/contents.xcworkspacedata` | 修改 | 加 `group:RuntimeViewerOfficialBuild` | 这两个工作区算官方 | 2 |
+| `RuntimeViewer-Local.xcworkspace/contents.xcworkspacedata` | 修改 | 加 `group:RuntimeViewerOfficialBuild` 与 `group:../swift-disassembler` | 本地检出顶替远端 | 2 |
+| `RuntimeViewerPackages/Package.swift`、`RuntimeViewerCommandLine/Package.swift` | 修改 | 声明 trait `SwiftDisassembler`，按条件转交给 `../RuntimeViewerCore` | 包级 `swift test --traits` 能带上分析 | 2 |
+| `RuntimeViewerMCP/Package.swift` | 修改 | 同上；另在 trait 下加 swift-disassembler 依赖，给 `RuntimeViewerMCPBridgeTests` 加两个 product | `MCPCrossReferenceToolTests` import 它们 | 2 |
+| 锁文件：Debug、Distribution 工作区，`RuntimeViewerPackages`、`RuntimeViewerCommandLine` 包级，`RuntimeViewerServer.xcodeproj` 内的工作区 | 修改 | MachOSwiftSection 前移；Debug、Distribution 新增 swift-disassembler 与它带来的传递依赖 | 同名 target 不能共存；官方构建记下私有包的版本 | 2 |
+| 两台 Mac 的 `.worktrees/swift-disassembler` 链接（不进版本控制） | 新增 | 与另外七个本地依赖的链接同样建一次 | Local 工作区与 `USING_LOCAL_DEPENDENCIES` 要用 | 2 |
+| `RuntimeViewerAppCore/Find/Query/FindMode.swift` · `FindMode` | 修改 | 加 `availableCases`：不可用时去掉三种交叉引用模式；列模式的地方改用它 | 开源版隐藏入口 | 3 |
+| `RuntimeViewerAppCore/Find/Query/FindModePath.swift` | 修改 | 模式路径菜单只列 `availableCases` | 同上 | 3 |
+| `RuntimeViewerAppCore/ContextMenus/RuntimeObjectAction.swift`、`ViewModel+RuntimeObjectAction.swift` | 修改 | Find Type References 只在可用时提供 | 同上，侧栏、Inspector、标签与 iOS 的对象菜单都走这里 | 3 |
+| `RuntimeViewerAppCore/BackgroundWork/CrossReferencePreparation/CrossReferencePreparationCoordinator.swift` · 是否开启（177 行一带） | 修改 | 开启 = `isAvailable` 且设置打开 | 开源版从不派发准备命令 | 3 |
+| `RuntimeViewerAppCore/Reports/ReportTreeBuilder.swift`、`ReportViewModel.swift` | 修改 | 不可用时不建 Cross References 行 | 同上 | 3 |
+| `RuntimeViewerAppCore/App/OnboardingCatalog.swift` | 修改 | 介绍交叉引用的页只在可用时出现 | 同上 | 3 |
+| `RuntimeViewerUsingAppKit/…/App/MainMenuController.swift` | 修改 | 三个 Find 菜单项只在可用时插入 | 同上 | 3 |
+| `RuntimeViewerUsingAppKit/…/Main/MainWindowController.swift` | 修改 | 三个 action 在不可用时验证为不可用 | 防止快捷键绕过隐藏的菜单 | 3 |
+| `RuntimeViewerUsingAppKit/…/Content/ContentTextViewController.swift`、`Find/FindViewController.swift` | 修改 | 编辑区与 Find 结果行的右键菜单只在可用时加交叉引用项 | 开源版隐藏入口 | 3 |
+| `RuntimeViewerUsingAppKit/…/Inspector/InspectorRuntimeObjectCoordinator.swift` · `TabConfiguration` | 修改 | `needsReferences` 加上 `isAvailable` | References 标签不出现 | 3 |
+| `RuntimeViewerSettingsUI/Components/SearchSettingsView.swift` · `SearchSettingsView` | 修改 | 不可用时不显示 Cross References 一组 | 开源版隐藏入口 | 3 |
+| `RuntimeViewerPackages/Package.swift` · `RuntimeViewerSettingsUI` | 修改 | 加 `RuntimeViewerCrossReferences` 依赖 | 读 `isAvailable` | 3 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/` 中依赖真实交叉引用结果的测试 | 修改 | 加 `.enabled(if: RuntimeCrossReferences.isAvailable)` | 开源配置下没有结果 | 3 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CrossReferenceAvailabilityTests.swift` | 新增 | 两种配置下 `FindMode.availableCases`、对象菜单、预备协调器与 Report 树的断言 | 把隐藏规则钉住 | 3 |
+| `RuntimeViewerCommandLineInterface/CommandLine/Subcommands.swift` · Callers、Callees、References、Symbolicate、Functions、Disassemble | 修改 | `CommandConfiguration(shouldDisplay: RuntimeCrossReferences.isAvailable)` | 帮助里隐去 | 4 |
+| `RuntimeViewerCommandLineInterface/Execution/CommandExecutor.swift` | 修改 | `unavailableInThisBuild` 映射成 `crossReferencesUnavailable`，说明是构建不带 | 调用时给出明确原因 | 4 |
+| `RuntimeViewerCommandLine/Tests/RuntimeViewerCommandLineTests/CrossReferenceCommandTests.swift` | 修改 | 真实查询的测试按 `isAvailable` 启用；新增开源配置下的帮助与报错测试 | 把命令行的行为钉住 | 4 |
+| `RuntimeViewerMCPBridge/MCPBridgeServer.swift` | 修改 | 移走六个交叉引用工具和只为它们服务的私有辅助方法 | `@MCPServer` 跳过 `#if` 里的成员 | 4 |
+| `RuntimeViewerMCPBridge/MCPBridgeServer+CrossReferences.swift` | 新增 | `@MCPExtension("CrossReferences") extension MCPBridgeServer`，收下这六个工具 | 能按条件注册 | 4 |
+| `RuntimeViewerMCPBridge/MCPService.swift` | 修改 | 创建 `MCPBridgeServer` 后，`isAvailable` 为真时注册这个扩展 | 开源版的工具列表里没有它们 | 4 |
+| `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPCrossReferenceToolTests.swift` | 修改 | 整文件 `#if SwiftDisassembler`；新增工具列表在两种配置下的断言 | 开源配置下没有那两个模块 | 4 |
+| `RunScript.sh` | 修改 | 检查能否读 swift-disassembler，读不到时改编 `RuntimeViewer.xcworkspace` 的 Debug 配置；新参数 `--open-source` | 贡献者也能用脚本编 | 5 |
+| `ArchiveScript.sh` | 修改 | 解析与构建加 `-scmProvider system`；归档后检查分析层在 App 里 | 发版不能漏掉功能；与 CI 的取包方式一致 | 5 |
+| `UpdatePackagesScript.sh` | 修改 | 先检查能否读 swift-disassembler，读不到就停下并说明 | 否则官方工作区解析失败、只留一句含糊的报错 | 5 |
+| `Tuist/Package.swift` | 修改 | RuntimeViewerCore 的 path 依赖带 `SwiftDisassembler` trait；本地模式加 swift-disassembler | Tuist 工作区算官方 | 6 |
+| `Tuist.swift` · `sourceDependencyTargetNames`；`Tuist/ProjectDescriptionHelpers/LocalPackages.swift` | 修改 | 删掉 MachOSwiftSection 已没有的 `SwiftCodeReferences`、`CrossReferenceAnalysis`、`AnnotatedDisassembly`；列上 swift-disassembler 的 target | `./TuistScript.sh check` 按清单核对 | 6 |
+| `TuistScript.sh` · `SOURCE_DEPENDENCIES` | 修改 | 加 `swift-disassembler` | 它常与 RV 一起改，按源码编 | 6 |
+| `.github/workflows/release.yml` | 修改 | Run ArchiveScript 之前加一步：用 `SWIFT_DISASSEMBLER_READ_TOKEN` 设 git `insteadOf` | job 自己的 token 读不到私有仓库 | 7 |
+| `.github/workflows/open-source-build.yml` | 新增 | 每次推送 `next`，不带 secret 编开源工作区的 App 与两个包的测试目标 | 开源配置平时没人编，靠它守住 | 7 |
+| GitHub 仓库 secret `SWIFT_DISASSEMBLER_READ_TOKEN` | 新增（用户建） | 对 swift-disassembler 只读的细粒度 token | 两个私有仓库所有者不同 | 7 |
+| 根 `AGENTS.md` | 修改 | Build Commands 写明哪些工作区是官方的；Testing 加 `--traits SwiftDisassembler`；Package Structure 里 `RuntimeViewerCrossReferences` 改为基于 swift-disassembler、只在官方构建带分析；*Injection commands* 补一句开源构建里 `install()` 不注册命令；Dependency floors 加 swift-disassembler 一条；Tuist 一节的源码依赖加 swift-disassembler | 规则跟着改 | 8 |
+| `RuntimeViewerCore/Sources/AGENTS.md`、`RuntimeViewerPackages/Tests/AGENTS.md` | 修改 | 分析层只在 trait 下编译；依赖真实分析的测试用 `.enabled(if:)` | 写给以后改这块的人 | 8 |
+| `Documentations/Guides/LocalDependencies.md`、`Documentations/Guides/TuistDevelopment.md`、`Documentations/Guides/CommandLineInterface.md` | 修改 | 第八个本地依赖链接；Tuist 的 trait；CLI 子命令只在官方构建里 | 同上 | 8 |
+| `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCrossReferences.md` | 修改 | 两层结构与 trait | 同上 | 8 |
+| `Documentations/Wiki/Find-and-Cross-References.md`、`Command-Line-Interface.md`、`MCP-Integration.md`、`Settings-Reference.md`、`Troubleshooting.md` | 修改 | 注明只在官方发布版里；Troubleshooting 加「自己编的版本没有交叉引用」 | 用户手册 | 8 |
+| `README.md` | 修改 | 新增 Building from Source 一节：打开 `RuntimeViewer.xcworkspace`；交叉引用与 SourceEditor 只在官方发布版里 | 对外说明 | 8 |
+| `AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md` 与两份插件 manifest | 修改 | 六个子命令只在官方构建里；`version` 加一 | 规则要求改 skill 必须升版本 | 8 |
+| `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | 8 |
+
+## 架构图
+
+依赖图与工作区：
+
+```text
+RuntimeViewerCore                                   traits: + SwiftDisassembler (off by default)
+  RuntimeViewerCrossReferences
+-   ──> MachOSwiftSection: CrossReferenceAnalysis, AnnotatedDisassembly        (pinned at f3d72924)
++   ──> swift-disassembler (branch main): CrossReferenceAnalysis,
++                                         AnnotatedDisassembly               [only when SwiftDisassembler]
++ RuntimeViewerOfficialBuild ──> RuntimeViewerCore (traits: SwiftDisassembler)
+~ RuntimeViewerPackages / RuntimeViewerMCP / RuntimeViewerCommandLine
++   trait SwiftDisassembler ──> forwards to RuntimeViewerCore                 (SwiftPM command line only)
+
+Workspaces
+  RuntimeViewer.xcworkspace            open source   (no OfficialBuild: swift-disassembler never resolved)
+~ RuntimeViewer-Debug.xcworkspace      official      + RuntimeViewerOfficialBuild
+~ RuntimeViewer-Distribution...        official      + RuntimeViewerOfficialBuild
+~ RuntimeViewer-Local.xcworkspace      official      + RuntimeViewerOfficialBuild, + ../swift-disassembler
+~ RuntimeViewer-Tuist.xcworkspace      official      Tuist/Package.swift enables the trait
+```
+
+模块分层：
+
+```text
+RuntimeViewerCrossReferences
+  Models/                                   always         (wire types)
+~   RuntimeFunctionRow                      always         - CodeFunction initializers
+  RuntimeCrossReferences+CommandNames       always
+~ RuntimeCrossReferences+Commands           always         perform(on:) body: #if SwiftDisassembler
+~ RuntimeEngine+CrossReferences (client)    always         + throws unavailableInThisBuild when !isAvailable
+~ RuntimeCrossReferences.install()          always         registers commands only #if SwiftDisassembler
++ RuntimeCrossReferences.isAvailable        always
+~ Analysis/ (9 files)                       #if SwiftDisassembler
++ Analysis/RuntimeFunctionRow+CodeFunction  #if SwiftDisassembler
+```
+
+开源构建里一次调用怎么走：
+
+```text
+Find / Inspector / menus / CLI / MCP
+  └─ entry hidden: RuntimeCrossReferences.isAvailable == false
+any remaining caller ──> RuntimeEngine.callers(...)            (and the other nine client methods)
+  └─ checkCrossReferencesAreServed
+       ├─ !isAvailable    ──> throw RuntimeCrossReferenceError.unavailableInThisBuild   (no dispatch)
+       ├─ source is .file ──> throw RuntimeNetworkRequestError.unknownCommand           (unchanged)
+       └─ dispatch        ──> handler in the serving process                            (official builds)
+```
+
+## 界面原型图
+
+开源构建里只是去掉入口，不新增也不改排布；官方构建不变。Inspector 是唯一少了一块可见区域的地方：
+
+```text
+┌─ InspectorRuntimeObjectTabViewController ───────────────────────────────┐
+│ [Hierarchy] [Relationships] [Specialization] [- References]             │
+├─────────────────────────────────────────────────────────────────────────┤
+│ selected tab's view controller                                          │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+层级树（`-` 表示开源构建里不出现，`~` 表示内容按 `isAvailable` 过滤）：
+
+```text
+  MainMenu
+    Edit ▸ Find
+      Find in Searchable Images
+-     Find Call Hierarchy                  action: MainWindowController (cross-reference find)
+-     Find Callees
+-     Find Type References
+  MainWindowController : NSWindowController
+    Find navigator
+      FindViewController : NSViewController
+~       mode path : NSPopUpPathControl     items: FindMode.availableCases
+~       result row menu                    - Find Call Hierarchy / Find Callees / Find Type References
+    Report navigator
+~     report outline                       - ReportNode.crossReferences   (ReportTreeBuilder)
+    Editor area
+      ContentTextViewController : NSViewController
+~       context menu                       - cross-reference items
+~   object menus (sidebar, Inspector, tabs) - Find Type References          (RuntimeObjectAction)
+    Inspector
+~     InspectorRuntimeObjectTabViewController
+-       InspectorReferencesViewController  tab .references; needsReferences requires isAvailable
+  Settings window › Search
+~   SearchSettingsView : View
+-     Section "Cross References"           Keep Cross References Ready, size limit, concurrent scans
+  Onboarding
+~   OnboardingCatalog                      - pages introducing cross references
+```
+
+## 详细设计
+
+RuntimeViewerCore 的 manifest（只列改动的部分）：
+
+```swift
+let package = Package(
+    name: "RuntimeViewerCore",
+    // platforms, products as before
+    traits: [
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Builds cross references and disassembly on the private swift-disassembler package. Only official builds enable it."
+        ),
+    ],
+    dependencies: [
+        // ... the others as before
+        .package(
+            local: .package(path: "../../swift-disassembler", isRelative: true),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
+                branch: "main"
+            ),
+        ),
+    ],
+    targets: [
+        .target(
+            name: "RuntimeViewerCrossReferences",
+            dependencies: [
+                "RuntimeViewerCore",
+                .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .product(name: "AnnotatedDisassembly", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .product(name: "Demangling", package: "swift-demangling"),
+                .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
+            ],
+        ),
+        // RuntimeViewerCrossReferencesTests: the same two conditional products
+    ],
+)
+```
+
+开关包，整个 manifest：
+
+```swift
+// swift-tools-version: 6.2
+import PackageDescription
+
+// The official workspaces (Debug, Distribution, Local) contain this package and
+// RuntimeViewer.xcworkspace does not. Its one job is to turn RuntimeViewerCore's
+// SwiftDisassembler trait on; traits merge across the graph, so every target in
+// the workspace then links RuntimeViewerCore with cross references.
+let package = Package(
+    name: "RuntimeViewerOfficialBuild",
+    platforms: [.macOS(.v10_15), .iOS(.v13), .macCatalyst(.v13), .tvOS(.v13), .watchOS(.v6), .visionOS(.v1)],
+    products: [.library(name: "RuntimeViewerOfficialBuild", targets: ["RuntimeViewerOfficialBuild"])],
+    dependencies: [
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"]),
+    ],
+    targets: [
+        .target(name: "RuntimeViewerOfficialBuild", dependencies: [
+            .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
+        ]),
+    ],
+)
+```
+
+另外三个包转交 trait（以 RuntimeViewerPackages 为例）：
+
+```swift
+traits: [
+    .trait(name: "SwiftDisassembler", description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."),
+],
+dependencies: [
+    .package(
+        path: "../RuntimeViewerCore",
+        traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]
+    ),
+    // ...
+],
+```
+
+可用性与注册：
+
+```swift
+public enum RuntimeCrossReferences {
+    /// Whether this build carries the cross-reference analysis.
+    ///
+    /// Official builds do; a build from the public sources does not, and then
+    /// nothing installs the commands and every client method throws
+    /// `RuntimeCrossReferenceError.unavailableInThisBuild` without asking the
+    /// engine. An engine of an official build can still answer that it cannot
+    /// serve cross references (a file, a peer built before them).
+    #if SwiftDisassembler
+    public static let isAvailable = true
+    #else
+    public static let isAvailable = false
+    #endif
+
+    public static func install() {
+        #if SwiftDisassembler
+        RuntimeEngine.addCommandExtension(named: commandExtensionName) { registrar in
+            // the ten registrations, unchanged
+        }
+        #endif
+    }
+}
+```
+
+```swift
+public enum RuntimeCrossReferenceError: Error {
+    // ... the existing cases
+    /// This build of RuntimeViewer does not include cross references;
+    /// official releases do.
+    case unavailableInThisBuild
+}
+```
+
+```swift
+extension RuntimeEngine {
+    fileprivate func checkCrossReferencesAreServed(_ commandName: RuntimeEngine.CommandName) throws {
+        // Never dispatch in a build without the analysis: over XPC a command the
+        // serving process has no handler for is dropped, not answered.
+        guard RuntimeCrossReferences.isAvailable else {
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+        }
+        guard case .file = source else { return }
+        throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
+    }
+}
+```
+
+命令实现（每个命令同样写法）：
+
+```swift
+func perform(on engine: RuntimeEngine) async throws -> RuntimeCrossReferenceQueryResult {
+    #if SwiftDisassembler
+    try await CrossReferenceQuery(engine: engine).callees(of: subject, options: options)
+    #else
+    // Unreachable: install() registers no command in this build.
+    throw RuntimeCrossReferenceError.unavailableInThisBuild
+    #endif
+}
+```
+
+`FindMode`：
+
+```swift
+extension FindMode {
+    /// The modes this build offers: without cross references, Call Hierarchy,
+    /// Callees and Type References are left out.
+    public static var availableCases: [FindMode] {
+        allCases.filter { $0.crossReferenceDirection == nil || RuntimeCrossReferences.isAvailable }
+    }
+}
+```
+
+CLI 子命令（六个同样写法）：
+
+```swift
+public static let configuration = CommandConfiguration(
+    abstract: "…",  // unchanged
+    shouldDisplay: RuntimeCrossReferences.isAvailable
+)
+```
+
+`CommandExecutor` 现有的 `catch let error as RuntimeCrossReferenceError` 里有一个穷尽的 `switch`，新 case 加在那里：
+
+```swift
+case .unavailableInThisBuild:
+    throw CommandFailure(
+        code: .crossReferencesUnavailable,
+        message: "This build of RuntimeViewer does not include cross references; official releases do."
+    )
+```
+
+MCP：六个工具原样搬进扩展，服务器创建后按条件注册：
+
+```swift
+@MCPExtension("CrossReferences")
+extension MCPBridgeServer {
+    @MCPTool(hints: [.readOnly])
+    func callers(windowIdentifier: String, target: String, isSelector: Bool = false, imagePath: String? = nil, imageName: String? = nil, scope: String? = nil, receiverClassName: String? = nil, limit: Int? = nil) async throws -> MCPCrossReferencesResponse
+    // callees, typeReferences, symbolicate, functions, disassemble
+}
+
+// MCPService
+let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
+if RuntimeCrossReferences.isAvailable {
+    MCPBridgeServer.CrossReferences.register(in: mcpServer)
+}
+```
+
+`release.yml` 新增的一步：
+
+```yaml
+- name: Allow reading swift-disassembler
+  # Official builds resolve the private package swift-disassembler. The job's own token
+  # cannot read it; this token is a fine-grained one with read access to that repository only.
+  env:
+    TOKEN: ${{ secrets.SWIFT_DISASSEMBLER_READ_TOKEN }}
+  run: |
+    git config --global \
+      url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/swift-disassembler".insteadOf \
+      "https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+```
+
+结尾的 Clean up secrets 一步同时删掉这条 git 配置。
+
+`open-source-build.yml`：
+
+```yaml
+name: Open-source build
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: '27.2'
+      - name: Build the app from RuntimeViewer.xcworkspace
+        run: |
+          xcodebuild build -workspace RuntimeViewer.xcworkspace -scheme "RuntimeViewer macOS" \
+            -configuration Debug -destination 'generic/platform=macOS' \
+            -IDEEnableNewPackagePIFBuilder=NO CODE_SIGNING_ALLOWED=NO
+      - name: Build the tests of the packages with compile-time conditions
+        run: |
+          (cd RuntimeViewerCore && swift build --build-tests)
+          (cd RuntimeViewerMCP && swift build --build-tests)
+```
+
+是否要额外安装 iOS / Mac Catalyst 平台，以 `release.yml` 的做法为准，实现时照抄。
+
+`RunScript.sh` 的访问检查：
+
+```bash
+# Official builds resolve the private package swift-disassembler; without read
+# access the Debug workspace cannot resolve, so build the open-source workspace.
+if ! $OPEN_SOURCE && ! GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code \
+        https://github.com/MxIris-Reverse-Engineering/swift-disassembler HEAD > /dev/null 2>&1; then
+    warn "cannot read swift-disassembler: building RuntimeViewer.xcworkspace (Debug) without cross references"
+    OPEN_SOURCE=true
+fi
+if $OPEN_SOURCE; then
+    WORKSPACE="RuntimeViewer.xcworkspace"
+    CONFIGURATION="Debug"
+fi
+```
+
+`ArchiveScript.sh` 的检查：swift-disassembler 的 Swift 符号带着模块名，所以只看服务插件的二进制里有没有它的符号。插件在 App 包里的确切路径，实现时以产物为准：
+
+```bash
+plugin_binary="$APP_PATH/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+nm -U "$plugin_binary" 2>/dev/null | grep -q "22CrossReferenceAnalysis" \
+    || fail "official builds must carry cross references, and the service plugin has no CrossReferenceAnalysis code"
+```
+
+## 影响
+
+### 用户可见变化
+
+- 官方发布版：没有变化。交叉引用的所有入口照旧。
+- 用公开源码在 `RuntimeViewer.xcworkspace` 里编的版本（或无访问权时的 `RunScript.sh`）：
+  - **界面里不出现的入口**：Edit ▸ Find 下的三个交叉引用菜单项，Find 导航器的 Call Hierarchy、Callees、Type References 三种模式，各处右键菜单里的同名命令，Inspector 的 References 标签，Settings › Search 的 Cross References 一组，Report 的 Cross References 行，引导里介绍交叉引用的页。
+  - **命令行**：`runtime-viewer-cli` 的 callers、callees、references、symbolicate、functions、disassemble 不出现在帮助里；直接调用时以 `crossReferencesUnavailable` 失败，并说明官方发布版才有。
+  - **MCP**：Callers、Callees、TypeReferences、Symbolicate、Functions、Disassemble 六个工具不出现。
+- 替代路径：要用交叉引用就装官方发布版。
+
+### 可发现性
+
+- README 新增 Building from Source 一节，写明交叉引用和 SourceEditor 只在官方发布版里。用户手册的 Find and Cross References、Command Line Interface、MCP Integration 三页开头各有一句说明，Troubleshooting 收一条「自己编的版本没有交叉引用」。
+- 官方构建里功能默认开着，与现在一致；开源构建里没有可开的开关。
+
+### 数据与配置兼容
+
+- 设置里的三个交叉引用键（`isCrossReferencePreparationEnabled`、`crossReferenceResidentByteLimitMegabytes`、`maximumConcurrentCrossReferenceScans`）保留。开源构建只是不显示、不读它们，同一份 `settings.json` 在两种构建之间切换不丢值，不需要迁移。
+- 派生数据不变：交叉引用本来就不存盘。
+
+### 平台与最低版本
+
+最低系统版本不变。iOS、越狱 iOS 与 visionOS 也走同一个开关：用 Debug 或 Distribution 工作区编的官方版照旧带交叉引用，用 `RuntimeViewer.xcworkspace` 编的同样隐藏入口。iOS 的入口都来自 AppCore（`FindMode`、`RuntimeObjectAction`），所以不需要单独改动。
+
+### 发布
+
+- 需要新的仓库 secret `SWIFT_DISASSEMBLER_READ_TOKEN`：一个只对 swift-disassembler 有只读权限的细粒度 token，所有者是 MxIris-Reverse-Engineering。用户建好之前，release workflow 解析依赖会失败。
+- `ArchiveScript.sh` 解析与构建改走系统 git（`-scmProvider system`），归档后多一项检查。公证、entitlement、隐私清单与 Sparkle 都不变。
+- 本地发版演练与 CI 一样，需要能读 swift-disassembler。两台 Mac 都已经能读。
+
+## 落地步骤
+
+1. **RuntimeViewerCore 改接 swift-disassembler 并分层** —— 改动地图里步骤 1 的各行
+   - 依赖：无
+   - 行为：`crossReferencesAreAvailableOnlyWithTheSwiftDisassemblerTrait`、`installRegistersNoCommandWithoutTheTrait`、`clientMethodsThrowUnavailableInThisBuildWithoutDispatching`、`fileEnginesStillAnswerUnknownCommandInOfficialBuilds`、`modelsCompileWithoutCrossReferenceAnalysis`
+   - 验收：在 `RuntimeViewerCore` 里：
+     - 不带 trait 跑 `swift build --build-tests` → 退出码 0，`swift package show-dependencies` 里没有 swift-disassembler；
+     - 不带 trait 跑 `swift test --filter RuntimeViewerCrossReferencesTests` → 退出码 0，可用性测试按开源配置通过；
+     - `swift test --traits SwiftDisassembler --filter RuntimeViewerCrossReferencesTests` → 退出码 0，原有交叉引用测试全部运行并通过。
+   - 证据：（实现时填）
+
+2. **开关包、官方工作区与锁文件** —— 改动地图里步骤 2 的各行
+   - 依赖：步骤 1
+   - 行为：`debugDistributionAndLocalWorkspacesResolveSwiftDisassembler`、`theOpenSourceWorkspaceNeverResolvesSwiftDisassembler`、`packageTestsTakeTheTraitThroughForwarding`
+   - 验收：
+     - 在 Ultra 上对 Debug 工作区 `xcodebuild -resolvePackageDependencies` → Resolved 列出 swift-disassembler；对 `RuntimeViewer.xcworkspace` → 不列。
+     - 经 ssh 在 Ultra 上 `./RunScript.sh --no-launch` → 退出码 0，构建日志里 `RuntimeViewerCrossReferences` 的编译命令带 `-DSwiftDisassembler`。这一条同时验证非交互会话能经 Xcode 读私有仓库，以及 Xcode 工程 target 链接到的是打开了 trait 的模块。
+     - trait 开关来回切换各跑一次包级 `swift build` → `git status` 显示提交的包级锁文件不变。
+   - 证据：（实现时填）
+
+C1. **检查点：官方构建的交叉引用照常可用** —— 依赖：步骤 1、2
+   - 验收：在 Ultra 上启动步骤 2 编出的 App（用户这台开着 RV 时不在这台启），用内嵌的 `runtime-viewer-cli` 对 My Mac 跑 `callers '-[NSView setNeedsDisplay:]'` 与 `disassemble`。两条都退出码 0，各有结果行，反汇编带 swift-disassembler 0002 的跳入来源注释。
+   - 证据：（实现时填）
+
+3. **开源构建隐藏 App 与 AppCore 里的入口** —— 改动地图里步骤 3 的各行
+   - 依赖：步骤 1
+   - 行为：`findModesLeaveOutCrossReferenceModesWhenUnavailable`、`objectMenusLeaveOutFindTypeReferencesWhenUnavailable`、`preparationNeverDispatchesWhenUnavailable`、`reportTreeHasNoCrossReferencesRowWhenUnavailable`、`inspectorHasNoReferencesTabWhenUnavailable`、`officialBuildsKeepEveryEntry`
+   - 验收：
+     - 在 `RuntimeViewerPackages` 里，不带 trait 与带 `--traits SwiftDisassembler` 各跑一次 `swift test --filter 'RuntimeViewerAppCoreTests|RuntimeViewerAppUITests'` → 退出码都是 0。
+     - 要你看：开源工作区编的 App 里，Edit ▸ Find、Find 导航器的模式路径、Inspector 的标签、Settings › Search 都没有交叉引用；官方版都在。
+   - 证据：（实现时填）
+
+4. **CLI 与 MCP** —— 改动地图里步骤 4 的各行
+   - 依赖：步骤 1
+   - 行为：`crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable`、`aCrossReferenceSubcommandFailsWithCrossReferencesUnavailableWhenUnavailable`、`mcpToolListOmitsCrossReferenceToolsWhenUnavailable`、`mcpToolListIncludesThemInOfficialBuilds`
+   - 验收：
+     - 在 `RuntimeViewerCommandLine` 里不带 trait `swift build` 出的 `runtime-viewer-cli`：`--help` 不列六个子命令；`callers '-[NSView setNeedsDisplay:]'` 以 `crossReferencesUnavailable` 的退出码失败，信息说明官方发布版才有。
+     - 带 trait 编出的 `--help` 列出它们。
+     - 两个包的测试在两种配置下退出码都是 0。
+   - 证据：（实现时填）
+
+5. **构建脚本** —— 改动地图里步骤 5 的各行
+   - 依赖：步骤 2
+   - 行为：`runScriptFallsBackToTheOpenSourceWorkspaceWithoutAccess`、`runScriptOpenSourceFlagForcesIt`、`archiveScriptStopsWhenThePluginLacksCrossReferences`、`updatePackagesStopsWithoutAccess`
+   - 验收：
+     - `./RunScript.sh --open-source --dry-run` → 打印的命令用 `RuntimeViewer.xcworkspace` 与 `-configuration Debug`。
+     - 把 `ArchiveScript.sh` 的插件检查函数分别对步骤 2 的官方产物和开源工作区的产物跑 → 前者通过，后者打出那条失败信息。
+     - 用一个读不到的地址临时替换 `UpdatePackagesScript.sh` 的检查目标跑 `--dry-run` → 停下并说明原因。
+   - 证据：（实现时填）
+
+6. **Tuist 工作区** —— 改动地图里步骤 6 的各行
+   - 依赖：步骤 2
+   - 行为：`tuistWorkspaceBuildsCrossReferencesWithTheTrait`、`tuistCheckAcceptsTheNewTargetLists`
+   - 验收：在 Ultra 上 `TUIST_SCRIPT_ROOT=… queued-build ./TuistScript.sh check` → 退出码 0；`./TuistScript.sh build --configuration Debug-arm64e` → 退出码 0，`RuntimeViewerCrossReferences` 的编译命令带 `-DSwiftDisassembler`。如果 Tuist 不把 trait 变成编译条件，就在 `Tuist/Package.swift` 里给这个 target 加同名 define，并在决策日志记一行。
+   - 证据：（实现时填）
+
+7. **CI** —— 改动地图里步骤 7 的各行
+   - 依赖：步骤 2、3、4、5；secret `SWIFT_DISASSEMBLER_READ_TOKEN` 由用户建好
+   - 行为：`openSourceWorkflowBuildsWithoutSecrets`、`releaseWorkflowResolvesSwiftDisassemblerWithTheToken`
+   - 验收：
+     - 功能分支上 `gh workflow run open-source-build.yml --ref <分支>`，再 `gh run watch` → 成功。
+     - `gh workflow run release.yml --ref <分支> -f create_release=false` 的演练里，Run ArchiveScript 一步的解析输出列出 swift-disassembler，归档检查通过。
+   - 证据：（实现时填）
+
+8. **文档** —— 改动地图里步骤 8 的各行
+   - 依赖：步骤 1–7
+   - 行为：`everyDocumentDescribingCrossReferencesSaysOfficialBuildsOnly`、`wikiLinksResolve`、`pluginVersionBumped`
+   - 验收：
+     - 照 `wiki.yml` 的链接检查命令在本地跑 → 退出码 0。
+     - `grep -rn "CrossReferenceAnalysis" AGENTS.md Documentations/Guides Documentations/ModuleMaps` 里不再有「来自 MachOSwiftSection」的说法。
+     - 两份插件 manifest 的 `version` 一致且比改动前大。
+   - 证据：（实现时填）
+
+C2. **检查点：两种构建端到端** —— 依赖：步骤 1–8
+   - 验收：在 Ultra 上，开源工作区的 App（Debug，不签名）与 `./RunScript.sh --no-launch` 的官方 App 都构建成功。对两个产物跑步骤 5 的插件检查 → 结果与构建种类相符；开源 workflow 在合入 `next` 后的第一次推送上通过。
+   - 证据：（实现时填）
+
+## 实测结果
+
+实现后填写。
+
+## 后续项
+
+- MachOSwiftSection 0.29.0 发版、swift-disassembler 打出第一个 tag 后，RV 对两者改用版本号（`from:`）。到时 RuntimeViewerCore 对 MachOSwiftSection 的 `branch: "next"` 要一并改，否则根包的分支要求与 swift-disassembler 的版本要求要再核对一次能否解析。
+- MachOKitExtensions 4.0.0、MachOObjCSection 下一个破坏性版本删掉各自冻结的交叉引用模块后，核对 RV 是否还引用它们。目前 RV 只经 swift-disassembler 间接用到。
+
+## 决策日志
+
+| 日期 | 变更 | 说明 |
+|------|------|------|
+| 2026-12-15 | Created as Draft | 交叉引用与反汇编的库从开源的 MachOSwiftSection 移进私有的 swift-disassembler，RV 要改接它，且只在官方构建里带这个功能 |
+| 2026-12-15 | 档位：完整档 | 改的是构建与依赖结构、工作区分工与 CI |
+| 2026-12-15 | 可选工序：用了带验收、独立方案对比、做小实验 | — |
+| 2026-12-15 | 独立方案对比：差异 5 处，问用户 2 处，查证吸收 3 处，转小实验 1 处 | 两版的主体一致：模块保留、分析层按条件编译、隐藏入口、CI 取包。吸收的是：两个 `CodeFunction` 初始化方法要挪进分析层；用显式条件而不用 `canImport`；CLI 子命令隐藏但调用时明确报错。对方担心的 manifest 缓存转成了小实验 |
+| 2026-12-15 | 开源构建隐藏全部入口 | 用户批准；保留入口、用时提示的做法被否：开源版会展示一个用不了的功能 |
+| 2026-12-15 | RV 的分析层留在公开仓库 | 用户批准；搬进私有仓库要新建一个按路径依赖 RuntimeViewerCore 的私有包，构建链复杂得多 |
+| 2026-12-15 | 现在就做，不等上游发版 | 用户批准；开源工作区现在就编不过，RV 也拿不到 MachOSwiftSection 之后的修复 |
+| 2026-12-15 | CI 每次推送 `next` 按开源配置编一遍 | 用户批准；只给本地开关被否：开源配置平时没人编，会悄悄坏掉 |
+| 2026-12-15 | 按工作区判定官方构建（trait 加开关包） | 用户批准。按检出目录判定被否：实验证实 Xcode 按 manifest 文本缓存，目录后出现会悄悄编出不带功能的版本；版本还要另记在 pin 文件里，每个 worktree 都要取一次 |
+| 2026-12-15 | `RuntimeViewer.xcworkspace` 改作开源工作区 | 用户批准；贡献者打开名字最显眼的工作区就能编，维护者在 Xcode 里用 Debug 或 Local 工作区。另建一个开源工作区被否：要多维护一个工作区 |
+| 2026-12-15 | 只按本机构建判断可用性 | 开源版连上官方 peer 也不显示；功能只属于官方构建，也省掉一套随来源变化的界面逻辑 |
+| 2026-12-15 | CI 用新 secret `SWIFT_DISASSEMBLER_READ_TOKEN` | 两个私有仓库所有者不同，一个细粒度 token 跨不了所有者 |
+| 2026-12-15 | swift-disassembler 先跟 `main` | 它还没有 tag；版本照常记在官方工作区的锁文件里 |
+| 2026-12-15 | Accepted | 用户看过简报后批准，可以开始实现 |
+| 2026-12-15 | 实现的可选工序：每步交给 subagent，照提案跑验收 | 步骤多、跨四个包与 App，当前会话装不下 |
