@@ -201,9 +201,9 @@
 | `RuntimeViewerMCPBridge/MCPService.swift` | 修改 | 启动 transport 之前调 `registerCrossReferenceToolsIfAvailable()` | 开源版的工具列表里没有它们 | 4 |
 | `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPCrossReferenceToolTests.swift` | 修改 | 整文件 `#if SwiftDisassembler`（第 2 步）；`Disassemble` 元数据那条先注册再读（第 4 步） | 开源配置下没有那两个模块；工具要注册后才在服务器上 | 2、4 |
 | `RuntimeViewerMCP/Tests/RuntimeViewerMCPBridgeTests/MCPToolListTests.swift` | 新增 | 开源配置下工具列表没有这六个、调用时是未知工具；官方配置下每个只出现一次、名字照旧、能分派 | 把 MCP 的行为钉住 | 4 |
-| `RunScript.sh` | 修改 | 检查能否读 swift-disassembler，读不到时改编 `RuntimeViewer.xcworkspace` 的 Debug 配置；新参数 `--open-source` | 贡献者也能用脚本编 | 5 |
-| `ArchiveScript.sh` | 修改 | 解析与构建加 `-scmProvider system`；归档后检查分析层在 App 里 | 发版不能漏掉功能；与 CI 的取包方式一致 | 5 |
-| `UpdatePackagesScript.sh` | 修改 | 先检查能否读 swift-disassembler，读不到就停下并说明 | 否则官方工作区解析失败、只留一句含糊的报错 | 5 |
+| `RunScript.sh` | 修改 | 没传 `--workspace` 时检查能否读 swift-disassembler，读不到就改编 `RuntimeViewer.xcworkspace` 的 Debug 配置并警告；新参数 `--open-source`；开源构建用单独的 DerivedData | 贡献者也能用脚本编；显式给的工作区照用 | 5 |
+| `ArchiveScript.sh` | 修改 | 会解析包的四个 `xcodebuild`（解析、`-showBuildSettings`、archive、iOS 模拟器构建）加 `-scmProvider system`；归档后检查服务插件带着分析层；新参数 `--verify-cross-references <app>` 单独跑这项检查 | 发版不能漏掉功能；与 CI 的取包方式一致；检查能对现成产物单独验证 | 5 |
+| `UpdatePackagesScript.sh` | 修改 | 选中 Debug 或 Distribution 时，先检查能否读 swift-disassembler（在拉镜像、删锁文件之前，`--dry-run` 也做），读不到就停下并说明；拉镜像时也带上开源构建的 DerivedData | 否则官方工作区解析失败、只留一句含糊的报错；只更新开源工作区时不需要访问权 | 5 |
 | `Tuist/Package.swift` | 修改 | RuntimeViewerCore 的 path 依赖带 `SwiftDisassembler` trait；本地模式加 swift-disassembler | Tuist 工作区算官方 | 6 |
 | `Tuist.swift` · `sourceDependencyTargetNames`；`Tuist/ProjectDescriptionHelpers/LocalPackages.swift` | 修改 | 删掉 MachOSwiftSection 已没有的 `SwiftCodeReferences`、`CrossReferenceAnalysis`、`AnnotatedDisassembly`；列上 swift-disassembler 的 target | `./TuistScript.sh check` 按清单核对 | 6 |
 | `TuistScript.sh` · `SOURCE_DEPENDENCIES` | 修改 | 加 `swift-disassembler` | 它常与 RV 一起改，按源码编 | 6 |
@@ -549,12 +549,12 @@ jobs:
 
 是否要额外安装 iOS / Mac Catalyst 平台，以 `release.yml` 的做法为准，实现时照抄。
 
-`RunScript.sh` 的访问检查：
+`RunScript.sh` 的访问检查，只在没传 `--workspace` 时做；`--open-source` 遇到非开源的 `--workspace` 或显式的 `Debug-arm64e` 直接报错，开源构建默认用单独的 DerivedData（`/Volumes/DerivedData/RuntimeViewer/OpenSource`，没有这个卷时是 `<项目>/DerivedData/OpenSource`）：
 
 ```bash
 # Official builds resolve the private package swift-disassembler; without read
 # access the Debug workspace cannot resolve, so build the open-source workspace.
-if ! $OPEN_SOURCE && ! GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code \
+if ! $WORKSPACE_GIVEN && ! $OPEN_SOURCE && ! GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code \
         https://github.com/MxIris-Reverse-Engineering/swift-disassembler HEAD > /dev/null 2>&1; then
     warn "cannot read swift-disassembler: building RuntimeViewer.xcworkspace (Debug) without cross references"
     OPEN_SOURCE=true
@@ -565,12 +565,13 @@ if $OPEN_SOURCE; then
 fi
 ```
 
-`ArchiveScript.sh` 的检查：swift-disassembler 的 Swift 符号带着模块名，所以只看服务插件的二进制里有没有它的符号。插件在 App 包里的确切路径，实现时以产物为准：
+`ArchiveScript.sh` 的检查：swift-disassembler 的 Swift 符号带着模块名，所以只看服务插件的二进制里有没有它的符号；剥离过符号的归档产物同样有效（已发布的 3.0.0 里还有 295 个）。归档流程在 SourceEditor 检查之后调用它（`--dry-run` 时不调），`--verify-cross-references <app>` 只跑这一项检查就退出。用 `grep -c` 而不用 `grep -q`：在 `pipefail` 下 `grep -q` 提前退出会让 `nm` 收到 SIGPIPE，整条管道判成失败：
 
 ```bash
-plugin_binary="$APP_PATH/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
-nm -U "$plugin_binary" 2>/dev/null | grep -q "22CrossReferenceAnalysis" \
-    || fail "official builds must carry cross references, and the service plugin has no CrossReferenceAnalysis code"
+plugin_binary="$app_path/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "22CrossReferenceAnalysis" || true)
+[[ "$symbol_count" -gt 0 ]] \
+    || fail "official builds must carry cross references, and the service plugin has no CrossReferenceAnalysis code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves swift-disassembler"
 ```
 
 ## 影响
@@ -654,14 +655,15 @@ C1. **检查点：官方构建的交叉引用照常可用**（已通过） —�
      开源版 `--help` 列出的交叉引用子命令 0 个、官方版 6 个；开源版 `callers -- '-[NSView setNeedsDisplay:]'` 退出码 1，`error: This build of RuntimeViewer does not include cross references; official releases do. [crossReferencesUnavailable]`。
      改前改后导出的六个 MCP 工具描述逐字节相同（50,016 字节，实现者比对）。
 
-5. **构建脚本** —— 改动地图里步骤 5 的各行
+5. **构建脚本**（已完成） —— 改动地图里步骤 5 的各行
    - 依赖：步骤 2
    - 行为：`runScriptFallsBackToTheOpenSourceWorkspaceWithoutAccess`、`runScriptOpenSourceFlagForcesIt`、`archiveScriptStopsWhenThePluginLacksCrossReferences`、`updatePackagesStopsWithoutAccess`
    - 验收：
      - `./RunScript.sh --open-source --dry-run` → 打印的命令用 `RuntimeViewer.xcworkspace` 与 `-configuration Debug`。
-     - 把 `ArchiveScript.sh` 的插件检查函数分别对步骤 2 的官方产物和开源工作区的产物跑 → 前者通过，后者打出那条失败信息。
-     - 用一个读不到的地址临时替换 `UpdatePackagesScript.sh` 的检查目标跑 `--dry-run` → 停下并说明原因。
-   - 证据：（实现时填）
+     - 对官方工作区和开源工作区的产物各跑 `./ArchiveScript.sh --verify-cross-references <app>` → 前者通过，后者打出那条失败信息。
+     - 以 `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1` 去掉 git 凭据、模拟没有访问权，跑 `UpdatePackagesScript.sh --dry-run` → 停下并说明原因。
+   - 证据：本机：`--open-source --dry-run` 用 `RuntimeViewer.xcworkspace`、`-configuration Debug`；去掉凭据后 `RunScript.sh --dry-run` 先警告再回退到同一组；有访问权时、或显式 `--workspace RuntimeViewer-Debug.xcworkspace` 时仍是 Debug 工作区与 `Debug-arm64e`；去掉凭据后 `UpdatePackagesScript.sh --dry-run` 退出码 1 并说明。
+     Ultra 上两个工作区各编一次（都 `** BUILD SUCCEEDED **`）：官方产物的检查退出码 0（1,700 个符号），开源产物退出码 1 并打出失败信息（实现者跑）；本机对已发布的 3.0.0 跑检查退出码 0（295 个符号）。
 
 6. **Tuist 工作区** —— 改动地图里步骤 6 的各行
    - 依赖：步骤 2
