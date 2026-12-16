@@ -211,7 +211,15 @@ Things that bite when dispatching by hand:
   commit is pushed to that branch instead of going to `main` through a pull
   request. Publish from a pushed tag.
 - **Tag pushes run on the `xcode-27` GitHub image.** Only a dispatch can pick
-  `runner=self-hosted`.
+  `runner=self-hosted`. On 2026-12-15 that image left two jobs of the
+  open-source build unassigned until they were cancelled; if a tag push waits
+  the same way, dispatch the release to the self-hosted runner instead.
+- **The self-hosted runner is the maintainer's MacBook Pro** (`JHs-MacBook-Pro`),
+  registered to this repository with the labels `self-hosted` and
+  `rv-open-source`, installed in `~/actions-runner` and started at login as a
+  launchd agent (`./svc.sh status` there). The open-source build
+  (`open-source-build.yml`) runs on it on every push to `next`, so a release
+  dispatched to it may wait for that job; jobs queue while the MacBook sleeps.
 - **On a self-hosted runner the Xcode switch is skipped** when `xcodebuild
   -version` already reports the wanted version. `setup-xcode` otherwise runs
   `sudo xcode-select -s` unconditionally, and without passwordless sudo the job

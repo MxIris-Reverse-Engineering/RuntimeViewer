@@ -799,3 +799,4 @@ C2. **检查点：两种构建端到端**（合并前部分已通过；开源工
 | 2026-12-15 | 实现完成，待用户看过后收尾 | 自审三轮；收尾验证见「实测结果」；开源工作流与发版演练的真实运行待合并与 secret |
 | 2026-12-15 | 锁文件手改，只动 MachOSwiftSection 与 swift-disassembler 两项 | 重新解析会顺带抬高别的 pin，或在有 LookInside monorepo 的 Mac 上掉掉 `lookinside-release` |
 | 2026-12-15 | Implemented | 用户看过后要求收尾。合进 `next` 时与 0131、0132 有 5 处冲突，都两边保留着解：Indexing、Search 两个设置页保留 iOS 的文案并按构建隐藏交叉引用；`RuntimeObjectActionTests` 里 0132 新加的三条断言改成按构建计算 Find Type References。配套文档登记为根 `AGENTS.md`、三份使用指南、模块地图与用户手册，不另写；术语表新增「官方构建 / 开源构建」 |
+| 2026-12-16 | 开源工作流改到 MacBook 上的自托管 runner | 落地后的第一次运行与重跑都没有 `xcode-27` 托管 runner 接单，排队 15 分钟后被取消，代码没开始编。用户选定改用自托管：MacBook 上登记了仓库级 runner，专用标签 `rv-open-source`；任务不读系统与用户级的 git 配置，保持「没有凭据」的前提，派生数据放进任务的临时目录。发版指南写明 runner 在哪 |

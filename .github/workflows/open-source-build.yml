@@ -17,13 +17,22 @@ concurrency:
 
 jobs:
   build:
-    # xcode-27 is GitHub's macOS 27 + Xcode 27 image, the one release.yml defaults to.
-    runs-on: xcode-27
+    # A self-hosted runner on the maintainer's MacBook Pro (macOS 27, Xcode 27.2), registered to
+    # this repository with the label rv-open-source, which no other workflow asks for. GitHub's
+    # xcode-27 image, which release.yml defaults to, left this job unassigned twice on 2026-12-15
+    # until it was cancelled. A job queues while the MacBook is asleep or away.
+    runs-on: [self-hosted, rv-open-source]
     permissions:
       contents: read
     env:
       # The Xcode release.yml builds with.
       XCODE_VERSION: '27.2'
+      # The runner's machine has git access of its own; a contributor's clone has none. Read no
+      # system or global git configuration (credential helpers, URL rewrites to SSH) and never
+      # prompt, so a package the build must not reach fails here as it would for them.
+      GIT_CONFIG_NOSYSTEM: '1'
+      GIT_CONFIG_GLOBAL: /dev/null
+      GIT_TERMINAL_PROMPT: '0'
 
     steps:
       - name: Checkout
@@ -52,13 +61,16 @@ jobs:
       - name: Build the app from RuntimeViewer.xcworkspace
         # The configuration RunScript.sh --open-source builds. -scmProvider system resolves with the
         # system's git, as ArchiveScript.sh does; -IDEEnableNewPackagePIFBuilder=NO keeps Xcode 27's
-        # new package PIF builder off, as release archives do.
+        # new package PIF builder off, as release archives do. The derived data goes in the job's
+        # temporary directory: every run resolves the packages afresh, and the runner's machine
+        # keeps its own DerivedData for its user.
         run: |
           xcodebuild build \
             -workspace RuntimeViewer.xcworkspace \
             -scheme "RuntimeViewer macOS" \
             -configuration Debug \
             -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -scmProvider system \
             -skipPackagePluginValidation -skipMacroValidation \
             -IDEEnableNewPackagePIFBuilder=NO \
