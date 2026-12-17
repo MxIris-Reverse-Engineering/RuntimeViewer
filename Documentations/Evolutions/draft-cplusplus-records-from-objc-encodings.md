@@ -526,7 +526,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 验收：跑打印器测试与 `CPlusPlusEncodedRecordTests` → 退出码 0。`_NUIGridArrangement` 的页面文字里依次出现 `// Data members`、`} cells;`，以及一个成员函数或虚表段。
    - 证据：Ultra 上七组 C++ 套件不带与带 trait 各 108 条全过（`plain=0 traits=0`）；日志里的 `_NUIGridArrangement` 页面依次是 `class _NUIGridArrangement {`、`// Data members (from Objective-C type encodings)`、`} cells;`、`// Constructors and destructors`。打印器忽略新字段的桩上两个套件 11 个 issue。
 
-6. **RV：跳转** —— `RuntimeEngine+EncodedRecords.swift` 的后两项、`RuntimeEngine._interface` 的 `.c` 与 C++ 回退、`ContentInterface.linkTargetKind`、`CPlusPlusPresentationTests.swift`
+6. **RV：跳转**（已完成） —— `RuntimeEngine+EncodedRecords.swift` 的后两项、`RuntimeEngine._interface` 的 `.c` 与 C++ 回退、`ContentInterface.linkTargetKind`、`CPlusPlusPresentationTests.swift`
    - 依赖：步骤 5
    - 行为：
      - `aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass`
@@ -537,7 +537,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `aCPlusPlusPageLinksStructsAndProtocols`
      - `aNameNoImageExportsTheTypeinfoOfStillDoesNotResolve`（原有测试不变）
    - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests` → 退出码都为 0。
-   - 证据：
+   - 证据：本机（用户要求，Ultra 暂停）经 `swift package edit` 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 `RuntimeObjectInterfaceWireCompatibilityTests`、两组 SharedCache）两种构建各 140 条全过，AppCore `CPlusPlusPresentationTests|RuntimeInterfaceCacheTests` 各 23 条全过（`corePlain=0 coreTraits=0 appPlain=0 appTraits=0`）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。
 
 7. **RV：导出与文档** —— `CPlusPlusExportTests.swift`、两页手册、根 `AGENTS.md`、模块地图、两份索引
    - 依赖：步骤 6
@@ -590,3 +590,4 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 「替基类查找建的分区稍后认领」的测试直接经 `section(for:)` 造出只有 C++ 分区的状态 | `loadImage(at:)` 会顺带建 ObjC 分区，造不出那个状态；走的是同一段认领代码。 |
 | 2026-12-17 | 并进同名类的联合体记录也写 `union`；跨镜像打印基类页面时同样带数据成员 | 页面与记录一致；基类页面走同一个打印入口。 |
 | 2026-12-17 | C 记录改答 C++ 页面只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，App 的接口缓存带上 | 第 6 步实现时发现改答对所有请求方生效：C++ 分区建好之后，不勾 C++ 的导出、MCP、命令行也会拿到 C++ 页面。照 `resolvesReferencesAcrossImages` 加一个可选字段，旧版两端照旧答 C。 |
+| 2026-12-17 | `objectiveCCounterpart(ofUnresolved:)` 返回可选值；ObjC 分区不存在也算「没有这条记录」；回退出错时答 `nil` | 没有对应物的种类（类模板节点）不回退；出错照旧显示「?」。 |
