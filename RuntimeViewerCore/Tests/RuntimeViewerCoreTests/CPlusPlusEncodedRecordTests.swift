@@ -206,6 +206,103 @@ struct CPlusPlusEncodedRecordTests {
         }
     }
 
+    // MARK: - The page
+
+    private static func options() throws -> RuntimeObjectInterface.GenerationOptions {
+        try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: Data("{}".utf8))
+    }
+
+    static let dataMembersTitle = "    // Data members (from Objective-C type encodings)"
+
+    /// The lines of a C++ page's data member section, without its title: up
+    /// to the blank line ending the section or the class's closing brace.
+    static func dataMemberLines(ofCPlusPlusPage text: String) -> [String]? {
+        let lines = text.components(separatedBy: "\n")
+        guard let titleIndex = lines.firstIndex(of: dataMembersTitle) else { return nil }
+        return Array(lines[(titleIndex + 1)...].prefix { !$0.isEmpty && $0 != "};" })
+    }
+
+    /// The lines between a C struct's or union's braces, as its page prints it.
+    static func memberLines(ofCPage text: String) -> [String]? {
+        let lines = text.components(separatedBy: "\n")
+        guard let openingIndex = lines.firstIndex(where: { ($0.hasPrefix("struct ") || $0.hasPrefix("union ")) && $0.hasSuffix("{") }),
+              let closingIndex = lines.lastIndex(where: { $0.hasPrefix("}") }),
+              openingIndex < closingIndex
+        else { return nil }
+        return Array(lines[(openingIndex + 1) ..< closingIndex])
+    }
+
+    @Test("_NUIGridArrangement's page has its fields first, then its functions")
+    func gridArrangementPageHasItsFieldsAndItsFunctions() async throws {
+        let engine = try await Self.makeEngine("grid-page")
+        defer { Task { await engine.stop() } }
+        let objects = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        let gridClass = try #require(CPlusPlusSectionTests.flattened(objects.filter(\.kind.isCPlusPlus)).values.first { $0.displayName == "_NUIGridArrangement" })
+        let interface = try #require(try await engine.interface(for: gridClass, options: Self.options()))
+        let text = interface.interfaceString.string
+        print("_NUIGridArrangement's C++ page:\n\(text)")
+        #expect(interface.interfaceLanguage == .cPlusPlus)
+        #expect(interface.object.name == gridClass.name)
+
+        let dataMembersRange = try #require(text.range(of: Self.dataMembersTitle))
+        let cellsRange = try #require(text.range(of: "} cells;"))
+        let functionsRange = try #require(
+            ["    // Virtual functions", "    // Constructors and destructors", "    // Member functions"]
+                .compactMap { text.range(of: $0) }
+                .min { $0.lowerBound < $1.lowerBound }
+        )
+        #expect(dataMembersRange.upperBound <= cellsRange.lowerBound)
+        #expect(cellsRange.upperBound <= functionsRange.lowerBound)
+        #expect(text.contains("\nclass \(gridClass.name)"))
+        #expect(!text.contains("Known only from Objective-C type encodings"))
+    }
+
+    @Test("a claimed record's data members are the lines its C struct page prints between the braces")
+    func dataMembersMatchTheCStructPrint() async throws {
+        let engine = try await Self.makeEngine("members-match")
+        defer { Task { await engine.stop() } }
+        let options = try Self.options()
+        // The C pages first, while the image has no C++ section: what the C
+        // list opened before.
+        let records = try await Self.encodedRecords(on: engine)
+        #expect(await engine.cPlusPlusSectionFactory.existingSection(for: Self.canonicalPath(on: engine)) == nil)
+        var cMemberLinesByRecord: [RuntimeObjCEncodedRecord: [String]] = [:]
+        for record in records {
+            let cObject = RuntimeObject(name: record.name, displayName: record.name, kind: record.cObjectKind, imagePath: Self.canonicalPath(on: engine), children: [])
+            let cInterface = try #require(try await engine.interface(for: cObject, options: options), "C page of \(record.name)")
+            cMemberLinesByRecord[record] = try #require(Self.memberLines(ofCPage: cInterface.interfaceString.string), "C page of \(record.name)")
+        }
+
+        _ = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        let section = try await Self.cPlusPlusSection(on: engine)
+        let claimedRecords = await section.claimedRecords()
+        #expect(claimedRecords.count == 8)
+        var claimingNames: Set<String> = []
+        for record in claimedRecords {
+            let cPlusPlusObject = try #require(await section.object(claiming: record), "no class claims \(record.name)")
+            claimingNames.insert(cPlusPlusObject.name)
+            let text = try #require(try await engine.interface(for: cPlusPlusObject, options: options)).interfaceString.string
+            let dataMemberLines = try #require(Self.dataMemberLines(ofCPlusPlusPage: text), "\(cPlusPlusObject.name) prints no data members")
+            let cMemberLines = try #require(cMemberLinesByRecord[record])
+            #expect(!dataMemberLines.isEmpty, "\(record.name)")
+            #expect(dataMemberLines == cMemberLines, "\(record.name)")
+            // The standalone maps say where they come from; the merged classes do not.
+            let isKnownFromEncodingsOnly = text.contains("\n// Known only from Objective-C type encodings: no symbol or run-time type information of the image names it, and an encoding records no namespace.\n")
+            if record.name.hasPrefix("map<") {
+                #expect(isKnownFromEncodingsOnly, "\(record.name)")
+                #expect(text.contains("\nclass \(record.name) {\n\(Self.dataMembersTitle)\n"), "\(record.name)")
+            } else if ["_NUIGridArrangement", "nui_size_cache"].contains(record.name) {
+                #expect(!isKnownFromEncodingsOnly, "\(record.name)")
+            }
+        }
+
+        // A class claiming no record prints no data members.
+        let objects = CPlusPlusSectionTests.flattened(try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true))
+        let unclaimingClass = try #require(objects.values.first { $0.kind == .cPlusPlus(.class) && !claimingNames.contains($0.name) })
+        let unclaimingText = try #require(try await engine.interface(for: unclaimingClass, options: options)).interfaceString.string
+        #expect(!unclaimingText.contains("Data members"), "\(unclaimingClass.name)")
+    }
+
     // MARK: - When the claim happens
 
     @Test("a C++ section built before the image's Objective-C section claims the records once the image is listed")

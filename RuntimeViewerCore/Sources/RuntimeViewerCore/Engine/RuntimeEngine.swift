@@ -977,7 +977,7 @@ public actor RuntimeEngine {
             }
         case .cPlusPlus:
             if let section = try? await cPlusPlusSectionFactory.section(for: imageCatalog.canonicalImagePath(name.imagePath)).section,
-               let interface = try? await section.interface(for: name, options: options) {
+               let interface = try? await cPlusPlusInterface(of: name, in: section, options: options) {
                 return interface
             }
             guard resolvesReferencesAcrossImages else { return nil }
@@ -997,7 +997,7 @@ public actor RuntimeEngine {
               let definingSection = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
               definingSection.imagePath != referringSection.imagePath
         else { return nil }
-        return try? await definingSection.interface(for: object, options: options)
+        return try? await cPlusPlusInterface(of: object, in: definingSection, options: options)
     }
 
     /// The primary bases of the C++ class `object`, nearest first: each level

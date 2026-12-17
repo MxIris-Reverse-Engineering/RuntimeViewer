@@ -1,4 +1,5 @@
 import Foundation
+import Semantic
 
 /// What the engine asks an image's C++ section.
 protocol RuntimeCPlusPlusSectioning: Actor {
@@ -16,7 +17,14 @@ protocol RuntimeCPlusPlusSectioning: Actor {
     func mangledTypeName(ofBaseNamed qualifiedName: String) -> String?
 
     /// `object` printed as a pseudo-header (`CPlusPlusInterfacePrinter`).
-    func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) throws -> RuntimeObjectInterface
+    ///
+    /// `dataMembers` are the fields of the encoded record a class claimed
+    /// (``encodedRecord(ofClassNamed:)``), as the image's Objective-C section
+    /// prints them (`RuntimeObjCSectioning.dataMembers(of:using:transformer:)`),
+    /// which the engine asks for because this section holds no Objective-C
+    /// section; `nil` prints none. A class known from encodings only says so,
+    /// and one that claimed a union is declared `union`, either way.
+    func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions, dataMembers: SemanticString?) throws -> RuntimeObjectInterface
 
     /// The primary base of the class named `qualifiedName`: the first direct
     /// base that is not virtual and sits at offset zero. `nil` for a class

@@ -228,7 +228,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
 
     // MARK: - Interfaces
 
-    func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) throws -> RuntimeObjectInterface {
+    func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions, dataMembers: SemanticString?) throws -> RuntimeObjectInterface {
         guard let listedObject = objectsByName[object.name] else {
             #log(.default, "No C++ object named \(object.name, privacy: .public) in \(self.imagePath, privacy: .public)")
             throw Error.invalidRuntimeObject
@@ -236,7 +236,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         let printer = CPlusPlusInterfacePrinter(showsAddresses: options.objcHeaderOptions.addMethodIMPAddressComments)
         let interfaceString: SemanticString = switch listedObject.kind {
         case .cPlusPlus(.class):
-            printer.interface(of: classDeclaration(of: listedObject))
+            printer.interface(of: classDeclaration(of: listedObject, dataMembers: dataMembers))
         case .cPlusPlus(.classTemplate):
             printer.interface(of: classTemplateDeclaration(of: listedObject))
         default:
@@ -253,8 +253,13 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         "0x" + machO.addressString(forOffset: offset)
     }
 
-    private func classDeclaration(of object: RuntimeObject) -> CPlusPlusInterfacePrinter.ClassDeclaration {
+    private func classDeclaration(of object: RuntimeObject, dataMembers: SemanticString?) -> CPlusPlusInterfacePrinter.ClassDeclaration {
         var declaration = CPlusPlusInterfacePrinter.ClassDeclaration(qualifiedName: object.name, imageName: imageName)
+        declaration.dataMembers = dataMembers
+        if let encodedRecordClaim, let record = encodedRecordClaim.recordsByClassName[object.name] {
+            declaration.isKnownFromEncodingsOnly = encodedRecordClaim.standaloneClassNames.contains(object.name)
+            declaration.isUnion = record.kind == .union
+        }
         var virtualFunctions: Set<CPlusPlusInterfacePrinter.Function> = []
         if let polymorphicClass = classesByName[object.name] {
             let tables = virtualTables(of: polymorphicClass)
