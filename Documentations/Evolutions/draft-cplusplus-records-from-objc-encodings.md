@@ -481,7 +481,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 验收：`swift test --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'` → 退出码 0，原有的结构体打印快照都不变。
    - 证据：`remote-build -- swift test … --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'`（Ultra）→ exit 0，120 条与 44 条全过；成员 API 返回 nil 的桩上新套件 3 条失败。Foundation、AppKit、CoreData 全部结构体与联合体的打印快照改动前后 `diff -r` 无差别。
 
-3. **RV：记录与认领规则** —— `RuntimeObjCEncodedRecord`、`RuntimeObjCSectioning` / `RuntimeObjCSection` 的两项、`CPlusPlusEncodedRecordClaim`、`CPlusPlusEncodedRecordClaimTests.swift`。开发时 RuntimeViewerCore 用本地的 MachOObjCSection 检出。
+3. **RV：记录与认领规则**（已完成） —— `RuntimeObjCEncodedRecord`、`RuntimeObjCSectioning` / `RuntimeObjCSection` 的两项、`CPlusPlusEncodedRecordClaim`、`CPlusPlusEncodedRecordClaimTests.swift`。开发时 RuntimeViewerCore 用本地的 MachOObjCSection 检出。
    - 依赖：步骤 1、2
    - 行为：
      - `aRecordNamingOneClassMergesIntoIt`
@@ -493,7 +493,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `aCRecordWithNoNamesakeIsNotClaimed`
      - `encodedRecordsCarryTheEncodingsJudgment`
    - 验收：只有单元测试：RuntimeViewerCore 里跑 `queued-build swift test --filter CPlusPlusEncodedRecordClaimTests`，不带 trait、带 `--traits SwiftDisassembler` 各跑一次，退出码都为 0。
-   - 证据：
+   - 证据：Ultra 上 RuntimeViewerCore 经 `swift package edit MachOObjCSection` 编进上游功能分支，`swift test --filter 'CPlusPlusEncodedRecordClaimTests|CPlusPlusObjectTreeBuilderTests|CPlusPlusSectionTests'` 不带 trait 与带 trait 各 69 条全过（`plain=0 traits=0`）；认领规则换成桩时同一命令退出码 1、新套件 9 条失败。
 
 4. **RV：列表** —— `RuntimeCPlusPlusSectioning` / `RuntimeCPlusPlusSection` 的认领部分、`RuntimeEngine+EncodedRecords.swift` 的前两项、`RuntimeEngine._objects` 与 `_objectsWithProgress`、`CPlusPlusEncodedRecordTests.swift` 的列表部分
    - 依赖：步骤 3
@@ -576,3 +576,5 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 用户批准，开始实现 | 状态改为 Accepted。 |
 | 2026-12-17 | 同一个 tag 的每份定义都参与 C++ 判定 | `prepare()` 只留有名字的字段最多的那份，不带字段的写法可能先占位，把别的定义能证明的东西藏起来。 |
 | 2026-12-17 | 改写 `_vptr$` 那条依据的理由 | clang 在 Apple 平台允许标识符里有 `$`，C 也能特意起这个名字；它可靠是因为那是 clang 合成的名字，不是因为 C 写不出来。 |
+| 2026-12-17 | 一个类只认领一条记录；单独列出的记录名字已被顶层占用时不认领 | 保证 C++ 树里没有两个同名对象，多出来的记录留在 C 分组。 |
+| 2026-12-17 | 单独列出的特化并进顶层已有的同名模板节点 | 与树构建器「同一层、同一模板只有一个节点」的规则一致；模板分组抽成 `CPlusPlusObjectTreeBuilder` 的静态方法供两处共用。 |
