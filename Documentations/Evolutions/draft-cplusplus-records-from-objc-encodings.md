@@ -495,7 +495,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 验收：只有单元测试：RuntimeViewerCore 里跑 `queued-build swift test --filter CPlusPlusEncodedRecordClaimTests`，不带 trait、带 `--traits SwiftDisassembler` 各跑一次，退出码都为 0。
    - 证据：Ultra 上 RuntimeViewerCore 经 `swift package edit MachOObjCSection` 编进上游功能分支，`swift test --filter 'CPlusPlusEncodedRecordClaimTests|CPlusPlusObjectTreeBuilderTests|CPlusPlusSectionTests'` 不带 trait 与带 trait 各 69 条全过（`plain=0 traits=0`）；认领规则换成桩时同一命令退出码 1、新套件 9 条失败。
 
-4. **RV：列表** —— `RuntimeCPlusPlusSectioning` / `RuntimeCPlusPlusSection` 的认领部分、`RuntimeEngine+EncodedRecords.swift` 的前两项、`RuntimeEngine._objects` 与 `_objectsWithProgress`、`CPlusPlusEncodedRecordTests.swift` 的列表部分
+4. **RV：列表**（已完成） —— `RuntimeCPlusPlusSectioning` / `RuntimeCPlusPlusSection` 的认领部分、`RuntimeEngine+EncodedRecords.swift` 的前两项、`RuntimeEngine._objects` 与 `_objectsWithProgress`、`CPlusPlusEncodedRecordTests.swift` 的列表部分
    - 依赖：步骤 3
    - 行为：
      - `appSupportUIListsSixCStructsWithCPlusPlusObjects`
@@ -505,7 +505,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `aRequesterWithoutTemplateNodesGetsTheSpecializations`
      - `aSectionBuiltForABaseLookupAdoptsWhenItsImageIsListed`
    - 验收：跑 `CPlusPlusEncodedRecordTests` → 退出码 0。测试日志里，AppSupportUI 在带 C++ 时列出的 C 结构体正好是 `CGPoint`、`CGRect`、`CGSize`、`NSEdgeInsets`、`NUIDirectionalEdgeInsets`、`_NSRange`。
-   - 证据：
+   - 证据：Ultra 上七组 C++ 相关套件（含 `CPlusPlusEncodedRecordTests`、`ObjectsInImageCPlusPlusWireTests`、`CPlusPlusExportTests`）不带与带 trait 各 101 条全过（`plain=0 traits=0`），日志 `AppSupportUI's C structs with C++ objects: ["CGPoint", "CGRect", "CGSize", "NSEdgeInsets", "NUIDirectionalEdgeInsets", "_NSRange"]`；引擎不接入时新套件 6 条全部失败。
 
 5. **RV：C++ 页面的数据成员** —— `CPlusPlusInterfacePrinter`、`RuntimeCPlusPlusSection.interface(for:options:dataMembers:)`、`RuntimeObjCSection.dataMembers`、`RuntimeEngine._interface` 的取成员部分、打印器测试
    - 依赖：步骤 4
@@ -578,3 +578,5 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 改写 `_vptr$` 那条依据的理由 | clang 在 Apple 平台允许标识符里有 `$`，C 也能特意起这个名字；它可靠是因为那是 clang 合成的名字，不是因为 C 写不出来。 |
 | 2026-12-17 | 一个类只认领一条记录；单独列出的记录名字已被顶层占用时不认领 | 保证 C++ 树里没有两个同名对象，多出来的记录留在 C 分组。 |
 | 2026-12-17 | 单独列出的特化并进顶层已有的同名模板节点 | 与树构建器「同一层、同一模板只有一个节点」的规则一致；模板分组抽成 `CPlusPlusObjectTreeBuilder` 的静态方法供两处共用。 |
+| 2026-12-17 | 认领后只在有单独列出的记录时才换掉 C++ 分区的对象树 | 没有新增对象时保留符号建的原树，不让它被重新排一遍。 |
+| 2026-12-17 | 「替基类查找建的分区稍后认领」的测试直接经 `section(for:)` 造出只有 C++ 分区的状态 | `loadImage(at:)` 会顺带建 ObjC 分区，造不出那个状态；走的是同一段认领代码。 |
