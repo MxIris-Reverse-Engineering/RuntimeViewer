@@ -101,13 +101,13 @@
   - `.other` 找本镜像的 C 联合体。
 
   这样，数据成员里的 `NSView`，以及 C++ 成员函数参数里出现的 ObjC 类都能点。
-- **对 C 结构体或联合体的请求**，下面两种情况改答 C++ 对象的页面：
+- **App 对 C 结构体或联合体的请求**，下面两种情况改答 C++ 对象的页面。只有请求带上 `answersClaimedRecordsWithCPlusPlusClasses` 时才这样答：App 的接口缓存（内容区、点链接、书签、Open Quickly 打开的对象都经它）带上，导出、MCP、命令行不带，照旧拿 C 结构体。
   - 本镜像的 C++ 分区认领了这条记录：答认领它的那个 C++ 对象；
   - 本镜像的 ObjC 分区没有这条记录，而 C++ 分区恰好有一个同名类：答那个类。例如数据成员里的 `struct _NUIGridArrangementCell *`，编码里只有指针、没有定义。
 
   App 拿返回的对象打开，所以标签页、历史和侧栏选中都落在 C++ 那一条上。这个镜像的 C++ 分区还不存在时，照旧打印 C 结构体。
 
-**对端。** 合并在提供引擎的进程里做，线上的对象种类和请求字段都不变。较早版本的注入 payload 照旧回答，App 就显示旧的样子。
+**对端。** 合并在提供引擎的进程里做，线上的对象种类不变；`InterfaceCommand` 多一个可选字段 `answersClaimedRecordsWithCPlusPlusClasses`，照 `resolvesReferencesAcrossImages` 的写法，缺省为 `nil`。较早版本的注入 payload 不认识这个字段，照旧回答，App 就显示旧的样子。
 
 ### 非目标
 
@@ -145,6 +145,8 @@
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusInterfacePrinterTests.swift` | 修改 | 数据成员段的位置、来历说明、`union` | 步骤 5 的行为 | 5 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusExportTests.swift` | 修改 | 勾 C++ 时并进去的记录写进 `CPlusPlusHeaders/`，不勾时仍在 `ObjCHeaders/` | 导出跟着列表走 | 7 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentInterface.swift` · `linkTargetKind` | 修改 | C++ 页面里 `.struct` → `.c(.struct)`，`.protocol` → `.objc(.type(.protocol))` | 数据成员里的结构体与协议可点 | 6 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift` · `InterfaceCommand`、`RuntimeEngine.interface(for:options:)`、`SharedCache/RuntimeEngine+SharedCacheRelays.swift` | 修改 | 可选字段与参数 `answersClaimedRecordsWithCPlusPlusClasses`，转发时一路带上 | 只让 App 的请求改答 C++，导出、MCP、命令行照旧 | 6 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift` | 修改 | 请求时带上 `answersClaimedRecordsWithCPlusPlusClasses: true` | 内容区、链接、书签、Open Quickly 都经它 | 6 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CPlusPlusPresentationTests.swift` | 修改 | 两种新链接 | 步骤 6 的行为 | 6 |
 | `Documentations/Wiki/Reading-Interfaces.md` | 修改 | C 结构体一节说明 C++ 类型移去哪里；C++ 一节加数据成员与来自编码的类 | 手册同批 | 7 |
 | `Documentations/Wiki/Exporting-Interfaces.md` | 修改 | 勾 C++ 时这些类型写成 `.hpp` | 手册同批 | 7 |
@@ -217,9 +219,10 @@ interface(for: .cPlusPlus(.class) "_NUIGridArrangement")
    ├─ cPlusPlusInterfaceInDefiningImage                         (unchanged, bases only)
 +  └─ objectiveCCounterpart(ofUnresolved:)                      .class -> ObjC class, .namespace -> C union
 
-interface(for: .c(.struct) "_NUIGridArrangement")      e.g. NUIContainerGridView._arrangement
+interface(for: .c(.struct) "_NUIGridArrangement", answersClaimedRecordsWithCPlusPlusClasses: true)
+│                                                       from RuntimeInterfaceCache, e.g. NUIContainerGridView._arrangement
 └─ RuntimeEngine._interface
-+  ├─ cPlusPlus section exists? adoptEncodedRecordsIfPossible
++  ├─ flag set and cPlusPlus section exists? adoptEncodedRecordsIfPossible
 +  ├─ cPlusPlusObject(answering:)   claimed record, or the one class of that name the ObjC section has no record of
 +  │   └─ found -> _interface(for: that C++ object)       App opens interface.object
    └─ not found -> RuntimeObjCSection prints the C struct      (unchanged)
@@ -376,13 +379,17 @@ extension RuntimeEngine {
     func removingClaimedRecords(from objcObjects: [RuntimeObject], inImageAt imagePath: String) async -> [RuntimeObject]
     /// The C++ object answering a request for the C struct or union `object`:
     /// the one claiming it, or — when the ObjC section has no such record — the
-    /// one class of that name. `nil` while the image has no C++ section.
+    /// one class of that name. `nil` while the image has no C++ section. Asked
+    /// only for a request with `answersClaimedRecordsWithCPlusPlusClasses`.
     func cPlusPlusObject(answering object: RuntimeObject) async -> RuntimeObject?
     /// What a C++ name no C++ section knows stands for when an Objective-C
     /// renderer wrote it: an Objective-C class for `.class`, a C union for
     /// `.namespace`.
     func objectiveCCounterpart(ofUnresolved object: RuntimeObject) -> RuntimeObject
 }
+
+// RuntimeEngine — public, and InterfaceCommand's optional field of the same name
+public func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions, answersClaimedRecordsWithCPlusPlusClasses: Bool = false) async throws -> RuntimeObjectInterface?
 ```
 
 - **认领的顺序**：认领时，先给 C++ 树里每个 `.cPlusPlus(.class)` 对象（嵌套的也算）建一张表，键是 `comparableName(displayName)`，值是限定名。然后逐条看记录：
@@ -451,7 +458,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
 - **书签**：书签里存的 `.c(.struct)` 对象照常能打开。C++ 分区已认领它时，显示的是 C++ 页面。
 - **起始页的最近对象**：按名字与种类认对象。以前记下的 `.c(.struct) _NUIGridArrangement` 不在新列表里了，所以不再显示。重新打开一次就会以 C++ 对象记下。
 - **其他持久数据**：Filter Scope 的记忆、派生数据与 Find 语料都不受影响，种类和语料内容都没变。
-- **对端**：线上格式不变。较早版本的注入 payload 照旧回答，App 显示旧的分组。
+- **对端**：`InterfaceCommand` 只多一个可选字段，旧版发送方不带它、旧版对端不认识它，都照旧答 C 结构体。较早版本的注入 payload 照旧回答，App 显示旧的分组。
 
 ### MachOObjCSection 的源码兼容性
 
@@ -525,6 +532,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass`
      - `aCStructLinkToAClassKnownOnlyByPointerOpensTheCPlusPlusClass`（`_NUIGridArrangementCell`）
      - `aCStructLinkWithoutACPlusPlusSectionOpensTheCStruct`
+     - `aCStructRequestWithoutTheFlagStillGetsTheCStruct`（导出、MCP、命令行的请求）
      - `anObjectiveCClassInDataMembersOpensTheObjectiveCClass`（AppSupportUI 页面里的 `NSView` 打开 AppKit 的 `NSView`）
      - `aCPlusPlusPageLinksStructsAndProtocols`
      - `aNameNoImageExportsTheTypeinfoOfStillDoesNotResolve`（原有测试不变）
@@ -581,3 +589,4 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 认领后只在有单独列出的记录时才换掉 C++ 分区的对象树 | 没有新增对象时保留符号建的原树，不让它被重新排一遍。 |
 | 2026-12-17 | 「替基类查找建的分区稍后认领」的测试直接经 `section(for:)` 造出只有 C++ 分区的状态 | `loadImage(at:)` 会顺带建 ObjC 分区，造不出那个状态；走的是同一段认领代码。 |
 | 2026-12-17 | 并进同名类的联合体记录也写 `union`；跨镜像打印基类页面时同样带数据成员 | 页面与记录一致；基类页面走同一个打印入口。 |
+| 2026-12-17 | C 记录改答 C++ 页面只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，App 的接口缓存带上 | 第 6 步实现时发现改答对所有请求方生效：C++ 分区建好之后，不勾 C++ 的导出、MCP、命令行也会拿到 C++ 页面。照 `resolvesReferencesAcrossImages` 加一个可选字段，旧版两端照旧答 C。 |
