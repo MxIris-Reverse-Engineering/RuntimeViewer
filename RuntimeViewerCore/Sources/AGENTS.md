@@ -31,6 +31,24 @@ Never make a payload answer a new command before it can work: an injected payloa
 release drops the connection on a command it does not know (PR121.73). Background:
 `Documentations/Evolutions/0081-shared-cache-images-across-engines.md`.
 
+## The C++ records of Objective-C type encodings
+
+An image's Objective-C type encodings record the structs and unions they use, C and C++ alike. **An image's
+C++ section claims the ones that are C++** (`Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift`,
+`CPlusPlusEncodedRecordClaim`): merged into the one class of their name, or listed as classes of their own.
+
+- Only requests that list C++ objects see the claim; every other requester keeps every record in the C list.
+- The claim happens once the engine holds both sections of the image. Listing, hierarchy and relationships
+  never build a section for it, or an image the user never opened would be indexed; printing a C++ page
+  builds the image's Objective-C section, and a request answering C records with C++ builds the C++ section,
+  because the app's interface cache keeps a first answer until the next data change.
+- A C record is answered with its C++ class only for an `interface(for:)` with
+  `answersClaimedRecordsWithCPlusPlusClasses`, which the app sends when it resolves a link and nowhere else:
+  an object opened as a C record — from Open Quickly, a bookmark, Find — shows its C page, as its own list
+  shows it, and exports, MCP and the CLI print C.
+
+Background: proposal `cplusplus-records-from-objc-encodings`.
+
 ## One top-level type per file
 
 - Every top-level type gets a file named after it (`RuntimeObjectKey.swift`). An extension of a type

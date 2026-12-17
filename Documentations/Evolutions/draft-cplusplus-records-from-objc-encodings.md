@@ -102,7 +102,7 @@
   - `.other` 找本镜像的 C 联合体。
 
   这样，数据成员里的 `NSView`，以及 C++ 成员函数参数里出现的 ObjC 类都能点。
-- **App 对 C 结构体或联合体的请求**，下面两种情况改答 C++ 对象的页面。只有请求带上 `answersClaimedRecordsWithCPlusPlusClasses` 时才这样答：App 的接口缓存（内容区、点链接、书签、Open Quickly 打开的对象都经它）带上，导出、MCP、命令行不带，照旧拿 C 结构体。
+- **App 对 C 结构体或联合体的请求**，下面两种情况改答 C++ 对象的页面。只有请求带上 `answersClaimedRecordsWithCPlusPlusClasses` 时才这样答：App 只在解析内容区里的链接时带上；按 C 对象打开的（Open Quickly、书签、Find、词云、起始页的最近对象）照旧拿 C 页面，与它们自己的列表一致；导出、MCP、命令行也不带。
   - 本镜像的 C++ 分区认领了这条记录：答认领它的那个 C++ 对象；
   - 本镜像的 ObjC 分区没有这条记录，而 C++ 分区恰好有一个同名类：答那个类。例如数据成员里的 `struct _NUIGridArrangementCell *`，编码里只有指针、没有定义。
 
@@ -147,11 +147,11 @@
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusExportTests.swift` | 修改 | 勾 C++ 时并进去的记录写进 `CPlusPlusHeaders/`，不勾时仍在 `ObjCHeaders/` | 导出跟着列表走 | 7 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentInterface.swift` · `linkTargetKind` | 修改 | C++ 页面里 `.struct` → `.c(.struct)`，`.protocol` → `.objc(.type(.protocol))` | 数据成员里的结构体与协议可点 | 6 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift` · `InterfaceCommand`、`RuntimeEngine.interface(for:options:)`、`SharedCache/RuntimeEngine+SharedCacheRelays.swift` | 修改 | 可选字段与参数 `answersClaimedRecordsWithCPlusPlusClasses`，转发时一路带上 | 只让 App 的请求改答 C++，导出、MCP、命令行照旧 | 6 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift` | 修改 | 请求时带上 `answersClaimedRecordsWithCPlusPlusClasses: true` | 内容区、链接、书签、Open Quickly 都经它 | 6 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift`、`Content/ContentTextViewModel.swift` | 修改 | 缓存的请求带一个默认 `false` 的 `answersClaimedRecordsWithCPlusPlusClasses`，并按它分开存放；内容区解析链接时带 `true` | 只有点链接改开 C++，按 C 对象打开的页面、对象与链接一致 | 6 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CPlusPlusPresentationTests.swift` | 修改 | 两种新链接 | 步骤 6 的行为 | 6 |
 | `Documentations/Wiki/Reading-Interfaces.md` | 修改 | C 结构体一节说明 C++ 类型移去哪里；C++ 一节加数据成员与来自编码的类 | 手册同批 | 7 |
 | `Documentations/Wiki/Exporting-Interfaces.md` | 修改 | 勾 C++ 时这些类型写成 `.hpp` | 手册同批 | 7 |
-| `AGENTS.md`（根） · *Package Structure* 的 RuntimeViewerCore 一条 | 修改 | 一句话：类型编码里的 C++ 记录由 C++ 分区认领，只在列 C++ 对象时 | 规则落档 | 7 |
+| `RuntimeViewerCore/Sources/AGENTS.md` | 修改 | 新的一节：C++ 分区认领类型编码里的 C++ 记录，何时建分区，谁的请求改答 C++ | 规则落档，放在它管的最窄目录（根 `AGENTS.md` 已超篇幅上限） | 7 |
 | `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | C++ 分区一节加认领流程 | 模块地图同批 | 7 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 草案一行，落地时改编号 | 索引 | 7 |
 | 六个 `Package.resolved`（`RuntimeViewer-Debug.xcworkspace`、`RuntimeViewer-Distribution.xcworkspace`、开源工作区、`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`） | 修改 | MachOObjCSection 抬到含本改动的 `next` 修订号 | 与 0133 落地时改的六个文件相同 | 8 |
@@ -221,7 +221,7 @@ interface(for: .cPlusPlus(.class) "_NUIGridArrangement")
 +  └─ objectiveCCounterpart(ofUnresolved:)                      .class -> ObjC class, .namespace -> C union
 
 interface(for: .c(.struct) "_NUIGridArrangement", answersClaimedRecordsWithCPlusPlusClasses: true)
-│                                                       from RuntimeInterfaceCache, e.g. NUIContainerGridView._arrangement
+│                                                       only when the content pane resolves a link, e.g. NUIContainerGridView._arrangement
 └─ RuntimeEngine._interface
 +  ├─ flag set: build the image's C++ section if missing, adoptEncodedRecordsIfPossible
 +  ├─ cPlusPlusObject(answering:)   claimed record, or the one class of that name the ObjC section has no record of
@@ -458,7 +458,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
 
 ### 数据与配置兼容
 
-- **书签**：书签里存的 `.c(.struct)` 对象照常能打开。C++ 分区已认领它时，显示的是 C++ 页面。
+- **书签**：书签里存的 `.c(.struct)` 对象照常能打开，显示的是 C 页面，与它的种类一致；从那一页的链接点进去才会到 C++ 那一条。
 - **起始页的最近对象**：按名字与种类认对象。以前记下的 `.c(.struct) _NUIGridArrangement` 不在新列表里了，所以不再显示。重新打开一次就会以 C++ 对象记下。
 - **其他持久数据**：Filter Scope 的记忆、派生数据与 Find 语料都不受影响，种类和语料内容都没变。
 - **对端**：`InterfaceCommand` 只多一个可选字段，旧版发送方不带它、旧版对端不认识它，都照旧答 C 结构体。较早版本的注入 payload 照旧回答，App 显示旧的分组。
@@ -572,7 +572,7 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 
 ## 后续项
 
-- **根 `AGENTS.md` 超过 64 KiB**（`next` 上已有 84 KB，本提案又加约 560 字节）：超出部分 Codex 读不到，要单独精简，不在本提案范围内。
+- **借用 shared cache 的进程打印基类页面时，会为借来的镜像建 ObjC 分区**：替借来的镜像建 C++ 分区是 0103 起的旧行为，这里多建 ObjC 分区；基类多在 libc++，那里 ObjC 部分很小。要做就在 `cPlusPlusInterface(of:in:options:)` 里对借来的镜像跳过建分区（已裁决清单 CR.10）。
 - **跨镜像的同名匹配**（WTF、WebCore 的类型出现在 WebKit 的编码里）：要先定下「为没打开的镜像建 C++ 分区」的代价能否接受。
 - **Find、Open Quickly、MCP、命令行接入 C++ 对象**：届时这些地方的 C 结构体按同样的规则移走。
 
@@ -600,3 +600,6 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 第 6、7 步的构建与测试在本机跑 | 用户在 Ultra 上调试并配置网络，要求这段时间不用 Ultra、MacBook 与 Mac mini。 |
 | 2026-12-17 | 带标志的 C 记录请求先建 C++ 分区；打印 C++ 页面先建 ObjC 分区 | 自审第 1 轮发现同一请求的答案随两个分区建没建而变，App 的接口缓存会一直留着先答的旧页面；照 0133 的先例让第一次答的就是最终答案。列表与层级查询仍不为认领建分区。 |
 | 2026-12-17 | 第 6 步行为清单里那条「仍不解析」改用原有测试的真名 `unknownBaseDoesNotResolve` | 自审第 1 轮发现提案写的名字不存在，照它 `--filter` 会空跑。 |
+| 2026-12-17 | 只有内容区解析链接时请求改答 C++；按 C 对象打开的照旧显示 C 页面 | 自审第 3 轮发现 Open Quickly、书签、Find 打开被认领的 C 记录时，页面换成了 C++，标签页与链接却仍按 C 对象处理；这些入口自己的列表本来就把它们当 C 结构体。 |
+| 2026-12-17 | 认领规则从根 `AGENTS.md` 挪到 `RuntimeViewerCore/Sources/AGENTS.md` | 根文件已超 64 KiB 上限，规则只管 RuntimeViewerCore。 |
+| 2026-12-17 | 「每份定义都判定」的理由改为：留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员 | 自审第 3 轮发现原理由与代码不符：空字段的拼写在位域检查处就被挡掉，既不保留也不判定。 |

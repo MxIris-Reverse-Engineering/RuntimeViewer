@@ -522,4 +522,8 @@ when picking up follow-up work.
   macOS 27.2's cache contents, with no counterexample on macOS 26). `CR.4`–`CR.6` from the second round:
   a claim order that no encoding can make ambiguous (a false positive), a C union merged into a
   polymorphic class by name printing as `union … : Base` (not fixed, no real case), and an app test
-  pinned to one record's name (fixed).
+  pinned to one record's name (fixed). `CR.7`–`CR.10` from the third and last round: three fixed and
+  unreviewed (C records opened from Open Quickly, bookmarks or Find showing the C++ page under a C tab,
+  so only link resolution asks for C++ now; a comment's reason; the rule moved out of the oversized root
+  `AGENTS.md`), one not fixed (a borrowing engine building a borrowed image's Objective-C section for a
+  base class page).

@@ -423,15 +423,8 @@ The project uses three Swift Package Manager packages:
   Find, the word cloud, MCP, the CLI and background indexing never see a C++ object. The flag is an
   optional field of `objectsInImage`, never a command of its own, so a peer of an earlier build answers it
   with Objective-C and Swift objects. An export asks only when `RuntimeInterfaceExportConfiguration`'s
-  `includesCPlusPlusObjects` is on (off by default: the CLI's `export` writes no C++). **The C++ section
-  claims the C++ records of the image's Objective-C type encodings** — merged into the one class of their
-  name, or listed as classes of their own — once the engine holds both sections of the image; listing never
-  builds a section for the claim, but printing a C++ page or answering a C record builds the one missing, so a
-  first answer is final; only requests listing C++ objects see the claim, and a C record
-  is answered with its C++ class only for an `interface(for:)` with
-  `answersClaimedRecordsWithCPlusPlusClasses` (the app's interface cache; exports, MCP and the CLI print C). Background:
-  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`,
-  proposal `cplusplus-records-from-objc-encodings`
+  `includesCPlusPlusObjects` is on (off by default: the CLI's `export` writes no C++). Background:
+  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`
 - `RuntimeViewerCommunication` — XPC/TCP-based IPC layer for cross-process inspection
 - `RuntimeViewerInjection` — process injection as a RuntimeEngine command extension: the
   `RuntimeInjectionService` protocol, the wire types (`RuntimeProcess`,

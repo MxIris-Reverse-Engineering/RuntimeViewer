@@ -29,3 +29,14 @@
 | CR.4 | 两条记录规范化后同名、都对上同一个类时，谁并进去取决于 `structNames` 的字典顺序，每次启动可能不同 | 建议 | 构造不出：clang 在一个镜像里对同一个类型的拼写是固定的，`__1::` 在编码里本来就不打印，两个不同的类型又不可能只差空白；同一个 tag 在 ObjC 索引里只有一条记录 | 误报，不修 | 找到一个镜像，它的编码里有两个规范化后同名的 tag |
 | CR.5 | 编码看不出是 C++ 的 C 联合体，因同名并进带基类或虚表的 C++ 类时，页面写成 `union X : public Base { … }` | 建议 | 推测：没有找到同名的 C 联合体与多态 C++ 类并存的镜像 | 不修：只影响页面的写法，字段与函数都照实印出；为此给认领加「联合体只按编码并入」的规则，换来的是更少的合并 | 找到真实实例 |
 | CR.6 | `RuntimeInterfaceCacheTests.liveFetchOpensAClaimedCStructAsTheCPlusPlusClass` 写死 AppSupportUI 的 `_NUIGridArrangement`，违反 `RuntimeViewerPackages/Tests/AGENTS.md`「Anchor assertions on stable symbols」 | 建议 | 能：读测试 | 已修：改为取带 C++ 的列表比不带时少掉的第一条 C 结构体，不假设任何记录的名字；只断言缓存答 C++ 类、直接问引擎答 C 结构体 | — |
+
+## 第三轮
+
+最后一轮。第一部分结论 issues：1 条一般级、3 条建议；复核：CR.4、CR.5 的拒绝成立，CR.6 已修好。这一轮修的没有再经审查。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| CR.7 | 只有点链接会改用引擎返回的对象打开。Open Quickly、书签、Find、词云按 `.c(.struct)` 打开被认领的记录时，缓存答回 C++ 页面，标签页、历史与路径栏仍写 C 结构体，链接按 C / ObjC 解释，C++ 基类、命名空间点成「?」 | 一般 | 能：读 `DocumentState+OpenQuicklyItem.swift:16`、`ContentTextViewModel.swift` 的显示取数与 `ContentInterface.prepared` | 已修（未复审）：只有内容区解析链接时请求改答 C++，缓存按这个标志分开存放；按 C 对象打开的照旧显示 C 页面 | — |
+| CR.8 | `prepare()` 里「每份定义都判定」的注释与提案决策日志说「不带字段的写法会先占位」，与代码不符：空字段的拼写在位域检查处就被挡掉 | 建议 | 能：读 `ObjCInterfaceIndexer.swift` 的 `setObjCType` | 已修（未复审）：理由改为「留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员」，提案决策日志补一行 | — |
+| CR.9 | 根 `AGENTS.md` 已超 64 KiB，本分支又往里加了一段只管 RuntimeViewerCore 的规则 | 建议 | 能：`wc -c AGENTS.md` | 已修（未复审）：根文件恢复原样，规则挪进 `RuntimeViewerCore/Sources/AGENTS.md` | — |
+| CR.10 | 借用 shared cache 的进程打印基类页面时，`cPlusPlusInterface(of:in:options:)` 会为借来的镜像建 ObjC 分区，重复了 owner 的索引 | 建议 | 推测：缺 owner 那一步确实答不出、以及服务进程的 ObjC 工厂对借来的镜像没有防护的实测 | 不修，记入提案后续项：替借来的镜像建 C++ 分区是 0103 起的旧行为，这里多建的 ObjC 分区在常见的基类所在的 libc++ 里很小 | 在借用镜像的引擎里看到明显的内存或等待 |

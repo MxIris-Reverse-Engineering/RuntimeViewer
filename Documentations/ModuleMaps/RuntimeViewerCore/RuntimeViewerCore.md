@@ -145,7 +145,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 7. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
    - 打印前经 `cPlusPlusInterface(of:in:options:)` 先认领一次（同上第 5 节第 8 步），类认领了记录就由 ObjC section 的 `dataMembers(of:using:transformer:)`（上游 `ObjCInterfaceBuilder.structMembers(named:…)` / `unionMembers(named:…)`，与 C 结构体页面花括号里的行一致）打出数据成员，交给 `interface(for:options:dataMembers:)` 排在页面最前 — `RuntimeEngine+EncodedRecords.swift`
    - C++ section 认不出的名字（本镜像与定义基类的镜像都没有）经 `objectiveCCounterpart(ofUnresolved:)` 按 ObjC 页面的意思再找：`.class` 找 ObjC 类，`.namespace` 找 C 联合体。数据成员是 ObjC 渲染的，`SemanticType` 分不出 ObjC 类与 C++ 类
-   - `.c` 的请求带 `answersClaimedRecordsWithCPlusPlusClasses`（`InterfaceCommand` 的可选字段，App 的 `RuntimeInterfaceCache` 带，导出、MCP、CLI 不带）时，`cPlusPlusObject(answering:)` 先找认领它的 C++ 类，ObjC section 没有这条记录时再找唯一同名类（编码里只有指针的结构体），找到就答 C++ 页面；ObjC section 在而 C++ section 还没建时先建它，所以列没列过 C++ 对象答案都一样
+   - `.c` 的请求带 `answersClaimedRecordsWithCPlusPlusClasses`（`InterfaceCommand` 的可选字段，App 只在内容区解析链接时带，按 C 对象打开的、导出、MCP、CLI 都不带）时，`cPlusPlusObject(answering:)` 先找认领它的 C++ 类，ObjC section 没有这条记录时再找唯一同名类（编码里只有指针的结构体），找到就答 C++ 页面；ObjC section 在而 C++ section 还没建时先建它，所以列没列过 C++ 对象答案都一样
 8. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`
 
 ### 7. Inspector 的关系
