@@ -539,15 +539,15 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests` → 退出码都为 0。
    - 证据：本机（用户要求，Ultra 暂停）经 `swift package edit` 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 `RuntimeObjectInterfaceWireCompatibilityTests`、两组 SharedCache）两种构建各 140 条全过，AppCore `CPlusPlusPresentationTests|RuntimeInterfaceCacheTests` 各 23 条全过（`corePlain=0 coreTraits=0 appPlain=0 appTraits=0`）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。
 
-7. **RV：导出与文档** —— `CPlusPlusExportTests.swift`、两页手册、根 `AGENTS.md`、模块地图、两份索引
+7. **RV：导出与文档**（已完成） —— `CPlusPlusExportTests.swift`、两页手册、根 `AGENTS.md`、模块地图、两份索引
    - 依赖：步骤 6
    - 行为：
      - `cPlusPlusExportWritesClaimedRecordsAsCPlusPlusHeaders`
      - `exportWithoutCPlusPlusKeepsThemAsCHeaders`
    - 验收：跑 `CPlusPlusExportTests` → 退出码 0；在 `Documentations/Wiki` 里跑 `.github/workflows/wiki.yml` 的「Check links between pages」那段脚本 → 退出码 0。
-   - 证据：
+   - 证据：本机 `--filter 'CPlusPlusExportTests|CPlusPlusEncodedRecordTests|CPlusPlusSectionTests'` 两种构建各 52 条全过，链接检查 `linkcheck=0`。导出代码不用改（第 4、6 步已让它成立），两条新测试做不到先失败，改用变异验证：去掉过滤并让导出带上改答标志后两条各失败 2 处。
 
-8. **抬依赖版本** —— 六个 `Package.resolved`、MachOObjCSection 的提案索引
+8. **抬依赖版本**（留给收尾） —— 六个 `Package.resolved`、MachOObjCSection 的提案索引
    - 依赖：步骤 1–7
    - 行为：
      - `debugAndDistributionWorkspacesResolveTheNewMachOObjCSection`
@@ -568,6 +568,7 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 
 ## 后续项
 
+- **根 `AGENTS.md` 超过 64 KiB**（`next` 上已有 84 KB，本提案又加约 560 字节）：超出部分 Codex 读不到，要单独精简，不在本提案范围内。
 - **跨镜像的同名匹配**（WTF、WebCore 的类型出现在 WebKit 的编码里）：要先定下「为没打开的镜像建 C++ 分区」的代价能否接受。
 - **Find、Open Quickly、MCP、命令行接入 C++ 对象**：届时这些地方的 C 结构体按同样的规则移走。
 
@@ -591,3 +592,5 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 并进同名类的联合体记录也写 `union`；跨镜像打印基类页面时同样带数据成员 | 页面与记录一致；基类页面走同一个打印入口。 |
 | 2026-12-17 | C 记录改答 C++ 页面只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，App 的接口缓存带上 | 第 6 步实现时发现改答对所有请求方生效：C++ 分区建好之后，不勾 C++ 的导出、MCP、命令行也会拿到 C++ 页面。照 `resolvesReferencesAcrossImages` 加一个可选字段，旧版两端照旧答 C。 |
 | 2026-12-17 | `objectiveCCounterpart(ofUnresolved:)` 返回可选值；ObjC 分区不存在也算「没有这条记录」；回退出错时答 `nil` | 没有对应物的种类（类模板节点）不回退；出错照旧显示「?」。 |
+| 2026-12-17 | 第 8 步留给 `finish-feature` | 它要先把 MachOObjCSection 合进它的 `next` 并推送，超出开工时的授权（不推送集成分支）；在那之前 RV 只能经 `RuntimeViewer-Local.xcworkspace` 或包级 edit 模式编进上游改动。 |
+| 2026-12-17 | 第 6、7 步的构建与测试在本机跑 | 用户在 Ultra 上调试并配置网络，要求这段时间不用 Ultra、MacBook 与 Mac mini。 |
