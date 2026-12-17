@@ -92,4 +92,28 @@ struct CPlusPlusPresentationTests {
         #expect(links.map(\.target.kind) == [.cPlusPlus(.class), .cPlusPlus(.class), .cPlusPlus(.namespace)])
         #expect(links.allSatisfy { $0.target.imagePath == owner.imagePath })
     }
+
+    @Test("a C++ page links the struct and protocol tokens of its data members to C structs and Objective-C protocols")
+    func aCPlusPlusPageLinksStructsAndProtocols() throws {
+        let owner = Fixtures.runtimeObject(name: "_NUIGridArrangement", kind: .cPlusPlus(.class), imagePath: TestImages.libobjc)
+        // The data members a C++ page takes from Objective-C type encodings,
+        // printed by the Objective-C section with its tokens.
+        let semanticString = SemanticString {
+            Keyword("class")
+            Standard(" ")
+            TypeDeclaration(kind: .class, "_NUIGridArrangement")
+            Standard(" {\n    id<")
+            TypeName(kind: .protocol, "_NUIGridArrangementContainer")
+            Standard("> container;\n    struct ")
+            TypeName(kind: .struct, "_NUIGridArrangementCell")
+            Standard(" * __begin_;\n    ")
+            TypeName(kind: .class, "NSView")
+            Standard(" * view;\n};")
+        }
+        .frozen()
+        let links = ContentInterface.links(in: semanticString, of: owner)
+        #expect(links.map(\.target.name) == ["_NUIGridArrangement", "_NUIGridArrangementContainer", "_NUIGridArrangementCell", "NSView"])
+        #expect(links.map(\.target.kind) == [.cPlusPlus(.class), .objc(.type(.protocol)), .c(.struct), .cPlusPlus(.class)])
+        #expect(links.allSatisfy { $0.target.imagePath == owner.imagePath })
+    }
 }

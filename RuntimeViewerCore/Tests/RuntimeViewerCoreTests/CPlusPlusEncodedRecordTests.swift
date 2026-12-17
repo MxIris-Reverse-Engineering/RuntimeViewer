@@ -303,6 +303,171 @@ struct CPlusPlusEncodedRecordTests {
         #expect(!unclaimingText.contains("Data members"), "\(unclaimingClass.name)")
     }
 
+    // MARK: - Links
+
+    private static func cObject(_ name: String, kind: RuntimeObjectKind = .c(.struct), on engine: RuntimeEngine) -> RuntimeObject {
+        RuntimeObject(name: name, displayName: name, kind: kind, imagePath: canonicalPath(on: engine), children: [])
+    }
+
+    /// A link a C++ page of AppSupportUI makes of a `.type(.class)` token.
+    private static func cPlusPlusClassLink(_ name: String, on engine: RuntimeEngine) -> RuntimeObject {
+        RuntimeObject(name: name, displayName: name, kind: .cPlusPlus(.class), imagePath: canonicalPath(on: engine), children: [])
+    }
+
+    @Test("a C struct link to a record the C++ section claimed opens the C++ class that claimed it")
+    func aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass() async throws {
+        let engine = try await Self.makeEngine("link-claimed")
+        defer { Task { await engine.stop() } }
+        let options = try Self.options()
+        let canonicalPath = Self.canonicalPath(on: engine)
+        // The C++ section exists, as a C++ page or a base lookup leaves it,
+        // and has claimed nothing yet: the link claims first.
+        let section = try await engine.cPlusPlusSectionFactory.section(for: canonicalPath).section
+        #expect(!(await section.hasAdoptedEncodedRecords))
+
+        let interface = try #require(try await engine.interface(for: Self.cObject("_NUIGridArrangement", on: engine), options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(await section.hasAdoptedEncodedRecords)
+        let gridRecord = try #require(await section.claimedRecords().first { $0.name == "_NUIGridArrangement" })
+        let gridClass = try #require(await section.object(claiming: gridRecord))
+        #expect(interface.object.name == gridClass.name)
+        #expect(interface.object.kind == .cPlusPlus(.class))
+        #expect(interface.interfaceLanguage == .cPlusPlus)
+        #expect(interface.interfaceString.string.contains(Self.dataMembersTitle))
+
+        // A standalone record opens the class it was listed as.
+        let mapRecordNames = try await Self.mapRecordNames(on: engine)
+        let mapRecordName = try #require(mapRecordNames.sorted().first)
+        let mapInterface = try #require(try await engine.interface(for: Self.cObject(mapRecordName, on: engine), options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(mapInterface.object.kind == .cPlusPlus(.class))
+        #expect(mapInterface.object.name == mapRecordName)
+        #expect(mapInterface.interfaceString.string.contains("Known only from Objective-C type encodings"))
+
+        // A C record nothing claimed still opens as C.
+        let rectInterface = try #require(try await engine.interface(for: Self.cObject("CGRect", on: engine), options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(rectInterface.object.kind == .c(.struct))
+        #expect(rectInterface.object.name == "CGRect")
+    }
+
+    @Test("a C struct link to a class the encodings only point to opens the C++ class of that name")
+    func aCStructLinkToAClassKnownOnlyByPointerOpensTheCPlusPlusClass() async throws {
+        let engine = try await Self.makeEngine("link-pointer")
+        defer { Task { await engine.stop() } }
+        _ = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        // `struct _NUIGridArrangementCell *` in _NUIGridArrangement's data
+        // members: the encodings hold the pointer, not the struct.
+        #expect(!(try await Self.encodedRecords(on: engine)).contains { $0.name == "_NUIGridArrangementCell" })
+        let section = try await Self.cPlusPlusSection(on: engine)
+        let cellClass = try #require(await section.uniqueClass(withComponent: "_NUIGridArrangementCell"))
+
+        let interface = try #require(try await engine.interface(for: Self.cObject("_NUIGridArrangementCell", on: engine), options: Self.options(), answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(interface.object.name == cellClass.name)
+        #expect(interface.object.kind == .cPlusPlus(.class))
+        #expect(interface.interfaceLanguage == .cPlusPlus)
+
+        // A name neither section knows still finds nothing.
+        #expect(try await engine.interface(for: Self.cObject("_NUINoSuchStruct", on: engine), options: Self.options(), answersClaimedRecordsWithCPlusPlusClasses: true) == nil)
+    }
+
+    @Test("a C struct request that does not ask for C++ classes still gets the C struct, the C++ section's claim notwithstanding")
+    func aCStructRequestWithoutTheFlagStillGetsTheCStruct() async throws {
+        let engine = try await Self.makeEngine("request-without-flag")
+        defer { Task { await engine.stop() } }
+        let options = try Self.options()
+        _ = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        let section = try await Self.cPlusPlusSection(on: engine)
+        #expect(await section.claimedRecords().contains { $0.name == "_NUIGridArrangement" })
+
+        // As an export, MCP or the command-line tool asks.
+        let cStruct = Self.cObject("_NUIGridArrangement", on: engine)
+        let interface = try #require(try await engine.interface(for: cStruct, options: options))
+        #expect(interface.object.kind == .c(.struct))
+        #expect(interface.object.name == "_NUIGridArrangement")
+        #expect(interface.interfaceString.string.contains("struct _NUIGridArrangement {"))
+        #expect(!interface.interfaceString.string.contains(Self.dataMembersTitle))
+        let unflaggedCommand = try #require(try await engine._interface(for: cStruct, options: options))
+        #expect(unflaggedCommand.object.kind == .c(.struct))
+        // A pointer-only name without the flag finds no C record, as before.
+        #expect(try await engine.interface(for: Self.cObject("_NUIGridArrangementCell", on: engine), options: options) == nil)
+
+        // As the content pane asks.
+        let flagged = try #require(try await engine.interface(for: cStruct, options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(flagged.object.kind == .cPlusPlus(.class))
+    }
+
+    @Test("a C struct link opens the C struct while the image has no C++ section")
+    func aCStructLinkWithoutACPlusPlusSectionOpensTheCStruct() async throws {
+        let engine = try await Self.makeEngine("link-no-section")
+        defer { Task { await engine.stop() } }
+        let canonicalPath = Self.canonicalPath(on: engine)
+        _ = try await engine.objects(in: Self.appSupportUIPath)
+        #expect(await engine.cPlusPlusSectionFactory.existingSection(for: canonicalPath) == nil)
+
+        let interface = try #require(try await engine.interface(for: Self.cObject("_NUIGridArrangement", on: engine), options: Self.options(), answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(interface.object.kind == .c(.struct))
+        #expect(interface.object.name == "_NUIGridArrangement")
+        #expect(interface.interfaceString.string.contains("struct _NUIGridArrangement {"))
+        // Answering the link built no C++ section.
+        #expect(await engine.cPlusPlusSectionFactory.existingSection(for: canonicalPath) == nil)
+    }
+
+    @Test("an Objective-C class in a C++ page opens the Objective-C class, in the image that defines it")
+    func anObjectiveCClassInDataMembersOpensTheObjectiveCClass() async throws {
+        let engine = try await Self.makeEngine("link-objective-c-class")
+        defer { Task { await engine.stop() } }
+        let options = try Self.options()
+        let objects = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+
+        // `_NUIFlowContainer * flowContainer;` in _NUIFlowArrangement's data
+        // members: an Objective-C class token on a C++ page, which links it
+        // as a C++ class. AppSupportUI defines the class.
+        let flowClass = try #require(CPlusPlusSectionTests.flattened(objects.filter(\.kind.isCPlusPlus)).values.first { $0.displayName == "_NUIFlowArrangement" })
+        let flowPage = try #require(try await engine.interface(for: flowClass, options: options))
+        var classTokens: [String] = []
+        flowPage.interfaceString.enumerateSpans { spanText, type, _ in
+            if type == .type(.class, .name) { classTokens.append(String(spanText)) }
+        }
+        #expect(classTokens.contains("_NUIFlowContainer"), "\(classTokens)")
+        let ownClass = try #require(try await engine.interface(for: Self.cPlusPlusClassLink("_NUIFlowContainer", on: engine), options: options))
+        #expect(ownClass.object.kind == .objc(.type(.class)))
+        #expect(ownClass.object.name == "_NUIFlowContainer")
+        #expect(ownClass.object.imagePath == Self.canonicalPath(on: engine))
+
+        // `NSView`, as a C++ page of AppSupportUI names it: AppKit's class.
+        let appKitView = try #require(try await engine.interface(for: Self.cPlusPlusClassLink("NSView", on: engine), options: options))
+        #expect(appKitView.object.kind == .objc(.type(.class)))
+        #expect(appKitView.object.name == "NSView")
+        #expect(appKitView.object.imagePath.hasSuffix("/AppKit"), "\(appKitView.object.imagePath)")
+        #expect(appKitView.interfaceString.string.contains("@interface NSView"))
+
+        // Kept to the image when references are not followed across images.
+        let ownImageOnly = try await engine._interface(for: Self.cPlusPlusClassLink("NSView", on: engine), options: options, resolvesReferencesAcrossImages: false)
+        #expect(ownImageOnly == nil)
+    }
+
+    @Test("an unresolved C++ class stands for an Objective-C class, a namespace for a C union, nothing else for anything")
+    func unresolvedCPlusPlusNamesFallBackToWhatObjectiveCPagesMean() async throws {
+        let engine = try await Self.makeEngine("counterparts")
+        defer { Task { await engine.stop() } }
+        let classLink = Self.cPlusPlusClassLink("NSView", on: engine)
+        let classCounterpart = try #require(engine.objectiveCCounterpart(ofUnresolved: classLink))
+        #expect(classCounterpart.kind == .objc(.type(.class)))
+        #expect(classCounterpart.name == "NSView")
+        #expect(classCounterpart.imagePath == classLink.imagePath)
+
+        let namespaceLink = RuntimeObject(name: "int32_t", displayName: "int32_t", kind: .cPlusPlus(.namespace), imagePath: classLink.imagePath, children: [])
+        let namespaceCounterpart = try #require(engine.objectiveCCounterpart(ofUnresolved: namespaceLink))
+        #expect(namespaceCounterpart.kind == .c(.union))
+        #expect(namespaceCounterpart.name == "int32_t")
+
+        let templateLink = RuntimeObject(name: "map", displayName: "map", kind: .cPlusPlus(.classTemplate), imagePath: classLink.imagePath, children: [])
+        #expect(engine.objectiveCCounterpart(ofUnresolved: templateLink) == nil)
+
+        // A C type replacement is an `.other` token, linked as a namespace:
+        // AppSupportUI has no such namespace and no such union.
+        _ = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        #expect(try await engine.interface(for: namespaceLink, options: Self.options()) == nil)
+    }
+
     // MARK: - When the claim happens
 
     @Test("a C++ section built before the image's Objective-C section claims the records once the image is listed")

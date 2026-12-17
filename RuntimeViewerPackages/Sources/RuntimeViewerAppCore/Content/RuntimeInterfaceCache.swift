@@ -115,7 +115,12 @@ public final class RuntimeInterfaceCache {
         // unowned one would crash a straggler fetch.
         self.fetcher = fetcher ?? { [weak documentState] object, options in
             guard let documentState else { throw CancellationError() }
-            return try await documentState.runtimeEngine.interface(for: object, options: options)
+            // What the content pane opens — a link, a bookmark, an Open
+            // Quickly result — follows the sidebar's list, which shows a C
+            // record the image's C++ section claimed as that C++ class
+            // (proposal `cplusplus-records-from-objc-encodings`). Exports, MCP
+            // and the command-line tool ask the engine directly, without it.
+            return try await documentState.runtimeEngine.interface(for: object, options: options, answersClaimedRecordsWithCPlusPlusClasses: true)
         }
 
         // A session put in place → flush: another engine, the same one

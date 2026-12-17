@@ -225,10 +225,25 @@ extension RuntimeEngine {
         /// serving process. Optional on the wire, like the field above: `nil`
         /// — every earlier sender — looks references up.
         var resolvesReferencesAcrossImages: Bool? = nil
+        /// `true` answers a C struct or union the image's C++ section claimed
+        /// with the page of the C++ object that claimed it — and a name the
+        /// image's Objective-C section has no record of, while its C++
+        /// section has exactly one class of that name, with that class's
+        /// page (proposal `cplusplus-records-from-objc-encodings`). Only the
+        /// app's content pane asks this way, through the document's interface
+        /// cache. Optional on the wire, like the fields above: `nil` — every
+        /// earlier sender, and the requesters that keep the C list as it was
+        /// (exports, MCP, the command-line tool) — answers with the C record.
+        var answersClaimedRecordsWithCPlusPlusClasses: Bool? = nil
         static var commandName: String { CommandName.runtimeInterfaceForRuntimeObjectInImageWithOptions.commandName }
         var subjectImagePath: String? { object.subjectImagePath }
         func perform(on engine: RuntimeEngine) async throws -> RuntimeObjectInterfaceResponse {
-            try await response(for: engine._interface(for: object, options: options, resolvesReferencesAcrossImages: resolvesReferencesAcrossImages ?? true))
+            try await response(for: engine._interface(
+                for: object,
+                options: options,
+                resolvesReferencesAcrossImages: resolvesReferencesAcrossImages ?? true,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses ?? false
+            ))
         }
 
         /// The reply, in the encoding the sender of this request reads.
