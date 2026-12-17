@@ -91,7 +91,8 @@
 
 - **何时认领**：引擎第一次同时握有某个镜像的 ObjC 分区与 C++ 分区时，把 ObjC 分区的记录交给 C++ 分区一次。C++ 分区据此算出哪些记录并进哪个类，并把单独列出的记录加进对象树。
 - **三处入口**：列 C++ 对象、打印 C++ 对象、解析指向 C 结构体或联合体的链接，这三处都先确保认领过。
-- **缺 ObjC 分区时**：经基类查找替别的镜像建的 C++ 分区，那个镜像可能还没有 ObjC 分区。这时不认领，等那个镜像被列出时再认领。认领从不为此新建 ObjC 分区，否则等于给用户没打开的镜像建索引。
+- **缺 ObjC 分区时**：经基类查找替别的镜像建的 C++ 分区，那个镜像可能还没有 ObjC 分区。列表、层级与关系查询这时不认领，等那个镜像被列出时再认领，从不为认领新建 ObjC 分区，否则等于给用户没打开的镜像建索引。
+- **打印 C++ 页面时例外**：这个镜像的 ObjC 分区不在就先建，再认领、取数据成员，与 ObjC 跨镜像链接建定义镜像的分区一样——这是用户打开的页面。App 的接口缓存只在数据变化时清空，所以第一次打印出来的就必须是最终的样子（0133 让结构体打印先等借名也是这个道理）。
 
 **跳转。**
 
@@ -105,7 +106,7 @@
   - 本镜像的 C++ 分区认领了这条记录：答认领它的那个 C++ 对象；
   - 本镜像的 ObjC 分区没有这条记录，而 C++ 分区恰好有一个同名类：答那个类。例如数据成员里的 `struct _NUIGridArrangementCell *`，编码里只有指针、没有定义。
 
-  App 拿返回的对象打开，所以标签页、历史和侧栏选中都落在 C++ 那一条上。这个镜像的 C++ 分区还不存在时，照旧打印 C 结构体。
+  App 拿返回的对象打开，所以标签页、历史和侧栏选中都落在 C++ 那一条上。带标志的请求先建好这个镜像的 C++ 分区再认领（ObjC 分区已在，它正是打印这条 C 记录的分区），所以不论这个镜像的 C++ 对象列没列过，答案都一样；不带标志的请求不建 C++ 分区。
 
 **对端。** 合并在提供引擎的进程里做，线上的对象种类不变；`InterfaceCommand` 多一个可选字段 `answersClaimedRecordsWithCPlusPlusClasses`，照 `resolvesReferencesAcrossImages` 的写法，缺省为 `nil`。较早版本的注入 payload 不认识这个字段，照旧回答，App 就显示旧的样子。
 
@@ -212,7 +213,7 @@ includesCPlusPlusObjects: false   (Find corpus, Open Quickly, MCP, CLI, word clo
 ```text
 interface(for: .cPlusPlus(.class) "_NUIGridArrangement")
 └─ RuntimeEngine._interface
-+  ├─ adoptEncodedRecordsIfPossible
++  ├─ build the image's ObjC section if missing, adoptEncodedRecordsIfPossible
 +  ├─ RuntimeCPlusPlusSection.encodedRecord(ofClassNamed:)      -> record?
 +  ├─ RuntimeObjCSection.dataMembers(of: record, …)             -> ObjCInterfaceBuilder.structMembers(named:)
 ~  ├─ RuntimeCPlusPlusSection.interface(for:options:dataMembers:)
@@ -222,7 +223,7 @@ interface(for: .cPlusPlus(.class) "_NUIGridArrangement")
 interface(for: .c(.struct) "_NUIGridArrangement", answersClaimedRecordsWithCPlusPlusClasses: true)
 │                                                       from RuntimeInterfaceCache, e.g. NUIContainerGridView._arrangement
 └─ RuntimeEngine._interface
-+  ├─ flag set and cPlusPlus section exists? adoptEncodedRecordsIfPossible
++  ├─ flag set: build the image's C++ section if missing, adoptEncodedRecordsIfPossible
 +  ├─ cPlusPlusObject(answering:)   claimed record, or the one class of that name the ObjC section has no record of
 +  │   └─ found -> _interface(for: that C++ object)       App opens interface.object
    └─ not found -> RuntimeObjCSection prints the C struct      (unchanged)
@@ -379,8 +380,10 @@ extension RuntimeEngine {
     func removingClaimedRecords(from objcObjects: [RuntimeObject], inImageAt imagePath: String) async -> [RuntimeObject]
     /// The C++ object answering a request for the C struct or union `object`:
     /// the one claiming it, or — when the ObjC section has no such record — the
-    /// one class of that name. `nil` while the image has no C++ section. Asked
-    /// only for a request with `answersClaimedRecordsWithCPlusPlusClasses`.
+    /// one class of that name. Builds the image's C++ section first while its
+    /// Objective-C section exists, so the answer is the same before and after
+    /// the image is listed. Asked only for a request with
+    /// `answersClaimedRecordsWithCPlusPlusClasses`.
     func cPlusPlusObject(answering object: RuntimeObject) async -> RuntimeObject?
     /// What a C++ name no C++ section knows stands for when an Objective-C
     /// renderer wrote it: an Objective-C class for `.class`, a C union for
@@ -531,11 +534,12 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 行为：
      - `aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass`
      - `aCStructLinkToAClassKnownOnlyByPointerOpensTheCPlusPlusClass`（`_NUIGridArrangementCell`）
-     - `aCStructLinkWithoutACPlusPlusSectionOpensTheCStruct`
+     - `aCStructLinkBeforeTheImageIsListedOpensTheCPlusPlusClass`
+     - `aCPlusPlusPageOpenedBeforeItsImageIsIndexedHasItsDataMembers`
      - `aCStructRequestWithoutTheFlagStillGetsTheCStruct`（导出、MCP、命令行的请求）
      - `anObjectiveCClassInDataMembersOpensTheObjectiveCClass`（AppSupportUI 页面里的 `NSView` 打开 AppKit 的 `NSView`）
      - `aCPlusPlusPageLinksStructsAndProtocols`
-     - `aNameNoImageExportsTheTypeinfoOfStillDoesNotResolve`（原有测试不变）
+     - `CPlusPlusSectionTests.unknownBaseDoesNotResolve`（原有测试「a name no image exports the typeinfo of does not resolve」，回退加进来以后照样通过）
    - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests` → 退出码都为 0。
    - 证据：本机（用户要求，Ultra 暂停）经 `swift package edit` 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 `RuntimeObjectInterfaceWireCompatibilityTests`、两组 SharedCache）两种构建各 140 条全过，AppCore `CPlusPlusPresentationTests|RuntimeInterfaceCacheTests` 各 23 条全过（`corePlain=0 coreTraits=0 appPlain=0 appTraits=0`）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。
 
@@ -594,3 +598,5 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | `objectiveCCounterpart(ofUnresolved:)` 返回可选值；ObjC 分区不存在也算「没有这条记录」；回退出错时答 `nil` | 没有对应物的种类（类模板节点）不回退；出错照旧显示「?」。 |
 | 2026-12-17 | 第 8 步留给 `finish-feature` | 它要先把 MachOObjCSection 合进它的 `next` 并推送，超出开工时的授权（不推送集成分支）；在那之前 RV 只能经 `RuntimeViewer-Local.xcworkspace` 或包级 edit 模式编进上游改动。 |
 | 2026-12-17 | 第 6、7 步的构建与测试在本机跑 | 用户在 Ultra 上调试并配置网络，要求这段时间不用 Ultra、MacBook 与 Mac mini。 |
+| 2026-12-17 | 带标志的 C 记录请求先建 C++ 分区；打印 C++ 页面先建 ObjC 分区 | 自审第 1 轮发现同一请求的答案随两个分区建没建而变，App 的接口缓存会一直留着先答的旧页面；照 0133 的先例让第一次答的就是最终答案。列表与层级查询仍不为认领建分区。 |
+| 2026-12-17 | 第 6 步行为清单里那条「仍不解析」改用原有测试的真名 `unknownBaseDoesNotResolve` | 自审第 1 轮发现提案写的名字不存在，照它 `--filter` 会空跑。 |

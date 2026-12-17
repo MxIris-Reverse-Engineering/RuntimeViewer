@@ -145,7 +145,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 7. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
    - 打印前经 `cPlusPlusInterface(of:in:options:)` 先认领一次（同上第 5 节第 8 步），类认领了记录就由 ObjC section 的 `dataMembers(of:using:transformer:)`（上游 `ObjCInterfaceBuilder.structMembers(named:…)` / `unionMembers(named:…)`，与 C 结构体页面花括号里的行一致）打出数据成员，交给 `interface(for:options:dataMembers:)` 排在页面最前 — `RuntimeEngine+EncodedRecords.swift`
    - C++ section 认不出的名字（本镜像与定义基类的镜像都没有）经 `objectiveCCounterpart(ofUnresolved:)` 按 ObjC 页面的意思再找：`.class` 找 ObjC 类，`.namespace` 找 C 联合体。数据成员是 ObjC 渲染的，`SemanticType` 分不出 ObjC 类与 C++ 类
-   - `.c` 的请求带 `answersClaimedRecordsWithCPlusPlusClasses`（`InterfaceCommand` 的可选字段，App 的 `RuntimeInterfaceCache` 带，导出、MCP、CLI 不带）时，`cPlusPlusObject(answering:)` 先找认领它的 C++ 类，ObjC section 没有这条记录时再找唯一同名类（编码里只有指针的结构体），找到就答 C++ 页面；镜像还没有 C++ section 时照旧打印 C 结构体
+   - `.c` 的请求带 `answersClaimedRecordsWithCPlusPlusClasses`（`InterfaceCommand` 的可选字段，App 的 `RuntimeInterfaceCache` 带，导出、MCP、CLI 不带）时，`cPlusPlusObject(answering:)` 先找认领它的 C++ 类，ObjC section 没有这条记录时再找唯一同名类（编码里只有指针的结构体），找到就答 C++ 页面；ObjC section 在而 C++ section 还没建时先建它，所以列没列过 C++ 对象答案都一样
 8. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`
 
 ### 7. Inspector 的关系
@@ -244,7 +244,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **相等只看身份**（`RuntimeObject.swift:195`）：`displayName`、`children`、`properties` 都不参与。按类型查找用 `name`，不要用 `displayName`。提案 0021。
 - **标志位是线上格式**：不重排、不复用。提案 0049。
 - **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
-- **认领从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：为认领建 ObjC section，等于给用户没打开的镜像建索引。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
+- **认领本身从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：列表、层级与关系查询为认领建 ObjC section，等于给用户没打开的镜像建索引。只有用户打开的页面建：打印 C++ 页面先建 ObjC section，带标志的 C 记录请求先建 C++ section——App 的接口缓存只在数据变化时清空，第一次答的必须是最终答案。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
 - **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1960`）。
 - **关系只算已建好 section 的镜像**（`RuntimeRelationshipsResolver.swift:33`）：只加载、还没索引的镜像什么也不贡献。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。

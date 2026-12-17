@@ -89,11 +89,21 @@ public final class RuntimeInterfaceCache {
     /// forever while its answer sits one key over, and regenerates the whole
     /// interface with every detail flag the content pane is using.
     ///
-    /// Only cross-image links reach this table: `RuntimeObjectKey` folds
+    /// Two kinds of request reach this table. `RuntimeObjectKey` folds
     /// identity to `(imagePath, name, kind)`, and the click site can only
     /// stamp the *displaying* object's `imagePath` onto its synthetic
-    /// target, so a same-image link resolves to its own key and records no
-    /// redirect at all.
+    /// target, so a cross-image link files its answer under the defining
+    /// image's key. And a request answered with another kind of object in
+    /// the same image: a C struct or union the image's C++ section claimed
+    /// opens as that C++ class (the fetcher asks with
+    /// `answersClaimedRecordsWithCPlusPlusClasses`), and a C++ page links an
+    /// Objective-C class as a C++ class (proposal
+    /// `cplusplus-records-from-objc-encodings`). A same-image link to an
+    /// object of the kind it names resolves to its own key and records no
+    /// redirect at all. The engine answers each of these requests the same
+    /// whatever was asked before it — a claimed record's answer does not wait
+    /// for the image's C++ objects to be listed — so a redirect stays right
+    /// until a data change flushes the table.
     ///
     /// Redirects outlive their target's eviction. A stale one costs one
     /// extra dictionary lookup and then misses exactly as it would have

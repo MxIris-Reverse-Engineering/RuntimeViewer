@@ -11,10 +11,14 @@ import Semantic
 /// Objective-C section for it would index an image the user never opened.
 /// Only a request that lists C++ objects sees the claim; every other
 /// requester keeps getting every record in the C list. A C++ page claims
-/// first too, and prints the data members of the record its class claimed.
-/// So does a request for a C struct or union, which the C++ object answers
-/// once the image's C++ section exists; and a C++ name no C++ section knows
-/// falls back to what it means on an Objective-C page.
+/// first too, building its image's Objective-C section if it has none, and
+/// prints the data members of the record its class claimed. So does a
+/// request for a C struct or union that asks to be answered with C++
+/// objects, building the image's C++ section if the Objective-C section that
+/// printed the record is there; and a C++ name no C++ section knows falls
+/// back to what it means on an Objective-C page. Both pages are the ones a
+/// user opened, and each is built the same whether or not the image was
+/// listed first, so a page the app caches never goes stale.
 extension RuntimeEngine {
     /// Hands the image's encoded records to its C++ section the first time
     /// the engine has both sections of the image. Builds neither section.
@@ -42,9 +46,17 @@ extension RuntimeEngine {
     }
 
     /// `object` as `cPlusPlusSection` prints it, after the section has claimed
-    /// its image's encoded records if it can, with the data members of the
-    /// record its class claimed.
+    /// its image's encoded records, with the data members of the record its
+    /// class claimed.
+    ///
+    /// Builds the image's Objective-C section when it has none, as a link to
+    /// an Objective-C class builds the section of the image defining it: the
+    /// page is one the user opened — a base class in another image, a bookmark
+    /// in a new session — and it has to read as it will once the image is
+    /// listed, or the app's interface cache would keep a page without data
+    /// members.
     func cPlusPlusInterface(of object: RuntimeObject, in cPlusPlusSection: any RuntimeCPlusPlusSectioning, options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface {
+        _ = try? await objcSectionFactory.section(for: cPlusPlusSection.imagePath)
         await adoptEncodedRecordsIfPossible(forImageAt: cPlusPlusSection.imagePath)
         let dataMembers = await dataMembers(ofClassNamed: object.name, in: cPlusPlusSection, options: options)
         return try await cPlusPlusSection.interface(for: object, options: options, dataMembers: dataMembers)
@@ -55,19 +67,29 @@ extension RuntimeEngine {
     /// can: the class that claimed the record, or — when the image's
     /// Objective-C section has no record of that name, as for a struct the
     /// encodings only point to — the one class of the C++ section whose last
-    /// name component is the record's name. `nil` for anything else, and
-    /// while the image has no C++ section: the C page answers then, as it did
-    /// before C++ sections claimed records. Builds neither section.
+    /// name component is the record's name. `nil` for anything else.
+    ///
+    /// While the image has its Objective-C section — the one that prints the
+    /// C record — the C++ section is built for the claim if it is not there
+    /// yet, so the request is answered the same before the image's C++ objects
+    /// are listed as after. Without the Objective-C section nothing is built:
+    /// only a C++ section that exists answers, and the C page answers when
+    /// none does — the app indexes the image and asks again.
     func cPlusPlusObject(answering object: RuntimeObject) async -> RuntimeObject? {
         guard object.kind == .c(.struct) || object.kind == .c(.union) else { return nil }
         let imagePath = imageCatalog.canonicalImagePath(object.imagePath)
-        guard let cPlusPlusSection = await cPlusPlusSectionFactory.existingSection(for: imagePath) else { return nil }
+        let objcSection = await objcSectionFactory.existingSection(for: imagePath)
+        let cPlusPlusSection = if objcSection != nil {
+            try? await cPlusPlusSectionFactory.section(for: imagePath).section
+        } else {
+            await cPlusPlusSectionFactory.existingSection(for: imagePath)
+        }
+        guard let cPlusPlusSection else { return nil }
         await adoptEncodedRecordsIfPossible(forImageAt: imagePath)
         let isRequestedRecord: (RuntimeObjCEncodedRecord) -> Bool = { $0.name == object.name && $0.cObjectKind == object.kind }
         if let claimedRecord = await cPlusPlusSection.claimedRecords().first(where: isRequestedRecord) {
             return await cPlusPlusSection.object(claiming: claimedRecord)
         }
-        let objcSection = await objcSectionFactory.existingSection(for: imagePath)
         guard objcSection?.encodedRecords().contains(where: isRequestedRecord) != true else { return nil }
         return await cPlusPlusSection.uniqueClass(withComponent: object.name)
     }
@@ -95,8 +117,9 @@ extension RuntimeEngine {
     /// is printed with (`objcHeaderInterface(of:in:options:)`), so that they
     /// read as the lines between the braces of the record's C page. `nil` for
     /// a class that claimed none. Never builds the Objective-C section: the
-    /// claim was made with it, so it exists unless the image's index was
-    /// dropped since.
+    /// claim was made with it, and `cPlusPlusInterface(of:in:options:)` builds
+    /// it before claiming, so it exists unless the image's index was dropped
+    /// since.
     private func dataMembers(ofClassNamed qualifiedName: String, in cPlusPlusSection: any RuntimeCPlusPlusSectioning, options: RuntimeObjectInterface.GenerationOptions) async -> SemanticString? {
         guard let record = await cPlusPlusSection.encodedRecord(ofClassNamed: qualifiedName),
               let objcSection = await objcSectionFactory.existingSection(for: cPlusPlusSection.imagePath)

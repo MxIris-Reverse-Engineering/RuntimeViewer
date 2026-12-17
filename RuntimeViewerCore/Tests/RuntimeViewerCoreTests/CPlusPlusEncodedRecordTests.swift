@@ -394,20 +394,44 @@ struct CPlusPlusEncodedRecordTests {
         #expect(flagged.object.kind == .cPlusPlus(.class))
     }
 
-    @Test("a C struct link opens the C struct while the image has no C++ section")
-    func aCStructLinkWithoutACPlusPlusSectionOpensTheCStruct() async throws {
-        let engine = try await Self.makeEngine("link-no-section")
+    @Test("a C struct link opens the C++ class before the image's C++ objects are listed, and a request without the flag still gets the C struct")
+    func aCStructLinkBeforeTheImageIsListedOpensTheCPlusPlusClass() async throws {
+        let engine = try await Self.makeEngine("link-before-listing")
         defer { Task { await engine.stop() } }
+        let options = try Self.options()
         let canonicalPath = Self.canonicalPath(on: engine)
+        // The image is indexed and listed without C++ objects: it has an
+        // Objective-C section and no C++ section.
         _ = try await engine.objects(in: Self.appSupportUIPath)
+        #expect(await engine.objcSectionFactory.existingSection(for: canonicalPath) != nil)
+        #expect(await engine.cPlusPlusSectionFactory.existingSection(for: canonicalPath) == nil)
+        let cStruct = Self.cObject("_NUIGridArrangement", on: engine)
+
+        // As an export, MCP or the command-line tool asks: the C struct, and
+        // no C++ section built for it.
+        let unflagged = try #require(try await engine.interface(for: cStruct, options: options))
+        #expect(unflagged.object.kind == .c(.struct))
+        #expect(unflagged.object.name == "_NUIGridArrangement")
+        #expect(unflagged.interfaceString.string.contains("struct _NUIGridArrangement {"))
         #expect(await engine.cPlusPlusSectionFactory.existingSection(for: canonicalPath) == nil)
 
-        let interface = try #require(try await engine.interface(for: Self.cObject("_NUIGridArrangement", on: engine), options: Self.options(), answersClaimedRecordsWithCPlusPlusClasses: true))
-        #expect(interface.object.kind == .c(.struct))
-        #expect(interface.object.name == "_NUIGridArrangement")
-        #expect(interface.interfaceString.string.contains("struct _NUIGridArrangement {"))
-        // Answering the link built no C++ section.
-        #expect(await engine.cPlusPlusSectionFactory.existingSection(for: canonicalPath) == nil)
+        // As the content pane asks: the C++ class, as it would be once the
+        // image's C++ objects are listed, so a cached answer never goes stale.
+        let flagged = try #require(try await engine.interface(for: cStruct, options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        let section = try await Self.cPlusPlusSection(on: engine)
+        #expect(await section.hasAdoptedEncodedRecords)
+        let gridRecord = try #require(await section.claimedRecords().first { $0.name == "_NUIGridArrangement" })
+        let gridClass = try #require(await section.object(claiming: gridRecord))
+        #expect(flagged.object.kind == .cPlusPlus(.class))
+        #expect(flagged.object.name == gridClass.name)
+        #expect(flagged.interfaceLanguage == .cPlusPlus)
+        #expect(flagged.interfaceString.string.contains(Self.dataMembersTitle))
+
+        // Listing the C++ objects afterwards changes nothing about the answer.
+        _ = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        let afterListing = try #require(try await engine.interface(for: cStruct, options: options, answersClaimedRecordsWithCPlusPlusClasses: true))
+        #expect(afterListing.object == flagged.object)
+        #expect(afterListing.interfaceString.string == flagged.interfaceString.string)
     }
 
     @Test("an Objective-C class in a C++ page opens the Objective-C class, in the image that defines it")
@@ -490,6 +514,33 @@ struct CPlusPlusEncodedRecordTests {
         #expect(await section.hasAdoptedEncodedRecords)
         #expect(Set(Self.cStructNames(in: objects)) == Self.appSupportUICStructNames)
         #expect(objects.contains { $0.kind == .cPlusPlus(.classTemplate) && $0.name == "map" })
+    }
+
+    @Test("a C++ page opened before its image is indexed has its data members")
+    func aCPlusPlusPageOpenedBeforeItsImageIsIndexedHasItsDataMembers() async throws {
+        let engine = try await Self.makeEngine("page-before-indexing", buildsSections: false)
+        defer { Task { await engine.stop() } }
+        let options = try Self.options()
+        let canonicalPath = Self.canonicalPath(on: engine)
+        // As a base link from another image or a bookmark in a new session
+        // leaves it: the C++ section, and no Objective-C section.
+        let section = try await engine.cPlusPlusSectionFactory.section(for: canonicalPath).section
+        #expect(await engine.objcSectionFactory.existingSection(for: canonicalPath) == nil)
+        let gridClass = try #require(await section.uniqueClass(withComponent: "_NUIGridArrangement"))
+
+        let interface = try #require(try await engine.interface(for: Self.cPlusPlusClassLink(gridClass.name, on: engine), options: options))
+        let text = interface.interfaceString.string
+        #expect(interface.object.kind == .cPlusPlus(.class))
+        #expect(interface.object.name == gridClass.name)
+        #expect(text.contains(Self.dataMembersTitle))
+        #expect(text.contains("} cells;"))
+        #expect(await section.hasAdoptedEncodedRecords)
+
+        // The page is the one the image's listing leads to.
+        let objects = try await engine.objects(in: Self.appSupportUIPath, includesCPlusPlusObjects: true)
+        let listedGridClass = try #require(CPlusPlusSectionTests.flattened(objects.filter(\.kind.isCPlusPlus)).values.first { $0.displayName == "_NUIGridArrangement" })
+        let listedText = try #require(try await engine.interface(for: listedGridClass, options: options)).interfaceString.string
+        #expect(listedText == text)
     }
 }
 #endif

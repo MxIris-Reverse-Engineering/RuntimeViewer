@@ -513,3 +513,10 @@ when picking up follow-up work.
   mentioning signing, RunScript.sh falling back to the open-source workspace whenever GitHub
   is unreachable, two test names in the proposal, and MCPService suspending before it records
   its transport.
+- [2026-12-17-cplusplus-records-review-findings.md](2026-12-17-cplusplus-records-review-findings.md) —
+  multi-round self-review of `feature/cplusplus-records-from-objc-encodings` in RuntimeViewer and
+  MachOObjCSection (proposal `cplusplus-records-from-objc-encodings`: the C++ records of Objective-C
+  type encodings move from the C list into the C++ list wherever C++ objects are listed). `CR.1`–`CR.3`
+  from the first round: two fixed (answers that changed with which sections existed, kept stale by the
+  interface cache; a test name in the proposal that did not exist), one not fixed (tests that pin
+  macOS 27.2's cache contents, with no counterexample on macOS 26).
