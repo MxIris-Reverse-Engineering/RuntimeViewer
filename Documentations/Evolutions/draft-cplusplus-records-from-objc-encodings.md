@@ -1,6 +1,6 @@
 # Draft - ObjC 类型编码里的 C++ 类型并入 C++ 分组
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-17
 - **最后更新**: 2026-12-17
@@ -459,7 +459,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
 
 ## 落地步骤
 
-1. **MachOObjCSection：判定 C++ 记录** —— 改动地图里的 `ObjCType+CPlusPlusRecord.swift`、`ObjCInterfaceIndexer` 的判定两项、`CPlusPlusRecordTests.swift`
+1. **MachOObjCSection：判定 C++ 记录**（已完成） —— 改动地图里的 `ObjCType+CPlusPlusRecord.swift`、`ObjCInterfaceIndexer` 的判定两项、`CPlusPlusRecordTests.swift`
    - 依赖：无
    - 行为：
      - `templateArgumentsInTheTagMakeACPlusPlusRecord`
@@ -468,7 +468,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `aCStructIsNotJudgedCPlusPlus`
      - `appSupportUIHasSevenCPlusPlusStructsByEncoding`
    - 验收：在 MachOObjCSection 的 worktree 跑 `queued-build swift test --scratch-path <agent 目录> --filter CPlusPlusRecordTests` → 退出码 0。本机 AppSupportUI 那条测试列出的 7 个名字与前期调研的表一致，且不含 `nui_size_cache`。
-   - 证据：
+   - 证据：`remote-build -- swift test --scratch-path …/MachOObjCSection-CPlusPlusRecords --filter CPlusPlusRecordTests`（Ultra）→ 5 条全过，其中「AppSupportUI's encodings show seven of its structs to be C++」通过；桩实现时同一命令退出码 1、4 条失败。`--filter ObjCIndexingTests` 44 条全过。
 
 2. **MachOObjCSection：只打印成员** —— `ObjCInterfaceIndexer` 的成员两项、`ObjCInterfaceBuilder`、`RecordMembersRenderingTests.swift`、两份库文档
    - 依赖：无
@@ -574,3 +574,4 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 认领不新建 ObjC 分区 | 否则替基类查找建的 C++ 分区会让用户没打开的镜像也被索引。 |
 | 2026-12-17 | C++ 页面里 `.class` 与 `.other` 找不到时，回退到 ObjC 类与 C 联合体 | `SemanticType` 没有能区分 ObjC 类与 C++ 类的标记；App 拿返回的对象打开，所以回退在引擎里做最省。 |
 | 2026-12-17 | 用户批准，开始实现 | 状态改为 Accepted。 |
+| 2026-12-17 | 同一个 tag 的每份定义都参与 C++ 判定 | `prepare()` 只留有名字的字段最多的那份，不带字段的写法可能先占位，把别的定义能证明的东西藏起来。 |
