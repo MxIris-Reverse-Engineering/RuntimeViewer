@@ -154,6 +154,41 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         return results
     }
 
+    /// The structs and unions `allObjects()` lists, in its order, each with
+    /// the encodings' judgment of whether it is C++.
+    nonisolated func encodedRecords() -> [RuntimeObjCEncodedRecord] {
+        let indexer = objcIndexer.upstream
+        let structs = indexer.structNames.map { structName in
+            RuntimeObjCEncodedRecord(name: structName, kind: .struct, isCPlusPlusByEncoding: indexer.isCPlusPlusStruct(named: structName))
+        }
+        let unions = indexer.unionNames.map { unionName in
+            RuntimeObjCEncodedRecord(name: unionName, kind: .union, isCPlusPlusByEncoding: indexer.isCPlusPlusUnion(named: unionName))
+        }
+        return structs + unions
+    }
+
+    func dataMembers(of record: RuntimeObjCEncodedRecord, using options: ObjCGenerationOptions, transformer: Transformer.ObjCConfiguration) async -> SemanticString? {
+        let fieldNameIndex = await factory.fieldNameIndex()
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex)
+        let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
+        switch record.kind {
+        case .struct:
+            return builder.structMembers(
+                named: record.name,
+                options: options,
+                cTypeReplacements: cTypeReplacements,
+                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
+            )
+        case .union:
+            return builder.unionMembers(
+                named: record.name,
+                options: options,
+                cTypeReplacements: cTypeReplacements,
+                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
+            )
+        }
+    }
+
     /// With `marksCommentStructure` on, the builder also marks what each
     /// comment is, and the interface carries the structure separated from
     /// the print; the text is the same either way.
