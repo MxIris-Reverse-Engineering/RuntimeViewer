@@ -419,17 +419,26 @@ struct RuntimeInterfaceCacheTests {
     /// The cache is how the content pane opens anything, so it asks the
     /// engine to answer a C record the image's C++ section claimed with that
     /// C++ class, as the sidebar lists it (proposal
-    /// `cplusplus-records-from-objc-encodings`). AppSupportUI's
-    /// `_NUIGridArrangement` is such a record on macOS 27.2.
+    /// `cplusplus-records-from-objc-encodings`). The record is one the listing
+    /// with C++ objects leaves out of the C list, whichever it is, so the test
+    /// assumes no record's name; AppSupportUI is an image that has some.
     @Test("the live fetch opens a C struct the image's C++ section claimed as the C++ class")
     func liveFetchOpensAClaimedCStructAsTheCPlusPlusClass() async throws {
         let appSupportUIPath = "/System/Library/PrivateFrameworks/AppSupportUI.framework/Versions/A/AppSupportUI"
         let engine = try await TestRuntimeEngine.makeConnected(engineID: "RuntimeInterfaceCacheTests.claimedRecord", loading: [appSupportUIPath])
         defer { Task { await engine.stop() } }
-        // The C struct as a list without C++ objects shows it, then the
-        // listing that builds the C++ section and claims it.
-        let cStruct = try #require(try await engine.objects(in: appSupportUIPath).first { $0.kind == .c(.struct) && $0.name == "_NUIGridArrangement" })
-        _ = try await engine.objects(in: appSupportUIPath, includesCPlusPlusObjects: true)
+        // The C structs as a list without C++ objects shows them, then the
+        // listing that builds the C++ section and claims some of them.
+        let cStructs = try await engine.objects(in: appSupportUIPath).filter { $0.kind == .c(.struct) }
+        let cStructNamesListedWithCPlusPlusObjects = Set(
+            try await engine.objects(in: appSupportUIPath, includesCPlusPlusObjects: true)
+                .filter { $0.kind == .c(.struct) }
+                .map(\.name)
+        )
+        let cStruct = try #require(
+            cStructs.sorted().first { !cStructNamesListedWithCPlusPlusObjects.contains($0.name) },
+            "the listing with C++ objects claims none of AppSupportUI's C structs"
+        )
         let documentState = DocumentState()
         documentState.selectionRouter.trigger(.switchEngine(engine))
         let interfaceCache = RuntimeInterfaceCache(documentState: documentState)
@@ -437,7 +446,6 @@ struct RuntimeInterfaceCacheTests {
         let interface = try #require(try await interfaceCache.interface(for: cStruct, options: .init()))
 
         #expect(interface.object.kind == .cPlusPlus(.class))
-        #expect(interface.object.displayName == "_NUIGridArrangement")
         // The engine itself, asked as an export asks, still prints the C struct.
         #expect(try await engine.interface(for: cStruct, options: .init())?.object.kind == .c(.struct))
     }

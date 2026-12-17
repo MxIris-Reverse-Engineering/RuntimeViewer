@@ -519,4 +519,7 @@ when picking up follow-up work.
   type encodings move from the C list into the C++ list wherever C++ objects are listed). `CR.1`–`CR.3`
   from the first round: two fixed (answers that changed with which sections existed, kept stale by the
   interface cache; a test name in the proposal that did not exist), one not fixed (tests that pin
-  macOS 27.2's cache contents, with no counterexample on macOS 26).
+  macOS 27.2's cache contents, with no counterexample on macOS 26). `CR.4`–`CR.6` from the second round:
+  a claim order that no encoding can make ambiguous (a false positive), a C union merged into a
+  polymorphic class by name printing as `union … : Base` (not fixed, no real case), and an app test
+  pinned to one record's name (fixed).
