@@ -69,7 +69,7 @@
    - 里面某个记录的 tag 带模板参数；
    - 有名为 `_vptr$…` 的字段。
 
-   这几样 C 都写不出来。判定为否只说明编码看不出来，不说明它是 C。
+   C 没有模板，写不出带模板参数的 tag；`_vptr$…` 是 clang 自己合成的名字，C 代码不会这样起名。判定为否只说明编码看不出来，不说明它是 C。
 2. **与本镜像的 C++ 类同名**（RuntimeViewer 判定，只在引擎同时有这个镜像的 ObjC 分区与 C++ 分区时）。记录的 tag 与 C++ 分区里恰好一个类的最后一段名字相同，就是 C++。比较前两边都去掉空白和 libc++ 的内联命名空间 `__1::`：编码写 `std::allocator<CALayer *>`，符号写 `std::__1::allocator<CALayer*>`，规范化后一样。
 
 **判定之后放到哪。**
@@ -470,7 +470,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
    - 验收：在 MachOObjCSection 的 worktree 跑 `queued-build swift test --scratch-path <agent 目录> --filter CPlusPlusRecordTests` → 退出码 0。本机 AppSupportUI 那条测试列出的 7 个名字与前期调研的表一致，且不含 `nui_size_cache`。
    - 证据：`remote-build -- swift test --scratch-path …/MachOObjCSection-CPlusPlusRecords --filter CPlusPlusRecordTests`（Ultra）→ 5 条全过，其中「AppSupportUI's encodings show seven of its structs to be C++」通过；桩实现时同一命令退出码 1、4 条失败。`--filter ObjCIndexingTests` 44 条全过。
 
-2. **MachOObjCSection：只打印成员** —— `ObjCInterfaceIndexer` 的成员两项、`ObjCInterfaceBuilder`、`RecordMembersRenderingTests.swift`、两份库文档
+2. **MachOObjCSection：只打印成员**（已完成） —— `ObjCInterfaceIndexer` 的成员两项、`ObjCInterfaceBuilder`、`RecordMembersRenderingTests.swift`、两份库文档
    - 依赖：无
    - 行为：
      - `structMembersAreTheLinesBetweenTheDefinitionsBraces`
@@ -479,7 +479,7 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `membersOfAnUnknownRecordAreNil`
      - `definitionsPrintAsBefore`
    - 验收：`swift test --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'` → 退出码 0，原有的结构体打印快照都不变。
-   - 证据：
+   - 证据：`remote-build -- swift test … --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'`（Ultra）→ exit 0，120 条与 44 条全过；成员 API 返回 nil 的桩上新套件 3 条失败。Foundation、AppKit、CoreData 全部结构体与联合体的打印快照改动前后 `diff -r` 无差别。
 
 3. **RV：记录与认领规则** —— `RuntimeObjCEncodedRecord`、`RuntimeObjCSectioning` / `RuntimeObjCSection` 的两项、`CPlusPlusEncodedRecordClaim`、`CPlusPlusEncodedRecordClaimTests.swift`。开发时 RuntimeViewerCore 用本地的 MachOObjCSection 检出。
    - 依赖：步骤 1、2
@@ -575,3 +575,4 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | C++ 页面里 `.class` 与 `.other` 找不到时，回退到 ObjC 类与 C 联合体 | `SemanticType` 没有能区分 ObjC 类与 C++ 类的标记；App 拿返回的对象打开，所以回退在引擎里做最省。 |
 | 2026-12-17 | 用户批准，开始实现 | 状态改为 Accepted。 |
 | 2026-12-17 | 同一个 tag 的每份定义都参与 C++ 判定 | `prepare()` 只留有名字的字段最多的那份，不带字段的写法可能先占位，把别的定义能证明的东西藏起来。 |
+| 2026-12-17 | 改写 `_vptr$` 那条依据的理由 | clang 在 Apple 平台允许标识符里有 `$`，C 也能特意起这个名字；它可靠是因为那是 clang 合成的名字，不是因为 C 写不出来。 |
