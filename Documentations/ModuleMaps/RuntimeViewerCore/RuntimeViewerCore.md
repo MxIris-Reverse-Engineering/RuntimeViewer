@@ -125,7 +125,11 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 5. ObjC 对象按 C struct、union、class、protocol、category 的顺序产出 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:97`
 6. Swift section 同理，拼出根类型、协议、`@objc` 协议、extension 与 conformance — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:285`
 7. 没要 C++ 就到此为止；要了才建 C++ section — `RuntimeEngine.swift:1581`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift:40`
-8. 请求方不认识 C++ 类模板时，模板节点摊平成各个特化 — `RuntimeEngine.swift:859`
+8. **认领类型编码里的 C++ 记录**（提案 `cplusplus-records-from-objc-encodings`）：`objectsListingCPlusPlusObjects` 先调 `adoptEncodedRecordsIfPossible(forImageAt:)`，再用 `removingClaimedRecords(from:inImageAt:)` 把认领过的结构体与联合体从 C 列表里去掉，最后接上 C++ section 的对象 — `RuntimeEngine.swift` 的 `objectsListingCPlusPlusObjects`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift`
+   - `adoptEncodedRecordsIfPossible` 只在两个 section 都已存在、C++ section 还没认领过时动手：`RuntimeObjCSection.encodedRecords()` 交出每条记录（名字、结构体或联合体，以及上游 `ObjCInterfaceIndexer.isCPlusPlusStruct(named:)` / `isCPlusPlusUnion(named:)` 从编码判定的「是不是 C++」，即 `RuntimeObjCEncodedRecord`），交给 `RuntimeCPlusPlusSection.adoptEncodedRecords(_:)`。**两个 section 都不为此新建**：替基类查找建的 C++ section 没有 ObjC section 可认领，等它自己的镜像被列出时再认领
+   - 规则全在纯值类型 `CPlusPlusEncodedRecordClaim` 里：名字去掉空白与 `__1::` 后比较；与恰好一个 C++ 类的最后一段同名就并进那个类；否则编码判为 C++ 的在顶层单独列成类，特化经 `CPlusPlusObjectTreeBuilder.addingTopLevelClasses(_:to:imagePath:)` 归到模板节点下；其余留在 C 列表。只有单独列出的记录存在时才换掉 section 的对象树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/CPlusPlusEncodedRecordClaim.swift`、`RuntimeCPlusPlusSection.swift` 的 `adoptEncodedRecords`
+   - 不要 C++ 的请求（Find 语料、Open Quickly、MCP、CLI、后台索引、不勾 C++ 的导出）走不到这里，C 列表里照旧有全部记录
+9. 请求方不认识 C++ 类模板时，模板节点摊平成各个特化 — `RuntimeEngine.swift:859`
 
 ### 6. 打印一个对象的接口
 
@@ -139,6 +143,9 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
    - 一个镜像接一个串行读，包在 signpost 区间里，收完记一条 `.info` 日志（镜像数、耗时、有没有收到带名定义）。不并发：读 cache 文件时每次地址换算都要过 MachOKitExtensions 里全进程共用的锁，并发反而更慢 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/ObjCFieldNameIndex+SharedCacheHarvest.swift:17`
 6. 本镜像里没有定义时去别的镜像找：Swift 按 mangled 名、ObjC 按类名或协议名、C++ 按 typeinfo — `RuntimeEngine.swift:885`、`:899`、`:925`
 7. C++：RuntimeViewer 自己的 `CPlusPlusInterfacePrinter` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:167`
+   - 打印前经 `cPlusPlusInterface(of:in:options:)` 先认领一次（同上第 5 节第 8 步），类认领了记录就由 ObjC section 的 `dataMembers(of:using:transformer:)`（上游 `ObjCInterfaceBuilder.structMembers(named:…)` / `unionMembers(named:…)`，与 C 结构体页面花括号里的行一致）打出数据成员，交给 `interface(for:options:dataMembers:)` 排在页面最前 — `RuntimeEngine+EncodedRecords.swift`
+   - C++ section 认不出的名字（本镜像与定义基类的镜像都没有）经 `objectiveCCounterpart(ofUnresolved:)` 按 ObjC 页面的意思再找：`.class` 找 ObjC 类，`.namespace` 找 C 联合体。数据成员是 ObjC 渲染的，`SemanticType` 分不出 ObjC 类与 C++ 类
+   - `.c` 的请求带 `answersClaimedRecordsWithCPlusPlusClasses`（`InterfaceCommand` 的可选字段，App 的 `RuntimeInterfaceCache` 带，导出、MCP、CLI 不带）时，`cPlusPlusObject(answering:)` 先找认领它的 C++ 类，ObjC section 没有这条记录时再找唯一同名类（编码里只有指针的结构体），找到就答 C++ 页面；镜像还没有 C++ section 时照旧打印 C 结构体
 8. 回包按请求方读得懂的格式编码 — `RuntimeEngine+Commands.swift:235`
 
 ### 7. Inspector 的关系
@@ -237,6 +244,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **相等只看身份**（`RuntimeObject.swift:195`）：`displayName`、`children`、`properties` 都不参与。按类型查找用 `name`，不要用 `displayName`。提案 0021。
 - **标志位是线上格式**：不重排、不复用。提案 0049。
 - **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
+- **认领从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：为认领建 ObjC section，等于给用户没打开的镜像建索引。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
 - **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1960`）。
 - **关系只算已建好 section 的镜像**（`RuntimeRelationshipsResolver.swift:33`）：只加载、还没索引的镜像什么也不贡献。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。
@@ -258,4 +266,4 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - [`SwiftObjectTreeWalkthrough.md`](../../SwiftObjectTreeWalkthrough.md)：侧栏里一个镜像的 Swift 条目怎么来的（行号已对照核对基准更新，例子是 2026-10-01 实测的）。
 - [`DerivedData.md`](../../DerivedData.md)：派生数据每个形状的理由，改那部分代码前必读。
 - [`EngineMirroringWalkthrough.md`](../../EngineMirroringWalkthrough.md)：引擎跨机器共享的走读。
-- 提案（`Documentations/Evolutions/`）：0002 后台索引、0003 泛型特化、0021 对象身份、0027 后台索引给前台让路、0029 Find 导航页、0037 本地 XPC service、0047 开放命令表、0061 派生数据、0065 / 0066 常驻内存与按需语料、0069 文件模式、0073 Core 源码分目录、0079 共享服务插件、0081 系统镜像跨引擎共享、0098 独立框架实例、0103 / 0107 C++ 对象与导出。
+- 提案（`Documentations/Evolutions/`）：0002 后台索引、0003 泛型特化、0021 对象身份、0027 后台索引给前台让路、0029 Find 导航页、0037 本地 XPC service、0047 开放命令表、0061 派生数据、0065 / 0066 常驻内存与按需语料、0069 文件模式、0073 Core 源码分目录、0079 共享服务插件、0081 系统镜像跨引擎共享、0098 独立框架实例、0103 / 0107 C++ 对象与导出、`cplusplus-records-from-objc-encodings` ObjC 类型编码里的 C++ 记录。

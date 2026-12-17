@@ -199,6 +199,84 @@ extension CPlusPlusSectionTests {
             #expect(!leavingOut.contains("C++"))
         }
 
+        // MARK: - Records of Objective-C type encodings
+
+        #if os(macOS)
+        /// An export of AppSupportUI, which the process does not link, on an
+        /// engine that has loaded it (proposal `cplusplus-records-from-objc-encodings`).
+        private static func appSupportUIConfiguration(
+            exportingTo directory: URL,
+            includesCPlusPlusObjects: Bool
+        ) throws -> RuntimeInterfaceExportConfiguration {
+            RuntimeInterfaceExportConfiguration(
+                imagePath: CPlusPlusEncodedRecordTests.appSupportUIPath,
+                imageName: "AppSupportUI",
+                directory: directory,
+                objcFormat: .directory,
+                swiftFormat: .directory,
+                cPlusPlusFormat: .directory,
+                generationOptions: try options(),
+                includeMetadata: false,
+                includesCPlusPlusObjects: includesCPlusPlusObjects
+            )
+        }
+
+        @Test("an export with C++ writes the records the C++ section claimed as C++ headers, with their data members")
+        func cPlusPlusExportWritesClaimedRecordsAsCPlusPlusHeaders() async throws {
+            let engine = try await Self.makeEngine("claimed-records")
+            defer { Task { await engine.stop() } }
+            try await engine.loadImage(at: CPlusPlusEncodedRecordTests.appSupportUIPath)
+            let directory = Self.makeDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+
+            _ = try await Self.export(
+                Self.appSupportUIConfiguration(exportingTo: directory, includesCPlusPlusObjects: true),
+                on: engine
+            )
+
+            let objects = try await engine.objects(in: CPlusPlusEncodedRecordTests.appSupportUIPath, includesCPlusPlusObjects: true)
+            let gridClass = try #require(
+                CPlusPlusSectionTests.flattened(objects.filter(\.kind.isCPlusPlus)).values.first { $0.displayName == "_NUIGridArrangement" }
+            )
+            let cPlusPlusHeaders = directory.appendingPathComponent("CPlusPlusHeaders")
+            let exported = try String(contentsOf: cPlusPlusHeaders.appendingPathComponent(gridClass.exportFileName), encoding: .utf8)
+            #expect(exported.contains(CPlusPlusEncodedRecordTests.dataMembersTitle))
+            #expect(exported.contains("} cells;"))
+
+            let objectiveCHeaders = try Self.fileNames(in: directory.appendingPathComponent("ObjCHeaders"))
+            #expect(!objectiveCHeaders.contains("_NUIGridArrangement.h"))
+            #expect(!objectiveCHeaders.contains("nui_size_cache.h"))
+            // The C structs the C++ section left are still written as C.
+            #expect(objectiveCHeaders.isSuperset(of: CPlusPlusEncodedRecordTests.appSupportUICStructNames.map { "\($0).h" }))
+        }
+
+        @Test("an export without C++ writes every record as a C header, though the engine listed C++ objects before")
+        func exportWithoutCPlusPlusKeepsThemAsCHeaders() async throws {
+            let engine = try await Self.makeEngine("records-as-c")
+            defer { Task { await engine.stop() } }
+            try await engine.loadImage(at: CPlusPlusEncodedRecordTests.appSupportUIPath)
+            // The C++ section claims the records here, before the export.
+            _ = try await engine.objects(in: CPlusPlusEncodedRecordTests.appSupportUIPath, includesCPlusPlusObjects: true)
+            let directory = Self.makeDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+
+            let result = try await Self.export(
+                Self.appSupportUIConfiguration(exportingTo: directory, includesCPlusPlusObjects: false),
+                on: engine
+            )
+
+            #expect(result.cPlusPlusCount == 0)
+            #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("CPlusPlusHeaders").path))
+            let exported = try String(
+                contentsOf: directory.appendingPathComponent("ObjCHeaders/_NUIGridArrangement.h"),
+                encoding: .utf8
+            )
+            #expect(exported.contains("struct _NUIGridArrangement {"))
+            #expect(!exported.contains(CPlusPlusEncodedRecordTests.dataMembersTitle))
+            #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("ObjCHeaders/nui_size_cache.h").path))
+        }
+        #endif
+
         // MARK: - Which objects, under which names
 
         @Test func nestedObjectsFollowTheirScopeDepthFirst() {
