@@ -895,8 +895,30 @@ public actor RuntimeEngine {
         }
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
+    }
+
+    /// The objects a request that lists C++ objects gets: the records of the
+    /// image's Objective-C type encodings claimed by `cPlusPlusSection` first
+    /// (`RuntimeEngine+EncodedRecords.swift`), and left out of the C list.
+    private func objectsListingCPlusPlusObjects(
+        of cPlusPlusSection: any RuntimeCPlusPlusSectioning,
+        objcObjects: [RuntimeObject],
+        swiftObjects: [RuntimeObject],
+        inImageAt image: String,
+        includesClassTemplates: Bool
+    ) async -> [RuntimeObject] {
+        await adoptEncodedRecordsIfPossible(forImageAt: image)
+        let cPlusPlusObjects = await cPlusPlusSection.allObjects()
+        let listedObjCObjects = await removingClaimedRecords(from: objcObjects, inImageAt: image)
+        return listedObjCObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesClassTemplates)
     }
 
     /// A C++ section's objects as a request lists them: as they are for a
@@ -1632,8 +1654,14 @@ extension RuntimeEngine {
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++
         // objects, which a peer of an earlier build never sends.
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
     }
 
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {

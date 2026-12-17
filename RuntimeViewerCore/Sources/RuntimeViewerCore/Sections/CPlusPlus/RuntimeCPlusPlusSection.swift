@@ -34,10 +34,24 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
     /// dyld shared cache, whose other images the stores find themselves.
     private let dependencySearchPaths: [DependencySearchPath]?
 
-    private let objects: [RuntimeObject]
+    /// The tree; the records of the image's Objective-C type encodings it
+    /// lists as classes of their own are added once they are claimed
+    /// (``adoptEncodedRecords(_:)``).
+    private var objects: [RuntimeObject]
 
     /// Every object of the tree, nested ones included, by name.
-    private let objectsByName: [String: RuntimeObject]
+    private var objectsByName: [String: RuntimeObject]
+
+    /// Where the image's encoded records went; `nil` until they are claimed.
+    private var encodedRecordClaim: CPlusPlusEncodedRecordClaim?
+
+    /// The class each claimed record went to, by record.
+    private var classNamesByClaimedRecord: [RuntimeObjCEncodedRecord: String] = [:]
+
+    /// The tree's classes by the comparable form of their last name
+    /// component, before any record is claimed: what
+    /// ``uniqueClass(withComponent:)`` asks until then. Made when first asked.
+    private var unclaimedClassLookup: CPlusPlusEncodedRecordClaim?
 
     /// The classes run-time type information shows, by qualified name.
     private let classesByName: [String: CPlusPlusClass]
@@ -87,14 +101,20 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
             classes: classes.map { CPlusPlusObjectTreeBuilder.ClassName(path: $0.scopePath, baseName: $0.baseName) }
         )
         self.objects = objects
+        let objectsByName = Self.objectsByName(in: objects)
+        self.objectsByName = objectsByName
+        #log(.info, "C++ section for \(imagePath, privacy: .public): \(classes.count, privacy: .public) classes with run-time type information, \(objectsByName.count, privacy: .public) objects")
+    }
+
+    /// Every object below `objects`, nested ones included, by name.
+    private static func objectsByName(in objects: [RuntimeObject]) -> [String: RuntimeObject] {
         var objectsByName: [String: RuntimeObject] = [:]
         func register(_ object: RuntimeObject) {
             objectsByName[object.name] = object
             object.children.forEach(register)
         }
         objects.forEach(register)
-        self.objectsByName = objectsByName
-        #log(.info, "C++ section for \(imagePath, privacy: .public): \(classes.count, privacy: .public) classes with run-time type information, \(objectsByName.count, privacy: .public) objects")
+        return objectsByName
     }
 
     private static func report(_ phase: RuntimeObjectsLoadingProgress.Phase, currentCount: Int, to continuation: LoadingEventContinuation?) {
@@ -160,6 +180,50 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
     func derivedClasses(of object: RuntimeObject) -> [RuntimeObject] {
         guard let polymorphicClass = classesByName[object.name] else { return [] }
         return CPlusPlusClassIndexStore.shared.derivedClasses(of: polymorphicClass, in: machO).compactMap { objectsByName[$0.qualifiedName] }
+    }
+
+    // MARK: - Records of Objective-C type encodings
+
+    var hasAdoptedEncodedRecords: Bool {
+        encodedRecordClaim != nil
+    }
+
+    func adoptEncodedRecords(_ records: [RuntimeObjCEncodedRecord]) {
+        guard encodedRecordClaim == nil else { return }
+        let claim = CPlusPlusEncodedRecordClaim(records: records, objects: objects, imagePath: imagePath)
+        encodedRecordClaim = claim
+        unclaimedClassLookup = nil
+        classNamesByClaimedRecord = Dictionary(claim.recordsByClassName.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        if !claim.standaloneClassNames.isEmpty {
+            objects = claim.objects
+            objectsByName = Self.objectsByName(in: claim.objects)
+        }
+        #log(.info, "C++ section for \(self.imagePath, privacy: .public) claimed \(claim.claimedRecords.count, privacy: .public) of \(records.count, privacy: .public) encoded records, \(claim.standaloneClassNames.count, privacy: .public) as classes of their own")
+    }
+
+    func claimedRecords() -> Set<RuntimeObjCEncodedRecord> {
+        encodedRecordClaim?.claimedRecords ?? []
+    }
+
+    func encodedRecord(ofClassNamed qualifiedName: String) -> RuntimeObjCEncodedRecord? {
+        encodedRecordClaim?.recordsByClassName[qualifiedName]
+    }
+
+    func object(claiming record: RuntimeObjCEncodedRecord) -> RuntimeObject? {
+        classNamesByClaimedRecord[record].flatMap { objectsByName[$0] }
+    }
+
+    func uniqueClass(withComponent component: String) -> RuntimeObject? {
+        let claim: CPlusPlusEncodedRecordClaim
+        if let encodedRecordClaim {
+            claim = encodedRecordClaim
+        } else if let unclaimedClassLookup {
+            claim = unclaimedClassLookup
+        } else {
+            claim = CPlusPlusEncodedRecordClaim(records: [], objects: objects, imagePath: imagePath)
+            unclaimedClassLookup = claim
+        }
+        return claim.uniqueClassName(withComponent: component).flatMap { objectsByName[$0] }
     }
 
     // MARK: - Interfaces

@@ -27,4 +27,34 @@ protocol RuntimeCPlusPlusSectioning: Actor {
     /// The classes of the image deriving directly from the class `object`
     /// names.
     func derivedClasses(of object: RuntimeObject) -> [RuntimeObject]
+
+    // MARK: - Records of Objective-C type encodings
+
+    /// Whether the section has claimed its image's encoded records
+    /// (``adoptEncodedRecords(_:)``).
+    var hasAdoptedEncodedRecords: Bool { get }
+
+    /// Claims those of `records` — the structs and unions of the image's
+    /// Objective-C type encodings — that are C++ (`CPlusPlusEncodedRecordClaim`):
+    /// merged into the one class of their name, or listed as classes of their
+    /// own at the top of the tree, which ``allObjects()`` and
+    /// ``object(named:)`` show from then on. A second call does nothing.
+    func adoptEncodedRecords(_ records: [RuntimeObjCEncodedRecord])
+
+    /// The records the section claimed: what the C list leaves out. Empty
+    /// before ``adoptEncodedRecords(_:)``.
+    func claimedRecords() -> Set<RuntimeObjCEncodedRecord>
+
+    /// The record the class `qualifiedName` names prints the data members of;
+    /// `nil` for a class that claimed none.
+    func encodedRecord(ofClassNamed qualifiedName: String) -> RuntimeObjCEncodedRecord?
+
+    /// The class that claimed `record`; `nil` for a record not claimed.
+    func object(claiming record: RuntimeObjCEncodedRecord) -> RuntimeObject?
+
+    /// The one class of the image whose last name component is `component`,
+    /// compared as the claim compares names
+    /// (`CPlusPlusEncodedRecordClaim.comparableName(_:)`); `nil` for none or
+    /// several. Classes known from encodings only are not asked.
+    func uniqueClass(withComponent component: String) -> RuntimeObject?
 }
