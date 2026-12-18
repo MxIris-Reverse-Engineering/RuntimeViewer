@@ -91,7 +91,7 @@ An empty tab shows the start page, after Xcode's:
 
 - An **Open Quickly** field at the top. Type at least three characters to search the source's images by
   name and the objects of the images that have been indexed, C++ objects excepted; up to 100 matches
-  are listed, best first.
+  are listed, best first, with the characters you typed highlighted in each name.
   Use the arrow keys and Return, or click, to open one.
 - A list of recent items under it: **Recent Images** while the sidebar is at its image list, the
   **Recent Objects** of the image the sidebar has open otherwise. Eight are shown; **Show All** lists the

@@ -164,7 +164,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h1><span class="proposal-number">0106</span> 空编辑栏的起始页：Open Quickly 与最近打开的对象</h1>
   <dl class="meta">
     <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-14</dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>0106-editor-start-page.md</code></dd></div>
   </dl>
@@ -206,7 +206,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <li>存下来的对象不带 <code>children</code>；已有标签显示同一对象时用那个标签里的形态打开。</li>
       <li>搜索框的范围是整个 Engine（镜像名 + 已索引镜像的对象），不跟着侧栏当前镜像；⇧⌘O 的浮动条用同一个搜索，但照 Xcode 的窗口从 1 个字符起搜（只有起始页要满 3 个）。</li>
       <li>⇧⌘O 的行与起始页的相同（图标、名字、路径行），选中的打开在焦点栏，⌥ 下一栏、⇧⌥ 新标签，与侧栏点击一致。</li>
-      <li>结果板盖在最近列表上、浮在框下；结果行 56 高。页面背景沿用内容区原来的背景。</li>
+      <li>结果板盖在最近列表上、浮在框下；结果行 56 高，2026-12-18 起是 Xcode Open Quickly 列表自己的行（<code>OpenQuicklyResultCellView</code>：17pt 标题、15pt 路径、命中字符高亮、圆角 18 的选中背景），⇧⌘O 浮动条同用。页面背景沿用内容区原来的背景。</li>
     </ul>
   </div>
   <div class="callout callout-warning">
@@ -491,6 +491,7 @@ search ends: field emptied, page starts over, bar closed, item opened, engine sw
           <tr><td class="numeric">2026-11-30</td><td>打开镜像时侧栏也进到这个镜像</td><td>镜像页不能选对象，从起始页点开镜像后没法接着选对象；推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准。起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）共用 <code>DocumentState.open(_:in:)</code>：先 <code>.openImage</code>，再按路径（原样或规范形式）找到侧栏那一行的节点发 <code>.switchImage</code>，Engine 没列出这个镜像时只开镜像页。侧栏原在别的镜像时用 <code>Transition.pushAboveRoot(_:animated:)</code> 换掉那一页，返回回到镜像列表。路径栏选镜像、打开对象都不动侧栏。</td></tr>
           <tr><td class="numeric">2026-12-12</td><td>镜像行的图标按种类上色、照 Xcode 放大</td><td>Open Quickly 与起始页里镜像行的图标是灰色的、偏小：行模型没给颜色，cell 又按对象字形的 24pt 画符号。逆向 Xcode 27.2 后用户批准照做：<code>Appearance</code> 加 <code>iconColor</code>（镜像行为种类的颜色，对象行为 <code>nil</code>），选中行变白；符号经 <code>RuntimeImageKind.icon(inIconSlotOfSide:)</code> 按 18pt、light、large 画，宽符号在 32 × 32 的 layout guide 里按自身大小居中、不裁。起始页、最近列表与 ⇧⌘O 浮动条一处改好；没在 App 里目视。</td></tr>
           <tr><td class="numeric">2026-12-14</td><td>最近对象只列镜像里仍有的，打开已不存在的弹 HUD</td><td>MachOSwiftSection 修好扩展的命名后，SwiftUI 里的 <code>A?</code> 改叫 <code>Swift.Optional</code>，最近对象里的旧记录点开是空白页：列表只按名字记、从不核对。用户批准：列出前向 Engine 取一次镜像当前的对象（含 C++），按名字与种类在整棵树里找（<code>RecentRuntimeImages.ImageContents</code>），找不到的不列、也不删存档；侧栏的列表载完再取，且只取已索引的镜像（侧栏那一路没索引先全列，镜像页那一路什么都不列，等 <code>imageDidIndexPublisher</code> 报告后再取），取到后不再重取，只在侧栏列表重新显示加载页后再取一次；泛型特化不参与过滤（Swift 区段列出对象后就缓存，之后做的特化不在树里）；取不到或取到空列表时照旧全列。用户另要一道防御：打开前经接口缓存取接口，取不到或出错就发 <code>runtimeObjectNotFound</code>、不做任何事，macOS 弹「Object Not Found」问号 HUD，iOS 不提示。侧栏书签同样的问题这次不处理。换镜像时上一镜像的列表要等这次取完才换掉、起始页与侧栏各取一次对象树，这两处没改；没在 App 里目视。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>搜索结果改用 Xcode Open Quickly 列表的行</td><td>用户对照 Xcode 截图指出起始页的搜索结果没对齐。逆向 Xcode 27.2 查明起始页的结果板托管的是 Open Quickly 窗口自己的列表，字号、图标位置、命中高亮都与最近文件的行不同；RV 另在 inset 表格自带的上下 10pt 外又加了 10pt。用户批准照 Xcode 改，⇧⌘O 浮动条一起换：命中位置带进行模型（<code>OpenQuicklyCatalog.Match</code>、<code>Appearance.titleMatchedRanges</code> / <code>titleText</code>），新增 <code>OpenQuicklyResultCellView</code> 与结果表的行视图，去掉多余内边距。用户看过后指出路径前的机器图标偏低、太小：改按路径字体的 ascender 定位，机器符号照 Xcode 的符号配置保持比例（<code>IconDescriptor.inlineImage</code>）。浮动条的选中形状与行距是 UIFoundation 的，未动；对象图标保持 24pt；滚动时底边的 1pt 分隔线未做。</td></tr>
         </tbody>
       </table>
       </div>

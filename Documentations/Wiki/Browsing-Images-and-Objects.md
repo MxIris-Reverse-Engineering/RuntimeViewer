@@ -208,7 +208,8 @@ Shift-Option-click in a new tab, and the right-click menu offers **Open in New T
 ## Open Quickly
 
 **File › Open Quickly…** (⇧⌘O) opens a search bar over the window, as in Xcode. It searches the
-source's images by name and the objects of every image that has been indexed, best matches first.
+source's images by name and the objects of every image that has been indexed, best matches first,
+with the characters you typed highlighted in each name.
 It does not find C++ objects; open those from the sidebar, the jump bar or the image page.
 Choose a match to open it in the focused editor pane; hold Option as you choose it to open it in the
 next pane, or Shift-Option for a new tab. An image you choose is shown as its image page, and the

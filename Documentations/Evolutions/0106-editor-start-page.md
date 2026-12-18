@@ -3,11 +3,11 @@
 - **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-11-21
-- **最后更新**: 2026-12-14
+- **最后更新**: 2026-12-18
 - **所属愿景**: 无
 - **关联提案**: [0076 编辑器分栏](0076-editor-panes.md)（空标签与「唯一一栏的关闭按钮清空编辑区」）、[0092 编辑栏的路径栏](0092-editor-jump-bar.md)（镜像页与 `.openImage`）、[0069 文件模式](0069-file-mode.md)（读文件时的占位）、[0085 Filter Scope 按 Engine 与 Image 记住](0085-filter-scope-memory.md)（按 Engine 记忆的键）
 - **实现分支 / PR**: `feature/editor-start-page`
-- **配套文档**: 不另写；规则在 `RuntimeViewerUsingAppKit/AGENTS.md` 编辑区一节，Xcode 的度量在 `/Volumes/RE/Xcode/27.2-27B52/README.md`「Initial editor (IDEInitialEditor)」，自审裁决在 [`KnownIssues/2026-11-21-editor-start-page-review-findings.md`](../KnownIssues/2026-11-21-editor-start-page-review-findings.md)
+- **配套文档**: 不另写；规则在 `RuntimeViewerUsingAppKit/AGENTS.md` 编辑区一节，Xcode 的度量在 `/Volumes/RE/Xcode/27.2-27B52/README.md`「Initial editor (IDEInitialEditor)」与「Open Quickly results row (IDEOpenQuicklyPrimaryTableCellView)」，自审裁决在 [`KnownIssues/2026-11-21-editor-start-page-review-findings.md`](../KnownIssues/2026-11-21-editor-start-page-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -111,7 +111,7 @@ IDEKit（`/Applications/Xcode.app`，27.2 27B52，Swift 接口导出在 `/Volume
 - **路径行写「Engine 名 〉 镜像名」**，图标是 Engine 的图标，照 Xcode 路径行「第一段的图标 + 各段名字」的形状。
 - **存下来的对象不带 `children`**：列表只按身份列出与打开对象，子树可能有成千上万个节点，而存储每次变化都整文件重写。打开时内容区按身份重新取接口，不受影响；Inspector 的 Specialization 页对这样打开的泛型类型不列出本次会话里做过的特化，直到从侧栏重新选中它。
 - **Open Quickly 框的范围是整个 Engine（镜像 + 已索引镜像的对象）**，不跟着侧栏当前镜像走，所以新窗口里也能用。⇧⌘O 的浮动 Open Quickly 也改成同一个范围（第 6 步，用户看过初版后要求）：Xcode 里两者是同一套搜索。
-- **结果列表盖在最近列表的位置上**，而不是做成浮出的窗口；Xcode 也是在页面里浮在框下。结果行用起始页同一种行，56 高，与 Xcode Open Quickly 的行同高。
+- **结果列表盖在最近列表的位置上**，而不是做成浮出的窗口；Xcode 也是在页面里浮在框下。结果行原先用起始页同一种行（最近文件的行，56 高）；2026-12-18 起改用 Xcode Open Quickly 列表自己的行（`OpenQuicklyResultCellView`，见「行」与决策日志）。
 - **已知、不在本提案处理**：`AppDefaults` 的文件存储放在不分版本的 `Application Support/AppStorage`，Debug 版与发布版同时开着时会互相覆盖最近列表（书签与 Filter Scope 记忆同样如此）；每个用过的 Engine 键都会留下一份最多 10 个镜像、100 个对象的列表，不清理。两者列入后续项。
 - **页面背景沿用内容区现在的背景**，起始页不另画背景。
 
@@ -296,8 +296,10 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
         public var icon: IconDescriptor
         public var iconColor: ColorDescriptor?
         public var title: String
+        public var titleMatchedRanges: [NSRange]   // 2026-12-18 起：搜索命中标题的位置，最近项为空
         public var pathIcon: IconDescriptor?
         public var pathComponents: [String]
+        public var titleText: RowText { get }      // 有命中时命中为 .emphasized、其余 .secondary，否则全为 .primary
     }
 
     public let item: Item
@@ -306,6 +308,8 @@ public final class ContentStartPageItemCellViewModel: NSObject, @unchecked Senda
 ```
 
 对象行：图标 `IconDescriptor.runtimeObject(kind, size:)`，标题 `displayName`，路径图标 `.runtimeEngine(engineID:)`，路径 `[engine.source.description, 镜像文件名]`。镜像行（搜索结果里，以及第 8 步起侧栏停在镜像列表时的 Recent Images）：图标 `.imageKind(RuntimeImageKind(ofImageAt:))`，图标色 `ColorDescriptor.imageKind(_:)`（选中行变白，对象行为 `nil`、字形自带颜色），cell 按 Xcode 的 18pt light large 画在 32 × 32 格子里（`RuntimeImageKind.icon(inIconSlotOfSide:)`，2026-12-12 起），标题镜像文件名，路径 `[engine 名, 上级目录名]`。行在创建后不变，没有 `@RxObserved`，按 `item` 判断是否同一行（`Differentiable`）。
+
+搜索结果（起始页的框与 ⇧⌘O 的浮动条）从 2026-12-18 起由 `OpenQuicklyResultCellView` 画，照 Xcode 27.2 Open Quickly 列表的行（`IDEOpenQuicklyPrimaryTableCellView`）：图标在距单元格左缘 4pt、顶 13pt 的 30 × 30 格子里，镜像符号 22pt medium、medium scale；文字从 47pt 起，标题 17pt、副标题 15pt，等宽数字、字距 −0.2、中间截断；标题按 `titleText` 画（`RowTextStyle.openQuicklyResult(isSelected:)`：命中 17pt medium 文本色，其余次要色，选中行命中变白、其余白色 75%）。起始页结果表的选中背景是行左右各缩 10pt、连续圆角 18、始终强调色；滚动视图不再自加上下 10pt，inset 样式本身就留了这 10pt。最近列表仍用 `ContentStartPageItemCellView`。
 
 ### ViewModel
 
@@ -550,3 +554,4 @@ public struct OpenQuicklyCatalog: Sendable {
 | 2026-11-30 | 打开镜像时侧栏也进到这个镜像 | 用户反馈：在起始页点开一个镜像后侧栏留在镜像列表，镜像页本身不能选对象，于是没法接着选对象。推翻第 8 步「打开最近镜像不移动侧栏」的假设，用户批准，范围定为起始页（最近列表与搜索结果）和 File › Open Quickly…（⇧⌘O）：两处共用 `DocumentState.open(_:in:)`，镜像先 `.openImage`、再按路径在 `engine.imageNodes` 里找到侧栏那一行的节点（`RuntimeEngine.listedImageNode(forImagePath:)`，原样或按规范形式比对，因为最近镜像按规范形式记）发 `.switchImage`；Engine 没列出这个镜像时只开镜像页。路径栏选镜像仍不动侧栏。侧栏原在别的镜像里时，原来的 `.push` 会把新镜像页压在旧的上面，返回会回到旧镜像而文档已回到镜像列表，所以改用 `Transition.pushAboveRoot(_:animated:)`：根之上已有一页就整栈替换成「根 + 新页」，动画仍是 push。打开对象不移动侧栏，没有改。iOS 的起始页还没有可点的列表，不受影响。文档判断：改本提案这几条行为与本行、根 `AGENTS.md` 的编辑栏一节、`RuntimeViewerUsingAppKit/AGENTS.md` 的起始页一条，不另写指南，没有新术语。 |
 | 2026-12-12 | 镜像行的图标按种类上色、照 Xcode 放大 | 用户指出 Open Quickly 与起始页里镜像行的图标是灰色的、偏小。原因是行模型只给了模板图、没给颜色，cell 又按对象字形的 24pt 去画符号。逆向 Xcode 27.2 确认起始页 32 × 32 格子里的符号按 18pt、light、large 画、用图标自己的颜色染色，用户批准照做：`Appearance` 加 `iconColor`（镜像行为种类的颜色，对象行为 `nil`），cell 设 `contentTintColor`，选中行变白；新增 `RuntimeImageKind.icon(inIconSlotOfSide:)` 给出这个配置。framework 等宽符号比 32pt 宽（35pt），Xcode 也让它超出格子，所以 cell 用一个 32 × 32 的 layout guide 定位、图标按自身大小居中，不裁。起始页、最近列表与 ⇧⌘O 浮动条共用这种行，一处改好。文档判断：只改本提案「前期调研」的行度量、「行」一节与本行，Xcode 的公式记进 `/Volumes/RE/Xcode/27.2-27B52/README.md`，不另写指南，没有新术语；没在 App 里目视。 |
 | 2026-12-14 | 最近对象只列镜像里仍有的，打开已不存在的弹 HUD | 用户报告：MachOSwiftSection 修好扩展的命名后，SwiftUI 里名为 `A?` 的扩展改叫 `Swift.Optional`，可最近对象里还留着 `A?`，点开是空白页。原因是最近列表只按名字记对象、从不核对它还在不在镜像里。用户批准：列出某个镜像的最近对象前，向 Engine 取一次这个镜像当前的对象（`ImageObjectsProvider`，含 C++ 对象），按名字与种类在整棵树里找（`RecentRuntimeImages.ImageContents`，不比路径，因为记下时的路径是 Engine 当时的写法），找不到的不列；只是不显示、不从存档删，旧记录会被新的挤出最近 10 条。侧栏的列表载完再取，且只取已索引的镜像：没索引就先全列，等 Engine 报告它索引完（`imageDidIndexPublisher`）再取，起始页从不自己触发索引；取到后不再重取，只在侧栏列表重新显示加载页（比如从侧栏加载这个镜像）后再取一次，侧栏随后台索引批次重载时不取（审查指出按 `.fullReload` 重取会在每批索引后整棵树再传一遍，并暂缓后台索引）。镜像页的起始页在镜像索引完才显示，所以镜像没索引时它什么都不列、等取到再列，不会先全列再删；侧栏那一路在镜像没加载时照旧全列。泛型特化不参与过滤：Swift 区段第一次列出对象后就缓存，之后做的特化不在对象树里；上次运行做的特化已不存在，交给打开前的检查。取不到、取到空列表（镜像没加载）时照旧全列。用户另要一道防御：点开最近对象前先经文档的接口缓存取接口（与正文里点链接同一做法），取不到或出错就发 `Output.runtimeObjectNotFound`、不做任何事，macOS 弹带「Object Not Found」的问号 HUD；iOS 没有 HUD，点了不打开也不提示。侧栏书签有同样的问题，用户定这次不处理。审查提的两处没改：侧栏换到另一个镜像时，上一个镜像的最近对象要等这次取完才换掉，比原来多一次往返；起始页不复用侧栏手里的对象树，各取一次。文档判断：改说明书 Editor 页的起始页一段与本行，不另写指南，没有新术语；没在 App 里目视。 |
+| 2026-12-18 | 搜索结果改用 Xcode Open Quickly 列表的行 | 用户对照 Xcode 截图指出起始页的搜索结果没对齐。逆向 Xcode 27.2 查明起始页的结果板直接托管 Open Quickly 窗口自己的列表，行的字号、图标位置、命中高亮都与最近文件的行不同，而 RV 用的是最近文件的行；另外 RV 在 inset 表格自带的上下 10pt 之外又加了 10pt 内边距，第一行偏低。用户批准照 Xcode 改，并让 ⇧⌘O 的浮动条一起换成新行：搜索把命中位置带进行模型（`OpenQuicklyCatalog.Match`、`Appearance.titleMatchedRanges` / `titleText`），新增 `OpenQuicklyResultCellView` 与起始页结果表的行视图，去掉多余的内边距。浮动条的选中形状与行距是 UIFoundation `QuickActionBar` 自己画的，不在本次范围；对象图标在 Xcode 里画多大没有逆向，保持 24pt；Xcode 列表能滚动时底边的 1pt 分隔线在玻璃上看不出，未做。用户看过后指出路径前的机器图标偏低、太小：文字框报给 Auto Layout 的基线比实际画字的位置低约 4pt，改为按路径字体的 ascender 定位；机器的横长符号原先被压进 12pt 正方形，改照 Xcode 给路径图标的符号配置（文字字号、bold、small）保持比例，图片图标仍为 12pt 正方形（`IconDescriptor.inlineImage(symbolConfiguration:pictureSide:)`）。 |

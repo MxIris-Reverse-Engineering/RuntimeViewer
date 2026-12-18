@@ -758,7 +758,11 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   whenever another tab comes forward in its pane or it comes back into the pane (`startOver()`): state a
   new page would not have — Show All, a selection, a search — is reset there. Its measurements are
   Xcode's (`/Volumes/RE/Xcode/27.2-27B52/README.md`, "Initial editor"); change them against that, not by
-  eye. **An image page shows the start page too** once its image is indexed (proposal
+  eye. **Its search results are not its recent rows**: as Xcode's start page floats its Open Quickly
+  window's own list under the field, the results — and File › Open Quickly…'s bar — are
+  `OpenQuicklyResultCellView`s, Xcode's Open Quickly rows (same README, "Open Quickly results row"),
+  with what the query matched highlighted; the recent lists keep `ContentStartPageItemCellView`.
+  **An image page shows the start page too** once its image is indexed (proposal
   `image-page-start-page`): `ContentImageViewController` holds a `ContentPlaceholderViewController` of
   its own, which `ContentCoordinator` binds to a new `ContentPlaceholderViewModel` with
   `recentItemsSource: .objects(ofImageAt:)` for every image — that image's recent objects wherever the
