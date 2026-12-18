@@ -227,12 +227,10 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         let cellProvider: Reactive<NSOutlineView>.OutlineCellViewProvider<SidebarRuntimeObjectCellViewModel> = { [tagClickedRelay] outlineView, _, viewModel in
             outlineView.box.makeView(ofClass: RuntimeObjectCellView<SidebarRuntimeObjectCellViewModel>.self).then {
                 $0.bind(to: viewModel)
-                // `bind(to:)` empties the cell's dispose bag, so a reused cell
-                // stops reporting for the row it showed before.
-                $0.tagClicked
-                    .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: viewModel, tagIdentifier: $0) }
-                    .emit(to: tagClickedRelay)
-                    .disposed(by: $0.rx.disposeBag)
+                // Replaced on every bind, so a reused cell reports for the row it shows now.
+                $0.tagClickHandler = { [tagClickedRelay] tagIdentifier in
+                    tagClickedRelay.accept(SidebarRuntimeObjectViewModel.TagClick(cellViewModel: viewModel, tagIdentifier: tagIdentifier))
+                }
             }
         }
 

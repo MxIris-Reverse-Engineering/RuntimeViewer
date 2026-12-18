@@ -6,7 +6,8 @@ import RuntimeViewerApplication
 import DependenciesMacros
 
 /// The Debug menu: Export Logs… in every build, and in a Debug build also Responder Debugger,
-/// which shows AppKitPlus's responder debug panel.
+/// which shows AppKitPlus's responder debug panel, and the sidebar's scrolling measurements
+/// (`SidebarScrollingBenchmarkController`).
 @MainActor
 @Loggable(.private)
 final class DebugMenuController: NSObject {
@@ -18,6 +19,11 @@ final class DebugMenuController: NSObject {
     static let launchDate = Date()
 
     private static let exportLogsLastFileNameDefaultsKey = "ExportLogsLastFileName"
+
+    #if DEBUG
+    @Dependency(\.sidebarScrollingBenchmarkController)
+    private var sidebarScrollingBenchmarkController
+    #endif
 
     private override init() { super.init() }
 
@@ -36,6 +42,16 @@ final class DebugMenuController: NSObject {
         let responderDebuggerItem = NSMenuItem(title: "Responder Debugger", action: #selector(toggleResponderDebugPanel(_:)), keyEquivalent: "")
         responderDebuggerItem.target = self
         debugMenu.addItem(responderDebuggerItem)
+
+        debugMenu.addItem(.separator())
+        let measureSidebarScrollingItem = NSMenuItem(title: "Measure Sidebar Scrolling", action: #selector(SidebarScrollingBenchmarkController.measureSidebarScrolling(_:)), keyEquivalent: "")
+        measureSidebarScrollingItem.target = sidebarScrollingBenchmarkController
+        debugMenu.addItem(measureSidebarScrollingItem)
+        let recordSidebarFramesItem = NSMenuItem(title: "Record Sidebar Frames for 10 Seconds", action: #selector(SidebarScrollingBenchmarkController.recordSidebarFrames(_:)), keyEquivalent: "")
+        recordSidebarFramesItem.target = sidebarScrollingBenchmarkController
+        debugMenu.addItem(recordSidebarFramesItem)
+        // The same measurement started from the command line, for a Mac nobody is at.
+        sidebarScrollingBenchmarkController.startIfRequestedAtLaunch()
         #endif
 
         let debugMenuItem = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")

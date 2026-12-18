@@ -15,6 +15,25 @@ final class MainWindow: NSWindow {
 
     init() {
         super.init(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        enableKeyViewLoopRecalculationOnDemand()
+    }
+
+    /// Lets the window work out its key view loop only when it is needed — on Tab and Shift-Tab —
+    /// instead of AppKit sorting every new row view's into it as the row appears. Do not turn it
+    /// off.
+    ///
+    /// With `autorecalculatesKeyViewLoop` off, `-[NSTableRowData _initializeRowView:atRow:]` calls
+    /// `_updateKeyViewLoopForRowView:` for each row a table brings on screen, which lays the row
+    /// out at once (`layoutSubtreeIfNeeded`) and sorts its subviews by position
+    /// (`_setDefaultKeyViewLoop`). With it on, AppKit only marks the row and the window dirty, and
+    /// `-[NSWindow _recalculateKeyViewLoopIfNeeded]` rebuilds the loop from the views' positions
+    /// when Tab, Shift-Tab or a text view giving up the focus asks for it (macOS 27.2.1, read with
+    /// swift-disassembler). Dragging the sidebar's scroller knob through a long list brings a whole
+    /// screen of new rows on every frame, so this was paid some forty times a frame. The order is
+    /// the one AppKit gives every view by default, and nothing in the app sets a key view by hand.
+    /// Background: proposal `sidebar-scrolling-new-row-cost`.
+    private func enableKeyViewLoopRecalculationOnDemand() {
+        autorecalculatesKeyViewLoop = true
     }
 
     override var canBecomeKey: Bool {

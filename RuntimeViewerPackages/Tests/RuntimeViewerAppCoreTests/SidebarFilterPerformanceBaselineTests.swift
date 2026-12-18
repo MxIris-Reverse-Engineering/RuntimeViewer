@@ -447,29 +447,24 @@ struct SidebarFilterPerformanceBaselineTests {
     }
 }
 
-/// Counts `$appearance` relay emissions across a set of cell view models.
-/// `@RxObserved` is backed by a `BehaviorRelay`, so every `filterResult`
-/// didSet that changes the published appearance lands here synchronously —
-/// the counts asserted above are exact, not scheduler-delayed. Since
-/// proposal 0005 the appearance is a single deduplicated stream: an
-/// emission during a filter pass means the attributed title actually
-/// changed (icons are untouched by filtering), so the counter still
-/// measures exactly the title rebuilds the suite pins.
+/// Counts the appearances a set of cell view models publish, observing each as the cell showing
+/// it would (`appearanceObserver`). Every `filterResult` didSet that changes the published
+/// appearance tells the observer synchronously, so the counts asserted above are exact. Since
+/// proposal 0005 the appearance is one deduplicated value: a publication during a filter pass
+/// means the attributed title actually changed (icons are untouched by filtering), so the counter
+/// still measures exactly the title rebuilds the suite pins.
 @MainActor
 private final class TitleRebuildCounter {
     private(set) var titleRebuildCount = 0
 
-    private let disposeBag = DisposeBag()
-
     init(observing cellViewModels: [SidebarRuntimeObjectCellViewModel]) {
         for cellViewModel in cellViewModels {
-            cellViewModel.$appearance
-                .skip(1) // BehaviorRelay replays the current appearance on subscribe
-                .subscribeOnNext { [weak self] _ in
+            cellViewModel.appearanceObserver.observe(by: self) { [weak self] _ in
+                MainActor.assumeIsolated {
                     guard let self else { return }
-                    titleRebuildCount += 1
+                    self.titleRebuildCount += 1
                 }
-                .disposed(by: disposeBag)
+            }
         }
     }
 

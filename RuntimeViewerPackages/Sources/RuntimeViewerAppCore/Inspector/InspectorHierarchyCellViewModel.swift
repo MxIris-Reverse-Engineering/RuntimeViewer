@@ -23,8 +23,10 @@ public final class InspectorHierarchyCellViewModel: NSObject, @unchecked Sendabl
     /// Where the level stands in its hierarchy, unique within it.
     public let identifier: String
 
-    @RxObserved
-    public private(set) var appearance: RuntimeObjectCellAppearance
+    public let appearance: RuntimeObjectCellAppearance
+
+    /// Never told anything: the appearance is fixed at `init`.
+    public var appearanceObserver = RuntimeObjectCellAppearanceObserver()
 
     public init(runtimeObject: RuntimeObject, children: [InspectorHierarchyCellViewModel] = [], identifier: String) {
         self.runtimeObject = runtimeObject
@@ -110,6 +112,4 @@ extension InspectorHierarchyCellViewModel: Differentiable {
     }
 }
 
-extension InspectorHierarchyCellViewModel: RuntimeObjectCellDisplayable {
-    public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
-}
+extension InspectorHierarchyCellViewModel: RuntimeObjectCellDisplayable {}
