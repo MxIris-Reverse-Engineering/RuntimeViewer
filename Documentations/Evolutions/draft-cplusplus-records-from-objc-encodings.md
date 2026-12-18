@@ -557,7 +557,7 @@ typealias InterfaceProvider = @Sendable (RuntimeObject, RuntimeObjectInterface.G
      - `claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass`（`ContentTextViewModelTests`：按 C 结构体打开显示 C 页面，点它的链接打开 C++ 类）
      - `onlyLinkResolutionAnswersClaimedRecordsWithCPlusPlusClasses`（`ContentTextPipelineTests`）
      - `flaggedAndUnflaggedRequestsForACRecordAreCachedApart`、`flaggedRequestForAnObjectTheFlagCannotChangeSharesTheEntry`、`liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked`（`RuntimeInterfaceCacheTests`）
-   - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests` → 退出码都为 0。
+   - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests`、`RuntimeInterfaceCacheTests`、`ContentTextPipelineTests`、`ContentTextViewModelTests` → 退出码都为 0。
    - 证据：本机（用户要求，Ultra 暂停）经 `swift package edit` 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 `RuntimeObjectInterfaceWireCompatibilityTests`、两组 SharedCache）两种构建各 140 条全过，AppCore `CPlusPlusPresentationTests|RuntimeInterfaceCacheTests` 各 23 条全过（`corePlain=0 coreTraits=0 appPlain=0 appTraits=0`）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。
 
 7. **RV：导出与文档**（已完成） —— `CPlusPlusExportTests.swift`、两页手册、根 `AGENTS.md`、模块地图、两份索引
@@ -585,7 +585,22 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 
 ## 实测结果
 
-实现后填写。
+2026-12-18 在 JH's Mac Studio Ultra（macOS 27.2、Xcode 27.2）上跑，RuntimeViewerCore 与 RuntimeViewerPackages 都经 `swift package edit` 编进 MachOObjCSection 的功能分支。跑的时候机器上另有负载（load average 20–60）。
+
+- **自审第 3 轮的 C 记录改答修法（CR.7）**：修前，`claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass` 与 `liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked` 都失败在「按 C 结构体打开却答成 C++ 类」这一处。修后，受影响的十个 AppCore 套件共 109 条，只剩下面「既有问题」里那条缓存时序测试会红。
+- **两个包的全量，两种配置**：
+
+  | 包 | 配置 | 测试数（按 test target） | 全量里失败 | 失败的套件单独重跑后 |
+  |---|---|---|---|---|
+  | RuntimeViewerPackages（`RuntimeViewerAppCoreTests`、`RuntimeViewerAppUITests`） | 不带 trait | 1282、386 | 13 条 | 只剩 `TitleActivityIndicatorTests` 悬停那条 |
+  | 同上 | `--traits SwiftDisassembler` | 1282、386 | 6 条 | 同上 |
+  | RuntimeViewerCore | 不带 trait | 1070、251、36、21 | 16 条 | 只剩 `RelationshipsEquivalenceSnapshotTests` 的 Swift 那条 |
+  | 同上 | `--traits SwiftDisassembler` | 1070、251、98、36 | 13 条 | 同上 |
+
+  全量里的其余失败都是负载下的既有红灯：后台索引与 shared cache 借用、交叉引用准备、图标渲染、Find 语料、Inspector 不重取、书签等侧栏列表，单独重跑全部通过。Core 不带 trait 那轮的 `RuntimeCrossReferencesAvailabilityTests`「isAvailable is true exactly when…」，是同一个 scratch 先带 trait 编过、残留了 swift-disassembler 的模块，`canImport` 读到了它；换一个干净的 scratch 不带 trait 单独跑，通过。
+- **剩下的两条**：在 `next` 上单独跑同样失败，与本提案无关。`TitleActivityIndicatorTests` 悬停时副标题显示活动那条是早已有的红灯；`RelationshipsEquivalenceSnapshotTests` 的 Swift 基线里写的是 `Foundation.Measurement.AttributedStyle`，现在的输出是 `Foundation.Measurement<>.AttributedStyle`，四行都差在泛型外层类型多出的 `<>`。
+- **既有问题**：`RuntimeInterfaceCacheTests` 的「a failing fetch does not delete an entry another fetch stored under the same key」与 `ContentTextPipelineTests` 同跑时会红，本分支改动前的提交上也一样（见后续项）。
+- **没做的验证**：App 的 Debug 工作区构建、`./TuistScript.sh check` 与检查点 C1 都在第 8 步抬锁文件之后才做得了，留给收尾；没用模拟器，iOS 界面没有看。
 
 ## 后续项
 
@@ -623,3 +638,4 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 「每份定义都判定」的理由改为：留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员 | 自审第 3 轮发现原理由与代码不符：空字段的拼写在位域检查处就被挡掉，既不保留也不判定。 |
 | 2026-12-18 | 换到另一台 Mac 接着做；第 3 轮的 C 记录改答修法落进代码：缓存的请求键带标志，内容区取数接口 `InterfaceProvider` 与缓存的 fetcher 多这个参数 | 上一会话把修法写进文档后被打断，代码没改。标志放进参数而不是另开一条取数路径，测试注入的 provider 照样看得到每一次取数。 |
 | 2026-12-18 | 缓存的请求键只对 `.c` 与 `.cPlusPlus` 的对象保留标志 | 只有这两种的答案会随标志变；其余去掉后，点到已显示过的 ObjC 类、Swift 类型仍直接命中缓存，不多问一次引擎。 |
+| 2026-12-18 | 实现完成，待用户看过后收尾 | 两个仓库的功能分支已推送，并在本地合进各自的常驻检出（不推送）；第 8 步与检查点 C1 留给 `finish-feature`。 |

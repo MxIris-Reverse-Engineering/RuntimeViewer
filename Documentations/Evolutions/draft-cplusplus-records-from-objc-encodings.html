@@ -180,7 +180,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h1><span class="proposal-number">Draft</span> ObjC 类型编码里的 C++ 类型并入 C++ 分组</h1>
   <dl class="meta">
     <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-17</dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-cplusplus-records-from-objc-encodings.md</code></dd></div>
   </dl>
@@ -216,9 +216,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="motivation">
   <h2>动机</h2>
   <ul>
-    <li><strong>同一个类型拆成两条，各缺一半。</strong>macOS 27.2 上 AppSupportUI 的侧栏，C Struct 里有 <code>_NUIGridArrangement</code>（有字段，没有成员函数），C++ Class 里又有一条 <code>_NUIGridArrangement</code>（有虚表和成员函数，没有字段）。<code>_NUIBoxArrangement</code>、<code>_NUIFlowArrangement</code>、<code>nui_size_cache</code> 也是这样。</li>
-    <li><strong>「C Struct」这个标签常常是错的。</strong>AppSupportUI 14 个结构体里 7 个光看编码就是 C++；WebKit 430 个记录里，401 个名字带模板参数，另有 16 个字段里有模板类型。</li>
-    <li><strong>模板实例在 C 分组里各占一行</strong>，看不出它们属于同一个模板；C++ 分组已有按模板名分组的规则（0112）。</li>
+    <li><strong>同一个类型拆成两条，各缺一半。</strong>macOS 27.2 上 AppSupportUI 的侧栏，C Struct 里有 <code>_NUIGridArrangement</code>（有字段，没有成员函数），C++ Class 里又有一条 <code>_NUIGridArrangement</code>（有虚表和成员函数，没有字段）。读者要两边对照才拼得出这个类。<code>_NUIBoxArrangement</code>、<code>_NUIFlowArrangement</code>、<code>nui_size_cache</code> 也是这样。</li>
+    <li><strong>「C Struct」这个标签常常是错的，在 C++ 写的框架里几乎全错。</strong>用与 RuntimeViewer 同一套索引的 <code>swift-section objc dump</code> 统计（见前期调研）：AppSupportUI 14 个结构体里 7 个光看编码就是 C++；WebKit 430 个结构体与联合体里，401 个名字带模板参数，另有 16 个字段里有模板类型。WebKit 的 C 分组实际上是一张 WTF 与 libc++ 容器的清单。</li>
+    <li><strong>模板实例在 C 分组里各占一行。</strong>同一个模板的几十个实例散着排，看不出它们属于同一个模板；而 C++ 分组已经有按模板名分组的规则（0112）。</li>
   </ul>
 </section>
 
@@ -232,13 +232,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>里面某个记录的 tag 带模板参数；</li>
         <li>有名为 <code>_vptr$…</code> 的字段。</li>
       </ul>
-      判定为否只说明编码看不出来，不说明它是 C。</li>
-    <li><strong>与本镜像的 C++ 类同名</strong>（RuntimeViewer 判定，只在引擎同时有这个镜像的 ObjC 分区与 C++ 分区时）。记录的 tag 与 C++ 分区里恰好一个类的最后一段名字相同，就是 C++。比较前两边都去掉空白和 libc++ 的内联命名空间 <code>__1::</code>。</li>
+      C 没有模板，写不出带模板参数的 tag；<code>_vptr$…</code> 是 clang 自己合成的名字，C 代码不会这样起名。判定为否只说明编码看不出来，不说明它是 C。</li>
+    <li><strong>与本镜像的 C++ 类同名</strong>（RuntimeViewer 判定，只在引擎同时有这个镜像的 ObjC 分区与 C++ 分区时）。记录的 tag 与 C++ 分区里恰好一个类的最后一段名字相同，就是 C++。比较前两边都去掉空白和 libc++ 的内联命名空间 <code>__1::</code>：编码写 <code>std::allocator&lt;CALayer *&gt;</code>，符号写 <code>std::__1::allocator&lt;CALayer*&gt;</code>，规范化后一样。</li>
   </ol>
   <h3>判定之后放到哪</h3>
   <ul>
     <li><strong>只匹配上一个同名 C++ 类</strong>：不管编码怎么说，都并进那个类，不新增对象。</li>
-    <li><strong>没有同名类，但编码说是 C++</strong>：在 C++ 对象树顶层单独列为一个 C++ 类，名字照编码写。带模板参数的照 0112 归到模板名节点下；同层已有同名对象就不建节点。</li>
+    <li><strong>没有同名类，但编码说是 C++</strong>：在 C++ 对象树顶层单独列为一个 C++ 类，名字照编码写。带模板参数的照 0112 归到以模板名命名的类模板节点下；同层已有同名对象就不建节点。不认识类模板节点的请求方，照旧收到展开后的列表。</li>
     <li><strong>同名类不止一个</strong>：编码说是 C++ 的就单独列出，否则留在 C 分组。不猜它是哪一个。</li>
     <li><strong>都不是</strong>：留在 C 分组。</li>
   </ul>
@@ -247,31 +247,42 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h3>C++ 类的页面</h3>
   <ul>
     <li><strong>数据成员</strong>：在虚表之前加一段，注释标题是 <code>// Data members (from Objective-C type encodings)</code>。内容就是今天 C 结构体页面花括号里的那些行：借来的字段名（0133）、C 类型替换、嵌套记录的展开规则都一样。</li>
-    <li><strong>单独列出的记录</strong>：页面依次是镜像名一行、来历说明一行，然后是 <code>class &lt;tag&gt; {</code>、数据成员、<code>};</code>。联合体写 <code>union</code>，结构体照 C++ 分区一贯的写法写 <code>class</code>。</li>
+    <li><strong>单独列出的记录</strong>：页面依次是镜像名一行、来历说明一行，然后是 <code>class &lt;tag&gt; {</code>、数据成员、<code>};</code>。联合体写 <code>union</code>。结构体照 C++ 分区一贯的写法写 <code>class</code>，因为编码和修饰名都分不出 <code>struct</code> 与 <code>class</code>。</li>
     <li><strong>其余部分</strong>：页面其余部分不变。</li>
   </ul>
   <h3>C++ 分区怎么拿到这些记录（认领）</h3>
   <ul>
-    <li><strong>何时认领</strong>：引擎第一次同时握有某个镜像的 ObjC 分区与 C++ 分区时，把 ObjC 分区的记录交给 C++ 分区一次。</li>
+    <li><strong>何时认领</strong>：引擎第一次同时握有某个镜像的 ObjC 分区与 C++ 分区时，把 ObjC 分区的记录交给 C++ 分区一次。C++ 分区据此算出哪些记录并进哪个类，并把单独列出的记录加进对象树。</li>
     <li><strong>三处入口</strong>：列 C++ 对象、打印 C++ 对象、解析指向 C 结构体或联合体的链接，这三处都先确保认领过。</li>
-    <li><strong>缺 ObjC 分区时</strong>：经基类查找替别的镜像建的 C++ 分区不认领，等那个镜像被列出时再认领。认领从不为此新建 ObjC 分区，否则等于给用户没打开的镜像建索引。</li>
+    <li><strong>缺 ObjC 分区时</strong>：经基类查找替别的镜像建的 C++ 分区，那个镜像可能还没有 ObjC 分区。列表、层级与关系查询这时不认领，等那个镜像被列出时再认领，从不为认领新建 ObjC 分区，否则等于给用户没打开的镜像建索引。</li>
+    <li><strong>打印 C++ 页面时例外</strong>：这个镜像的 ObjC 分区不在就先建，再认领、取数据成员，与 ObjC 跨镜像链接建定义镜像的分区一样——这是用户打开的页面。App 的接口缓存只在数据变化时清空，所以第一次打印出来的就必须是最终的样子（0133 让结构体打印先等借名也是这个道理）。</li>
   </ul>
   <h3>跳转</h3>
   <ul>
-    <li><strong>C++ 页面里只有 ObjC 渲染会用的两种标记</strong>：<code>.type(.struct)</code> 链到 C 结构体，<code>.type(.protocol)</code> 链到 ObjC 协议。C++ 打印器自己从不用这两种。</li>
-    <li><strong>两边都用的 <code>.type(.class)</code> 与 <code>.type(.other)</code></strong>：链接仍按 C++ 类、C++ 命名空间生成；引擎找不到这个 C++ 对象时，<code>.class</code> 改找 ObjC 类（先本镜像，再找定义它的镜像），<code>.other</code> 改找本镜像的 C 联合体。数据成员里的 <code>NSView</code>、成员函数参数里的 ObjC 类都能点。</li>
-    <li><strong>对 C 结构体或联合体的请求</strong>改答 C++ 对象的页面，有两种情况：本镜像的 C++ 分区认领了这条记录；或者 ObjC 分区没有这条记录，而 C++ 分区恰好有一个同名类（例如编码里只有指针的 <code>_NUIGridArrangementCell</code>）。App 拿返回的对象打开，所以标签页、历史和侧栏选中都落在 C++ 那一条上。这个镜像的 C++ 分区还不存在时，照旧打印 C 结构体。</li>
+    <li><strong>C++ 页面里只有 ObjC 渲染会用的两种标记</strong>：<code>.type(.struct)</code> 链到 C 结构体，<code>.type(.protocol)</code> 链到 ObjC 协议。C++ 打印器自己从不用这两种，所以不会认错。</li>
+    <li><strong>两边都用的 <code>.type(.class)</code> 与 <code>.type(.other)</code></strong>：链接仍按 C++ 类、C++ 命名空间生成。引擎找不到这个 C++ 对象时（本镜像没有、定义基类的镜像也没有），改按这个标记在 ObjC 页面里的意思去找：
+      <ul>
+        <li><code>.class</code> 找 ObjC 类：先找本镜像，允许跨镜像时再找定义它的镜像；</li>
+        <li><code>.other</code> 找本镜像的 C 联合体。</li>
+      </ul>
+      这样，数据成员里的 <code>NSView</code>，以及 C++ 成员函数参数里出现的 ObjC 类都能点。</li>
+    <li><strong>App 对 C 结构体或联合体的请求</strong>，下面两种情况改答 C++ 对象的页面。只有请求带上 <code>answersClaimedRecordsWithCPlusPlusClasses</code> 时才这样答：App 只在解析内容区里的链接时带上；按 C 对象打开的（Open Quickly、书签、Find、词云、起始页的最近对象）照旧拿 C 页面，与它们自己的列表一致；导出、MCP、命令行也不带。
+      <ul>
+        <li>本镜像的 C++ 分区认领了这条记录：答认领它的那个 C++ 对象；</li>
+        <li>本镜像的 ObjC 分区没有这条记录，而 C++ 分区恰好有一个同名类：答那个类。例如数据成员里的 <code>struct _NUIGridArrangementCell *</code>，编码里只有指针、没有定义。</li>
+      </ul>
+      App 拿返回的对象打开，所以标签页、历史和侧栏选中都落在 C++ 那一条上。带标志的请求先建好这个镜像的 C++ 分区再认领（ObjC 分区已在，它正是打印这条 C 记录的分区），所以不论这个镜像的 C++ 对象列没列过，答案都一样；不带标志的请求不建 C++ 分区。</li>
   </ul>
   <h3>对端</h3>
-  <p>合并在提供引擎的进程里做，线上的对象种类和请求字段都不变。较早版本的注入 payload 照旧回答，App 就显示旧的样子。</p>
+  <p>合并在提供引擎的进程里做，线上的对象种类不变；<code>InterfaceCommand</code> 多一个可选字段 <code>answersClaimedRecordsWithCPlusPlusClasses</code>，照 <code>resolvesReferencesAcrossImages</code> 的写法，缺省为 <code>nil</code>。较早版本的注入 payload 不认识这个字段，照旧回答，App 就显示旧的样子。</p>
   <h3>非目标</h3>
   <ul>
-    <li><strong>跨镜像的同名匹配</strong>（WebKit 里 WTF、WebCore 的 <code>Seconds</code>、<code>IntPoint</code>）：要为别的镜像建 C++ 分区。</li>
-    <li><strong>把数据成员改写成 C++ 源码的样子</strong>：编码不记命名空间和 typedef，改写只能靠猜。</li>
-    <li><strong>让 Find、Open Quickly、MCP、命令行、词云、后台索引看到 C++ 对象</strong>：这是 0103 定下的边界。</li>
+    <li><strong>跨镜像的同名匹配</strong>（WebKit 里 WTF、WebCore 的 <code>Seconds</code>、<code>IntPoint</code>）：要为别的镜像建 C++ 分区，等于给用户没打开的镜像建索引。</li>
+    <li><strong>把数据成员改写成 C++ 源码的样子</strong>（<code>std::vector&lt;CGRect&gt; viewFrames;</code>）：编码不记命名空间和 typedef，改写只能靠猜。</li>
+    <li><strong>让 Find、Open Quickly、MCP、命令行、词云、后台索引看到 C++ 对象</strong>：这是 0103 定下的边界，要另立提案。</li>
     <li><strong>按 libc++ 字段名（<code>__begin_</code>）之类的启发式判定</strong>：C 也能这样起名，不算证据。</li>
-    <li><strong>修正类型编码里 <code>@"类名"</code> 与字段名的歧义</strong>：这是另一个 bug。</li>
-    <li><strong>让 <code>swift-section objc dump</code> 标出 C++ 记录</strong>：命令行导出的格式不在范围内。</li>
+    <li><strong>修正类型编码里 <code>@"类名"</code> 与字段名的歧义</strong>：这是另一个 bug，单独处理。</li>
+    <li><strong>让 <code>swift-section objc dump</code> 标出 C++ 记录</strong>：命令行导出的格式不在本提案范围内。</li>
   </ul>
 </section>
 
@@ -336,42 +347,46 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <path class="arrow" d="M 50 342 L 80 342"/>
     <rect class="box-changed" x="80" y="372" width="560" height="40" rx="6"/><text x="92" y="390">RuntimeCPlusPlusSection.allObjects()</text><text class="caption" x="92" y="405">the tree plus the standalone records</text>
     <path class="arrow" d="M 50 392 L 80 392"/>
-    <rect class="box-kept" x="680" y="16" width="300" height="70" rx="6"/><text x="692" y="38">includesCPlusPlusObjects: false</text><text class="caption" x="692" y="56">Find corpus · Open Quickly · MCP · CLI</text><text class="caption" x="692" y="72">unchanged: every record stays C</text>
+    <rect class="box-kept" x="680" y="16" width="300" height="70" rx="6"/><text x="692" y="38">includesCPlusPlusObjects: false</text><text class="caption" x="692" y="56">Find corpus · Open Quickly · MCP · CLI · word cloud</text><text class="caption" x="692" y="72">unchanged: every record stays C</text>
   </svg>
   </div>
-  <p class="figure-caption">只有要 C++ 对象的请求经过认领与过滤；其余请求方的列表不变。</p>
+  <p class="figure-caption">只有要 C++ 对象的请求经过认领与过滤；其余请求方的列表不变，每条记录仍是 <code>.c(.struct)</code> / <code>.c(.union)</code>。</p>
 
   <h3>打印与跳转</h3>
   <div class="figure">
   <svg viewBox="0 0 1000 380" role="img" aria-label="Printing and links">
-    <rect class="box-kept" x="10" y="16" width="470" height="40" rx="6"/><text x="22" y="41">interface(for: .cPlusPlus(.class))</text>
-    <path class="arrow arrow-weak" d="M 36 56 L 36 340"/>
-    <rect class="box-added" x="60" y="70" width="420" height="36" rx="6"/><text x="72" y="93">adoptEncodedRecordsIfPossible</text>
-    <path class="arrow" d="M 36 88 L 60 88"/>
-    <rect class="box-added" x="60" y="114" width="420" height="36" rx="6"/><text x="72" y="137">encodedRecord(ofClassNamed:) → record?</text>
-    <path class="arrow" d="M 36 132 L 60 132"/>
-    <rect class="box-added" x="60" y="158" width="420" height="44" rx="6"/><text x="72" y="176">RuntimeObjCSection.dataMembers(of:…)</text><text class="caption" x="72" y="193">→ ObjCInterfaceBuilder.structMembers(named:)</text>
-    <path class="arrow" d="M 36 180 L 60 180"/>
-    <rect class="box-changed" x="60" y="210" width="420" height="44" rx="6"/><text x="72" y="228">RuntimeCPlusPlusSection.interface(…)</text><text class="caption" x="72" y="245">dataMembers: printed first</text>
-    <path class="arrow" d="M 36 232 L 60 232"/>
-    <rect class="box-kept" x="60" y="262" width="420" height="36" rx="6"/><text x="72" y="285">cPlusPlusInterfaceInDefiningImage</text>
-    <path class="arrow" d="M 36 280 L 60 280"/>
-    <rect class="box-added" x="60" y="306" width="420" height="44" rx="6"/><text x="72" y="324">objectiveCCounterpart(ofUnresolved:)</text><text class="caption" x="72" y="341">.class → ObjC class · .namespace → C union</text>
-    <path class="arrow" d="M 36 328 L 60 328"/>
+    <rect class="box-kept" x="10" y="16" width="470" height="40" rx="6"/><text x="22" y="41">interface(for: .cPlusPlus(.class) "_NUIGridArrangement")</text>
+    <path class="arrow arrow-weak" d="M 36 56 L 36 344"/>
+    <rect class="box-added" x="60" y="70" width="420" height="44" rx="6"/><text x="72" y="88">adoptEncodedRecordsIfPossible</text><text class="caption" x="72" y="105">builds the image's ObjC section first if missing</text>
+    <path class="arrow" d="M 36 92 L 60 92"/>
+    <rect class="box-added" x="60" y="122" width="420" height="36" rx="6"/><text x="72" y="145">encodedRecord(ofClassNamed:) → record?</text>
+    <path class="arrow" d="M 36 140 L 60 140"/>
+    <rect class="box-added" x="60" y="166" width="420" height="44" rx="6"/><text x="72" y="184">RuntimeObjCSection.dataMembers(of:…)</text><text class="caption" x="72" y="201">→ ObjCInterfaceBuilder.structMembers(named:)</text>
+    <path class="arrow" d="M 36 188 L 60 188"/>
+    <rect class="box-changed" x="60" y="218" width="420" height="44" rx="6"/><text x="72" y="236">RuntimeCPlusPlusSection.interface(…)</text><text class="caption" x="72" y="253">dataMembers: printed first</text>
+    <path class="arrow" d="M 36 240 L 60 240"/>
+    <rect class="box-kept" x="60" y="270" width="420" height="44" rx="6"/><text x="72" y="288">cPlusPlusInterfaceInDefiningImage</text><text class="caption" x="72" y="305">unchanged · bases only</text>
+    <path class="arrow" d="M 36 292 L 60 292"/>
+    <rect class="box-added" x="60" y="322" width="420" height="44" rx="6"/><text x="72" y="340">objectiveCCounterpart(ofUnresolved:)</text><text class="caption" x="72" y="357">.class → ObjC class · .namespace → C union</text>
+    <path class="arrow" d="M 36 344 L 60 344"/>
 
-    <rect class="box-kept" x="520" y="16" width="470" height="40" rx="6"/><text x="532" y="41">interface(for: .c(.struct))</text>
-    <path class="arrow arrow-weak" d="M 546 56 L 546 270"/>
-    <rect class="box-added" x="570" y="70" width="420" height="44" rx="6"/><text x="582" y="88">adoptEncodedRecordsIfPossible</text><text class="caption" x="582" y="105">only when the C++ section exists</text>
-    <path class="arrow" d="M 546 92 L 570 92"/>
-    <rect class="box-added" x="570" y="122" width="420" height="44" rx="6"/><text x="582" y="140">cPlusPlusObject(answering:)</text><text class="caption" x="582" y="157">claimed record, or the one class of that name</text>
-    <path class="arrow" d="M 546 144 L 570 144"/>
-    <rect class="box-added" x="620" y="176" width="370" height="44" rx="6"/><text x="632" y="194">found → that C++ object's page</text><text class="caption" x="632" y="211">the app opens interface.object</text>
-    <path class="arrow" d="M 596 166 L 596 198 L 620 198"/>
-    <rect class="box-kept" x="570" y="232" width="420" height="40" rx="6"/><text x="582" y="257">else → RuntimeObjCSection prints the C struct</text>
-    <path class="arrow" d="M 546 252 L 570 252"/>
+    <rect class="box-kept" x="520" y="16" width="470" height="84" rx="6"/>
+    <text x="532" y="36">interface(for: .c(.struct) "_NUIGridArrangement",</text>
+    <text x="532" y="54">  answersClaimedRecordsWithCPlusPlusClasses: true)</text>
+    <text class="caption" x="532" y="74">only when the content pane resolves a link,</text>
+    <text class="caption" x="532" y="89">e.g. NUIContainerGridView._arrangement</text>
+    <path class="arrow arrow-weak" d="M 546 100 L 546 304"/>
+    <rect class="box-added" x="570" y="114" width="420" height="44" rx="6"/><text x="582" y="132">adoptEncodedRecordsIfPossible</text><text class="caption" x="582" y="149">flag set: builds the image's C++ section first if missing</text>
+    <path class="arrow" d="M 546 136 L 570 136"/>
+    <rect class="box-added" x="570" y="166" width="420" height="52" rx="6"/><text x="582" y="184">cPlusPlusObject(answering:)</text><text class="caption" x="582" y="200">claimed record, or the one class of that name</text><text class="caption" x="582" y="213">the ObjC section has no record of</text>
+    <path class="arrow" d="M 546 188 L 570 188"/>
+    <rect class="box-added" x="620" y="228" width="370" height="44" rx="6"/><text x="632" y="246">found → _interface(for: that C++ object)</text><text class="caption" x="632" y="263">the app opens interface.object</text>
+    <path class="arrow" d="M 596 218 L 596 250 L 620 250"/>
+    <rect class="box-kept" x="570" y="284" width="420" height="40" rx="6"/><text x="582" y="309">not found → RuntimeObjCSection prints the C struct</text>
+    <path class="arrow" d="M 546 304 L 570 304"/>
   </svg>
   </div>
-  <p class="figure-caption">左边：C++ 类的页面多出数据成员，找不到的 C++ 名字回退到 ObjC 类或 C 联合体。右边：指向 C 结构体的链接在 C++ 分区认领后改开 C++ 那一条。</p>
+  <p class="figure-caption">左边：C++ 类的页面先建好本镜像缺的 ObjC 分区、认领后多出数据成员，找不到的 C++ 名字回退到 ObjC 类或 C 联合体。右边：只有内容区解析链接时，指向 C 结构体的请求带上 <code>answersClaimedRecordsWithCPlusPlusClasses: true</code>，先建好缺的 C++ 分区再认领，被认领时改开 C++ 那一条；不带标志的请求照旧打印 C 结构体。</p>
 </section>
 
 <section id="interface">
@@ -387,31 +402,37 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <tbody>
       <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCType+CPlusPlusRecord.swift</code> · <code>ObjCType.namesCPlusPlusRecord</code>（internal）</td><td><span class="tag tag-added">新增</span></td><td>递归判断一个类型里有没有带模板参数的 tag 或 <code>_vptr$</code> 字段</td><td>判定依据 1</td><td class="numeric">1</td></tr>
       <tr><td>MachOObjCSection <code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift</code> · <code>ObjCInterfaceIndexer</code></td><td><span class="tag tag-changed">修改</span></td><td><code>prepare()</code> 末尾记下 C++ 记录的名字；新增 <code>isCPlusPlusStruct(named:)</code>、<code>isCPlusPlusUnion(named:)</code></td><td>宿主按名字问</td><td class="numeric">1</td></tr>
-      <tr><td>同上 · <code>ObjCInterfaceIndexer</code>、私有 <code>CStructOrUnion</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>structMembersSemanticString(forName:context:fieldNameIndex:)</code>、<code>unionMembersSemanticString(…)</code>；花括号之间的部分抽成 <code>membersSemanticString</code></td><td>数据成员与 C 定义逐行一致</td><td class="numeric">2</td></tr>
-      <tr><td>MachOObjCSection <code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift</code> · <code>ObjCInterfaceBuilder</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>structMembers(named:…)</code>、<code>unionMembers(named:…)</code></td><td>宿主打印数据成员，带借名</td><td class="numeric">2</td></tr>
+      <tr><td>同上 · <code>ObjCInterfaceIndexer</code>、私有 <code>CStructOrUnion</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>structMembersSemanticString(forName:context:fieldNameIndex:)</code>、<code>unionMembersSemanticString(…)</code>；<code>CStructOrUnion</code> 把花括号之间的部分抽成 <code>membersSemanticString</code>，<code>semanticString</code> 改为调用它</td><td>数据成员与 C 定义逐行一致</td><td class="numeric">2</td></tr>
+      <tr><td>MachOObjCSection <code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift</code> · <code>ObjCInterfaceBuilder</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>structMembers(named:options:cTypeReplacements:ivarOffsetCommentBuilder:)</code>、<code>unionMembers(…)</code></td><td>宿主打印数据成员，带借名</td><td class="numeric">2</td></tr>
       <tr><td>MachOObjCSection <code>Tests/ObjCIndexingTests/CPlusPlusRecordTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>三条依据的手造类型，本机 AppSupportUI 的名单</td><td>步骤 1 的行为</td><td class="numeric">1</td></tr>
       <tr><td>MachOObjCSection <code>Tests/ObjCInterfaceTests/RecordMembersRenderingTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>成员段与完整定义的一致性、借名、联合体、未知名字</td><td>步骤 2 的行为</td><td class="numeric">2</td></tr>
       <tr><td>MachOObjCSection <code>Documentations/Guides/ObjCSectionCommandLine.md</code></td><td><span class="tag tag-changed">修改</span></td><td>「库调用方」一节加 C++ 记录判定与只打印成员</td><td>文档同批</td><td class="numeric">2</td></tr>
       <tr><td>MachOObjCSection <code>Documentations/Internal/ObjCRenderingAndIndexingImplementation.md</code></td><td><span class="tag tag-changed">修改</span></td><td>判定规则与 clang 出处</td><td>文档同批</td><td class="numeric">2</td></tr>
       <tr><td>MachOObjCSection <code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>cross-repository 一行</td><td>提案只在 RV 维护</td><td class="numeric">8</td></tr>
-      <tr><td><code>Sections/ObjC/RuntimeObjCEncodedRecord.swift</code> · <code>RuntimeObjCEncodedRecord</code></td><td><span class="tag tag-added">新增</span></td><td>一条记录：名字、结构体或联合体、编码是否显示 C++</td><td>两个分区之间传递记录</td><td class="numeric">3</td></tr>
-      <tr><td><code>Sections/RuntimeObjCSectioning.swift</code> · <code>RuntimeObjCSectioning</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>encodedRecords()</code>、<code>dataMembers(of:using:transformer:)</code></td><td>引擎经协议取记录与成员</td><td class="numeric">3</td></tr>
-      <tr><td><code>Sections/ObjC/RuntimeObjCSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>实现上两项；数据成员先等引擎的字段名收集</td><td>同上</td><td class="numeric">3</td></tr>
-      <tr><td><code>Sections/CPlusPlus/CPlusPlusEncodedRecordClaim.swift</code> · <code>CPlusPlusEncodedRecordClaim</code></td><td><span class="tag tag-added">新增</span></td><td>纯值逻辑：名字规范化、同名匹配、并入与单独列出、顶层加入并按模板分组</td><td>规则在手造树上可测</td><td class="numeric">3</td></tr>
-      <tr><td><code>Sections/RuntimeCPlusPlusSectioning.swift</code> · <code>RuntimeCPlusPlusSectioning</code></td><td><span class="tag tag-changed">修改</span></td><td>新增认领相关的六项；<code>interface(for:options:)</code> 加 <code>dataMembers:</code></td><td>引擎经协议认领与打印</td><td class="numeric">4, 5</td></tr>
-      <tr><td><code>Sections/CPlusPlus/RuntimeCPlusPlusSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>objects</code>、<code>objectsByName</code> 可在认领时更新；为单独列出的记录生成声明</td><td>同上</td><td class="numeric">4, 5</td></tr>
-      <tr><td><code>Sections/CPlusPlus/CPlusPlusInterfacePrinter.swift</code> · <code>ClassDeclaration</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>dataMembers</code>、<code>isKnownFromEncodingsOnly</code>、<code>isUnion</code>；数据成员段排在最前</td><td>页面</td><td class="numeric">5</td></tr>
-      <tr><td><code>Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift</code></td><td><span class="tag tag-added">新增</span></td><td>认领、过滤 C 列表、C 链接改答 C++、C++ 未知名字的回退</td><td>引擎把两个分区接起来</td><td class="numeric">4, 6</td></tr>
-      <tr><td><code>Engine/RuntimeEngine.swift</code> · <code>_objects</code>、<code>_objectsWithProgress</code>、<code>_interface</code></td><td><span class="tag tag-changed">修改</span></td><td>调用上一行；C++ 打印前取数据成员</td><td>接入点</td><td class="numeric">4–6</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/CPlusPlusEncodedRecordClaimTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>手造树上的认领规则</td><td>步骤 3 的行为</td><td class="numeric">3</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/CPlusPlusEncodedRecordTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>经引擎读本机 AppSupportUI：列表、页面、跳转</td><td>步骤 4–6 的行为</td><td class="numeric">4–6</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/CPlusPlusInterfacePrinterTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>数据成员段的位置、来历说明、<code>union</code></td><td>步骤 5 的行为</td><td class="numeric">5</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/CPlusPlusExportTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>勾 C++ 时并进去的记录写进 <code>CPlusPlusHeaders/</code></td><td>导出跟着列表走</td><td class="numeric">7</td></tr>
-      <tr><td><code>RuntimeViewerAppCore/Content/ContentInterface.swift</code> · <code>linkTargetKind</code></td><td><span class="tag tag-changed">修改</span></td><td>C++ 页面里 <code>.struct</code> → C 结构体，<code>.protocol</code> → ObjC 协议</td><td>数据成员里的结构体与协议可点</td><td class="numeric">6</td></tr>
-      <tr><td><code>RuntimeViewerAppCoreTests/CPlusPlusPresentationTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>两种新链接</td><td>步骤 6 的行为</td><td class="numeric">6</td></tr>
-      <tr><td><code>Documentations/Wiki/Reading-Interfaces.md</code>、<code>Exporting-Interfaces.md</code></td><td><span class="tag tag-changed">修改</span></td><td>C 结构体一节、C++ 一节、导出的文件归属</td><td>手册同批</td><td class="numeric">7</td></tr>
-      <tr><td>根 <code>AGENTS.md</code>、<code>ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code>、两份索引</td><td><span class="tag tag-changed">修改</span></td><td>认领规则一句话、C++ 分区一节、草案一行</td><td>规则与地图同批</td><td class="numeric">7</td></tr>
-      <tr><td>六个 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOObjCSection 抬到含本改动的 <code>next</code></td><td>与 0133 落地时同样的六个文件</td><td class="numeric">8</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCEncodedRecord.swift</code> · <code>RuntimeObjCEncodedRecord</code></td><td><span class="tag tag-added">新增</span></td><td>一条记录：名字、结构体或联合体、编码是否显示 C++</td><td>两个分区之间传递记录</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeObjCSectioning.swift</code> · <code>RuntimeObjCSectioning</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>encodedRecords()</code>、<code>dataMembers(of:using:transformer:)</code></td><td>引擎经协议取记录与成员</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>实现上两项；数据成员先等引擎的字段名收集，与结构体打印相同</td><td>同上</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/CPlusPlusEncodedRecordClaim.swift</code> · <code>CPlusPlusEncodedRecordClaim</code></td><td><span class="tag tag-added">新增</span></td><td>纯值逻辑：名字规范化、同名匹配、并入与单独列出、顶层加入并按模板分组</td><td>规则在手造树上可测</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeCPlusPlusSectioning.swift</code> · <code>RuntimeCPlusPlusSectioning</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>hasAdoptedEncodedRecords</code>、<code>adoptEncodedRecords(_:)</code>、<code>claimedRecords()</code>、<code>encodedRecord(ofClassNamed:)</code>、<code>object(claiming:)</code>、<code>uniqueClass(withComponent:)</code>；<code>interface(for:options:)</code> 加 <code>dataMembers:</code> 参数</td><td>引擎经协议认领与打印</td><td class="numeric">4, 5</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>objects</code>、<code>objectsByName</code> 改为可在认领时更新；实现上面各项；为单独列出的记录生成声明</td><td>同上</td><td class="numeric">4, 5</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/CPlusPlusInterfacePrinter.swift</code> · <code>ClassDeclaration</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>dataMembers</code>、<code>isKnownFromEncodingsOnly</code>、<code>isUnion</code>；数据成员段排在最前</td><td>页面</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>adoptEncodedRecordsIfPossible(forImageAt:)</code>、<code>removingClaimedRecords(from:inImageAt:)</code>、<code>cPlusPlusObject(answering:)</code>、<code>objectiveCCounterpart(ofUnresolved:)</code></td><td>引擎把两个分区接起来</td><td class="numeric">4, 6</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift</code> · <code>_objects</code>、<code>_objectsWithProgress</code>、<code>_interface</code></td><td><span class="tag tag-changed">修改</span></td><td>调用上一行的四个方法；C++ 打印前取数据成员</td><td>接入点</td><td class="numeric">4, 5, 6</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusEncodedRecordClaimTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>手造树上的认领规则</td><td>步骤 3 的行为</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusEncodedRecordTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>经引擎读本机 AppSupportUI：列表、页面、跳转</td><td>步骤 4–6 的行为</td><td class="numeric">4–6</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusInterfacePrinterTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>数据成员段的位置、来历说明、<code>union</code></td><td>步骤 5 的行为</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusExportTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>勾 C++ 时并进去的记录写进 <code>CPlusPlusHeaders/</code>，不勾时仍在 <code>ObjCHeaders/</code></td><td>导出跟着列表走</td><td class="numeric">7</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentInterface.swift</code> · <code>linkTargetKind</code></td><td><span class="tag tag-changed">修改</span></td><td>C++ 页面里 <code>.struct</code> → <code>.c(.struct)</code>，<code>.protocol</code> → <code>.objc(.type(.protocol))</code></td><td>数据成员里的结构体与协议可点</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift</code> · <code>InterfaceCommand</code>、<code>RuntimeEngine.interface(for:options:)</code>、<code>SharedCache/RuntimeEngine+SharedCacheRelays.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>可选字段与参数 <code>answersClaimedRecordsWithCPlusPlusClasses</code>，转发时一路带上</td><td>只让 App 的请求改答 C++，导出、MCP、命令行照旧</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift</code>、<code>Content/ContentTextViewModel.swift</code>、<code>Content/ContentPlaceholderViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>缓存的请求带一个默认 <code>false</code> 的 <code>answersClaimedRecordsWithCPlusPlusClasses</code>，并按它分开存放；内容区的取数接口 <code>InterfaceProvider</code> 多这个参数，解析链接时带 <code>true</code>，显示页面与起始页打开最近对象时带 <code>false</code></td><td>只有点链接改开 C++，按 C 对象打开的页面、对象与链接一致</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CPlusPlusPresentationTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>两种新链接</td><td>步骤 6 的行为</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/RuntimeInterfaceCacheTests.swift</code>、<code>ContentTextPipelineTests.swift</code>、<code>ContentTextViewModelTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>缓存按标志分开存放、只有链接带标志、按 C 打开显示 C 页面；注入 <code>InterfaceProvider</code> 与 fetcher 的测试改用三个参数</td><td>步骤 6 的行为</td><td class="numeric">6</td></tr>
+      <tr><td><code>Documentations/Wiki/Reading-Interfaces.md</code></td><td><span class="tag tag-changed">修改</span></td><td>C 结构体一节说明 C++ 类型移去哪里；C++ 一节加数据成员与来自编码的类</td><td>手册同批</td><td class="numeric">7</td></tr>
+      <tr><td><code>Documentations/Wiki/Exporting-Interfaces.md</code></td><td><span class="tag tag-changed">修改</span></td><td>勾 C++ 时这些类型写成 <code>.hpp</code></td><td>手册同批</td><td class="numeric">7</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的一节：C++ 分区认领类型编码里的 C++ 记录，何时建分区，谁的请求改答 C++</td><td>规则落档，放在它管的最窄目录（根 <code>AGENTS.md</code> 已超篇幅上限）</td><td class="numeric">7</td></tr>
+      <tr><td><code>Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>C++ 分区一节加认领流程</td><td>模块地图同批</td><td class="numeric">7</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>草案一行，落地时改编号</td><td>索引</td><td class="numeric">7</td></tr>
+      <tr><td>六个 <code>Package.resolved</code>（<code>RuntimeViewer-Debug.xcworkspace</code>、<code>RuntimeViewer-Distribution.xcworkspace</code>、开源工作区、<code>RuntimeViewerCore</code>、<code>RuntimeViewerPackages</code>、<code>RuntimeViewerCommandLine</code>）</td><td><span class="tag tag-changed">修改</span></td><td>MachOObjCSection 抬到含本改动的 <code>next</code> 修订号</td><td>与 0133 落地时改的六个文件相同</td><td class="numeric">8</td></tr>
     </tbody>
   </table>
   </div>
@@ -422,55 +443,118 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <details>
     <summary>MachOObjCSection 的新 API</summary>
     <div class="details-body">
-<pre><code><span class="token-keyword">extension</span> <span class="token-type">ObjCType</span> {
-    <span class="token-keyword">var</span> namesCPlusPlusRecord: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }   <span class="token-comment">// internal</span>
+<pre><code><span class="token-comment">// Sources/ObjCIndexing/ObjCType+CPlusPlusRecord.swift</span>
+<span class="token-keyword">extension</span> <span class="token-type">ObjCType</span> {
+    <span class="token-comment">/// Whether clang could only have written this type for C++: somewhere in</span>
+    <span class="token-comment">/// it — itself, a field, an array element, a pointee, a nested definition —</span>
+    <span class="token-comment">/// is a struct or union whose tag carries template arguments, or a field</span>
+    <span class="token-comment">/// named `_vptr$…`, the virtual table pointer clang encodes first in a class</span>
+    <span class="token-comment">/// with virtual functions. `false` says nothing about the language: a C++</span>
+    <span class="token-comment">/// class without either encodes as a C struct would.</span>
+    <span class="token-keyword">var</span> namesCPlusPlusRecord: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }
 }
 
 <span class="token-keyword">extension</span> <span class="token-type">ObjCInterfaceIndexer</span> {
+    <span class="token-comment">/// Whether the type encodings show that the `struct` named `name` is a C++</span>
+    <span class="token-comment">/// class (`ObjCType.namesCPlusPlusRecord` over its definition). `false`</span>
+    <span class="token-comment">/// for a name the image has no struct of, and for a definition the</span>
+    <span class="token-comment">/// encodings cannot tell from C.</span>
     <span class="token-keyword">public func</span> isCPlusPlusStruct(named name: <span class="token-type">String</span>) -&gt; <span class="token-type">Bool</span>
     <span class="token-keyword">public func</span> isCPlusPlusUnion(named name: <span class="token-type">String</span>) -&gt; <span class="token-type">Bool</span>
+
+    <span class="token-comment">/// The fields of the `struct` named `name` as</span>
+    <span class="token-comment">/// ``structSemanticString(forName:context:fieldNameIndex:)`` prints them</span>
+    <span class="token-comment">/// between its braces — field names borrowed alike — one field a line,</span>
+    <span class="token-comment">/// indented one level, beginning and ending with a line break. `nil` when</span>
+    <span class="token-comment">/// absent.</span>
     <span class="token-keyword">public func</span> structMembersSemanticString(forName name: <span class="token-type">String</span>, context: <span class="token-type">ObjCRenderingContext</span>&lt;<span class="token-type">MachO</span>&gt;, fieldNameIndex: <span class="token-type">ObjCFieldNameIndex</span> = <span class="token-type">ObjCFieldNameIndex</span>()) -&gt; <span class="token-type">SemanticString</span>?
     <span class="token-keyword">public func</span> unionMembersSemanticString(forName name: <span class="token-type">String</span>, context: <span class="token-type">ObjCRenderingContext</span>&lt;<span class="token-type">MachO</span>&gt;, fieldNameIndex: <span class="token-type">ObjCFieldNameIndex</span> = <span class="token-type">ObjCFieldNameIndex</span>()) -&gt; <span class="token-type">SemanticString</span>?
 }
 
 <span class="token-keyword">extension</span> <span class="token-type">ObjCInterfaceBuilder</span> {
+    <span class="token-comment">/// The fields of the `struct` named `name`, as ``structInterface(named:options:cTypeReplacements:ivarOffsetCommentBuilder:)``</span>
+    <span class="token-comment">/// prints them between the braces; `nil` when absent.</span>
     <span class="token-keyword">public func</span> structMembers(named name: <span class="token-type">String</span>, options: <span class="token-type">ObjCGenerationOptions</span> = .default, cTypeReplacements: [<span class="token-type">ObjCPrimitiveTypePattern</span>: <span class="token-type">String</span>] = [:], ivarOffsetCommentBuilder: (<span class="token-keyword">@Sendable</span> (<span class="token-type">Int</span>) -&gt; <span class="token-type">String</span>)? = <span class="token-keyword">nil</span>) -&gt; <span class="token-type">SemanticString</span>?
     <span class="token-keyword">public func</span> unionMembers(named name: <span class="token-type">String</span>, options: <span class="token-type">ObjCGenerationOptions</span> = .default, cTypeReplacements: [<span class="token-type">ObjCPrimitiveTypePattern</span>: <span class="token-type">String</span>] = [:], ivarOffsetCommentBuilder: (<span class="token-keyword">@Sendable</span> (<span class="token-type">Int</span>) -&gt; <span class="token-type">String</span>)? = <span class="token-keyword">nil</span>) -&gt; <span class="token-type">SemanticString</span>?
 }</code></pre>
       <ul>
-        <li><strong>判定</strong>：<code>CStructOrUnion</code> 的条件是 tag 含 <code>&lt;</code>，或某个字段名以 <code>_vptr$</code> 开头，或某个字段的类型满足 <code>namesCPlusPlusRecord</code>。递归时，<code>.struct</code> / <code>.union</code> 看 tag 与字段，<code>.pointer</code> / <code>.array</code> 看所指或元素，<code>.modified</code> 看被修饰的类型，其余为假。</li>
-        <li><strong>记录</strong>：<code>prepare()</code> 在写入 <code>structs</code> / <code>unions</code> 的同一处把判定为 C++ 的名字存进两个 <code>@Mutex</code> 集合；记录的定义、<code>structNames</code>、API 快照与 diff 都不变。</li>
-        <li><strong>重构</strong>：<code>semanticString</code> 改为调用新抽出的 <code>membersSemanticString</code>，原有打印逐字不变，由现有快照测试兜底。</li>
+        <li><strong>判定</strong>：<code>CStructOrUnion</code> 判定为 C++ 的条件是 <code>name.contains("&lt;")</code>，或者某个字段的名字以 <code>_vptr$</code> 开头，或者某个字段的 <code>type.namesCPlusPlusRecord</code> 为真。<code>namesCPlusPlusRecord</code> 的递归规则：
+          <ul>
+            <li><code>.struct</code> / <code>.union</code>：tag 带 <code>&lt;</code>，或任一字段满足上面的条件；</li>
+            <li><code>.pointer</code> / <code>.array</code>：看所指或元素的类型；</li>
+            <li><code>.modified</code>：看被修饰的类型；</li>
+            <li>其余类型：为假。</li>
+          </ul>
+        </li>
+        <li><strong>记录</strong>：<code>prepare()</code> 在写入 <code>structs</code> / <code>unions</code> 的同一处，把判定为 C++ 的名字存进两个 <code>@Mutex</code> 集合。记录的定义不变，所以 <code>structNames</code>、API 快照与 diff 都不受影响。</li>
+        <li><strong>重构</strong>：<code>semanticString</code> 改为 <code>Keyword</code> + <code>TypeName</code> + <code>Joined { membersSemanticString } prefix: " {" suffix: "}"</code>。<code>membersSemanticString</code> 就是原来的 <code>MemberList(level: 1)</code>，原有打印逐字不变，由现有快照测试兜底。</li>
       </ul>
     </div>
   </details>
   <details>
     <summary>RuntimeViewerCore 的新类型与协议成员</summary>
     <div class="details-body">
-<pre><code><span class="token-keyword">struct</span> <span class="token-type">RuntimeObjCEncodedRecord</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
-    <span class="token-keyword">enum</span> <span class="token-type">Kind</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> { <span class="token-keyword">case</span> <span class="token-keyword">`struct`</span>, union }
+<pre><code><span class="token-comment">// Sections/ObjC/RuntimeObjCEncodedRecord.swift</span>
+<span class="token-comment">/// A struct or union an image's Objective-C type encodings define, as the</span>
+<span class="token-comment">/// image's C++ section claims it (proposal `cplusplus-records-from-objc-encodings`).</span>
+<span class="token-keyword">struct</span> <span class="token-type">RuntimeObjCEncodedRecord</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">enum</span> <span class="token-type">Kind</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+        <span class="token-keyword">case</span> <span class="token-keyword">`struct`</span>
+        <span class="token-keyword">case</span> union
+    }
+
     <span class="token-keyword">let</span> name: <span class="token-type">String</span>
     <span class="token-keyword">let</span> kind: <span class="token-type">Kind</span>
+    <span class="token-comment">/// The encodings alone show a C++ record</span>
+    <span class="token-comment">/// (`ObjCInterfaceIndexer.isCPlusPlusStruct(named:)`).</span>
     <span class="token-keyword">let</span> isCPlusPlusByEncoding: <span class="token-type">Bool</span>
-    <span class="token-keyword">var</span> cObjectKind: <span class="token-type">RuntimeObjectKind</span> { … }
+
+    <span class="token-comment">/// The kind of object the C list makes of it.</span>
+    <span class="token-keyword">var</span> cObjectKind: <span class="token-type">RuntimeObjectKind</span> { kind == .struct ? .c(.struct) : .c(.union) }
 }
 
 <span class="token-comment">// RuntimeObjCSectioning</span>
+<span class="token-comment">/// Every struct and union of the image's type encodings, with what the</span>
+<span class="token-comment">/// encodings say of each one's language.</span>
 <span class="token-keyword">nonisolated func</span> encodedRecords() -&gt; [<span class="token-type">RuntimeObjCEncodedRecord</span>]
+
+<span class="token-comment">/// The fields of `record` as its C definition prints them between the</span>
+<span class="token-comment">/// braces, for a C++ class's data members. Waits for the engine's field name</span>
+<span class="token-comment">/// harvest first, as a struct's print does. `nil` for a record the image</span>
+<span class="token-comment">/// does not have.</span>
 <span class="token-keyword">func</span> dataMembers(of record: <span class="token-type">RuntimeObjCEncodedRecord</span>, using options: <span class="token-type">ObjCGenerationOptions</span>, transformer: <span class="token-type">Transformer</span>.<span class="token-type">ObjCConfiguration</span>) <span class="token-keyword">async</span> -&gt; <span class="token-type">SemanticString</span>?
 
+<span class="token-comment">// Sections/CPlusPlus/CPlusPlusEncodedRecordClaim.swift</span>
+<span class="token-comment">/// Which of an image's encoded records its C++ section claims, and where each</span>
+<span class="token-comment">/// one goes: merged into the one class of its name, or listed as a class of</span>
+<span class="token-comment">/// its own at the top of the tree. Works on plain values, so that its rules</span>
+<span class="token-comment">/// are tested on made-up trees.</span>
 <span class="token-keyword">struct</span> <span class="token-type">CPlusPlusEncodedRecordClaim</span>: <span class="token-type">Sendable</span> {
+    <span class="token-comment">/// The tree with the standalone records added at its top, specializations</span>
+    <span class="token-comment">/// gathered under their template as `CPlusPlusObjectTreeBuilder` gathers them.</span>
     <span class="token-keyword">let</span> objects: [<span class="token-type">RuntimeObject</span>]
+    <span class="token-comment">/// The record each claiming class prints the data members of, by the</span>
+    <span class="token-comment">/// class's qualified name; standalone records included.</span>
     <span class="token-keyword">let</span> recordsByClassName: [<span class="token-type">String</span>: <span class="token-type">RuntimeObjCEncodedRecord</span>]
+    <span class="token-comment">/// Every claimed record: what the C list leaves out.</span>
     <span class="token-keyword">let</span> claimedRecords: <span class="token-type">Set</span>&lt;<span class="token-type">RuntimeObjCEncodedRecord</span>&gt;
+    <span class="token-comment">/// The standalone records' names: classes known from encodings only.</span>
     <span class="token-keyword">let</span> standaloneClassNames: <span class="token-type">Set</span>&lt;<span class="token-type">String</span>&gt;
+
     <span class="token-keyword">init</span>(records: [<span class="token-type">RuntimeObjCEncodedRecord</span>], objects: [<span class="token-type">RuntimeObject</span>], imagePath: <span class="token-type">String</span>)
+
+    <span class="token-comment">/// The qualified name of the one class whose last name component is</span>
+    <span class="token-comment">/// `component`; `nil` for none or several.</span>
     <span class="token-keyword">func</span> uniqueClassName(withComponent component: <span class="token-type">String</span>) -&gt; <span class="token-type">String</span>?
+
+    <span class="token-comment">/// `name` as names are compared: without white space and without libc++'s</span>
+    <span class="token-comment">/// inline namespace `__1::`.</span>
     <span class="token-keyword">static func</span> comparableName(_ name: <span class="token-type">String</span>) -&gt; <span class="token-type">String</span>
 }
 
 <span class="token-comment">// RuntimeCPlusPlusSectioning</span>
 <span class="token-keyword">var</span> hasAdoptedEncodedRecords: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }
+<span class="token-comment">/// Claims the image's encoded records; a second call does nothing.</span>
 <span class="token-keyword">func</span> adoptEncodedRecords(_ records: [<span class="token-type">RuntimeObjCEncodedRecord</span>])
 <span class="token-keyword">func</span> claimedRecords() -&gt; <span class="token-type">Set</span>&lt;<span class="token-type">RuntimeObjCEncodedRecord</span>&gt;
 <span class="token-keyword">func</span> encodedRecord(ofClassNamed qualifiedName: <span class="token-type">String</span>) -&gt; <span class="token-type">RuntimeObjCEncodedRecord</span>?
@@ -478,15 +562,53 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <span class="token-keyword">func</span> uniqueClass(withComponent component: <span class="token-type">String</span>) -&gt; <span class="token-type">RuntimeObject</span>?
 <span class="token-keyword">func</span> interface(for object: <span class="token-type">RuntimeObject</span>, options: <span class="token-type">RuntimeObjectInterface</span>.<span class="token-type">GenerationOptions</span>, dataMembers: <span class="token-type">SemanticString</span>?) <span class="token-keyword">throws</span> -&gt; <span class="token-type">RuntimeObjectInterface</span>
 
-<span class="token-comment">// RuntimeEngine+EncodedRecords</span>
-<span class="token-keyword">func</span> adoptEncodedRecordsIfPossible(forImageAt imagePath: <span class="token-type">String</span>) <span class="token-keyword">async</span>
-<span class="token-keyword">func</span> removingClaimedRecords(from objcObjects: [<span class="token-type">RuntimeObject</span>], inImageAt imagePath: <span class="token-type">String</span>) <span class="token-keyword">async</span> -&gt; [<span class="token-type">RuntimeObject</span>]
-<span class="token-keyword">func</span> cPlusPlusObject(answering object: <span class="token-type">RuntimeObject</span>) <span class="token-keyword">async</span> -&gt; <span class="token-type">RuntimeObject</span>?
-<span class="token-keyword">func</span> objectiveCCounterpart(ofUnresolved object: <span class="token-type">RuntimeObject</span>) -&gt; <span class="token-type">RuntimeObject</span></code></pre>
+<span class="token-comment">// Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift</span>
+<span class="token-keyword">extension</span> <span class="token-type">RuntimeEngine</span> {
+    <span class="token-comment">/// Hands the image's encoded records to its C++ section the first time</span>
+    <span class="token-comment">/// both sections exist. Never builds either section.</span>
+    <span class="token-keyword">func</span> adoptEncodedRecordsIfPossible(forImageAt imagePath: <span class="token-type">String</span>) <span class="token-keyword">async</span>
+    <span class="token-comment">/// `objcObjects` without the records the image's C++ section claimed.</span>
+    <span class="token-keyword">func</span> removingClaimedRecords(from objcObjects: [<span class="token-type">RuntimeObject</span>], inImageAt imagePath: <span class="token-type">String</span>) <span class="token-keyword">async</span> -&gt; [<span class="token-type">RuntimeObject</span>]
+    <span class="token-comment">/// The C++ object answering a request for the C struct or union `object`:</span>
+    <span class="token-comment">/// the one claiming it, or — when the ObjC section has no such record — the</span>
+    <span class="token-comment">/// one class of that name. Builds the image's C++ section first while its</span>
+    <span class="token-comment">/// Objective-C section exists, so the answer is the same before and after</span>
+    <span class="token-comment">/// the image is listed. Asked only for a request with</span>
+    <span class="token-comment">/// `answersClaimedRecordsWithCPlusPlusClasses`.</span>
+    <span class="token-keyword">func</span> cPlusPlusObject(answering object: <span class="token-type">RuntimeObject</span>) <span class="token-keyword">async</span> -&gt; <span class="token-type">RuntimeObject</span>?
+    <span class="token-comment">/// What a C++ name no C++ section knows stands for when an Objective-C</span>
+    <span class="token-comment">/// renderer wrote it: an Objective-C class for `.class`, a C union for</span>
+    <span class="token-comment">/// `.namespace`.</span>
+    <span class="token-keyword">func</span> objectiveCCounterpart(ofUnresolved object: <span class="token-type">RuntimeObject</span>) -&gt; <span class="token-type">RuntimeObject</span>
+}
+
+<span class="token-comment">// RuntimeEngine — public, and InterfaceCommand's optional field of the same name</span>
+<span class="token-keyword">public func</span> interface(for object: <span class="token-type">RuntimeObject</span>, options: <span class="token-type">RuntimeObjectInterface</span>.<span class="token-type">GenerationOptions</span>, answersClaimedRecordsWithCPlusPlusClasses: <span class="token-type">Bool</span> = <span class="token-keyword">false</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeObjectInterface</span>?</code></pre>
       <ul>
-        <li><strong>认领的顺序</strong>：先给 C++ 树里每个 <code>.cPlusPlus(.class)</code> 对象（嵌套的也算）建一张表，键是 <code>comparableName(displayName)</code>，值是限定名。然后逐条看记录：表里只有一个类就并进去；没有或不止一个类时，<code>isCPlusPlusByEncoding</code> 为真就单独列出，否则不认领。</li>
-        <li><strong>单独列出的记录</strong>：用 <code>CPlusPlusObjectTreeBuilder.ClassName(path: [record.name], baseName: …)</code> 的同一套规则放进顶层。模板分组与「同层已有同名就不建节点」复用树构建器的逻辑，抽成可以在已有对象列表上追加的静态方法。</li>
-        <li><strong>AppCore</strong>：<code>ContentInterface.linkTargetKind</code> 的 <code>.cPlusPlus</code> 分支补两行：<code>.struct</code> → <code>.c(.struct)</code>，<code>.protocol</code> → <code>.objc(.type(.protocol))</code>。</li>
+        <li><strong>认领的顺序</strong>：认领时，先给 C++ 树里每个 <code>.cPlusPlus(.class)</code> 对象（嵌套的也算）建一张表，键是 <code>comparableName(displayName)</code>，值是限定名。然后逐条看记录：
+          <ul>
+            <li>表里只有一个类：并进那个类；</li>
+            <li>没有或不止一个类：<code>isCPlusPlusByEncoding</code> 为真就单独列出，否则不认领。</li>
+          </ul>
+        </li>
+        <li><strong>单独列出的记录</strong>：用 <code>CPlusPlusObjectTreeBuilder.ClassName(path: [record.name], baseName: &lt;去掉模板参数的名字&gt;)</code> 的同一套规则放进顶层。模板分组与「同层已有同名就不建节点」都复用树构建器的逻辑，所以把它抽成可以在已有对象列表上追加的静态方法。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>RuntimeViewerAppCore：链接与接口缓存</summary>
+    <div class="details-body">
+      <p><code>ContentInterface.linkTargetKind</code> 的 <code>.cPlusPlus</code> 分支补两行：<code>.struct</code> → <code>.c(.struct)</code>，<code>.protocol</code> → <code>.objc(.type(.protocol))</code>。</p>
+<pre><code><span class="token-comment">// RuntimeInterfaceCache</span>
+<span class="token-keyword">typealias</span> <span class="token-type">Fetcher</span> = <span class="token-keyword">@Sendable</span> (<span class="token-type">RuntimeObject</span>, <span class="token-type">RuntimeObjectInterface</span>.<span class="token-type">GenerationOptions</span>, _ answersClaimedRecordsWithCPlusPlusClasses: <span class="token-type">Bool</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeObjectInterface</span>?
+<span class="token-keyword">public func</span> interface(for object: <span class="token-type">RuntimeObject</span>, options: <span class="token-type">RuntimeObjectInterface</span>.<span class="token-type">GenerationOptions</span>, answersClaimedRecordsWithCPlusPlusClasses: <span class="token-type">Bool</span> = <span class="token-keyword">false</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeObjectInterface</span>?
+
+<span class="token-comment">// ContentTextViewModel; ContentPlaceholderViewModel takes the same type</span>
+<span class="token-keyword">typealias</span> <span class="token-type">InterfaceProvider</span> = <span class="token-keyword">@Sendable</span> (<span class="token-type">RuntimeObject</span>, <span class="token-type">RuntimeObjectInterface</span>.<span class="token-type">GenerationOptions</span>, _ answersClaimedRecordsWithCPlusPlusClasses: <span class="token-type">Bool</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeObjectInterface</span>?</code></pre>
+      <ul>
+        <li><strong>缓存的键</strong>：<code>Key</code> 多一个 <code>answersClaimedRecordsWithCPlusPlusClasses</code>，只出现在请求键上。存放键一律不带它，因为接口按它所属的对象存放，那个对象已经由标志决定了。所以带标志的 C 记录请求永远读不到同一对象下按 C 打开时存的 C 页面，只能经「请求键 → 存放键」的重定向表找到自己的答案；它答回 C 记录本身（没被认领）时也记一条重定向。</li>
+        <li><strong>标志只对答案可能变的对象保留</strong>：<code>.c</code> 与 <code>.cPlusPlus</code> 的请求保留，<code>.objc</code> 与 <code>.swift</code> 的去掉。前者是可能被认领的 C 记录，以及引擎在 C++ 分区不认识时回退到 C 联合体的 C++ 名字；后者不论带不带都答同一个对象，去掉后，点到一个已经显示过的 ObjC 类或 Swift 类型仍直接命中，不多问一次引擎。发给引擎的也是键上的标志，与共用这次取数的请求一致。</li>
+        <li><strong>谁带标志</strong>：只有 <code>ContentTextViewModel</code> 解析链接（点击、在新标签页打开、在下一个编辑区打开）带 <code>true</code>；显示页面、起始页打开最近对象、<code>MainViewModel</code> 的保存与分享都带 <code>false</code>，它们取的就是标签页上的那个对象。</li>
       </ul>
     </div>
   </details>
@@ -532,49 +654,64 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <summary>现状代码怎么走的</summary>
     <div class="details-body">
       <ul>
-        <li>MachOObjCSection 的 <code>ObjCInterfaceIndexer.prepare()</code> 用 <code>setObjCType</code>（<code>ObjCInterfaceIndexer.swift:316</code>）记录实例变量、方法与属性类型的最外层结构体和联合体：同一个 tag 保留有名字的字段最多的那份，全是位域的不记，不递归进字段与指针。记录存在私有的 <code>CStructOrUnion</code>（:90）里。</li>
-        <li>打印：<code>CStructOrUnion.semanticString</code>（:121）输出 <code>struct &lt;tag&gt; {</code>、字段的 <code>MemberList(level: 1)</code>、<code>}</code>。没名字的字段先按 0133 借名；嵌套的有名记录内联展开，除非本镜像单独列了它（<code>ObjCInterfaceBuilder.swift:115</code>）。</li>
-        <li>字段类型的语义标记：ObjC 类 <code>.type(.class, .name)</code>，协议 <code>.type(.protocol, .name)</code>，结构体 tag <code>.type(.struct, .name)</code>，联合体 tag 与 C 类型替换 <code>.type(.other, .name)</code>。</li>
-        <li>RuntimeViewer 把每条记录列成 <code>.c(.struct)</code> / <code>.c(.union)</code>（<code>RuntimeObjCSection.swift:116</code>）；<code>RuntimeEngine._objects</code>（:883）与带进度的版本（:1614）只在请求要求时附上 C++ 分区的对象。</li>
-        <li>要 C++ 对象的请求方：侧栏、路径栏、镜像页、起始页最近对象、导出。不要的：Find 语料、Open Quickly、词云、后台索引、MCP、命令行、shared cache 转发。iOS 共用这些 AppCore 的 ViewModel。</li>
-        <li>C++ 分区在 <code>init</code> 里一次建好对象树；类对象的 <code>displayName</code> 是名字的最后一段；模板实例归到模板名节点下（<code>CPlusPlusObjectTreeBuilder.swift:205</code>）。经基类查找替别的镜像建分区时，那个镜像可能没有 ObjC 分区。</li>
-        <li><code>CPlusPlusInterfacePrinter</code> 打印注释头、类头、虚表、构造与析构、成员函数、变量、嵌套类型，没有数据成员；只用 <code>.type(.class, …)</code> 与 <code>.type(.other, …)</code>。</li>
-        <li>点链接：<code>ContentInterface.linkTargetKind</code>（:209）按页面语言解释标记。App 拿引擎返回的对象（<code>interface.object</code>）打开，它决定标签页、历史与侧栏选中；返回 nil 时显示「?」提示。</li>
-        <li><code>SemanticType.TypeKind</code> 只有 <code>enum</code>、<code>struct</code>、<code>class</code>、<code>protocol</code>、<code>other</code> 五种，说不出是 ObjC 类还是 C++ 类。</li>
-        <li>导出：<code>.c</code> 写进 <code>ObjCHeaders/&lt;名字&gt;.h</code>，<code>.cPlusPlus</code> 写进 <code>CPlusPlusHeaders/&lt;名字&gt;.hpp</code>。</li>
+        <li>MachOObjCSection 的 <code>ObjCInterfaceIndexer.prepare()</code> 用 <code>setObjCType</code>（<code>Sources/ObjCIndexing/ObjCInterfaceIndexer.swift:316</code>）记录实例变量、方法返回值与参数、属性类型的最外层结构体和联合体。同一个 tag 保留有名字的字段最多的那份，全是位域的不记，不递归进字段与指针。记录存在私有的 <code>CStructOrUnion</code>（:90）里，经 <code>structNames</code> / <code>unionNames</code>（:968）与 <code>containsStruct(named:)</code>（:978）对外。</li>
+        <li>打印：<code>CStructOrUnion.semanticString</code>（:121）输出 <code>struct &lt;tag&gt; {</code>、字段的 <code>MemberList(level: 1)</code>、<code>}</code>。没名字的字段先按 0133 借名（<code>namingFields</code>）。嵌套的有名记录内联展开，除非本镜像单独列了它（<code>Sources/ObjCInterface/ObjCInterfaceBuilder.swift:115</code> 的 <code>isExpandHandler</code>）。</li>
+        <li>字段类型的语义标记（<code>Sources/ObjCDeclarationRendering/ObjCDump+SemanticString.swift:593</code>、:640–780、:832）：ObjC 类是 <code>.type(.class, .name)</code>，协议是 <code>.type(.protocol, .name)</code>，结构体 tag 是 <code>.type(.struct, .name)</code>，联合体 tag 与 C 类型替换（<code>int32_t</code>）是 <code>.type(.other, .name)</code>。</li>
+        <li>RuntimeViewer 把每条记录列成 <code>.c(.struct)</code> / <code>.c(.union)</code>（<code>RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:116</code>）。<code>RuntimeEngine._objects(in:includesCPlusPlusObjects:includesCPlusPlusClassTemplates:)</code>（<code>Engine/RuntimeEngine.swift:883</code>）与带进度的版本（:1614）只在请求要求时附上 C++ 分区的对象。</li>
+        <li>要 C++ 对象的请求方：侧栏（<code>SidebarRuntimeObjectListViewModel.swift:186</code>、:208）、路径栏（<code>EditorJumpBarItemStore.swift:316</code>）、镜像页（<code>ContentImageViewModel.swift:58</code>）、起始页最近对象（<code>ContentPlaceholderViewModel.swift:176</code>）、导出（<code>ExportingProgressViewModel.swift:76</code>、<code>BatchExportingProgressViewModel.swift:270</code>，计数在 <code>ExportingConfigurationViewModel.swift:72</code>）。不要的：Find 语料（<code>Search/RuntimeEngine+Search.swift:392</code>，直接读 ObjC 与 Swift 分区）、Open Quickly（<code>OpenQuicklyCatalog.swift:81</code>）、词云、后台索引、MCP、命令行、shared cache 转发。iOS 共用这些 AppCore 的 ViewModel。</li>
+        <li>C++ 分区（<code>Sections/CPlusPlus/RuntimeCPlusPlusSection.swift:50</code>）在 <code>init</code> 里由 <code>CPlusPlusObjectTreeBuilder</code> 用符号作用域与 RTTI 类一次建好对象树，之后不再变。类对象的 <code>displayName</code> 是名字的最后一段；同一作用域里一个模板的实例归到以模板名命名的 <code>.classTemplate</code> 节点下，同层已有同名对象就不建节点（<code>CPlusPlusObjectTreeBuilder.swift:205</code>）。分区在三种时候建：列 C++ 对象时、打印 C++ 对象时，以及经基类查找替别的镜像建（<code>RuntimeCPlusPlusSectionFactory.section(definingClassWithMangledTypeName:)</code>）。最后一种情况下，那个镜像可能没有 ObjC 分区。</li>
+        <li><code>CPlusPlusInterfacePrinter.interface(of: ClassDeclaration)</code>（:162）依次打印：注释头、<code>class &lt;名字&gt; : 基类 {</code>、虚表、构造与析构、成员函数、变量、嵌套类型，没有数据成员。它只用 <code>.type(.class, …)</code> 与 <code>.type(.other, …)</code> 两种类型标记，从不用 <code>.struct</code> 或 <code>.protocol</code>。</li>
+        <li>点链接：<code>ContentInterface.linkTargetKind</code>（<code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentInterface.swift:209</code>）按页面语言解释标记。
+          <ul>
+            <li>C/ObjC 页面：<code>.class</code>、<code>.protocol</code>、<code>.struct</code>、<code>.other</code> 分别指 ObjC 类、ObjC 协议、C 结构体、C 联合体。</li>
+            <li>C++ 页面：<code>.class</code> 指 <code>.cPlusPlus(.class)</code>，<code>.other</code> 指 <code>.cPlusPlus(.namespace)</code>，其余不成链接。</li>
+            <li>App 拿引擎<strong>返回</strong>的对象（<code>interface.object</code>）继续打开，它决定标签页、历史和侧栏选中哪一行；侧栏按镜像、名字、种类认行（<code>ContentTextViewModel.swift:664–695</code>、<code>DocumentState.swift:553</code>、<code>RuntimeObjectKey.swift:15</code>）。</li>
+            <li>引擎答不出（返回 nil）时，显示「?」提示。</li>
+          </ul>
+        </li>
+        <li><code>RuntimeEngine._interface(for:)</code>（:907）：
+          <ul>
+            <li><code>.c</code> 与 <code>.objc</code>：用本镜像已有的 ObjC 分区打印；<code>.c</code> 不跨镜像。</li>
+            <li><code>.cPlusPlus</code>：先用本镜像的 C++ 分区，再找导出该基类 typeinfo 的镜像；C++ 分区不认识的名字得到 nil。</li>
+          </ul>
+        </li>
+        <li><code>SemanticType.TypeKind</code> 只有 <code>enum</code>、<code>struct</code>、<code>class</code>、<code>protocol</code>、<code>other</code> 五种（swift-semantic-string <code>Sources/Semantic/SemanticType.swift:2</code>），一个标记说不出它是 ObjC 类还是 C++ 类。</li>
+        <li>导出：按 <code>includesCPlusPlusObjects</code> 列对象，每个对象经 <code>interface(for:)</code> 打印（<code>RuntimeEngine+Export.swift:23–66</code>）。<code>.c</code> 写进 <code>ObjCHeaders/&lt;名字&gt;.h</code>，<code>.cPlusPlus</code> 写进 <code>CPlusPlusHeaders/&lt;名字&gt;.hpp</code>，名字里的 <code>::</code> 换成 <code>__</code>（<code>RuntimeObject+Export.swift:30–70</code>）。</li>
       </ul>
     </div>
   </details>
   <details>
     <summary>clang 怎么编码 C++ 记录</summary>
     <div class="details-body">
+      <p>出处：<code>llvm-project/clang/lib/AST/ASTContext.cpp</code>，本机 <code>/Volumes/SwiftProjects/swift-project</code>。</p>
       <ul>
-        <li><code>ASTContext.cpp</code>:10047–10060：tag 只是记录自己的标识符，不带外层命名空间；类模板特化接上按打印策略输出的模板参数，libc++ 的 <code>__1</code> 不打印。</li>
-        <li>:10316–10328：有虚函数的类在带字段名的编码里，第一个字段是 <code>"_vptr$&lt;tag&gt;"^^?</code>。</li>
-        <li>:10356–10363：非虚基类的字段被逐个摊进派生类，不套嵌套记录。推测 <code>nui_size_cache</code> 派生自 libc++ 的 <code>vector</code>。</li>
+        <li>:10047–10060：tag 只是记录自己的标识符，不带外层命名空间或类。类模板特化在后面接上模板参数，按 clang 的打印策略输出：参数里的命名空间保留，libc++ 的内联命名空间 <code>__1</code> 不打印，例如 <code>std::allocator&lt;CALayer *&gt;</code>。</li>
+        <li>:10316–10328：有虚函数的类在带字段名的编码（实例变量）里，第一个字段是 <code>"_vptr$&lt;tag&gt;"^^?</code>。</li>
+        <li>:10356–10363：非虚基类的字段被逐个摊进派生类，不套一层嵌套记录。所以一个从容器派生的类，编码看起来就是那个容器的三个指针。<code>nui_size_cache</code> 正是这样，推测它派生自 libc++ 的 <code>vector</code>。</li>
       </ul>
     </div>
   </details>
   <details>
     <summary>验证过什么（macOS 27.2 · 26B123）</summary>
     <div class="details-body">
+      <p>在 macOS 27.2（26B123）上执行 <code>swift-section objc dump --uses-system-dyld-shared-cache -n &lt;镜像&gt; -s structs,unions</code>，统计如下：</p>
       <div class="table-wrap">
       <table>
         <thead><tr><th>镜像</th><th>记录</th><th>名字带模板参数</th><th>里面有模板类型</th><th>两者都不是</th></tr></thead>
         <tbody>
-          <tr><td>AppSupportUI</td><td class="numeric">14</td><td class="numeric">4</td><td class="numeric">3</td><td class="numeric">7</td></tr>
+          <tr><td>AppSupportUI</td><td class="numeric">14</td><td>4（<code>map&lt;…&gt;</code> ×3、<code>vector&lt;CALayer *, …&gt;</code>）</td><td>3（<code>_NUIBoxArrangement</code>、<code>_NUIFlowArrangement</code>、<code>_NUIGridArrangement</code>）</td><td class="numeric">7</td></tr>
           <tr><td>AppKit</td><td class="numeric">35</td><td class="numeric">5</td><td class="numeric">0</td><td class="numeric">30</td></tr>
-          <tr><td>QuartzCore</td><td class="numeric">28</td><td class="numeric">3</td><td class="numeric">1</td><td class="numeric">24</td></tr>
+          <tr><td>QuartzCore</td><td class="numeric">28</td><td class="numeric">3</td><td>1（<code>ModeSet</code> 里有 <code>vector&lt;CA::WindowServer::Display::Mode, …&gt;</code>）</td><td class="numeric">24</td></tr>
           <tr><td>WebKit</td><td class="numeric">430</td><td class="numeric">401</td><td class="numeric">16</td><td class="numeric">13</td></tr>
         </tbody>
       </table>
       </div>
       <ul>
-        <li>AppSupportUI「两者都不是」的 7 个是 <code>CGPoint</code>、<code>CGRect</code>、<code>CGSize</code>、<code>NSEdgeInsets</code>、<code>NUIDirectionalEdgeInsets</code>、<code>_NSRange</code> 和 <code>nui_size_cache</code>；最后一个只能靠同名匹配认出。</li>
-        <li>WebKit 剩下的 13 个里，<code>WallTime</code>、<code>Seconds</code>、<code>IntPoint</code> 等推测是 WTF、WebCore 的类，同镜像匹配认不出。</li>
-        <li><code>_vptr$</code> 字段在这四个镜像里一次也没出现，规则照 clang 源码保留，用手造类型测试。</li>
-        <li>用到这些类型的实例变量：<code>NUIContainerGridView._arrangement</code>、<code>NUIContainerStackView._customSpacings</code>、<code>NUISizeCache._sizeCache</code>。</li>
-        <li>同一份导出里另有一个解码错误：<code>vector&lt;_NUIFlowRowContainer *, …&gt;</code> 打印成 <code>__end_ * * __begin_;</code>，与本提案无关。</li>
+        <li>AppSupportUI「两者都不是」的 7 个是 <code>CGPoint</code>、<code>CGRect</code>、<code>CGSize</code>、<code>NSEdgeInsets</code>、<code>NUIDirectionalEdgeInsets</code>、<code>_NSRange</code> 和 <code>nui_size_cache</code>。最后一个在侧栏的 C++ Class 里有同名条目，只能靠同名匹配认出来。</li>
+        <li>WebKit 剩下的 13 个里，<code>WallTime</code>、<code>Seconds</code>、<code>IntPoint</code>、<code>FloatPoint</code> 等推测是 WTF、WebCore 的类。它们定义在别的镜像，同镜像的同名匹配认不出（见非目标）。QuartzCore 的 <code>Mutex</code>、<code>SpinLock</code> 推测是 <code>CA::Mutex</code> 一类，编码同样看不出。</li>
+        <li><code>_vptr$</code> 字段在这四个镜像的导出里一次也没出现：按值持有多态 C++ 对象的实例变量很少。这条规则照 clang 的源码保留，测试里用手造的类型验证。</li>
+        <li>AppSupportUI 里用到这些类型的实例变量，例如 <code>NUIContainerGridView._arrangement</code>（<code>struct _NUIGridArrangement</code>）、<code>NUIContainerStackView._customSpacings</code>（<code>struct map&lt;NSView *, double, …&gt;</code>）、<code>NUISizeCache._sizeCache</code>（<code>struct nui_size_cache</code>）。</li>
+        <li>同一份导出里还看到一个解码错误：<code>vector&lt;_NUIFlowRowContainer *, …&gt;</code> 打印成 <code>__end_ * * __begin_;</code>。推测是类型编码里 <code>@"类名"</code> 和字段名的歧义，与本提案无关（见非目标）。</li>
       </ul>
     </div>
   </details>
@@ -584,9 +721,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h2>影响</h2>
   <h3>用户可见变化</h3>
   <ul>
-    <li><strong>侧栏、路径栏与起始页</strong>（Mac 与 iOS 一样）：C Struct / C Union 只留下真正的 C 类型。AppSupportUI 从 14 条变成 6 条，WebKit 从约 430 条变成十几条。</li>
-    <li><strong>C++ 类的页面</strong>：开头多一段数据成员；只从编码认出来的类有一行说明来历。</li>
-    <li><strong>跳转</strong>：ObjC 类页面里点实例变量的 <code>struct _NUIGridArrangement</code> 或 <code>struct map&lt;…&gt;</code>，打开 C++ 那一条，侧栏也选中它；C++ 页面里数据成员中的 ObjC 类、协议与 C 结构体能点了。</li>
+    <li><strong>侧栏、路径栏与起始页</strong>（Mac 与 iOS 都一样，共用 AppCore）：C Struct / C Union 只留下真正的 C 类型。C++ 类型并进 C++ Class，或者以模板名分组出现在 C++ Class Template 下。AppSupportUI 的 C Struct 从 14 条变成 6 条，WebKit 从约 430 条变成十几条。</li>
+    <li><strong>C++ 类的页面</strong>：开头多一段数据成员。只从编码认出来的类有一行说明它的来历。</li>
+    <li><strong>跳转</strong>：
+      <ul>
+        <li>ObjC 类页面里，点实例变量的 <code>struct _NUIGridArrangement</code> 或 <code>struct map&lt;…&gt;</code>，会打开 C++ 那一条，侧栏也选中它；</li>
+        <li>C++ 页面里，数据成员中的 ObjC 类、协议与 C 结构体能点了；成员函数参数里出现的 ObjC 类也能点。</li>
+      </ul>
+    </li>
     <li><strong>导出</strong>：勾了 C++ 时，这些类型从 <code>ObjCHeaders/*.h</code> 改写进 <code>CPlusPlusHeaders/*.hpp</code>；不勾时不变。</li>
     <li><strong>不变的地方</strong>：Find、Open Quickly、MCP、命令行、词云照旧把它们当 C 结构体。</li>
   </ul>
@@ -594,10 +736,10 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p>没有开关，列 C++ 对象的地方一律生效。用户手册的 Reading Interfaces 与 Exporting Interfaces 两页同批更新。</p>
   <h3>数据与配置兼容</h3>
   <ul>
-    <li><strong>书签</strong>：存的 <code>.c(.struct)</code> 对象照常能打开；C++ 分区已认领它时，显示 C++ 页面。</li>
-    <li><strong>起始页的最近对象</strong>：以前记下的 <code>.c(.struct) _NUIGridArrangement</code> 不再显示，重新打开一次就会以 C++ 对象记下。</li>
-    <li><strong>其他持久数据</strong>：Filter Scope 的记忆、派生数据与 Find 语料都不受影响。</li>
-    <li><strong>对端</strong>：线上格式不变；较早版本的注入 payload 照旧回答，App 显示旧的分组。</li>
+    <li><strong>书签</strong>：书签里存的 <code>.c(.struct)</code> 对象照常能打开，显示的是 C 页面，与它的种类一致；从那一页的链接点进去才会到 C++ 那一条。</li>
+    <li><strong>起始页的最近对象</strong>：按名字与种类认对象。以前记下的 <code>.c(.struct) _NUIGridArrangement</code> 不在新列表里了，所以不再显示。重新打开一次就会以 C++ 对象记下。</li>
+    <li><strong>其他持久数据</strong>：Filter Scope 的记忆、派生数据与 Find 语料都不受影响，种类和语料内容都没变。</li>
+    <li><strong>对端</strong>：<code>InterfaceCommand</code> 只多一个可选字段，旧版发送方不带它、旧版对端不认识它，都照旧答 C 结构体。较早版本的注入 payload 照旧回答，App 显示旧的分组。</li>
   </ul>
   <h3>MachOObjCSection 的源码兼容性</h3>
   <p>只新增 API，已有 API 的签名和输出都不变。</p>
@@ -606,61 +748,98 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="steps">
   <h2>落地步骤</h2>
   <details open>
-    <summary>8 步与 1 个检查点</summary>
+    <summary>8 步与 1 个检查点：1–7 已完成，8 留给收尾，C1 待看</summary>
     <div class="details-body">
       <ol>
-        <li><strong>MachOObjCSection：判定 C++ 记录</strong>（依赖：无）
+        <li><strong>MachOObjCSection：判定 C++ 记录</strong>（已完成） —— 改动地图里的 <code>ObjCType+CPlusPlusRecord.swift</code>、<code>ObjCInterfaceIndexer</code> 的判定两项、<code>CPlusPlusRecordTests.swift</code>
           <ul>
+            <li>依赖：无</li>
             <li>行为：<code>templateArgumentsInTheTagMakeACPlusPlusRecord</code>、<code>aTemplateRecordInAFieldPointeeOrArrayElementMakesACPlusPlusRecord</code>、<code>aVirtualTablePointerFieldMakesACPlusPlusRecord</code>、<code>aCStructIsNotJudgedCPlusPlus</code>、<code>appSupportUIHasSevenCPlusPlusStructsByEncoding</code></li>
-            <li>验收：<code>--filter CPlusPlusRecordTests</code> 退出码 0；AppSupportUI 列出的 7 个名字与调研表一致，不含 <code>nui_size_cache</code>。</li>
+            <li>验收：在 MachOObjCSection 的 worktree 跑 <code>queued-build swift test --scratch-path &lt;agent 目录&gt; --filter CPlusPlusRecordTests</code> → 退出码 0。本机 AppSupportUI 那条测试列出的 7 个名字与前期调研的表一致，且不含 <code>nui_size_cache</code>。</li>
+            <li>证据：<code>remote-build -- swift test --scratch-path …/MachOObjCSection-CPlusPlusRecords --filter CPlusPlusRecordTests</code>（Ultra）→ 5 条全过，其中「AppSupportUI's encodings show seven of its structs to be C++」通过；桩实现时同一命令退出码 1、4 条失败。<code>--filter ObjCIndexingTests</code> 44 条全过。</li>
           </ul>
         </li>
-        <li><strong>MachOObjCSection：只打印成员</strong>（依赖：无）
+        <li><strong>MachOObjCSection：只打印成员</strong>（已完成） —— <code>ObjCInterfaceIndexer</code> 的成员两项、<code>ObjCInterfaceBuilder</code>、<code>RecordMembersRenderingTests.swift</code>、两份库文档
           <ul>
+            <li>依赖：无</li>
             <li>行为：<code>structMembersAreTheLinesBetweenTheDefinitionsBraces</code>、<code>structMembersBorrowFieldNamesAsTheDefinitionDoes</code>、<code>unionMembersPrintLikeStructMembers</code>、<code>membersOfAnUnknownRecordAreNil</code>、<code>definitionsPrintAsBefore</code></li>
-            <li>验收：<code>RecordMembersRenderingTests</code>、<code>ObjCInterfaceTests</code>、<code>ObjCIndexingTests</code> 退出码 0，原有快照不变。</li>
+            <li>验收：<code>swift test --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'</code> → 退出码 0，原有的结构体打印快照都不变。</li>
+            <li>证据：<code>remote-build -- swift test … --filter 'RecordMembersRenderingTests|ObjCInterfaceTests|ObjCIndexingTests'</code>（Ultra）→ exit 0，120 条与 44 条全过；成员 API 返回 nil 的桩上新套件 3 条失败。Foundation、AppKit、CoreData 全部结构体与联合体的打印快照改动前后 <code>diff -r</code> 无差别。</li>
           </ul>
         </li>
-        <li><strong>RV：记录与认领规则</strong>（依赖：1、2）
+        <li><strong>RV：记录与认领规则</strong>（已完成） —— <code>RuntimeObjCEncodedRecord</code>、<code>RuntimeObjCSectioning</code> / <code>RuntimeObjCSection</code> 的两项、<code>CPlusPlusEncodedRecordClaim</code>、<code>CPlusPlusEncodedRecordClaimTests.swift</code>。开发时 RuntimeViewerCore 用本地的 MachOObjCSection 检出。
           <ul>
+            <li>依赖：步骤 1、2</li>
             <li>行为：<code>aRecordNamingOneClassMergesIntoIt</code>、<code>aCRecordNamingOneClassMergesToo</code>、<code>aRecordNamingSeveralClassesStandsAloneOnlyWhenItsEncodingIsCPlusPlus</code>、<code>namesCompareWithoutWhiteSpaceAndTheLibcxxInlineNamespace</code>、<code>standaloneSpecializationsGatherUnderTheirTemplateAtTheTop</code>、<code>noTemplateNodeWhenATopLevelSiblingHasItsName</code>、<code>aCRecordWithNoNamesakeIsNotClaimed</code>、<code>encodedRecordsCarryTheEncodingsJudgment</code></li>
-            <li>验收：只有单元测试，不带 trait 与带 <code>--traits SwiftDisassembler</code> 各跑一次，退出码都为 0。</li>
+            <li>验收：只有单元测试：RuntimeViewerCore 里跑 <code>queued-build swift test --filter CPlusPlusEncodedRecordClaimTests</code>，不带 trait、带 <code>--traits SwiftDisassembler</code> 各跑一次，退出码都为 0。</li>
+            <li>证据：Ultra 上 RuntimeViewerCore 经 <code>swift package edit MachOObjCSection</code> 编进上游功能分支，<code>swift test --filter 'CPlusPlusEncodedRecordClaimTests|CPlusPlusObjectTreeBuilderTests|CPlusPlusSectionTests'</code> 不带 trait 与带 trait 各 69 条全过（<code>plain=0 traits=0</code>）；认领规则换成桩时同一命令退出码 1、新套件 9 条失败。</li>
           </ul>
         </li>
-        <li><strong>RV：列表</strong>（依赖：3）
+        <li><strong>RV：列表</strong>（已完成） —— <code>RuntimeCPlusPlusSectioning</code> / <code>RuntimeCPlusPlusSection</code> 的认领部分、<code>RuntimeEngine+EncodedRecords.swift</code> 的前两项、<code>RuntimeEngine._objects</code> 与 <code>_objectsWithProgress</code>、<code>CPlusPlusEncodedRecordTests.swift</code> 的列表部分
           <ul>
+            <li>依赖：步骤 3</li>
             <li>行为：<code>appSupportUIListsSixCStructsWithCPlusPlusObjects</code>、<code>appSupportUIListsFourteenCStructsWithoutCPlusPlusObjects</code>、<code>aMergedRecordAddsNoObject</code>、<code>standaloneMapsGatherUnderAMapTemplate</code>、<code>aRequesterWithoutTemplateNodesGetsTheSpecializations</code>、<code>aSectionBuiltForABaseLookupAdoptsWhenItsImageIsListed</code></li>
-            <li>验收：<code>CPlusPlusEncodedRecordTests</code> 退出码 0，日志里带 C++ 时的 C 结构体正好是 6 个。</li>
+            <li>验收：跑 <code>CPlusPlusEncodedRecordTests</code> → 退出码 0。测试日志里，AppSupportUI 在带 C++ 时列出的 C 结构体正好是 <code>CGPoint</code>、<code>CGRect</code>、<code>CGSize</code>、<code>NSEdgeInsets</code>、<code>NUIDirectionalEdgeInsets</code>、<code>_NSRange</code>。</li>
+            <li>证据：Ultra 上七组 C++ 相关套件（含 <code>CPlusPlusEncodedRecordTests</code>、<code>ObjectsInImageCPlusPlusWireTests</code>、<code>CPlusPlusExportTests</code>）不带与带 trait 各 101 条全过（<code>plain=0 traits=0</code>），日志 <code>AppSupportUI's C structs with C++ objects: ["CGPoint", "CGRect", "CGSize", "NSEdgeInsets", "NUIDirectionalEdgeInsets", "_NSRange"]</code>；引擎不接入时新套件 6 条全部失败。</li>
           </ul>
         </li>
-        <li><strong>RV：C++ 页面的数据成员</strong>（依赖：4）
+        <li><strong>RV：C++ 页面的数据成员</strong>（已完成） —— <code>CPlusPlusInterfacePrinter</code>、<code>RuntimeCPlusPlusSection.interface(for:options:dataMembers:)</code>、<code>RuntimeObjCSection.dataMembers</code>、<code>RuntimeEngine._interface</code> 的取成员部分、打印器测试
           <ul>
+            <li>依赖：步骤 4</li>
             <li>行为：<code>dataMembersComeFirstUnderTheirComment</code>、<code>aClassWithoutRecordPrintsAsBefore</code>、<code>aClassKnownFromEncodingsOnlySaysSo</code>、<code>aUnionRecordPrintsWithUnion</code>、<code>gridArrangementPageHasItsFieldsAndItsFunctions</code>、<code>dataMembersMatchTheCStructPrint</code></li>
-            <li>验收：<code>_NUIGridArrangement</code> 的页面文字里依次出现 <code>// Data members</code>、<code>} cells;</code>，以及一个成员函数或虚表段。</li>
+            <li>验收：跑打印器测试与 <code>CPlusPlusEncodedRecordTests</code> → 退出码 0。<code>_NUIGridArrangement</code> 的页面文字里依次出现 <code>// Data members</code>、<code>} cells;</code>，以及一个成员函数或虚表段。</li>
+            <li>证据：Ultra 上七组 C++ 套件不带与带 trait 各 108 条全过（<code>plain=0 traits=0</code>）；日志里的 <code>_NUIGridArrangement</code> 页面依次是 <code>class _NUIGridArrangement {</code>、<code>// Data members (from Objective-C type encodings)</code>、<code>} cells;</code>、<code>// Constructors and destructors</code>。打印器忽略新字段的桩上两个套件 11 个 issue。</li>
           </ul>
         </li>
-        <li><strong>RV：跳转</strong>（依赖：5）
+        <li><strong>RV：跳转</strong>（已完成） —— <code>RuntimeEngine+EncodedRecords.swift</code> 的后两项、<code>RuntimeEngine._interface</code> 的 <code>.c</code> 与 C++ 回退、<code>ContentInterface.linkTargetKind</code>、<code>CPlusPlusPresentationTests.swift</code>
           <ul>
-            <li>行为：<code>aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass</code>、<code>aCStructLinkToAClassKnownOnlyByPointerOpensTheCPlusPlusClass</code>、<code>aCStructLinkWithoutACPlusPlusSectionOpensTheCStruct</code>、<code>anObjectiveCClassInDataMembersOpensTheObjectiveCClass</code>、<code>aCPlusPlusPageLinksStructsAndProtocols</code>、<code>aNameNoImageExportsTheTypeinfoOfStillDoesNotResolve</code></li>
-            <li>验收：<code>CPlusPlusEncodedRecordTests</code>、<code>CPlusPlusSectionTests</code>、<code>CPlusPlusPresentationTests</code> 退出码都为 0。</li>
+            <li>依赖：步骤 5</li>
+            <li>行为：
+              <ul>
+                <li><code>aCStructLinkToAClaimedRecordOpensTheCPlusPlusClass</code></li>
+                <li><code>aCStructLinkToAClassKnownOnlyByPointerOpensTheCPlusPlusClass</code>（<code>_NUIGridArrangementCell</code>）</li>
+                <li><code>aCStructLinkBeforeTheImageIsListedOpensTheCPlusPlusClass</code></li>
+                <li><code>aCPlusPlusPageOpenedBeforeItsImageIsIndexedHasItsDataMembers</code></li>
+                <li><code>aCStructRequestWithoutTheFlagStillGetsTheCStruct</code>（导出、MCP、命令行的请求）</li>
+                <li><code>anObjectiveCClassInDataMembersOpensTheObjectiveCClass</code>（AppSupportUI 页面里的 <code>NSView</code> 打开 AppKit 的 <code>NSView</code>）</li>
+                <li><code>aCPlusPlusPageLinksStructsAndProtocols</code></li>
+                <li><code>CPlusPlusSectionTests.unknownBaseDoesNotResolve</code>（原有测试「a name no image exports the typeinfo of does not resolve」，回退加进来以后照样通过）</li>
+                <li><code>claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass</code>（<code>ContentTextViewModelTests</code>：按 C 结构体打开显示 C 页面，点它的链接打开 C++ 类）</li>
+                <li><code>onlyLinkResolutionAnswersClaimedRecordsWithCPlusPlusClasses</code>（<code>ContentTextPipelineTests</code>）</li>
+                <li><code>flaggedAndUnflaggedRequestsForACRecordAreCachedApart</code>、<code>flaggedRequestForAnObjectTheFlagCannotChangeSharesTheEntry</code>、<code>liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked</code>（<code>RuntimeInterfaceCacheTests</code>）</li>
+              </ul>
+            </li>
+            <li>验收：跑 <code>CPlusPlusEncodedRecordTests</code>、<code>CPlusPlusSectionTests</code> 与 AppCore 的 <code>CPlusPlusPresentationTests</code>、<code>RuntimeInterfaceCacheTests</code>、<code>ContentTextPipelineTests</code>、<code>ContentTextViewModelTests</code> → 退出码都为 0。</li>
+            <li>证据：本机（用户要求，Ultra 暂停）经 <code>swift package edit</code> 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 <code>RuntimeObjectInterfaceWireCompatibilityTests</code>、两组 SharedCache）两种构建各 140 条全过，AppCore <code>CPlusPlusPresentationTests|RuntimeInterfaceCacheTests</code> 各 23 条全过（<code>corePlain=0 coreTraits=0 appPlain=0 appTraits=0</code>）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。</li>
           </ul>
         </li>
-        <li><strong>RV：导出与文档</strong>（依赖：6）
+        <li><strong>RV：导出与文档</strong>（已完成） —— <code>CPlusPlusExportTests.swift</code>、两页手册、根 <code>AGENTS.md</code>、模块地图、两份索引
           <ul>
+            <li>依赖：步骤 6</li>
             <li>行为：<code>cPlusPlusExportWritesClaimedRecordsAsCPlusPlusHeaders</code>、<code>exportWithoutCPlusPlusKeepsThemAsCHeaders</code></li>
-            <li>验收：<code>CPlusPlusExportTests</code> 退出码 0；wiki workflow 的链接检查脚本退出码 0。</li>
+            <li>验收：跑 <code>CPlusPlusExportTests</code> → 退出码 0；在 <code>Documentations/Wiki</code> 里跑 <code>.github/workflows/wiki.yml</code> 的「Check links between pages」那段脚本 → 退出码 0。</li>
+            <li>证据：本机 <code>--filter 'CPlusPlusExportTests|CPlusPlusEncodedRecordTests|CPlusPlusSectionTests'</code> 两种构建各 52 条全过，链接检查 <code>linkcheck=0</code>。导出代码不用改（第 4、6 步已让它成立），两条新测试做不到先失败，改用变异验证：去掉过滤并让导出带上改答标志后两条各失败 2 处。</li>
           </ul>
         </li>
-        <li><strong>抬依赖版本</strong>（依赖：1–7）
+        <li><strong>抬依赖版本</strong>（留给收尾） —— 六个 <code>Package.resolved</code>、MachOObjCSection 的提案索引
           <ul>
+            <li>依赖：步骤 1–7</li>
             <li>行为：<code>debugAndDistributionWorkspacesResolveTheNewMachOObjCSection</code></li>
-            <li>验收：MachOObjCSection 合进它的 <code>next</code> 并推送后，六个锁文件抬到那个修订号；Debug 与开源工作区的 <code>RuntimeViewer macOS</code> 构建退出码 0；<code>./TuistScript.sh check</code> 通过。</li>
+            <li>验收：MachOObjCSection 的功能分支合进它的 <code>next</code> 并推送后，六个锁文件抬到那个修订号。Debug 工作区的 <code>RuntimeViewer macOS</code> 构建退出码为 0，开源工作区也一样；<code>./TuistScript.sh check</code> 通过。</li>
+            <li>证据：（尚无）</li>
           </ul>
         </li>
       </ol>
       <div class="callout">
-        <p class="callout-title">C1 检查点：在 App 里看（依赖：4–8）</p>
-        <p>要你看：Debug 构建打开 My Mac → AppSupportUI，确认 C Struct 只剩 6 条；<code>_NUIGridArrangement</code> 页面先是数据成员、再是成员函数；<code>map</code> 模板节点收着 3 个特化；在 <code>NUIContainerGridView</code> 页面点 <code>_arrangement</code> 的类型，打开的是 C++ 那一条、侧栏也选中它。</p>
+        <p class="callout-title">C1 检查点：在 App 里看（依赖：步骤 4–8）</p>
+        <p>验收：要你看。打开 Debug 构建 → My Mac → AppSupportUI，确认下面几点：</p>
+        <ul>
+          <li>C Struct 只剩 6 条；</li>
+          <li>C++ Class 的 <code>_NUIGridArrangement</code> 页面先是数据成员，再是成员函数；</li>
+          <li>C++ Class Template 下的 <code>map</code> 收着 3 个特化；</li>
+          <li>在 <code>NUIContainerGridView</code> 页面点 <code>_arrangement</code> 的类型 <code>_NUIGridArrangement</code>，打开的是 C++ 那一条，侧栏也选中它。</li>
+        </ul>
+        <p>证据：（尚无）</p>
       </div>
     </div>
   </details>
@@ -668,33 +847,75 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <p>2026-12-18 在 JH's Mac Studio Ultra（macOS 27.2、Xcode 27.2）上跑，RuntimeViewerCore 与 RuntimeViewerPackages 都经 <code>swift package edit</code> 编进 MachOObjCSection 的功能分支。跑的时候机器上另有负载（load average 20–60）。</p>
+  <ul>
+    <li><strong>自审第 3 轮的 C 记录改答修法（CR.7）</strong>：修前，<code>claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass</code> 与 <code>liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked</code> 都失败在「按 C 结构体打开却答成 C++ 类」这一处。修后，受影响的十个 AppCore 套件共 109 条，只剩下面「既有问题」里那条缓存时序测试会红。</li>
+    <li><strong>两个包的全量，两种配置</strong>：</li>
+  </ul>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>包</th><th>配置</th><th>测试数（按 test target）</th><th>全量里失败</th><th>失败的套件单独重跑后</th></tr></thead>
+      <tbody>
+        <tr><td>RuntimeViewerPackages（<code>RuntimeViewerAppCoreTests</code>、<code>RuntimeViewerAppUITests</code>）</td><td>不带 trait</td><td class="numeric">1282、386</td><td class="numeric">13 条</td><td>只剩 <code>TitleActivityIndicatorTests</code> 悬停那条</td></tr>
+        <tr><td>同上</td><td><code>--traits SwiftDisassembler</code></td><td class="numeric">1282、386</td><td class="numeric">6 条</td><td>同上</td></tr>
+        <tr><td>RuntimeViewerCore</td><td>不带 trait</td><td class="numeric">1070、251、36、21</td><td class="numeric">16 条</td><td>只剩 <code>RelationshipsEquivalenceSnapshotTests</code> 的 Swift 那条</td></tr>
+        <tr><td>同上</td><td><code>--traits SwiftDisassembler</code></td><td class="numeric">1070、251、98、36</td><td class="numeric">13 条</td><td>同上</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>全量里的其余失败都是负载下的既有红灯：后台索引与 shared cache 借用、交叉引用准备、图标渲染、Find 语料、Inspector 不重取、书签等侧栏列表，单独重跑全部通过。Core 不带 trait 那轮的 <code>RuntimeCrossReferencesAvailabilityTests</code>「isAvailable is true exactly when…」，是同一个 scratch 先带 trait 编过、残留了 swift-disassembler 的模块，<code>canImport</code> 读到了它；换一个干净的 scratch 不带 trait 单独跑，通过。</p>
+  <ul>
+    <li><strong>剩下的两条</strong>：在 <code>next</code> 上单独跑同样失败，与本提案无关。<code>TitleActivityIndicatorTests</code> 悬停时副标题显示活动那条是早已有的红灯；<code>RelationshipsEquivalenceSnapshotTests</code> 的 Swift 基线里写的是 <code>Foundation.Measurement.AttributedStyle</code>，现在的输出是 <code>Foundation.Measurement&lt;&gt;.AttributedStyle</code>，四行都差在泛型外层类型多出的 <code>&lt;&gt;</code>。</li>
+    <li><strong>既有问题</strong>：<code>RuntimeInterfaceCacheTests</code> 的「a failing fetch does not delete an entry another fetch stored under the same key」与 <code>ContentTextPipelineTests</code> 同跑时会红，本分支改动前的提交上也一样（见后续项）。</li>
+    <li><strong>没做的验证</strong>：App 的 Debug 工作区构建、<code>./TuistScript.sh check</code> 与检查点 C1 都在第 8 步抬锁文件之后才做得了，留给收尾；没用模拟器，iOS 界面没有看。</li>
+  </ul>
 </section>
 
 <section id="follow-ups">
   <h2>后续项</h2>
   <ul>
-    <li><strong>跨镜像的同名匹配</strong>：要先定下「为没打开的镜像建 C++ 分区」的代价能否接受。</li>
+    <li><strong>借用 shared cache 的进程打印基类页面时，会为借来的镜像建 ObjC 分区</strong>：替借来的镜像建 C++ 分区是 0103 起的旧行为，这里多建 ObjC 分区；基类多在 libc++，那里 ObjC 部分很小。要做就在 <code>cPlusPlusInterface(of:in:options:)</code> 里对借来的镜像跳过建分区（已裁决清单 CR.10）。</li>
+    <li><strong>跨镜像的同名匹配</strong>（WTF、WebCore 的类型出现在 WebKit 的编码里）：要先定下「为没打开的镜像建 C++ 分区」的代价能否接受。</li>
     <li><strong>Find、Open Quickly、MCP、命令行接入 C++ 对象</strong>：届时这些地方的 C 结构体按同样的规则移走。</li>
+    <li><strong><code>RuntimeInterfaceCacheTests</code> 的「a failing fetch does not delete an entry another fetch stored under the same key」与 <code>ContentTextPipelineTests</code> 同跑时会红</strong>：它靠两个取数的先后定输赢，怕共享本地引擎的数据变化把缓存清空，却没有按 <code>SharedLocalEngineTestLock.swift</code> 的约定持锁；<code>ContentTextPipelineTests</code> 的「a finished batch of the type index refetches the interface on screen」持锁广播 <code>.typeNamesResolved</code>，正好落在它中间。本分支改动前的提交上同样会红（同一组十个套件，两次里一次），与本提案无关，要修就给它包上 <code>withSharedLocalEngineLock</code>。</li>
   </ul>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>7 条，最近一条：用户批准，开始实现</summary>
+    <summary>26 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
         <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
         <tbody>
           <tr><td class="numeric">2026-12-17</td><td>Created as Draft</td><td>侧栏的 C Struct 里混着从 ObjC 类型编码来的 C++ 类型，同一个类在 C 与 C++ 两边各缺一半。</td></tr>
-          <tr><td class="numeric">2026-12-17</td><td>归宿：并入同名 C++ 类</td><td>用户批准。新开「C++ Struct」分组会和 C++ Class 重复，要新增对象种类与兼容开关；直接去掉又让这些布局没了入口。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>归宿：并入同名 C++ 类</td><td>用户批准。新开一个「C++ Struct」分组会和 C++ Class 里的同名条目重复，要新增对象种类与兼容开关；直接去掉又让这些布局没了入口。</td></tr>
           <tr><td class="numeric">2026-12-17</td><td>可选工序：用了带验收、每步交给 subagent，没用独立方案对比和做小实验</td><td>需要的事实都能从代码与导出里查清；八步跨两个仓库，每步换新的上下文做。</td></tr>
           <tr><td class="numeric">2026-12-17</td><td>判定只认三条编码依据，加同镜像的唯一同名</td><td>libc++ 字段名之类的启发式 C 也能写出来；同名类不止一个时不猜。</td></tr>
           <tr><td class="numeric">2026-12-17</td><td>认领不新建 ObjC 分区</td><td>否则替基类查找建的 C++ 分区会让用户没打开的镜像也被索引。</td></tr>
           <tr><td class="numeric">2026-12-17</td><td>C++ 页面里 <code>.class</code> 与 <code>.other</code> 找不到时，回退到 ObjC 类与 C 联合体</td><td><code>SemanticType</code> 没有能区分 ObjC 类与 C++ 类的标记；App 拿返回的对象打开，所以回退在引擎里做最省。</td></tr>
           <tr><td class="numeric">2026-12-17</td><td>用户批准，开始实现</td><td>状态改为 Accepted。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>同一个 tag 的每份定义都参与 C++ 判定</td><td><code>prepare()</code> 只留有名字的字段最多的那份，不带字段的写法可能先占位，把别的定义能证明的东西藏起来。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>改写 <code>_vptr$</code> 那条依据的理由</td><td>clang 在 Apple 平台允许标识符里有 <code>$</code>，C 也能特意起这个名字；它可靠是因为那是 clang 合成的名字，不是因为 C 写不出来。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>一个类只认领一条记录；单独列出的记录名字已被顶层占用时不认领</td><td>保证 C++ 树里没有两个同名对象，多出来的记录留在 C 分组。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>单独列出的特化并进顶层已有的同名模板节点</td><td>与树构建器「同一层、同一模板只有一个节点」的规则一致；模板分组抽成 <code>CPlusPlusObjectTreeBuilder</code> 的静态方法供两处共用。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>认领后只在有单独列出的记录时才换掉 C++ 分区的对象树</td><td>没有新增对象时保留符号建的原树，不让它被重新排一遍。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>「替基类查找建的分区稍后认领」的测试直接经 <code>section(for:)</code> 造出只有 C++ 分区的状态</td><td><code>loadImage(at:)</code> 会顺带建 ObjC 分区，造不出那个状态；走的是同一段认领代码。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>并进同名类的联合体记录也写 <code>union</code>；跨镜像打印基类页面时同样带数据成员</td><td>页面与记录一致；基类页面走同一个打印入口。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>C 记录改答 C++ 页面只对带 <code>answersClaimedRecordsWithCPlusPlusClasses</code> 的请求做，App 的接口缓存带上</td><td>第 6 步实现时发现改答对所有请求方生效：C++ 分区建好之后，不勾 C++ 的导出、MCP、命令行也会拿到 C++ 页面。照 <code>resolvesReferencesAcrossImages</code> 加一个可选字段，旧版两端照旧答 C。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td><code>objectiveCCounterpart(ofUnresolved:)</code> 返回可选值；ObjC 分区不存在也算「没有这条记录」；回退出错时答 <code>nil</code></td><td>没有对应物的种类（类模板节点）不回退；出错照旧显示「?」。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>第 8 步留给 <code>finish-feature</code></td><td>它要先把 MachOObjCSection 合进它的 <code>next</code> 并推送，超出开工时的授权（不推送集成分支）；在那之前 RV 只能经 <code>RuntimeViewer-Local.xcworkspace</code> 或包级 edit 模式编进上游改动。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>第 6、7 步的构建与测试在本机跑</td><td>用户在 Ultra 上调试并配置网络，要求这段时间不用 Ultra、MacBook 与 Mac mini。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>带标志的 C 记录请求先建 C++ 分区；打印 C++ 页面先建 ObjC 分区</td><td>自审第 1 轮发现同一请求的答案随两个分区建没建而变，App 的接口缓存会一直留着先答的旧页面；照 0133 的先例让第一次答的就是最终答案。列表与层级查询仍不为认领建分区。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>第 6 步行为清单里那条「仍不解析」改用原有测试的真名 <code>unknownBaseDoesNotResolve</code></td><td>自审第 1 轮发现提案写的名字不存在，照它 <code>--filter</code> 会空跑。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>只有内容区解析链接时请求改答 C++；按 C 对象打开的照旧显示 C 页面</td><td>自审第 3 轮发现 Open Quickly、书签、Find 打开被认领的 C 记录时，页面换成了 C++，标签页与链接却仍按 C 对象处理；这些入口自己的列表本来就把它们当 C 结构体。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>认领规则从根 <code>AGENTS.md</code> 挪到 <code>RuntimeViewerCore/Sources/AGENTS.md</code></td><td>根文件已超 64 KiB 上限，规则只管 RuntimeViewerCore。</td></tr>
+          <tr><td class="numeric">2026-12-17</td><td>「每份定义都判定」的理由改为：留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员</td><td>自审第 3 轮发现原理由与代码不符：空字段的拼写在位域检查处就被挡掉，既不保留也不判定。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>换到另一台 Mac 接着做；第 3 轮的 C 记录改答修法落进代码：缓存的请求键带标志，内容区取数接口 <code>InterfaceProvider</code> 与缓存的 fetcher 多这个参数</td><td>上一会话把修法写进文档后被打断，代码没改。标志放进参数而不是另开一条取数路径，测试注入的 provider 照样看得到每一次取数。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>缓存的请求键只对 <code>.c</code> 与 <code>.cPlusPlus</code> 的对象保留标志</td><td>只有这两种的答案会随标志变；其余去掉后，点到已显示过的 ObjC 类、Swift 类型仍直接命中缓存，不多问一次引擎。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>实现完成，待用户看过后收尾</td><td>两个仓库的功能分支已推送，并在本地合进各自的常驻检出（不推送）；第 8 步与检查点 C1 留给 <code>finish-feature</code>。</td></tr>
         </tbody>
       </table>
       </div>
