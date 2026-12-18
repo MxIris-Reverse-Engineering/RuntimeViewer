@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - ObjC 类型编码里的 C++ 类型并入 C++ 分组</title>
+<title>0135 - ObjC 类型编码里的 C++ 类型并入 C++ 分组</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -176,13 +176,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 </svg>
 <div class="page">
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> ObjC 类型编码里的 C++ 类型并入 C++ 分组</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0135</span></p>
+  <h1><span class="proposal-number">0135</span> ObjC 类型编码里的 C++ 类型并入 C++ 分组</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-cplusplus-records-from-objc-encodings.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0135-cplusplus-records-from-objc-encodings.md</code></dd></div>
   </dl>
 </header>
 <nav class="toc" aria-label="目录">
@@ -432,7 +432,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeViewerCore/Sources/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的一节：C++ 分区认领类型编码里的 C++ 记录，何时建分区，谁的请求改答 C++</td><td>规则落档，放在它管的最窄目录（根 <code>AGENTS.md</code> 已超篇幅上限）</td><td class="numeric">7</td></tr>
       <tr><td><code>Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>C++ 分区一节加认领流程</td><td>模块地图同批</td><td class="numeric">7</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>草案一行，落地时改编号</td><td>索引</td><td class="numeric">7</td></tr>
-      <tr><td>六个 <code>Package.resolved</code>（<code>RuntimeViewer-Debug.xcworkspace</code>、<code>RuntimeViewer-Distribution.xcworkspace</code>、开源工作区、<code>RuntimeViewerCore</code>、<code>RuntimeViewerPackages</code>、<code>RuntimeViewerCommandLine</code>）</td><td><span class="tag tag-changed">修改</span></td><td>MachOObjCSection 抬到含本改动的 <code>next</code> 修订号</td><td>与 0133 落地时改的六个文件相同</td><td class="numeric">8</td></tr>
+      <tr><td>六个 <code>Package.resolved</code>（<code>RuntimeViewer-Debug.xcworkspace</code>、<code>RuntimeViewer-Distribution.xcworkspace</code>、<code>RuntimeViewerServer.xcodeproj</code> 的 workspace、<code>RuntimeViewerCore</code>、<code>RuntimeViewerPackages</code>、<code>RuntimeViewerCommandLine</code>）</td><td><span class="tag tag-changed">修改</span></td><td>MachOObjCSection 抬到含本改动的 <code>next</code> 修订号</td><td>与 0133 落地时改的六个文件相同</td><td class="numeric">8</td></tr>
     </tbody>
   </table>
   </div>
@@ -821,12 +821,12 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
             <li>证据：本机 <code>--filter 'CPlusPlusExportTests|CPlusPlusEncodedRecordTests|CPlusPlusSectionTests'</code> 两种构建各 52 条全过，链接检查 <code>linkcheck=0</code>。导出代码不用改（第 4、6 步已让它成立），两条新测试做不到先失败，改用变异验证：去掉过滤并让导出带上改答标志后两条各失败 2 处。</li>
           </ul>
         </li>
-        <li><strong>抬依赖版本</strong>（留给收尾） —— 六个 <code>Package.resolved</code>、MachOObjCSection 的提案索引
+        <li><strong>抬依赖版本</strong>（已完成） —— 六个 <code>Package.resolved</code>、MachOObjCSection 的提案索引
           <ul>
             <li>依赖：步骤 1–7</li>
-            <li>行为：<code>debugAndDistributionWorkspacesResolveTheNewMachOObjCSection</code></li>
-            <li>验收：MachOObjCSection 的功能分支合进它的 <code>next</code> 并推送后，六个锁文件抬到那个修订号。Debug 工作区的 <code>RuntimeViewer macOS</code> 构建退出码为 0，开源工作区也一样；<code>./TuistScript.sh check</code> 通过。</li>
-            <li>证据：（尚无）</li>
+            <li>行为：没有单元测试，验收就是下面三项构建检查。</li>
+            <li>验收：MachOObjCSection 的功能分支合进它的 <code>next</code> 并推送后，六个锁文件抬到那个修订号。Debug 工作区的 <code>RuntimeViewer macOS</code> 构建退出码为 0，开源工作区（没有被跟踪的锁文件，按 <code>next</code> 解析）也一样；<code>./TuistScript.sh check</code> 通过。</li>
+            <li>证据：六个锁文件的 MachOObjCSection 从 <code>a6c9097</code> 抬到 <code>614a184</code>（它 <code>next</code> 上的合并与索引提交）。Ultra 上 <code>xcodebuild build -workspace RuntimeViewer-Debug.xcworkspace -scheme 'RuntimeViewer macOS' -configuration Debug</code> 与开源工作区的同一构建都 <code>BUILD SUCCEEDED</code>（187 秒、144 秒）；<code>./TuistScript.sh check</code> 退出码 0，「the Tuist description agrees with the native projects」。</li>
           </ul>
         </li>
       </ol>
@@ -839,7 +839,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <li>C++ Class Template 下的 <code>map</code> 收着 3 个特化；</li>
           <li>在 <code>NUIContainerGridView</code> 页面点 <code>_arrangement</code> 的类型 <code>_NUIGridArrangement</code>，打开的是 C++ 那一条，侧栏也选中它。</li>
         </ul>
-        <p>证据：（尚无）</p>
+        <p>证据：功能先在本地合进常驻检出，用户用 Local 工作区看过效果后要求收尾。</p>
       </div>
     </div>
   </details>
@@ -867,7 +867,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li><strong>剩下的两条</strong>：在 <code>next</code> 上单独跑同样失败，与本提案无关。<code>TitleActivityIndicatorTests</code> 悬停时副标题显示活动那条是早已有的红灯；<code>RelationshipsEquivalenceSnapshotTests</code> 的 Swift 基线里写的是 <code>Foundation.Measurement.AttributedStyle</code>，现在的输出是 <code>Foundation.Measurement&lt;&gt;.AttributedStyle</code>，四行都差在泛型外层类型多出的 <code>&lt;&gt;</code>。</li>
     <li><strong>既有问题</strong>：<code>RuntimeInterfaceCacheTests</code> 的「a failing fetch does not delete an entry another fetch stored under the same key」与 <code>ContentTextPipelineTests</code> 同跑时会红，本分支改动前的提交上也一样（见后续项）。</li>
-    <li><strong>没做的验证</strong>：App 的 Debug 工作区构建、<code>./TuistScript.sh check</code> 与检查点 C1 都在第 8 步抬锁文件之后才做得了，留给收尾；没用模拟器，iOS 界面没有看。</li>
+    <li><strong>落地时的构建检查</strong>：抬锁文件之后，Debug 工作区与开源工作区的 <code>RuntimeViewer macOS</code>（Debug）都编译通过，<code>./TuistScript.sh check</code> 一致（见第 8 步证据）；此前用 Local 工作区编过一次，也通过。</li>
+    <li><strong>没做的验证</strong>：Distribution 工作区没有归档；没用模拟器，iOS 界面没有看。</li>
   </ul>
 </section>
 
@@ -884,7 +885,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>26 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>29 条，最近一条：Implemented，编号 0135</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -916,6 +917,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-18</td><td>换到另一台 Mac 接着做；第 3 轮的 C 记录改答修法落进代码：缓存的请求键带标志，内容区取数接口 <code>InterfaceProvider</code> 与缓存的 fetcher 多这个参数</td><td>上一会话把修法写进文档后被打断，代码没改。标志放进参数而不是另开一条取数路径，测试注入的 provider 照样看得到每一次取数。</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>缓存的请求键只对 <code>.c</code> 与 <code>.cPlusPlus</code> 的对象保留标志</td><td>只有这两种的答案会随标志变；其余去掉后，点到已显示过的 ObjC 类、Swift 类型仍直接命中缓存，不多问一次引擎。</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>实现完成，待用户看过后收尾</td><td>两个仓库的功能分支已推送，并在本地合进各自的常驻检出（不推送）；第 8 步与检查点 C1 留给 <code>finish-feature</code>。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>第 8 步改的六个锁文件更正为 Debug、Distribution、<code>RuntimeViewerServer.xcodeproj</code> 的 workspace 与三个包的</td><td>开源工作区没有被跟踪的锁文件，原文把它列进来是笔误；六个文件与 0133 落地时改的相同。第 8 步原来列的行为名不是任何测试，改为写明只有构建检查。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>不另写使用指南或实现说明；术语表加「认领（encoded record claim）」</td><td>Wiki 的 Reading Interfaces 与 Exporting Interfaces、Core 的模块地图与 <code>RuntimeViewerCore/Sources/AGENTS.md</code> 已同批更新；「认领」在代码里叫 claim，与注入的「认领令牌」同名不同义，登记以免混淆。</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>Implemented，编号 0135</td><td>用户看过效果后要求收尾；MachOObjCSection 的 <code>next</code> 已推送，RuntimeViewer 的锁文件抬到它。</td></tr>
         </tbody>
       </table>
       </div>

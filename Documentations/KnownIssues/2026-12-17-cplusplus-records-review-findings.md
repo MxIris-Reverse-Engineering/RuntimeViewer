@@ -1,6 +1,6 @@
 # 2026-12-17 ObjC 类型编码里的 C++ 类型并入 C++ 分组的自审
 
-来由：提案 [`cplusplus-records-from-objc-encodings`](../Evolutions/draft-cplusplus-records-from-objc-encodings.md)
+来由：提案 [`cplusplus-records-from-objc-encodings`](../Evolutions/0135-cplusplus-records-from-objc-encodings.md)
 实现完成后，对两条分支相对各自 `next` 的全部改动做多轮独立审查：RuntimeViewer 与 MachOObjCSection 的
 `feature/cplusplus-records-from-objc-encodings`。每轮新开一个审查者，只给 diff 范围、提案、agent 指令文件与已裁决清单。
 每条发现按四问核实：能否复现、`next` 上有没有、值不值得修、以前修过没有。涉及的代码与文档都是这两条分支新写或新改的，

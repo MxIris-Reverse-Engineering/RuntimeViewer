@@ -1,13 +1,13 @@
-# Draft - ObjC 类型编码里的 C++ 类型并入 C++ 分组
+# 0135 - ObjC 类型编码里的 C++ 类型并入 C++ 分组
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-17
 - **最后更新**: 2026-12-18
 - **所属愿景**: 无
 - **关联提案**: [0103 C++ 对象](0103-cplusplus-objects.md)（C++ 分区与「只有列 C++ 对象的请求才拿到 C++」的边界）；[0112 C++ 类模板分组](0112-cplusplus-class-template-groups.md)（模板实例按模板名分组的规则）；[0107 导出 C++ 对象](0107-cplusplus-export.md)；[0133 ObjC 结构体借字段名](0133-objc-struct-field-names-from-shared-cache.md)（数据成员照用它的借名规则）。MachOObjCSection 一侧的改动也由本提案维护，落地时在它的提案索引加一行 cross-repository
-- **实现分支 / PR**: RuntimeViewer 与 MachOObjCSection 各一条 `feature/cplusplus-records-from-objc-encodings`，都从 `next` 切出；worktree 分别在 `.worktrees/RuntimeViewer-CPlusPlusRecordsFromObjCEncodings` 与 MachOObjCSection 的 `.worktrees/MachOObjCSection-CPlusPlusRecordsFromObjCEncodings`
-- **配套文档**: 待定 —— 落地时登记
+- **实现分支 / PR**: RuntimeViewer 与 MachOObjCSection 各一条 `feature/cplusplus-records-from-objc-encodings`，都从 `next` 切出；两条都已合进各自的 `next`
+- **配套文档**: 使用指南 [Reading Interfaces](../Wiki/Reading-Interfaces.md)、[Exporting Interfaces](../Wiki/Exporting-Interfaces.md)；实现说明 [RuntimeViewerCore 模块地图](../ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md) 的 C++ 分区一节与 `RuntimeViewerCore/Sources/AGENTS.md` 的认领规则；自审记录 [2026-12-17-cplusplus-records-review-findings](../KnownIssues/2026-12-17-cplusplus-records-review-findings.md)；MachOObjCSection 一侧见它的 `Documentations/Guides/ObjCSectionCommandLine.md` 与 `Documentations/Internal/ObjCRenderingAndIndexingImplementation.md`
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -155,7 +155,7 @@
 | `RuntimeViewerCore/Sources/AGENTS.md` | 修改 | 新的一节：C++ 分区认领类型编码里的 C++ 记录，何时建分区，谁的请求改答 C++ | 规则落档，放在它管的最窄目录（根 `AGENTS.md` 已超篇幅上限） | 7 |
 | `Documentations/ModuleMaps/RuntimeViewerCore/RuntimeViewerCore.md` | 修改 | C++ 分区一节加认领流程 | 模块地图同批 | 7 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 草案一行，落地时改编号 | 索引 | 7 |
-| 六个 `Package.resolved`（`RuntimeViewer-Debug.xcworkspace`、`RuntimeViewer-Distribution.xcworkspace`、开源工作区、`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`） | 修改 | MachOObjCSection 抬到含本改动的 `next` 修订号 | 与 0133 落地时改的六个文件相同 | 8 |
+| 六个 `Package.resolved`（`RuntimeViewer-Debug.xcworkspace`、`RuntimeViewer-Distribution.xcworkspace`、`RuntimeViewerServer.xcodeproj` 的 workspace、`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`） | 修改 | MachOObjCSection 抬到含本改动的 `next` 修订号 | 与 0133 落地时改的六个文件相同 | 8 |
 
 ## 架构图
 
@@ -568,12 +568,11 @@ typealias InterfaceProvider = @Sendable (RuntimeObject, RuntimeObjectInterface.G
    - 验收：跑 `CPlusPlusExportTests` → 退出码 0；在 `Documentations/Wiki` 里跑 `.github/workflows/wiki.yml` 的「Check links between pages」那段脚本 → 退出码 0。
    - 证据：本机 `--filter 'CPlusPlusExportTests|CPlusPlusEncodedRecordTests|CPlusPlusSectionTests'` 两种构建各 52 条全过，链接检查 `linkcheck=0`。导出代码不用改（第 4、6 步已让它成立），两条新测试做不到先失败，改用变异验证：去掉过滤并让导出带上改答标志后两条各失败 2 处。
 
-8. **抬依赖版本**（留给收尾） —— 六个 `Package.resolved`、MachOObjCSection 的提案索引
+8. **抬依赖版本**（已完成） —— 六个 `Package.resolved`、MachOObjCSection 的提案索引
    - 依赖：步骤 1–7
-   - 行为：
-     - `debugAndDistributionWorkspacesResolveTheNewMachOObjCSection`
-   - 验收：MachOObjCSection 的功能分支合进它的 `next` 并推送后，六个锁文件抬到那个修订号。Debug 工作区的 `RuntimeViewer macOS` 构建退出码为 0，开源工作区也一样；`./TuistScript.sh check` 通过。
-   - 证据：
+   - 行为：没有单元测试，验收就是下面三项构建检查。
+   - 验收：MachOObjCSection 的功能分支合进它的 `next` 并推送后，六个锁文件抬到那个修订号。Debug 工作区的 `RuntimeViewer macOS` 构建退出码为 0，开源工作区（没有被跟踪的锁文件，按 `next` 解析）也一样；`./TuistScript.sh check` 通过。
+   - 证据：六个锁文件的 MachOObjCSection 从 `a6c9097` 抬到 `614a184`（它 `next` 上的合并与索引提交）。Ultra 上 `xcodebuild build -workspace RuntimeViewer-Debug.xcworkspace -scheme 'RuntimeViewer macOS' -configuration Debug` 与开源工作区的同一构建都 `BUILD SUCCEEDED`（187 秒、144 秒）；`./TuistScript.sh check` 退出码 0，「the Tuist description agrees with the native projects」。
 
 C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
    - 验收：要你看。打开 Debug 构建 → My Mac → AppSupportUI，确认下面几点：
@@ -581,7 +580,7 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
      - C++ Class 的 `_NUIGridArrangement` 页面先是数据成员，再是成员函数；
      - C++ Class Template 下的 `map` 收着 3 个特化；
      - 在 `NUIContainerGridView` 页面点 `_arrangement` 的类型 `_NUIGridArrangement`，打开的是 C++ 那一条，侧栏也选中它。
-   - 证据：
+   - 证据：功能先在本地合进常驻检出，用户用 Local 工作区看过效果后要求收尾。
 
 ## 实测结果
 
@@ -600,7 +599,8 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
   全量里的其余失败都是负载下的既有红灯：后台索引与 shared cache 借用、交叉引用准备、图标渲染、Find 语料、Inspector 不重取、书签等侧栏列表，单独重跑全部通过。Core 不带 trait 那轮的 `RuntimeCrossReferencesAvailabilityTests`「isAvailable is true exactly when…」，是同一个 scratch 先带 trait 编过、残留了 swift-disassembler 的模块，`canImport` 读到了它；换一个干净的 scratch 不带 trait 单独跑，通过。
 - **剩下的两条**：在 `next` 上单独跑同样失败，与本提案无关。`TitleActivityIndicatorTests` 悬停时副标题显示活动那条是早已有的红灯；`RelationshipsEquivalenceSnapshotTests` 的 Swift 基线里写的是 `Foundation.Measurement.AttributedStyle`，现在的输出是 `Foundation.Measurement<>.AttributedStyle`，四行都差在泛型外层类型多出的 `<>`。
 - **既有问题**：`RuntimeInterfaceCacheTests` 的「a failing fetch does not delete an entry another fetch stored under the same key」与 `ContentTextPipelineTests` 同跑时会红，本分支改动前的提交上也一样（见后续项）。
-- **没做的验证**：App 的 Debug 工作区构建、`./TuistScript.sh check` 与检查点 C1 都在第 8 步抬锁文件之后才做得了，留给收尾；没用模拟器，iOS 界面没有看。
+- **落地时的构建检查**：抬锁文件之后，Debug 工作区与开源工作区的 `RuntimeViewer macOS`（Debug）都编译通过，`./TuistScript.sh check` 一致（见第 8 步证据）；此前用 Local 工作区编过一次，也通过。
+- **没做的验证**：Distribution 工作区没有归档；没用模拟器，iOS 界面没有看。
 
 ## 后续项
 
@@ -639,3 +639,6 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-18 | 换到另一台 Mac 接着做；第 3 轮的 C 记录改答修法落进代码：缓存的请求键带标志，内容区取数接口 `InterfaceProvider` 与缓存的 fetcher 多这个参数 | 上一会话把修法写进文档后被打断，代码没改。标志放进参数而不是另开一条取数路径，测试注入的 provider 照样看得到每一次取数。 |
 | 2026-12-18 | 缓存的请求键只对 `.c` 与 `.cPlusPlus` 的对象保留标志 | 只有这两种的答案会随标志变；其余去掉后，点到已显示过的 ObjC 类、Swift 类型仍直接命中缓存，不多问一次引擎。 |
 | 2026-12-18 | 实现完成，待用户看过后收尾 | 两个仓库的功能分支已推送，并在本地合进各自的常驻检出（不推送）；第 8 步与检查点 C1 留给 `finish-feature`。 |
+| 2026-12-18 | 第 8 步改的六个锁文件更正为 Debug、Distribution、`RuntimeViewerServer.xcodeproj` 的 workspace 与三个包的 | 开源工作区没有被跟踪的锁文件，原文把它列进来是笔误；六个文件与 0133 落地时改的相同。第 8 步原来列的行为名不是任何测试，改为写明只有构建检查。 |
+| 2026-12-18 | 不另写使用指南或实现说明；术语表加「认领（encoded record claim）」 | Wiki 的 Reading Interfaces 与 Exporting Interfaces、Core 的模块地图与 `RuntimeViewerCore/Sources/AGENTS.md` 已同批更新；「认领」在代码里叫 claim，与注入的「认领令牌」同名不同义，登记以免混淆。 |
+| 2026-12-18 | Implemented，编号 0135 | 用户看过效果后要求收尾；MachOObjCSection 的 `next` 已推送，RuntimeViewer 的锁文件抬到它。 |
