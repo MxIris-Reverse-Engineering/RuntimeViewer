@@ -9,7 +9,8 @@ import DependenciesMacros
 
 /// Debug ▸ Measure Sidebar Scrolling and Debug ▸ Record Sidebar Frames: times the frames of the
 /// sidebar's list in the main window as it scrolls — the first scrolls the list itself, back and
-/// forth at a steady and at a fast speed, from the top and from the middle; the second only
+/// forth at a steady and at a fast speed, from the top and from the middle, then with trackpad
+/// flicks posted to the app as scroll-wheel events (`ScrollViewScrollingBenchmark`); the second only
 /// records while the user scrolls it, for ten seconds. Each pass is logged under the
 /// `SidebarScrollBenchmark` category, and the run is shown in an alert on the window.
 ///
@@ -32,6 +33,8 @@ final class SidebarScrollingBenchmarkController: NSObject {
         .init(name: "steady, from the middle", motion: .steady(pointsPerSecond: 1200, startFraction: 0.5), duration: 4),
         .init(name: "fast, from the top", motion: .steady(pointsPerSecond: 6000, startFraction: 0), duration: 4),
         .init(name: "fast, from the middle", motion: .steady(pointsPerSecond: 6000, startFraction: 0.5), duration: 4),
+        .init(name: "trackpad flicks through the window server", motion: .flicks(pointsPerEvent: 40, delivery: .process), duration: 8),
+        .init(name: "trackpad flicks through the event queue", motion: .flicks(pointsPerEvent: 40, delivery: .applicationQueue), duration: 8),
     ]
 
     private static let recordingPass = ScrollViewScrollingBenchmark.Pass(name: "recorded while scrolled by hand", motion: .none, duration: 10)
@@ -228,9 +231,11 @@ final class SidebarScrollingBenchmarkController: NSObject {
         let summary = result.summary
         let framesPerSecond = summary.nominalFrameDuration > 0 ? Int((1 / summary.nominalFrameDuration).rounded()) : 0
         var parts = ["\(result.pass.name): \(summary.frameCount) frames at \(framesPerSecond) Hz"]
-        if result.pass.motion != .none {
-            parts.append("work median \(milliseconds(summary.medianWorkDuration)), p95 \(milliseconds(summary.percentile95WorkDuration)), max \(milliseconds(summary.maximumWorkDuration)), \(summary.framesOverBudget) over budget")
+        if case .steady = result.pass.motion {
+            parts.append("scroll work median \(milliseconds(summary.medianWorkDuration)), p95 \(milliseconds(summary.percentile95WorkDuration)), max \(milliseconds(summary.maximumWorkDuration))")
         }
+        let mainThreadSummary = result.mainThreadSummary
+        parts.append("main thread busy median \(milliseconds(mainThreadSummary.medianWorkDuration)), p95 \(milliseconds(mainThreadSummary.percentile95WorkDuration)), max \(milliseconds(mainThreadSummary.maximumWorkDuration)), \(mainThreadSummary.framesOverBudget) frames over budget")
         parts.append("missed \(summary.missedFrameCount) frames, hitch \(String(format: "%.1f", summary.hitchTimeRatio)) ms/s")
         parts.append("scrolled \(Int(result.scrolledDistance)) pt")
         return parts.joined(separator: "; ")

@@ -1,18 +1,24 @@
 import AppKit
 import QuartzCore
 
-/// Scrolls a scroll view at a steady speed, a step on every frame of its display's display link,
-/// and times each frame: the work the step took on the main thread — the scroll, then the
-/// window's layout and drawing — and the interval since the frame before, which shows the frames
-/// the display missed. A development tool: Debug ▸ Measure Sidebar Scrolling runs it on the
-/// sidebar's list.
+/// Scrolls a scroll view, a step on every frame of its display's display link, and times each
+/// frame: the interval since the frame before, which shows the frames the display missed, and how
+/// long the main thread was busy over it. A development tool: Debug ▸ Measure Sidebar Scrolling
+/// runs it on the sidebar's list.
 ///
-/// The scroll runs back and forth across the whole scrollable range, so a short list is scrolled
-/// for as long as a long one and the two can be compared, as a user flicking up and down would.
-/// It moves the clip view directly — `scroll(to:)`, then `reflectScrolledClipView(_:)` — not
-/// through scroll-wheel events, and draws the window before the step returns, so the frame's work
-/// happens where it can be timed. A pass that does not scroll (`Motion.none`) only records the
-/// frames while something else scrolls the view, such as the user's trackpad.
+/// It scrolls in one of two ways (`Motion`):
+///
+/// - **Steady**: back and forth across the whole scrollable range at a constant speed, moving the
+///   clip view directly — `scroll(to:)`, then `reflectScrolledClipView(_:)` — and drawing the
+///   window before the step returns, so the scroll's own work is timed apart (the pass's work
+///   durations). A short list is scrolled for as long as a long one, so the two can be compared.
+/// - **Flicks**: two-finger flicks on a trackpad (`TrackpadFlickSequence`), posted to the app as
+///   scroll-wheel events, two a frame, so that AppKit's own handling of scroll events — momentum
+///   and responsive scrolling included — does the scrolling, as under the user's fingers. It
+///   flicks one way until a flick no longer moves the list, then the other.
+///
+/// A pass that does not scroll (`Motion.none`) only records the frames while something else
+/// scrolls the view, such as the user's trackpad.
 ///
 /// The document view is taken to be flipped, as a table's is: the range runs from the top content
 /// inset above the first row to the bottom inset below the last.
@@ -23,8 +29,22 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         /// scrollable range.
         case steady(pointsPerSecond: Double, startFraction: Double)
 
+        /// Trackpad flicks whose gesture moves `pointsPerEvent` an event, delivered as `delivery`
+        /// says.
+        case flicks(pointsPerEvent: Double, delivery: EventDelivery)
+
         /// No scrolling of its own.
         case none
+    }
+
+    /// How a flick's events reach the app.
+    public enum EventDelivery: Equatable, Sendable {
+        /// Through the window server to this process, as a device's events come
+        /// (`CGEvent.postToPid(_:)`).
+        case process
+
+        /// Into the application's own event queue (`NSApplication.postEvent(_:atStart:)`).
+        case applicationQueue
     }
 
     public struct Pass: Equatable, Sendable {
@@ -44,7 +64,14 @@ public final class ScrollViewScrollingBenchmark: NSObject {
     public struct PassResult: Equatable, Sendable {
         public let pass: Pass
 
+        /// The frames, with the steady scroll's own work as their work durations (none for the
+        /// other motions).
         public let summary: FrameTimingSummary
+
+        /// The same frames, with how long the main thread was busy over each as their work
+        /// durations: everything it did between two frames — handling events, the scroll, layout,
+        /// drawing, committing the frame — and nothing while it waited for work.
+        public let mainThreadSummary: FrameTimingSummary
 
         /// How far the view scrolled over the pass, both ways added up.
         public let scrolledDistance: CGFloat
@@ -68,18 +95,41 @@ public final class ScrollViewScrollingBenchmark: NSObject {
 
         var workDurations: [TimeInterval] = []
 
+        var mainThreadBusyDurations: [TimeInterval] = []
+
         var nominalFrameDuration: TimeInterval = 0
 
         var previousOriginY: CGFloat
 
         var scrolledDistance: CGFloat = 0
+
+        var pendingFlickEvents: [TrackpadFlickSequence.Event] = []
+
+        /// The sign of the next flick's deltas: negative scrolls towards the end of the list.
+        var flickDirection: Double = -1
+
+        var originYAtFlickStart: CGFloat?
     }
+
+    /// Flick events posted on each frame: a trackpad reports at about twice the rate of a 60 Hz
+    /// display.
+    private static let flickEventsPerFrame = 2
+
+    /// A flick that moved the list less than this ran into an end of it.
+    private static let stuckFlickDistance: CGFloat = 50
 
     private let scrollView: NSScrollView
 
     private var runningPass: RunningPass?
 
     private var lastRunIdentifier = 0
+
+    private var mainThreadObserver: CFRunLoopObserver?
+
+    /// When the main thread last woke up, or `nil` while it waits.
+    private var mainThreadBusySince: CFTimeInterval?
+
+    private var mainThreadBusyDurationSinceLastFrame: CFTimeInterval = 0
 
     public init(scrollView: NSScrollView) {
         self.scrollView = scrollView
@@ -106,6 +156,7 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         }
 
         runningPass = RunningPass(identifier: runIdentifier, pass: pass, continuation: continuation, previousOriginY: clipView.bounds.origin.y)
+        startObservingMainThread()
 
         let displayLink = scrollView.displayLink(target: self, selector: #selector(step(_:)))
         if let maximumFramesPerSecond = scrollView.window?.screen?.maximumFramesPerSecond {
@@ -137,8 +188,10 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         if frameDuration > 0 {
             runningPass.nominalFrameDuration = frameDuration
         }
+        let mainThreadBusyDuration = takeMainThreadBusyDuration()
         if let previousTimestamp = runningPass.previousTimestamp {
             runningPass.frameIntervals.append(displayLink.timestamp - previousTimestamp)
+            runningPass.mainThreadBusyDurations.append(mainThreadBusyDuration)
         }
         runningPass.previousTimestamp = displayLink.timestamp
 
@@ -157,11 +210,18 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         }
 
         let clipView = scrollView.contentView
-        if case .steady(let pointsPerSecond, let startFraction) = runningPass.pass.motion, let range = scrollableRange() {
-            let travelledDistance = (range.upperBound - range.lowerBound) * startFraction + pointsPerSecond * elapsedDuration
-            let workStart = CACurrentMediaTime()
-            scroll(clipView, toOriginY: Self.originY(travelled: travelledDistance, in: range))
-            runningPass.workDurations.append(CACurrentMediaTime() - workStart)
+        switch runningPass.pass.motion {
+        case .steady(let pointsPerSecond, let startFraction):
+            if let range = scrollableRange() {
+                let travelledDistance = (range.upperBound - range.lowerBound) * startFraction + pointsPerSecond * elapsedDuration
+                let workStart = CACurrentMediaTime()
+                scroll(clipView, toOriginY: Self.originY(travelled: travelledDistance, in: range))
+                runningPass.workDurations.append(CACurrentMediaTime() - workStart)
+            }
+        case .flicks(let pointsPerEvent, let delivery):
+            postFlickEvents(for: &runningPass, pointsPerEvent: pointsPerEvent, delivery: delivery)
+        case .none:
+            break
         }
 
         let originY = clipView.bounds.origin.y
@@ -174,13 +234,26 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         guard let runningPass else { return }
         self.runningPass = nil
         runningPass.displayLink?.invalidate()
+        stopObservingMainThread()
         let summary = FrameTimingSummary(
             frameIntervals: runningPass.frameIntervals,
             workDurations: runningPass.workDurations,
             nominalFrameDuration: runningPass.nominalFrameDuration
         )
-        runningPass.continuation.resume(returning: PassResult(pass: runningPass.pass, summary: summary, scrolledDistance: runningPass.scrolledDistance))
+        let mainThreadSummary = FrameTimingSummary(
+            frameIntervals: runningPass.frameIntervals,
+            workDurations: runningPass.mainThreadBusyDurations,
+            nominalFrameDuration: runningPass.nominalFrameDuration
+        )
+        runningPass.continuation.resume(returning: PassResult(
+            pass: runningPass.pass,
+            summary: summary,
+            mainThreadSummary: mainThreadSummary,
+            scrolledDistance: runningPass.scrolledDistance
+        ))
     }
+
+    // MARK: - Steady
 
     /// Scrolls and draws the window, as the end of the run loop turn would.
     private func scroll(_ clipView: NSClipView, toOriginY originY: CGFloat) {
@@ -207,5 +280,115 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         guard span > 0 else { return range.lowerBound }
         let phase = distance.truncatingRemainder(dividingBy: span * 2)
         return range.lowerBound + (phase <= span ? phase : span * 2 - phase)
+    }
+
+    // MARK: - Flicks
+
+    private func postFlickEvents(for runningPass: inout RunningPass, pointsPerEvent: Double, delivery: EventDelivery) {
+        let originY = scrollView.contentView.bounds.origin.y
+        if runningPass.pendingFlickEvents.isEmpty {
+            if let originYAtFlickStart = runningPass.originYAtFlickStart, abs(originY - originYAtFlickStart) < Self.stuckFlickDistance {
+                runningPass.flickDirection = -runningPass.flickDirection
+            }
+            runningPass.originYAtFlickStart = originY
+            runningPass.pendingFlickEvents = TrackpadFlickSequence(delta: pointsPerEvent * runningPass.flickDirection).events
+        }
+        for _ in 0 ..< Self.flickEventsPerFrame where !runningPass.pendingFlickEvents.isEmpty {
+            post(runningPass.pendingFlickEvents.removeFirst(), delivery: delivery)
+        }
+    }
+
+    private func post(_ flickEvent: TrackpadFlickSequence.Event, delivery: EventDelivery) {
+        guard let window = scrollView.window,
+              let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(flickEvent.delta.rounded()), wheel2: 0, wheel3: 0)
+        else { return }
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Self.scrollPhaseValue(flickEvent.gesturePhase))
+        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Self.momentumPhaseValue(flickEvent.momentumPhase))
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window.windowNumber))
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(window.windowNumber))
+        event.location = globalLocationOfScrollViewCenter(in: window)
+        switch delivery {
+        case .process:
+            event.postToPid(ProcessInfo.processInfo.processIdentifier)
+        case .applicationQueue:
+            if let applicationEvent = NSEvent(cgEvent: event) {
+                NSApp.postEvent(applicationEvent, atStart: false)
+            }
+        }
+    }
+
+    /// The scroll view's centre in the window server's coordinates: from the top left of the
+    /// screen with the menu bar.
+    private func globalLocationOfScrollViewCenter(in window: NSWindow) -> CGPoint {
+        let centerInWindow = scrollView.convert(NSPoint(x: scrollView.bounds.midX, y: scrollView.bounds.midY), to: nil)
+        let centerOnScreen = window.convertPoint(toScreen: centerInWindow)
+        let primaryScreenHeight = NSScreen.screens.first?.frame.maxY ?? 0
+        return CGPoint(x: centerOnScreen.x, y: primaryScreenHeight - centerOnScreen.y)
+    }
+
+    /// `CGScrollPhase`'s values.
+    private static func scrollPhaseValue(_ gesturePhase: TrackpadFlickSequence.GesturePhase) -> Int64 {
+        switch gesturePhase {
+        case .none: 0
+        case .began: 1
+        case .changed: 2
+        case .ended: 4
+        }
+    }
+
+    /// `CGMomentumScrollPhase`'s values.
+    private static func momentumPhaseValue(_ momentumPhase: TrackpadFlickSequence.MomentumPhase) -> Int64 {
+        switch momentumPhase {
+        case .none: 0
+        case .began: 1
+        case .continued: 2
+        case .ended: 3
+        }
+    }
+
+    // MARK: - Main Thread
+
+    /// Adds up the time the main run loop spends awake, from waking up to going back to wait.
+    private func startObservingMainThread() {
+        mainThreadBusySince = CACurrentMediaTime()
+        mainThreadBusyDurationSinceLastFrame = 0
+        let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] _, activity in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let now = CACurrentMediaTime()
+                if activity == .afterWaiting {
+                    self.mainThreadBusySince = now
+                } else if let mainThreadBusySince = self.mainThreadBusySince {
+                    self.mainThreadBusyDurationSinceLastFrame += now - mainThreadBusySince
+                    self.mainThreadBusySince = nil
+                }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        mainThreadObserver = observer
+    }
+
+    private func stopObservingMainThread() {
+        if let mainThreadObserver {
+            CFRunLoopRemoveObserver(CFRunLoopGetMain(), mainThreadObserver, .commonModes)
+            CFRunLoopObserverInvalidate(mainThreadObserver)
+        }
+        mainThreadObserver = nil
+        mainThreadBusySince = nil
+    }
+
+    /// The main thread's busy time since the last frame, the part of the current stretch up to now
+    /// included, which then counts towards the next frame.
+    private func takeMainThreadBusyDuration() -> CFTimeInterval {
+        let now = CACurrentMediaTime()
+        var busyDuration = mainThreadBusyDurationSinceLastFrame
+        if let mainThreadBusySince {
+            busyDuration += now - mainThreadBusySince
+            self.mainThreadBusySince = now
+        }
+        mainThreadBusyDurationSinceLastFrame = 0
+        return busyDuration
     }
 }
