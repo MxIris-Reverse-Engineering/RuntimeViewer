@@ -234,19 +234,13 @@ public final class SidebarRuntimeObjectCellViewModel: NSObject, OutlineNodeType,
 
     private static let fontSize: CGFloat = 13
 
-    /// All visual state in one stream: one subject + lock per row instead of
-    /// five, and every refresh publishes atomically (proposal 0005).
-    @RxObserved
+    /// All visual state in one value, published atomically (proposal 0005). The cell showing the
+    /// row hears of a change through `appearanceObserver`, not through a relay: a relay and its
+    /// lock for every row first shown were a measurable part of a frame while the scroller's knob
+    /// is dragged through a long list (proposal `sidebar-scrolling-new-row-cost`).
     public private(set) var appearance: RuntimeObjectCellAppearance = RuntimeObjectCellAppearance()
 
-    /// Whether `$appearance` has been materialized. `@RxObserved` creates its
-    /// relay on first `$appearance` access, so every bulk path over the tree
-    /// — filter apply, scope filter, type-select — must leave this `false`;
-    /// only a cell view binding the row should flip it. Guarded by
-    /// `SidebarFilterRelayMaterializationTests`.
-    package var hasMaterializedAppearanceRelay: Bool {
-        _appearance.hasMaterializedRelay
-    }
+    public var appearanceObserver = RuntimeObjectCellAppearanceObserver()
 
     private func defaultTitle() -> RowText {
         RowText(runtimeObject.displayName, fontSize: Self.fontSize)
@@ -354,6 +348,7 @@ public final class SidebarRuntimeObjectCellViewModel: NSObject, OutlineNodeType,
     private func publishAppearance(_ newAppearance: RuntimeObjectCellAppearance) {
         guard newAppearance != appearance else { return }
         appearance = newAppearance
+        appearanceObserver.notify(newAppearance)
     }
 }
 
@@ -364,6 +359,4 @@ extension SidebarRuntimeObjectCellViewModel: Differentiable {
     }
 }
 
-extension SidebarRuntimeObjectCellViewModel: RuntimeObjectCellDisplayable {
-    public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
-}
+extension SidebarRuntimeObjectCellViewModel: RuntimeObjectCellDisplayable {}

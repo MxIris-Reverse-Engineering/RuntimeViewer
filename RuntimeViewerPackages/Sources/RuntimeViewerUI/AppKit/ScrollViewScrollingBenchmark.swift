@@ -1,3 +1,5 @@
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+
 import AppKit
 import QuartzCore
 
@@ -345,3 +347,5 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         return busyDuration
     }
 }
+
+#endif

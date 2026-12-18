@@ -440,13 +440,14 @@ extension SidebarOutlinePerformanceTests {
     /// The cell a fixture's rows get. Each kind but `minimal` and `manualLayout` is the sidebar's
     /// cell with one part left out or done differently.
     enum CellKind: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// A copy of the sidebar's `RuntimeObjectCellView`.
+        /// A copy of the sidebar's `RuntimeObjectCellView` as it was before proposal
+        /// `sidebar-scrolling-new-row-cost`: nested stack views and Auto Layout.
         case sidebar
         /// One label, set directly.
         case minimal
         /// Without the five tooltips each binding sets.
         case withoutTooltips
-        /// The appearance applied directly instead of through a subscription to `appearanceDriver`.
+        /// The appearance applied once, without observing its later changes.
         case withoutRxBinding
         /// The title set as a plain string instead of the attributed one `RowText` makes.
         case plainTitle
@@ -593,10 +594,9 @@ extension SidebarOutlinePerformanceTests {
                         return SidebarCellView(cellKind: effectiveCellKind, buildCounter: buildCounter)
                     })
                     cellView.bind(to: cellViewModel)
-                    cellView.tagClicked
-                        .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: $0) }
-                        .emit(to: tagClickedRelay)
-                        .disposed(by: cellView.rx.disposeBag)
+                    cellView.tagClickHandler = { tagIdentifier in
+                        tagClickedRelay.accept(SidebarRuntimeObjectViewModel.TagClick(cellViewModel: cellViewModel, tagIdentifier: tagIdentifier))
+                    }
                     return cellView
                 }
             }
@@ -898,8 +898,14 @@ extension SidebarOutlinePerformanceTests {
 
         private let tagClickedRelay = PublishRelay<RuntimeObjectCellTag.Identifier>()
 
-        var tagClicked: Signal<RuntimeObjectCellTag.Identifier> {
-            tagClickedRelay.asSignal()
+        private lazy var tagClickForwarding: Disposable = tagClickedRelay.asSignal().emitOnNext { [weak self] tagIdentifier in
+            guard let self else { return }
+            tagClickHandler?(tagIdentifier)
+        }
+
+        /// As the app's cell: set on every bind by the cell provider.
+        var tagClickHandler: ((RuntimeObjectCellTag.Identifier) -> Void)? {
+            didSet { _ = tagClickForwarding }
         }
 
         private lazy var textStackView = VStackView(distribution: .fill, alignment: .leading, spacing: 2) {
@@ -964,18 +970,16 @@ extension SidebarOutlinePerformanceTests {
         }
 
         func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
-            rx.disposeBag = DisposeBag()
-
+            apply(viewModel.appearance)
             if cellKind == .withoutRxBinding {
-                apply(viewModel.appearance)
                 return
             }
-
-            viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
-                guard let self else { return }
-                apply(appearance)
+            viewModel.appearanceObserver.observe(by: self) { [weak self] appearance in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.apply(appearance)
+                }
             }
-            .disposed(by: rx.disposeBag)
         }
 
         private func apply(_ appearance: RuntimeObjectCellAppearance) {
@@ -1058,13 +1062,13 @@ extension SidebarOutlinePerformanceTests {
         }
 
         func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
-            rx.disposeBag = DisposeBag()
-
-            viewModel.appearanceDriver.driveOnNext { [weak self] appearance in
-                guard let self else { return }
-                apply(appearance)
+            apply(viewModel.appearance)
+            viewModel.appearanceObserver.observe(by: self) { [weak self] appearance in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.apply(appearance)
+                }
             }
-            .disposed(by: rx.disposeBag)
         }
 
         private func apply(_ appearance: RuntimeObjectCellAppearance) {

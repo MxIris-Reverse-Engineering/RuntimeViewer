@@ -1,3 +1,5 @@
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+
 import Foundation
 
 /// What a run of frames cost: how long each frame's work took against the frame's budget, and
@@ -66,3 +68,5 @@ public struct FrameTimingSummary: Equatable, Sendable {
         return sortedValues[min(max(rank, 1), sortedValues.count) - 1]
     }
 }
+
+#endif

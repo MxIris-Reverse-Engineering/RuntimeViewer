@@ -6,8 +6,10 @@ import RuntimeViewerArchitectures
 public final class InspectorRelationshipsCellViewModel: NSObject, @unchecked Sendable {
     public let runtimeObject: RuntimeObject
 
-    @RxObserved
-    public private(set) var appearance: RuntimeObjectCellAppearance
+    public let appearance: RuntimeObjectCellAppearance
+
+    /// Never told anything: the appearance is fixed at `init`.
+    public var appearanceObserver = RuntimeObjectCellAppearanceObserver()
 
     public init(runtimeObject: RuntimeObject) {
         self.runtimeObject = runtimeObject
@@ -24,6 +26,4 @@ extension InspectorRelationshipsCellViewModel: Differentiable {
     }
 }
 
-extension InspectorRelationshipsCellViewModel: RuntimeObjectCellDisplayable {
-    public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
-}
+extension InspectorRelationshipsCellViewModel: RuntimeObjectCellDisplayable {}
