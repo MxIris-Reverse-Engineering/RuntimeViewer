@@ -50,6 +50,8 @@ final class DebugMenuController: NSObject {
         let recordSidebarFramesItem = NSMenuItem(title: "Record Sidebar Frames for 10 Seconds", action: #selector(SidebarScrollingBenchmarkController.recordSidebarFrames(_:)), keyEquivalent: "")
         recordSidebarFramesItem.target = sidebarScrollingBenchmarkController
         debugMenu.addItem(recordSidebarFramesItem)
+        // The same measurement started from the command line, for a Mac nobody is at.
+        sidebarScrollingBenchmarkController.startIfRequestedAtLaunch()
         #endif
 
         let debugMenuItem = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
