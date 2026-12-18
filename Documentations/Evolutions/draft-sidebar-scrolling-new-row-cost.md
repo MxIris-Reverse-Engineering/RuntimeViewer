@@ -68,8 +68,8 @@
 四件事，前三件让新行变便宜，第四件是度量：
 
 1. **主窗口按需重算焦点顺序。** `MainWindow` 在初始化时打开 `autorecalculatesKeyViewLoop`。AppKit 由此不再给每个新行立刻排焦点顺序，按 Tab 时才整窗口重算。Tab 的顺序因此改由窗口按几何位置自动排，与 AppKit 给每个视图排的默认顺序是同一套规则；RV 没有手动设置过焦点链，不会被覆盖。
-2. **对象行的 cell 手算布局。** `RuntimeObjectCellView` 去掉两个 stack view 和全部约束，子视图直接挂在 cell 上，在 `layout()` 里按 frame 摆放：图标从左到右、间距 6；标签按钮靠右、彼此间距 4；标题（有副标题时连同副标题，行距 2）占中间剩下的宽度，过长时截断；图标与文字块整体竖直居中，与现在的 stack view 一致。几何计算放进一个纯值类型 `RuntimeObjectCellLayout`（RuntimeViewerUI），只吃尺寸、吐 frame，能在包测试里验证。cell 通过 `intrinsicContentSize` 报出高度（宽度不报），让用自动行高的 Inspector 页与类型选择器照常得到行高；`minimumHeight` 与 `contentInsets` 的含义不变；`primaryIconFrame` 照旧可用。文字行高按字体算（`ceil(ascender − descender + leading)`），并由测试核对它等于 `Label` 对同一字体的 intrinsic 高度。
-3. **cell 不再经 Rx 订阅外观。** `RuntimeObjectCellDisplayable` 改为要求 `appearance`（当前值）和一个 `appearanceObserver`（`RuntimeObjectCellAppearanceObserver`，值类型，只容纳一个观察者：持有它的 cell 弱引用和一个闭包）。五个 cell ViewModel 的 `appearance` 改为普通属性，变化时（侧边栏对象行在 `publishAppearance` 里，其余四个从不变化）通知观察者；`appearanceDriver` 删除。cell 绑定时先让上一个 ViewModel 停止通知自己（只在观察者仍是自己时才清空，不误清别的 cell 刚接手的观察），再应用当前外观、登记成新观察者；不再有 relay、锁、Driver 和每次重绑的 dispose bag。标签点击改为 cell 上的一个闭包，侧边栏的 cell 提供者每次绑定时设置它，取代每次绑定新建的 Rx 订阅。
+2. **对象行的 cell 手算布局。** `RuntimeObjectCellView` 去掉两个 stack view 和全部约束，子视图直接挂在 cell 上，在 `layout()` 里按 frame 摆放：图标从左到右、间距 6；标签按钮靠右、彼此间距 4；标题（有副标题时连同副标题，行距 2）占中间剩下的宽度，过长时截断；图标与文字块整体竖直居中，与现在的 stack view 一致。几何计算放进 `RuntimeObjectCellLayout`（RuntimeViewerUI 里的一个命名空间 `enum`），只吃尺寸、吐 frame，能在包测试里验证。标题占满留给它的整个宽度，而不是只占文字本身的宽度：画出来一样，又省掉了量文字；代价是标题的提示文字在标题右侧的空白处也会出现。cell 通过 `intrinsicContentSize` 报出高度（宽度不报），让用自动行高的 Inspector 页与类型选择器照常得到行高；`minimumHeight` 与 `contentInsets` 的含义不变；`primaryIconFrame` 照旧可用。文字行高用一个模板 `Label` 按字体量一次并缓存（没有哪个由字体度量算的公式在所有字号上都与 `Label` 一致，10 pt 的系统字体 `Label` 给 13 pt，公式给 12），测试核对它与 `Label` 一致。
+3. **cell 不再经 Rx 订阅外观。** `RuntimeObjectCellDisplayable` 改为要求 `appearance`（当前值）和一个 `appearanceObserver`（`RuntimeObjectCellAppearanceObserver`，值类型，只容纳一个观察者：持有它的 cell 弱引用和一个闭包）。五个 cell ViewModel 的 `appearance` 改为普通属性，变化时（侧边栏对象行在 `publishAppearance` 里，其余四个从不变化）通知观察者；`appearanceDriver` 删除。cell 绑定时先让上一个 ViewModel 停止通知自己（只在观察者仍是自己时才清空，不误清别的 cell 刚接手的观察），再应用当前外观、登记成新观察者；不再有 relay、锁、Driver 和每次重绑的 dispose bag。标签点击改为 cell 上的一个闭包 `tagClickHandler`，侧边栏的 cell 提供者每次绑定时设置它，取代每次绑定新建的 Rx 订阅；标签按钮自己的点击仍经 cell 内部的 relay 转给这个闭包，那份订阅只在标签变化时重建，与绑定无关。
 4. **测帧工具（已在本分支完成）。** Debug 版的 Debug 菜单有「Measure Sidebar Scrolling」（匀速、快速、拖滑块、滚轮几种滚法，每种报出每帧主线程忙碌时间、超预算帧、丢帧与卡顿率）和「Record Sidebar Frames for 10 Seconds」（只记录、由用户亲手滑）；启动参数 `-SidebarScrollBenchmarkImage <镜像名> [-SidebarScrollBenchmarkQuitsWhenDone YES]` 能在没人看着的 Mac 上自动打开镜像、测完写日志后退出。
 
 ### 非目标
@@ -100,8 +100,9 @@
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Specialization/SpecializationTypePickerCellViewModel.swift`、`Inspector/InspectorRelationshipsCellViewModel.swift`、`Inspector/InspectorSwiftSpecializationCellViewModel.swift`、`Inspector/InspectorHierarchyCellViewModel.swift` | 修改 | `appearance` 改为 `let`（建好后不变），加 `appearanceObserver`，删掉 `appearanceDriver` | 协议变了 | 4 |
 | `RuntimeViewerUsingAppKit/.../Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift` | 修改 | cell 提供者设 `tagClickHandler`，不再订阅 `tagClicked` | 每次绑定不再建 Rx 订阅 | 4 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/RuntimeObjectCellAppearanceObserverTests.swift` | 新增 | 通知、只通知变化、旧 cell 停止观察不清掉新 cell、被观察者释放后不通知 | 方案 3 的契约 | 4 |
-| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/SidebarFilterRelayMaterializationTests.swift` | 修改 | 对象行已没有 relay：删掉对象树的两个用例，改为「过滤与类型选择不通知任何观察者之外的行」；镜像列表的用例不变 | 守护目标从 relay 变成观察者 | 4 |
-| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SidebarOutlinePerformanceTests.swift` | 修改 | 照搬的 cell 改用观察者 API | 协议变了 | 4 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/SidebarFilterRelayMaterializationTests.swift` | 修改 | 对象行已没有 relay：对象树的两个用例改为三个——过滤与类型选择不给任何行登记观察者、绑定只登记被绑定的行、过滤改变的行把最终外观告诉观察它的 cell 而没变的行什么也不说；镜像列表的用例不变 | 守护目标从 relay 变成观察者 | 4 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/SidebarOutlinePerformanceTests.swift` | 修改 | 照搬的 cell 改用观察者 API 与 `tagClickHandler`，注明它是改动前的旧 cell | 协议变了 | 4 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/SidebarCellAppearanceTests.swift`、`SidebarFilterPerformanceBaselineTests.swift` | 修改 | 计数外观变化的两个计数器改经 `appearanceObserver` 计数 | 原先订阅的 `$appearance` 没有了 | 4 |
 | `RuntimeViewerUsingAppKit/AGENTS.md` | 修改 | *Cell ViewModels*：`RuntimeObjectCellView` 的行不用 `@RxObserved`、改用观察者，写明依据；*Tables and Outlines* 第 5 条的例外；主窗口的 `autorecalculatesKeyViewLoop` 不能关；新增「量列表滚动」一段，介绍 Debug 菜单与启动参数 | 规则跟着改 | 5 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案；后续项表里「侧边栏滚动卡顿」「`RuntimeObjectCellView` 布局重写」两行指向本提案 | 索引 | 5 |
 | `Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md` 与同名 `.html` | 新增 | 本提案 | — | 5 |
@@ -166,8 +167,8 @@ CA::Transaction::commit()
 
 ```swift
 // RuntimeViewerUI
-public struct RuntimeObjectCellLayout {
-    public struct Input {
+public enum RuntimeObjectCellLayout {
+    public struct Input: Equatable {
         public var contentInsets: NSEdgeInsets
         public var minimumHeight: CGFloat?
         /// The icons shown, leading to trailing.
@@ -192,14 +193,14 @@ public struct RuntimeObjectCellLayout {
 
     public static func frames(in bounds: NSRect, for input: Input) -> Frames
     public static func height(for input: Input) -> CGFloat
-    /// What a single-line label shows a line of `font` in.
-    public static func lineHeight(of font: NSFont) -> CGFloat
+    /// What a single-line `Label` gives a line of `font`, measured once per font.
+    @MainActor public static func lineHeight(of font: NSFont) -> CGFloat
 }
 ```
 
 - `frames(in:for:)` 在不翻转的坐标里算：内容区是 bounds 去掉 `contentInsets`；图标依次从左边排，竖直居中；标签从右边往左排，竖直居中；文字块（标题，或标题加 2 pt 加副标题）竖直居中，宽度是两者之间剩下的部分，不足时为 0；所有 x、y 取整到点。
 - `height(for:)` = `max(minimumHeight ?? 0, contentInsets.top + contentInsets.bottom + max(文字块高度, 图标最高者))`。
-- cell 在 `apply(_:)` 末尾算出新高度，变了才 `invalidateIntrinsicContentSize()`，并 `needsLayout = true`；`layout()` 读各子视图当前的隐藏状态与图像尺寸、标签按钮的 `intrinsicContentSize`，交给 `frames(in:for:)`。标题字体取 `attributedStringValue` 第一个字符的字体（`RowText.attributedString(in: .list)` 整行一个字号），没有文字时取 `Label` 的默认字体。
+- cell 在 `apply(_:)` 里记下标题与副标题的行高（字体取刚生成的富文本第一个字符的字体，`RowText` 整行一个字号；没有文字时取 `Label` 的字体），末尾算出新高度，变了才 `invalidateIntrinsicContentSize()`，并 `needsLayout = true`；`layout()` 读各子视图当前的隐藏状态与图像尺寸、标签按钮的 `intrinsicContentSize`，交给 `frames(in:for:)`。主图标即使没有图像也占位（宽 0 加间距），与 stack view 一致；另两个图标与标签按钮隐藏时不占位。
 - 子视图 `translatesAutoresizingMaskIntoConstraints = true`，cell 自己不加任何约束；表格给 cell 的宽高由行视图决定。
 
 ```swift
@@ -212,6 +213,8 @@ public struct RuntimeObjectCellAppearanceObserver {
     public mutating func stopObserving(by owner: AnyObject)
     /// Calls the handler while its owner is alive.
     public func notify(_ appearance: RuntimeObjectCellAppearance)
+    /// Whether a cell observes the row; for tests.
+    package var isObserved: Bool { get }
 }
 
 public protocol RuntimeObjectCellDisplayable: AnyObject {
@@ -222,7 +225,8 @@ public protocol RuntimeObjectCellDisplayable: AnyObject {
 
 - 观察者槽只放一个：一行在同一时刻只显示在一个 cell 里；一个 cell 被重绑到别的行时，先 `stopObserving(by: self)` 再观察新行。旧 cell 若晚于新 cell 停止观察，`stopObserving` 因所有者不同而不清空。
 - `SidebarRuntimeObjectCellViewModel.publishAppearance(_:)` 在值确实变化后赋值并 `appearanceObserver.notify(newAppearance)`；`appearance` 的 setter 保持 `private(set)`。其余四个的 `appearance` 改为 `public let`，从不通知。
-- `RuntimeObjectCellView` 用 `weak var boundViewModel: ViewModel?` 记住当前行；标签按钮用 target/action 回到 cell，cell 调 `tagClickHandler?(identifier)`。
+- `RuntimeObjectCellView` 用 `weak var boundViewModel: ViewModel?` 记住当前行；观察者闭包在 `MainActor.assumeIsolated` 里应用外观（发布总在主线程）。
+- RuntimeViewerUI 新增的三个文件与目录里其他 AppKit 文件一样包在 `#if canImport(AppKit) && !targetEnvironment(macCatalyst)` 里，iOS 一族的构建不编它们（`CrossPlatformSourceGuardTests`）。
 
 ## 影响
 
@@ -246,19 +250,19 @@ public protocol RuntimeObjectCellDisplayable: AnyObject {
    - 依赖：无
    - 行为：`main window recalculates its key view loop on demand`；按 Tab 仍在侧边栏、过滤框、内容区之间循环
    - 验收：MacBook 测 UIKitCore 两次 → 拖滑块中位不高于基线（12.0–13.1 ms），其他滚法不变差；要你看：在主窗口里按 Tab、Shift-Tab，焦点在侧边栏列表、过滤框、内容区之间按位置顺序移动
-   - 证据：（实现时填）
+   - 证据：MacBook 无人值守两轮：拖滑块中位 11.2–12.4 ms、p95 21.5–22.9 ms、每段丢 9–18 帧（基线 12.0–13.1 / 22.7–24.1 / 13–16）；匀速、快速与滚轮各段不丢帧。Tab 的目视留给 C1 的「要你看」。
 
 3. **对象行 cell 手算布局** —— 改动地图第 7–9 行（cell 的布局部分）
    - 依赖：无
    - 行为：`icons sit leading and vertically centred`；`tags sit trailing and the title takes the rest`；`a long title is truncated before the tags`；`a subtitle stacks under the title two points apart`；`height honours the minimum height and the insets`；`line height matches a Label's intrinsic height for every list font`
    - 验收：`swift test --filter RuntimeObjectCellLayoutTests` 全过；MacBook 测 UIKitCore 两次 → 拖滑块中位不高于 11.2 ms、丢帧不多于 12；截图对比改前改后的侧边栏（带图标、标签、长标题的行）逐像素看不出差别；要你看：Inspector 的 Class、Protocol、Relationships、Swift Specialization 四页与特化类型选择器的行高、对齐与改前一致
-   - 证据：（实现时填）
+   - 证据：`swift test --filter "RuntimeObjectCellLayoutTests|FrameTimingSummaryTests"` 退出码 0，12 个测试全过；Tuist 工程编整个 App 退出码 0。与步骤 4 同一提交（同改 `RuntimeObjectCellView.swift`），单项的帧数据见前期调研的小实验，合起来的见 C1。截图对比与 Inspector 的目视：MacBook 锁屏截不了图，留给 C1 的「要你看」。
 
 4. **cell 不经 Rx 订阅外观** —— 改动地图第 9–17 行（cell 的绑定部分与 AppCore、测试）
    - 依赖：无
    - 行为：`a bound cell hears every later appearance change`；`an equal appearance notifies nothing`；`a cell that stops observing late does not drop the next cell's observer`；`filtering notifies no row but the bound ones`；`a tag click reaches the list's view model with its row`
    - 验收：`swift test --filter "RuntimeObjectCellAppearanceObserverTests|SidebarFilterRelayMaterializationTests|SidebarOutlinePerformanceTests"` 全过；App 编译通过；要你看：在侧边栏过滤，命中的字仍高亮；点行上的 Private 标签仍弹出它的 popover
-   - 证据：（实现时填）
+   - 证据：RuntimeViewerAppCoreTests 全套 1,293 个测试里 7 处失败，其中 5 处是并发整套时的已知偶发（单独重跑全过），2 处是新写的用例本身（已改正）；改正后 `--filter "SidebarFilterRelayMaterializationTests|CrossPlatformSourceGuardTests|RuntimeObjectCellAppearanceObserverTests|SidebarCellAppearanceTests|SidebarFilterPerformanceBaselineTests|ContentImageViewModelTests|ReportSharedByEngineTests|SidebarImageListLoadWaitTests|BackgroundWorkProcessActivityTests"` 退出码 0，9 组 41 个测试全过；Tuist 工程编整个 App 退出码 0。
 
 C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
    - 验收：MacBook 测 UIKitCore 两次 → 拖滑块中位不高于 9.5 ms、每段丢帧不多于 6、卡顿率不高于 25 ms/s；匀速、快速与滚轮各段不比基线差；libdispatch 不比基线差。要你看：在你那台 Debug 版里拖一个上万行列表的滑块，手感接近一百行的列表（可用 Debug ▸ Record Sidebar Frames for 10 Seconds 记一段对比）
@@ -289,3 +293,7 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
 | 2026-12-18 | 不做按需提示 | 小实验里去掉全部提示文字测不出收益，从方案里拿掉，列入非目标 |
 | 2026-12-18 | 不量触控板手势 | 合成的手势事件三种投递方式都推不动列表，测帧工具只保留匀速、拖滑块与滚轮 |
 | 2026-12-18 | Accepted → In Progress | 用户批准，开始实现；可选工序：带验收照提案跑，在当前会话里实现（没用每步 subagent） |
+| 2026-12-18 | 行高改为量出来 | 由字体度量算的公式在 10、11 pt 上比 `Label` 少 1 pt，改为用模板 `Label` 按字体量一次并缓存 |
+| 2026-12-18 | 标题占满剩余宽度 | 为省掉量文字，标题的 frame 占满图标与标签之间的宽度；画出来一样，提示文字的感应区随之覆盖标题右侧空白 |
+| 2026-12-18 | 步骤 3、4 同一提交 | 两步都改 `RuntimeObjectCellView.swift`，拆开提交要部分暂存；各自的收益已由小实验分别量过 |
+| 2026-12-18 | 新文件按平台门控 | `CrossPlatformSourceGuardTests` 报 RuntimeViewerUI 的新文件在 iOS 一族构建里导入 AppKit，照同目录写法包上 `#if canImport(AppKit) && !targetEnvironment(macCatalyst)` |

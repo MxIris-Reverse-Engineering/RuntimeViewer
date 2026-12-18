@@ -362,7 +362,11 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `@RxObserved` properties. A `StatefulOutlineView` hands the cells on screen to the rows of a
    `reloadData()` as well as to the rows a scroll brings in, so a cell is rebound far more often than it
    is made: `bind(to:)` sets everything the previous row set, and state no binding covers is reset in
-   `prepareForReuse()`.
+   `prepareForReuse()`. **`RuntimeObjectCellView` is the exception** — the row of the sidebar's object
+   lists, four Inspector pages and the specialization type picker: it lays its subviews out by frame
+   (`RuntimeObjectCellLayout`, no stack views, no constraints) and binds without Rx (*Cell ViewModels*),
+   because dragging a long list's scroller knob brings a whole screen of new rows on every frame
+   (`Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md`). Keep it that way.
 6. **Click / selection events** — derive from `tableView.rx.itemClicked()` / `tableView.rx.modelSelected()` /
    `outlineView.rx.modelDoubleClicked()` instead of `target` + `@objc` plumbing. A click maps to its model
    with `try? tableView.rx.model(at: index.row)` once `index.row` is checked against
@@ -396,13 +400,21 @@ cell-reuse code) for data already produced by an Rx pipeline.
   125,000 locks to 42,000 after scrolling through every object in SwiftUI
   (`Documentations/Evolutions/0005-cellvm-appearance-single-observed.md`). `SidebarRootCellViewModel` and
   `ReportCellViewModel` are the references.
+  - **Rows drawn by `RuntimeObjectCellView` have no relay at all.** Its view models
+    (`RuntimeObjectCellDisplayable`: the sidebar's object rows, the type picker's and three Inspector
+    pages') keep `appearance` a plain property and a `RuntimeObjectCellAppearanceObserver`, one slot the
+    bound cell fills; a view model whose appearance changes calls `appearanceObserver.notify(_:)` after
+    publishing, one whose appearance is fixed at `init` makes it a `let`. A relay with its lock for every
+    row first shown, and a subscription for every bind, cost about a millisecond of each frame while a
+    list of eight thousand rows had its knob dragged; do not bring them back.
   - **Publish once per change.** Build the new struct and assign it once, and only when it differs
     (`Appearance` is `Equatable`). The macro generates a plain getter and setter, so `appearance.title = …`
     field by field sends one event per statement.
   - **Icons, their colours and the row's text are values** (`IconDescriptor`, `ColorDescriptor`,
     `RowText`), compared as values; the cell view draws them when it applies the appearance
     (`.image`, `.color`, `attributedString(in: .list)`).
-  - **The cell binds `$appearance` once** and applies it in one place. When the appearance changes many
+  - **The cell binds `$appearance` once** (`RuntimeObjectCellView`: applies `appearance` and observes)
+    and applies it in one place. When the appearance changes many
     times a second (a row showing progress), set each part only when it differs, as `ReportCellView` does.
   - **State nothing displays stays a plain property.** A flag only the filter reads
     (`ReportCellViewModel.isInProgress`) has no observer to serve.
@@ -475,12 +487,12 @@ not presentation-only data, or the diff spuriously triggers updates. `Differenti
 
 `RuntimeObjectCellView` puts its icons first and any tags last: `RuntimeObjectCellAppearance.tags`
 (`RuntimeObjectCellTag`) is published with the rest of the row, and each tag is a `TagButton`
-(RuntimeViewerUI) at the row's trailing edge; the title truncates before a tag does. What holds the tags
-there is the tag stack view's own hugging priority (`.box.hugging(h:)`, set above the text stack's default
-`.defaultLow`): a stack view has no intrinsic size, so `.box.contentHugging` does nothing for it, and with
-both stacks at the default Auto Layout widened either one. A tag that is not clickable (`Local`) takes no part in
+(RuntimeViewerUI) at the row's trailing edge; the title truncates before a tag does. `RuntimeObjectCellLayout`
+places the tags from the trailing edge and gives the title the width left between them and the icons
+(`RuntimeObjectCellLayoutTests`). A tag that is not clickable (`Local`) takes no part in
 hit-testing, so the click goes to the row. A clickable tag reports through the
-cell's `tagClicked`; the list's cell provider pairs it with the row it bound and hands that to the view
+cell's `tagClickHandler`, which the list's cell provider sets on every bind, pairing the click with the
+row it bound, and hands that to the view
 model as data, and the popover about the row is anchored as *Routes carry no views* describes for rows.
 The tags are `Local`, then `Private`. `Private` shows for an object whose `privateDeclarations` is not
 empty, and its popover shows each discriminator with the source file the engine recovers for it
@@ -879,6 +891,33 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   back what is chosen (`switchSource`, `dependencyCacheSelected`); Open File… and Manage in Settings… go
   to the document controller and the settings window directly. It filters with its own substring match,
   never the controller's `localizedCaseInsensitiveContains` (see *Filter fields*, the Turkish rule).
+
+</important>
+
+<important if="a list scrolls with dropped frames, or you are changing what a row costs to bring on screen">
+
+## Measuring a List's Scrolling
+
+Ask the user for a Time Profiler recording of the very gesture first: a long list drops frames when the
+scroller's knob is dragged, which brings a whole screen of new rows on every frame, and no offscreen
+benchmark showed it. Then measure in the app — a Debug build's Debug menu:
+
+- **Measure Sidebar Scrolling** scrolls the sidebar's list itself — steadily, fast, by the jumps a dragged
+  knob makes, and with a fast-turned wheel — and reports per pass the main thread's busy time a frame,
+  the frames over budget, the frames missed and the hitch time ratio (`SidebarScrollingBenchmarkController`,
+  `ScrollViewScrollingBenchmark`). Compare a long list with a short one in the same build.
+- **Record Sidebar Frames for 10 Seconds** only records while the list is scrolled by hand: the one way to
+  measure trackpad gestures, since scroll events carrying a gesture's phases, synthesized in the app,
+  never moved the list.
+- Unattended, on another Mac with a display:
+  `open -n RuntimeViewer-Debug.app --args -SidebarScrollBenchmarkImage UIKitCore -SidebarScrollBenchmarkQuitsWhenDone YES`,
+  then `log show --predicate 'process == "RuntimeViewer-Debug" AND eventMessage CONTAINS "[SidebarScrollBenchmark]"'`.
+
+What a new row costs is kept low on purpose: `RuntimeObjectCellView` lays out by frame and binds without
+Rx (*Tables and Outlines*), and the main window recalculates its key view loop only when Tab needs it
+(`MainWindow.enableKeyViewLoopRecalculationOnDemand()`) — with it off, AppKit lays out and sorts every
+new row view into the loop as the row appears. Background:
+`Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md`.
 
 </important>
 
