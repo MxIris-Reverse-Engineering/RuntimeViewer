@@ -3,7 +3,7 @@
 - **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-17
-- **最后更新**: 2026-12-17
+- **最后更新**: 2026-12-18
 - **所属愿景**: 无
 - **关联提案**: [0103 C++ 对象](0103-cplusplus-objects.md)（C++ 分区与「只有列 C++ 对象的请求才拿到 C++」的边界）；[0112 C++ 类模板分组](0112-cplusplus-class-template-groups.md)（模板实例按模板名分组的规则）；[0107 导出 C++ 对象](0107-cplusplus-export.md)；[0133 ObjC 结构体借字段名](0133-objc-struct-field-names-from-shared-cache.md)（数据成员照用它的借名规则）。MachOObjCSection 一侧的改动也由本提案维护，落地时在它的提案索引加一行 cross-repository
 - **实现分支 / PR**: RuntimeViewer 与 MachOObjCSection 各一条 `feature/cplusplus-records-from-objc-encodings`，都从 `next` 切出；worktree 分别在 `.worktrees/RuntimeViewer-CPlusPlusRecordsFromObjCEncodings` 与 MachOObjCSection 的 `.worktrees/MachOObjCSection-CPlusPlusRecordsFromObjCEncodings`
@@ -147,8 +147,9 @@
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/CPlusPlusExportTests.swift` | 修改 | 勾 C++ 时并进去的记录写进 `CPlusPlusHeaders/`，不勾时仍在 `ObjCHeaders/` | 导出跟着列表走 | 7 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentInterface.swift` · `linkTargetKind` | 修改 | C++ 页面里 `.struct` → `.c(.struct)`，`.protocol` → `.objc(.type(.protocol))` | 数据成员里的结构体与协议可点 | 6 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+Commands.swift` · `InterfaceCommand`、`RuntimeEngine.interface(for:options:)`、`SharedCache/RuntimeEngine+SharedCacheRelays.swift` | 修改 | 可选字段与参数 `answersClaimedRecordsWithCPlusPlusClasses`，转发时一路带上 | 只让 App 的请求改答 C++，导出、MCP、命令行照旧 | 6 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift`、`Content/ContentTextViewModel.swift` | 修改 | 缓存的请求带一个默认 `false` 的 `answersClaimedRecordsWithCPlusPlusClasses`，并按它分开存放；内容区解析链接时带 `true` | 只有点链接改开 C++，按 C 对象打开的页面、对象与链接一致 | 6 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/RuntimeInterfaceCache.swift`、`Content/ContentTextViewModel.swift`、`Content/ContentPlaceholderViewModel.swift` | 修改 | 缓存的请求带一个默认 `false` 的 `answersClaimedRecordsWithCPlusPlusClasses`，并按它分开存放；内容区的取数接口 `InterfaceProvider` 多这个参数，解析链接时带 `true`，显示页面与起始页打开最近对象时带 `false` | 只有点链接改开 C++，按 C 对象打开的页面、对象与链接一致 | 6 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/CPlusPlusPresentationTests.swift` | 修改 | 两种新链接 | 步骤 6 的行为 | 6 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/RuntimeInterfaceCacheTests.swift`、`ContentTextPipelineTests.swift`、`ContentTextViewModelTests.swift` | 修改 | 缓存按标志分开存放、只有链接带标志、按 C 打开显示 C 页面；注入 `InterfaceProvider` 与 fetcher 的测试改用三个参数 | 步骤 6 的行为 | 6 |
 | `Documentations/Wiki/Reading-Interfaces.md` | 修改 | C 结构体一节说明 C++ 类型移去哪里；C++ 一节加数据成员与来自编码的类 | 手册同批 | 7 |
 | `Documentations/Wiki/Exporting-Interfaces.md` | 修改 | 勾 C++ 时这些类型写成 `.hpp` | 手册同批 | 7 |
 | `RuntimeViewerCore/Sources/AGENTS.md` | 修改 | 新的一节：C++ 分区认领类型编码里的 C++ 记录，何时建分区，谁的请求改答 C++ | 规则落档，放在它管的最窄目录（根 `AGENTS.md` 已超篇幅上限） | 7 |
@@ -440,6 +441,19 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
 
 `ContentInterface.linkTargetKind` 的 `.cPlusPlus` 分支补两行：`.struct` → `.c(.struct)`，`.protocol` → `.objc(.type(.protocol))`。
 
+```swift
+// RuntimeInterfaceCache
+typealias Fetcher = @Sendable (RuntimeObject, RuntimeObjectInterface.GenerationOptions, _ answersClaimedRecordsWithCPlusPlusClasses: Bool) async throws -> RuntimeObjectInterface?
+public func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions, answersClaimedRecordsWithCPlusPlusClasses: Bool = false) async throws -> RuntimeObjectInterface?
+
+// ContentTextViewModel; ContentPlaceholderViewModel takes the same type
+typealias InterfaceProvider = @Sendable (RuntimeObject, RuntimeObjectInterface.GenerationOptions, _ answersClaimedRecordsWithCPlusPlusClasses: Bool) async throws -> RuntimeObjectInterface?
+```
+
+- **缓存的键**：`Key` 多一个 `answersClaimedRecordsWithCPlusPlusClasses`，只出现在请求键上。存放键一律不带它，因为接口按它所属的对象存放，那个对象已经由标志决定了。所以带标志的 C 记录请求永远读不到同一对象下按 C 打开时存的 C 页面，只能经「请求键 → 存放键」的重定向表找到自己的答案；它答回 C 记录本身（没被认领）时也记一条重定向。
+- **标志只对答案可能变的对象保留**：`.c` 与 `.cPlusPlus` 的请求保留，`.objc` 与 `.swift` 的去掉。前者是可能被认领的 C 记录，以及引擎在 C++ 分区不认识时回退到 C 联合体的 C++ 名字；后者不论带不带都答同一个对象，去掉后，点到一个已经显示过的 ObjC 类或 Swift 类型仍直接命中，不多问一次引擎。发给引擎的也是键上的标志，与共用这次取数的请求一致。
+- **谁带标志**：只有 `ContentTextViewModel` 解析链接（点击、在新标签页打开、在下一个编辑区打开）带 `true`；显示页面、起始页打开最近对象、`MainViewModel` 的保存与分享都带 `false`，它们取的就是标签页上的那个对象。
+
 ## 影响
 
 ### 用户可见变化
@@ -540,6 +554,9 @@ class map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView
      - `anObjectiveCClassInDataMembersOpensTheObjectiveCClass`（AppSupportUI 页面里的 `NSView` 打开 AppKit 的 `NSView`）
      - `aCPlusPlusPageLinksStructsAndProtocols`
      - `CPlusPlusSectionTests.unknownBaseDoesNotResolve`（原有测试「a name no image exports the typeinfo of does not resolve」，回退加进来以后照样通过）
+     - `claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass`（`ContentTextViewModelTests`：按 C 结构体打开显示 C 页面，点它的链接打开 C++ 类）
+     - `onlyLinkResolutionAnswersClaimedRecordsWithCPlusPlusClasses`（`ContentTextPipelineTests`）
+     - `flaggedAndUnflaggedRequestsForACRecordAreCachedApart`、`flaggedRequestForAnObjectTheFlagCannotChangeSharesTheEntry`、`liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked`（`RuntimeInterfaceCacheTests`）
    - 验收：跑 `CPlusPlusEncodedRecordTests`、`CPlusPlusSectionTests` 与 AppCore 的 `CPlusPlusPresentationTests` → 退出码都为 0。
    - 证据：本机（用户要求，Ultra 暂停）经 `swift package edit` 编进 MachOObjCSection 功能分支：Core 十组套件（七组 C++ 加 `RuntimeObjectInterfaceWireCompatibilityTests`、两组 SharedCache）两种构建各 140 条全过，AppCore `CPlusPlusPresentationTests|RuntimeInterfaceCacheTests` 各 23 条全过（`corePlain=0 coreTraits=0 appPlain=0 appTraits=0`）。去掉门槛时 Core「不带标志」那条、AppCore 缓存那条失败（Ultra 上实现者跑出）。
 
@@ -575,6 +592,7 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 - **借用 shared cache 的进程打印基类页面时，会为借来的镜像建 ObjC 分区**：替借来的镜像建 C++ 分区是 0103 起的旧行为，这里多建 ObjC 分区；基类多在 libc++，那里 ObjC 部分很小。要做就在 `cPlusPlusInterface(of:in:options:)` 里对借来的镜像跳过建分区（已裁决清单 CR.10）。
 - **跨镜像的同名匹配**（WTF、WebCore 的类型出现在 WebKit 的编码里）：要先定下「为没打开的镜像建 C++ 分区」的代价能否接受。
 - **Find、Open Quickly、MCP、命令行接入 C++ 对象**：届时这些地方的 C 结构体按同样的规则移走。
+- **`RuntimeInterfaceCacheTests` 的「a failing fetch does not delete an entry another fetch stored under the same key」与 `ContentTextPipelineTests` 同跑时会红**：它靠两个取数的先后定输赢，怕共享本地引擎的数据变化把缓存清空，却没有按 `SharedLocalEngineTestLock.swift` 的约定持锁；`ContentTextPipelineTests` 的「a finished batch of the type index refetches the interface on screen」持锁广播 `.typeNamesResolved`，正好落在它中间。本分支改动前的提交上同样会红（同一组十个套件，两次里一次），与本提案无关，要修就给它包上 `withSharedLocalEngineLock`。
 
 ## 决策日志
 
@@ -603,3 +621,5 @@ C1. **检查点：在 App 里看** —— 依赖：步骤 4–8
 | 2026-12-17 | 只有内容区解析链接时请求改答 C++；按 C 对象打开的照旧显示 C 页面 | 自审第 3 轮发现 Open Quickly、书签、Find 打开被认领的 C 记录时，页面换成了 C++，标签页与链接却仍按 C 对象处理；这些入口自己的列表本来就把它们当 C 结构体。 |
 | 2026-12-17 | 认领规则从根 `AGENTS.md` 挪到 `RuntimeViewerCore/Sources/AGENTS.md` | 根文件已超 64 KiB 上限，规则只管 RuntimeViewerCore。 |
 | 2026-12-17 | 「每份定义都判定」的理由改为：留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员 | 自审第 3 轮发现原理由与代码不符：空字段的拼写在位域检查处就被挡掉，既不保留也不判定。 |
+| 2026-12-18 | 换到另一台 Mac 接着做；第 3 轮的 C 记录改答修法落进代码：缓存的请求键带标志，内容区取数接口 `InterfaceProvider` 与缓存的 fetcher 多这个参数 | 上一会话把修法写进文档后被打断，代码没改。标志放进参数而不是另开一条取数路径，测试注入的 provider 照样看得到每一次取数。 |
+| 2026-12-18 | 缓存的请求键只对 `.c` 与 `.cPlusPlus` 的对象保留标志 | 只有这两种的答案会随标志变；其余去掉后，点到已显示过的 ObjC 类、Swift 类型仍直接命中缓存，不多问一次引擎。 |

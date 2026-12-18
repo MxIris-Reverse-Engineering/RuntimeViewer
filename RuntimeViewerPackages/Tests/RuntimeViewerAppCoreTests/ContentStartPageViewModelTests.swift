@@ -41,7 +41,7 @@ struct ContentStartPageViewModelTests {
     }
 
     /// An engine that has an interface for every object, so that every recent object opens.
-    private nonisolated static let interfaceForEveryObject: ContentTextViewModel.InterfaceProvider = { object, _ in
+    private nonisolated static let interfaceForEveryObject: ContentTextViewModel.InterfaceProvider = { object, _, _ in
         RuntimeObjectInterface(object: object, interfaceString: SemanticString(stringLiteral: "class \(object.name) {}"))
     }
 
@@ -903,12 +903,12 @@ struct ContentStartPageViewModelTests {
 
     @Test("opening a recent object the engine has no interface for reports it and opens nothing")
     func openingAnObjectWithoutInterfaceOpensNothing() async throws {
-        try await expectOpeningReportsNotFound { _, _ in nil }
+        try await expectOpeningReportsNotFound { _, _, _ in nil }
     }
 
     @Test("opening a recent object whose interface fails to come reports it and opens nothing")
     func openingAnObjectWhoseInterfaceFailsOpensNothing() async throws {
-        try await expectOpeningReportsNotFound { _, _ in throw ProviderFailure() }
+        try await expectOpeningReportsNotFound { _, _, _ in throw ProviderFailure() }
     }
 
     @Test("on a real engine opening an object its image does not have reports it, and one it has opens")

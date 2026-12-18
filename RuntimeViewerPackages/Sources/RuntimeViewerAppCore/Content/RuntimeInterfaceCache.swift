@@ -17,6 +17,14 @@ import RuntimeViewerArchitectures
 ///   the one that was asked about: a link click resolves a synthetic target
 ///   into the defining section's authoritative `RuntimeObject`, and it is
 ///   that object the navigation and the destination view model then use.
+/// - A request may ask for a C record its image's C++ section claimed to be
+///   answered with that C++ class (`answersClaimedRecordsWithCPlusPlusClasses`;
+///   proposal `cplusplus-records-from-objc-encodings`). Only the content
+///   pane's link resolution asks so: what opens a C record as a C object —
+///   Open Quickly, a bookmark, a Find hit — shows its C page, so the tab, the
+///   history and the page's links read it as the object they name. Such a
+///   request is its own request key (`Key`), never answered from the C page an
+///   unflagged request stored.
 /// - Any `dataChangePublisher` event and any session the document puts in
 ///   place — another engine, the same engine starting over on a new process —
 ///   flushes the whole cache. Both are rare, and a conservative full flush
@@ -40,10 +48,15 @@ public final class RuntimeInterfaceCache {
     /// Fetches an interface from the engine. Injectable so tests can count
     /// fetches, simulate failures, and control timing. The default reads
     /// `documentState.runtimeEngine` at call time because the engine can be
-    /// swapped mid-document.
-    typealias Fetcher = @Sendable (RuntimeObject, RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface?
+    /// swapped mid-document, and passes the third argument on as
+    /// `RuntimeEngine.interface(for:options:answersClaimedRecordsWithCPlusPlusClasses:)`'s.
+    typealias Fetcher = @Sendable (
+        RuntimeObject,
+        RuntimeObjectInterface.GenerationOptions,
+        _ answersClaimedRecordsWithCPlusPlusClasses: Bool
+    ) async throws -> RuntimeObjectInterface?
 
-    /// Cache identity for one generated interface.
+    /// Cache identity for one generated interface, and for one request.
     ///
     /// The object half is `RuntimeObjectKey` — `(imagePath, name, kind)` —
     /// not the whole `RuntimeObject`. It is the identity
@@ -52,13 +65,35 @@ public final class RuntimeInterfaceCache {
     /// misses the engine itself does not have. `RuntimeObject` compares and
     /// hashes by the same identity, but keying on the object would keep each
     /// entry's whole `children` subtree alive for as long as the entry lives.
+    ///
+    /// `answersClaimedRecordsWithCPlusPlusClasses` is set on request keys
+    /// only: an interface is filed under the object it names, which the flag
+    /// already decided, so every storage key leaves it off. A flagged request
+    /// for a C record therefore never reads the C page stored under the same
+    /// object — it learns its storage key through `storageKeysByRequestKey`.
+    /// The flag is dropped for objects whose answer it cannot change, so a
+    /// link to one shares the entry its page was shown from.
     private struct Key: Hashable {
         let objectKey: RuntimeObjectKey
         let options: RuntimeObjectInterface.GenerationOptions
+        let answersClaimedRecordsWithCPlusPlusClasses: Bool
 
-        init(object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) {
+        init(object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions, answersClaimedRecordsWithCPlusPlusClasses: Bool = false) {
             self.objectKey = object.key
             self.options = options
+            self.answersClaimedRecordsWithCPlusPlusClasses = answersClaimedRecordsWithCPlusPlusClasses
+                && Self.answerCanDependOnClaimedRecords(of: object)
+        }
+
+        /// Whether the engine may answer a request for `object` otherwise with
+        /// `answersClaimedRecordsWithCPlusPlusClasses` than without: a C struct
+        /// or union, which a C++ class may have claimed, and a C++ name, which
+        /// the engine falls back to a C union for when no C++ section knows it.
+        private static func answerCanDependOnClaimedRecords(of object: RuntimeObject) -> Bool {
+            switch object.kind {
+            case .c, .cPlusPlus: true
+            case .objc, .swift: false
+            }
         }
     }
 
@@ -95,15 +130,17 @@ public final class RuntimeInterfaceCache {
     /// target, so a cross-image link files its answer under the defining
     /// image's key. And a request answered with another kind of object in
     /// the same image: a C struct or union the image's C++ section claimed
-    /// opens as that C++ class (the fetcher asks with
-    /// `answersClaimedRecordsWithCPlusPlusClasses`), and a C++ page links an
+    /// opens as that C++ class when the request asks so
+    /// (`answersClaimedRecordsWithCPlusPlusClasses`), and a C++ page links an
     /// Objective-C class as a C++ class (proposal
-    /// `cplusplus-records-from-objc-encodings`). A same-image link to an
-    /// object of the kind it names resolves to its own key and records no
-    /// redirect at all. The engine answers each of these requests the same
-    /// whatever was asked before it — a claimed record's answer does not wait
-    /// for the image's C++ objects to be listed — so a redirect stays right
-    /// until a data change flushes the table.
+    /// `cplusplus-records-from-objc-encodings`). A flagged request for a C
+    /// record always records one, even when it is answered with the C record
+    /// itself: its request key carries the flag, which no storage key does. A
+    /// same-image link to any other object of the kind it names resolves to
+    /// its own key and records no redirect at all. The engine answers each of
+    /// these requests the same whatever was asked before it — a claimed
+    /// record's answer does not wait for the image's C++ objects to be listed
+    /// — so a redirect stays right until a data change flushes the table.
     ///
     /// Redirects outlive their target's eviction. A stale one costs one
     /// extra dictionary lookup and then misses exactly as it would have
@@ -123,14 +160,13 @@ public final class RuntimeInterfaceCache {
         // `weak`: DocumentState owns this cache, and the fetch task can
         // outlive a closing document — a strong capture would cycle, an
         // unowned one would crash a straggler fetch.
-        self.fetcher = fetcher ?? { [weak documentState] object, options in
+        self.fetcher = fetcher ?? { [weak documentState] object, options, answersClaimedRecordsWithCPlusPlusClasses in
             guard let documentState else { throw CancellationError() }
-            // What the content pane opens — a link, a bookmark, an Open
-            // Quickly result — follows the sidebar's list, which shows a C
-            // record the image's C++ section claimed as that C++ class
-            // (proposal `cplusplus-records-from-objc-encodings`). Exports, MCP
-            // and the command-line tool ask the engine directly, without it.
-            return try await documentState.runtimeEngine.interface(for: object, options: options, answersClaimedRecordsWithCPlusPlusClasses: true)
+            return try await documentState.runtimeEngine.interface(
+                for: object,
+                options: options,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )
         }
 
         // A session put in place → flush: another engine, the same one
@@ -158,11 +194,17 @@ public final class RuntimeInterfaceCache {
     /// Returns the cached interface for `(object, options)`, fetching and
     /// caching it on a miss. Concurrent calls for the same key await one
     /// shared fetch.
+    ///
+    /// - Parameter answersClaimedRecordsWithCPlusPlusClasses: answer a C
+    ///   struct or union the image's C++ section claimed with that C++ class,
+    ///   as the sidebar lists it — what the content pane asks when it resolves
+    ///   a link, and nothing else (proposal `cplusplus-records-from-objc-encodings`).
     public func interface(
         for object: RuntimeObject,
-        options: RuntimeObjectInterface.GenerationOptions
+        options: RuntimeObjectInterface.GenerationOptions,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
     ) async throws -> RuntimeObjectInterface? {
-        let key = Key(object: object, options: options)
+        let key = Key(object: object, options: options, answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses)
         // A previous fetch under this request key may have filed its answer
         // elsewhere (see `storageKeysByRequestKey`); follow the redirect
         // before declaring a miss.
@@ -180,7 +222,10 @@ public final class RuntimeInterfaceCache {
 
         let fetchGeneration = generation
         let fetcher = fetcher
-        let task = Task { try await fetcher(object, options) }
+        // The key's flag, not the caller's: where the key dropped it, the
+        // fetch is shared with unflagged requests and must answer them alike.
+        let answersClaimedRecordsWithCPlusPlusClasses = key.answersClaimedRecordsWithCPlusPlusClasses
+        let task = Task { try await fetcher(object, options, answersClaimedRecordsWithCPlusPlusClasses) }
         // Parked under the redirect target so concurrent callers for the
         // same object join this fetch instead of starting a second one.
         // Resolution is deterministic for a given request, so an existing

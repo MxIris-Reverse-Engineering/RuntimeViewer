@@ -223,10 +223,16 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
         self.recentItemsSource = recentItemsSource
         self.imageObjectsProvider = imageObjectsProvider ?? Self.engineImageObjects
         let interfaceCache = documentState.interfaceCache
-        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options in
+        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options, answersClaimedRecordsWithCPlusPlusClasses in
             try await ContentTextViewModel.interface(
                 of: runtimeObject,
-                fetchingWith: { try await interfaceCache.interface(for: runtimeObject, options: options) },
+                fetchingWith: {
+                    try await interfaceCache.interface(
+                        for: runtimeObject,
+                        options: options,
+                        answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+                    )
+                },
                 runtimeEngine: { await documentState?.runtimeEngine },
                 indexingImage: { imagePath, runtimeEngine in
                     if let documentState {
@@ -774,8 +780,9 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
                 guard case .object(let object) = opening.item.item else { return .just(opening) }
                 let interfaceProvider = interfaceProvider
                 let options = mergedGenerationOptions(for: object)
+                // Asked as the pane that shows it asks: a recent object opens as itself.
                 return Observable.async {
-                    try await interfaceProvider(object, options)
+                    try await interfaceProvider(object, options, false)
                 }
                 .trackActivity(_commonLoading)
                 .map { interface in interface == nil ? nil : opening }

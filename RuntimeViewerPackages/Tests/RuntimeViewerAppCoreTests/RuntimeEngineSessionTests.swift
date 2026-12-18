@@ -78,7 +78,7 @@ struct RuntimeEngineSessionTests {
         let engine = try await TestRuntimeEngine.makeConnectedWithItsFirstReloadOver(engineID: "RuntimeEngineSessionTests.sameEngine")
         let documentState = DocumentState(runtimeEngine: engine)
         let fetchCounter = FetchCounter()
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchCounter.increment()
             return RuntimeObjectInterface(object: object, interfaceString: "class SessionFixture {}")
         }

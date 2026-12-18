@@ -36,7 +36,7 @@
 
 | ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
 |---|---|---|---|---|---|
-| CR.7 | 只有点链接会改用引擎返回的对象打开。Open Quickly、书签、Find、词云按 `.c(.struct)` 打开被认领的记录时，缓存答回 C++ 页面，标签页、历史与路径栏仍写 C 结构体，链接按 C / ObjC 解释，C++ 基类、命名空间点成「?」 | 一般 | 能：读 `DocumentState+OpenQuicklyItem.swift:16`、`ContentTextViewModel.swift` 的显示取数与 `ContentInterface.prepared` | 已修（未复审）：只有内容区解析链接时请求改答 C++，缓存按这个标志分开存放；按 C 对象打开的照旧显示 C 页面 | — |
+| CR.7 | 只有点链接会改用引擎返回的对象打开。Open Quickly、书签、Find、词云按 `.c(.struct)` 打开被认领的记录时，缓存答回 C++ 页面，标签页、历史与路径栏仍写 C 结构体，链接按 C / ObjC 解释，C++ 基类、命名空间点成「?」 | 一般 | 能：读 `DocumentState+OpenQuicklyItem.swift:16`、`ContentTextViewModel.swift` 的显示取数与 `ContentInterface.prepared` | 已修（未复审）：只有内容区解析链接时请求改答 C++，缓存按这个标志分开存放；按 C 对象打开的照旧显示 C 页面。回归测试 `claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass`、`liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked`（修前两条都在「按 C 打开答成 C++」处失败），以及 `onlyLinkResolutionAnswersClaimedRecordsWithCPlusPlusClasses`、`flaggedAndUnflaggedRequestsForACRecordAreCachedApart`、`flaggedRequestForAnObjectTheFlagCannotChangeSharesTheEntry` | — |
 | CR.8 | `prepare()` 里「每份定义都判定」的注释与提案决策日志说「不带字段的写法会先占位」，与代码不符：空字段的拼写在位域检查处就被挡掉 | 建议 | 能：读 `ObjCInterfaceIndexer.swift` 的 `setObjCType` | 已修（未复审）：理由改为「留下的那份按有名字的字段选，另一种拼写可能展开了它没展开的模板成员」，提案决策日志补一行 | — |
 | CR.9 | 根 `AGENTS.md` 已超 64 KiB，本分支又往里加了一段只管 RuntimeViewerCore 的规则 | 建议 | 能：`wc -c AGENTS.md` | 已修（未复审）：根文件恢复原样，规则挪进 `RuntimeViewerCore/Sources/AGENTS.md` | — |
 | CR.10 | 借用 shared cache 的进程打印基类页面时，`cPlusPlusInterface(of:in:options:)` 会为借来的镜像建 ObjC 分区，重复了 owner 的索引 | 建议 | 推测：缺 owner 那一步确实答不出、以及服务进程的 ObjC 工厂对借来的镜像没有防护的实测 | 不修，记入提案后续项：替借来的镜像建 C++ 分区是 0103 起的旧行为，这里多建的 ObjC 分区在常见的基类所在的 libc++ 里很小 | 在借用镜像的引擎里看到明显的内存或等待 |
