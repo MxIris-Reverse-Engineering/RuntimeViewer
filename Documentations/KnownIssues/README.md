@@ -534,4 +534,7 @@ when picking up follow-up work.
   `SS.1`–`SS.8` from the first round: seven fixed (an index row, missing evidence, a test for the key view
   loop switch, a `guard let self`, the benchmark's cell copies observing stale rows, the main-thread
   contract written down, the measurement tool starting twice), one not fixed (the tag click path, which
-  lives in the app target that no test links).
+  lives in the app target that no test links). `SS.9`–`SS.16` from the second round, all fixed: the manual
+  checks gathered into the checkpoint, the steps' evidence and test names, `hierarchy {}`, the minimum height
+  kept inside the insets as before, line heights pinned across weights, a log category's place, and the
+  lifecycle controller list.

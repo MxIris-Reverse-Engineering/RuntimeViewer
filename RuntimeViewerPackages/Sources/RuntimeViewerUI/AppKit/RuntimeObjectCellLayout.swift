@@ -118,14 +118,16 @@ public enum RuntimeObjectCellLayout {
         return Frames(iconFrames: iconFrames, titleFrame: titleFrame, subtitleFrame: subtitleFrame, tagFrames: tagFrames)
     }
 
-    /// The row's height: its tallest part between the insets, and at least the minimum height.
+    /// The row's height: its tallest part — or the minimum height, when that is more — between the
+    /// insets. The minimum holds for the content inside the insets, as it did for the stack views the
+    /// cell used to have.
     public static func height(for input: Input) -> CGFloat {
         let tallestPart = max(
             textBlockHeight(for: input),
             input.iconSizes.map(\.height).max() ?? 0,
             input.tagSizes.map(\.height).max() ?? 0
         )
-        return max(input.minimumHeight ?? 0, input.contentInsets.top + tallestPart + input.contentInsets.bottom)
+        return input.contentInsets.top + max(input.minimumHeight ?? 0, tallestPart) + input.contentInsets.bottom
     }
 
     /// The height a single-line `Label` gives a line of `font`, measured once per font. No formula

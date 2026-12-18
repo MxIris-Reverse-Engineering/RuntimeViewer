@@ -579,7 +579,8 @@ shape it has.
 `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/`, registered as a `@Dependency` singleton (root
 `AGENTS.md`, *Singletons & Dependency Injection*). Current examples:
 - `AppearanceController` — observes `settings.general.appearance` and updates `NSApp.appearance`
-- `DebugMenuController` — installs the Debug menu and owns the Export Logs flow; the entries themselves come from RuntimeViewerAppCore's `ApplicationLogs`, shared with the iOS apps. In a Debug build the menu also has Responder Debugger, which shows and hides AppKitPlus's `NSResponderDebugPanel` — the responder chain, the key view loop and the view under the mouse, in a panel that never takes key status, so it is the tool for a first responder parked in the wrong place
+- `DebugMenuController` — installs the Debug menu and owns the Export Logs flow; the entries themselves come from RuntimeViewerAppCore's `ApplicationLogs`, shared with the iOS apps. In a Debug build the menu also has Responder Debugger, which shows and hides AppKitPlus's `NSResponderDebugPanel` — the responder chain, the key view loop and the view under the mouse, in a panel that never takes key status, so it is the tool for a first responder parked in the wrong place; and the sidebar's scrolling measurements below
+- `SidebarScrollingBenchmarkController` (Debug builds only) — Debug ▸ Measure Sidebar Scrolling and Record Sidebar Frames for 10 Seconds, and the same measurement started from the command line for a Mac nobody is at (*Measuring a List's Scrolling*)
 - `HelperServiceVersionChecker` — runs the helper version probe and presents reinstall alerts
 - `UpdaterService` — owns the Sparkle updater lifecycle
 - `MainMenuController` — assembles the main menu in code (the replacement for `MainMenu.xib`)

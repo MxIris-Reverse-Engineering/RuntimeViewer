@@ -72,13 +72,25 @@ struct RuntimeObjectCellLayoutTests {
         #expect(frames.titleFrame == NSRect(x: 26, y: 4, width: 234, height: 16))
     }
 
-    @Test("the height is the tallest part between the insets, and at least the minimum height")
+    @Test("the height is the tallest part, or the minimum height when that is more, between the insets")
     func height() {
         let insets = NSEdgeInsets(top: 2, left: 0, bottom: 3, right: 0)
         #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 21)
-        #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 24)
+        #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 29)
+        #expect(RuntimeObjectCellLayout.height(for: .init(minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 24)
         #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16, subtitleLineHeight: 14)) == 37)
         #expect(RuntimeObjectCellLayout.height(for: .init(iconSizes: [NSSize(width: 20, height: 20)], titleLineHeight: 16)) == 20)
+    }
+
+    @Test("a line's height does not depend on the font's weight", arguments: [10.0, 11.0, 12.0, 13.0, 14.0])
+    func lineHeightIgnoresWeight(pointSize: Double) {
+        let regularLineHeight = RuntimeObjectCellLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: .regular))
+        for weight in [NSFont.Weight.medium, .semibold, .bold] {
+            #expect(
+                RuntimeObjectCellLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: weight)) == regularLineHeight,
+                "\(pointSize) pt \(weight.rawValue)"
+            )
+        }
     }
 
     @Test("the line height is what a single-line label gives the same font", arguments: [10.0, 11.0, 12.0, 13.0, 14.0])

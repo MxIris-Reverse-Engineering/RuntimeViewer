@@ -79,9 +79,16 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
     override func setup() {
         super.setup()
 
+        hierarchy {
+            primaryIconImageView
+            secondaryIconImageView
+            tertiaryIconImageView
+            titleLabel
+            subtitleLabel
+        }
+        // Placed by frame in `layout()`; nothing here takes part in Auto Layout.
         for subview in [primaryIconImageView, secondaryIconImageView, tertiaryIconImageView, titleLabel, subtitleLabel] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = true
-            addSubview(subview)
         }
 
         primaryIconImageView.do {
@@ -174,7 +181,9 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
             let tagButton = TagButton()
             tagButton.customTooltipStyle = .runtimeObjectCell
             tagButton.translatesAutoresizingMaskIntoConstraints = true
-            addSubview(tagButton)
+            hierarchy {
+                tagButton
+            }
             tagButtons.append(tagButton)
         }
         for (index, tagButton) in tagButtons.enumerated() {
@@ -234,8 +243,9 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
         )
     }
 
-    /// A row's text is set in one font throughout (`RowText`), so its first character's font is
-    /// the line's.
+    /// A row's text is set at one size throughout (`RowText`); a filter's emphasized runs change only
+    /// the weight, which leaves a line's height alone (`RuntimeObjectCellLayoutTests`), so the first
+    /// character's font gives the line's height.
     private static func lineHeight(of text: NSAttributedString, fallbackFont: NSFont?) -> CGFloat {
         let font = text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont : nil
         return RuntimeObjectCellLayout.lineHeight(of: font ?? fallbackFont ?? .systemFont(ofSize: NSFont.systemFontSize))

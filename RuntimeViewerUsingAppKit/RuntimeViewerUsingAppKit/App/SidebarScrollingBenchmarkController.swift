@@ -261,14 +261,14 @@ extension SidebarScrollingBenchmarkController: NSMenuItemValidation {
     }
 }
 
-private extension LogCategory {
-    static let sidebarScrollBenchmark = LogCategory("SidebarScrollBenchmark", prefixesMessages: true)
-}
-
 // MARK: - Dependencies
 
 extension DependencyValues {
     @DependencyEntry(liveValue: MainActor.assumeIsolated { SidebarScrollingBenchmarkController.shared })
     var sidebarScrollingBenchmarkController: SidebarScrollingBenchmarkController
+}
+
+private extension LogCategory {
+    static let sidebarScrollBenchmark = LogCategory("SidebarScrollBenchmark", prefixesMessages: true)
 }
 #endif
