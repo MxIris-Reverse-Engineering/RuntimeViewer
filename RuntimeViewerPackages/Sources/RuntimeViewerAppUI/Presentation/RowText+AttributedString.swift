@@ -68,6 +68,56 @@ public struct RowTextStyle {
     }
 }
 
+#if os(macOS)
+extension RowTextStyle {
+    /// A result of Open Quickly — the start page's field and File › Open Quickly…'s bar — as Xcode
+    /// 27.2's Open Quickly list draws a result's name (`IDEOpenQuicklyPrimaryTableCellView` and
+    /// `IDEOpenQuicklyFilterMatchFormatter` in IDEKit, the filter result colours of DVTUserInterfaceKit's
+    /// `DVTTheme`; `/Volumes/RE/Xcode/27.2-27B52/README.md`, "Open Quickly results row" §3 and §5): the
+    /// system font with monospaced digits at 17 points, −0.2 points of tracking, cut in the middle.
+    /// What the query matched is medium, in the text colour, and the rest regular, in the secondary
+    /// label colour; a name nothing matched is regular in the label colour. On a selected row — Xcode
+    /// gives its cells the emphasized background style there — the match is in the selected control
+    /// text colour and the rest in that colour at 75 %. The row's own font size is not used.
+    public static func openQuicklyResult(isSelected: Bool) -> RowTextStyle {
+        RowTextStyle { role, _ in
+            let font: NSFont
+            let color: NSColor
+            switch role {
+            case .emphasized:
+                font = OpenQuicklyResultText.matchFont
+                color = isSelected ? .alternateSelectedControlTextColor : .textColor
+            case .secondary, .tertiary, .unresolved:
+                font = OpenQuicklyResultText.font
+                color = isSelected ? OpenQuicklyResultText.selectedUnmatchedColor : .secondaryLabelColor
+            case .primary, .hitLine:
+                font = OpenQuicklyResultText.font
+                color = isSelected ? .alternateSelectedControlTextColor : .labelColor
+            }
+            return [
+                .font: font,
+                .foregroundColor: color,
+                .tracking: OpenQuicklyResultText.tracking,
+                .paragraphStyle: OpenQuicklyResultText.paragraphStyle,
+            ]
+        }
+    }
+}
+
+/// The text of an Open Quickly result's name (`RowTextStyle.openQuicklyResult(isSelected:)`).
+private enum OpenQuicklyResultText {
+    static let font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .regular)
+    static let matchFont = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .medium)
+    static let selectedUnmatchedColor = NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.75)
+    static let tracking: CGFloat = -0.2
+    static let paragraphStyle: NSParagraphStyle = {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineBreakMode = .byTruncatingMiddle
+        return paragraphStyle
+    }()
+}
+#endif
+
 extension RowText {
     /// The text in `style`'s fonts and colours, run by run.
     public func attributedString(in style: RowTextStyle) -> NSAttributedString {

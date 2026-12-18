@@ -1,6 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 import Testing
+import RuntimeViewerUI
 @testable import RuntimeViewerAppCore
 @testable import RuntimeViewerAppUI
 
@@ -52,6 +53,33 @@ struct IconDescriptorRenderingTests {
     func anUnknownEngineIDDrawsThePlaceholder() {
         let image = IconDescriptor.runtimeEngine(engineID: "no-such-engine").image
         #expect(image.tiffRepresentation == NSWorkspace.shared.icon(for: .unixExecutable).tiffRepresentation)
+    }
+
+    /// At the start of an Open Quickly result's path a picture takes Xcode's 12-point square, the
+    /// layout size of the path's icon attachment.
+    @Test("a picture at the start of a line of text is drawn in the square it is given")
+    func pictureInLineIsDrawnInItsSquare() {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .bold, scale: .small)
+
+        let engineIcon = IconDescriptor.runtimeEngine(engineID: "no-such-engine").inlineImage(symbolConfiguration: configuration, pictureSide: 12)
+        let glyph = IconDescriptor.runtimeObject(.swift(.type(.struct)), size: 24).inlineImage(symbolConfiguration: configuration, pictureSide: 12)
+
+        #expect(engineIcon.size == NSSize(width: 12, height: 12))
+        #expect(glyph.size == NSSize(width: 12, height: 12))
+    }
+
+    /// A machine's glyph is a wide symbol — a Mac Studio's is 19 × 11 — which a square would shrink to
+    /// a sliver beside 15-point text; Xcode puts a symbol in a path at the text's point size instead.
+    @Test("a symbol at the start of a line of text keeps its proportions at the configuration's size")
+    func symbolInLineKeepsItsProportions() throws {
+        let symbol = try #require(NSImage(systemSymbolName: "macstudio", accessibilityDescription: nil))
+        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .bold, scale: .small)
+
+        let image = IconDescriptor.inlineImage(for: .symbol(symbol), symbolConfiguration: configuration, pictureSide: 12)
+        let expectedImage = try #require(symbol.withSymbolConfiguration(configuration))
+
+        #expect(image.size == expectedImage.size)
+        #expect(image.size.width > 12)
     }
 
     @Test("each colour descriptor resolves to the colour it names", arguments: [

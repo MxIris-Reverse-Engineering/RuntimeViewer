@@ -5,6 +5,7 @@ import RuntimeViewerCommunication
 import RuntimeViewerEngineManagement
 #if os(macOS)
 import AppKit
+import RuntimeViewerUI
 #else
 import UIKit
 #endif
@@ -75,6 +76,43 @@ extension IconDescriptor {
     }
     #endif
 }
+
+#if os(macOS)
+extension IconDescriptor {
+    /// The icon at the start of a line of text — an Open Quickly result's path — as Xcode 27.2 puts a
+    /// path's first icon in its text (`_IDEAppendIconToAttributedString`, IDEKit 0x2A971C;
+    /// `/Volumes/RE/Xcode/27.2-27B52/README.md`, "Open Quickly results row" §6): a symbol, such as the
+    /// glyph of an engine's machine, at its own proportions with `symbolConfiguration` applied over
+    /// its own configuration, so that it keeps its palette; any other icon — an app's, a file's, an
+    /// object's — in a square of `pictureSide` points, Xcode's attachment's layout size.
+    @MainActor
+    public func inlineImage(symbolConfiguration: NSImage.SymbolConfiguration, pictureSide: CGFloat) -> NSImage {
+        let icon: RuntimeSourcePicker.Icon
+        if case .runtimeEngine(let engineID) = self {
+            @Dependency(\.runtimeEngineIconProvider) var runtimeEngineIconProvider
+            icon = runtimeEngineIconProvider.sourcePickerIcon(forEngineID: engineID)
+        } else {
+            icon = .image(image(size: pictureSide))
+        }
+        return Self.inlineImage(for: icon, symbolConfiguration: symbolConfiguration, pictureSide: pictureSide)
+    }
+
+    /// `icon` at the start of a line of text: a symbol configured, a picture in the square.
+    static func inlineImage(for icon: RuntimeSourcePicker.Icon, symbolConfiguration: NSImage.SymbolConfiguration, pictureSide: CGFloat) -> NSImage {
+        switch icon {
+        case .symbol(let symbol):
+            // `withSymbolConfiguration(_:)` replaces the configuration rather than adding to it, so
+            // this one is applied over the symbol's own first, as the runtime source picker does.
+            return symbol.withSymbolConfiguration(symbol.symbolConfiguration.applying(symbolConfiguration)) ?? symbol
+        case .image(let picture):
+            // A copy: the picture may be shared, and its size is what the view lays it out at.
+            let sizedPicture = (picture.copy() as? NSImage) ?? picture
+            sizedPicture.size = NSSize(width: pictureSide, height: pictureSide)
+            return sizedPicture
+        }
+    }
+}
+#endif
 
 extension FindResultSymbol {
     /// The symbol, at the size and weight the Find navigator draws it at.
