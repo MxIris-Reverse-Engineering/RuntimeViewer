@@ -35,6 +35,18 @@ struct RuntimeObjectCellLayoutTests {
         #expect(frames.titleFrame == NSRect(x: 22, y: 4, width: 198, height: 16))
     }
 
+    @Test("parts of fractional widths still start on whole points")
+    func fractionalWidthsStartOnWholePoints() {
+        let frames = RuntimeObjectCellLayout.frames(
+            in: Self.rowBounds,
+            for: .init(iconSizes: [NSSize(width: 16.5, height: 16)], tagSizes: [NSSize(width: 30.4, height: 16), NSSize(width: 20.3, height: 16)], titleLineHeight: 16)
+        )
+        let origins = frames.iconFrames.map(\.minX) + frames.tagFrames.map(\.minX) + [frames.titleFrame.minX]
+        #expect(origins.allSatisfy { $0 == $0.rounded() }, "\(origins)")
+        #expect(frames.titleFrame.width == frames.titleFrame.width.rounded(), "\(frames.titleFrame.width)")
+        #expect(frames.titleFrame.maxX + RuntimeObjectCellLayout.itemSpacing <= frames.tagFrames[0].minX)
+    }
+
     @Test("a row too narrow for its title leaves the title no width rather than a negative one")
     func narrowRow() {
         let frames = RuntimeObjectCellLayout.frames(

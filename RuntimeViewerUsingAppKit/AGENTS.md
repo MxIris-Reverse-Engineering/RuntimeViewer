@@ -401,8 +401,8 @@ cell-reuse code) for data already produced by an Rx pipeline.
   (`Documentations/Evolutions/0005-cellvm-appearance-single-observed.md`). `SidebarRootCellViewModel` and
   `ReportCellViewModel` are the references.
   - **Rows drawn by `RuntimeObjectCellView` have no relay at all.** Its view models
-    (`RuntimeObjectCellDisplayable`: the sidebar's object rows, the type picker's and three Inspector
-    pages') keep `appearance` a plain property and a `RuntimeObjectCellAppearanceObserver`, one slot the
+    (`RuntimeObjectCellDisplayable`: the sidebar's object rows, the type picker's, and the rows of four
+    Inspector pages, which three view models serve) keep `appearance` a plain property and a `RuntimeObjectCellAppearanceObserver`, one slot the
     bound cell fills; a view model whose appearance changes calls `appearanceObserver.notify(_:)` after
     publishing, one whose appearance is fixed at `init` makes it a `let`. A relay with its lock for every
     row first shown, and a subscription for every bind, cost about a millisecond of each frame while a

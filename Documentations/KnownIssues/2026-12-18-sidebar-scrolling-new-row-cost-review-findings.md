@@ -39,3 +39,13 @@
 | SS.15 | 测帧控制器文件里 `private extension LogCategory` 后面还跟着 `extension DependencyValues`，不合根 `AGENTS.md`「declare it in a `private extension LogCategory` at the end of the file」 | Suggestion | 能：读文件 | 已修：挪到文件末尾 | — |
 | SS.16 | 生命周期控制器清单没提 Debug 菜单新加的两项，也没收 `SidebarScrollingBenchmarkController` | Suggestion | 能：读 `RuntimeViewerUsingAppKit/AGENTS.md` 那一节 | 已修：两处都补上 | — |
 
+## 第三轮（最后一轮）
+
+第一部分结论 issues：没有严重级，1 条一般级、2 条建议。复核：SS.2 的剩余部分与 SS.9–SS.16 全部确认修好。这一轮的三条修了，没有下一轮再看过。
+
+| ID | 发现 | 严重度 | 复现 | 处理 | 重新判断的条件 |
+|---|---|---|---|---|---|
+| SS.17 | 落地步骤 1 的行为清单里两个名字不是实际测试名，第五个测试没列 | Minor | 能：对照 `FrameTimingSummaryTests.swift` | 已修（未复审）：改为五个实际测试名 | — |
+| SS.18 | `RuntimeObjectCellLayout` 的注释与提案说起点取整到点，代码只取整了 y；宽度带小数的标签会落在半点上 | Suggestion | 能：标签宽 30.4 时标签与标题的 x 带小数 | 已修（未复审）：所有起点与标题宽度取整。回归测试 `parts of fractional widths still start on whole points`，改前红 | — |
+| SS.19 | `RuntimeViewerUsingAppKit/AGENTS.md` 把用这种行的 Inspector 页说成三个，实际是四个页面、三个 view model | Suggestion | 能：读该段 | 已修（未复审）：写明四个页面、三个 view model | — |
+

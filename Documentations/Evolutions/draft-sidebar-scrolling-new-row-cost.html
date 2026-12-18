@@ -180,7 +180,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> 侧边栏拖滚动条不再掉帧：让每个新行更便宜</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-draft">Draft</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-sidebar-scrolling-new-row-cost.md</code></dd></div>
@@ -304,6 +304,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>App/SidebarScrollingBenchmarkController.swift</code></td><td><span class="tag tag-added">新增（已完成）</span></td><td>Debug 菜单两项、启动参数的无人值守测量、写日志与弹窗</td><td>用户与 agent 都能在真 App 里测</td><td class="numeric">1</td></tr>
       <tr><td><code>App/DebugMenuController.swift</code></td><td><span class="tag tag-changed">修改（已完成）</span></td><td>Debug 版加两项菜单，启动时转交无人值守测量</td><td>入口</td><td class="numeric">1</td></tr>
       <tr><td><code>Main/MainWindowController.swift</code> · <code>MainWindow</code></td><td><span class="tag tag-changed">修改</span></td><td>初始化时 <code>autorecalculatesKeyViewLoop = true</code>，注释写明逆向依据</td><td>新行不再立刻排焦点顺序</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/MainWindowKeyViewLoopTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>读 App 源码，核对 <code>MainWindow.init()</code> 打开了按需重算</td><td>App 没有测试目标；删掉那一行要有测试变红</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerUI/AppKit/RuntimeObjectCellLayout.swift</code></td><td><span class="tag tag-added">新增</span></td><td>由内边距、图标、标签、文字行高算出 frame 与高度；按字体算行高</td><td>手算布局的几何能单测</td><td class="numeric">3</td></tr>
       <tr><td><code>RuntimeViewerAppUITests/RuntimeObjectCellLayoutTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>frame、截断、居中、最小高度；行高与 <code>Label</code> 一致</td><td>防视觉回归</td><td class="numeric">3</td></tr>
       <tr><td><code>Base/RuntimeObjectCellView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉三个 stack view 与约束，<code>layout()</code> 用 <code>RuntimeObjectCellLayout</code>，<code>intrinsicContentSize</code> 报高度；绑定改为观察者；<code>tagClicked</code> 换成 <code>tagClickHandler</code></td><td>方案 2、3</td><td class="numeric">3、4</td></tr>
@@ -313,8 +314,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td>类型选择器与 Inspector 三个 cell ViewModel</td><td><span class="tag tag-changed">修改</span></td><td><code>appearance</code> 改为 <code>let</code>，加 <code>appearanceObserver</code>，删掉 <code>appearanceDriver</code></td><td>协议变了</td><td class="numeric">4</td></tr>
       <tr><td><code>Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>cell 提供者设 <code>tagClickHandler</code>，不再订阅 <code>tagClicked</code></td><td>每次绑定不再建 Rx 订阅</td><td class="numeric">4</td></tr>
       <tr><td><code>RuntimeViewerAppCoreTests/RuntimeObjectCellAppearanceObserverTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>通知、只通知变化、旧 cell 晚停观察不清掉新 cell、所有者释放后不通知</td><td>方案 3 的契约</td><td class="numeric">4</td></tr>
-      <tr><td><code>SidebarFilterRelayMaterializationTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删掉对象树的两个 relay 用例，改为「过滤只通知已绑定的行」；镜像列表用例不变</td><td>守护目标从 relay 变成观察者</td><td class="numeric">4</td></tr>
-      <tr><td><code>SidebarOutlinePerformanceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>照搬的 cell 改用观察者 API</td><td>协议变了</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarFilterRelayMaterializationTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>对象树的两个 relay 用例改为三个：批量路径不登记观察者、绑定只登记被绑定的行、过滤改变的行把最终外观告诉观察它的 cell；镜像列表用例不变</td><td>守护目标从 relay 变成观察者</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarOutlinePerformanceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>照搬的 cell 改用观察者 API 与 <code>tagClickHandler</code>，注明它是改动前的旧 cell</td><td>协议变了</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarCellAppearanceTests.swift</code>、<code>SidebarFilterPerformanceBaselineTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>计数外观变化的两个计数器改经 <code>appearanceObserver</code> 计数</td><td>原先订阅的 <code>$appearance</code> 没有了</td><td class="numeric">4</td></tr>
       <tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>对象行不用 <code>@RxObserved</code>；第 5 条的例外；主窗口的 <code>autorecalculatesKeyViewLoop</code> 不能关；「量列表滚动」一段</td><td>规则跟着改</td><td class="numeric">5</td></tr>
       <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案；后续项表两行指向本提案</td><td>索引</td><td class="numeric">5</td></tr>
       <tr><td>本提案与网页版</td><td><span class="tag tag-added">新增</span></td><td>—</td><td>—</td><td class="numeric">5</td></tr>
@@ -327,8 +329,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h2>提议方案</h2>
   <ol>
     <li><strong>主窗口按需重算焦点顺序。</strong><code>MainWindow</code> 初始化时打开 <code>autorecalculatesKeyViewLoop</code>。AppKit 由此不再给每个新行立刻排焦点顺序，按 Tab 时才整窗口重算；顺序改由窗口按几何位置排，规则与每个视图的默认顺序相同，RV 没有手动设置过焦点链。</li>
-    <li><strong>对象行的 cell 手算布局。</strong><code>RuntimeObjectCellView</code> 去掉两个 stack view 和全部约束，在 <code>layout()</code> 里按 frame 摆放：图标从左到右、间距 6；标签靠右、彼此间距 4；标题（连同副标题，行距 2）占中间剩下的宽度，过长截断；图标与文字块整体竖直居中。几何放进纯值类型 <code>RuntimeObjectCellLayout</code>（RuntimeViewerUI）；cell 经 <code>intrinsicContentSize</code> 报高度，自动行高的 Inspector 页与类型选择器照常；<code>minimumHeight</code>、<code>contentInsets</code>、<code>primaryIconFrame</code> 不变；行高按字体算，由测试核对与 <code>Label</code> 一致。</li>
-    <li><strong>cell 不再经 Rx 订阅外观。</strong><code>RuntimeObjectCellDisplayable</code> 改为要求 <code>appearance</code> 与 <code>appearanceObserver</code>（单观察者槽：所有者弱引用加一个闭包）。五个 cell ViewModel 的 <code>appearance</code> 改为普通属性，侧边栏对象行变化时通知观察者，其余四个从不变化；<code>appearanceDriver</code> 删除。cell 绑定时让上一个 ViewModel 停止通知自己（仅当观察者仍是自己），再应用当前外观、登记为新观察者。标签点击改为 cell 上的闭包。</li>
+    <li><strong>对象行的 cell 手算布局。</strong><code>RuntimeObjectCellView</code> 去掉两个 stack view 和全部约束，在 <code>layout()</code> 里按 frame 摆放：图标从左到右、间距 6；标签靠右、彼此间距 4；标题（连同副标题，行距 2）占中间剩下的宽度，过长截断；图标与文字块整体竖直居中。几何放进 <code>RuntimeObjectCellLayout</code>（RuntimeViewerUI 里的命名空间 <code>enum</code>）；标题占满留给它的宽度（画出来一样，省掉量文字，提示文字的感应区随之覆盖标题右侧空白）；cell 经 <code>intrinsicContentSize</code> 报高度，自动行高的 Inspector 页与类型选择器照常；<code>minimumHeight</code>（管内边距以内的内容）、<code>contentInsets</code>、<code>primaryIconFrame</code> 不变；行高用模板 <code>Label</code> 按字体量一次并缓存，由测试核对与 <code>Label</code> 一致、与字重无关。</li>
+    <li><strong>cell 不再经 Rx 订阅外观。</strong><code>RuntimeObjectCellDisplayable</code> 改为要求 <code>appearance</code> 与 <code>appearanceObserver</code>（单观察者槽：所有者弱引用加一个闭包）。五个 cell ViewModel 的 <code>appearance</code> 改为普通属性，侧边栏对象行变化时通知观察者，其余四个从不变化；<code>appearanceDriver</code> 删除；外观必须在主线程发布。cell 绑定时让上一个 ViewModel 停止通知自己（仅当观察者仍是自己），再应用当前外观、登记为新观察者。标签点击改为 cell 上的闭包 <code>tagClickHandler</code>，每次绑定由 cell 提供者设置。</li>
     <li><strong>测帧工具（已完成）。</strong>Debug 菜单的 Measure Sidebar Scrolling 与 Record Sidebar Frames for 10 Seconds；启动参数 <code>-SidebarScrollBenchmarkImage &lt;镜像名&gt; [-SidebarScrollBenchmarkQuitsWhenDone YES]</code> 无人值守测量并写日志。</li>
   </ol>
   <h3>非目标</h3>
@@ -347,8 +349,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <details open>
     <summary>RuntimeObjectCellLayout（RuntimeViewerUI）</summary>
     <div class="details-body">
-<pre><code><span class="token-keyword">public struct</span> <span class="token-type">RuntimeObjectCellLayout</span> {
-    <span class="token-keyword">public struct</span> <span class="token-type">Input</span> {
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">RuntimeObjectCellLayout</span> {
+    <span class="token-keyword">public struct</span> <span class="token-type">Input</span>: <span class="token-type">Equatable</span> {
         <span class="token-keyword">public var</span> contentInsets: <span class="token-type">NSEdgeInsets</span>
         <span class="token-keyword">public var</span> minimumHeight: <span class="token-type">CGFloat</span>?
         <span class="token-keyword">public var</span> iconSizes: [<span class="token-type">NSSize</span>]      <span class="token-comment">// shown icons, leading to trailing</span>
@@ -367,11 +369,11 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <span class="token-keyword">public static let</span> lineSpacing: <span class="token-type">CGFloat</span> = <span class="token-number">2</span>
     <span class="token-keyword">public static func</span> frames(in bounds: <span class="token-type">NSRect</span>, for input: <span class="token-type">Input</span>) -&gt; <span class="token-type">Frames</span>
     <span class="token-keyword">public static func</span> height(for input: <span class="token-type">Input</span>) -&gt; <span class="token-type">CGFloat</span>
-    <span class="token-keyword">public static func</span> lineHeight(of font: <span class="token-type">NSFont</span>) -&gt; <span class="token-type">CGFloat</span>
+    <span class="token-keyword">@MainActor public static func</span> lineHeight(of font: <span class="token-type">NSFont</span>) -&gt; <span class="token-type">CGFloat</span>  <span class="token-comment">// measured by a Label, cached per font</span>
 }</code></pre>
       <ul>
-        <li><code>frames(in:for:)</code> 在不翻转的坐标里算：内容区是 bounds 去掉 <code>contentInsets</code>；图标从左排、标签从右排，都竖直居中；文字块竖直居中，宽度是两者之间剩下的部分，不足时为 0；x、y 取整到点。</li>
-        <li><code>height(for:)</code> = <code>max(minimumHeight ?? 0, insets.top + insets.bottom + max(文字块高度, 最高的图标))</code>。</li>
+        <li><code>frames(in:for:)</code> 在不翻转的坐标里算：内容区是 bounds 去掉 <code>contentInsets</code>；图标从左排、标签从右排，都竖直居中；文字块竖直居中，宽度是两者之间剩下的部分，不足时为 0；所有起点与标题宽度取整到点。</li>
+        <li><code>height(for:)</code> = <code>insets.top + max(minimumHeight ?? 0, max(文字块高度, 最高的图标与标签)) + insets.bottom</code>。</li>
         <li>cell 在 <code>apply(_:)</code> 末尾算新高度，变了才 <code>invalidateIntrinsicContentSize()</code>，并 <code>needsLayout = true</code>；标题字体取富文本第一个字符的字体。子视图 <code>translatesAutoresizingMaskIntoConstraints = true</code>，cell 不加约束。</li>
       </ul>
     </div>
@@ -459,18 +461,30 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="steps">
   <h2>落地步骤</h2>
   <ol>
-    <li><strong>测帧工具（已完成）</strong> —— 改动地图第 1–5 行。验收：<code>FrameTimingSummaryTests</code> 全过；MacBook 无人值守测 UIKitCore 与 libdispatch 各两次。证据：5 个测试全过；UIKitCore 拖滑块每 4 秒丢 13–18 帧、卡顿率 52–71 ms/s，libdispatch 丢 0 帧。</li>
-    <li><strong>主窗口按需重算焦点顺序</strong> —— 第 6 行。验收：拖滑块中位不高于基线，其他滚法不变差；要你看：主窗口里 Tab、Shift-Tab 按位置在侧边栏、过滤框、内容区之间移动。</li>
-    <li><strong>对象行 cell 手算布局</strong> —— 第 7–9 行。验收：<code>RuntimeObjectCellLayoutTests</code> 全过；拖滑块中位不高于 11.2 ms、丢帧不多于 12；侧边栏截图改前改后看不出差别；要你看：Inspector 四页与类型选择器的行高、对齐不变。</li>
-    <li><strong>cell 不经 Rx 订阅外观</strong> —— 第 9–17 行。验收：观察者、过滤与性能测试全过，App 编译通过；要你看：过滤时命中的字仍高亮，点 Private 标签仍弹出 popover。</li>
-    <li><strong>检查点 C1：三项合起来</strong> —— 依赖 2、3、4。验收：UIKitCore 拖滑块中位不高于 9.5 ms、每段丢帧不多于 6、卡顿率不高于 25 ms/s；其他滚法与 libdispatch 不比基线差；要你看：在你那台 Debug 版拖上万行列表的滑块，手感接近一百行的列表。</li>
-    <li><strong>文档</strong> —— 第 18–20 行。验收：审阅 diff。</li>
+    <li><strong>测帧工具</strong>（已完成）。证据：5 个单测通过；UIKitCore 拖滑块每 4 秒丢 13–18 帧、卡顿率 52–71 ms/s，libdispatch 丢 0 帧。</li>
+    <li><strong>主窗口按需重算焦点顺序</strong>（已完成）。证据：<code>MainWindowKeyViewLoopTests</code> 通过（删掉调用会红）；MacBook 两轮拖滑块中位 11.2–12.4 ms、丢 9–18 帧（基线 12.0–13.1 / 13–16），其他滚法不丢帧。</li>
+    <li><strong>对象行 cell 手算布局</strong>（已完成，与步骤 4 同一提交）。证据：<code>RuntimeObjectCellLayoutTests</code> 9 个测试通过（自审后补的小数宽度取整、最小高度两条在改前的代码上红）；Tuist 工程编整个 App 通过。</li>
+    <li><strong>cell 不经 Rx 订阅外观</strong>（已完成）。证据：观察者与过滤相关的测试全过，AppCore 全套里的失败单独重跑全过；<code>SidebarOutlinePerformanceTests</code> 编译通过（默认不跑）；App 编译通过。</li>
+    <li><strong>检查点 C1</strong>（已完成，目视待你看）。证据：改前改后两个构建交替测，改后拖滑块中位 7.5–8.1 ms、丢 0–1 帧、卡顿率 0–4 ms/s，同时段改前 11.5–13.2 ms、丢 11–31 帧、46–129 ms/s。要你看：拖上万行列表的滑块的手感；行的外观；Inspector 四页与类型选择器；过滤高亮与 Private 标签 popover；Tab 顺序。</li>
+    <li><strong>文档</strong>（已完成）。<code>RuntimeViewerUsingAppKit/AGENTS.md</code> 的规则与「Measuring a List's Scrolling」、两份索引、自审记录。</li>
   </ol>
 </section>
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <p>MacBook Pro M2 Pro、macOS 27.2.1、60 Hz、Debug 版；改前（只有测帧工具）与改后交替在同一时段测，每段拖滑块 4 秒。负载陡增时段的两轮不计。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th></th><th>忙碌中位</th><th>p95</th><th>超预算帧</th><th>丢帧</th><th>卡顿率</th></tr></thead>
+    <tbody>
+      <tr><td>UIKitCore 8,551 行，改前</td><td class="numeric">11.5–13.2 ms</td><td class="numeric">22.0–25.2 ms</td><td class="numeric">28–47</td><td class="numeric">11–31</td><td class="numeric">46–129 ms/s</td></tr>
+      <tr><td>UIKitCore 8,551 行，改后</td><td class="numeric">7.5–8.1 ms</td><td class="numeric">12.4–14.3 ms</td><td class="numeric">1–4</td><td class="numeric">0–1</td><td class="numeric">0–4 ms/s</td></tr>
+      <tr><td>libdispatch 78 行，改前</td><td class="numeric">11.3–11.4 ms</td><td class="numeric">13.2–13.6 ms</td><td class="numeric">0–1</td><td class="numeric">0</td><td class="numeric">0</td></tr>
+      <tr><td>libdispatch 78 行，改后</td><td class="numeric">9.6 ms</td><td class="numeric">10.8–11.1 ms</td><td class="numeric">0–1</td><td class="numeric">0</td><td class="numeric">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>没做的验证：界面目视（MacBook 锁屏截不了图，留给你看）；触控板手势只能用 Record Sidebar Frames 亲手记录；没测 Release 版。</p>
 </section>
 
 <section id="follow-ups">
@@ -484,7 +498,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>5 条，最近一条：不量触控板手势</summary>
+    <summary>13 条，最近一条：C1 改为交替对比</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -495,6 +509,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-18</td><td>可选工序</td><td>用了带验收、做小实验；没用独立方案对比（轻量档）</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>不做按需提示</td><td>小实验里去掉全部提示文字测不出收益，从方案里拿掉，列入非目标</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>不量触控板手势</td><td>合成的手势事件三种投递方式都推不动列表，测帧工具只保留匀速、拖滑块与滚轮</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>Accepted → In Progress</td><td>用户批准，开始实现；带验收照提案跑，在当前会话里实现</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>行高改为量出来</td><td>由字体度量算的公式在 10、11 pt 上比 <code>Label</code> 少 1 pt，改为用模板 <code>Label</code> 按字体量一次并缓存</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>标题占满剩余宽度</td><td>为省掉量文字，标题的 frame 占满图标与标签之间的宽度；提示文字的感应区随之覆盖标题右侧空白</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>步骤 3、4 同一提交</td><td>两步都改 <code>RuntimeObjectCellView.swift</code>；各自的收益已由小实验分别量过</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>第 1、2 轮自审</td><td>第 1 轮 8 条修 7 条（标签点击链路在 App target、没有测试能链接，不修）；第 2 轮 8 条全修，含最小高度恢复为管内边距以内的内容</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>第 3 轮自审</td><td>3 条全修：步骤 1 的行为名、起点与标题宽度取整到点、AGENTS.md 里 Inspector 的页数</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>C1 改为交替对比</td><td>第一次测 C1 时那台机器中途变吵，改为改前改后两个构建在同一时段交替测</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>新文件按平台门控</td><td>RuntimeViewerUI 的新文件照同目录写法包上 <code>#if canImport(AppKit) &amp;&amp; !targetEnvironment(macCatalyst)</code></td></tr>
         </tbody>
       </table>
       </div>

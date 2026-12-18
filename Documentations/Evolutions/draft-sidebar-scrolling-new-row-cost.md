@@ -199,7 +199,7 @@ public enum RuntimeObjectCellLayout {
 }
 ```
 
-- `frames(in:for:)` 在不翻转的坐标里算：内容区是 bounds 去掉 `contentInsets`；图标依次从左边排，竖直居中；标签从右边往左排，竖直居中；文字块（标题，或标题加 2 pt 加副标题）竖直居中，宽度是两者之间剩下的部分，不足时为 0；所有 x、y 取整到点。
+- `frames(in:for:)` 在不翻转的坐标里算：内容区是 bounds 去掉 `contentInsets`；图标依次从左边排，竖直居中；标签从右边往左排，竖直居中；文字块（标题，或标题加 2 pt 加副标题）竖直居中，宽度是两者之间剩下的部分，不足时为 0；所有起点与标题宽度取整到点（宽度带小数的标签与图标也一样）。
 - `height(for:)` = `contentInsets.top + max(minimumHeight ?? 0, max(文字块高度, 图标与标签最高者)) + contentInsets.bottom`。
 - cell 在 `apply(_:)` 里记下标题与副标题的行高（字体取刚生成的富文本第一个字符的字体，`RowText` 整行一个字号；没有文字时取 `Label` 的字体），末尾算出新高度，变了才 `invalidateIntrinsicContentSize()`，并 `needsLayout = true`；`layout()` 读各子视图当前的隐藏状态与图像尺寸、标签按钮的 `intrinsicContentSize`，交给 `frames(in:for:)`。主图标即使没有图像也占位（宽 0 加间距），与 stack view 一致；另两个图标与标签按钮隐藏时不占位。
 - 子视图 `translatesAutoresizingMaskIntoConstraints = true`，cell 自己不加任何约束；表格给 cell 的宽高由行视图决定。
@@ -243,7 +243,7 @@ public protocol RuntimeObjectCellDisplayable: AnyObject {
 
 1. **测帧工具**（已完成）—— 改动地图第 1–5 行
    - 依赖：无
-   - 行为：`frames on time miss nothing`；`an interval counts as a hitch only past one and a half frames`；`work durations give nearest-rank percentiles`；`the scroll turns back at either end of its range`；Debug 菜单的 Measure Sidebar Scrolling 在侧边栏有列表时可用；启动参数能无人值守地打开镜像、测量、写日志、退出
+   - 行为（`FrameTimingSummaryTests`）：`frames on time miss nothing`；`an interval counts as a hitch only past one and a half frames, and misses the frames it ran past`；`work durations give nearest-rank percentiles and the frames over budget`；`no frames give an empty summary`；`the scroll turns back at either end of its range`；Debug 菜单的 Measure Sidebar Scrolling 在侧边栏有列表时可用；启动参数能无人值守地打开镜像、测量、写日志、退出
    - 验收：`swift test --filter FrameTimingSummaryTests` 全过；MacBook 上无人值守测 UIKitCore 与 libdispatch 各两次 → 日志里有各滚法的帧数据，UIKitCore 拖滑块丢帧、libdispatch 不丢
    - 证据：5 个测试全过；UIKitCore 拖滑块每 4 秒丢 13–18 帧、卡顿率 52–71 ms/s，libdispatch 丢 0 帧（见动机）
 
@@ -255,9 +255,9 @@ public protocol RuntimeObjectCellDisplayable: AnyObject {
 
 3. **对象行 cell 手算布局** —— 改动地图第 7–9 行（cell 的布局部分）
    - 依赖：无
-   - 行为（`RuntimeObjectCellLayoutTests`）：`icons sit leading and vertically centred, the title right after them`；`tags sit trailing and the title takes the width between`；`a row too narrow for its title leaves the title no width rather than a negative one`；`a subtitle stacks under the title two points apart, the pair centred`；`the insets move every part in from the edges`；`the height is the tallest part, or the minimum height when that is more, between the insets`；`a line's height does not depend on the font's weight`；`the line height is what a single-line label gives the same font`
+   - 行为（`RuntimeObjectCellLayoutTests`）：`icons sit leading and vertically centred, the title right after them`；`tags sit trailing and the title takes the width between`；`parts of fractional widths still start on whole points`；`a row too narrow for its title leaves the title no width rather than a negative one`；`a subtitle stacks under the title two points apart, the pair centred`；`the insets move every part in from the edges`；`the height is the tallest part, or the minimum height when that is more, between the insets`；`a line's height does not depend on the font's weight`；`the line height is what a single-line label gives the same font`
    - 验收：`swift test --filter RuntimeObjectCellLayoutTests` 全过；App 编译通过；帧数据与步骤 4 一起在 C1 量（两步同一提交，单项的收益见前期调研的小实验）；外观与行高的目视在 C1
-   - 证据：`swift test --filter RuntimeObjectCellLayoutTests` 退出码 0，8 个测试全过（第 2 轮自审后补了字重一条、改了最小高度一条，旧公式下后者红）；Tuist 工程编整个 App 退出码 0。
+   - 证据：`swift test --filter RuntimeObjectCellLayoutTests` 退出码 0，9 个测试全过（自审后补了字重、小数宽度取整两条，改了最小高度一条；后两条在改前的代码上红）；Tuist 工程编整个 App 退出码 0。
 
 4. **cell 不经 Rx 订阅外观** —— 改动地图第 9–17 行（cell 的绑定部分与 AppCore、测试）
    - 依赖：无
@@ -272,7 +272,7 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
      - Inspector 的 Class、Protocol、Relationships、Swift Specialization 四页与特化类型选择器，行高与对齐不变
      - 在侧边栏过滤，命中的字仍高亮；点行上的 Private 标签仍弹出它的 popover
      - 在主窗口按 Tab、Shift-Tab，焦点在侧边栏列表、过滤框、内容区之间按位置顺序移动
-   - 证据：（实现时填）
+   - 证据：MacBook 上 `ab.sh a81074b5 e5ab45ee`（两个构建各复制一份，交替测）。改后两轮拖滑块中位 7.5–8.1 ms、p95 12.4–14.3 ms、每段丢 0–1 帧、卡顿率 0–4 ms/s，同时段的改前 11.5–13.2 / 22–25 / 11–31 / 46–129；匀速、快速与滚轮各段不比改前差；libdispatch 拖滑块中位 11.4 → 9.6 ms，都不丢帧。改后第 1 轮与改前第 2 轮撞上那台机器负载陡增（7–13，连匀速滚动都丢帧），不计。目视各项待你看。
 
 5. **文档** —— 改动地图第 18–20 行
    - 依赖：步骤 2、3、4
@@ -282,7 +282,19 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
 
 ## 实测结果
 
-实现后填写。
+- **最终验证**：`swift test` 跑 RuntimeViewerAppCoreTests 全套（1,293 个，整套并发时有 5 处已知偶发超时，单独重跑全过）与 AppUITests 里不开窗口的布局、帧统计两组，退出码 0；Tuist 工程编整个 App 通过；MacBook 上的原生 Debug 工作区编译通过。会开窗口的 AppUITests 没在用户正在用的 Ultra 上跑。
+- **拖滑块的帧**（MacBook Pro M2 Pro、macOS 27.2.1、60 Hz 屏幕共享显示器、Debug 版；改前是只有测帧工具的构建，与改后交替在同一时段测；每段 4 秒）：
+
+  | | 忙碌中位 | p95 | 超预算帧 | 丢帧 | 卡顿率 |
+  |---|---|---|---|---|---|
+  | UIKitCore 8,551 行，改前 | 11.5–13.2 ms | 22.0–25.2 ms | 28–47 | 11–31 | 46–129 ms/s |
+  | UIKitCore 8,551 行，改后 | 7.5–8.1 ms | 12.4–14.3 ms | 1–4 | 0–1 | 0–4 ms/s |
+  | libdispatch 78 行，改前 | 11.3–11.4 ms | 13.2–13.6 ms | 0–1 | 0 | 0 |
+  | libdispatch 78 行，改后 | 9.6 ms | 10.8–11.1 ms | 0–1 | 0 | 0 |
+
+- **各步单独的效果**：第 2 步单独测时拖滑块中位 11.2–12.4 ms、丢 9–18 帧（基线 12.0–13.1 / 13–16）；第 3、4 步同一提交，单项收益见前期调研的小实验。
+- **与预期不符**：三项合起来比小实验里「四项全开」还好（小实验丢 2–6 帧，这里 0–1）。正式实现与实验版的差别（标签不再放在 stack view 里、行高在应用外观时算好）可能是原因，没有单独量过。没做 Release 版的测量。
+- **没做的验证**：界面的目视（行的外观、Inspector 四页与类型选择器、过滤高亮、标签 popover、Tab 顺序）——MacBook 锁屏截不了图，留给用户看；触控板手势只能用 Record Sidebar Frames 亲手记录。
 
 ## 后续项
 
@@ -304,5 +316,7 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
 | 2026-12-18 | 步骤 3、4 同一提交 | 两步都改 `RuntimeObjectCellView.swift`，拆开提交要部分暂存；各自的收益已由小实验分别量过 |
 | 2026-12-18 | 第 1 轮自审 | 8 条发现，修 7 条（含补 `MainWindowKeyViewLoopTests`），标签点击链路因 App 没有测试目标不修，记进 `Documentations/KnownIssues/2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md` |
 | 2026-12-18 | 第 2 轮自审 | 3 条一般、5 条建议全部处理：各步的「要你看」收进 C1、行为名对齐实际测试名、补证据；最小高度恢复为管内边距以内的内容；cell 改用 `hierarchy {}`；补字重与行高的测试；日志分类挪到文件末尾；生命周期清单补上测帧控制器 |
+| 2026-12-18 | 第 3 轮自审 | 3 条全修：步骤 1 的行为名对齐实际测试名；起点与标题宽度取整到点（宽度带小数的标签原先会落在半点上）；AGENTS.md 里 Inspector 的页数 |
 | 2026-12-18 | C1 改为交替对比 | 第一次测 C1 时那台机器中途变吵（连 libdispatch 的匀速滚动都翻倍），改为改前改后两个构建在同一时段交替测 |
 | 2026-12-18 | 新文件按平台门控 | `CrossPlatformSourceGuardTests` 报 RuntimeViewerUI 的新文件在 iOS 一族构建里导入 AppKit，照同目录写法包上 `#if canImport(AppKit) && !targetEnvironment(macCatalyst)` |
+| 2026-12-18 | 实现完成 | 待用户看过 C1 的目视项后收尾；文档已同批更新（`RuntimeViewerUsingAppKit/AGENTS.md`、两份索引、自审记录），用户手册不涉及；配套文档与术语表留到收尾时判断 |

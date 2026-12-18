@@ -537,4 +537,5 @@ when picking up follow-up work.
   lives in the app target that no test links). `SS.9`–`SS.16` from the second round, all fixed: the manual
   checks gathered into the checkpoint, the steps' evidence and test names, `hierarchy {}`, the minimum height
   kept inside the insets as before, line heights pinned across weights, a log category's place, and the
-  lifecycle controller list.
+  lifecycle controller list. `SS.17`–`SS.19` from the third and last round, fixed and not reviewed again:
+  test names in the proposal, frame origins rounded to whole points, a page count in `AGENTS.md`.

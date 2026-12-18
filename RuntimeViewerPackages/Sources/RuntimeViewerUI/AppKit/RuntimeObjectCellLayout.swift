@@ -16,8 +16,8 @@ import UIFoundation
 /// difference: the title takes the whole width left to it rather than its text's, which draws the
 /// same and spares measuring the text.
 ///
-/// Coordinates are a view's that is not flipped, as a table cell is not; every origin is rounded
-/// to a whole point.
+/// Coordinates are a view's that is not flipped, as a table cell is not; every origin, and the
+/// title's width, is rounded to a whole point, as Auto Layout put the stack views' on whole points.
 public enum RuntimeObjectCellLayout {
     public struct Input: Equatable {
         public var contentInsets: NSEdgeInsets
@@ -92,23 +92,25 @@ public enum RuntimeObjectCellLayout {
         var leadingX = contentRect.minX
         var iconFrames: [NSRect] = []
         for iconSize in input.iconSizes {
-            iconFrames.append(centeredVertically(width: iconSize.width, height: iconSize.height, x: leadingX, in: contentRect))
+            iconFrames.append(centeredVertically(width: iconSize.width, height: iconSize.height, x: leadingX.rounded(), in: contentRect))
             leadingX += iconSize.width + itemSpacing
         }
+        leadingX = leadingX.rounded()
 
         var tagFrames: [NSRect] = []
         var textTrailingX = contentRect.maxX
         if !input.tagSizes.isEmpty {
             let tagsWidth = input.tagSizes.reduce(0) { $0 + $1.width } + tagSpacing * CGFloat(input.tagSizes.count - 1)
-            var tagX = contentRect.maxX - tagsWidth
+            let tagsStartX = (contentRect.maxX - tagsWidth).rounded(.down)
+            var tagX = tagsStartX
             for tagSize in input.tagSizes {
-                tagFrames.append(centeredVertically(width: tagSize.width, height: tagSize.height, x: tagX, in: contentRect))
+                tagFrames.append(centeredVertically(width: tagSize.width, height: tagSize.height, x: tagX.rounded(), in: contentRect))
                 tagX += tagSize.width + tagSpacing
             }
-            textTrailingX = contentRect.maxX - tagsWidth - itemSpacing
+            textTrailingX = tagsStartX - itemSpacing
         }
 
-        let textWidth = max(0, textTrailingX - leadingX)
+        let textWidth = max(0, (textTrailingX - leadingX).rounded(.down))
         let textTopY = (contentRect.midY + textBlockHeight(for: input) / 2).rounded()
         let titleFrame = NSRect(x: leadingX, y: textTopY - input.titleLineHeight, width: textWidth, height: input.titleLineHeight)
         let subtitleFrame = input.subtitleLineHeight.map { subtitleLineHeight in
