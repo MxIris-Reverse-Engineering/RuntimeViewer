@@ -10,7 +10,8 @@ import DependenciesMacros
 /// Debug ▸ Measure Sidebar Scrolling and Debug ▸ Record Sidebar Frames: times the frames of the
 /// sidebar's list in the main window as it scrolls — the first scrolls the list itself, back and
 /// forth at a steady and at a fast speed, from the top and from the middle, then with trackpad
-/// flicks posted to the app as scroll-wheel events (`ScrollViewScrollingBenchmark`); the second only
+/// flicks and a fast-turned mouse wheel, posted to the app as scroll-wheel events
+/// (`ScrollViewScrollingBenchmark`); the second only
 /// records while the user scrolls it, for ten seconds. Each pass is logged under the
 /// `SidebarScrollBenchmark` category, and the run is shown in an alert on the window.
 ///
@@ -35,6 +36,8 @@ final class SidebarScrollingBenchmarkController: NSObject {
         .init(name: "fast, from the middle", motion: .steady(pointsPerSecond: 6000, startFraction: 0.5), duration: 4),
         .init(name: "trackpad flicks through the window server", motion: .flicks(pointsPerEvent: 40, delivery: .process), duration: 8),
         .init(name: "trackpad flicks through the event queue", motion: .flicks(pointsPerEvent: 40, delivery: .applicationQueue), duration: 8),
+        .init(name: "mouse wheel through the window server", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .process), duration: 8),
+        .init(name: "mouse wheel through the event queue", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .applicationQueue), duration: 8),
     ]
 
     private static let recordingPass = ScrollViewScrollingBenchmark.Pass(name: "recorded while scrolled by hand", motion: .none, duration: 10)
