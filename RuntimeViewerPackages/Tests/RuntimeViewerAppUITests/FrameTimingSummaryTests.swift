@@ -57,18 +57,6 @@ struct FrameTimingSummaryTests {
         #expect(summary.hitchTimeRatio == 0)
     }
 
-    @Test("a flick is a gesture followed by momentum that slows down to nothing")
-    func flick() {
-        let flick = TrackpadFlickSequence(delta: -40, gestureEventCount: 3, momentumDecay: 0.5, smallestMomentumDelta: 4)
-        let phases = flick.events.map { "\($0.gesturePhase)/\($0.momentumPhase)" }
-        #expect(phases == [
-            "began/none", "changed/none", "changed/none", "changed/none", "ended/none",
-            "none/began", "none/continued", "none/continued", "none/continued", "none/ended",
-        ])
-        #expect(flick.events.map(\.delta) == [0, -40, -40, -40, 0, -40, -20, -10, -5, 0])
-        #expect(flick.totalDistance == -195)
-    }
-
     @Test("the scroll turns back at either end of its range", arguments: [
         (0.0, -20.0), (50.0, 30.0), (100.0, 80.0), (150.0, 30.0), (200.0, -20.0), (250.0, 30.0),
     ])

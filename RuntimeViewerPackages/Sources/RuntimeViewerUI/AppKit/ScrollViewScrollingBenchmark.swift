@@ -12,12 +12,12 @@ import QuartzCore
 ///   clip view directly — `scroll(to:)`, then `reflectScrolledClipView(_:)` — and drawing the
 ///   window before the step returns, so the scroll's own work is timed apart (the pass's work
 ///   durations). A short list is scrolled for as long as a long one, so the two can be compared.
-/// - **Flicks**: two-finger flicks on a trackpad (`TrackpadFlickSequence`), posted to the app as
-///   scroll-wheel events, two a frame, so that AppKit's own handling of scroll events — momentum
-///   and responsive scrolling included — does the scrolling, as under the user's fingers. It
-///   flicks one way until a flick no longer moves the list, then the other.
-/// - **Wheel ticks**: a mouse's scroll wheel turned fast, one notch every few frames, posted the
-///   same way: line-based events without phases, which AppKit animates as smooth scrolling.
+/// - **Wheel ticks**: a mouse's scroll wheel turned fast, one notch every few frames, each a
+///   line-based scroll-wheel event handed to the scroll view's `scrollWheel(with:)`, so that
+///   AppKit's own handling of the event — its smooth-scrolling animation included — does the
+///   scrolling. It turns one way until ten notches no longer move the list, then the other.
+///   (Trackpad gestures cannot be measured this way: events carrying a scroll phase, handed to
+///   the scroll view, posted to the app's queue or to its process, never moved the list.)
 ///
 /// A pass that does not scroll (`Motion.none`) only records the frames while something else
 /// scrolls the view, such as the user's trackpad.
@@ -31,30 +31,11 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         /// scrollable range.
         case steady(pointsPerSecond: Double, startFraction: Double)
 
-        /// Trackpad flicks whose gesture moves `pointsPerEvent` an event, delivered as `delivery`
-        /// says.
-        case flicks(pointsPerEvent: Double, delivery: EventDelivery)
-
-        /// A notch of `linesPerTick` lines every `framesBetweenTicks` frames, delivered as
-        /// `delivery` says.
-        case wheelTicks(linesPerTick: Int, framesBetweenTicks: Int, delivery: EventDelivery)
+        /// A notch of `linesPerTick` lines every `framesBetweenTicks` frames.
+        case wheelTicks(linesPerTick: Int, framesBetweenTicks: Int)
 
         /// No scrolling of its own.
         case none
-    }
-
-    /// How a flick's events reach the app.
-    public enum EventDelivery: Equatable, Sendable {
-        /// Through the window server to this process, as a device's events come
-        /// (`CGEvent.postToPid(_:)`).
-        case process
-
-        /// Into the application's own event queue (`NSApplication.postEvent(_:atStart:)`).
-        case applicationQueue
-
-        /// Straight to the scroll view's `scrollWheel(with:)`, past the window's routing of the
-        /// event — where AppKit handles a scroll's phases, its momentum and responsive scrolling.
-        case scrollView
     }
 
     public struct Pass: Equatable, Sendable {
@@ -113,13 +94,6 @@ public final class ScrollViewScrollingBenchmark: NSObject {
 
         var scrolledDistance: CGFloat = 0
 
-        var pendingFlickEvents: [TrackpadFlickSequence.Event] = []
-
-        /// The sign of the next flick's deltas: negative scrolls towards the end of the list.
-        var flickDirection: Double = -1
-
-        var originYAtFlickStart: CGFloat?
-
         var framesUntilNextWheelTick = 0
 
         var wheelTicksSinceDirectionCheck = 0
@@ -130,13 +104,8 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         var originYAtWheelDirectionCheck: CGFloat?
     }
 
-    /// Flick events posted on each frame: a trackpad reports at about twice the rate of a 60 Hz
-    /// display.
-    private static let flickEventsPerFrame = 2
-
-    /// A flick, or a run of `wheelTicksPerDirectionCheck` notches, that moved the list less than
-    /// this ran into an end of it.
-    private static let stuckFlickDistance: CGFloat = 50
+    /// Ten notches that moved the list less than this ran into an end of it.
+    private static let stuckWheelDistance: CGFloat = 50
 
     private static let wheelTicksPerDirectionCheck = 10
 
@@ -240,10 +209,8 @@ public final class ScrollViewScrollingBenchmark: NSObject {
                 scroll(clipView, toOriginY: Self.originY(travelled: travelledDistance, in: range))
                 runningPass.workDurations.append(CACurrentMediaTime() - workStart)
             }
-        case .flicks(let pointsPerEvent, let delivery):
-            postFlickEvents(for: &runningPass, pointsPerEvent: pointsPerEvent, delivery: delivery)
-        case .wheelTicks(let linesPerTick, let framesBetweenTicks, let delivery):
-            postWheelTick(for: &runningPass, linesPerTick: linesPerTick, framesBetweenTicks: framesBetweenTicks, delivery: delivery)
+        case .wheelTicks(let linesPerTick, let framesBetweenTicks):
+            postWheelTick(for: &runningPass, linesPerTick: linesPerTick, framesBetweenTicks: framesBetweenTicks)
         case .none:
             break
         }
@@ -306,33 +273,9 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         return range.lowerBound + (phase <= span ? phase : span * 2 - phase)
     }
 
-    // MARK: - Flicks
-
-    private func postFlickEvents(for runningPass: inout RunningPass, pointsPerEvent: Double, delivery: EventDelivery) {
-        let originY = scrollView.contentView.bounds.origin.y
-        if runningPass.pendingFlickEvents.isEmpty {
-            if let originYAtFlickStart = runningPass.originYAtFlickStart, abs(originY - originYAtFlickStart) < Self.stuckFlickDistance {
-                runningPass.flickDirection = -runningPass.flickDirection
-            }
-            runningPass.originYAtFlickStart = originY
-            runningPass.pendingFlickEvents = TrackpadFlickSequence(delta: pointsPerEvent * runningPass.flickDirection).events
-        }
-        for _ in 0 ..< Self.flickEventsPerFrame where !runningPass.pendingFlickEvents.isEmpty {
-            post(runningPass.pendingFlickEvents.removeFirst(), delivery: delivery)
-        }
-    }
-
-    private func post(_ flickEvent: TrackpadFlickSequence.Event, delivery: EventDelivery) {
-        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(flickEvent.delta.rounded()), wheel2: 0, wheel3: 0) else { return }
-        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Self.scrollPhaseValue(flickEvent.gesturePhase))
-        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Self.momentumPhaseValue(flickEvent.momentumPhase))
-        post(event, delivery: delivery)
-    }
-
     // MARK: - Wheel Ticks
 
-    private func postWheelTick(for runningPass: inout RunningPass, linesPerTick: Int, framesBetweenTicks: Int, delivery: EventDelivery) {
+    private func postWheelTick(for runningPass: inout RunningPass, linesPerTick: Int, framesBetweenTicks: Int) {
         guard runningPass.framesUntilNextWheelTick <= 0 else {
             runningPass.framesUntilNextWheelTick -= 1
             return
@@ -341,7 +284,7 @@ public final class ScrollViewScrollingBenchmark: NSObject {
 
         let originY = scrollView.contentView.bounds.origin.y
         if runningPass.wheelTicksSinceDirectionCheck >= Self.wheelTicksPerDirectionCheck {
-            if let originYAtWheelDirectionCheck = runningPass.originYAtWheelDirectionCheck, abs(originY - originYAtWheelDirectionCheck) < Self.stuckFlickDistance {
+            if let originYAtWheelDirectionCheck = runningPass.originYAtWheelDirectionCheck, abs(originY - originYAtWheelDirectionCheck) < Self.stuckWheelDistance {
                 runningPass.wheelDirection = -runningPass.wheelDirection
             }
             runningPass.wheelTicksSinceDirectionCheck = 0
@@ -351,60 +294,10 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         }
         runningPass.wheelTicksSinceDirectionCheck += 1
 
-        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(linesPerTick * runningPass.wheelDirection), wheel2: 0, wheel3: 0) else { return }
-        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 0)
-        post(event, delivery: delivery)
-    }
-
-    // MARK: - Posting Events
-
-    /// Sends a scroll-wheel event to the scroll view's window, at the scroll view's centre.
-    private func post(_ event: CGEvent, delivery: EventDelivery) {
-        guard let window = scrollView.window else { return }
-        event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window.windowNumber))
-        event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(window.windowNumber))
-        event.location = globalLocationOfScrollViewCenter(in: window)
-        switch delivery {
-        case .process:
-            event.postToPid(ProcessInfo.processInfo.processIdentifier)
-        case .applicationQueue:
-            if let applicationEvent = NSEvent(cgEvent: event) {
-                NSApp.postEvent(applicationEvent, atStart: false)
-            }
-        case .scrollView:
-            if let scrollEvent = NSEvent(cgEvent: event) {
-                scrollView.scrollWheel(with: scrollEvent)
-            }
-        }
-    }
-
-    /// The scroll view's centre in the window server's coordinates: from the top left of the
-    /// screen with the menu bar.
-    private func globalLocationOfScrollViewCenter(in window: NSWindow) -> CGPoint {
-        let centerInWindow = scrollView.convert(NSPoint(x: scrollView.bounds.midX, y: scrollView.bounds.midY), to: nil)
-        let centerOnScreen = window.convertPoint(toScreen: centerInWindow)
-        let primaryScreenHeight = NSScreen.screens.first?.frame.maxY ?? 0
-        return CGPoint(x: centerOnScreen.x, y: primaryScreenHeight - centerOnScreen.y)
-    }
-
-    /// `CGScrollPhase`'s values.
-    private static func scrollPhaseValue(_ gesturePhase: TrackpadFlickSequence.GesturePhase) -> Int64 {
-        switch gesturePhase {
-        case .none: 0
-        case .began: 1
-        case .changed: 2
-        case .ended: 4
-        }
-    }
-
-    /// `CGMomentumScrollPhase`'s values.
-    private static func momentumPhaseValue(_ momentumPhase: TrackpadFlickSequence.MomentumPhase) -> Int64 {
-        switch momentumPhase {
-        case .none: 0
-        case .began: 1
-        case .continued: 2
-        case .ended: 3
-        }
+        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: Int32(linesPerTick * runningPass.wheelDirection), wheel2: 0, wheel3: 0),
+              let scrollEvent = NSEvent(cgEvent: event)
+        else { return }
+        scrollView.scrollWheel(with: scrollEvent)
     }
 
     // MARK: - Main Thread
