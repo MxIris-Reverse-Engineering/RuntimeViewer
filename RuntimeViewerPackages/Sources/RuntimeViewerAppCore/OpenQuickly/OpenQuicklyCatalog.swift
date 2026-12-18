@@ -20,6 +20,15 @@ struct OpenQuicklyCatalog: Sendable {
         let name: String
     }
 
+    /// An entry a query matched, with the characters of its name the query matched, which the row
+    /// shows highlighted as Xcode's Open Quickly does.
+    struct Match: Sendable {
+        let entry: Entry
+        /// Where the query matched in `entry.name`, as the sidebar's filter reports its matches:
+        /// offsets in Characters, which are UTF-16 offsets for the ASCII names objects and images have.
+        let nameMatchedRanges: [NSRange]
+    }
+
     let entries: [Entry]
 
     /// The entries' names, in the entries' order: the haystacks a match runs over.
@@ -52,15 +61,16 @@ struct OpenQuicklyCatalog: Sendable {
     }
 
     /// The best `limit` entries matching `query`, best first, ranked as Open Quickly ranks
-    /// (`OpenQuicklyRanking`). Pure; run it off the main thread.
-    func matches(for query: String, limit: Int) -> [Entry] {
+    /// (`OpenQuicklyRanking`), each with where the query matched its name. Pure; run it off the main
+    /// thread.
+    func matches(for query: String, limit: Int) -> [Match] {
         guard !query.isEmpty else { return [] }
         let context = FilterContext(query: query, isCaseInsensitive: false, mode: .fuzzySearch)
         let verdicts = FilterEngine.match(context, haystacks: names)
         return OpenQuicklyRanking.rank(verdicts, limit: limit) { haystackIndex in
             names[haystackIndex]
         }
-        .map { entries[$0.haystackIndex] }
+        .map { Match(entry: entries[$0.haystackIndex], nameMatchedRanges: $0.result?.ranges ?? []) }
     }
 
     /// How many images' objects are read at once.

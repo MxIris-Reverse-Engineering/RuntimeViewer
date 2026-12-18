@@ -37,6 +37,36 @@ struct ContentStartPageItemCellViewModelTests {
         #expect(row.appearance.iconColor == .imageKind(.framework))
     }
 
+    @Test("a recent row's name carries no marks")
+    func recentRowTitleCarriesNoMarks() {
+        let row = ContentStartPageItemCellViewModel(item: .image(path: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"), engineName: "My Mac", engineID: "engine")
+
+        #expect(row.appearance.titleText == RowText("AppKit"))
+    }
+
+    @Test("a search result marks what the query matched in its name and leaves the rest secondary, as Xcode's Open Quickly does")
+    func searchResultTitleMarksTheMatchedCharacters() {
+        let row = ContentStartPageItemCellViewModel(
+            item: .image(path: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"),
+            engineName: "My Mac",
+            engineID: "engine",
+            titleMatchedRanges: [NSRange(location: 0, length: 3)]
+        )
+
+        #expect(row.appearance.title == "AppKit")
+        #expect(row.appearance.titleText.runs == [RowText.Run("App", role: .emphasized), RowText.Run("Kit", role: .secondary)])
+    }
+
+    @Test("the same item matched differently is a row with other content, so the list draws it again")
+    func differentMatchesAreDifferentContent() {
+        let imagePath = "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        let matchedByApp = ContentStartPageItemCellViewModel(item: .image(path: imagePath), engineName: "My Mac", engineID: "engine", titleMatchedRanges: [NSRange(location: 0, length: 3)])
+        let matchedByKit = ContentStartPageItemCellViewModel(item: .image(path: imagePath), engineName: "My Mac", engineID: "engine", titleMatchedRanges: [NSRange(location: 3, length: 3)])
+
+        #expect(matchedByApp.differenceIdentifier == matchedByKit.differenceIdentifier)
+        #expect(!matchedByApp.isContentEqual(to: matchedByKit))
+    }
+
     @Test("an image inside a bundle is shown under the folder holding the bundle")
     func imageInsideBundleIsShownUnderTheBundlesFolder() {
         let row = ContentStartPageItemCellViewModel(item: .image(path: "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"), engineName: "My Mac", engineID: "engine")

@@ -22,12 +22,13 @@ final class OpenQuicklySearch {
         self.documentState = documentState
     }
 
-    /// The best `limit` entries matching `text`, best first; the catalog is read first when this
+    /// The best `limit` entries matching `text`, best first, each with where `text` matched its name;
+    /// the catalog is read first when this
     /// search has none yet. Matching runs off the main thread: a catalog of every indexed image can
     /// hold hundreds of thousands of names. A caller already cancelled — its search was dropped,
     /// possibly by an `end()` that has just let the catalog go — gets nothing and reads nothing, and
     /// so does one while the engine lists no image yet.
-    func matches(for text: String, limit: Int) async -> [OpenQuicklyCatalog.Entry] {
+    func matches(for text: String, limit: Int) async -> [OpenQuicklyCatalog.Match] {
         guard !Task.isCancelled, let catalogTask = catalog() else { return [] }
         let catalog = await catalogTask.value
         return await Self.matches(in: catalog, for: text, limit: limit)
@@ -57,7 +58,7 @@ final class OpenQuicklySearch {
         return catalogTask
     }
 
-    private nonisolated static func matches(in catalog: OpenQuicklyCatalog, for text: String, limit: Int) async -> [OpenQuicklyCatalog.Entry] {
+    private nonisolated static func matches(in catalog: OpenQuicklyCatalog, for text: String, limit: Int) async -> [OpenQuicklyCatalog.Match] {
         guard !Task.isCancelled else { return [] }
         return catalog.matches(for: text, limit: limit)
     }

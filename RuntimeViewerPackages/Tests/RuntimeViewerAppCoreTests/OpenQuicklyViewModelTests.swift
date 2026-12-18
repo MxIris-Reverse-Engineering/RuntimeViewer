@@ -86,6 +86,20 @@ struct OpenQuicklyViewModelTests {
         #expect(Set(try await engine.indexedImagePathList()) == indexedBefore)
     }
 
+    @Test("a match marks the characters of its name the term matched")
+    func matchMarksTheMatchedCharacters() async throws {
+        let bar = try await makeBar(engineID: "OpenQuicklyViewModelTests.matchedCharacters")
+
+        bar.searchText.accept("libobjc")
+
+        let row = try #require(try await bar.matches(for: "libobjc").items.first { row in
+            if case .image(let path) = row.item { return path.hasSuffix("libobjc.A.dylib") }
+            return false
+        })
+        #expect(row.appearance.titleText.runs.first == RowText.Run("libobjc", role: .emphasized))
+        #expect(row.appearance.titleText.string == row.appearance.title)
+    }
+
     @Test("a single character searches")
     func singleCharacterSearches() async throws {
         let bar = try await makeBar(engineID: "OpenQuicklyViewModelTests.single")

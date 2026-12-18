@@ -558,7 +558,7 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     private enum SearchStep {
         case inactive
         case loading
-        case matched([OpenQuicklyCatalog.Entry], searchText: String)
+        case matched([OpenQuicklyCatalog.Match], searchText: String)
     }
 
     /// Searches as the field's text changes: from `minimumSearchTextLength` characters on, against
@@ -614,11 +614,11 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
             search = .inactive
         case .loading:
             search = .loading
-        case .matched(let entries, let searchText):
+        case .matched(let matches, let searchText):
             let engine = documentState.runtimeEngine
             let engineName = engine.source.description
-            let rows = entries.map { entry in
-                ContentStartPageItemCellViewModel(item: entry.item, engineName: engineName, engineID: engine.engineID)
+            let rows = matches.map { match in
+                ContentStartPageItemCellViewModel(item: match.entry.item, engineName: engineName, engineID: engine.engineID, titleMatchedRanges: match.nameMatchedRanges)
             }
             resultsSearchText = searchText
             search = .results(rows, selectedIndex: rows.isEmpty ? nil : 0)

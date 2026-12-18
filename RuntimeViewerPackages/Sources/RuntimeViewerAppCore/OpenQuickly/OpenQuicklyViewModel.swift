@@ -51,7 +51,7 @@ public final class OpenQuicklyViewModel: ViewModel<MainRoute> {
     /// has since left is no answer.
     private struct Answer {
         let searchText: String
-        let entries: [OpenQuicklyCatalog.Entry]
+        let matches: [OpenQuicklyCatalog.Match]
         let engine: RuntimeEngine
     }
 
@@ -88,20 +88,20 @@ public final class OpenQuicklyViewModel: ViewModel<MainRoute> {
             }
             guard !text.isEmpty else {
                 openQuicklySearch.end()
-                return .just(Answer(searchText: text, entries: [], engine: engine))
+                return .just(Answer(searchText: text, matches: [], engine: engine))
             }
             let openQuicklySearch = openQuicklySearch
             let maximumResultCount = Self.maximumResultCount
             return Observable.async {
-                Answer(searchText: text, entries: await openQuicklySearch.matches(for: text, limit: maximumResultCount), engine: engine)
+                Answer(searchText: text, matches: await openQuicklySearch.matches(for: text, limit: maximumResultCount), engine: engine)
             }
         }
         .observeOnMainScheduler()
         .subscribeOnNext { [weak self] answer in
             guard let self, answer.engine === documentState.runtimeEngine else { return }
             let engineName = answer.engine.source.description
-            let items = answer.entries.map { entry in
-                ContentStartPageItemCellViewModel(item: entry.item, engineName: engineName, engineID: answer.engine.engineID)
+            let items = answer.matches.map { match in
+                ContentStartPageItemCellViewModel(item: match.entry.item, engineName: engineName, engineID: answer.engine.engineID, titleMatchedRanges: match.nameMatchedRanges)
             }
             matchesRelay.accept(Matches(searchText: answer.searchText, items: items))
         }
