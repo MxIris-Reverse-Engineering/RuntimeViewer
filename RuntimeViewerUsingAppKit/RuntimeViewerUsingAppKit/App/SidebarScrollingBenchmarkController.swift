@@ -63,7 +63,7 @@ final class SidebarScrollingBenchmarkController: NSObject {
             alert.messageText = "\(title): \(listDescription)"
             alert.informativeText = reportLines.joined(separator: "\n\n")
             if let window = scrollView.window {
-                alert.beginSheetModal(for: window)
+                alert.beginSheetModal(for: window) { _ in }
             } else {
                 alert.runModal()
             }
