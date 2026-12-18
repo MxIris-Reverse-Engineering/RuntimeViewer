@@ -65,8 +65,12 @@ final class SidebarScrollingBenchmarkController: NSObject {
             NSSound.beep()
             return
         }
+        // Running from here on, so that the menu cannot start a second measurement before this one's
+        // task begins.
+        isRunning = true
         Task { [weak self] in
             guard let self else { return }
+            defer { isRunning = false }
             let report = await measure(outlineView, passes: passes)
             let alert = NSAlert()
             alert.messageText = "\(title): \(report.listDescription)"
@@ -85,9 +89,12 @@ final class SidebarScrollingBenchmarkController: NSObject {
     func startIfRequestedAtLaunch() {
         guard let imageName = UserDefaults.standard.string(forKey: Self.launchImageDefaultsKey) else { return }
         let quitsWhenDone = UserDefaults.standard.bool(forKey: Self.launchQuitsWhenDoneDefaultsKey)
+        // Running from here on: the menu stays unavailable while the run waits for the list.
+        isRunning = true
         Task { [weak self] in
             guard let self else { return }
             await runUnattended(imageName: imageName)
+            isRunning = false
             if quitsWhenDone {
                 NSApp.terminate(nil)
             }
@@ -154,9 +161,8 @@ final class SidebarScrollingBenchmarkController: NSObject {
         let lines: [String]
     }
 
+    /// Callers mark the controller running before they start, and clear it when they are done.
     private func measure(_ outlineView: StatefulOutlineView, passes: [ScrollViewScrollingBenchmark.Pass]) async -> Report {
-        isRunning = true
-        defer { isRunning = false }
         let listDescription = "\(outlineView.numberOfRows) rows of \(Int(outlineView.rowHeight)) pt in “\(outlineView.window?.title ?? "")”"
         #log(.default, category: .sidebarScrollBenchmark, "start: \(listDescription, privacy: .public)")
         guard let scrollView = outlineView.enclosingScrollView else {

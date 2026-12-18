@@ -91,6 +91,7 @@
 | `RuntimeViewerUsingAppKit/.../App/SidebarScrollingBenchmarkController.swift` · `SidebarScrollingBenchmarkController` | 新增（已完成） | Debug 菜单两项的实现、启动参数的无人值守测量、结果写日志与弹窗 | 用户和 agent 都能在真 App 里测 | 1 |
 | `RuntimeViewerUsingAppKit/.../App/DebugMenuController.swift` | 修改（已完成） | Debug 版加两项菜单，启动时转交无人值守测量 | 入口 | 1 |
 | `RuntimeViewerUsingAppKit/.../Main/MainWindowController.swift` · `MainWindow` | 修改 | 初始化时 `autorecalculatesKeyViewLoop = true`，注释写明逆向依据 | 新行不再立刻排焦点顺序 | 2 |
+| `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/MainWindowKeyViewLoopTests.swift` | 新增 | 读 App 源码，核对 `MainWindow.init()` 打开了按需重算 | App 没有测试目标；删掉那一行要有测试变红 | 2 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/RuntimeObjectCellLayout.swift` · `RuntimeObjectCellLayout` | 新增 | 由内边距、图标尺寸、标签尺寸、文字行高算出各子视图 frame 与 cell 高度；按字体算行高 | 手算布局的几何能单测 | 3 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/RuntimeObjectCellLayoutTests.swift` | 新增 | 各种组合的 frame、截断、居中、最小高度，行高与 `Label` 一致 | 防视觉回归 | 3 |
 | `RuntimeViewerUsingAppKit/.../Base/RuntimeObjectCellView.swift` · `RuntimeObjectCellView` | 修改 | 去掉 `contentStackView`、`textStackView`、`tagStackView` 与 SnapKit 约束，`layout()` 用 `RuntimeObjectCellLayout`，`intrinsicContentSize` 报高度；`bind(to:)` 改为观察者；`tagClicked` 换成 `tagClickHandler` | 方案 2、3 | 3、4 |
@@ -248,7 +249,7 @@ public protocol RuntimeObjectCellDisplayable: AnyObject {
 
 2. **主窗口按需重算焦点顺序** —— 改动地图第 6 行
    - 依赖：无
-   - 行为：`main window recalculates its key view loop on demand`；按 Tab 仍在侧边栏、过滤框、内容区之间循环
+   - 行为：`MainWindow turns autorecalculatesKeyViewLoop on as it is made`（`MainWindowKeyViewLoopTests`）；按 Tab 仍在侧边栏、过滤框、内容区之间循环
    - 验收：MacBook 测 UIKitCore 两次 → 拖滑块中位不高于基线（12.0–13.1 ms），其他滚法不变差；要你看：在主窗口里按 Tab、Shift-Tab，焦点在侧边栏列表、过滤框、内容区之间按位置顺序移动
    - 证据：MacBook 无人值守两轮：拖滑块中位 11.2–12.4 ms、p95 21.5–22.9 ms、每段丢 9–18 帧（基线 12.0–13.1 / 22.7–24.1 / 13–16）；匀速、快速与滚轮各段不丢帧。Tab 的目视留给 C1 的「要你看」。
 
@@ -296,4 +297,5 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
 | 2026-12-18 | 行高改为量出来 | 由字体度量算的公式在 10、11 pt 上比 `Label` 少 1 pt，改为用模板 `Label` 按字体量一次并缓存 |
 | 2026-12-18 | 标题占满剩余宽度 | 为省掉量文字，标题的 frame 占满图标与标签之间的宽度；画出来一样，提示文字的感应区随之覆盖标题右侧空白 |
 | 2026-12-18 | 步骤 3、4 同一提交 | 两步都改 `RuntimeObjectCellView.swift`，拆开提交要部分暂存；各自的收益已由小实验分别量过 |
+| 2026-12-18 | 第 1 轮自审 | 8 条发现，修 7 条（含补 `MainWindowKeyViewLoopTests`），标签点击链路因 App 没有测试目标不修，记进 `Documentations/KnownIssues/2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md` |
 | 2026-12-18 | 新文件按平台门控 | `CrossPlatformSourceGuardTests` 报 RuntimeViewerUI 的新文件在 iOS 一族构建里导入 AppKit，照同目录写法包上 `#if canImport(AppKit) && !targetEnvironment(macCatalyst)` |

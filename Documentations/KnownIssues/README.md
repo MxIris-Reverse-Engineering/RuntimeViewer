@@ -527,3 +527,11 @@ when picking up follow-up work.
   so only link resolution asks for C++ now; a comment's reason; the rule moved out of the oversized root
   `AGENTS.md`), one not fixed (a borrowing engine building a borrowed image's Objective-C section for a
   base class page).
+- [2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md](2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md) —
+  multi-round self-review of `feature/sidebar-scroll-performance` (proposal `sidebar-scrolling-new-row-cost`:
+  the runtime object row laid out by frame and bound without Rx, and the main window's key view loop
+  recalculated on demand, so that dragging a long list's scroller knob stops dropping frames).
+  `SS.1`–`SS.8` from the first round: seven fixed (an index row, missing evidence, a test for the key view
+  loop switch, a `guard let self`, the benchmark's cell copies observing stale rows, the main-thread
+  contract written down, the measurement tool starting twice), one not fixed (the tag click path, which
+  lives in the app target that no test links).

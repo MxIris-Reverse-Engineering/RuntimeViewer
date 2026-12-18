@@ -969,7 +969,13 @@ extension SidebarOutlinePerformanceTests {
             tagStackView.isHidden = true
         }
 
+        /// The row shown, which stops telling this cell of its changes once the cell shows another,
+        /// as the app's cell does.
+        private weak var boundViewModel: SidebarRuntimeObjectCellViewModel?
+
         func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
+            boundViewModel?.appearanceObserver.stopObserving(by: self)
+            boundViewModel = viewModel
             apply(viewModel.appearance)
             if cellKind == .withoutRxBinding {
                 return
@@ -1061,7 +1067,12 @@ extension SidebarOutlinePerformanceTests {
             addSubview(titleLabel)
         }
 
+        /// The row shown, as in the cell above.
+        private weak var boundViewModel: SidebarRuntimeObjectCellViewModel?
+
         func bind(to viewModel: SidebarRuntimeObjectCellViewModel) {
+            boundViewModel?.appearanceObserver.stopObserving(by: self)
+            boundViewModel = viewModel
             apply(viewModel.appearance)
             viewModel.appearanceObserver.observe(by: self) { [weak self] appearance in
                 MainActor.assumeIsolated {

@@ -31,7 +31,8 @@ public struct RuntimeObjectCellAppearanceObserver {
         handler = nil
     }
 
-    /// Hands `appearance` to the observer while its owner is alive.
+    /// Hands `appearance` to the observer while its owner is alive. Call it on the main thread: the
+    /// observer is a cell view, which applies the appearance there and then.
     public func notify(_ appearance: RuntimeObjectCellAppearance) {
         guard owner != nil else { return }
         handler?(appearance)

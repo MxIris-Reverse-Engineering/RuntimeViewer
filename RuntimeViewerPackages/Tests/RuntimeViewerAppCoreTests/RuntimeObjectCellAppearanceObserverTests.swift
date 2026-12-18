@@ -15,7 +15,8 @@ struct RuntimeObjectCellAppearanceObserverTests {
 
         func observe(_ row: SidebarRuntimeObjectCellViewModel) {
             row.appearanceObserver.observe(by: self) { [weak self] appearance in
-                self?.receivedAppearances.append(appearance)
+                guard let self else { return }
+                receivedAppearances.append(appearance)
             }
         }
     }
