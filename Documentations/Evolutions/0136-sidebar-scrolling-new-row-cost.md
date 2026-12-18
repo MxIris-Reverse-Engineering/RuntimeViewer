@@ -1,13 +1,13 @@
-# Draft - 侧边栏拖滚动条不再掉帧：让每个新行更便宜
+# 0136 - 侧边栏拖滚动条不再掉帧：让每个新行更便宜
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-18
-- **最后更新**: 2026-12-18
+- **最后更新**: 2026-12-19
 - **所属愿景**: 无
 - **关联提案**: [0123 侧边栏刷新与过滤提速](0123-sidebar-outline-refresh-performance.md)（它把滚动卡顿留作后续项，本提案接着做）；[0005 Appearance 单流化](0005-cellvm-appearance-single-observed.md)（本提案改掉它为对象行定下的 Rx 绑定）
 - **实现分支 / PR**: `feature/sidebar-scroll-performance`
-- **配套文档**: 待定 —— 落地时判断
+- **配套文档**: 无单独文档 —— 对象行 cell 的约定与测帧工具的用法写在 `RuntimeViewerUsingAppKit/AGENTS.md`（Tables & Outlines、Cell ViewModels、「Measuring a List's Scrolling」）
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -106,7 +106,7 @@
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/SidebarCellAppearanceTests.swift`、`SidebarFilterPerformanceBaselineTests.swift` | 修改 | 计数外观变化的两个计数器改经 `appearanceObserver` 计数 | 原先订阅的 `$appearance` 没有了 | 4 |
 | `RuntimeViewerUsingAppKit/AGENTS.md` | 修改 | *Cell ViewModels*：`RuntimeObjectCellView` 的行不用 `@RxObserved`、改用观察者，写明依据；*Tables and Outlines* 第 5 条的例外；主窗口的 `autorecalculatesKeyViewLoop` 不能关；新增「量列表滚动」一段，介绍 Debug 菜单与启动参数 | 规则跟着改 | 5 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案；后续项表里「侧边栏滚动卡顿」「`RuntimeObjectCellView` 布局重写」两行指向本提案 | 索引 | 5 |
-| `Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md` 与同名 `.html` | 新增 | 本提案 | — | 5 |
+| `Documentations/Evolutions/0136-sidebar-scrolling-new-row-cost.md` 与同名 `.html` | 新增 | 本提案 | — | 5 |
 
 ## 架构图
 
@@ -320,3 +320,4 @@ C1. **检查点：三项合起来的拖滑块** —— 依赖：步骤 2、3、4
 | 2026-12-18 | C1 改为交替对比 | 第一次测 C1 时那台机器中途变吵（连 libdispatch 的匀速滚动都翻倍），改为改前改后两个构建在同一时段交替测 |
 | 2026-12-18 | 新文件按平台门控 | `CrossPlatformSourceGuardTests` 报 RuntimeViewerUI 的新文件在 iOS 一族构建里导入 AppKit，照同目录写法包上 `#if canImport(AppKit) && !targetEnvironment(macCatalyst)` |
 | 2026-12-18 | 实现完成 | 待用户看过 C1 的目视项后收尾；文档已同批更新（`RuntimeViewerUsingAppKit/AGENTS.md`、两份索引、自审记录），用户手册不涉及；配套文档与术语表留到收尾时判断 |
+| 2026-12-19 | Implemented | 用户看过后收尾，取号 0136 并合进 `next`。不另写使用指南或实现说明：对象行 cell 的约定与测帧工具的用法已写进 `RuntimeViewerUsingAppKit/AGENTS.md`，实现细节在本提案的详细设计里；没有新术语（测帧工具、卡顿率是描述性的说法，不是项目自造的名字），术语表不变。两条后续项登记进提案索引的「暂缓的后续项」，0123 拆出的 cell 布局重写一行删去、滚动与展开采样一行只留展开 |

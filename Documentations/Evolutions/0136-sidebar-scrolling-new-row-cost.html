@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 侧边栏拖滚动条不再掉帧：让每个新行更便宜</title>
+<title>0136 - 侧边栏拖滚动条不再掉帧：让每个新行更便宜</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,13 +177,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 侧边栏拖滚动条不再掉帧：让每个新行更便宜</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0136</span></p>
+  <h1><span class="proposal-number">0136</span> 侧边栏拖滚动条不再掉帧：让每个新行更便宜</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-19</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-sidebar-scrolling-new-row-cost.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0136-sidebar-scrolling-new-row-cost.md</code></dd></div>
   </dl>
 </header>
 
@@ -517,6 +517,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-18</td><td>第 3 轮自审</td><td>3 条全修：步骤 1 的行为名、起点与标题宽度取整到点、AGENTS.md 里 Inspector 的页数</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>C1 改为交替对比</td><td>第一次测 C1 时那台机器中途变吵，改为改前改后两个构建在同一时段交替测</td></tr>
           <tr><td class="numeric">2026-12-18</td><td>新文件按平台门控</td><td>RuntimeViewerUI 的新文件照同目录写法包上 <code>#if canImport(AppKit) &amp;&amp; !targetEnvironment(macCatalyst)</code></td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>实现完成</td><td>待用户看过 C1 的目视项后收尾；文档同批更新（<code>RuntimeViewerUsingAppKit/AGENTS.md</code>、两份索引、自审记录），用户手册不涉及</td></tr>
+          <tr><td class="numeric">2026-12-19</td><td>Implemented</td><td>用户看过后收尾，取号 0136 并合进 <code>next</code>。不另写使用指南或实现说明：对象行 cell 的约定与测帧工具的用法已写进 <code>RuntimeViewerUsingAppKit/AGENTS.md</code>；没有新术语，术语表不变。两条后续项登记进提案索引的「暂缓的后续项」</td></tr>
         </tbody>
       </table>
       </div>

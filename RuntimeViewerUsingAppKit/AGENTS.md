@@ -366,7 +366,7 @@ cell-reuse code) for data already produced by an Rx pipeline.
    lists, four Inspector pages and the specialization type picker: it lays its subviews out by frame
    (`RuntimeObjectCellLayout`, no stack views, no constraints) and binds without Rx (*Cell ViewModels*),
    because dragging a long list's scroller knob brings a whole screen of new rows on every frame
-   (`Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md`). Keep it that way.
+   (`Documentations/Evolutions/0136-sidebar-scrolling-new-row-cost.md`). Keep it that way.
 6. **Click / selection events** — derive from `tableView.rx.itemClicked()` / `tableView.rx.modelSelected()` /
    `outlineView.rx.modelDoubleClicked()` instead of `target` + `@objc` plumbing. A click maps to its model
    with `try? tableView.rx.model(at: index.row)` once `index.row` is checked against
@@ -918,7 +918,7 @@ What a new row costs is kept low on purpose: `RuntimeObjectCellView` lays out by
 Rx (*Tables and Outlines*), and the main window recalculates its key view loop only when Tab needs it
 (`MainWindow.enableKeyViewLoopRecalculationOnDemand()`) — with it off, AppKit lays out and sorts every
 new row view into the loop as the row appears. Background:
-`Documentations/Evolutions/draft-sidebar-scrolling-new-row-cost.md`.
+`Documentations/Evolutions/0136-sidebar-scrolling-new-row-cost.md`.
 
 </important>
 

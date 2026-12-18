@@ -1,6 +1,6 @@
 # 2026-12-18 侧边栏拖滚动条不再掉帧的自审
 
-来由：提案 [`sidebar-scrolling-new-row-cost`](../Evolutions/draft-sidebar-scrolling-new-row-cost.md)
+来由：提案 [`sidebar-scrolling-new-row-cost`](../Evolutions/0136-sidebar-scrolling-new-row-cost.md)
 实现完成后，对 `feature/sidebar-scroll-performance` 相对 `next`（`2d2e80f0`，分支切出处）的全部改动做多轮独立审查：
 每轮新开一个审查者，只给 diff 范围、提案、agent 指令文件与已裁决清单。每条发现按四问核实：能否复现、`next` 上有没有、
 值不值得修、以前修过没有。涉及的代码与文档都是这条分支新写或新改的，所以「`next` 上有没有」一律是没有；此前没有针对这些问题的修复。
