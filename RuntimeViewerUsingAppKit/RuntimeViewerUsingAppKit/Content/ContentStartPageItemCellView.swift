@@ -2,12 +2,13 @@ import AppKit
 import RuntimeViewerUI
 import RuntimeViewerApplication
 
-/// A row of the start page — a recent object or a match of its Open Quickly field — and of the
-/// File › Open Quickly… bar, as Xcode's initial editor draws a recent file: the item's icon in a
-/// 32-point slot, and beside it its name and, under the name, its path — the first component's
-/// icon, then the components joined with a compact chevron. The hairline under a recent row is
-/// the start page list's row view's (`ContentPlaceholderViewController.RecentItemTableRowView`),
-/// which starts it at `textLeadingInset`.
+/// A recent item of the start page — an image or an object — as Xcode's initial editor draws a
+/// recent file: the item's icon in a 32-point slot, and beside it its name and, under the name, its
+/// path — the first component's icon, then the components joined with a compact chevron. The
+/// hairline under a recent row is the start page list's row view's
+/// (`ContentPlaceholderViewController.RecentItemTableRowView`), which starts it at `textLeadingInset`.
+/// A match of Open Quickly is drawn larger, as Xcode's Open Quickly list draws one
+/// (`OpenQuicklyResultCellView`).
 final class ContentStartPageItemCellView: TableCellView {
     /// The 32-point square the icon is laid out in. The icon keeps its own size and sits in its
     /// middle, as Xcode's `IconView` places an icon in its layout rect, so a wide symbol — the
@@ -35,22 +36,12 @@ final class ContentStartPageItemCellView: TableCellView {
         $0.maximumNumberOfLines = 1
     }
 
-    /// How far the icon keeps from the row's leading end.
-    var contentHorizontalInset: CGFloat = 0 {
-        didSet {
-            guard contentHorizontalInset != oldValue else { return }
-            iconLeadingConstraint?.update(inset: contentHorizontalInset)
-        }
-    }
-
     /// Where the name and the path start, from the cell's leading edge: the icon's slot and the
     /// space after it. SwiftUI starts a list row's separator there (the row's `leadingText`
     /// alignment).
     var textLeadingInset: CGFloat {
-        contentHorizontalInset + Metrics.iconSlotSide + Metrics.iconToTextSpacing
+        Metrics.iconSlotSide + Metrics.iconToTextSpacing
     }
-
-    private var iconLeadingConstraint: Constraint?
 
     override func setup() {
         super.setup()
@@ -74,7 +65,7 @@ final class ContentStartPageItemCellView: TableCellView {
         // The icon slot's top lines up with the text's, as in Xcode's row, and the two together
         // sit in the middle of the row, whatever its height.
         iconSlotGuide.snp.makeConstraints { make in
-            iconLeadingConstraint = make.leading.equalToSuperview().inset(contentHorizontalInset).constraint
+            make.leading.equalToSuperview()
             make.top.equalTo(textStackView)
             make.centerY.equalToSuperview().priority(.low)
             make.top.greaterThanOrEqualToSuperview()

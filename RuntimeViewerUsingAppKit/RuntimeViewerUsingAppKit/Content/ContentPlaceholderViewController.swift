@@ -1,4 +1,5 @@
 import AppKit
+import AppKitPlus
 import RuntimeViewerUI
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
@@ -188,14 +189,17 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
         }
         searchResultsPlatterView.isHidden = true
 
+        // No content insets of its own: the inset table style already keeps a single column's rows
+        // 10 points off the top and the bottom (`searchResultsVerticalPadding`), as Xcode's list does.
         searchResultsScrollView.do {
             $0.drawsBackground = false
             $0.hasVerticalScroller = true
             $0.autohidesScrollers = true
             $0.automaticallyAdjustsContentInsets = false
-            $0.contentInsets = NSEdgeInsets(top: Metrics.searchResultsVerticalPadding, left: 0, bottom: Metrics.searchResultsVerticalPadding, right: 0)
         }
 
+        // Xcode's Open Quickly list is an inset table too, which puts a single column's cell 16 points
+        // in from either end of the row (`OpenQuicklyResultCellView` lays its content out from there).
         searchResultsTableView.do {
             $0.headerView = nil
             $0.backgroundColor = .clear
@@ -362,13 +366,12 @@ final class ContentPlaceholderViewController: BaseViewController<ContentPlacehol
             }
             .distinctUntilChanged()
         let searchResultCellProvider: Reactive<NSTableView>.TableCellViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _, cellViewModel in
-            let cellView = tableView.box.makeView(ofClass: ContentStartPageItemCellView.self)
+            let cellView = tableView.box.makeView(ofClass: OpenQuicklyResultCellView.self)
             cellView.configure(with: cellViewModel)
-            cellView.contentHorizontalInset = Metrics.searchResultHorizontalInset
             return cellView
         }
         let searchResultRowProvider: Reactive<NSTableView>.TableRowViewProvider<ContentStartPageItemCellViewModel> = { tableView, _, _ in
-            tableView.box.makeView(ofClass: EmphasizedTableRowView.self)
+            tableView.box.makeView(ofClass: OpenQuicklyResultRowView.self)
         }
         searchResultsTableView.rx.items(searchResultRows.asObservable())(searchResultCellProvider, searchResultRowProvider)
             .disposed(by: rx.disposeBag)
@@ -497,8 +500,10 @@ extension ContentPlaceholderViewController {
         static let searchResultRowHeight: CGFloat = 56
         /// Seven and a half rows.
         static let maximumSearchResultsRowsHeight: CGFloat = 420
+        /// What the inset table style keeps above a single column's first row and below its last
+        /// (AppKit's `-[NSTableView _styleInsetsIncludingContentPadding:]`), which Xcode adds to its
+        /// panel's height: the rows' height plus 20.
         static let searchResultsVerticalPadding: CGFloat = 10
-        static let searchResultHorizontalInset: CGFloat = 12
         static let searchResultsResizeDuration: TimeInterval = 0.25
     }
 }
@@ -865,13 +870,27 @@ extension ContentPlaceholderViewController {
     /// arrow keys move the selection — so its rows draw their selection as a focused list's would.
     fileprivate final class SearchResultsTableView: SingleColumnTableView {}
 
-    /// A results row that draws its selection in the accent colour although its list never has
-    /// the focus.
-    private final class EmphasizedTableRowView: NSTableRowView {
+    /// A results row as Xcode 27.2's Open Quickly list draws one (`IDEOpenQuicklyRowView` in IDEKit:
+    /// `initWithFrame:` 0x2ABCE4, `setEmphasized:` 0x2AC0C0, `drawSelectionInRect:` 0x2AC0F8;
+    /// `/Volumes/RE/Xcode/27.2-27B52/README.md`, "Open Quickly results row" §2): always emphasized,
+    /// although its list never has the focus, so the selection is in the accent colour and the cell
+    /// gets the emphasized background style; the selection the row's whole height, 10 points in from
+    /// either end, with continuous corners of 18 points.
+    private final class OpenQuicklyResultRowView: NSTableRowView {
         override var isEmphasized: Bool {
             get { true }
             set {}
         }
+
+        override func drawSelection(in dirtyRect: NSRect) {
+            guard selectionHighlightStyle != .none else { return }
+            NSColor.selectedContentBackgroundColor.setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: Self.selectionHorizontalInset, dy: 0), cornerRadius: Self.selectionCornerRadius).fill()
+        }
+
+        private static let selectionHorizontalInset: CGFloat = 10
+
+        private static let selectionCornerRadius: CGFloat = 18
     }
 }
 

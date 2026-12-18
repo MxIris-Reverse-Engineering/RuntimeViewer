@@ -627,10 +627,8 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 extension MainWindowController: MainToolbarController.Delegate {}
 
 extension MainWindowController {
-    /// The bar and its rows, which are the start page's rows.
+    /// The bar, whose rows are the start page's Open Quickly results (`OpenQuicklyResultCellView`).
     fileprivate enum OpenQuicklyMetrics {
-        static let rowHorizontalInset: CGFloat = 12
-
         /// Xcode 27.2's Open Quickly window from macOS 26 on: `-[IDESearchWindowController windowDidLoad]`
         /// gives the window a 24-point corner radius (`dvt_setCornerRadius:`), not the capsule the
         /// library's default makes. Before macOS 26 the library's default, 10 points, stays.
@@ -652,9 +650,8 @@ extension MainWindowController: QuickActionBarContentSource {
 
     func quickActionBar(_ quickActionBar: QuickActionBar, viewForItem item: AnyHashable, searchTerm: String) -> NSView? {
         guard let cellViewModel = item as? ContentStartPageItemCellViewModel else { return nil }
-        let cellView: ContentStartPageItemCellView = quickActionBar.dequeueView() ?? ContentStartPageItemCellView()
+        let cellView: OpenQuicklyResultCellView = quickActionBar.dequeueView() ?? OpenQuicklyResultCellView()
         cellView.configure(with: cellViewModel)
-        cellView.contentHorizontalInset = OpenQuicklyMetrics.rowHorizontalInset
         return cellView
     }
 
