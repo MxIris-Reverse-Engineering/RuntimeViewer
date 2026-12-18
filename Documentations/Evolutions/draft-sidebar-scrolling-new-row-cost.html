@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 侧边栏拖滚动条不再掉帧：让每个新行更便宜</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 侧边栏拖滚动条不再掉帧：让每个新行更便宜</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-draft">Draft</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-18</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-sidebar-scrolling-new-row-cost.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>侧边栏对象列表上万行时，拖滚动条的滑块会掉帧，几十行的列表不会。原因是长列表每帧都要换上一整屏新行，而每个新行的布局、绑定都偏贵。本提案做三件事让新行变便宜：对象行的 cell 改为手算 frame、不再用嵌套 stack view 和约束；主窗口改为按需重算 Tab 键的焦点顺序；cell 不再经 Rx 订阅自己的外观。另外留下一个 Debug 菜单里的测帧工具，作为验收和日后防退化的度量。用户看到的界面不变，只是拖滑块时更顺。</p>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <p>用户报告：侧边栏一万多行时滚动掉帧，一百多行时流畅。提案 0123 的离屏基准在 2 万行上测滚动每帧只有 0.25–5 ms，复现不出来，把它留作后续项。这次查清了场景和原因：</p>
+  <ul>
+    <li><strong>场景是拖滚动条的滑块。</strong>用户在自己的 Ultra 上录的 Time Profiler（Debug 版、挂着 Xcode 调试器）里，5.7 秒的主线程有 4.1 秒在 <code>-[NSScroller trackKnob:]</code>。上万行时滑块每挪一个像素就跨过约 300 pt，一帧换掉整屏约 37 行；几十行的列表滑块拖一下只挪几行。</li>
+    <li><strong>新行贵在哪</strong>（那 4.1 秒的拆分）：准备新行 2.2 秒——cell 的 Auto Layout 约 0.8 秒（在 AppKit 为新行重排焦点顺序时被强制提前执行）、焦点顺序的递归与排序约 0.2 秒、绑定约 0.75 秒（Rx 订阅与释放约 0.27 秒、标题富文本 0.18 秒、图标 0.09 秒）、行视图约 0.4 秒；提交渲染 1.8 秒——绘制文字和图标 0.84 秒、全窗口重算鼠标跟踪区域 0.25 秒、窗口布局 0.2 秒、图层树与 vibrancy 0.22 秒。</li>
+    <li><strong>复现与基线</strong>：MacBook Pro（M2 Pro、macOS 27.2.1、60 Hz、Debug 版）上用测帧工具模拟拖滑块，UIKitCore（8,551 行）每 4 秒丢 13–18 帧、卡顿率 52–71 ms/s、主线程忙碌中位 12–13 ms、p95 23–25 ms；libdispatch（78 行）中位 12.5 ms、p95 15 ms、丢 0 帧。长列表的长尾来自每帧滚进来的都是第一次显示的行。</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="What changes">
+    <rect class="group" x="10" y="10" width="980" height="190" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerUsingAppKit (app target)</text>
+    <rect class="box-changed" x="25" y="44" width="300" height="48" rx="6"/><text x="35" y="64">MainWindow : NSWindow</text><text class="caption" x="35" y="82">init: autorecalculatesKeyViewLoop = true</text>
+    <rect class="box-changed" x="345" y="44" width="330" height="140" rx="6"/><text x="355" y="64">RuntimeObjectCellView&lt;ViewModel&gt;</text>
+    <text class="caption" x="355" y="84">+ subviews placed directly, layout() by frames</text>
+    <text class="caption" x="355" y="102">+ intrinsicContentSize = layout height</text>
+    <text class="caption" x="355" y="120">+ bind: apply(appearance) + observe(by: self)</text>
+    <text class="caption" x="355" y="138">~ tagClicked Signal → tagClickHandler</text>
+    <rect class="box-removed" x="360" y="148" width="300" height="28" rx="6"/><text class="strike caption" x="370" y="166">three stack views, appearanceDriver</text>
+    <rect class="box-added" x="695" y="44" width="280" height="48" rx="6"/><text x="705" y="64">SidebarScrollingBenchmarkController</text><text class="caption" x="705" y="82">Debug menu + unattended launch</text>
+    <rect class="box-changed" x="695" y="104" width="280" height="48" rx="6"/><text x="705" y="124">SidebarRuntimeObjectViewController</text><text class="caption" x="705" y="142">cell provider sets tagClickHandler</text>
+
+    <rect class="group" x="10" y="220" width="480" height="240" rx="10"/>
+    <text class="group-label" x="22" y="240">RuntimeViewerUI</text>
+    <rect class="box-added" x="25" y="254" width="450" height="48" rx="6"/><text x="35" y="274">RuntimeObjectCellLayout</text><text class="caption" x="35" y="292">pure geometry: frames(in:for:), height(for:), lineHeight(of:)</text>
+    <rect class="box-added" x="25" y="314" width="450" height="48" rx="6"/><text x="35" y="334">ScrollViewScrollingBenchmark</text><text class="caption" x="35" y="352">display-link scrolling, main-thread busy time per frame</text>
+    <rect class="box-added" x="25" y="374" width="450" height="48" rx="6"/><text x="35" y="394">FrameTimingSummary</text><text class="caption" x="35" y="412">percentiles, missed frames, hitch time ratio</text>
+
+    <rect class="group" x="510" y="220" width="480" height="240" rx="10"/>
+    <text class="group-label" x="522" y="240">RuntimeViewerAppCore</text>
+    <rect class="box-changed" x="525" y="254" width="450" height="48" rx="6"/><text x="535" y="274">protocol RuntimeObjectCellDisplayable</text><text class="caption" x="535" y="292">appearance + appearanceObserver (appearanceDriver removed)</text>
+    <rect class="box-added" x="525" y="314" width="450" height="48" rx="6"/><text x="535" y="334">RuntimeObjectCellAppearanceObserver</text><text class="caption" x="535" y="352">one observer slot: owner (weak) + handler</text>
+    <rect class="box-changed" x="525" y="374" width="450" height="70" rx="6"/><text x="535" y="394">5 cell view models</text><text class="caption" x="535" y="412">Sidebar: @RxObserved → plain var, notifies observer</text><text class="caption" x="535" y="430">Picker, Inspector ×3: @RxObserved → let</text>
+
+    <path class="arrow" d="M 450 184 L 300 254"/>
+    <path class="arrow" d="M 600 184 L 700 254"/>
+    <path class="arrow" d="M 975 68 L 986 68 L 986 210 L 482 210 L 482 338 L 475 338"/>
+    <path class="arrow" d="M 250 362 L 250 374"/>
+  </svg>
+  </div>
+  <p class="figure-caption">改了什么：cell 视图改用纯几何类型摆子视图、改用观察者槽拿外观；主窗口延后焦点顺序；测帧工具放在 RuntimeViewerUI 与 App 的 Debug 菜单里。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 420" role="img" aria-label="A new row while the knob is dragged">
+    <rect class="box-kept" x="20" y="16" width="620" height="32" rx="6"/><text x="30" y="37">-[NSScroller trackKnob:] → _immediateScrollToPoint: → prepareContentInRect:</text>
+    <rect class="box-kept" x="60" y="62" width="420" height="32" rx="6"/><text x="70" y="83">-[NSTableRowData _initializeRowView:atRow:]</text>
+    <rect class="box-kept" x="100" y="108" width="480" height="32" rx="6"/><text x="110" y="129">_addViewToRowView → adapter viewFor → cell provider</text>
+    <rect class="box-added" x="140" y="154" width="440" height="48" rx="6"/><text x="150" y="174">RuntimeObjectCellView.bind(to:)</text><text class="caption" x="150" y="192">apply(viewModel.appearance); appearanceObserver.observe(by: cell)</text>
+    <rect class="box-added" x="100" y="216" width="440" height="48" rx="6"/><text x="110" y="236">autorecalculatesKeyViewLoop == YES</text><text class="caption" x="110" y="254">mark row dirty, window recalculates on Tab</text>
+    <rect class="box-removed" x="560" y="216" width="420" height="48" rx="6"/><text class="strike" x="570" y="236">_updateKeyViewLoopForRowView</text><text class="caption strike" x="570" y="254">_setDefaultKeyViewLoop: layoutSubtreeIfNeeded + sort</text>
+    <rect class="box-kept" x="20" y="290" width="420" height="32" rx="6"/><text x="30" y="311">CA::Transaction::commit()</text>
+    <rect class="box-changed" x="60" y="336" width="520" height="32" rx="6"/><text x="70" y="357">NSWindow layoutIfNeeded → RuntimeObjectCellView.layout() (frames)</text>
+    <rect class="box-kept" x="60" y="380" width="520" height="32" rx="6"/><text x="70" y="401">NSViewBackingLayer display → text and icons drawn (unchanged)</text>
+    <path class="arrow" d="M 60 48 L 60 62"/>
+    <path class="arrow" d="M 100 94 L 100 108"/>
+    <path class="arrow" d="M 140 140 L 140 154"/>
+    <path class="arrow" d="M 80 94 L 80 216"/>
+    <path class="arrow arrow-weak" d="M 480 78 L 700 216"/>
+    <path class="arrow" d="M 40 322 L 60 336"/>
+    <path class="arrow" d="M 40 322 L 40 396 L 60 396"/>
+  </svg>
+  </div>
+  <p class="figure-caption">拖滑块时一个新行的路径（改后）：绑定不再建订阅；焦点顺序延后到按 Tab；cell 布局在提交时按 frame 算；绘制不变。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <p>无：行的外观、尺寸与排布都不变，只是同一个布局改由代码按 frame 算出；视觉一致由 <code>RuntimeObjectCellLayoutTests</code> 与落地步骤里的截图对比保证。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerUI/AppKit/FrameTimingSummary.swift</code></td><td><span class="tag tag-added">新增（已完成）</span></td><td>由帧间隔与每帧工作时间算出中位、p95、超预算帧、丢帧与卡顿率</td><td>度量的纯计算部分，能单测</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerUI/AppKit/ScrollViewScrollingBenchmark.swift</code></td><td><span class="tag tag-added">新增（已完成）</span></td><td>按显示链接逐帧滚动（匀速往返、滚轮），统计每帧主线程忙碌时间</td><td>在真 App 里复现拖滑块</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerAppUITests/FrameTimingSummaryTests.swift</code></td><td><span class="tag tag-added">新增（已完成）</span></td><td>丢帧、卡顿率、百分位与往返位置的单测</td><td>度量本身要可信</td><td class="numeric">1</td></tr>
+      <tr><td><code>App/SidebarScrollingBenchmarkController.swift</code></td><td><span class="tag tag-added">新增（已完成）</span></td><td>Debug 菜单两项、启动参数的无人值守测量、写日志与弹窗</td><td>用户与 agent 都能在真 App 里测</td><td class="numeric">1</td></tr>
+      <tr><td><code>App/DebugMenuController.swift</code></td><td><span class="tag tag-changed">修改（已完成）</span></td><td>Debug 版加两项菜单，启动时转交无人值守测量</td><td>入口</td><td class="numeric">1</td></tr>
+      <tr><td><code>Main/MainWindowController.swift</code> · <code>MainWindow</code></td><td><span class="tag tag-changed">修改</span></td><td>初始化时 <code>autorecalculatesKeyViewLoop = true</code>，注释写明逆向依据</td><td>新行不再立刻排焦点顺序</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerUI/AppKit/RuntimeObjectCellLayout.swift</code></td><td><span class="tag tag-added">新增</span></td><td>由内边距、图标、标签、文字行高算出 frame 与高度；按字体算行高</td><td>手算布局的几何能单测</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerAppUITests/RuntimeObjectCellLayoutTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>frame、截断、居中、最小高度；行高与 <code>Label</code> 一致</td><td>防视觉回归</td><td class="numeric">3</td></tr>
+      <tr><td><code>Base/RuntimeObjectCellView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>去掉三个 stack view 与约束，<code>layout()</code> 用 <code>RuntimeObjectCellLayout</code>，<code>intrinsicContentSize</code> 报高度；绑定改为观察者；<code>tagClicked</code> 换成 <code>tagClickHandler</code></td><td>方案 2、3</td><td class="numeric">3、4</td></tr>
+      <tr><td><code>AppCore/RuntimeObject/RuntimeObjectCellAppearanceObserver.swift</code></td><td><span class="tag tag-added">新增</span></td><td>单观察者槽：<code>observe(by:_:)</code>、<code>stopObserving(by:)</code>、<code>notify(_:)</code></td><td>取代每行一个 relay 加锁</td><td class="numeric">4</td></tr>
+      <tr><td><code>AppCore/RuntimeObject/RuntimeObjectCellDisplayable.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>要求 <code>appearance</code> 与 <code>appearanceObserver</code>，删掉 <code>appearanceDriver</code></td><td>方案 3</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarRuntimeObjectCellViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>appearance</code> 改普通属性，<code>publishAppearance</code> 通知观察者；删掉 <code>appearanceDriver</code>、<code>hasMaterializedAppearanceRelay</code></td><td>方案 3</td><td class="numeric">4</td></tr>
+      <tr><td>类型选择器与 Inspector 三个 cell ViewModel</td><td><span class="tag tag-changed">修改</span></td><td><code>appearance</code> 改为 <code>let</code>，加 <code>appearanceObserver</code>，删掉 <code>appearanceDriver</code></td><td>协议变了</td><td class="numeric">4</td></tr>
+      <tr><td><code>Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>cell 提供者设 <code>tagClickHandler</code>，不再订阅 <code>tagClicked</code></td><td>每次绑定不再建 Rx 订阅</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/RuntimeObjectCellAppearanceObserverTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>通知、只通知变化、旧 cell 晚停观察不清掉新 cell、所有者释放后不通知</td><td>方案 3 的契约</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarFilterRelayMaterializationTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删掉对象树的两个 relay 用例，改为「过滤只通知已绑定的行」；镜像列表用例不变</td><td>守护目标从 relay 变成观察者</td><td class="numeric">4</td></tr>
+      <tr><td><code>SidebarOutlinePerformanceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>照搬的 cell 改用观察者 API</td><td>协议变了</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>对象行不用 <code>@RxObserved</code>；第 5 条的例外；主窗口的 <code>autorecalculatesKeyViewLoop</code> 不能关；「量列表滚动」一段</td><td>规则跟着改</td><td class="numeric">5</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案；后续项表两行指向本提案</td><td>索引</td><td class="numeric">5</td></tr>
+      <tr><td>本提案与网页版</td><td><span class="tag tag-added">新增</span></td><td>—</td><td>—</td><td class="numeric">5</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <ol>
+    <li><strong>主窗口按需重算焦点顺序。</strong><code>MainWindow</code> 初始化时打开 <code>autorecalculatesKeyViewLoop</code>。AppKit 由此不再给每个新行立刻排焦点顺序，按 Tab 时才整窗口重算；顺序改由窗口按几何位置排，规则与每个视图的默认顺序相同，RV 没有手动设置过焦点链。</li>
+    <li><strong>对象行的 cell 手算布局。</strong><code>RuntimeObjectCellView</code> 去掉两个 stack view 和全部约束，在 <code>layout()</code> 里按 frame 摆放：图标从左到右、间距 6；标签靠右、彼此间距 4；标题（连同副标题，行距 2）占中间剩下的宽度，过长截断；图标与文字块整体竖直居中。几何放进纯值类型 <code>RuntimeObjectCellLayout</code>（RuntimeViewerUI）；cell 经 <code>intrinsicContentSize</code> 报高度，自动行高的 Inspector 页与类型选择器照常；<code>minimumHeight</code>、<code>contentInsets</code>、<code>primaryIconFrame</code> 不变；行高按字体算，由测试核对与 <code>Label</code> 一致。</li>
+    <li><strong>cell 不再经 Rx 订阅外观。</strong><code>RuntimeObjectCellDisplayable</code> 改为要求 <code>appearance</code> 与 <code>appearanceObserver</code>（单观察者槽：所有者弱引用加一个闭包）。五个 cell ViewModel 的 <code>appearance</code> 改为普通属性，侧边栏对象行变化时通知观察者，其余四个从不变化；<code>appearanceDriver</code> 删除。cell 绑定时让上一个 ViewModel 停止通知自己（仅当观察者仍是自己），再应用当前外观、登记为新观察者。标签点击改为 cell 上的闭包。</li>
+    <li><strong>测帧工具（已完成）。</strong>Debug 菜单的 Measure Sidebar Scrolling 与 Record Sidebar Frames for 10 Seconds；启动参数 <code>-SidebarScrollBenchmarkImage &lt;镜像名&gt; [-SidebarScrollBenchmarkQuitsWhenDone YES]</code> 无人值守测量并写日志。</li>
+  </ol>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>不做「提示文字按需给」</strong>：小实验里去掉全部提示文字测不出收益。</li>
+    <li><strong>不碰绘制</strong>：剩下的时间以绘制文字和图标为主，改动面大，留作后续项。</li>
+    <li><strong>不量触控板手势</strong>：合成的手势事件推不动列表，只能由用户亲手记录。</li>
+    <li><strong>不改别的 cell</strong>（镜像列表、Report 等）：不用 <code>RuntimeObjectCellView</code>，行数也不到需要的量级。</li>
+    <li><strong>不改 RxAppKit 与 <code>StatefulOutlineView</code></strong>：录制里份额很小。</li>
+    <li><strong>不承诺 Release 版的数字</strong>：度量与验收都在 Debug 版上做。</li>
+  </ul>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>RuntimeObjectCellLayout（RuntimeViewerUI）</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public struct</span> <span class="token-type">RuntimeObjectCellLayout</span> {
+    <span class="token-keyword">public struct</span> <span class="token-type">Input</span> {
+        <span class="token-keyword">public var</span> contentInsets: <span class="token-type">NSEdgeInsets</span>
+        <span class="token-keyword">public var</span> minimumHeight: <span class="token-type">CGFloat</span>?
+        <span class="token-keyword">public var</span> iconSizes: [<span class="token-type">NSSize</span>]      <span class="token-comment">// shown icons, leading to trailing</span>
+        <span class="token-keyword">public var</span> tagSizes: [<span class="token-type">NSSize</span>]       <span class="token-comment">// shown tag buttons, leading to trailing</span>
+        <span class="token-keyword">public var</span> titleLineHeight: <span class="token-type">CGFloat</span>
+        <span class="token-keyword">public var</span> subtitleLineHeight: <span class="token-type">CGFloat</span>?  <span class="token-comment">// nil while the subtitle is hidden</span>
+    }
+    <span class="token-keyword">public struct</span> <span class="token-type">Frames</span>: <span class="token-type">Equatable</span> {
+        <span class="token-keyword">public var</span> iconFrames: [<span class="token-type">NSRect</span>]
+        <span class="token-keyword">public var</span> titleFrame: <span class="token-type">NSRect</span>
+        <span class="token-keyword">public var</span> subtitleFrame: <span class="token-type">NSRect</span>?
+        <span class="token-keyword">public var</span> tagFrames: [<span class="token-type">NSRect</span>]
+    }
+    <span class="token-keyword">public static let</span> itemSpacing: <span class="token-type">CGFloat</span> = <span class="token-number">6</span>
+    <span class="token-keyword">public static let</span> tagSpacing: <span class="token-type">CGFloat</span> = <span class="token-number">4</span>
+    <span class="token-keyword">public static let</span> lineSpacing: <span class="token-type">CGFloat</span> = <span class="token-number">2</span>
+    <span class="token-keyword">public static func</span> frames(in bounds: <span class="token-type">NSRect</span>, for input: <span class="token-type">Input</span>) -&gt; <span class="token-type">Frames</span>
+    <span class="token-keyword">public static func</span> height(for input: <span class="token-type">Input</span>) -&gt; <span class="token-type">CGFloat</span>
+    <span class="token-keyword">public static func</span> lineHeight(of font: <span class="token-type">NSFont</span>) -&gt; <span class="token-type">CGFloat</span>
+}</code></pre>
+      <ul>
+        <li><code>frames(in:for:)</code> 在不翻转的坐标里算：内容区是 bounds 去掉 <code>contentInsets</code>；图标从左排、标签从右排，都竖直居中；文字块竖直居中，宽度是两者之间剩下的部分，不足时为 0；x、y 取整到点。</li>
+        <li><code>height(for:)</code> = <code>max(minimumHeight ?? 0, insets.top + insets.bottom + max(文字块高度, 最高的图标))</code>。</li>
+        <li>cell 在 <code>apply(_:)</code> 末尾算新高度，变了才 <code>invalidateIntrinsicContentSize()</code>，并 <code>needsLayout = true</code>；标题字体取富文本第一个字符的字体。子视图 <code>translatesAutoresizingMaskIntoConstraints = true</code>，cell 不加约束。</li>
+      </ul>
+    </div>
+  </details>
+  <details open>
+    <summary>RuntimeObjectCellAppearanceObserver 与协议（RuntimeViewerAppCore）</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public struct</span> <span class="token-type">RuntimeObjectCellAppearanceObserver</span> {
+    <span class="token-keyword">public init</span>()
+    <span class="token-comment">/// Makes `owner` the one observer, replacing any other.</span>
+    <span class="token-keyword">public mutating func</span> observe(by owner: <span class="token-type">AnyObject</span>, <span class="token-keyword">_</span> handler: <span class="token-keyword">@escaping</span> (<span class="token-type">RuntimeObjectCellAppearance</span>) -&gt; <span class="token-type">Void</span>)
+    <span class="token-comment">/// Removes the observer only while it is still `owner`'s.</span>
+    <span class="token-keyword">public mutating func</span> stopObserving(by owner: <span class="token-type">AnyObject</span>)
+    <span class="token-comment">/// Calls the handler while its owner is alive.</span>
+    <span class="token-keyword">public func</span> notify(<span class="token-keyword">_</span> appearance: <span class="token-type">RuntimeObjectCellAppearance</span>)
+}
+
+<span class="token-keyword">public protocol</span> <span class="token-type">RuntimeObjectCellDisplayable</span>: <span class="token-type">AnyObject</span> {
+    <span class="token-keyword">var</span> appearance: <span class="token-type">RuntimeObjectCellAppearance</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">var</span> appearanceObserver: <span class="token-type">RuntimeObjectCellAppearanceObserver</span> { <span class="token-keyword">get set</span> }
+}</code></pre>
+      <ul>
+        <li>观察者槽只放一个：一行同一时刻只显示在一个 cell 里；cell 重绑前先 <code>stopObserving(by: self)</code>，旧 cell 晚于新 cell 停止时因所有者不同而不清空。</li>
+        <li>侧边栏对象行的 <code>publishAppearance(_:)</code> 在值确实变化后赋值并 <code>notify</code>；其余四个的 <code>appearance</code> 改为 <code>public let</code>。</li>
+        <li><code>RuntimeObjectCellView</code> 用 <code>weak var boundViewModel</code> 记住当前行；标签按钮用 target/action 回到 cell，再调 <code>tagClickHandler</code>。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details open>
+    <summary>小实验：四项候选各省多少（MacBook、Debug、UIKitCore 拖滑块，每种两轮）</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>组合</th><th>忙碌中位</th><th>p95</th><th>超预算帧</th><th>丢帧</th><th>卡顿率</th></tr></thead>
+        <tbody>
+          <tr><td>基线</td><td class="numeric">12.0–13.1 ms</td><td class="numeric">22.7–24.1 ms</td><td class="numeric">37–41</td><td class="numeric">13–16</td><td class="numeric">55–68 ms/s</td></tr>
+          <tr><td>只开焦点顺序</td><td class="numeric">11.5–13.5</td><td class="numeric">21.4–25.3</td><td class="numeric">29–42</td><td class="numeric">14–19</td><td class="numeric">58–77</td></tr>
+          <tr><td>只开手算布局</td><td class="numeric">10.8–11.2</td><td class="numeric">19.7–21.3</td><td class="numeric">25–27</td><td class="numeric">7–12</td><td class="numeric">29–50</td></tr>
+          <tr><td>只去 Rx</td><td class="numeric">11.5–11.8</td><td class="numeric">21.8–23.6</td><td class="numeric">32–38</td><td class="numeric">14–17</td><td class="numeric">58–71</td></tr>
+          <tr><td>只去提示</td><td class="numeric">12.4–12.8</td><td class="numeric">22.2–24.4</td><td class="numeric">39–42</td><td class="numeric">13–15</td><td class="numeric">52–60</td></tr>
+          <tr><td>四项全开</td><td class="numeric">8.6–8.7</td><td class="numeric">17.4–18.2</td><td class="numeric">16–18</td><td class="numeric">2–6</td><td class="numeric">8–25</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>做法：临时分支 <code>spike/sidebar-scroll-performance-costs</code> 上把四项做成启动参数开关，只编一次逐个测。结论：手算布局单项最有效，焦点顺序与去 Rx 各约 1 ms，去提示测不出收益。四项全开时再 <code>sample</code>：忙碌部分约六成在提交渲染（绘制文字和图标约四成），约三成在准备新行，cell 自己的布局只剩个位数样本。</p>
+    </div>
+  </details>
+  <details>
+    <summary>AppKit 为什么给每个新行重排焦点顺序（逆向，macOS 27.2.1 26B131）</summary>
+    <div class="details-body">
+      <ul>
+        <li><code>-[NSTableRowData _initializeRowView:atRow:]</code>（0x18a48640c）读 <code>[[tableView window] autorecalculatesKeyViewLoop]</code>：YES 时只把行视图标脏、让窗口记一笔待重算后跳过；NO 时立刻调 <code>_updateKeyViewLoopForRowView:</code>。</li>
+        <li><code>_updateKeyViewLoopForRowView:</code>（0x18aeb8608）在表格不走焦点引擎时调 <code>[rowView _setDefaultKeyViewLoop]</code>，后者先 <code>layoutSubtreeIfNeeded</code>，再递归排序子视图。</li>
+        <li>待重算只在 <code>-[NSWindow _recalculateKeyViewLoopIfNeeded]</code> 兑现，调用者只有 Tab / Shift-Tab（<code>selectKeyViewFollowingView:</code>、<code>selectKeyViewPrecedingView:</code>）与 <code>-[NSTextView _giveUpFirstResponder:]</code>。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>现状代码与其他验证</summary>
+    <div class="details-body">
+      <ul>
+        <li><code>RuntimeObjectCellView</code> 被侧边栏、Inspector 四页与特化类型选择器使用；Protocol 页、类型选择器与导航列表用自动行高，侧边栏固定 24 pt；Class 页的行视图用 <code>primaryIconFrame</code>。</li>
+        <li>五个 cell ViewModel 都用 <code>@RxObserved appearance</code>，只有侧边栏对象行的会变；iOS 端直接读 <code>appearance</code>，<code>appearanceDriver</code> 只有 macOS 的 cell 用。</li>
+        <li>主窗口没有设 <code>autorecalculatesKeyViewLoop</code>；全仓库没有手动设置焦点链。</li>
+        <li>0123 的离屏基准测的是每帧只换几行的滚动；它另测得去掉嵌套栈视图能让刷新快一倍，与本次一致。</li>
+        <li>合成的触控板手势事件三种投递都推不动列表；按行的滚轮事件直接交给 <code>scrollWheel(with:)</code> 有效。</li>
+        <li>MacBook 测量时图形会话处于锁屏（显示链接照常回调，窗口服务器合成不在度量里）；都是 Debug 版。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <p>拖侧边栏滚动条滑块浏览上万行的镜像时掉帧明显减少；界面外观不变。主窗口里 Tab / Shift-Tab 的焦点顺序改由窗口按位置自动重算，规则与原来每个视图的默认顺序相同。</p>
+  <h3>可发现性</h3>
+  <p>测帧工具只在 Debug 版的 Debug 菜单里，面向开发者，不进用户手册。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>测帧工具（已完成）</strong> —— 改动地图第 1–5 行。验收：<code>FrameTimingSummaryTests</code> 全过；MacBook 无人值守测 UIKitCore 与 libdispatch 各两次。证据：5 个测试全过；UIKitCore 拖滑块每 4 秒丢 13–18 帧、卡顿率 52–71 ms/s，libdispatch 丢 0 帧。</li>
+    <li><strong>主窗口按需重算焦点顺序</strong> —— 第 6 行。验收：拖滑块中位不高于基线，其他滚法不变差；要你看：主窗口里 Tab、Shift-Tab 按位置在侧边栏、过滤框、内容区之间移动。</li>
+    <li><strong>对象行 cell 手算布局</strong> —— 第 7–9 行。验收：<code>RuntimeObjectCellLayoutTests</code> 全过；拖滑块中位不高于 11.2 ms、丢帧不多于 12；侧边栏截图改前改后看不出差别；要你看：Inspector 四页与类型选择器的行高、对齐不变。</li>
+    <li><strong>cell 不经 Rx 订阅外观</strong> —— 第 9–17 行。验收：观察者、过滤与性能测试全过，App 编译通过；要你看：过滤时命中的字仍高亮，点 Private 标签仍弹出 popover。</li>
+    <li><strong>检查点 C1：三项合起来</strong> —— 依赖 2、3、4。验收：UIKitCore 拖滑块中位不高于 9.5 ms、每段丢帧不多于 6、卡顿率不高于 25 ms/s；其他滚法与 libdispatch 不比基线差；要你看：在你那台 Debug 版拖上万行列表的滑块，手感接近一百行的列表。</li>
+    <li><strong>文档</strong> —— 第 18–20 行。验收：审阅 diff。</li>
+  </ol>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>绘制文字和图标仍是大头</strong>：三项全开后丢帧没有归零（每段 2–6 帧），主线程忙碌部分约四成在绘制。可以试图层异步绘制或自绘文字，单独立项。</li>
+    <li><strong>触控板手势的度量</strong>：合成事件推不动列表，目前只能由用户亲手记录。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>5 条，最近一条：不量触控板手势</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-18</td><td>Created as Draft</td><td>用户报侧边栏上万行滚动掉帧；用户的 Time Profiler 录制定位到拖滚动条滑块时每帧换整屏新行</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>定下范围</td><td>用户选了 cell 手算布局、自动重算焦点顺序、绑定去 Rx 与按需提示四项，并要求先测出能变红的基线再写提案</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>可选工序</td><td>用了带验收、做小实验；没用独立方案对比（轻量档）</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>不做按需提示</td><td>小实验里去掉全部提示文字测不出收益，从方案里拿掉，列入非目标</td></tr>
+          <tr><td class="numeric">2026-12-18</td><td>不量触控板手势</td><td>合成的手势事件三种投递方式都推不动列表，测帧工具只保留匀速、拖滑块与滚轮</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
