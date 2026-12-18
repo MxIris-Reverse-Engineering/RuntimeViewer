@@ -51,6 +51,10 @@ public final class ScrollViewScrollingBenchmark: NSObject {
 
         /// Into the application's own event queue (`NSApplication.postEvent(_:atStart:)`).
         case applicationQueue
+
+        /// Straight to the scroll view's `scrollWheel(with:)`, past the window's routing of the
+        /// event — where AppKit handles a scroll's phases, its momentum and responsive scrolling.
+        case scrollView
     }
 
     public struct Pass: Equatable, Sendable {
@@ -366,6 +370,10 @@ public final class ScrollViewScrollingBenchmark: NSObject {
         case .applicationQueue:
             if let applicationEvent = NSEvent(cgEvent: event) {
                 NSApp.postEvent(applicationEvent, atStart: false)
+            }
+        case .scrollView:
+            if let scrollEvent = NSEvent(cgEvent: event) {
+                scrollView.scrollWheel(with: scrollEvent)
             }
         }
     }

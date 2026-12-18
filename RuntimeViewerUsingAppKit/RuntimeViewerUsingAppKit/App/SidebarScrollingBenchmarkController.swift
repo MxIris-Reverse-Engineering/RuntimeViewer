@@ -34,10 +34,12 @@ final class SidebarScrollingBenchmarkController: NSObject {
         .init(name: "steady, from the middle", motion: .steady(pointsPerSecond: 1200, startFraction: 0.5), duration: 4),
         .init(name: "fast, from the top", motion: .steady(pointsPerSecond: 6000, startFraction: 0), duration: 4),
         .init(name: "fast, from the middle", motion: .steady(pointsPerSecond: 6000, startFraction: 0.5), duration: 4),
-        .init(name: "trackpad flicks through the window server", motion: .flicks(pointsPerEvent: 40, delivery: .process), duration: 8),
-        .init(name: "trackpad flicks through the event queue", motion: .flicks(pointsPerEvent: 40, delivery: .applicationQueue), duration: 8),
-        .init(name: "mouse wheel through the window server", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .process), duration: 8),
-        .init(name: "mouse wheel through the event queue", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .applicationQueue), duration: 8),
+        .init(name: "trackpad flicks to the scroll view", motion: .flicks(pointsPerEvent: 40, delivery: .scrollView), duration: 6),
+        .init(name: "trackpad flicks through the window server", motion: .flicks(pointsPerEvent: 40, delivery: .process), duration: 6),
+        .init(name: "trackpad flicks through the event queue", motion: .flicks(pointsPerEvent: 40, delivery: .applicationQueue), duration: 6),
+        .init(name: "mouse wheel to the scroll view", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .scrollView), duration: 6),
+        .init(name: "mouse wheel through the window server", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .process), duration: 6),
+        .init(name: "mouse wheel through the event queue", motion: .wheelTicks(linesPerTick: 3, framesBetweenTicks: 3, delivery: .applicationQueue), duration: 6),
     ]
 
     private static let recordingPass = ScrollViewScrollingBenchmark.Pass(name: "recorded while scrolled by hand", motion: .none, duration: 10)
