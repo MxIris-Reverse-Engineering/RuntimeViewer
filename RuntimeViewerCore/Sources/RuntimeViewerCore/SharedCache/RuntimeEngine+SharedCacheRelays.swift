@@ -27,17 +27,21 @@ extension RuntimeEngine {
     ///
     /// A serving process of an earlier release does not know the first ask's
     /// limit and looks the reference up already in step 1.
+    ///
+    /// `answersClaimedRecordsWithCPlusPlusClasses` travels with every ask
+    /// (`InterfaceCommand.answersClaimedRecordsWithCPlusPlusClasses`).
     func interfaceAcrossOwners(
         for object: RuntimeObject,
         options: RuntimeObjectInterface.GenerationOptions,
-        participants: [RuntimeSharedCacheParticipant]
+        participants: [RuntimeSharedCacheParticipant],
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
     ) async throws -> RuntimeObjectInterface? {
-        var ownImageCommand = Self.interfaceCommand(for: object, options: options)
+        var ownImageCommand = Self.interfaceCommand(for: object, options: options, answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses)
         ownImageCommand.resolvesReferencesAcrossImages = false
         if let interface = try await dispatchToServingProcess(ownImageCommand).interface {
             return interface
         }
-        let command = Self.interfaceCommand(for: object, options: options)
+        let command = Self.interfaceCommand(for: object, options: options, answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses)
         if let referencedObject = Self.objcReferencedObject(of: object),
            let definingImagePath = try? await dispatchToServingProcess(ImageNameOfObjectCommand(object: referencedObject)) {
             guard let owner = sharedCacheOwner(forImageAt: definingImagePath) else {
@@ -52,7 +56,11 @@ extension RuntimeEngine {
                 imagePath: definingImagePath,
                 children: []
             )
-            return try await owner.dispatchToServingProcess(Self.interfaceCommand(for: definingObject, options: options)).interface
+            return try await owner.dispatchToServingProcess(Self.interfaceCommand(
+                for: definingObject,
+                options: options,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )).interface
         }
         for owner in participants.owners {
             if let interface = try? await owner.dispatch(command).interface {
@@ -162,7 +170,19 @@ extension RuntimeEngine {
         }
     }
 
-    private static func interfaceCommand(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) -> InterfaceCommand {
-        InterfaceCommand(object: object, options: options, acceptsColumnarInterfaceString: true)
+    /// The interface request this build sends: it reads the columnar
+    /// encoding, and says whether a claimed C record is answered with its
+    /// C++ class only when the requester asks so (`nil` otherwise, as every
+    /// earlier sender sends it).
+    static func interfaceCommand(
+        for object: RuntimeObject,
+        options: RuntimeObjectInterface.GenerationOptions,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
+    ) -> InterfaceCommand {
+        var command = InterfaceCommand(object: object, options: options, acceptsColumnarInterfaceString: true)
+        if answersClaimedRecordsWithCPlusPlusClasses {
+            command.answersClaimedRecordsWithCPlusPlusClasses = true
+        }
+        return command
     }
 }

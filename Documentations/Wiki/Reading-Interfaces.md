@@ -11,7 +11,9 @@ generic Swift type, and the options that change what is printed.
 
 Classes, protocols and categories print as `@interface`, `@protocol` and category declarations, with
 their instance variables, properties and methods, and the protocols they adopt. The C structs and
-unions these declarations use are listed as objects of their own.
+unions these declarations use are listed as objects of their own. Their type encodings do not tell C
+from C++, so many of them are C++ types; where an image's C++ objects are listed, the ones known to be
+C++ are listed with those instead (see [C++](#c)).
 
 An image that uses a struct only in method signatures has no names for its fields, so their names
 may come from another image of the same dyld shared cache, one that declares an instance variable of
@@ -47,8 +49,30 @@ records is printed: C++ binaries do not record access levels, whether a member i
 return types, so these are not shown. ⌘-click a base class to open it, even when it is in another
 image.
 
+The type encodings of an image's Objective-C instance variables, properties and methods record the
+structs and unions they use, C and C++ alike. Wherever the image's C++ objects are listed, a struct or
+union leaves **C Struct** and **C Union** for the C++ objects when its encoding shows it is C++ — a
+template argument in its name or in a type inside it, or the vtable pointer the compiler adds — or when
+it has the name of exactly one C++ class of the same image:
+
+- *Merged into its class*, when exactly one C++ class of the image has its name. The class's page
+  lists its data members first, under `// Data members (from Objective-C type encodings)`, printed as
+  the C struct printed its fields.
+- *A class of its own*, when no single C++ class of the image has its name. It is listed at the top of the
+  image's C++ objects under the name the encoding gives it, specializations gathered under their
+  template; a comment at the top of its page says it is known only from Objective-C type encodings,
+  which record no namespace.
+
+⌘-click such a type in an Objective-C declaration — the `struct _NUIGridArrangement` of an instance
+variable, say — to open its C++ entry, which the sidebar then selects. In a C++ page the Objective-C
+classes, protocols and C structs of the data members are links too, and so are the Objective-C classes
+in member functions' parameters. A type whose encoding cannot be told from C stays a C struct when
+another image defines it, such as the `Seconds` that WebKit's encodings take from WTF.
+
 C++ objects are listed in the sidebar, the jump bar and an image's page, but
-[Find](Find-and-Cross-References) and Open Quickly do not find them yet.
+[Find](Find-and-Cross-References) and Open Quickly do not find them yet. So Find, Open Quickly, MCP
+and the [command-line tool](Command-Line-Interface) still show every struct and union of the type
+encodings as a C struct or union.
 
 ## Following Names
 

@@ -24,7 +24,7 @@ struct ContentTextHighlightTests {
                 highlightRequest: highlightRequest,
                 documentState: environment.documentState,
                 router: router,
-                interfaceProvider: { runtimeObject, _ in
+                interfaceProvider: { runtimeObject, _, _ in
                     RuntimeObjectInterface(object: runtimeObject, interfaceString: SemanticString(stringLiteral: Self.interfaceText))
                 }
             )

@@ -895,8 +895,30 @@ public actor RuntimeEngine {
         }
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
+    }
+
+    /// The objects a request that lists C++ objects gets: the records of the
+    /// image's Objective-C type encodings claimed by `cPlusPlusSection` first
+    /// (`RuntimeEngine+EncodedRecords.swift`), and left out of the C list.
+    private func objectsListingCPlusPlusObjects(
+        of cPlusPlusSection: any RuntimeCPlusPlusSectioning,
+        objcObjects: [RuntimeObject],
+        swiftObjects: [RuntimeObject],
+        inImageAt image: String,
+        includesClassTemplates: Bool
+    ) async -> [RuntimeObject] {
+        await adoptEncodedRecordsIfPossible(forImageAt: image)
+        let cPlusPlusObjects = await cPlusPlusSection.allObjects()
+        let listedObjCObjects = await removingClaimedRecords(from: objcObjects, inImageAt: image)
+        return listedObjCObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesClassTemplates)
     }
 
     /// A C++ section's objects as a request lists them: as they are for a
@@ -910,10 +932,14 @@ public actor RuntimeEngine {
 
     /// `resolvesReferencesAcrossImages` off answers from the object's own
     /// image only; see `InterfaceCommand.resolvesReferencesAcrossImages`.
+    /// `answersClaimedRecordsWithCPlusPlusClasses` on answers a C struct or
+    /// union the image's C++ section claimed with that C++ object; see
+    /// `InterfaceCommand.answersClaimedRecordsWithCPlusPlusClasses`.
     func _interface(
         for name: RuntimeObject,
         options: RuntimeObjectInterface.GenerationOptions,
-        resolvesReferencesAcrossImages: Bool = true
+        resolvesReferencesAcrossImages: Bool = true,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
     ) async throws -> RuntimeObjectInterface? {
         let rawInterface: RuntimeObjectInterface?
 
@@ -932,6 +958,16 @@ public actor RuntimeEngine {
             return try await resolveSwiftReferenceInterface(mangledName: name.name, options: options)
         case .c,
              .objc:
+            // For a requester that asks so, a struct or union the image's
+            // C++ section claimed, or a class the encodings only point to,
+            // opens as that C++ object (`RuntimeEngine+EncodedRecords.swift`),
+            // in either language: a C record has no Swift interface of its own.
+            if answersClaimedRecordsWithCPlusPlusClasses,
+               let cPlusPlusObject = await cPlusPlusObject(answering: name),
+               let cPlusPlusSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(name.imagePath)),
+               let interface = try? await cPlusPlusInterface(of: cPlusPlusObject, in: cPlusPlusSection, options: options) {
+                return interface
+            }
             if options.interfaceLanguage == .swift {
                 return try await importedSwiftInterface(for: name, options: options, resolvesReferencesAcrossImages: resolvesReferencesAcrossImages)
             }
@@ -955,11 +991,21 @@ public actor RuntimeEngine {
             }
         case .cPlusPlus:
             if let section = try? await cPlusPlusSectionFactory.section(for: imageCatalog.canonicalImagePath(name.imagePath)).section,
-               let interface = try? await section.interface(for: name, options: options) {
+               let interface = try? await cPlusPlusInterface(of: name, in: section, options: options) {
                 return interface
             }
-            guard resolvesReferencesAcrossImages else { return nil }
-            return await cPlusPlusInterfaceInDefiningImage(of: name, options: options)
+            if resolvesReferencesAcrossImages, let interface = await cPlusPlusInterfaceInDefiningImage(of: name, options: options) {
+                return interface
+            }
+            // No C++ section knows the name: on a C++ page it may come from
+            // the data members, which the Objective-C section prints.
+            guard let counterpart = objectiveCCounterpart(ofUnresolved: name) else { return nil }
+            return try? await _interface(
+                for: counterpart,
+                options: options,
+                resolvesReferencesAcrossImages: resolvesReferencesAcrossImages,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )
         }
 
         return rawInterface
@@ -975,7 +1021,7 @@ public actor RuntimeEngine {
               let definingSection = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
               definingSection.imagePath != referringSection.imagePath
         else { return nil }
-        return try? await definingSection.interface(for: object, options: options)
+        return try? await cPlusPlusInterface(of: object, in: definingSection, options: options)
     }
 
     /// The primary bases of the C++ class `object`, nearest first: each level
@@ -1489,11 +1535,29 @@ extension RuntimeEngine {
     /// cache images, an object of a borrowed image is its owner's to print,
     /// and a reference the engine's own images cannot resolve is looked up
     /// by the owners too (`interfaceAcrossOwners(for:options:participants:)`).
-    public func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface? {
+    ///
+    /// `answersClaimedRecordsWithCPlusPlusClasses` answers a C struct or union
+    /// its image's C++ section claimed with the page of that C++ object
+    /// (`InterfaceCommand.answersClaimedRecordsWithCPlusPlusClasses`): the
+    /// content pane asks so, exports, MCP and the command-line tool do not.
+    public func interface(
+        for object: RuntimeObject,
+        options: RuntimeObjectInterface.GenerationOptions,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
+    ) async throws -> RuntimeObjectInterface? {
         if sharedCacheOwner(forImageAt: object.imagePath) == nil, let participants = spanningParticipants() {
-            return try await interfaceAcrossOwners(for: object, options: options, participants: participants)
+            return try await interfaceAcrossOwners(
+                for: object,
+                options: options,
+                participants: participants,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )
         }
-        return try await dispatch(InterfaceCommand(object: object, options: options, acceptsColumnarInterfaceString: true)).interface
+        return try await dispatch(Self.interfaceCommand(
+            for: object,
+            options: options,
+            answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+        )).interface
     }
 
     /// The objects of the image at `image`, Objective-C then Swift — and its
@@ -1632,8 +1696,14 @@ extension RuntimeEngine {
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++
         // objects, which a peer of an earlier build never sends.
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
     }
 
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {

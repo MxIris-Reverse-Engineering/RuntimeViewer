@@ -84,7 +84,7 @@ struct ContentTextViewModelEditorPaneDimmingTests {
                 editorPaneID: editorPaneID,
                 documentState: environment.documentState,
                 router: MockRouter<ContentRoute>(),
-                interfaceProvider: { runtimeObject, _ in
+                interfaceProvider: { runtimeObject, _, _ in
                     RuntimeObjectInterface(object: runtimeObject, interfaceString: "@interface DimmingFixture @end")
                 }
             )

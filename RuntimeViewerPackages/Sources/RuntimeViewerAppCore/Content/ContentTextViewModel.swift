@@ -25,7 +25,16 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// call time (the engine can be swapped mid-document) and flushes
     /// itself on engine swaps and data-change events. It first waits out
     /// the delay Settings › Developer may set; an injected provider does not.
-    typealias InterfaceProvider = @Sendable (RuntimeObject, RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface?
+    ///
+    /// The third argument is `RuntimeInterfaceCache.interface(for:options:answersClaimedRecordsWithCPlusPlusClasses:)`'s:
+    /// `true` only when a link is resolved, so a C record a C++ class claimed
+    /// opens as that class from a link and as itself from everywhere else
+    /// (proposal `cplusplus-records-from-objc-encodings`).
+    typealias InterfaceProvider = @Sendable (
+        RuntimeObject,
+        RuntimeObjectInterface.GenerationOptions,
+        _ answersClaimedRecordsWithCPlusPlusClasses: Bool
+    ) async throws -> RuntimeObjectInterface?
 
     /// Single fetch path shared by the content pipeline's fetch half and
     /// the link-resolution flows in `transform(_:)`, so an injected test
@@ -160,13 +169,19 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         self.editorPaneID = editorPaneID ?? documentState.editorArea.focusedPaneID
         let interfaceCache = documentState.interfaceCache
         let contentLoadingDelay = Self.contentLoadingDelay()
-        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options in
+        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options, answersClaimedRecordsWithCPlusPlusClasses in
             if contentLoadingDelay > 0 {
                 try await Task.sleep(for: .seconds(contentLoadingDelay))
             }
             return try await ContentTextViewModel.interface(
                 of: runtimeObject,
-                fetchingWith: { try await interfaceCache.interface(for: runtimeObject, options: options) },
+                fetchingWith: {
+                    try await interfaceCache.interface(
+                        for: runtimeObject,
+                        options: options,
+                        answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+                    )
+                },
                 runtimeEngine: { await documentState?.runtimeEngine },
                 // Indexing the object's image is the user's own load, which the Report's Manual
                 // Loading records (proposal `editor-jump-bar`).
@@ -277,7 +292,9 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 return Observable.async {
                     let fetchInterval = contentTextSignposter.beginInterval("content.interfaceFetch", id: contentTextSignposter.makeSignpostID())
                     defer { contentTextSignposter.endInterval("content.interfaceFetch", fetchInterval) }
-                    return try await resolvedInterfaceProvider(runtimeObject, mergedOptions).map {
+                    // The pane shows the object it was given: a C record opened as one shows
+                    // its C page, whatever C++ class claimed it.
+                    return try await resolvedInterfaceProvider(runtimeObject, mergedOptions, false).map {
                         Self.displayedInterface(of: $0, runtimeObject: runtimeObject, options: mergedOptions)
                     }
                 }
@@ -660,7 +677,10 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         // instead of two. Which object the engine resolves does not depend on
         // the options; they only shape the generated text. One pipeline for
         // the three destinations: a newer click supersedes a resolution still
-        // under way, whichever way either was opened.
+        // under way, whichever way either was opened. A link to a C record a
+        // C++ class claimed resolves to that class, as the sidebar lists it,
+        // and the link opens the object the engine answers with (proposal
+        // `cplusplus-records-from-objc-encodings`).
         let linkOpenings: Signal<(runtimeObject: RuntimeObject, destination: SelectionRoute.Destination)> = Signal.merge(
             input.runtimeObjectClicked.map { ($0, .focusedTab) },
             input.runtimeObjectOpenedInNewTab.map { ($0, .newTab) },
@@ -674,7 +694,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 // fetches with.
                 let mergedOptions = self.mergedGenerationOptions(for: runtimeObject)
                 return Observable.async {
-                    try await interfaceProvider(runtimeObject, mergedOptions)
+                    try await interfaceProvider(runtimeObject, mergedOptions, true)
                 }
                 .trackActivity(self._commonLoading)
                 .map { ($0, destination) }

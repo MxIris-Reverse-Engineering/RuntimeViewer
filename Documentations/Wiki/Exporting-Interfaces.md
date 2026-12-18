@@ -16,7 +16,7 @@ image or one file per object:
 |---|---|---|
 | **Objective-C:** | **Single File (.h)** | `.h` files in an `ObjCHeaders` folder. |
 | **Swift:** | **Single File (.swiftinterface)** | `.swiftinterface` files in a `SwiftInterfaces` folder. |
-| **C++:** | **Single File (.hpp)** | `.hpp` files, one per class or namespace, in a `CPlusPlusHeaders` folder. |
+| **C++:** | **Single File (.hpp)** | `.hpp` files, one per class or namespace, in a `CPlusPlusHeaders` folder; the C++ types of Objective-C type encodings among them. |
 
 Only the languages the image has are offered. By default Objective-C and C++ are written as
 **Directory Structure** and Swift as **Single File (.swiftinterface)**; your choices are remembered for
@@ -36,13 +36,13 @@ a file of its own:
 
 | Object | File |
 |---|---|
-| Objective-C class, C struct or union | `NSView.h` |
+| Objective-C class, C struct or union | `NSView.h` (a struct or union known to be C++ is written as a C++ class) |
 | Objective-C protocol | `NSTableViewDelegate-Protocol.h` |
 | Objective-C category | `NSView+NSDrag.h` |
 | Swift type | `Text.swiftinterface` |
 | Swift extension | `Text+Extension.swiftinterface` |
 | Swift conformance | `Text+Conformance.swiftinterface` |
-| C++ class or namespace | its qualified name with `::` written as `__`, such as `std__vector.hpp` |
+| C++ class or namespace | its qualified name with `::` written as `__`, such as `std__vector.hpp`; a class known only from Objective-C type encodings by the name the encoding gives it |
 
 Two objects that would get the same name get `-2`, `-3` and so on.
 
@@ -74,6 +74,10 @@ as two copies of WebKit, get `WebKit` and `WebKit-2`.
   image's overrides — and the current Transformers, as the editor would show it; see
   [Reading Interfaces](Reading-Interfaces#generation-options).
 - *Every language.* The app's exports always include C++ objects when the image has any.
+- *C++ types as C++.* The structs and unions of Objective-C type encodings that are known to be C++
+  are written as C++ classes, in `.hpp` files, the way the sidebar lists them; see
+  [Reading Interfaces](Reading-Interfaces#c). An export from the
+  [command-line tool](Command-Line-Interface), which writes no C++, still writes them as C headers.
 - *Read-only.* Exporting reads the image; it changes nothing in the source's process, apart from
   loading an image that was not loaded.
 
