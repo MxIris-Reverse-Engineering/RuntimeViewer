@@ -1,0 +1,312 @@
+#if os(macOS)
+
+import Combine
+import Foundation
+import Testing
+import RuntimeViewerCore
+@testable import RuntimeViewerCommunication
+@testable import RuntimeViewerEngineManagement
+
+extension LocalEngineManagerSuites {
+    /// On-demand registration, ordering, suspension, demand wakeup (both file
+    /// service and standalone CLI in-process paths), proxy filtering, and
+    /// shared-cache isolation for the built-in DriverKit dyld shared cache
+    /// system engine.
+    @Suite("RuntimeEngineManager DriverKit cache", .serialized)
+    @MainActor
+    struct DriverKitCacheEngineManagementTests {
+        private static let stubBinaryPath = "/usr/bin/true"
+
+        private static func stubCacheFile() throws -> RuntimeFile {
+            try RuntimeFile(contentsOf: URL(fileURLWithPath: stubBinaryPath))
+        }
+
+        @Test("Launch registers DriverKit as a suspended system engine with zero processes, ordered after Mac Catalyst")
+        func launchRegistersSuspendedEngineOrderedAfterMacCatalyst() async throws {
+            let stubFile = try Self.stubCacheFile()
+            var credentialCalls = 0
+            let macCatalystEngine = RuntimeEngine(
+                source: .macCatalystClient,
+                engineID: "driverkit-tests.catalyst.\(UUID().uuidString)"
+            )
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: .init(
+                    makeConnectedEngine: {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        return macCatalystEngine
+                    },
+                    helperApplication: nil
+                ),
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { _ in
+                        credentialCalls += 1
+                        return nil
+                    }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+            #expect(credentialCalls == 0, "launch must not spawn a file service process")
+            #expect(manager.systemRuntimeEngines.map(\.source) == [.local, .driverKitCache])
+            #expect(manager.isFileEngineSuspended(driverKitEngine))
+            #expect(manager.file(of: driverKitEngine) == stubFile)
+            #expect(manager.fileRuntimeEngines.isEmpty)
+            #expect(driverKitEngine.hostInfo.hostID == RuntimeEngine.local.hostInfo.hostID)
+
+            await manager.waitForMacCatalystLaunch()
+            await manager.waitForSharedCacheOwnersUpdate()
+
+            #expect(manager.systemRuntimeEngines.map(\.source) == [.local, .macCatalystClient, .driverKitCache])
+            let localSection = try #require(manager.runtimeEngineSections.first { $0.hostID == RuntimeEngine.local.hostInfo.hostID })
+            #expect(localSection.engines.map(\.source) == [.local, .macCatalystClient, .driverKitCache])
+        }
+
+        @Test("When no DriverKit cache is located, no engine is registered and prepare returns nil")
+        func unavailableCacheRegistersNothing() async throws {
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            await manager.waitForSharedCacheOwnersUpdate()
+
+            #expect(manager.currentDriverKitCacheRuntimeEngine == nil)
+            #expect(manager.systemRuntimeEngines.map(\.source) == [.local])
+            #expect(try await manager.prepareDriverKitCacheEngine() == nil)
+        }
+
+        @Test("Resuming wakes the DriverKit engine in the file service; suspending stops it while keeping it listed")
+        func resumeAndSuspendInFileService() async throws {
+            let instances = DriverKitFileServiceInstances()
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+            #expect(instances.count == 0)
+
+            try manager.beginResumingFileEngine(driverKitEngine)
+            try await manager.waitUntilFileIsRead(by: driverKitEngine)
+
+            #expect(instances.count == 1)
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .connected)
+            #expect(await pollUntil { await driverKitEngine.imageList == [Self.stubBinaryPath] })
+
+            await manager.suspendFileEngine(driverKitEngine)
+
+            #expect(manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .disconnected(error: nil))
+            #expect(manager.systemRuntimeEngines.contains { $0 === driverKitEngine })
+
+            try await manager.resumeFileEngine(driverKitEngine)
+
+            #expect(instances.count == 2)
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .connected)
+            #expect(manager.currentDriverKitCacheRuntimeEngine === driverKitEngine)
+        }
+
+        @Test("A failed read keeps the DriverKit engine listed in systemRuntimeEngines and restores it to suspended")
+        func readFailureKeepsEngineListedAndSuspended() async throws {
+            let instances = DriverKitFileServiceInstances()
+            defer { Task { await instances.stopAll() } }
+            let missingFile = RuntimeFile(
+                url: URL(fileURLWithPath: "/nonexistent/DriverKitCacheEngineManagementTests"),
+                content: .machO(slice: nil),
+                platform: RuntimeFile.Platform(name: "driverKit", version: "27.2"),
+                displayName: "DriverKit Shared Cache"
+            )
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { missingFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            await #expect(throws: (any Error).self) {
+                try await manager.resumeFileEngine(driverKitEngine)
+            }
+
+            #expect(manager.systemRuntimeEngines.contains { $0 === driverKitEngine })
+            #expect(manager.currentDriverKitCacheRuntimeEngine === driverKitEngine)
+            #expect(manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .disconnected(error: nil))
+        }
+
+        @Test("prepareDriverKitCacheEngine wakes the file service and emits demand wakeups for idle parking")
+        func prepareInFileServiceEmitsDemandWakeups() async throws {
+            let instances = DriverKitFileServiceInstances()
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            var wakeups: [RuntimeEngine] = []
+            let subscription = manager.driverKitCacheDemandWakeups.sink { wakeups.append($0) }
+            defer { subscription.cancel() }
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            let firstPrepared = try await manager.prepareDriverKitCacheEngine()
+            #expect(firstPrepared === driverKitEngine)
+            #expect(instances.count == 1)
+            #expect(wakeups.count == 1)
+            #expect(wakeups.first === driverKitEngine)
+
+            let secondPrepared = try await manager.prepareDriverKitCacheEngine()
+            #expect(secondPrepared === driverKitEngine)
+            #expect(instances.count == 1, "already ready engine should not spawn another instance")
+            #expect(wakeups.count == 2, "subsequent CLI access refreshes idle parking grace period")
+        }
+
+        @Test("Without a file service (standalone CLI host), prepare loads in-process once and preserves section order")
+        func prepareWithoutFileServiceReadsInProcessOnce() async throws {
+            let stubFile = try Self.stubCacheFile()
+            let macCatalystEngine = RuntimeEngine(
+                source: .macCatalystClient,
+                engineID: "driverkit-tests.standalone-catalyst.\(UUID().uuidString)"
+            )
+            let manager = RuntimeEngineManager(
+                configuration: .headlessHost,
+                startupHandler: { _ in },
+                macCatalystLaunching: .init(makeConnectedEngine: { macCatalystEngine }, helperApplication: nil),
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { _ in nil }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            await manager.waitForMacCatalystLaunch()
+            #expect(manager.systemRuntimeEngines.map(\.source) == [.local, .macCatalystClient, .driverKitCache])
+
+            async let firstRequest = manager.prepareDriverKitCacheEngine()
+            async let secondRequest = manager.prepareDriverKitCacheEngine()
+            let (firstEngine, secondEngine) = try await (firstRequest, secondRequest)
+
+            let readyEngine = try #require(firstEngine)
+            #expect(secondEngine === readyEngine)
+            #expect(readyEngine.source == .driverKitCache)
+            #expect(readyEngine.state == .localOnly)
+            #expect(!(await readyEngine.forwardsRequests))
+            #expect(await readyEngine.imageList == [Self.stubBinaryPath])
+            #expect(!manager.isFileEngineSuspended(readyEngine))
+            #expect(manager.currentDriverKitCacheRuntimeEngine === readyEngine)
+            #expect(manager.systemRuntimeEngines.map(\.source) == [.local, .macCatalystClient, .driverKitCache])
+
+            // No file service process exists to suspend.
+            await manager.suspendFileEngine(readyEngine)
+            #expect(!manager.isFileEngineSuspended(readyEngine))
+            #expect(readyEngine.state == .localOnly)
+        }
+
+        @Test("DriverKit engine never creates a proxy server, is never mirrored, and never borrows macOS shared cache owners")
+        func driverKitEngineIsNotMirroredAndDoesNotBorrowSharedCache() async throws {
+            let stubFile = try Self.stubCacheFile()
+            let macCatalystEngine = RuntimeEngine(
+                source: .macCatalystClient,
+                engineID: "driverkit-tests.shared-cache-catalyst.\(UUID().uuidString)"
+            )
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: .init(makeConnectedEngine: { macCatalystEngine }, helperApplication: nil),
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { _ in nil }
+                ),
+                sharedCacheEligibility: .live
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            await manager.waitForMacCatalystLaunch()
+            await manager.waitForSharedCacheOwnersUpdate()
+
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+            #expect(driverKitEngine.sharedCacheOwners == nil)
+
+            manager.updateProxyServers(for: [driverKitEngine])
+            #expect(manager.proxyServerIdentifiers.isEmpty)
+
+            let descriptors = await manager.buildEngineDescriptors()
+            #expect(!descriptors.contains { $0.source == .driverKitCache })
+
+            // Clean up shared cache owners on the singleton local engine for subsequent tests.
+            manager.sharesSharedCacheImages = false
+            await manager.waitForSharedCacheOwnersUpdate()
+        }
+    }
+}
+
+@MainActor
+private final class DriverKitFileServiceInstances {
+    private var hosts: [RuntimeFileServiceHost] = []
+
+    var count: Int { hosts.count }
+
+    func credential(for file: RuntimeFile) throws -> RuntimeConnectionCredential? {
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        host.activate()
+        hosts.append(host)
+        return .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+    }
+
+    func stopAll() async {
+        for host in hosts {
+            await host.stop()
+        }
+    }
+}
+
+private func pollUntil(
+    timeout: Duration = .seconds(30),
+    _ condition: () async -> Bool
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if await condition() { return true }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+    return await condition()
+}
+
+#endif

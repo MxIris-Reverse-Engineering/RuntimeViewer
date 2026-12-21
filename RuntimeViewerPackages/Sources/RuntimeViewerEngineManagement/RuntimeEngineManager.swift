@@ -130,6 +130,32 @@ public final class RuntimeEngineManager {
     /// reading it again. Only for ``FileReading/inThisProcess``.
     private var inProcessFileReadsBySource: [RuntimeSource: Task<RuntimeEngine, any Error>] = [:]
 
+    /// The built-in DriverKit dyld shared cache engine registered in
+    /// `systemRuntimeEngines`, or `nil` when this machine has no readable
+    /// DriverKit cache. Starts suspended with no process running and is woken
+    /// on demand when a window switches to it or the CLI requests it.
+    private var driverKitCacheRuntimeEngine: RuntimeEngine?
+
+    /// How the built-in DriverKit cache is located and served. Test seam.
+    var driverKitCacheLaunching: DriverKitCacheLaunching
+
+    /// Serializes on-demand in-process loading of the DriverKit cache in a
+    /// standalone CLI host that embeds no file service.
+    private var inProcessDriverKitReadTask: Task<RuntimeEngine, any Error>?
+
+    /// Fires whenever the built-in DriverKit cache engine is woken or accessed
+    /// on demand without a window (such as by a CLI request), so
+    /// `RuntimeFileEngineParking` can suspend it after the grace period if no
+    /// document occupies it.
+    private let driverKitCacheDemandWakeupSubject = PassthroughSubject<RuntimeEngine, Never>()
+
+    /// Fires when the DriverKit cache engine was woken on demand (for example
+    /// by a CLI request), so `RuntimeFileEngineParking` can schedule idle
+    /// suspension if no window occupies it.
+    public var driverKitCacheDemandWakeups: AnyPublisher<RuntimeEngine, Never> {
+        driverKitCacheDemandWakeupSubject.eraseToAnyPublisher()
+    }
+
     private let browser = RuntimeNetworkBrowser()
 
     /// Endpoints already connected, keyed by ``RuntimeNetworkEndpoint/uniqueKey``.
@@ -175,6 +201,9 @@ public final class RuntimeEngineManager {
     private var daemonAvailabilitySubscription: AnyCancellable?
 
     private var proxyServers: [String: RuntimeEngineProxyServer] = [:]
+
+    /// Identifiers of engines that currently own a proxy server. Test seam.
+    var proxyServerIdentifiers: Set<String> { Set(proxyServers.keys) }
 
     /// Icon bytes each mirrored engine's descriptor carried, keyed by engine ID.
     /// Kept as data: decoding an image is the app layer's job, reached through
@@ -361,10 +390,12 @@ public final class RuntimeEngineManager {
         configuration: RuntimeEngineManagerConfiguration,
         startupHandler: ((RuntimeEngineManagerConfiguration.StartupStep) -> Void)?,
         macCatalystLaunching: MacCatalystLaunching? = .live,
+        driverKitCacheLaunching: DriverKitCacheLaunching = .live,
         sharedCacheEligibility: RuntimeSharedCacheEligibility = .live
     ) {
         self.configuration = configuration
         self.macCatalystLaunching = macCatalystLaunching
+        self.driverKitCacheLaunching = driverKitCacheLaunching
         self.sharedCacheEligibility = sharedCacheEligibility
         self.sharedCachePartition = sharedCacheEligibility.sharesThisProcessSharedCache() ? RuntimeSharedCachePartition.current() : nil
         #log(.info,"RuntimeEngineManager initializing, local instance ID: \(RuntimeNetworkBonjour.localInstanceID, privacy: .public), configuration: \(String(describing: configuration), privacy: .public)")
@@ -685,6 +716,9 @@ public final class RuntimeEngineManager {
     func launchSystemRuntimeEngines() async {
         #log(.info,"Appending local runtime engine")
         systemRuntimeEngines.append(.local)
+        if let driverKitCacheFile = driverKitCacheLaunching.locateCache() {
+            registerDriverKitCacheRuntimeEngine(for: driverKitCacheFile)
+        }
         rebuildSections()
         guard macCatalystLaunching != nil else { return }
         // Not awaited: the handshake wait can run to its timeout when the
@@ -693,6 +727,20 @@ public final class RuntimeEngineManager {
         macCatalystLaunchTask = Task { @MainActor in
             await self.launchMacCatalystRuntimeEngineReportingFailure()
         }
+    }
+
+    private func registerDriverKitCacheRuntimeEngine(for file: RuntimeFile) {
+        let engine = RuntimeEngine(source: .driverKitCache)
+        driverKitCacheRuntimeEngine = engine
+        filesByEngineID[engine.engineID] = file
+        suspendedFileEngineIDs.insert(engine.engineID)
+        systemRuntimeEngines.append(engine)
+        #log(.info, "Registered on-demand DriverKit shared cache runtime engine for \(file.url.path, privacy: .public)")
+    }
+
+    /// The built-in DriverKit cache engine currently registered, if any. Test seam.
+    var currentDriverKitCacheRuntimeEngine: RuntimeEngine? {
+        driverKitCacheRuntimeEngine
     }
 
     /// Tears the Mac Catalyst engine down, if one is up, and brings it up
@@ -777,7 +825,13 @@ public final class RuntimeEngineManager {
             throw error
         }
         macCatalystRuntimeEngine = macCatalystClientEngine
-        systemRuntimeEngines.append(macCatalystClientEngine)
+        // Keep the local Mac section order stable: My Mac, My Mac (Mac Catalyst),
+        // then My Mac (DriverKit), even though Catalyst connects asynchronously.
+        if let driverKitIndex = systemRuntimeEngines.firstIndex(where: { $0 === driverKitCacheRuntimeEngine }) {
+            systemRuntimeEngines.insert(macCatalystClientEngine, at: driverKitIndex)
+        } else {
+            systemRuntimeEngines.append(macCatalystClientEngine)
+        }
         if helperApplication != nil {
             observeRuntimeEngineState(macCatalystClientEngine)
         } else {
@@ -958,6 +1012,15 @@ public final class RuntimeEngineManager {
         let removedEngines = runtimeEngines.filter { $0.source == source }
         if let macCatalystRuntimeEngine, removedEngines.contains(where: { $0 === macCatalystRuntimeEngine }) {
             self.macCatalystRuntimeEngine = nil
+        }
+        if let driverKitCacheRuntimeEngine, removedEngines.contains(where: { $0 === driverKitCacheRuntimeEngine }) {
+            self.driverKitCacheRuntimeEngine = nil
+            inProcessDriverKitReadTask?.cancel()
+            inProcessDriverKitReadTask = nil
+            filesByEngineID.removeValue(forKey: driverKitCacheRuntimeEngine.engineID)
+            suspendedFileEngineIDs.remove(driverKitCacheRuntimeEngine.engineID)
+            fileReadsByEngineID.removeValue(forKey: driverKitCacheRuntimeEngine.engineID)
+            lastFileEngineOperationsByEngineID.removeValue(forKey: driverKitCacheRuntimeEngine.engineID)
         }
         for engine in removedEngines {
             remoteIconDataByEngineID.removeValue(forKey: engine.engineID)
@@ -1811,9 +1874,10 @@ public final class RuntimeEngineManager {
         }
     }
 
-    private func updateProxyServers(for engines: [RuntimeEngine]) {
+    func updateProxyServers(for engines: [RuntimeEngine]) {
         #log(.debug, category: .engineMirroring, "updateProxyServers called with \(engines.count, privacy: .public) engines")
-        let currentIDs = Set(engines.map { $0.source.identifier })
+        let mirrorableEngines = engines.filter { $0 !== bonjourServerEngine && $0.source.isMirrorableToPeers }
+        let currentIDs = Set(mirrorableEngines.map { $0.source.identifier })
         let existingIDs = Set(proxyServers.keys)
 
         // Remove proxy servers for engines that no longer exist
@@ -1824,13 +1888,9 @@ public final class RuntimeEngineManager {
         }
 
         // Add proxy servers for new engines (non-blocking)
-        for engine in engines {
+        for engine in mirrorableEngines {
             let id = engine.source.identifier
             guard !existingIDs.contains(id) else { continue }
-            guard engine !== bonjourServerEngine else {
-                #log(.debug, category: .engineMirroring, "skipping bonjourServerEngine: \(id, privacy: .public)")
-                continue
-            }
 
             #log(.debug, category: .engineMirroring, "starting proxy server for: \(id, privacy: .public)")
             let proxy = RuntimeEngineProxyServer(engine: engine, identifier: id)
@@ -2043,6 +2103,10 @@ public final class RuntimeEngineManager {
         if engine.source == .local || engine === macCatalystRuntimeEngine {
             return true
         }
+        // The DriverKit dyld shared cache is completely disjoint from macOS / Mac Catalyst's.
+        if case .driverKitCache = engine.source {
+            return false
+        }
         // A framework instance is a native process of this app on this Mac,
         // mapping this Mac's shared cache.
         if case .frameworkInstance = engine.source {
@@ -2152,6 +2216,24 @@ extension RuntimeEngineManager {
         /// returns, and the engine is never suspended nor paired with another
         /// dependency cache.
         case inThisProcess
+
+        // `live` is in RuntimeEngineManager+PlatformServices.swift.
+    }
+
+    /// How the built-in DriverKit dyld shared cache engine is located and read.
+    struct DriverKitCacheLaunching {
+        /// Returns the `RuntimeFile` for this machine's DriverKit dyld shared
+        /// cache, or `nil` when none is installed or readable.
+        var locateCache: @Sendable () -> RuntimeFile?
+
+        /// Credential for reading the cache in an instance of the app's file
+        /// service; `nil` in a process without a file service (such as the
+        /// standalone CLI host), where demand wakeup reads the cache in-process.
+        var credential: @MainActor (RuntimeFile) throws -> RuntimeConnectionCredential?
+
+        /// No built-in DriverKit cache engine (off macOS, or in tests that do
+        /// not want one).
+        static let unavailable = Self(locateCache: { nil }, credential: { _ in nil })
 
         // `live` is in RuntimeEngineManager+PlatformServices.swift.
     }
@@ -2283,29 +2365,42 @@ extension RuntimeEngineManager {
         return engine
     }
 
-    /// The file `engine` reads, when it is a file engine this manager lists.
+    private func isFileBackedEngine(_ engine: RuntimeEngine) -> Bool {
+        fileRuntimeEngines.contains(where: { $0 === engine }) || engine === driverKitCacheRuntimeEngine
+    }
+
+    /// The file `engine` reads, when it is a file-backed engine this manager
+    /// lists (an opened file engine or the built-in DriverKit cache engine).
     public func file(of engine: RuntimeEngine) -> RuntimeFile? {
-        guard fileRuntimeEngines.contains(where: { $0 === engine }) else { return nil }
+        guard isFileBackedEngine(engine) else { return nil }
         return filesByEngineID[engine.engineID]
     }
 
-    /// Whether `engine` is a file engine whose process was let go. Never for
-    /// a file read in this process.
+    /// Whether `engine` is a file-backed engine whose process was let go (or
+    /// has not been started yet). Never for a file read in this process.
     public func isFileEngineSuspended(_ engine: RuntimeEngine) -> Bool {
         suspendedFileEngineIDs.contains(engine.engineID)
     }
 
-    /// Lets a file engine's process exit, and the memory of the parsed
+    /// Lets a file-backed engine's process exit, and the memory of the parsed
     /// file with it. The engine stops but stays listed, the same object:
-    /// ``resumeFileEngine(_:)``, or ``startReading(_:)`` with its file,
-    /// starts it again, reading the file anew. A read still under way
-    /// finishes first. No-op for an engine that is not a file one, already
-    /// suspended, or read in this process — there is no process to let go.
+    /// ``beginResumingFileEngine(_:)``, ``resumeFileEngine(_:)``, or
+    /// ``startReading(_:)`` with its file starts it again, reading the file
+    /// anew. A read still under way finishes first. No-op for an engine that is
+    /// not file-backed, already suspended, or read in this process — there is
+    /// no process to let go.
     public func suspendFileEngine(_ engine: RuntimeEngine) async {
-        guard case .inFileService = fileReading,
-              fileRuntimeEngines.contains(where: { $0 === engine }),
+        guard isFileBackedEngine(engine),
               !suspendedFileEngineIDs.contains(engine.engineID)
         else { return }
+        if engine === driverKitCacheRuntimeEngine {
+            // Standalone CLI hosts read the DriverKit cache in-process (state == .localOnly);
+            // there is no file service process to stop.
+            guard await engine.forwardsRequests else { return }
+            guard engine === driverKitCacheRuntimeEngine, !suspendedFileEngineIDs.contains(engine.engineID) else { return }
+        } else {
+            guard case .inFileService = fileReading else { return }
+        }
         suspendedFileEngineIDs.insert(engine.engineID)
         await enqueueFileEngineOperation(on: engine) {
             await engine.stop()
@@ -2313,7 +2408,15 @@ extension RuntimeEngineManager {
         #log(.info, "Suspended the file engine \(engine.source.description, privacy: .public)")
     }
 
-    /// Starts a suspended file engine again, in a new instance of the
+    /// Starts a suspended file-backed engine (a file engine or the built-in
+    /// DriverKit cache engine) again in a new instance of the file service,
+    /// without waiting for the read to finish. ``waitUntilFileIsRead(by:)``
+    /// waits for it. No-op for an engine that is not suspended.
+    public func beginResumingFileEngine(_ engine: RuntimeEngine) throws {
+        try startResuming(engine)
+    }
+
+    /// Starts a suspended file-backed engine again, in a new instance of the
     /// file service, which reads its file anew, and waits until it has.
     /// No-op for an engine that is not suspended.
     public func resumeFileEngine(_ engine: RuntimeEngine) async throws {
@@ -2321,12 +2424,93 @@ extension RuntimeEngineManager {
         try await waitUntilFileIsRead(by: engine)
     }
 
+    /// Ensures the built-in DriverKit cache engine is ready to serve requests,
+    /// waking its file service instance in the app or reading the cache
+    /// in-process in a standalone CLI host.
+    ///
+    /// Returns `nil` when this machine has no registered DriverKit cache engine.
+    public func prepareDriverKitCacheEngine() async throws -> RuntimeEngine? {
+        if let readUnderWay = inProcessDriverKitReadTask {
+            return try await readUnderWay.value
+        }
+        guard let engine = driverKitCacheRuntimeEngine,
+              let file = filesByEngineID[engine.engineID]
+        else { return nil }
+
+        // Already read in-process (standalone CLI host).
+        if engine.state == .localOnly {
+            return engine
+        }
+
+        // Already running in the file service: refresh idle parking in case no
+        // document occupies the engine.
+        if engine.state.isReady, !isFileEngineSuspended(engine) {
+            driverKitCacheDemandWakeupSubject.send(engine)
+            return engine
+        }
+
+        if isFileEngineSuspended(engine) {
+            if let credential = try driverKitCacheLaunching.credential(file) {
+                suspendedFileEngineIDs.remove(engine.engineID)
+                startReadingFile(by: engine, with: credential, isFirstRead: false)
+                #log(.info, "Waking the DriverKit cache engine in the file service on demand")
+                try await waitUntilFileIsRead(by: engine)
+                driverKitCacheDemandWakeupSubject.send(engine)
+                return engine
+            }
+            // Standalone CLI host (no embedded file service): read once in-process
+            // and replace the suspended placeholder in `systemRuntimeEngines`.
+            let readTask = Task { @MainActor in
+                defer { self.inProcessDriverKitReadTask = nil }
+                let readyEngine = try await Task.detached(priority: .userInitiated) {
+                    try RuntimeEngine(reading: file, source: .driverKitCache)
+                }.value
+                do {
+                    try await readyEngine.connect()
+                } catch {
+                    await readyEngine.stop()
+                    throw error
+                }
+                if let existingIndex = self.systemRuntimeEngines.firstIndex(where: { $0 === engine }) {
+                    self.systemRuntimeEngines[existingIndex] = readyEngine
+                } else if !self.systemRuntimeEngines.contains(where: { $0 === readyEngine }) {
+                    self.systemRuntimeEngines.append(readyEngine)
+                }
+                self.filesByEngineID.removeValue(forKey: engine.engineID)
+                self.suspendedFileEngineIDs.remove(engine.engineID)
+                self.fileReadsByEngineID.removeValue(forKey: engine.engineID)
+                self.lastFileEngineOperationsByEngineID.removeValue(forKey: engine.engineID)
+                self.driverKitCacheRuntimeEngine = readyEngine
+                self.filesByEngineID[readyEngine.engineID] = file
+                self.fileReadsByEngineID[readyEngine.engineID] = Task {}
+                self.rebuildSections()
+                #log(.info, "Loaded the DriverKit shared cache in this process on demand")
+                return readyEngine
+            }
+            inProcessDriverKitReadTask = readTask
+            return try await readTask.value
+        }
+
+        // A file-service wakeup started by another caller is already in flight:
+        // wait for it, then refresh idle parking.
+        try await waitUntilFileIsRead(by: engine)
+        driverKitCacheDemandWakeupSubject.send(engine)
+        return engine
+    }
+
     private func startResuming(_ engine: RuntimeEngine) throws {
         guard isFileEngineSuspended(engine),
-              let file = filesByEngineID[engine.engineID],
-              case .inFileService(let fileServiceCredential) = fileReading
+              let file = filesByEngineID[engine.engineID]
         else { return }
-        guard let credential = try fileServiceCredential(file) else {
+        let credential: RuntimeConnectionCredential?
+        if engine === driverKitCacheRuntimeEngine {
+            credential = try driverKitCacheLaunching.credential(file)
+        } else if case .inFileService(let fileServiceCredential) = fileReading {
+            credential = try fileServiceCredential(file)
+        } else {
+            return
+        }
+        guard let credential else {
             throw RuntimeFileEngineError.serviceUnavailable
         }
         suspendedFileEngineIDs.remove(engine.engineID)
@@ -2357,8 +2541,8 @@ extension RuntimeEngineManager {
     private func fileReadFailed(by engine: RuntimeEngine, isFirstRead: Bool, error: any Error) async {
         #log(.error, "Could not read \(engine.source.description, privacy: .public) from disk: \(error.localizedDescription, privacy: .public)")
         // Terminated while it was reading: nothing is left to undo.
-        guard fileRuntimeEngines.contains(where: { $0 === engine }) else { return }
-        if isFirstRead {
+        guard isFileBackedEngine(engine) else { return }
+        if isFirstRead, engine !== driverKitCacheRuntimeEngine {
             // The failed read stays behind for whoever still waits on it.
             fileRuntimeEngines.removeAll { $0 === engine }
             filesByEngineID.removeValue(forKey: engine.engineID)
