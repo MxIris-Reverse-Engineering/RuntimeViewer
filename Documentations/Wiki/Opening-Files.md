@@ -47,12 +47,16 @@ A binary links system libraries that are not in the file. To show the types it u
 Runtime Viewer pairs the file with a dyld shared cache:
 
 - *A macOS or Mac Catalyst binary* is paired with this Mac's dyld shared cache.
+- *A DriverKit binary* (such as a `.dext` driver extension) is paired with this Mac's DriverKit dyld
+  shared cache when installed; otherwise it falls back to any DriverKit cache registered in
+  **Settings › Files**.
 - *A binary built for another platform* — iOS, an iOS Simulator, and so on — is paired with a cache
   you registered in **Settings › Files**: of the caches of its platform (a Simulator binary pairs only
   with that Simulator's), the oldest one no older than the SDK the binary was built with, or the newest
   when all are older. With no cache registered for its platform, the binary is read alone.
 - *A folder* is judged by the first binary in it. Because a folder can mix platforms, its choices
-  list this Mac's cache and every registered one, each with its platform.
+  list this Mac's cache, this Mac's DriverKit cache (when installed), and every registered one, each
+  with its platform.
 - *A dyld shared cache* needs no pairing.
 
 ### Registering Caches
@@ -66,7 +70,8 @@ until you open it again.
 
 While a window shows a file other than a dyld shared cache, the runtime source picker's list ends
 with **Dependency Cache**. Choose it
-to see the caches the file can be paired with — **This Mac's Dyld Shared Cache**, the registered caches
+to see the caches the file can be paired with — **This Mac's Dyld Shared Cache**, **This Mac's
+DriverKit Shared Cache** (for DriverKit binaries and folders when installed), the registered caches
 of its platform, and **None** to read the file alone — with the one in use checked;
 **Manage in Settings…** opens **Settings › Files**. After you pick another, the file is read again,
 and every window on it follows.

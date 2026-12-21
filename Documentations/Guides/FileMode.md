@@ -31,10 +31,11 @@ dyld shared cache，像看「My Mac」一样浏览它的 ObjC 与 Swift 接口�
 文件链接的系统库不在文件里。读的时候要配一份 dyld cache，侧栏里文件一组、cache 一组：
 
 - **macOS 与 Mac Catalyst 的文件**：自动配本机的 cache。
+- **DriverKit 二进制（如 `.dext`）**：本机装有可读的 DriverKit dyld shared cache 时自动配本机的 DriverKit cache；否则回退到 Settings › Files 登记的 DriverKit cache。
 - **别的平台的文件**：从 Settings › Files 登记的 cache 里挑——同平台的（模拟器的文件只配模拟器的
   cache），取版本不低于文件 SDK 版本的最旧一份，都更旧就取最新的；没有同平台的就只读文件本身。
-- **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面两条挑。一个文件夹可能混着几个平台的二进制（比如
-  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache 和所有登记的 cache，每份都带平台名。
+- **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面几条挑。一个文件夹可能混着几个平台的二进制（比如
+  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）和所有登记的 cache，每份都带平台名。
 - **换一份**：窗口在文件引擎上时，工具栏来源选择器弹出列表的底部多一项 Dependency Cache，选它进入下一层，
   列出可选的 cache 与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
 - 打开的本来就是 dyld cache 时没有配对这一说，Dependency Cache 不出现。
@@ -54,5 +55,7 @@ dyld shared cache，像看「My Mac」一样浏览它的 ObjC 与 Swift 接口�
   References Ready」（Find 与 Report 显示「此来源不支持」）。命令行 `runtime-viewer-cli` 第一版看不到文件引擎；
   MCP 按窗口工作，照常可用。
 - **文件变了不会自动刷新**：改了磁盘上的文件，要关掉它的窗口等停放、或换一次 Dependency Cache，才会重读。
-- **派生数据**：打开 dyld cache 或配对 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
-  `File-<平台>-<版本>-<UUID>`），下次打开同一份 cache 时直接读回；这些目录只由「删除派生数据」清掉。
+- **派生数据**：打开外部 dyld cache 或配对外部 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
+  `File-<平台>-<版本>-<UUID>`），下次打开同一份 cache 时直接读回，这些目录只由「删除派生数据」清掉；本机
+  DriverKit cache 以及配对它的 `.dext` 共享按本机系统 build 归属的派生数据（`driverKit-<版本>-<build>-<UUID>`），
+  与 **My Mac (DriverKit)** 共用并在系统升级后自动清理。

@@ -49,6 +49,18 @@ framework with [Load Frameworks](#load-frameworks), read the binary from disk as
 The same for Mac Catalyst: the dyld shared cache, with the `iOSSupport` versions of UIKit and the
 other iOS frameworks, plus the images loaded from outside it.
 
+### My Mac (DriverKit)
+
+This Mac's DriverKit dyld shared cache (`DriverKit`, `USBDriverKit`, `AudioDriverKit`,
+`HIDDriverKit`, `libswiftCore`, and the other DriverKit system libraries), listed on macOS when a
+readable DriverKit cache is installed. Nothing is loaded at launch; switching a window to it reads
+the cache in a dedicated file service process on demand, and thirty seconds after the last window
+leaves it, Runtime Viewer stops that process to free the memory while keeping the source in the list.
+
+Because DriverKit binaries cannot be loaded into a regular macOS process, **Attach Process** and
+**Load Frameworks** are dimmed, Find's cross references report **Not supported by this source**, and
+the source is not shared with other Macs over Bonjour.
+
 ### Attached Processes
 
 A running app or process you attached to with **Attach Process** in the toolbar appears under this
@@ -96,7 +108,7 @@ opens. What happens next depends on the source of the window:
 |---|---|
 | **My Mac** | Opens a new window on a new isolated instance, a separate process listed under **Isolated Frameworks** as, for example, *Foo.framework (Isolated)*. The button's tooltip says **Load Frameworks in a New Isolated Instance**. |
 | An isolated instance | Loads the frameworks into that instance (tooltip: **Load Frameworks into This Instance**). |
-| A file | Nothing: the button is dimmed. |
+| A file or **My Mac (DriverKit)** | Nothing: the button is dimmed. |
 | Any other source | Loads the frameworks into that source's process, for example the app you attached to. |
 
 Loading a framework runs its code, such as its initializers, in the process it is loaded into. That
