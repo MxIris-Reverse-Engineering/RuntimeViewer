@@ -324,7 +324,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             guard let engine = owner.runtimeEngineManager.runtimeEngines.first(where: {
                 $0.engineID == identifier
             }) else { return }
-            guard owner.runtimeEngineManager.isFileEngineSuspended(engine) else {
+            guard owner.runtimeEngineManager.needsFileEngineResume(engine) else {
                 owner.switchToEngine(engine)
                 return
             }

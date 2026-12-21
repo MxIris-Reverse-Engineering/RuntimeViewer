@@ -41,22 +41,21 @@ public final class RuntimeFileEngineParking {
 
     private var occupancySubscription: AnyCancellable?
 
-    private var demandWakeupSubscription: AnyCancellable?
+    private var demandActivitySubscription: AnyCancellable?
 
     init() {}
 
-    /// Starts watching documents come and go, as well as demand wakeups of the
-    /// built-in DriverKit cache engine without a window (such as CLI requests).
-    /// Calling it again does nothing.
+    /// Starts watching documents come and go, as well as on-demand CLI usage
+    /// of the built-in DriverKit cache engine. Calling it again does nothing.
     public func start() {
         guard occupancySubscription == nil else { return }
         occupancySubscription = runtimeEngineBackgroundWorkRegistry.occupancyChanges.sink { [weak self] change in
             guard let self else { return }
             handle(change)
         }
-        demandWakeupSubscription = runtimeEngineManager.driverKitCacheDemandWakeups.sink { [weak self] engine in
+        demandActivitySubscription = runtimeEngineManager.driverKitCacheDemandActivity.sink { [weak self] activity in
             guard let self else { return }
-            scheduleIdleSuspensionIfUnoccupied(for: engine)
+            handle(activity)
         }
     }
 
@@ -70,27 +69,38 @@ public final class RuntimeFileEngineParking {
         case .occupied(let engine):
             pendingSuspensions.removeValue(forKey: ObjectIdentifier(engine))?.cancel()
         case .vacated(let engine):
-            scheduleSuspension(for: engine)
+            scheduleSuspensionIfIdle(for: engine)
         }
     }
 
-    /// Schedules idle suspension for an engine woken on demand without any
-    /// document occupying it (for example via the CLI).
-    private func scheduleIdleSuspensionIfUnoccupied(for engine: RuntimeEngine) {
-        guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return }
-        scheduleSuspension(for: engine)
+    private func handle(_ activity: RuntimeEngineManager.DriverKitCacheDemandActivity) {
+        switch activity {
+        case .began(let engine):
+            pendingSuspensions.removeValue(forKey: ObjectIdentifier(engine))?.cancel()
+        case .ended(let engine):
+            scheduleSuspensionIfIdle(for: engine)
+        }
     }
 
-    private func scheduleSuspension(for engine: RuntimeEngine) {
+    private func isIdle(_ engine: RuntimeEngine) -> Bool {
+        guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return false }
+        if engine.source == .driverKitCache, runtimeEngineManager.hasActiveDriverKitCacheDemand {
+            return false
+        }
+        return true
+    }
+
+    private func scheduleSuspensionIfIdle(for engine: RuntimeEngine) {
         guard runtimeEngineManager.file(of: engine) != nil else { return }
+        guard isIdle(engine) else { return }
         let engineIdentifier = ObjectIdentifier(engine)
         pendingSuspensions[engineIdentifier]?.cancel()
         pendingSuspensions[engineIdentifier] = Task { [weak self, gracePeriod] in
             try? await Task.sleep(for: gracePeriod)
             guard !Task.isCancelled, let self else { return }
             pendingSuspensions[engineIdentifier] = nil
-            guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return }
-            #log(.info, "No document has been on \(engine.source.description, privacy: .public) for \(String(describing: gracePeriod), privacy: .public); letting its file go")
+            guard isIdle(engine) else { return }
+            #log(.info, "No document or CLI demand has been on \(engine.source.description, privacy: .public) for \(String(describing: gracePeriod), privacy: .public); letting its file go")
             await runtimeFileOpener.letGoOfFile(readBy: engine)
         }
     }

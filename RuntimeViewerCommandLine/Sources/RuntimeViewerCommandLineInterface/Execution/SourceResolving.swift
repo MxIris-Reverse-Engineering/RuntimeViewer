@@ -12,6 +12,15 @@ import RuntimeViewerCommunication
 public protocol SourceResolving: Sendable {
     func resolve(_ selector: SourceSelector) async throws -> RuntimeEngine
 
+    /// Resolves `selector` and retains any on-demand lease (such as holding off
+    /// the app host's DriverKit idle-suspension timer while a command runs)
+    /// until ``release(_:)`` is called.
+    func acquire(_ selector: SourceSelector) async throws -> RuntimeEngine
+
+    /// Releases a lease previously obtained from ``acquire(_:)``. Must be
+    /// paired 1-for-1 with every successful ``acquire(_:)``.
+    func release(_ engine: RuntimeEngine) async
+
     /// Every source the host serves right now, grouped by host. Must not
     /// start an engine.
     func listSources() async -> SourcesResult
@@ -29,6 +38,14 @@ public protocol SourceResolving: Sendable {
 
     /// Stops every engine the resolver started. Called once when the host exits.
     func shutdown() async
+}
+
+extension SourceResolving {
+    public func acquire(_ selector: SourceSelector) async throws -> RuntimeEngine {
+        try await resolve(selector)
+    }
+
+    public func release(_ engine: RuntimeEngine) async {}
 }
 
 /// Serves `.local` from one lazily connected in-process engine and refuses

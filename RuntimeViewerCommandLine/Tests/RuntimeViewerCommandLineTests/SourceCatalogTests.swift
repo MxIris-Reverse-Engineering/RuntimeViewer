@@ -231,4 +231,45 @@ struct SourceResolverReadinessTests {
             Issue.record("Unexpected error \(error)")
         }
     }
+
+    @Test("CommandExecutor acquires and releases the DriverKit demand lease on both success and failure")
+    func commandExecutorBalancesDriverKitDemandLease() async throws {
+        let placeholder = TestEngines.driverKit(engineID: "engine.driverkit.lease-placeholder")
+        let readyEngine = try RuntimeEngine(
+            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
+            source: .driverKitCache,
+            engineID: "engine.driverkit.lease-ready"
+        )
+        try await readyEngine.connect()
+
+        let catalog = StaticSourceCatalog(
+            snapshot: .grouping(systemEngines: [placeholder]),
+            prepareHandler: { _ in readyEngine }
+        )
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .zero)
+        )
+        let executor = CommandExecutor(sourceResolver: resolver)
+
+        // Success path
+        let imagesResult = try await executor.execute(.listImages(ListImagesCommand(source: .driverKit)))
+        if case .imageList(let imageList) = imagesResult {
+            #expect(!imageList.images.isEmpty)
+        } else {
+            Issue.record("Expected imageList result")
+        }
+        #expect(catalog.beganUsing.count == 1)
+        #expect(catalog.endedUsing.count == 1)
+        #expect(catalog.endedUsing.last === readyEngine)
+
+        // Failure path (unknown type) must still release the lease.
+        await #expect(throws: CommandFailure.self) {
+            _ = try await executor.execute(.interface(InterfaceCommand(source: .driverKit, image: "/usr/bin/true", typeName: "NoSuchType")))
+        }
+        #expect(catalog.beganUsing.count == 2)
+        #expect(catalog.endedUsing.count == 2)
+        #expect(catalog.endedUsing.last === readyEngine)
+    }
 }

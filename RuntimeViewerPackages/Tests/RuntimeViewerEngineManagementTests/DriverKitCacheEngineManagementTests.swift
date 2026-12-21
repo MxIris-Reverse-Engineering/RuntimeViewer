@@ -161,8 +161,8 @@ extension LocalEngineManagerSuites {
             #expect(driverKitEngine.state == .disconnected(error: nil))
         }
 
-        @Test("prepareDriverKitCacheEngine wakes the file service and emits demand wakeups for idle parking")
-        func prepareInFileServiceEmitsDemandWakeups() async throws {
+        @Test("beginDriverKitCacheDemand / endDriverKitCacheDemand track active CLI leases and emit began/ended activity")
+        func demandLeasesTrackActivityAndReferenceCount() async throws {
             let instances = DriverKitFileServiceInstances()
             defer { Task { await instances.stopAll() } }
             let stubFile = try Self.stubCacheFile()
@@ -177,23 +177,37 @@ extension LocalEngineManagerSuites {
                 sharedCacheEligibility: .unavailable
             )
 
-            var wakeups: [RuntimeEngine] = []
-            let subscription = manager.driverKitCacheDemandWakeups.sink { wakeups.append($0) }
+            var events: [String] = []
+            let subscription = manager.driverKitCacheDemandActivity.sink { activity in
+                switch activity {
+                case .began: events.append("began")
+                case .ended: events.append("ended")
+                }
+            }
             defer { subscription.cancel() }
 
             await manager.launchSystemRuntimeEngines()
             let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
 
-            let firstPrepared = try await manager.prepareDriverKitCacheEngine()
-            #expect(firstPrepared === driverKitEngine)
+            let firstLease = try await manager.beginDriverKitCacheDemand()
+            #expect(firstLease === driverKitEngine)
             #expect(instances.count == 1)
-            #expect(wakeups.count == 1)
-            #expect(wakeups.first === driverKitEngine)
+            #expect(manager.hasActiveDriverKitCacheDemand)
+            #expect(events == ["began"])
 
-            let secondPrepared = try await manager.prepareDriverKitCacheEngine()
-            #expect(secondPrepared === driverKitEngine)
+            let secondLease = try await manager.beginDriverKitCacheDemand()
+            #expect(secondLease === driverKitEngine)
             #expect(instances.count == 1, "already ready engine should not spawn another instance")
-            #expect(wakeups.count == 2, "subsequent CLI access refreshes idle parking grace period")
+            #expect(manager.hasActiveDriverKitCacheDemand)
+            #expect(events == ["began", "began"])
+
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+            #expect(manager.hasActiveDriverKitCacheDemand, "one lease is still active")
+            #expect(events == ["began", "began"])
+
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+            #expect(!manager.hasActiveDriverKitCacheDemand)
+            #expect(events == ["began", "began", "ended"])
         }
 
         @Test("Without a file service (standalone CLI host), prepare loads in-process once and preserves section order")

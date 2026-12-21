@@ -81,19 +81,37 @@ public final class EngineManagerSourceResolver: SourceResolving {
     // MARK: - Resolution
 
     public func resolve(_ selector: SourceSelector) async throws -> RuntimeEngine {
+        try await resolve(selector, holdsDemandLease: false)
+    }
+
+    public func acquire(_ selector: SourceSelector) async throws -> RuntimeEngine {
+        try await resolve(selector, holdsDemandLease: true)
+    }
+
+    public func release(_ engine: RuntimeEngine) async {
+        await catalog.endUsing(engine)
+    }
+
+    private func resolve(_ selector: SourceSelector, holdsDemandLease: Bool) async throws -> RuntimeEngine {
         while true {
             let snapshot = await catalog.snapshot()
             let failure: CommandFailure
             switch Self.lookup(selector, in: snapshot) {
             case .found(let engine) where engine.source == .driverKitCache:
-                // Always go through `prepare(_:)` so an idle/suspended DriverKit
-                // engine is woken immediately (in the file service or in-process)
-                // and an already-ready app-hosted engine refreshes its idle
-                // parking grace period.
+                // Prepare DriverKit on demand: wakes the file service (or loads
+                // in-process in a standalone host) when suspended or
+                // disconnected. Under `acquire`, retains an active lease until
+                // `release(_:)` so long-running commands are never suspended
+                // mid-flight.
                 do {
-                    let prepared = try await catalog.prepare(engine)
+                    let prepared = holdsDemandLease
+                        ? try await catalog.beginUsing(engine)
+                        : try await catalog.prepare(engine)
                     if prepared.state.isReady {
                         return prepared
+                    }
+                    if holdsDemandLease {
+                        await catalog.endUsing(prepared)
                     }
                     failure = CommandFailure(
                         code: .sourceUnavailable,

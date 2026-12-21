@@ -69,6 +69,8 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
     private var snapshotStorage: SourceCatalogSnapshot
     private var terminatedStorage: [RuntimeEngine] = []
     private var preparedStorage: [RuntimeEngine] = []
+    private var beganUsingStorage: [RuntimeEngine] = []
+    private var endedUsingStorage: [RuntimeEngine] = []
     private let prepareHandler: (@MainActor @Sendable (RuntimeEngine) async throws -> RuntimeEngine)?
 
     init(
@@ -87,6 +89,14 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
         lock.withLock { preparedStorage }
     }
 
+    var beganUsing: [RuntimeEngine] {
+        lock.withLock { beganUsingStorage }
+    }
+
+    var endedUsing: [RuntimeEngine] {
+        lock.withLock { endedUsingStorage }
+    }
+
     func update(_ snapshot: SourceCatalogSnapshot) {
         lock.withLock { snapshotStorage = snapshot }
     }
@@ -102,6 +112,20 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
             return try await prepareHandler(engine)
         }
         return engine
+    }
+
+    @MainActor
+    func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        lock.withLock { beganUsingStorage.append(engine) }
+        if let prepareHandler {
+            return try await prepareHandler(engine)
+        }
+        return engine
+    }
+
+    @MainActor
+    func endUsing(_ engine: RuntimeEngine) {
+        lock.withLock { endedUsingStorage.append(engine) }
     }
 
     func terminate(_ engine: RuntimeEngine) {

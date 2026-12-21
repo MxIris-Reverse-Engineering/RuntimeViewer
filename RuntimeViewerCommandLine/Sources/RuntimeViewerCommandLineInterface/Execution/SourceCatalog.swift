@@ -66,9 +66,16 @@ public protocol SourceCatalog: Sendable {
     /// Drops an engine the catalog holds: an attached process or a Bonjour peer.
     @MainActor func terminate(_ engine: RuntimeEngine)
 
-    /// Prepares an on-demand engine (such as the DriverKit shared cache) before
-    /// a command runs against it, returning the ready engine.
+    /// Prepares an on-demand engine (such as the DriverKit shared cache) for a
+    /// one-shot call without holding an active lease.
     @MainActor func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine
+
+    /// Prepares an on-demand engine and holds an active lease so idle parking
+    /// cannot suspend it until ``endUsing(_:)`` is called.
+    @MainActor func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine
+
+    /// Releases a lease obtained from ``beginUsing(_:)``.
+    @MainActor func endUsing(_ engine: RuntimeEngine)
 }
 
 extension SourceCatalog {
@@ -76,6 +83,14 @@ extension SourceCatalog {
     public func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
         engine
     }
+
+    @MainActor
+    public func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        try await prepare(engine)
+    }
+
+    @MainActor
+    public func endUsing(_ engine: RuntimeEngine) {}
 }
 
 // MARK: - Deriving source descriptions from engines
@@ -211,6 +226,22 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
             )
         }
         return preparedEngine
+    }
+
+    public func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        guard case .driverKitCache = engine.source else { return engine }
+        guard let preparedEngine = try await engineManager.beginDriverKitCacheDemand() else {
+            throw CommandFailure(
+                code: .sourceUnavailable,
+                message: "This Mac's DriverKit dyld shared cache is not available."
+            )
+        }
+        return preparedEngine
+    }
+
+    public func endUsing(_ engine: RuntimeEngine) {
+        guard case .driverKitCache = engine.source else { return }
+        engineManager.endDriverKitCacheDemand(for: engine)
     }
 }
 #endif

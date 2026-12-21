@@ -1,6 +1,9 @@
 public import Foundation
 import FoundationToolbox
 public import MachOKit
+#if canImport(Darwin)
+import Darwin
+#endif
 
 /// Locates and shares this machine's installed DriverKit dyld shared cache.
 ///
@@ -40,12 +43,29 @@ public enum RuntimeDriverKitSharedCache {
         #endif
     }()
 
-    /// Main file URL of this machine's DriverKit dyld shared cache, or `nil`
-    /// when none is installed or readable.
-    public static func mainFileURL() -> URL? {
+    /// Returns this process's host dyld shared cache file path directly from
+    /// dyld without opening or mapping any cache files (unlike
+    /// `FullDyldCache.host`, which mmaps every subcache).
+    static func hostDyldSharedCacheFileURL() -> URL? {
+        #if canImport(Darwin)
+        typealias DyldSharedCacheFilePathFunction = @convention(c) () -> UnsafePointer<CChar>?
+        guard let symbol = dlsym(RTLD_DEFAULT, "dyld_shared_cache_file_path") else {
+            return nil
+        }
+        let filePathFunction = unsafeBitCast(symbol, to: DyldSharedCacheFilePathFunction.self)
+        guard let rawPath = filePathFunction() else {
+            return nil
+        }
+        return URL(fileURLWithPath: String(cString: rawPath), isDirectory: false)
+        #else
+        return nil
+        #endif
+    }
+
+    private static let _mainFileURL: URL? = {
         #if os(macOS) || targetEnvironment(macCatalyst)
         return mainFileURL(
-            hostCacheURL: FullDyldCache.host?.url,
+            hostCacheURL: hostDyldSharedCacheFileURL(),
             candidateDirectories: defaultCandidateDirectories,
             preferredArchitectures: preferredArchitectures,
             fileManager: .default
@@ -53,6 +73,15 @@ public enum RuntimeDriverKitSharedCache {
         #else
         return nil
         #endif
+    }()
+
+    /// Main file URL of this machine's DriverKit dyld shared cache, or `nil`
+    /// when none is installed or readable.
+    ///
+    /// Computed once per process from `dyld_shared_cache_file_path()` without
+    /// opening or mapping the macOS shared cache.
+    public static func mainFileURL() -> URL? {
+        _mainFileURL
     }
 
     /// Pure, testable overload for locating the DriverKit shared cache main

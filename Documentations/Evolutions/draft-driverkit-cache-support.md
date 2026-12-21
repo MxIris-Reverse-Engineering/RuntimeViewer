@@ -44,7 +44,7 @@
 ## 提议方案
 
 1. **本机 DriverKit cache 定位与进程共享打开**：
-   - 在 `RuntimeViewerCore/Images/` 新增 `RuntimeDriverKitSharedCache`：优先从 `FullDyldCache.host?.url`（即 `dyld_shared_cache_file_path()`）把 `/System/Library/dyld/<name>`（或 `/System/Library/Caches/com.apple.dyld/<name>`）替换为 `/System/DriverKit/System/Library/dyld/<name>`，确保命中当前活动的 Cryptex 卷与完全一致的架构切片；推导不到时按 dyld 标准候选目录（Cryptexes OS、`/private/preboot/...`、`/System/DriverKit/System/Library/dyld`）与本机架构偏好回退扫描。
+   - 在 `RuntimeViewerCore/Images/` 新增 `RuntimeDriverKitSharedCache`：优先经 `dyld_shared_cache_file_path()`（零文件打开与零 `mmap`，结果进程级缓存）把 `/System/Library/dyld/<name>`（或 `/System/Library/Caches/com.apple.dyld/<name>`）替换为 `/System/DriverKit/System/Library/dyld/<name>`，确保命中当前活动的 Cryptex 卷与完全一致的架构切片；推导不到时按 dyld 标准候选目录（Cryptexes OS、`/private/preboot/...`、`/System/DriverKit/System/Library/dyld`）与本机架构偏好回退扫描。
    - 提供一次性的进程共享打开 `RuntimeDriverKitSharedCache.cachedHost`（与 `FullDyldCache.cachedHost` 同款，预热映射表与符号表），以及面向本机内置来源的 `RuntimeFile` 工厂（侧栏根节点名为 `"DriverKit Shared Cache"`）。
    - 同时为 `RuntimeFile.Platform` 增加可读显示名（`displayName`，将 `"driverKit"` 呈现为 `"DriverKit"`、`"macCatalyst"` 为 `"Mac Catalyst"` 等），`RuntimeFile(contentsOf:)` 与 `FileSettingsView` 共用，保留 `Platform.name` 原值不变以维持持久化和派生数据兼容。
 2. **新增系统来源 `RuntimeSource.driverKitCache`**：
@@ -107,13 +107,13 @@
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+File.swift` · `Settings.File` | 修改 | `defaultDependencyCache(for:)` 与新增 `canPairWithThisDevicesDriverKitCache(_:)` 支持 `driverKit` 平台自动配对 `.systemDriverKitDyldSharedCache`（带可测试开关） | 打开 `.dext` 等二进制时无需手动登记即配对本机 DriverKit cache | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+IndexingEngineReference.swift` · `RuntimeBookmarkScope.Identity` | 修改 | `carriesProcessIdentifier` 穷举分支加入 `.driverKitCache`（`false`） | Always Index 按稳定作用域键匹配 DriverKit 引擎 | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/Components/FileSettingsView.swift` · `FileSettingsView` | 修改 | 复用 `RuntimeFile.Platform.displayName(for:)` 并更新 footer 说明覆盖 DriverKit 自动配对 | 消除重复映射并向用户说明 DriverKit 依赖配对规则 | 3 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift` · `RuntimeEngineManager` | 修改 | 新增 `DriverKitCacheLaunching` 接缝；启动登记待唤醒的 `driverKitCacheRuntimeEngine`；维持 Catalyst 在其前顺序；统一停放/唤醒（`beginResumingFileEngine`、`prepareDriverKitCacheEngine` 支持 File Service 与进程内两种宿主）；`updateProxyServers` 跳过 `!isMirrorableToPeers`；`isBorrowingEngine` 排除 `.driverKitCache` | 实现按需拉起、闲置停放、独立 CLI 懒加载与镜像隔离 | 4 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift` · `RuntimeEngineManager` | 修改 | 新增 `DriverKitCacheLaunching` 接缝；启动登记待唤醒的 `driverKitCacheRuntimeEngine`；维持 Catalyst 在其前顺序；统一停放/唤醒（`needsFileEngineResume`、`beginResumingFileEngine`、`beginDriverKitCacheDemand` / `endDriverKitCacheDemand` / `prepareDriverKitCacheEngine` 支持 File Service 与进程内两种宿主、断连自愈与取消守卫）；`updateProxyServers` 跳过 `!isMirrorableToPeers`；`isBorrowingEngine` 排除 `.driverKitCache` | 实现按需拉起、闲置停放、独立 CLI 懒加载、断连恢复与镜像隔离 | 4 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager+PlatformServices.swift` · `DriverKitCacheLaunching` | 修改 | 提供 `.live` 实现：macOS 下调用 `RuntimeDriverKitSharedCache.runtimeFile()` 与 `RuntimeFileService.credential(for:)` | 隔离平台实现，保持管理器跨平台可编译 | 4 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Main/MainViewModel.swift` · `MainViewModel` | 修改 | `switchSource` 对已停放引擎改调 `beginResumingFileEngine(engine)` 再切换与等待；`isLoadFrameworksEnabled` 与 `frameworksSelected` 禁用 `.driverKitCache` | 切换 **My Mac (DriverKit)** 时立刻显示窗口并按需唤醒，禁用 Load Frameworks | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentPlaceholderViewModel.swift` · `ContentPlaceholderViewModel` | 修改 | `placeholders(for:)` 同时为 `.driverKitCache` 在初始化/连接期间展示 `Reading "My Mac (DriverKit)"…` | 按需拉起读取期间给出与其他文件一致的加载提示 | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Engine/RuntimeFileDependencyCaches.swift` · `RuntimeFileDependencyCaches` | 修改 | `choices(for:)` 当 `canPairWithThisDevicesDriverKitCache` 成立时插入 `"This Mac's DriverKit Shared Cache"` 项 | 让 `.dext` 与文件夹在 Dependency Cache 子菜单中可选本机 DriverKit cache | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Engine/RuntimeFileOpener.swift` · `RuntimeFileOpener` | 修改 | 沙盒进程内读取失败回退同时覆盖 `.systemDriverKitDyldSharedCache`；`letGoOfFile` 对系统 DriverKit 引擎在进程内模式不移除条目 | 防止沙盒设备读 `.dext` 报错，并确保停放不误删系统来源 | 5 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Engine/RuntimeFileEngineParking.swift` · `RuntimeFileEngineParking` | 修改 | 新增 `scheduleIdleSuspensionIfUnoccupied(for:)` 并监听 CLI 唤醒（或经管理器按需停放），30 秒内无文档占用即停放 | 保证无窗口占用时经 CLI 唤醒的 File Service 进程也会按时退出释放内存 | 5 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Engine/RuntimeFileEngineParking.swift` · `RuntimeFileEngineParking` | 修改 | 订阅 `driverKitCacheDemandActivity` 并通过 `isIdle(_:)` 同时守住文档占用与活跃 CLI 租约，仅在两者均空闲 30 秒后停放 | 保证长耗时 CLI 命令中途不被断连，命令结束后无窗口占用时按时退出释放内存 | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Sidebar/Root/SidebarRootViewModel.swift` · `SidebarRootViewModel` | 修改 | `isOnThisMac(_:)` 穷举分支加入 `.driverKitCache`（`true`） | 本机来源行为一致 | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/BackgroundWork/Indexing/RuntimeEngine+ImageIndexing.swift` · `RuntimeEngine` | 修改 | `loadImageForUser` 穷举分支将 `.driverKitCache` 纳入本机嵌入服务带进度加载路径 | DriverKit 由本构建嵌入的 File Service 服务，支持带进度加载 | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineIconProvider.swift` · `RuntimeEngineIconProvider` | 修改 | `iconKind(for:)` 对 `.driverKitCache` 返回 `.machine` | **My Mac (DriverKit)** 使用与 **My Mac**、**My Mac (Mac Catalyst)** 一致的本机图标 | 5 |
@@ -121,9 +121,10 @@
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Protocol/WireMessage.swift` · `CommandLineProtocol` | 修改 | 将 CLI 线协议版本从 5 升至 6 | 防止旧版 CLI 客户端解码含 `driverKit` 的 `sources` 失败，确保自动替换旧独立 host | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Model/CommandResult.swift` · `SourceKind` | 修改 | 新增 `case driverKit` | `sources` 输出与 JSON schema 表达 DriverKit 来源 | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Model/SourceSelector.swift` · `SourceSelector` | 修改 | 新增 `case driverKit`，解析 `"driverkit"` / `"driverkitcache"`，输出 `"driverkit"` | 支持 `--source driverkit` | 6 |
-| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift` · `SourceCatalog` / `RuntimeEngineManagerCatalog` | 修改 | `SourceKind(source:)` 与 `SourceSelector.selector(for:)` 映射 `.driverKitCache`；协议新增 `prepare(_:)`，实现类对 `.driverKitCache` 按需唤醒并通知无窗口闲置停放 | 打通 `sources` 列出与按需唤醒（兼顾 App 宿主与独立 CLI） | 6 |
-| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/EngineManagerSourceResolver.swift` · `EngineManagerSourceResolver` | 修改 | `lookup` / `resolve` 支持 `.driverKit` 并在引擎未就绪时调用 `catalog.prepare(engine)`；`detach` 禁止分离 `.driverKit` | 首次 `--source driverkit` 自动拉起而非超时失败 | 6 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift` · `SourceCatalog` / `RuntimeEngineManagerCatalog` | 修改 | `SourceKind(source:)` 与 `SourceSelector.selector(for:)` 映射 `.driverKitCache`；协议新增 `prepare(_:)`、`beginUsing(_:)` 与 `endUsing(_:)`，实现类对 `.driverKitCache` 按需唤醒并维护活跃租约 | 打通 `sources` 列出、按需唤醒与活跃 CLI 租约（兼顾 App 宿主与独立 CLI） | 6 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceResolving.swift`, `EngineManagerSourceResolver.swift` & `CommandExecutor.swift` | 修改 | `SourceResolving` 新增 `acquire(_:)` / `release(_:)`，`EngineManagerSourceResolver` 实现租约配对、支持 `.driverKit` 解析并在 `detach` 中拒绝分离，`CommandExecutor` 全部引擎命令经 `withEngine(for:)` 在命令结束时归还租约 | 首次 `--source driverkit` 自动拉起、长耗时命令中途不被停放且异常/取消必定释放租约 | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/CommandLine/GlobalOptions.swift` & `Subcommands.swift` | 修改 | `--source` 选项说明与 `sources` 子命令说明补充 `driverkit` | 命令行 `--help` 文档同步 | 6 |
+| `AgentPlugins/runtime-viewer/{skills/runtime-viewer-cli/SKILL.md,.claude-plugin/plugin.json,.codex-plugin/plugin.json}` | 修改 | 补充 `--source driverkit` 与按需宿主说明，插件版本升至 `1.9.0` | 遵守仓库 `AGENTS.md` 插件与 CLI 表面同步更新规定 | 7 |
 | `Documentations/Wiki/Runtime-Sources.md`, `Opening-Files.md`, `Command-Line-Interface.md`, `Indexing-and-Derived-Data.md` & `Documentations/Guides/{FileMode,CommandLineInterface}.md` | 修改 | 补充 **My Mac (DriverKit)**、`.dext` 自动配对、`--source driverkit` 与派生数据说明 | 文档与代码同批同步（仓库 `AGENTS.md` 规定） | 7 |
 | 单元测试（`RuntimeSourceTests`、`RuntimeDriverKitSharedCacheTests`、`FileEngineTests`、`FileDerivedDataIdentityTests`、`FileSettingsTests`、`DriverKitCacheEngineManagementTests`、`RuntimeFileEngineParkingTests`、`SourceCatalogTests`、`SourceCommandTests` 等） | 新增 / 修改 | 覆盖来源身份、路径定位、真实本机 DriverKit cache 读取、`.dext` 自动配对、按需拉起/30s 停放/CLI 唤醒与派生数据清理 | 行为逐项回归验证 | 1–6 |
 
@@ -227,15 +228,10 @@ public enum RuntimeDriverKitSharedCache {
     public static let imageRootNodeName = "DriverKit Shared Cache"
 
     /// Main file URL of this machine's DriverKit dyld shared cache, or `nil`
-    /// when none is installed or readable.
-    public static func mainFileURL() -> URL? {
-        mainFileURL(
-            hostCacheURL: FullDyldCache.host?.url,
-            candidateDirectories: Self.defaultCandidateDirectories,
-            preferredArchitectures: Self.preferredArchitectures,
-            fileManager: .default
-        )
-    }
+    /// when none is installed or readable. Computed once per process from
+    /// `dyld_shared_cache_file_path()` without opening or mapping the macOS
+    /// shared cache.
+    public static func mainFileURL() -> URL?
 
     /// Testable pure overload.
     static func mainFileURL(
@@ -315,19 +311,24 @@ extension RuntimeEngineManager {
         static let unavailable = Self(locateCache: { nil }, credential: { _ in nil })
     }
 
-    /// Starts resuming a suspended file-backed engine (a file engine or the
-    /// built-in DriverKit cache engine) without waiting for the read to finish.
+    /// Starts a suspended or disconnected file-backed engine (a file engine or
+    /// the built-in DriverKit cache engine) without waiting for the read to finish.
     public func beginResumingFileEngine(_ engine: RuntimeEngine) throws
 
-    /// Ensures the built-in DriverKit cache engine is ready to serve requests,
+    /// Acquires an on-demand lease on the built-in DriverKit cache engine,
     /// waking its file service instance in the app or reading the cache
-    /// in-process in a standalone CLI host.
+    /// in-process in a standalone CLI host, holding off idle suspension until
+    /// ``endDriverKitCacheDemand(for:)`` is called.
+    public func beginDriverKitCacheDemand() async throws -> RuntimeEngine?
+    public func endDriverKitCacheDemand(for engine: RuntimeEngine)
+
+    /// Convenience one-shot wakeup (calls begin then end).
     public func prepareDriverKitCacheEngine() async throws -> RuntimeEngine?
 
-    /// Fires when the DriverKit cache engine was woken without a document
-    /// (such as by a CLI request), so `RuntimeFileEngineParking` can suspend
-    /// it after the grace period if no window occupies it.
-    public var driverKitCacheDemandWakeups: AnyPublisher<RuntimeEngine, Never>
+    /// Fires when on-demand CLI usage begins or finishes, so
+    /// `RuntimeFileEngineParking` never suspends an in-flight command and starts
+    /// the 30-second grace period only after the last command ends.
+    public var driverKitCacheDemandActivity: AnyPublisher<DriverKitCacheDemandActivity, Never>
 }
 ```
 

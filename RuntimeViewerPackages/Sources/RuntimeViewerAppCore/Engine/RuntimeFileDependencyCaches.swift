@@ -32,7 +32,7 @@ enum RuntimeFileDependencyCaches {
         let namesPlatforms = file.content == .folder
         for cache in settings.file.dependencyCaches(for: file) {
             let dependencyCache = RuntimeFile.DependencyCache.dyldSharedCache(URL(fileURLWithPath: cache.path))
-            let version = namesPlatforms ? "\(cache.platformName) \(cache.version)" : cache.version
+            let version = namesPlatforms ? "\(RuntimeFile.Platform.displayName(for: cache.platformName)) \(cache.version)" : cache.version
             choices.append(.init(title: "\(version) (\(cache.architecture)) — \(URL(fileURLWithPath: cache.path).deletingLastPathComponent().lastPathComponent)", dependencyCache: dependencyCache, isCurrent: file.dependencyCache == dependencyCache))
         }
         choices.append(.init(title: "None", dependencyCache: nil, isCurrent: file.dependencyCache == nil))

@@ -215,6 +215,63 @@ struct RuntimeFileEngineParkingTests {
         try await Task.sleep(for: .milliseconds(250))
         #expect(!manager.isFileEngineSuspended(driverKitEngine))
     }
+
+    @Test("An in-flight CLI command holding a DriverKit demand lease is never suspended mid-flight, and parks only after it ends")
+    func driverKitInFlightDemandLeasePreventsMidFlightSuspension() async throws {
+        let stubFile = try Self.file()
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        host.activate()
+        defer { Task { await host.stop() } }
+
+        let manager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .init(
+                locateCache: { stubFile },
+                credential: { file in
+                    .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+                }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        let (parking, registry) = withDependencies {
+            $0.runtimeEngineManager = manager
+        } operation: {
+            let opener = RuntimeFileOpener()
+            return withDependencies {
+                $0.runtimeFileOpener = opener
+            } operation: {
+                @Dependency(\.runtimeEngineBackgroundWorkRegistry) var registry
+                let parking = RuntimeFileEngineParking()
+                parking.gracePeriod = .milliseconds(100)
+                parking.start()
+                return (parking, registry)
+            }
+        }
+
+        await manager.launchSystemRuntimeEngines()
+        let driverKitEngine = try #require(await manager.beginDriverKitCacheDemand())
+        #expect(driverKitEngine.state == .connected)
+        #expect(!parking.isSuspensionPending(for: driverKitEngine))
+
+        // Even if a window vacates while the CLI command is running, and even
+        // after more than 2x the grace period elapses, the active lease must
+        // keep the engine connected.
+        registry.occupancyChanges.send(.vacated(driverKitEngine))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(!manager.isFileEngineSuspended(driverKitEngine))
+        #expect(driverKitEngine.state == .connected)
+        #expect(!parking.isSuspensionPending(for: driverKitEngine))
+
+        // Only after the command ends does the idle grace period begin.
+        manager.endDriverKitCacheDemand(for: driverKitEngine)
+        #expect(parking.isSuspensionPending(for: driverKitEngine))
+
+        let suspended = await pollUntil { manager.isFileEngineSuspended(driverKitEngine) }
+        #expect(suspended, "DriverKit cache was not suspended after the CLI demand ended")
+    }
 }
 
 private func pollUntil(
