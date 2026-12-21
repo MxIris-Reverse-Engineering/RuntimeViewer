@@ -134,6 +134,7 @@ struct FileEngineTests {
 
         #expect(await engine.forwardsRequests)
         #expect(engine.preparesImagesForSearch)
+        #expect(!engine.diagnosesImageLoadsOnRequest)
         #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .driverKitCache))
         #expect(engine.bookmarkScope == .identified(.driverKitCache))
         await #expect(throws: (any Error).self) {
