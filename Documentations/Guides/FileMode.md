@@ -1,14 +1,14 @@
 # 使用指南：文件模式
 
-RuntimeViewer 可以不运行任何东西，直接从磁盘读一个 Mach-O 文件、一个 `.app` / `.framework` 包、一个文件夹或一份
-dyld shared cache，像看「My Mac」一样浏览它的 ObjC 与 Swift 接口。设计与取舍见提案
-[文件模式](../Evolutions/0069-file-mode.md)与[文件模式打开文件夹](../Evolutions/0077-file-folders.md)。
+RuntimeViewer 可以不运行任何东西，直接从磁盘读一个 Mach-O 文件、一个 `.app` / `.framework` / `.kext` 包、一个文件夹、一份
+dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看「My Mac」一样浏览它的 ObjC、Swift 与 C++ 接口。设计与取舍见提案
+[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)与[KernelCache 支持](../Evolutions/draft-kernelcache-support.md)。
 
 ## 能打开什么、从哪打开
 
 - **能打开**：薄或胖的 Mach-O 文件（胖文件按 arm64e、arm64、x86_64 的顺序取本机优先的切片）；`.app`、
-  `.framework` 等包（主程序排第一）；文件夹，即不是包的目录，`.xcframework`、`.xcarchive` 与没有主程序的包也按文件夹
-  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）。
+  `.framework`、`.kext` 等包（主程序排第一）；文件夹，即不是包的目录，`.xcframework`、`.xcarchive` 与没有主程序的包也按文件夹
+  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，其余按 kext bundle ID 列出）。
 - **包和文件夹列出什么**：它和所有子目录里——包括其中的 App 与框架——的可执行文件、动态库与插件，按路径排序。不列
   `.o` 目标文件和 dSYM 里的调试符号文件（读不出类），也不列小于 4 KB 的文件和符号链接（框架的 `Versions/Current`
   因此不会重复）。隐藏目录照样进去，SwiftPM 的 `.build` 里就是产物。
@@ -32,13 +32,14 @@ dyld shared cache，像看「My Mac」一样浏览它的 ObjC 与 Swift 接口�
 
 - **macOS 与 Mac Catalyst 的文件**：自动配本机的 cache。
 - **DriverKit 二进制（如 `.dext`）**：本机装有可读的 DriverKit dyld shared cache 时自动配本机的 DriverKit cache；否则回退到 Settings › Files 登记的 DriverKit cache。
+- **独立内核扩展（`.kext` 包或 `MH_KEXT_BUNDLE`，官方 macOS 构建）**：本机存在可读的 Preboot kernelcache 时自动配本机 Kernel Cache，使跨 kext 基类（如 `IOService`）能直接跳转到 `com.apple.kernel`。
 - **别的平台的文件**：从 Settings › Files 登记的 cache 里挑——同平台的（模拟器的文件只配模拟器的
   cache），取版本不低于文件 SDK 版本的最旧一份，都更旧就取最新的；没有同平台的就只读文件本身。
 - **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面几条挑。一个文件夹可能混着几个平台的二进制（比如
-  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）和所有登记的 cache，每份都带平台名。
+  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）和所有登记的 cache，每份都带平台名。
 - **换一份**：窗口在文件引擎上时，工具栏来源选择器弹出列表的底部多一项 Dependency Cache，选它进入下一层，
   列出可选的 cache 与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
-- 打开的本来就是 dyld cache 时没有配对这一说，Dependency Cache 不出现。
+- 打开的本来就是 dyld cache 或 kernelcache 时没有配对这一说，Dependency Cache 不出现。
 - **包和文件夹里的依赖**：一个二进制链接的框架先在它所在的 App 里找，再在不属于任何 App 的二进制里找，不会拿别的
   App 里同名的框架顶替；`@executable_path` 按它所在 App 的主程序展开，App 扩展（`.appex`）、XPC service 用它们自己的。
 

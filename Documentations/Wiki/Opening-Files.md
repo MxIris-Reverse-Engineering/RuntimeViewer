@@ -1,19 +1,23 @@
 # Opening Files
 
 Runtime Viewer can read a binary straight from disk without running it: a Mach-O file, an app or
-framework bundle, a folder of binaries, or a dyld shared cache — including one from another platform,
-such as an iOS cache. This page covers what you can open, where a file's dependencies come from, and
-what works differently for a file.
+framework bundle, a folder of binaries, a dyld shared cache — including one from another platform,
+such as an iOS cache — or (in official releases) an Apple kernelcache or standalone `.kext`. This
+page covers what you can open, where a file's dependencies come from, and what works differently for
+a file.
 
 ## What You Can Open
 
-- *A Mach-O file* — an executable, a dynamic library or a plug-in. Of a universal (fat) file,
+- *A Mach-O file* — an executable, a dynamic library, a plug-in, or a standalone kernel / kext binary. Of a universal (fat) file,
   Runtime Viewer reads the slice this Mac prefers, in the order arm64e, arm64, x86_64.
-- *A bundle* such as an `.app` or a `.framework`. Its main executable is listed first.
+- *A bundle* such as an `.app`, a `.framework`, or a `.kext`. Its main executable is listed first.
 - *A folder.* A directory that is not a bundle — and an `.xcframework`, an `.xcarchive` or a bundle
   without a main executable — opens as a folder.
 - *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
   come along.
+- *A kernelcache (official releases).* Compressed (`IMG4` / `IM4P` / `LZFSE` / `complzss`) or
+  uncompressed `MH_FILESET` kernelcaches, listing `com.apple.kernel` first followed by every
+  prelinked kext bundle identifier.
 
 A bundle or a folder lists every executable, library and plug-in inside it and in all its
 subfolders, the apps and frameworks within included, sorted by path. It leaves out object files
@@ -50,14 +54,17 @@ Runtime Viewer pairs the file with a dyld shared cache:
 - *A DriverKit binary* (such as a `.dext` driver extension) is paired with this Mac's DriverKit dyld
   shared cache when installed; otherwise it falls back to any DriverKit cache registered in
   **Settings › Files**.
+- *A standalone kernel extension (`.kext` or `MH_KEXT_BUNDLE`, official releases on macOS)* is paired
+  with this Mac's active boot kernelcache when readable, so base classes such as `IOService` resolve
+  into `com.apple.kernel`.
 - *A binary built for another platform* — iOS, an iOS Simulator, and so on — is paired with a cache
   you registered in **Settings › Files**: of the caches of its platform (a Simulator binary pairs only
   with that Simulator's), the oldest one no older than the SDK the binary was built with, or the newest
   when all are older. With no cache registered for its platform, the binary is read alone.
 - *A folder* is judged by the first binary in it. Because a folder can mix platforms, its choices
-  list this Mac's cache, this Mac's DriverKit cache (when installed), and every registered one, each
-  with its platform.
-- *A dyld shared cache* needs no pairing.
+  list this Mac's cache, this Mac's DriverKit cache (when installed), this Mac's Kernel Cache (in
+  official releases when readable), and every registered one, each with its platform.
+- *A dyld shared cache or kernelcache* needs no pairing.
 
 ### Registering Caches
 
@@ -68,10 +75,11 @@ until you open it again.
 
 ### Choosing Another Cache for an Open File
 
-While a window shows a file other than a dyld shared cache, the runtime source picker's list ends
+While a window shows a file other than a dyld shared cache or kernelcache, the runtime source picker's list ends
 with **Dependency Cache**. Choose it
 to see the caches the file can be paired with — **This Mac's Dyld Shared Cache**, **This Mac's
-DriverKit Shared Cache** (for DriverKit binaries and folders when installed), the registered caches
+DriverKit Shared Cache** (for DriverKit binaries and folders when installed), **This Mac's Kernel
+Cache** (for standalone `.kext`s and folders in official releases when readable), the registered caches
 of its platform, and **None** to read the file alone — with the one in use checked;
 **Manage in Settings…** opens **Settings › Files**. After you pick another, the file is read again,
 and every window on it follows.

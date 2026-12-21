@@ -1,13 +1,13 @@
 ---
 name: runtime-viewer-cli
 description: >-
-  Reading Objective-C and Swift interfaces, class hierarchies and member addresses from a live
-  runtime or this Mac's DriverKit shared cache — this Mac, Mac Catalyst, DriverKit, an attached
-  process, a Bonjour peer — with runtime-viewer-cli, RuntimeViewer's command-line tool: images,
-  types, search, interface, members, specialize, export, callers, callees, references,
-  symbolicate, functions, disassemble, sources, attach and its background host. Read before
-  running it. Triggers on runtime-viewer-cli, RuntimeViewer CLI, "export this framework's
-  headers", "who calls this method", "disassemble this method".
+  Reading Objective-C, Swift and C++ interfaces, class hierarchies and member addresses from a live
+  runtime or this Mac's DriverKit / Kernel cache — this Mac, Mac Catalyst, DriverKit, Kernel (official
+  releases), an attached process, a Bonjour peer — with runtime-viewer-cli, RuntimeViewer's
+  command-line tool: images, types, search, interface, members, specialize, export, callers, callees,
+  references, symbolicate, functions, disassemble, sources, attach and its background host. Read before
+  running it. Triggers on runtime-viewer-cli, RuntimeViewer CLI, "export this framework's headers",
+  "who calls this method", "disassemble this method".
 ---
 
 # runtime-viewer-cli
@@ -18,14 +18,15 @@ server, driven from a shell or a script: list images and types, print a type's O
 Swift interface, its hierarchy, relationships and member addresses, specialize a generic Swift
 type, or export every interface of an image to disk — as text or as JSON.
 
-**It reads this Mac's live runtimes and installed DriverKit shared cache, never arbitrary files
-at rest.** Answers come from a process running now — this Mac's local runtime, its Mac Catalyst
-runtime, a process you attach to, or another RuntimeViewer reached over Bonjour — or from this
-Mac's own DriverKit dyld shared cache (`--source driverkit`, loaded on demand without cross
-references). Every answer — declarations and addresses alike — belongs to the OS build of that
-host. It cannot read files opened in File Mode, an archived dyld shared cache of another OS
-version, or a binary built for another platform; use a static Mach-O reader for those, such as
-the `swift-section` CLI (the `swift-section-cli` skill of the `swift-section` plugin).
+**It reads this Mac's live runtimes, installed DriverKit shared cache, and (in official builds)
+active boot kernelcache, never arbitrary files at rest.** Answers come from a process running now —
+this Mac's local runtime, its Mac Catalyst runtime, a process you attach to, or another
+RuntimeViewer reached over Bonjour — or from this Mac's own DriverKit dyld shared cache
+(`--source driverkit`) or Preboot kernelcache (`--source kernel`, official builds only), both loaded
+on demand without cross references. Every answer — declarations and addresses alike — belongs to the
+OS build of that host. It cannot read files opened in File Mode, an archived dyld shared cache of
+another OS version, or a binary built for another platform; use a static Mach-O reader for those,
+such as the `swift-section` CLI (the `swift-section-cli` skill of the `swift-section` plugin).
 
 ## 0. Find the tool
 
@@ -52,15 +53,15 @@ flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --h
 | The question | Command |
 |---|---|
 | Which images can be queried | `images [--loaded] [--query <text>]` |
-| Load a Mach-O by path and index it | `load <path>` |
-| The types of an image | `types --image <image> [--kind <kind>]...` |
-| The exact name of a type | `search <text> [--image <image>] [--regex] [--kind <kind>]...` |
+| Load a Mach-O by path (or kernel bundle ID on `--source kernel`) and index it | `load <path> [--include-cpp]` |
+| The types of an image | `types --image <image> [--kind <kind>]... [--include-cpp]` |
+| The exact name of a type | `search <text> [--image <image>] [--regex] [--kind <kind>]... [--include-cpp]` |
 | A type's declaration | `interface <type> --image <image> [--full \| --options default\|full\|app]` |
 | Its superclass chain | `hierarchy <type> --image <image>` |
 | Its subclasses and conforming types, across the loaded images | `relationships <type> --image <image>` |
 | The implementation addresses of its members | `members <type> --image <image> [--member <text>]` |
 | A generic Swift type with its parameters bound | `specialize <type> --image <image> --list`, then one `--argument <Parameter>=<Type>` per parameter |
-| Every interface of one image, on disk | `export <image> --output <directory> [--full] [--objc single\|directory] [--swift single\|directory] [--no-metadata]` |
+| Every interface of one image, on disk | `export <image> --output <directory> [--full] [--objc single\|directory] [--swift single\|directory] [--cpp single\|directory] [--no-metadata]` |
 | Which sources the host can reach, and how to name each | `sources [--wait <seconds>]` |
 | Who calls a function or method, or sends a selector | `callers <target> [--selector] [--image <image>] [--scope image\|indexed] [--receiver <class>] [--limit <n>]` |
 | What a function or method calls, sends and uses, in order | `callees <target> [--image <image>] [--include-runtime] [--limit <n>]` |
@@ -75,7 +76,10 @@ Every subcommand also takes `--source <selector>` (§2), `--json` (§3), `--time
 and `--no-spawn` (fail instead of starting a host). `--kind` takes `objc-class`,
 `objc-protocol`, `objc-category`, `swift-class`, `swift-struct`, `swift-enum`,
 `swift-protocol`, `swift-typealias`, `swift-extension`, `swift-conformance`, `c-struct`,
-`c-union`.
+`c-union`, `cpp-class`, `cpp-class-template`, `cpp-namespace`. Passing any `cpp-*` kind or
+`--source kernel` enables C++ objects automatically; on other sources pass `--include-cpp` to
+`types`, `search` or `load`. `interface`, `hierarchy`, `relationships` and `members` fall back
+to C++ automatically.
 
 The usual lookup is three commands — find the exact name, read the declaration, take the
 addresses:
@@ -184,6 +188,7 @@ function and without modules: `Visitor #1 in TableDataSource.performDrop(to:)`. 
 | `local` (default) | The local runtime of the host |
 | `catalyst` | The Mac Catalyst runtime. With RuntimeViewer running it is the app's own and needs nothing else; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app |
 | `driverkit` (alias `driverkitcache`) | This Mac's DriverKit dyld shared cache (`My Mac (DriverKit)`), listed when a readable DriverKit cache is installed and loaded on demand. When the app is the host, it wakes a dedicated file service instance and suspends it 30 s after the last CLI request finishes (while no window is on it); in a standalone host it loads in-process until the host exits. Cannot be detached; cross references report `crossReferencesUnavailable` |
+| `kernel` (alias `kernelcache`, official builds only) | This Mac's active boot kernelcache (`My Mac (Kernel)`), listed when a readable Preboot kernelcache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Images are named by bundle identifier (`com.apple.kernel`, `com.apple.iokit.IOSurface`) and C++ types are enabled by default. Cannot be detached; cross references report `crossReferencesUnavailable` |
 | `pid:<n>` | A process attached earlier, by process identifier |
 | `process:<name>` | A process attached earlier, by name, case-insensitively; several matches are an error that lists their `pid:` selectors |
 | `engine:<id>` | Any engine the host knows — Bonjour peers and the engines they forward; the identifier changes when the peer reconnects |
@@ -274,9 +279,10 @@ runtime-viewer-cli export AppKit --output ./AppKit-Interfaces \
   --full --objc directory --swift directory
 ```
 
-- `--objc` and `--swift` default to `single`: one `<Image>.h` and one `<Image>.swiftinterface`.
-  `directory` writes `ObjCHeaders/` and `SwiftInterfaces/` with one file per type, which is
-  what lets a type be found by file name. Two types that would share a file — Swift private
+- `--objc`, `--swift` and `--cpp` default to `single`: one `<Image>.h`, `<Image>.swiftinterface`,
+  or `<Image>.hpp`. `directory` writes `ObjCHeaders/`, `SwiftInterfaces/` and `CPlusPlusHeaders/`
+  with one file per type, which is what lets a type be found by file name. Passing `--cpp` enables
+  C++ export on any source; `--source kernel` includes C++ automatically. Two types that would share a file — Swift private
   types of the same name, whose names leave out the discriminator, or names that differ only in
   case — are told apart by `-2`, `-3`, … before the extension.
 - A `README.md` beside them records the provenance: the tool's version and commit, the image's

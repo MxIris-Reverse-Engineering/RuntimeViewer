@@ -37,15 +37,15 @@ runtime-viewer-cli --help
 | Command | What it does |
 |---|---|
 | `images [--loaded] [--query <text>]` | Lists the images the tool can inspect. Without `--loaded` this includes every image of the dyld shared cache — thousands — so pair it with `--query`, a case-insensitive part of the path. |
-| `load <image-path>` | Loads a Mach-O image by path and indexes it. |
-| `types [--image <image>] [--kind <kind>]...` | Lists the types of an image. |
-| `search <query> [--image <image>] [--regex] [--kind <kind>]...` | Finds types whose name contains the text, or matches a regular expression with `--regex`. |
-| `interface <type-name> [--image <image>]` | Prints a type's interface. |
-| `hierarchy <type-name> [--image <image>]` | Prints a class's superclass chain. |
+| `load <image-path> [--include-cpp]` | Loads a Mach-O image by path (or kernel bundle identifier on `--source kernel`) and indexes it. |
+| `types [--image <image>] [--kind <kind>]... [--include-cpp]` | Lists the types of an image. |
+| `search <query> [--image <image>] [--regex] [--kind <kind>]... [--include-cpp]` | Finds types whose name contains the text, or matches a regular expression with `--regex`. |
+| `interface <type-name> [--image <image>]` | Prints a type's interface (automatically falls back to C++ types when not found in Objective-C/Swift). |
+| `hierarchy <type-name> [--image <image>]` | Prints a class's superclass chain (including C++ and cross-kext IOKit hierarchies). |
 | `relationships <type-name> [--image <image>]` | Lists a type's subclasses and conforming types across the loaded images. |
 | `members <type-name> [--image <image>] [--member <text>]` | Lists the addresses of a type's members, optionally only those whose name contains the text. |
 | `specialize <type-name> --image <image> [--list] [--argument <Parameter=Type>]...` | Specializes a generic Swift type and prints the result. |
-| `export <image> --output <directory>` | Writes every interface of an image to a directory. |
+| `export <image> --output <directory> [--objc <layout>] [--swift <layout>] [--cpp <layout>]` | Writes every interface of an image to a directory. |
 | `callers <target>` | Lists the code that calls a function or method, or sends a selector. |
 | `callees <target>` | Lists what a function or method calls, sends and uses, in instruction order. |
 | `references <type-name>` | Lists the code that uses an Objective-C class or a Swift struct, enum or class. |
@@ -63,8 +63,11 @@ not include cross references; official releases do.* Whether a call succeeds dep
 answers it: the running app, or else the background host the tool starts from itself.
 
 `--kind` takes `objc-class`, `objc-protocol`, `objc-category`, `swift-class`, `swift-struct`,
-`swift-enum`, `swift-protocol`, `swift-typealias`, `swift-extension`, `swift-conformance`, `c-struct`
-and `c-union`, and can be given more than once.
+`swift-enum`, `swift-protocol`, `swift-typealias`, `swift-extension`, `swift-conformance`, `c-struct`,
+`c-union`, `cpp-class`, `cpp-class-template` and `cpp-namespace`, and can be given more than once.
+Passing any `cpp-*` kind or targeting `--source kernel` enables C++ objects automatically; on other
+sources, pass `--include-cpp` to `types`, `search` or `load` to include C++ objects. Single-type
+commands (`interface`, `hierarchy`, `relationships` and `members`) fall back to C++ automatically.
 
 An image can list one name more than once: a type imported from C (`__C.AudioChannelLayout`) and the
 image's own extension and conformances of it, or the extension and the conformances an image gives a
@@ -249,15 +252,15 @@ runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' 
 runtime-viewer-cli export AppKit --output ~/Desktop/AppKit-Interfaces --full --objc directory --swift directory
 ```
 
-- `--objc` and `--swift` choose the layout: `single` (the default) writes one `<Image>.h` and one
-  `<Image>.swiftinterface`; `directory` writes one file per type into `ObjCHeaders` and
-  `SwiftInterfaces` folders.
+- `--objc`, `--swift` and `--cpp` choose the layout: `single` (the default) writes one `<Image>.h`,
+  `<Image>.swiftinterface`, or `<Image>.hpp`; `directory` writes one file per type into
+  `ObjCHeaders`, `SwiftInterfaces`, or `CPlusPlusHeaders` folders. Passing `--cpp` enables C++ export
+  on any source; `--source kernel` includes C++ automatically.
 - A `README.md` beside them records where the interfaces came from — the image's path, versions and
   UUID, the counts, and the options used. `--no-metadata` leaves it out.
 - With `--options default` (the default), the files carry no address comments.
 - The directory is created when missing but never emptied: files of the same name are overwritten and
   everything else stays. Export into a new directory each time.
-- C++ classes are not exported from the command line.
 - Progress is printed to standard error.
 
 ## Choosing a Source
@@ -269,6 +272,7 @@ Every command runs against one source, chosen with `--source`:
 | `local` (the default) | This Mac — the **My Mac** source. |
 | `catalyst` | The Mac Catalyst runtime — **My Mac (Mac Catalyst)**. |
 | `driverkit` | This Mac's DriverKit dyld shared cache — **My Mac (DriverKit)**, loaded on demand (alias `driverkitcache`). |
+| `kernel` | *(Official releases)* This Mac's active boot kernelcache — **My Mac (Kernel)**, loaded on demand (alias `kernelcache`). |
 | `pid:<number>` | A process attached earlier, by process identifier. |
 | `process:<name>` | A process attached earlier, by name, ignoring case. When several attached processes share the name, the error lists their `pid:` selectors. |
 | `engine:<identifier>` | Any other source: another Mac or device running Runtime Viewer on your network, or a source it shares. The identifier changes when the peer reconnects. |
@@ -306,7 +310,7 @@ runtime-viewer-cli detach 550
 - A process attached before is not attached twice: the existing source answers.
 - Attaching changes the target process. Attach only when the question is about that live process.
 - `detach` takes a process identifier, a `pid:` or `process:` selector, or the `engine:` selector of a
-  device on the network; without one it uses `--source`. `local`, `catalyst`, `driverkit` and other
+  device on the network; without one it uses `--source`. `local`, `catalyst`, `driverkit`, `kernel` and other
   sources cannot be detached. A detached
   process stays attached but is no longer a source, and is not reconnected later. A device on the
   network is only disconnected, and may be found and connected again.
@@ -445,7 +449,8 @@ An installed plugin picks up a new revision only when its version changes. To up
 - *Files are not available.* Arbitrary files opened in File Mode — a dyld shared cache of another
   macOS version or a binary built for another platform — are not served by the tool; open those in
   the app (see [Opening Files](Opening-Files)). This Mac's own DriverKit dyld shared cache is
-  available through `--source driverkit`, without cross references.
+  available through `--source driverkit`, and in official releases this Mac's active boot kernelcache
+  is available through `--source kernel`, both without cross references.
 - *The tool and the app must speak the same protocol.* When the app that answers speaks another
   protocol version, commands fail with `internalError` and a message that says so; update the app, or
   use the tool inside it. A background host that speaks another protocol version is replaced on its

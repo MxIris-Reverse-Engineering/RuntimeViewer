@@ -28,7 +28,7 @@ Click the picker to open the list of sources. It groups them under headers — o
 plus **Files** and **Isolated Frameworks** — and checks the one the window is on. In the Xcode
 styles the list has a filter field: type to narrow it down.
 Below the list, **Open File…** opens a file from disk (see [Opening Files](Opening-Files)), and while
-the window is on a file other than a dyld shared cache, **Dependency Cache** picks the dyld shared cache the file reads its
+the window is on a file other than a dyld shared cache or kernelcache, **Dependency Cache** picks the cache the file reads its
 dependencies from.
 
 ## The Kinds of Source
@@ -61,6 +61,19 @@ Because DriverKit binaries cannot be loaded into a regular macOS process, **Atta
 **Load Frameworks** are dimmed, Find's cross references report **Not supported by this source**, and
 the source is not shared with other Macs over Bonjour.
 
+### My Mac (Kernel)
+
+In official releases on macOS, this Mac's active boot kernelcache (`com.apple.kernel` and its
+prelinked kernel extensions, such as `com.apple.iokit.IOSurface`), listed when a readable Preboot
+kernelcache is present. Nothing is loaded at launch; switching a window to it reads the cache in a
+dedicated file service process on demand, and thirty seconds after the last window leaves it,
+Runtime Viewer stops that process to free the memory while keeping the source in the list.
+
+Kernel C++ classes (recovered from IOKit `OSMetaClass` metadata and virtual tables) support cross-kext
+base-class jumps, full superclass hierarchies, loaded-kext subclasses, member addresses, and `.hpp`
+export. **Attach Process** and **Load Frameworks** are dimmed, Find's cross references report **Not
+supported by this source**, and the source is not shared with other Macs over Bonjour.
+
 ### Attached Processes
 
 A running app or process you attached to with **Attach Process** in the toolbar appears under this
@@ -90,7 +103,8 @@ Mac or device appears.
 
 ### Files
 
-A Mach-O file, an app or framework bundle, a folder or a dyld shared cache you opened from disk,
+A Mach-O file, an app or framework bundle, a folder, a dyld shared cache, or (in official releases)
+a kernelcache or standalone `.kext` you opened from disk,
 listed under **Files** and read without running anything. See [Opening Files](Opening-Files).
 
 ### Isolated Frameworks
@@ -108,7 +122,7 @@ opens. What happens next depends on the source of the window:
 |---|---|
 | **My Mac** | Opens a new window on a new isolated instance, a separate process listed under **Isolated Frameworks** as, for example, *Foo.framework (Isolated)*. The button's tooltip says **Load Frameworks in a New Isolated Instance**. |
 | An isolated instance | Loads the frameworks into that instance (tooltip: **Load Frameworks into This Instance**). |
-| A file or **My Mac (DriverKit)** | Nothing: the button is dimmed. |
+| A file, **My Mac (DriverKit)** or **My Mac (Kernel)** | Nothing: the button is dimmed. |
 | Any other source | Loads the frameworks into that source's process, for example the app you attached to. |
 
 Loading a framework runs its code, such as its initializers, in the process it is loaded into. That
