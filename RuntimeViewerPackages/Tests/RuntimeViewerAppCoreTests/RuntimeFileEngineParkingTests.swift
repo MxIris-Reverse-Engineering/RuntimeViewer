@@ -203,7 +203,11 @@ struct RuntimeFileEngineParkingTests {
         await manager.launchSystemRuntimeEngines()
         let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
         let memberToken = NSObject()
-        let work = registry.join(driverKitEngine, as: ObjectIdentifier(memberToken))
+        let work = withDependencies {
+            $0.settings = .preview
+        } operation: {
+            registry.join(driverKitEngine, as: ObjectIdentifier(memberToken))
+        }
         defer { registry.leave(work, as: ObjectIdentifier(memberToken)) }
 
         _ = try await manager.prepareDriverKitCacheEngine()

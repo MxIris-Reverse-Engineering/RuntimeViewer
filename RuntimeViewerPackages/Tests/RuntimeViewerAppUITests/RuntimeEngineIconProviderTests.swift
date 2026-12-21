@@ -49,7 +49,13 @@ struct RuntimeEngineIconProviderTests {
 
         let localPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: localEngine)
         let driverKitPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: driverKitEngine)
-        #expect(driverKitPickerIcon == localPickerIcon)
+        switch (localPickerIcon, driverKitPickerIcon) {
+        case (.symbol(let localImage), .symbol(let driverKitImage)),
+             (.image(let localImage), .image(let driverKitImage)):
+            #expect(driverKitImage.tiffRepresentation == localImage.tiffRepresentation)
+        default:
+            Issue.record("DriverKit source picker icon kind did not match My Mac's")
+        }
     }
 }
 
