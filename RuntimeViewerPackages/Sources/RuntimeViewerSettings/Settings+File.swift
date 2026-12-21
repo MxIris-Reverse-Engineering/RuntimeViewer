@@ -6,8 +6,10 @@ extension Settings {
     /// Reading Mach-O files, bundles and dyld shared caches from disk.
     ///
     /// A file built for macOS or Mac Catalyst reads what it links from this
-    /// Mac's dyld shared cache. A file built for another platform reads it
-    /// from a cache registered here, picked by ``defaultDependencyCache(for:)``.
+    /// Mac's dyld shared cache, and a DriverKit file reads from this Mac's
+    /// DriverKit dyld shared cache when installed. A file built for another
+    /// platform reads it from a cache registered here, picked by
+    /// ``defaultDependencyCache(for:)``.
     @Codable
     @MemberInit
     public struct File: Sendable {
@@ -60,17 +62,32 @@ extension Settings.File {
     /// picks another.
     ///
     /// A file built for this device's platform (``platformNamesPairedWithThisDevice``):
-    /// this device's cache. Otherwise the registered caches of the file's
-    /// platform — a simulator's file only pairs with that simulator's caches —
-    /// and among them the oldest one no older than the SDK the file was built
-    /// with, or the newest when all are older. `nil` — the file alone — when no
-    /// registered cache matches, the file says nothing about its platform, or
-    /// it is a cache itself.
+    /// this device's cache. On macOS, a file built for DriverKit
+    /// (``platformNamesPairedWithThisDevicesDriverKitCache``): this Mac's
+    /// DriverKit cache when installed. Otherwise the registered caches of the
+    /// file's platform — a simulator's file only pairs with that simulator's
+    /// caches — and among them the oldest one no older than the SDK the file
+    /// was built with, or the newest when all are older. `nil` — the file
+    /// alone — when no registered cache matches, the file says nothing about
+    /// its platform, or it is a cache itself.
     public func defaultDependencyCache(for file: RuntimeFile) -> RuntimeFile.DependencyCache? {
+        defaultDependencyCache(
+            for: file,
+            hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil
+        )
+    }
+
+    package func defaultDependencyCache(
+        for file: RuntimeFile,
+        hasThisDevicesDriverKitCache: Bool
+    ) -> RuntimeFile.DependencyCache? {
         if case .dyldSharedCache = file.content { return nil }
         guard let platform = file.platform else { return nil }
         if Self.platformNamesPairedWithThisDevice.contains(platform.name) {
             return .systemDyldSharedCache
+        }
+        if hasThisDevicesDriverKitCache, Self.platformNamesPairedWithThisDevicesDriverKitCache.contains(platform.name) {
+            return .systemDriverKitDyldSharedCache
         }
         let candidates = dependencyCaches
             .filter { $0.platformName == platform.name }
@@ -108,6 +125,33 @@ extension Settings.File {
         }
     }
 
+    /// Whether `file` can be paired with this Mac's DriverKit dyld shared cache:
+    /// a file built for DriverKit, or a folder, when this Mac has a readable
+    /// DriverKit dyld shared cache.
+    public static func canPairWithThisDevicesDriverKitCache(_ file: RuntimeFile) -> Bool {
+        canPairWithThisDevicesDriverKitCache(
+            file,
+            hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil
+        )
+    }
+
+    package static func canPairWithThisDevicesDriverKitCache(
+        _ file: RuntimeFile,
+        hasThisDevicesDriverKitCache: Bool
+    ) -> Bool {
+        guard hasThisDevicesDriverKitCache, !platformNamesPairedWithThisDevicesDriverKitCache.isEmpty else {
+            return false
+        }
+        switch file.content {
+        case .folder:
+            return true
+        case .dyldSharedCache:
+            return false
+        case .machO, .bundle:
+            return file.platform.map { platformNamesPairedWithThisDevicesDriverKitCache.contains($0.name) } ?? false
+        }
+    }
+
     /// Platforms whose files read this device's own dyld shared cache: macOS
     /// and Mac Catalyst on a Mac, iOS on an iPhone or iPad, visionOS on a
     /// Vision Pro.
@@ -118,6 +162,15 @@ extension Settings.File {
         ["visionOS"]
         #elseif os(iOS)
         ["iOS"]
+        #else
+        []
+        #endif
+    }()
+
+    /// Platforms whose files read this Mac's DriverKit dyld shared cache.
+    public static let platformNamesPairedWithThisDevicesDriverKitCache: Set<String> = {
+        #if os(macOS)
+        ["driverKit"]
         #else
         []
         #endif

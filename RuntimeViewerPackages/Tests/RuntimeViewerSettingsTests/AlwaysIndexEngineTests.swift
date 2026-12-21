@@ -34,6 +34,12 @@ struct AlwaysIndexEngineTests {
             expectedKey: "scope:v1:remote:client:com.RuntimeViewer.RuntimeSource.MacCatalyst"
         ),
         EngineKeyCase(
+            label: "DriverKit",
+            source: .driverKitCache,
+            bookmarkScope: nil,
+            expectedKey: "scope:v1:driverKitCache::"
+        ),
+        EngineKeyCase(
             label: "process attached over XPC",
             source: .remote(name: "Safari", identifier: "4242", role: .client),
             bookmarkScope: nil,
