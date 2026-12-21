@@ -18,7 +18,7 @@ struct RuntimeKernelCacheCPlusPlusTests {
         let surfaceObjects = try await engine.objects(in: "com.apple.iokit.IOSurface", includesCPlusPlusObjects: true)
         let surfaceRoot = try #require(Self.flattened(surfaceObjects).first { $0.name == "IOSurfaceRoot" })
 
-        var options = RuntimeObjectInterface.GenerationOptions.default
+        var options = RuntimeObjectInterface.GenerationOptions()
         options.objcHeaderOptions.addMethodIMPAddressComments = true
         let surfaceInterface = try #require(try await engine.interface(for: surfaceRoot, options: options))
         let surfaceText = surfaceInterface.interfaceString.string
