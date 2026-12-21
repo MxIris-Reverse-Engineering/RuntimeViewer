@@ -554,7 +554,7 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - `RuntimeFile(contentsOf:)` 在官方构建下不解压全文件即识别 `IMG4` / `IM4P` / `LZFSE` / `complzss` / `MH_FILESET` 为 `.kernelCache`，对 `.kext` bundle 与 `MH_KEXT_BUNDLE` 标记 `isKernelExtension == true`；开源构建遇到 kernelcache 返回既有 `unsupportedContent`
      - `RuntimeFileImageCatalog` 打开真实 Preboot kernelcache 列出全部镜像（`com.apple.kernel` 置顶）、按需懒打开子镜像，并在 `.systemKernelCache` 配对下挂载 `"Kernel Cache"` 依赖分组
    - 验收：在 `RuntimeViewerCore` 分别用开源与 `--traits MachOKernelCache` 运行 `RuntimeKernelCacheTests|FileEngineTests|FileDerivedDataIdentityTests` → 两次退出码均为 0，官方配置实测列出本机 Preboot kernelcache 全部镜像并完成 `com.apple.iokit.IOSurface` 的 C++ section 构建
-   - 证据：（实现时填）
+   - 证据：Ultra 上分别在开源配置与 `--traits MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`）运行 `RuntimeKernelCacheTests|FileEngineTests|FileDerivedDataIdentityTests`，24/24 测试全部通过（退出码 0），其中真实 Preboot kernelcache 懒打开、355 个镜像列出且 `com.apple.kernel` 置顶、`com.apple.iokit.IOSurface` C++ section 构建（1.529s）及独立 `.kext` 识别与 `.systemKernelCache` 配对（0.388s）均通过。
 
 4. **无 RTTI 跨 kext C++ 跳转、继承链、子类聚合、IOKit 伪头文件与成员地址** —— 改动地图步骤 4 的全部文件（`RuntimeCPlusPlusBaseReference`、`RuntimeCPlusPlusSectioning`、`RuntimeCPlusPlusSection`、`RuntimeCPlusPlusSectionFactory`、`CPlusPlusInterfacePrinter`、`RuntimeEngine`）
    - 依赖：步骤 3

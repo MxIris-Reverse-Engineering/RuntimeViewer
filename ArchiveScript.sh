@@ -181,18 +181,19 @@ verify_cross_references() {
 }
 
 # Official builds also carry kernelcache support, built on the private package
-# MachOKernelCache behind RuntimeViewerCore's MachOKernelCache trait. File mode
-# and "My Mac (Kernel)" open kernelcaches inside RuntimeViewerFileService.xpc,
-# so verify that binary carries MachOKernelCache Swift symbols.
+# MachOKernelCache behind RuntimeViewerCore's MachOKernelCache trait. The file
+# service shell loads RuntimeViewerServicePlugin, which links RuntimeViewerCore
+# and MachOKernelCache, so verify that plugin binary carries MachOKernelCache
+# Swift symbols.
 verify_kernel_cache() {
     local app="$1"
-    local file_service_binary="$app/Contents/XPCServices/RuntimeViewerFileService.xpc/Contents/MacOS/RuntimeViewerFileService"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
     local kernel_cache_symbol_count
-    [[ -f "$file_service_binary" ]] || fail "$app carries no file service at ${file_service_binary#"$app"/}"
-    kernel_cache_symbol_count=$(nm -U "$file_service_binary" 2>/dev/null | grep -c "16MachOKernelCache" || true)
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    kernel_cache_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "16MachOKernelCache" || true)
     [[ "$kernel_cache_symbol_count" -gt 0 ]] \
-        || fail "official builds must carry kernelcache support, and RuntimeViewerFileService has no MachOKernelCache code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOKernelCache"
-    log "Verified the file service carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
+        || fail "official builds must carry kernelcache support, and the service plugin has no MachOKernelCache code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOKernelCache"
+    log "Verified the service plugin carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
 }
 
 if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
