@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-exclave-support.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>在 RuntimeViewer 官方构建中以独立默认关闭 trait <code>MachOExclaveKit</code> 接入私有库 <code>MachOExclaveKit</code>：文件模式支持直开 <code>exclavecore_bundle.*.im4p</code> / <code>BUND</code> 并以 <code>SYSTEM</code> / <code>APP</code> 两层树浏览隔室，补齐离线 ExclaveKit 共享缓存的派生数据落盘与独立框架依赖配对，同时在 M4+ Mac 上新增按需拉起、闲置 30 秒自动停放的 <strong>My Mac (ExclaveKit)</strong> 来源与 CLI <code>--source exclavekit</code>（协议 v8）。开源构建零依赖、全隐藏。</p>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 340" role="img" aria-label="Official vs open-source trait isolation and layering">
+    <rect class="group" x="10" y="10" width="320" height="106" rx="10"/>
+    <text class="group-label" x="22" y="30">Open-Source Workspace</text>
+    <rect class="box-kept" x="25" y="42" width="290" height="60" rx="6"/><text x="38" y="64">RuntimeViewer.xcworkspace</text><text class="caption" x="38" y="84">MachOExclaveKit trait OFF · isAvailable = false</text>
+
+    <rect class="group" x="350" y="10" width="640" height="106" rx="10"/>
+    <text class="group-label" x="362" y="30">Official Workspaces (-Debug / -Distribution / -Local / -Tuist)</text>
+    <rect class="box-changed" x="365" y="42" width="610" height="60" rx="6"/><text x="378" y="64">RuntimeViewerOfficialBuild / Tuist/Package.swift</text><text class="caption" x="378" y="84">enables traits: SwiftDisassembler, MachOKernelCache, +MachOExclaveKit</text>
+
+    <rect class="group" x="10" y="130" width="980" height="104" rx="10"/>
+    <text class="group-label" x="22" y="150">RuntimeViewerCore</text>
+    <rect class="box-added" x="25" y="162" width="230" height="58" rx="6"/><text x="38" y="184">MachOExclaveKit (private)</text><text class="caption" x="38" y="204">ExclaveBundle + ExclaveKitSharedCache</text>
+    <rect class="box-added" x="270" y="162" width="220" height="58" rx="6"/><text x="283" y="184">RuntimeExclaveKit</text><text class="caption" x="283" y="204">host locator + ExclaveBundles dir</text>
+    <rect class="box-changed" x="505" y="162" width="230" height="58" rx="6"/><text x="518" y="184">RuntimeFile &amp; DerivedData</text><text class="caption" x="518" y="204">.exclaveCoreBundle + *ExclaveKit</text>
+    <rect class="box-changed" x="750" y="162" width="225" height="58" rx="6"/><text x="763" y="184">RuntimeFileImageCatalog</text><text class="caption" x="763" y="204">SYSTEM/APP tree + DSC pairing</text>
+
+    <rect class="group" x="10" y="248" width="980" height="82" rx="10"/>
+    <text class="group-label" x="22" y="268">RuntimeViewerPackages &amp; CommandLine (Protocol v8)</text>
+    <rect class="box-changed" x="25" y="278" width="305" height="40" rx="6"/><text x="38" y="302">RuntimeEngineManager (on-demand + 30s park)</text>
+    <rect class="box-changed" x="348" y="278" width="305" height="40" rx="6"/><text x="361" y="302">AppCore / AppUI ("My Mac (ExclaveKit)")</text>
+    <rect class="box-changed" x="670" y="278" width="305" height="40" rx="6"/><text x="683" y="302">CLI (--source exclavekit / exclave)</text>
+
+    <path class="arrow" d="M 670 102 L 670 130"/>
+    <path class="arrow" d="M 255 191 L 270 191"/>
+    <path class="arrow" d="M 490 191 L 505 191"/>
+    <path class="arrow" d="M 735 191 L 750 191"/>
+    <path class="arrow" d="M 500 234 L 500 248"/>
+  </svg>
+  </div>
+  <p class="figure-caption">官方/开源隔离架构：<code>MachOExclaveKit</code> 与 <code>MachOKernelCache</code>、<code>SwiftDisassembler</code> 完全解耦。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 210" role="img" aria-label="File sniffing priority and 2-level compartment tree">
+    <rect class="group" x="10" y="10" width="980" height="190" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeFile(contentsOf:) Sniffing Order &amp; ExclaveCore 2-Level Tree</text>
+    <rect class="box-changed" x="25" y="48" width="225" height="134" rx="6"/>
+    <text x="38" y="72">1. Check AEA1 magic</text>
+    <text class="caption" x="38" y="92">→ encryptedExclaveArchive</text>
+    <text x="38" y="118">2. Check IM4P(excl) / BUND</text>
+    <text class="caption" x="38" y="138">→ .exclaveCoreBundle (before krnl!)</text>
+    <text x="38" y="164">3. Fallback kernelCache / DSC</text>
+
+    <rect class="box-added" x="285" y="48" width="320" height="134" rx="6"/>
+    <text x="298" y="72">ExclaveBundle (disk cache)</text>
+    <text class="caption" x="298" y="96">~/Library/Caches/&lt;id&gt;/ExclaveBundles/&lt;sha256&gt;/</text>
+    <text class="caption" x="298" y="120">lazy mmap MachOFile per compartment</text>
+    <text class="caption" x="298" y="144">no dyld dependency cache needed</text>
+
+    <rect class="box-added" x="640" y="48" width="335" height="134" rx="6"/>
+    <text x="653" y="72">Sidebar Tree (explicitPath)</text>
+    <text class="caption" x="653" y="96">├─ SYSTEM</text>
+    <text class="caption" x="653" y="116">│    └─ kernel  ("SYSTEM/kernel")</text>
+    <text class="caption" x="653" y="136">└─ APP</text>
+    <text class="caption" x="653" y="156">     └─ hib_server / pmm_exclave / roottask / sharedcache</text>
+
+    <path class="arrow" d="M 250 115 L 285 115"/>
+    <path class="arrow" d="M 605 115 L 640 115"/>
+  </svg>
+  </div>
+  <p class="figure-caption">文件嗅探严格先判 <code>AEA1</code> 与 <code>IM4P(excl)</code>/<code>BUND</code>，再落入 kernelcache；隔室按 <code>SYSTEM</code> / <code>APP</code> 两层展示。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewer{Core,Packages,MCP,CommandLine}/Package.swift</code>、<code>OfficialBuild</code>、<code>-Local</code>、<code>Tuist*</code></td><td><span class="tag tag-changed">修改</span></td><td>抬升上游下限；新增并转发独立默认关闭 trait <code>MachOExclaveKit</code></td><td>隔离私有依赖在官方构建内</td><td class="numeric">1</td></tr>
+      <tr><td><code>{Run,UpdatePackages,Archive}Script.sh</code>、<code>release.yml</code>、<code>OfficialBuildWorkspaceTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>私有读权限、官方归档校验、CI token 与工作区守卫测试</td><td>防止开源构建污染或归档遗漏</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeSource</code>、<code>RuntimeCommunicator</code>、<code>RuntimeBookmarkScope</code>、<code>RuntimeEngine*</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.exclaveKitCache</code> 及全仓能力穷举分支</td><td>建立稳定的本机 ExclaveKit 来源身份</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeDerivedDataSystemIdentity</code>、<code>RuntimeTypeNames</code>、<code>RuntimeFile.Platform</code></td><td><span class="tag tag-changed">修改</span></td><td>补全 Exclave 平台枚举、显示名与 DerivedData 持久化支持</td><td>让 ExclaveKit 共享缓存 Find 语料落盘且不误触 SDK 索引</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Images/RuntimeExclaveKit.swift</code></td><td><span class="tag tag-added">新增</span></td><td>本机定位（含纯测试重载）、隔室解压缓存目录与 <code>isAvailable</code></td><td>收口 Exclave 本机与缓存路径逻辑</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/File/{RuntimeFile,RuntimeFileError}.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.exclaveCoreBundle</code>、<code>.systemExclaveKitDyldSharedCache</code>、<code>AEA1</code>/<code>excl</code> 分流</td><td>防 kernelcache 误判并给出清晰解密提示</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>ExclaveBundle</code> 两层隔室树与 ExclaveKit 框架依赖加载</td><td>懒加载隔室并解析框架依赖</td><td class="numeric">4</td></tr>
+      <tr><td><code>Settings+File</code>、<code>Settings+IndexingEngineReference</code>、<code>FileSettingsView</code></td><td><span class="tag tag-changed">修改</span></td><td>ExclaveKit 独立框架自动配对同卷或本机缓存、Always Index 补齐</td><td>独立框架零配置配对正确共享缓存</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeEngineManager*</code>、<code>AppCore</code>、<code>AppUI</code>、<code>DocumentController</code></td><td><span class="tag tag-changed">修改</span></td><td>接入泛化按需缓存停放、<strong>My Mac (ExclaveKit)</strong> 入口与打开面板文案</td><td>M4+ 免提取浏览，旧芯片自动隐藏</td><td class="numeric">6</td></tr>
+      <tr><td><code>RuntimeViewerCommandLineInterface</code>（协议 v8）</td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>--source exclavekit</code>（别名 <code>exclave</code>）、<code>sources</code> 列表与租约</td><td>CLI 完整支持本机 ExclaveKit</td><td class="numeric">7</td></tr>
+      <tr><td><code>Documentations/Wiki/*</code>、<code>Guides/*</code>、<code>AgentPlugins/runtime-viewer/*</code></td><td><span class="tag tag-changed">修改</span></td><td>同步用户手册、使用指南与 agent 插件</td><td>文档与代码同批交付</td><td class="numeric">8</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>RuntimeExclaveKit、RuntimeFile 与 DerivedData 平台扩展</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public enum</span> <span class="token-type">RuntimeExclaveKit</span> {
+    <span class="token-keyword">public static var</span> isAvailable: <span class="token-type">Bool</span> { ... }
+    <span class="token-keyword">public static let</span> imageRootNodeName = <span class="token-string">"ExclaveKit Cache"</span>
+    <span class="token-keyword">public static func</span> hostCacheURL() -&gt; <span class="token-type">URL</span>?
+    <span class="token-keyword">public static func</span> unpackedBundleCacheDirectoryURL() -&gt; <span class="token-type">URL</span>
+    <span class="token-keyword">public static func</span> hostRuntimeFile(at url: <span class="token-type">URL</span>? = hostCacheURL()) <span class="token-keyword">throws</span> -&gt; <span class="token-type">RuntimeFile</span>?
+}
+
+<span class="token-comment">// RuntimeDerivedDataSystemIdentity.Platform additions:</span>
+<span class="token-keyword">case</span> macOSExclaveKit, iOSExclaveKit, tvOSExclaveKit, watchOSExclaveKit, visionOSExclaveKit</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>两层隔室树构建（SYSTEM / APP）</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">let</span> orderedKinds: [<span class="token-type">ExclaveCompartmentKind</span>] = [.system, .application]
+<span class="token-keyword">for</span> kind <span class="token-keyword">in</span> sortedKinds(grouped.keys, preferring: orderedKinds) {
+    <span class="token-keyword">let</span> kindNode = <span class="token-type">RuntimeImageNode</span>(name: kind.rawValue)
+    <span class="token-keyword">for</span> compartment <span class="token-keyword">in</span> (grouped[kind] ?? []).sorted(by: { $0.name &lt; $1.name }) {
+        kindNode.children.append(
+            <span class="token-type">RuntimeImageNode</span>(name: compartment.name, explicitPath: compartment.logicalPath)
+        )
+    }
+    rootNode.children.append(kindNode)
+}</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见变化（仅官方构建）</strong>：文件模式直开 <code>exclavecore_bundle.*.im4p</code> / <code>BUND</code> 并按 <code>SYSTEM</code>/<code>APP</code> 两层浏览；离线 ExclaveKit 共享缓存支持 DerivedData 落盘与独立框架自动配对；拖入 <code>.dmg.aea</code> 弹出解密指引；M4+ Mac 工具栏新增 <strong>My Mac (ExclaveKit)</strong> 与 CLI <code>--source exclavekit</code>。</li>
+    <li><strong>开源构建</strong>：不解析私有依赖、全入口隐藏，零变化。</li>
+    <li><strong>发布</strong>：<code>ArchiveScript.sh</code> 增加官方归档符号校验；CI 新增可选 <code>MACHOEXCLAVEKIT_READ_TOKEN</code>（缺省复用组织 token）。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤（带验收）</h2>
+  <ol>
+    <li><strong>独立 <code>MachOExclaveKit</code> trait 隔离与脚本守卫</strong>（依赖：kernelcache 提案合入 + <code>MachOExclaveKit</code> 就绪）—— 验收：开源与官方双构建及 <code>OfficialBuildWorkspaceTests</code> 均退出码 0。</li>
+    <li><strong>来源身份与 Exclave 平台 / DerivedData 扩展</strong>（依赖：步骤 1）—— 验收：<code>RuntimeDerivedDataSystemIdentityTests</code> 与 <code>RuntimeBookmarkScopeTests</code> 通过。</li>
+    <li><strong><code>RuntimeExclaveKit</code> 与 <code>RuntimeFile</code> 嗅探分流</strong>（依赖：步骤 2）—— 验收：<code>ExclaveFileDetectionTests</code>（官/开源双模式）验证 <code>IM4P(excl)</code> 不误判为 kernelcache 且 <code>AEA1</code> 给出清晰报错。</li>
+    <li><strong><code>RuntimeFileImageCatalog</code> 两层隔室树与 ExclaveKit 框架配对</strong>（依赖：步骤 3）—— 验收：<code>ExclaveFileModeTests</code> 与 <code>FileSettingsTests</code> 覆盖合成与真实解密卷全通过。</li>
+    <li><strong><code>RuntimeEngineManager</code> 按需 <strong>My Mac (ExclaveKit)</strong> 与 UI 接入</strong>（依赖：步骤 4）—— 验收：<code>ExclaveKitEngineManagementTests</code> 验证空目录自动隐藏、唤醒与 30 秒自动停放。</li>
+    <li><strong>CLI 协议 v8 与 <code>--source exclavekit</code></strong>（依赖：步骤 5）—— 验收：<code>SourceCatalogTests</code>、<code>SourceSelectorTests</code> 与 <code>CommandExecutorExclaveTests</code> 全通过。</li>
+    <li><strong>同步 Wiki、Guides 与 <code>AgentPlugins/runtime-viewer</code></strong>（依赖：步骤 6）—— 验收：<code>claude-isolated plugin validate AgentPlugins/runtime-viewer</code> 退出码 0。</li>
+    <li><strong>检查点 C1：双工作区与真实固件端到端验收</strong>（依赖：步骤 1–7）—— 验收：开源/官方工作区与 <code>TuistScript.sh check</code> 全绿，真实 iOS 26.5.2 ExclaveCore bundle 与解密 ExclaveKit 卷在文件引擎集成测试中零报错通过。</li>
+  </ol>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li>文件模式统一离线交叉引用与反汇编（独立提案，一并覆盖 <code>.file</code> / <code>.driverKitCache</code> / <code>.kernelCache</code> / <code>.exclaveKitCache</code>）。</li>
+    <li>Tightbeam / <code>brkr_artifact</code> 语义详情视图（待 <code>MachOExclaveKit</code> 后续提案支持解析后接入）。</li>
+    <li>M4+ 真机上对本机 <strong>My Mac (ExclaveKit)</strong> 补录真机 Preboot Cryptex 权限与停放实测数据。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details open>
+    <summary>3 条，最近一条：2026-12-21 Accepted</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-21</td><td>Created as Draft</td><td>起草 RuntimeViewer 官方构建接入 Exclaves 提案；可选工序：用了带验收、独立方案对比、做小实验。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>范围与隔离决策</td><td>确认采用独立默认关闭 trait <code>MachOExclaveKit</code>；暂不纳入离线交叉引用；本波纳入 <strong>My Mac (ExclaveKit)</strong> 与 CLI <code>--source exclavekit</code>；隔室按 <code>SYSTEM</code> / <code>APP</code> 两层展示。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准提案，待按依赖顺序实现。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
