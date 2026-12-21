@@ -5,8 +5,8 @@
 - **创建日期**: 2026-12-21
 - **最后更新**: 2026-12-21
 - **所属愿景**: 无
-- **关联提案**: [draft-kernelcache-support](draft-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `draft-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `draft-section-chained-fixups-and-cross-segment-relative-offsets`
-- **实现分支 / PR**: `feature/exclave-support`（待 `draft-kernelcache-support` 合入 `next` 后切出）
+- **关联提案**: [0138](0138-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `draft-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `draft-section-chained-fixups-and-cross-segment-relative-offsets`
+- **实现分支 / PR**: `feature/exclave-support`（待 `0138-kernelcache-support` 合入 `next` 后切出）
 - **配套文档**: 待定 —— 落地时同步 Wiki（`Runtime-Sources.md`、`Opening-Files.md`、`Command-Line-Interface.md`）、使用指南（`FileMode.md`、`CommandLineInterface.md`）与 `AgentPlugins/runtime-viewer`
 - **网页版**: `draft-exclave-support.html`
 
@@ -16,11 +16,11 @@
 
 ## 动机
 
-1. **官方逆向工作流尚无法直接浏览 Exclaves 二进制**：上游通用修复（`MachOKit` 节内 `__chain_fixups` + `MachOKitExtensions` 跨 BSS 相对偏移）与私有库 `MachOExclaveKit` 补齐底层解析后，RuntimeViewer 仍缺少对 `exclavecore_bundle.*.im4p` / `BUND` 的文件识别与隔室目录适配；直接拖入还会被 `draft-kernelcache-support` 的 `KernelCacheContainer.inspect` 误判为损坏的 kernelcache。
+1. **官方逆向工作流尚无法直接浏览 Exclaves 二进制**：上游通用修复（`MachOKit` 节内 `__chain_fixups` + `MachOKitExtensions` 跨 BSS 相对偏移）与私有库 `MachOExclaveKit` 补齐底层解析后，RuntimeViewer 仍缺少对 `exclavecore_bundle.*.im4p` / `BUND` 的文件识别与隔室目录适配；直接拖入还会被 `0138-kernelcache-support` 的 `KernelCacheContainer.inspect` 误判为损坏的 kernelcache。
 2. **离线打开 ExclaveKit 共享缓存存在平台与持久化缺口**：
    - `RuntimeDerivedDataSystemIdentity.Platform`（`RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/RuntimeDerivedDataSystemIdentity.swift:10-22`）未收录 `*ExclaveKit` 平台，导致 `fileCache(_:)` 返回 `nil`，打开解密后的 ExclaveKit 共享缓存时 Find 语料派生数据无法落盘，每次打开必须重算。
    - `RuntimeFile.Platform.name(of:)` 与 `displayName(for:)`（`RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift:72-86, 246-261`）无 Exclave 平台友好展示名；打开磁盘上独立 ExclaveKit 框架（如 `DeviceProximityDetection.framework`）无法自动配对同卷或本机 ExclaveKit 共享缓存。
-3. **M4 及更新芯片 Mac 本机已挂载明文 ExclaveKit，但缺少免提取入口**：支持 Exclaves 的 Mac 将 ExclaveKit 共享缓存直接挂载在 `/System/Volumes/Preboot/Cryptexes/ExclaveOS/System/ExclaveKit/System/Library/dyld/dyld_shared_cache_arm64e`，与 DriverKit 共享缓存同属本机可读的次级系统缓存；借 `draft-kernelcache-support` 泛化好的按需系统缓存状态机即可零启动成本接入。
+3. **M4 及更新芯片 Mac 本机已挂载明文 ExclaveKit，但缺少免提取入口**：支持 Exclaves 的 Mac 将 ExclaveKit 共享缓存直接挂载在 `/System/Volumes/Preboot/Cryptexes/ExclaveOS/System/ExclaveKit/System/Library/dyld/dyld_shared_cache_arm64e`，与 DriverKit 共享缓存同属本机可读的次级系统缓存；借 `0138-kernelcache-support` 泛化好的按需系统缓存状态机即可零启动成本接入。
 4. **严格官方/开源边界**：全部 Exclave 容器与入口暂不开源，必须独立于 `SwiftDisassembler` 与 `MachOKernelCache` 两个开关，保证开源工作区 `RuntimeViewer.xcworkspace` 零依赖、零界面暴露。
 
 ## 前期调研
@@ -28,8 +28,8 @@
 - **实测 ExclaveKit 与 ExclaveCore 兼容性**：
   - 从本机既有 IPSW（`iPhone18,4_26.5.2_23F84_Restore.ipsw` 与 `UniversalMac_27.0_26A428_Restore.ipsw`）解密出的 `Ap,ExclaveOS` 卷中，`/System/ExclaveKit/System/Library/dyld/dyld_shared_cache_arm64e`（154 镜像 + 22 MB `.symbols`）及独立 framework 可被 `MachOKit` / `MachOSwiftSection` / `MachOObjCSection` 直接解析（包括 Swift 类型、ObjC 接口与 IMP 地址）。
   - 解包后的 ExclaveCore 隔室（Type 3：4 隔室；Type 4：5 隔室含 `APP/hib_server`）在补齐 `MachOKit` 节内 `__chain_fixups` 与 `MachOKitExtensions` 跨 BSS 相对偏移后，`APP/roottask`（1,232 Swift 类型）与 `APP/sharedcache`（5,657 Swift 类型）可零报错导出 Swift 接口。
-- **与 `draft-kernelcache-support.md` 的协同点核查**：
-  - `draft-kernelcache-support.md` 已规划：① `RuntimeImageNode.explicitPath`（支持无前导 `/` 的镜像标识）；② `RuntimeEngineManager` 泛化按需系统缓存状态机（`isOnDemandSystemCache`、`OnDemandCacheActivity`、30 秒 `RuntimeFileEngineParking`）；③ `IM4P` 头检测落点在 `RuntimeFile(contentsOf:)`；④ CLI 协议升级到 v7（本提案在其基础上顺延至 v8）。
+- **与 `0138-kernelcache-support.md` 的协同点核查**：
+  - `0138-kernelcache-support.md` 已规划：① `RuntimeImageNode.explicitPath`（支持无前导 `/` 的镜像标识）；② `RuntimeEngineManager` 泛化按需系统缓存状态机（`isOnDemandSystemCache`、`OnDemandCacheActivity`、30 秒 `RuntimeFileEngineParking`）；③ `IM4P` 头检测落点在 `RuntimeFile(contentsOf:)`；④ CLI 协议升级到 v7（本提案在其基础上顺延至 v8）。
   - 注意 `KernelCacheContainer.inspect(data:)`（`MachOKernelCache/.../KernelCacheContainer.swift:63-90`）遇到 `0x30` ASN.1 SEQUENCE 时不校验 `payloadType == "krnl"`，因此 `RuntimeFile(contentsOf:)` 必须**先**检测 `ExclaveBundleContainer.inspect`（严格校验 `payloadType == "excl"` 或裸 `BUND` 魔数），再路由至 `KernelCacheContainer.inspect`，彻底杜绝误判。
 - **本机硬件差异**：公司 M1 Max 与家里 M3 Ultra 均不含 Exclaves 硬件，`/System/Volumes/Preboot/Cryptexes/ExclaveOS` 为空目录；因此 **My Mac (ExclaveKit)** 的验收通过纯函数路径注入 + 从 IPSW 解密出的真实 ExclaveKit 卷目录完成，并验证旧芯片上入口自动隐藏。
 
@@ -82,7 +82,7 @@
 
 ### 非目标
 
-- **RuntimeViewer 内离线交叉引用与反汇编**：与 `draft-kernelcache-support` 一致，留待独立提案统一为整个文件模式（`.file` / `.driverKitCache` / `.kernelCache` / `.exclaveKitCache`）解锁；现阶段反汇编通过 `swift-disassembler` 命令行进行。
+- **RuntimeViewer 内离线交叉引用与反汇编**：与 `0138-kernelcache-support` 一致，留待独立提案统一为整个文件模式（`.file` / `.driverKitCache` / `.kernelCache` / `.exclaveKitCache`）解锁；现阶段反汇编通过 `swift-disassembler` 命令行进行。
 - **内置解密 `.dmg.aea`（AEA1）**：仅检测魔数并给出 `ipsw fw aea` 解密指引，不引入网络密钥拉取与 APFS 挂载。
 - **Tightbeam / `brkr_artifact` 专有详情视图**：首版专注 Swift/ObjC/C++ 类型浏览与隔室导航，IPC 端点与 broker 视图留作后续提案。
 - **跨 Mac 镜像分享 `.exclaveKitCache`**：受线协议向后兼容约束，`isMirrorableToPeers` 保持 `false`。
@@ -307,7 +307,7 @@ for kind in sortedKinds(grouped.keys, preferring: orderedKinds) {
 ## 落地步骤
 
 1. **接入 `MachOExclaveKit` 独立 Trait、官方/开源隔离与构建脚本守卫** —— 改动地图第 1、2 行
-   - 依赖：`draft-kernelcache-support` 合入 `next`、`MachOKit`/`MachOKitExtensions` 通用修复发版、`MachOExclaveKit` 首版就绪
+   - 依赖：`0138-kernelcache-support` 合入 `next`、`MachOKit`/`MachOKitExtensions` 通用修复发版、`MachOExclaveKit` 首版就绪
    - 行为：开源构建（无 trait）不解析 `MachOExclaveKit` 且 `RuntimeExclaveKit.isAvailable == false`；官方构建（带 `--traits MachOExclaveKit`）正常编译且 `isAvailable == true`；`TuistScript.sh check` 通过
    - 验收：在 Ultra 上分别跑无 trait 与 `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` 的 `RuntimeViewerPackages` 构建及 `OfficialBuildWorkspaceTests` → 两者退出码均为 0，`Package.resolved` 无 `machoexclavekit` 残留
    - 证据：

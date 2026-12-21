@@ -2,7 +2,7 @@
 
 RuntimeViewer 可以不运行任何东西，直接从磁盘读一个 Mach-O 文件、一个 `.app` / `.framework` / `.kext` 包、一个文件夹、一份
 dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看「My Mac」一样浏览它的 ObjC、Swift 与 C++ 接口。设计与取舍见提案
-[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)与[KernelCache 支持](../Evolutions/draft-kernelcache-support.md)。
+[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)与[KernelCache 支持](../Evolutions/0138-kernelcache-support.md)。
 
 ## 能打开什么、从哪打开
 

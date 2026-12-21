@@ -437,7 +437,7 @@ The project uses three Swift Package Manager packages:
   asks only when `RuntimeInterfaceExportConfiguration`'s `includesCPlusPlusObjects` is on (off by default; the
   CLI turns it on for `--cpp` or `--source kernel`). Background:
   `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`,
-  `Documentations/Evolutions/draft-kernelcache-support.md`
+  `Documentations/Evolutions/0138-kernelcache-support.md`
 - `RuntimeViewerCommunication` — XPC/TCP-based IPC layer for cross-process inspection
 - `RuntimeViewerInjection` — process injection as a RuntimeEngine command extension: the
   `RuntimeInjectionService` protocol, the wire types (`RuntimeProcess`,

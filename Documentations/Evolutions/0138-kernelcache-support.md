@@ -1,14 +1,14 @@
-# Draft - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持
+# 0138 - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-21
-- **最后更新**: 2026-12-21
+- **最后更新**: 2026-12-22
 - **所属愿景**: 无
 - **关联提案**: [0137](0137-driverkit-cache-support.md)（本机 DriverKit dyld shared cache：复用按需拉起、闲置 30 秒停放与 CLI 租约范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、[0069](0069-file-mode.md)（文件模式与 `RuntimeViewerFileService`）、[0103](0103-cplusplus-objects.md)（C++ 对象浏览）、[0107](0107-cplusplus-export.md)（C++ 头文件导出）、[0033](0033-runtime-bookmark-scope.md)（稳定持久化作用域）
 - **实现分支 / PR**: `feature/kernelcache-support`
 - **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Browsing-Images-and-Objects.md](../Wiki/Browsing-Images-and-Objects.md)、[Exporting-Interfaces.md](../Wiki/Exporting-Interfaces.md)、[Reading-Interfaces.md](../Wiki/Reading-Interfaces.md)、[Settings-Reference.md](../Wiki/Settings-Reference.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
-- **网页版**: `draft-kernelcache-support.html`
+- **网页版**: `0138-kernelcache-support.html`
 
 ## 摘要
 
@@ -645,3 +645,4 @@ C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验*
 | 2026-12-21 | CLI 扁平表对 C++ 类型使用限定名 | 嵌套类（如 `IOFence::MetaClass`）的短名 `MetaClass` 在扁平表里存在歧义，`TypeInfo.init(_:)` 对 `object.kind.isCPlusPlus` 改用 `object.name`。 |
 | 2026-12-21 | 加密/损坏 kernelcache 错误与探查缓存治理 | `RuntimeFileError` 新增 `unreadableContent(URL, String)` 转换 `KernelCacheError` 并中性化 `dependencyCacheUnavailable` 文案；`RuntimeFileImageCatalog` 在 `deinit` 清理自有 `KernelCache` 并在跨 kext 探查未命中时驱逐探查缓存。 |
 | 2026-12-21 | 实现完成，待用户看过后收尾 | 全部 9 个落地步骤、双检查点与多轮独立自审收工，Wiki、使用指南、`AGENTS.md`、文档索引与 CLI 插件均已同批同步；在本地合进常驻检出 `next`（不推送），待用户目视验收桌面 App 与批准上游发版后再由 `finish-feature` 正式落地取号。 |
+| 2026-12-22 | Implemented | 上游 `MachOKit` 0.55.104、`MachOKitExtensions` 3.9.0（提案 0009）与 `MachOKernelCache` 同步就绪；本提案落地为 0138，`RuntimeViewerCore` 提升 `MachOKitExtensions` 下限至 `3.9.0` 并刷新锁文件。配套 7 篇 Wiki、4 篇指南与 CLI 插件均已同步，无需新增额外指南或术语表条目。 |

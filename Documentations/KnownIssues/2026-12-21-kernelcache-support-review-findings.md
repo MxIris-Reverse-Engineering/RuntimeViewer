@@ -1,6 +1,6 @@
 # 2026-12-21 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持的自审
 
-来由：提案 [`kernelcache-support`](../Evolutions/draft-kernelcache-support.md) 实现完成后，对 `feature/kernelcache-support` 相对 `next`（`e029eae0`，分支切出处）的全部改动做三轮独立审查：每轮新开一个只读审查者，只给 diff 范围、提案、项目 agent 指令文件与既有已裁决阻塞项；第 2、3 轮均按「先盲审全量 diff、交回后再复核上一轮」两阶段执行。每条发现均按四问核实：能否复现、`next` 基线上有没有、值不值得修、以前修过没有。涉及代码与文档均由本分支引入，因此「基线上有没有」均为没有（`RuntimeViewer.xcworkspace` 解析漂移与 `SourceCommandTests.swift:61` 并发进度乱序属基线已有问题，未计入本分支引入）；此前无针对这些问题的历史修复。
+来由：提案 [`0138`](../Evolutions/0138-kernelcache-support.md) 实现完成后，对 `feature/kernelcache-support` 相对 `next`（`e029eae0`，分支切出处）的全部改动做三轮独立审查：每轮新开一个只读审查者，只给 diff 范围、提案、项目 agent 指令文件与既有已裁决阻塞项；第 2、3 轮均按「先盲审全量 diff、交回后再复核上一轮」两阶段执行。每条发现均按四问核实：能否复现、`next` 基线上有没有、值不值得修、以前修过没有。涉及代码与文档均由本分支引入，因此「基线上有没有」均为没有（`RuntimeViewer.xcworkspace` 解析漂移与 `SourceCommandTests.swift:61` 并发进度乱序属基线已有问题，未计入本分支引入）；此前无针对这些问题的历史修复。
 
 **约定**
 - ID 为 `KC.<N>`（按三轮顺序编号，括号内标注对应审查报告编号 `R<轮>-<序号>`）。

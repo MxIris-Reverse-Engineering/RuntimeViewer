@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</title>
+<title>0138 - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,13 +177,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0138</span></p>
+  <h1><span class="proposal-number">0138</span> 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
-    <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-22</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-kernelcache-support.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0138-kernelcache-support.md</code></dd></div>
   </dl>
 </header>
 
@@ -532,7 +532,7 @@ traits: [
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>10 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>11 条，最近一条：2026-12-22 Implemented</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -548,6 +548,7 @@ traits: [
           <tr><td class="numeric">2026-12-21</td><td>CLI 扁平表对 C++ 类型使用限定名</td><td>嵌套类（如 <code>IOFence::MetaClass</code>）的短名 <code>MetaClass</code> 在扁平表里存在歧义，<code>TypeInfo.init(_:)</code> 对 <code>object.kind.isCPlusPlus</code> 改用 <code>object.name</code>。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>加密/损坏 kernelcache 错误与探查缓存治理</td><td><code>RuntimeFileError</code> 新增 <code>unreadableContent(URL, String)</code> 转换 <code>KernelCacheError</code> 并中性化 <code>dependencyCacheUnavailable</code> 文案；<code>RuntimeFileImageCatalog</code> 在 <code>deinit</code> 清理自有 <code>KernelCache</code> 并在跨 kext 探查未命中时驱逐探查缓存。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>实现完成，待用户看过后收尾</td><td>全部 9 个落地步骤、双检查点与多轮独立自审收工，Wiki、使用指南、<code>AGENTS.md</code>、文档索引与 CLI 插件均已同批同步；本地合进常驻检出 <code>next</code>（不推送），待用户验收与批准上游发版后再由 <code>finish-feature</code> 正式落地取号。</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>Implemented</td><td>上游 <code>MachOKit</code> 0.55.104、<code>MachOKitExtensions</code> 3.9.0（提案 0009）与 <code>MachOKernelCache</code> 就绪；本提案落地编号 0138，<code>RuntimeViewerCore</code> 提下限至 <code>3.9.0</code> 并刷新锁文件。</td></tr>
         </tbody>
       </table>
       </div>
