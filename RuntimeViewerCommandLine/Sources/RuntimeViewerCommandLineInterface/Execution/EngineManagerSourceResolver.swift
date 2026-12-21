@@ -378,7 +378,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
         switch Self.lookup(selector, in: snapshot) {
         case .found(let found):
             engine = found
-        case .missing(let failure):
+        case .missing(let failure), .unavailable(let failure):
             throw failure
         }
         guard let kind = SourceKind(source: engine.source) else {
