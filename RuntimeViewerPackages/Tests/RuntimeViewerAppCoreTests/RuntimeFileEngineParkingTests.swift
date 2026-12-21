@@ -136,6 +136,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -183,6 +184,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -234,6 +236,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {

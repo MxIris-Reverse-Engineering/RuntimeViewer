@@ -13,11 +13,11 @@
 # it resolves to the new Package.resolved from the mirrors fetched here.
 #
 # The Debug and Distribution workspaces are official builds and resolve the
-# private package swift-disassembler. Before anything else the script checks
-# with `git ls-remote` that it can read that package when either is selected,
-# and stops when it cannot — saying whether GitHub refused access or could not
-# be reached; --workspace RuntimeViewer updates the open-source workspace
-# alone, which never resolves it.
+# private packages swift-disassembler and MachOKernelCache. Before anything
+# else the script checks with `git ls-remote` that it can read those packages
+# when either is selected, and stops when it cannot — saying whether GitHub
+# refused access or could not be reached; --workspace RuntimeViewer updates the
+# open-source workspace alone, which never resolves them.
 #
 # After the Debug workspace, it runs `./TuistScript.sh install`, which resolves
 # the dependencies of the development-only Tuist workspace from the Debug

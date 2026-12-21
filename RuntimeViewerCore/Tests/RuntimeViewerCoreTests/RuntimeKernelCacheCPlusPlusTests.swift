@@ -8,9 +8,13 @@ import RuntimeViewerCommunication
 struct RuntimeKernelCacheCPlusPlusTests {
     @Test("IOSurfaceRoot prints IOKit header, jumps across kexts to IOService, resolves hierarchy, subclasses, and member addresses")
     func hostKernelCacheCrossKextNavigationAndInspection() async throws {
-        guard let file = try RuntimeKernelCache.runtimeFile() else {
+        guard FileManager.default.fileExists(atPath: "/System/Volumes/Preboot") else {
             return
         }
+        let file = try #require(
+            try RuntimeKernelCache.runtimeFile(),
+            "host Preboot kernelcache must resolve on macOS hosts with /System/Volumes/Preboot"
+        )
         let engine = try RuntimeEngine(reading: file, source: .kernelCache, engineID: "RuntimeKernelCacheCPlusPlusTests.host")
         try await engine.connect()
         defer { Task { await engine.stop() } }

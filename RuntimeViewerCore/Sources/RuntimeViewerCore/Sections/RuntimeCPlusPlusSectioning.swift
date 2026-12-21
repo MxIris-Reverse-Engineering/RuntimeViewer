@@ -1,6 +1,12 @@
 import Foundation
 import Semantic
 
+/// A class in another C++ section whose direct base is declared outside its own image.
+struct RuntimeCPlusPlusExternalDerivedClass: Sendable, Hashable {
+    let object: RuntimeObject
+    let baseInstallName: String?
+}
+
 /// What the engine asks an image's C++ section.
 protocol RuntimeCPlusPlusSectioning: Actor {
     nonisolated var imagePath: String { get }
@@ -40,9 +46,12 @@ protocol RuntimeCPlusPlusSectioning: Actor {
     /// names.
     func derivedClasses(of object: RuntimeObject) -> [RuntimeObject]
 
-    /// The classes of this image whose direct base list names `qualifiedName`,
-    /// used to aggregate cross-image subclasses across already-loaded sections.
-    func directDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeObject]
+    /// Classes of this image whose direct base list references an external
+    /// (`otherImage`) class named `qualifiedName`, along with the base's
+    /// recorded defining image path or bundle identifier when known. Same-image
+    /// bases are excluded so private same-named classes in another image never
+    /// leak across images.
+    func externalDirectDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeCPlusPlusExternalDerivedClass]
 
     /// Runtime addresses of the vtable slots and symbol-table members of a C++
     /// class or namespace, optionally filtered by `memberName`.

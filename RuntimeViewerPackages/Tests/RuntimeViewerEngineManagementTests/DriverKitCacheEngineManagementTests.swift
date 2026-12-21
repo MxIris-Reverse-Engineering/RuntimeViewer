@@ -101,6 +101,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -148,6 +149,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { missingFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -177,6 +179,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -273,6 +276,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { _ in nil }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .live
             )
 
@@ -307,6 +311,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -338,6 +343,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { cacheFile },
                     credential: { _ in nil }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -369,6 +375,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -425,6 +432,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -451,6 +459,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -488,6 +497,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -529,6 +539,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -568,6 +579,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 

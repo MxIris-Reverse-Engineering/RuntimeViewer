@@ -217,14 +217,25 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         return CPlusPlusClassIndexStore.shared.derivedClasses(of: polymorphicClass, in: machO).compactMap { objectsByName[$0.qualifiedName] }
     }
 
-    func directDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeObject] {
-        var result: [RuntimeObject] = []
-        for polymorphicClass in classesByName.values where polymorphicClass.bases.contains(where: { $0.qualifiedName == qualifiedName }) {
-            if let object = objectsByName[polymorphicClass.qualifiedName] {
-                result.append(object)
+    func externalDirectDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeCPlusPlusExternalDerivedClass] {
+        var result: [RuntimeCPlusPlusExternalDerivedClass] = []
+        for polymorphicClass in classesByName.values {
+            guard let object = objectsByName[polymorphicClass.qualifiedName] else { continue }
+            var matched = false
+            var matchedInstallName: String?
+            for base in polymorphicClass.bases where base.qualifiedName == qualifiedName {
+                guard case .otherImage(let installName) = base.location else { continue }
+                matched = true
+                if let installName, !installName.isEmpty {
+                    matchedInstallName = installName
+                    break
+                }
+            }
+            if matched {
+                result.append(RuntimeCPlusPlusExternalDerivedClass(object: object, baseInstallName: matchedInstallName))
             }
         }
-        return result.sorted { $0.name < $1.name }
+        return result.sorted { $0.object.name < $1.object.name }
     }
 
     func memberAddresses(for object: RuntimeObject, memberName: String?) -> [RuntimeMemberAddress] {

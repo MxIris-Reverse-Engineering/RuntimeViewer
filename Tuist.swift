@@ -39,13 +39,13 @@ let localPackageTargetNames = [
     "RuntimeViewerCommandLineInterface",
 ]
 
-// The library and macro targets of six third-party packages that change often alongside this
-// repository — MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-disassembler,
-// swift-semantic-string and swift-type-indexing —
+// The library and macro targets of seven third-party packages that change often alongside this
+// repository — MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache,
+// swift-disassembler, swift-semantic-string and swift-type-indexing —
 // which the profile keeps as source as well, so moving one of their pins never sends the binary cache
 // to be warmed again, and their sources stay in the workspace. No other third-party package depends
 // on them, so the rest of the cache is unaffected. Names match every package's targets alike, so
-// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the six
+// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the seven
 // packages' manifests and reports a name another dependency's target shares.
 let sourceDependencyTargetNames = [
     // MachOKitExtensions

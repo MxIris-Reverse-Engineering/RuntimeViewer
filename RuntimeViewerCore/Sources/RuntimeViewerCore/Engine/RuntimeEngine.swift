@@ -1843,8 +1843,16 @@ extension RuntimeEngine {
                 }
             }
             for otherSection in await cPlusPlusSectionFactory.existingSections() where otherSection.imagePath != canonicalPath {
-                for subclass in await otherSection.directDerivedClasses(ofClassNamed: object.name) where seenKeys.insert(subclass.key).inserted {
-                    subclasses.append(subclass)
+                for derived in await otherSection.externalDirectDerivedClasses(ofClassNamed: object.name) {
+                    if let baseInstallName = derived.baseInstallName, !baseInstallName.isEmpty {
+                        let canonicalBaseImagePath = imageCatalog.canonicalImagePath(baseInstallName)
+                        guard canonicalBaseImagePath == canonicalPath || baseInstallName == object.imagePath else {
+                            continue
+                        }
+                    }
+                    if seenKeys.insert(derived.object.key).inserted {
+                        subclasses.append(derived.object)
+                    }
                 }
             }
             subclasses.sort { leftSubclass, rightSubclass in

@@ -397,16 +397,27 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
 
     func image(definingCPlusPlusClassNamed qualifiedName: String) async -> (imagePath: String, machO: MachOFile)? {
         #if MachOKernelCache
+        guard kernelCache != nil || file.isKernelExtension else {
+            return nil
+        }
         if let known = cPlusPlusClassImagePaths[qualifiedName] {
             return known.flatMap { imagePath in machO(forImagePath: imagePath).map { (imagePath, $0) } }
         }
         var foundPath: String?
         for imagePath in fileImagePaths {
-            let image = openedFileImages[imagePath]
+            let alreadyOpened = openedFileImages[imagePath]
+            guard alreadyOpened != nil || file.isKernelExtension else { continue }
+            let image = alreadyOpened
                 ?? (try? RuntimeFile.machOFile(at: URL(fileURLWithPath: imagePath), preferring: fileSlice))
-            if let image, Self.machOFile(image, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: true) {
+            guard let image else { continue }
+            if Self.machOFile(image, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: file.isKernelExtension) {
                 foundPath = imagePath
                 break
+            }
+            if alreadyOpened == nil {
+                IOKitClassIndexStore.shared.remove(for: image)
+                CPlusPlusClassIndexStore.shared.remove(for: image)
+                CPlusPlusSymbolIndexStore.shared.remove(for: image)
             }
         }
         if foundPath == nil, let kernelCache {

@@ -120,10 +120,83 @@ struct CommandExecutorCPlusPlusTests {
         #expect(catalog.endedUsing.count == 2)
     }
 
+    @Test("loadImage reports wasAlreadyLoaded == false for an unloaded image resolved by short name")
+    func loadImageWithShortNameReportsNotAlreadyLoadedWhenUnloaded() async throws {
+        let engine = try RuntimeEngine(
+            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
+            source: .kernelCache,
+            engineID: "engine.kernel.load-short-name"
+        )
+        try await engine.connect()
+        defer { Task { await engine.stop() } }
+
+        let catalog = StaticSourceCatalog(snapshot: .grouping(systemEngines: [engine]))
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .zero)
+        )
+        let executor = CommandExecutor(sourceResolver: resolver)
+
+        let result = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "true")))
+        guard case .imageLoaded(let loadResult) = result else {
+            Issue.record("expected imageLoaded result")
+            return
+        }
+        #expect(loadResult.imagePath == "/usr/bin/true")
+        #expect(!loadResult.wasAlreadyLoaded)
+
+        let secondResult = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "true")))
+        guard case .imageLoaded(let secondLoadResult) = secondResult else {
+            Issue.record("expected imageLoaded result on second call")
+            return
+        }
+        #expect(secondLoadResult.wasAlreadyLoaded)
+    }
+
+    @Test("loadImage rejects an empty imagePath even when another image is already loaded")
+    func loadImageRejectsEmptyPathWhenOtherImagesAreLoaded() async throws {
+        let engine = try RuntimeEngine(
+            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
+            source: .kernelCache,
+            engineID: "engine.kernel.load-empty"
+        )
+        try await engine.connect()
+        defer { Task { await engine.stop() } }
+
+        let catalog = StaticSourceCatalog(snapshot: .grouping(systemEngines: [engine]))
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .zero)
+        )
+        let executor = CommandExecutor(sourceResolver: resolver)
+
+        _ = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "/usr/bin/true")))
+
+        do {
+            _ = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "")))
+            Issue.record("loadImage must reject an empty imagePath")
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .imageNotFound)
+        }
+    }
+
+    @Test("Load subcommand preserves a kernel bundle identifier even when targeting --source engine:<id>")
+    func loadSubcommandPreservesKernelBundleIdentifierWithEngineSelector() throws {
+        let command = try RuntimeViewerCommandLineTool.Load.parse([
+            "--source", "engine:kernel-engine-id",
+            "com.apple.iokit.IOSurface",
+        ])
+        #expect(command.resolvedImagePath(isRegularFile: { _ in false }) == "com.apple.iokit.IOSurface")
+    }
+
     @Test("Open-source builds hide kernel from help text and fail --source kernel cleanly", .enabled(if: !RuntimeKernelCache.isAvailable))
     func openSourceHidesKernelFromHelpAndRejectsSource() async {
         let sourcesHelp = RuntimeViewerCommandLineTool.Sources.helpMessage(columns: 400)
         #expect(!sourcesHelp.contains("kernel"))
+        let loadHelp = RuntimeViewerCommandLineTool.Load.helpMessage(columns: 400)
+        #expect(!loadHelp.contains("kernel"))
 
         let catalog = StaticSourceCatalog(snapshot: .grouping(systemEngines: [TestEngines.local()]))
         let resolver = EngineManagerSourceResolver(
@@ -173,7 +246,11 @@ struct CommandExecutorCPlusPlusTests {
     #if MachOKernelCache && os(macOS)
     @Test("Kernel source executes end-to-end images, types, interface, hierarchy, members, and export against the host Preboot kernelcache")
     func hostPrebootKernelCacheEndToEndCLIExecution() async throws {
-        guard let kernelFile = try RuntimeKernelCache.runtimeFile() else { return }
+        guard FileManager.default.fileExists(atPath: "/System/Volumes/Preboot") else { return }
+        let kernelFile = try #require(
+            try RuntimeKernelCache.runtimeFile(),
+            "host Preboot kernelcache must resolve on macOS hosts with /System/Volumes/Preboot"
+        )
         let readyEngine = try RuntimeEngine(reading: kernelFile, source: .kernelCache, engineID: "engine.kernel.live-cli-test")
         try await readyEngine.connect()
         defer { Task { await readyEngine.stop() } }

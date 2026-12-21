@@ -136,6 +136,13 @@ struct RuntimeImageKindTests {
         #expect(RuntimeImageKind(ofImageAt: "com.apple.iokit.IOSurface") == .kernelExtension)
     }
 
+    @Test("a standalone leaf node without a parent or explicitPath classifies by its name")
+    func standaloneLeafNodeWithoutParentClassifiesByName() {
+        #expect(RuntimeImageKind(node: RuntimeImageNode("libobjc.A.dylib")) == .dynamicLibrary)
+        #expect(RuntimeImageKind(node: RuntimeImageNode("AppKit")) == .image)
+        #expect(RuntimeImageKind(node: RuntimeImageNode("com.apple.askpermission.AccountNotificationPlugin")) == .image)
+    }
+
     @Test("a row of the image tree shows its node's icon in the colour of the node's kind")
     func imageTreeRowColor() throws {
         let rootNode = RuntimeImageNode.rootNode(for: Self.imagePaths)

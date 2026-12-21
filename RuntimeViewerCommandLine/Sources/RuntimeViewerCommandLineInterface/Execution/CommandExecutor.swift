@@ -127,12 +127,23 @@ public actor CommandExecutor {
     }
 
     private func loadImage(_ command: LoadImageCommand, engine: RuntimeEngine) async throws -> LoadImageResult {
+        guard !command.imagePath.isEmpty else {
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "Image path cannot be empty. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
+        }
         let resolver = ImageResolver(engine: engine)
         let path: String
         if command.imagePath.hasPrefix("/") {
             path = command.imagePath
+        } else if let resolvedPath = try await resolver.resolveShortName(command.imagePath) {
+            path = resolvedPath
         } else {
-            path = try await resolver.resolveImagePaths(command.imagePath)[0]
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "No image matches '\(command.imagePath)'. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
         }
         let wasAlreadyLoaded = (try? await engine.isImageLoaded(path: path)) ?? false
         try await resolver.ensureLoaded(path)

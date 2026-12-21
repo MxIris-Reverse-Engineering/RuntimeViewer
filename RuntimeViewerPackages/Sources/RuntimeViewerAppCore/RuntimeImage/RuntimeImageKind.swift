@@ -120,7 +120,12 @@ public enum RuntimeImageKind: Hashable, Sendable, CaseIterable {
     /// an image; `libobjc.A.dylib`, a dynamic library; `com.apple.iokit.IOSurface`, a kernel extension.
     public init(node: RuntimeImageNode) {
         if node.isLeaf {
-            self = Self(imageFileAt: node.path)
+            // A standalone leaf node without a parent or explicitPath has `path == "/"`
+            // because `absolutePath` is `"/<name>"` and `removeFirstPathComponent()` strips
+            // `<name>`. Classify it as `"/<name>"` so `.dylib` is recognized without treating
+            // a bare reverse-DNS filename as a kernelcache fileset bundle identifier.
+            let imagePath = node.path == "/" ? "/\(node.name)" : node.path
+            self = Self(imageFileAt: imagePath)
         } else {
             self = Self(bundleExtension: (node.name as NSString).pathExtension) ?? .folder
         }

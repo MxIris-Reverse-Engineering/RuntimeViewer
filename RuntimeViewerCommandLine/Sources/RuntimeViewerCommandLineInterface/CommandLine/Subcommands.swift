@@ -29,7 +29,15 @@ extension RuntimeViewerCommandLineTool {
 
         @OptionGroup public var globalOptions: GlobalOptions
 
-        @Argument(help: "Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
+        private static var imagePathHelp: ArgumentHelp {
+            #if MachOKernelCache
+            ArgumentHelp("Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
+            #else
+            ArgumentHelp("Path of the Mach-O image, framework binary, or dylib.")
+            #endif
+        }
+
+        @Argument(help: imagePathHelp)
         public var imagePath: String
 
         @Flag(name: .customLong("include-cpp"), help: "Also index C++ types in the image.")
@@ -38,12 +46,14 @@ extension RuntimeViewerCommandLineTool {
         public init() {}
 
         public func run() async throws {
-            let resolvedPath = globalOptions.source == .kernel
-                ? imageArgument(imagePath)
-                : GlobalOptions.absolutePath(imagePath)
+            let resolvedPath = resolvedImagePath()
             try await CommandRunner(globalOptions: globalOptions).run(
                 .loadImage(LoadImageCommand(source: globalOptions.source, imagePath: resolvedPath, includesCPlusPlusObjects: includeCpp))
             )
+        }
+
+        func resolvedImagePath(isRegularFile: (String) -> Bool = isRegularFile(atPath:)) -> String {
+            imageArgument(imagePath, isRegularFile: isRegularFile)
         }
     }
 

@@ -10,6 +10,7 @@
 #                      [--derived-data <dir>] \
 #                      [--update-appcast] [--upload-to-github] [--commit-push]
 #   ./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
+#   ./ArchiveScript.sh --verify-kernel-cache <RuntimeViewer.app>
 #   ./ArchiveScript.sh --help
 #
 # Run without --update-appcast / --upload-to-github / --commit-push for a
@@ -19,9 +20,10 @@
 # --update-packages to refresh SwiftPM pins before archiving. Pass
 # --local-deps to build against local dependency checkouts. Pass
 # --derived-data to build in a DerivedData of your own instead of the
-# script's shared one. --verify-cross-references only runs the check every
-# archive ends with on an app built elsewhere: that its service plugin carries
-# the cross-reference analysis, which official builds must.
+# script's shared one. --verify-cross-references and --verify-kernel-cache run
+# the checks every official archive ends with on an app built elsewhere: that
+# its service plugin carries the cross-reference analysis and kernelcache
+# support, which official builds must. Both flags may be passed together.
 #
 # Publishing a stable release (--version-tag vX.Y.Z) also retires its
 # pre-releases (vX.Y.Z-*): --update-appcast drops their appcast items, and
@@ -153,7 +155,7 @@ while [[ $# -gt 0 ]]; do
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,29p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,31p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -196,15 +198,15 @@ verify_kernel_cache() {
     log "Verified the service plugin carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
 }
 
-if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
-    [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
-    verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
-    exit 0
-fi
-
-if [[ -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
-    [[ -d "$KERNEL_CACHE_APP_TO_VERIFY" ]] || fail "app not found: $KERNEL_CACHE_APP_TO_VERIFY"
-    verify_kernel_cache "$KERNEL_CACHE_APP_TO_VERIFY"
+if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" || -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
+    if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
+        [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
+        verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
+    fi
+    if [[ -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
+        [[ -d "$KERNEL_CACHE_APP_TO_VERIFY" ]] || fail "app not found: $KERNEL_CACHE_APP_TO_VERIFY"
+        verify_kernel_cache "$KERNEL_CACHE_APP_TO_VERIFY"
+    fi
     exit 0
 fi
 

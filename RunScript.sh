@@ -43,15 +43,15 @@
 # still builds: the app then shows interfaces in the built-in text view.
 #
 # The default workspace, RuntimeViewer-Debug.xcworkspace, is an official
-# build: it resolves the private package swift-disassembler, which cross
-# references are built on. Unless a workspace is chosen with --workspace, the
-# script first checks with `git ls-remote` that it can read that package. When
-# GitHub refuses the credentials (or their absence), it builds
-# RuntimeViewer.xcworkspace in the Debug configuration instead, the build
-# anyone can make from the public sources, which has no cross references; when
-# the check fails any other way (offline, a proxy, a GitHub outage), it builds
-# the official workspace anyway and warns. --open-source builds the
-# open-source workspace regardless.
+# build: it resolves the private packages swift-disassembler (cross references)
+# and MachOKernelCache (kernelcache / IOKit C++ support). Unless a workspace is
+# chosen with --workspace, the script first checks with `git ls-remote` that it
+# can read those packages. When GitHub refuses the credentials (or their
+# absence), it builds RuntimeViewer.xcworkspace in the Debug configuration
+# instead, the build anyone can make from the public sources, which has neither
+# cross references nor kernelcache support; when the check fails any other way
+# (offline, a proxy, a GitHub outage), it builds the official workspace anyway
+# and warns. --open-source builds the open-source workspace regardless.
 # RuntimeViewer.xcworkspace cannot build Debug-arm64e (it does not set
 # iOSPackagesShouldBuildARM64e) and gets a DerivedData of its own.
 #
