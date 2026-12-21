@@ -591,6 +591,11 @@ extension LocalEngineManagerSuites {
                 }
                 guard shouldDrop else { return }
                 Task.detached(priority: .high) {
+                    // Let both `connectAsClient` and `observeConnectionState`
+                    // finish posting `.connected` while MainActor is still
+                    // paused on `disconnectCompleted`, then stop the engine so
+                    // both waiters observe `.disconnected` when `read1` resumes.
+                    try? await Task.sleep(for: .milliseconds(30))
                     await driverKitEngine.stop()
                     disconnectCompleted.signal()
                 }
@@ -600,6 +605,7 @@ extension LocalEngineManagerSuites {
             instances.startHosts()
             let waitResult = disconnectCompleted.wait(timeout: .now() + .seconds(10))
             #expect(waitResult == .success)
+            #expect(driverKitEngine.state == .disconnected(error: nil))
 
             // Give the waiters a turn on MainActor to observe the disconnect and
             // enqueue recovery before activating the recovery host(s).
