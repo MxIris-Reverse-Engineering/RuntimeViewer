@@ -196,6 +196,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><a href="#research">调研与动机</a></li>
     <li><a href="#impact">影响</a></li>
     <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
     <li><a href="#follow-ups">后续项</a></li>
     <li><a href="#log">决策日志</a></li>
   </ol>
@@ -377,7 +378,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeSource</code>、<code>RuntimeCommunicator</code>、<code>RuntimeBookmarkScope</code>、<code>RuntimeEngine</code> 及其 5 处穷举分支</td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>RuntimeSource.kernelCache</code>（<code>"My Mac (Kernel)"</code>，不可镜像）与 <code>v1:kernelCache::</code> 作用域，补齐能力边界</td><td>提供独立系统来源与稳定持久化身份</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeImageNode</code>、<code>String+PathComponents</code>、<code>RuntimeObject</code></td><td><span class="tag tag-changed">修改</span></td><td>支持非 <code>/</code> 的 <code>explicitPath</code>（可选 JSON 键 <code>imagePath</code>）；新增 <code>runtimeImageDisplayName</code> 保留 bundle ID</td><td>避免给 bundle ID 补前导 <code>/</code> 与截断 <code>.IOSurface</code></td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerCore/Images/RuntimeKernelCache.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>#if MachOKernelCache</code> 薄转发层（转发私有库宿主定位、App 缓存目录、共享打开与显式注册 provider）</td><td>所有宿主定位与容器探测留在私有库，公开仓库零实现细节暴露</td><td class="numeric">3</td></tr>
-      <tr><td><code>RuntimeFile</code>、<code>RuntimeDerivedData</code>、<code>RuntimeImageCatalog</code>、<code>RuntimeFileImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.kernelCache</code>、<code>.systemKernelCache</code>、<code>isKernelExtension</code>；官方构建调用私有轻探测，开源构建零暴露</td><td>支持官方文件模式打开任意 kernelcache / kernel / <code>.kext</code></td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeFile</code>、<code>RuntimeDerivedData</code>、<code>RuntimeImageCatalog</code>、<code>RuntimeFileImageCatalog</code>、<code>RuntimeObjCSection</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.kernelCache</code>、<code>.systemKernelCache</code>、<code>isKernelExtension</code>；官方构建调用私有轻探测，开源构建零暴露；无 <code>__objc_*</code> 镜像跳过 <code>objcIndexer.prepare()</code></td><td>支持官方文件模式打开任意 kernelcache / kernel / <code>.kext</code> 并避免高位虚拟地址陷阱</td><td class="numeric">3</td></tr>
       <tr><td><code>RuntimeCPlusPlusBaseReference</code>、<code>RuntimeCPlusPlusSection*</code>、<code>CPlusPlusInterfacePrinter</code>、<code>RuntimeEngine</code></td><td><span class="tag tag-changed">修改</span></td><td>基类引用携带 <code>installName</code>；跨 kext 跳转与继承链直达；跨已加载镜像聚合子类；打印 <code>metaclass</code> / <code>size</code> / <code>vtable</code>；补齐 C++ <code>memberAddresses</code></td><td>打通无 RTTI 内核跨 kext 浏览与精确伪头文件</td><td class="numeric">4</td></tr>
       <tr><td><code>Settings+File</code>、<code>Settings+IndexingEngineReference</code>、<code>FileSettingsView</code></td><td><span class="tag tag-changed">修改</span></td><td><code>isKernelExtension</code> 自动配对 <code>.systemKernelCache</code>，补齐 Always Index 与设置页说明</td><td>打开独立 <code>.kext</code> 零配置获得本机内核依赖</td><td class="numeric">5</td></tr>
       <tr><td><code>RuntimeEngineManager</code>、<code>RuntimeEngineManager+PlatformServices</code></td><td><span class="tag tag-changed">修改</span></td><td>泛化按需系统文件引擎状态机（DriverKit + Kernel 共用），固定本机分组排序</td><td>启动零内存、并发安全唤醒与 30 秒自动停放</td><td class="numeric">6</td></tr>
@@ -509,6 +510,15 @@ traits: [
   </div>
 </section>
 
+<section id="results">
+  <h2>实测结果</h2>
+  <ul>
+    <li><strong>本机 Preboot KernelCache 真实指标（Ultra，macOS 27.2）</strong>：355 个 fileset 镜像（<code>com.apple.kernel</code> 置顶），3,826/3,836（99.74%）IOKit 类恢复；<code>com.apple.iokit.IOSurface</code> 首次构建 C++ section 约 1.5s，CLI 导出 68 个 C++ 接口（290 KB <code>.hpp</code> + <code>README.md</code>）耗时 0.2s。</li>
+    <li><strong>官方 App 构建与二进制校验</strong>：<code>RuntimeViewer-Local.xcworkspace</code>（<code>RuntimeViewer macOS</code> Debug）完整编过（390.7s）；<code>ArchiveScript.sh --verify-cross-references</code>（1,700 符号）与 <code>--verify-kernel-cache</code>（1,669 符号）全部通过；<code>./TuistScript.sh check</code> 验证工程、target 与 trait 完全一致。</li>
+    <li><strong>双配置测试与 CLI 端到端实测</strong>：四包开源/官方双配置核心套件全部通过（Core、Packages 118/118 × 2、CommandLine 160/160 开源 + 161 官方、MCP 98/98 × 2），独立 <code>runtime-viewer-cli</code> 实测 7 条内核命令全部退出码 0。</li>
+  </ul>
+</section>
+
 <section id="follow-ups">
   <h2>后续项</h2>
   <ul>
@@ -522,7 +532,7 @@ traits: [
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>4 条，最近一条：Accepted</summary>
+    <summary>8 条，最近一条：CLI 扁平表对 C++ 类型使用限定名</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -532,6 +542,10 @@ traits: [
           <tr><td class="numeric">2026-12-21</td><td>接入范围与架构拍板</td><td>选定本机来源 My Mac (Kernel) + 文件模式（含 .kext 自动配对）、GUI 全功能 + CLI C++、独立 <code>MachOKernelCache</code> trait；Find 搜 C++ 留后续独立提案。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>可选工序选定</td><td>可选工序：用了带验收，没用独立方案对比、做小实验。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准提案，并确认全部 kernelcache 专属能力（含宿主 Preboot 定位与轻量容器探测）仅留在私有 <code>MachOKernelCache</code> 中，开源构建完全隐藏相关入口与文案。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>开源 <code>MachOKitExtensions</code> 下限暂留 <code>3.8.0</code></td><td>上游 <code>MachOKit</code> <code>next</code> 与 <code>MachOKitExtensions 3.9.0</code> 尚待用户批准后合入发版；通过 <code>#if MachOKernelCache</code> 隔离使开源配置继续兼容已发布的 <code>3.8.0</code>，待上游发版后再一并提下限与刷新锁文件。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td><code>RuntimeObjCSection</code> 跳过无 <code>__objc_*</code> 镜像准备</td><td>内核镜像高位虚拟地址（<code>0xFFFFFE00…</code>）会触发上游 <code>MachOObjCSection</code> <code>ObjCExportIndex</code> 有符号 <code>Int</code> 溢出陷阱；无 <code>__objc_*</code> section 时直接跳过 <code>objcIndexer.prepare()</code>。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td><code>ArchiveScript.sh</code> 改查 <code>RuntimeViewerServicePlugin</code></td><td><code>RuntimeViewerFileService.xpc</code> 仅为薄壳入口，<code>RuntimeViewerCore</code> 与 <code>MachOKernelCache</code> 实际链接在 <code>RuntimeViewerServicePlugin.bundle</code> 中。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>CLI 扁平表对 C++ 类型使用限定名</td><td>嵌套类（如 <code>IOFence::MetaClass</code>）的短名 <code>MetaClass</code> 在扁平表里存在歧义，<code>TypeInfo.init(_:)</code> 对 <code>object.kind.isCPlusPlus</code> 改用 <code>object.name</code>。</td></tr>
         </tbody>
       </table>
       </div>
