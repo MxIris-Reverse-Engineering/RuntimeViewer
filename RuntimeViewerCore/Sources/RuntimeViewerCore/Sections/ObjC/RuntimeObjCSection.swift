@@ -108,7 +108,20 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
             imagePath: imagePath,
             progressContinuation: progressContinuation
         )
-        try await objcIndexer.prepare()
+        if Self.hasObjectiveCMetadataSections(in: machO) {
+            try await objcIndexer.prepare()
+        }
+    }
+
+    /// Whether `machO` contains any `__objc_*` section.
+    ///
+    /// Kernel images, kexts, and pure C/C++ binaries carry no Objective-C
+    /// metadata. Skipping `objcIndexer.prepare()` avoids walking an empty
+    /// export trie and avoids upstream `ObjCExportIndex` reading
+    /// `SegmentCommand64.virtualMemoryAddress` as a signed `Int`, which traps
+    /// on kernel-space 64-bit addresses (`0xFFFFFE00…`).
+    private static func hasObjectiveCMetadataSections(in machO: MachO) -> Bool {
+        machO.sections.contains { $0.sectionName.hasPrefix("__objc_") }
     }
 
     func allObjects() async throws -> [RuntimeObject] {
