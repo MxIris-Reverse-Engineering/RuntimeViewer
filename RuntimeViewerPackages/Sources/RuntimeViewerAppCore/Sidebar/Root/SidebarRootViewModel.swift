@@ -263,7 +263,7 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
     /// a file read from disk here, or frameworks loaded into an instance here.
     package static func isOnThisMac(_ source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .remote, .localSocket, .file, .frameworkInstance:
+        case .local, .remote, .localSocket, .file, .frameworkInstance, .driverKitCache:
             return true
         case .injectedTCP, .directTCP, .bonjour:
             return false

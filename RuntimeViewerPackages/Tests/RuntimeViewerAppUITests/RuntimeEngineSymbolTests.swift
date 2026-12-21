@@ -23,9 +23,10 @@ struct RuntimeEngineSymbolTests {
         )
     }
 
-    @Test("this device's own runtime is the device the app runs on")
+    @Test("this device's own runtime and DriverKit cache are the device the app runs on")
     func localEngineIsThisDevice() {
         #expect(Self.symbol(for: .local, hostIdentifier: Self.localHostIdentifier) == .ipad)
+        #expect(Self.symbol(for: .driverKitCache, hostIdentifier: Self.localHostIdentifier) == .ipad)
     }
 
     @Test("a process attached on this device is a generic app")

@@ -41,14 +41,22 @@ public final class RuntimeFileEngineParking {
 
     private var occupancySubscription: AnyCancellable?
 
+    private var demandWakeupSubscription: AnyCancellable?
+
     init() {}
 
-    /// Starts watching documents come and go. Calling it again does nothing.
+    /// Starts watching documents come and go, as well as demand wakeups of the
+    /// built-in DriverKit cache engine without a window (such as CLI requests).
+    /// Calling it again does nothing.
     public func start() {
         guard occupancySubscription == nil else { return }
         occupancySubscription = runtimeEngineBackgroundWorkRegistry.occupancyChanges.sink { [weak self] change in
             guard let self else { return }
             handle(change)
+        }
+        demandWakeupSubscription = runtimeEngineManager.driverKitCacheDemandWakeups.sink { [weak self] engine in
+            guard let self else { return }
+            scheduleIdleSuspensionIfUnoccupied(for: engine)
         }
     }
 
@@ -62,16 +70,28 @@ public final class RuntimeFileEngineParking {
         case .occupied(let engine):
             pendingSuspensions.removeValue(forKey: ObjectIdentifier(engine))?.cancel()
         case .vacated(let engine):
-            guard runtimeEngineManager.file(of: engine) != nil else { return }
-            let engineIdentifier = ObjectIdentifier(engine)
-            pendingSuspensions[engineIdentifier]?.cancel()
-            pendingSuspensions[engineIdentifier] = Task { [weak self, gracePeriod] in
-                try? await Task.sleep(for: gracePeriod)
-                guard !Task.isCancelled, let self else { return }
-                pendingSuspensions[engineIdentifier] = nil
-                #log(.info, "No document has been on \(engine.source.description, privacy: .public) for \(String(describing: gracePeriod), privacy: .public); letting its file go")
-                await runtimeFileOpener.letGoOfFile(readBy: engine)
-            }
+            scheduleSuspension(for: engine)
+        }
+    }
+
+    /// Schedules idle suspension for an engine woken on demand without any
+    /// document occupying it (for example via the CLI).
+    private func scheduleIdleSuspensionIfUnoccupied(for engine: RuntimeEngine) {
+        guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return }
+        scheduleSuspension(for: engine)
+    }
+
+    private func scheduleSuspension(for engine: RuntimeEngine) {
+        guard runtimeEngineManager.file(of: engine) != nil else { return }
+        let engineIdentifier = ObjectIdentifier(engine)
+        pendingSuspensions[engineIdentifier]?.cancel()
+        pendingSuspensions[engineIdentifier] = Task { [weak self, gracePeriod] in
+            try? await Task.sleep(for: gracePeriod)
+            guard !Task.isCancelled, let self else { return }
+            pendingSuspensions[engineIdentifier] = nil
+            guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return }
+            #log(.info, "No document has been on \(engine.source.description, privacy: .public) for \(String(describing: gracePeriod), privacy: .public); letting its file go")
+            await runtimeFileOpener.letGoOfFile(readBy: engine)
         }
     }
 }

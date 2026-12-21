@@ -162,7 +162,7 @@ public final class RuntimeEngineIconProvider {
             // The file's own: an app's icon for an app, a framework's for a framework —
             // for a framework instance, its first framework's.
             return .picture(NSWorkspace.shared.icon(forFile: url.path))
-        case .local:
+        case .local, .driverKitCache:
             return .machine
         case .remote(_, let identifier, _) where identifier == .macCatalyst:
             return .machine

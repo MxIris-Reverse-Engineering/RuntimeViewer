@@ -26,6 +26,9 @@ enum RuntimeFileDependencyCaches {
         if Settings.File.canPairWithThisDevicesCache(file) {
             choices.append(.init(title: "This Mac's Dyld Shared Cache", dependencyCache: .systemDyldSharedCache, isCurrent: file.dependencyCache == .systemDyldSharedCache))
         }
+        if Settings.File.canPairWithThisDevicesDriverKitCache(file) {
+            choices.append(.init(title: "This Mac's DriverKit Shared Cache", dependencyCache: .systemDriverKitDyldSharedCache, isCurrent: file.dependencyCache == .systemDriverKitDyldSharedCache))
+        }
         let namesPlatforms = file.content == .folder
         for cache in settings.file.dependencyCaches(for: file) {
             let dependencyCache = RuntimeFile.DependencyCache.dyldSharedCache(URL(fileURLWithPath: cache.path))
