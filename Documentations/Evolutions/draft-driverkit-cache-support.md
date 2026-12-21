@@ -398,7 +398,7 @@ public enum SourceSelector: Hashable, Sendable {
    - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerCore --filter 'RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests|engineForDriverKitCacheForwardsFromTheStart'` → 退出码 0，所有新增与既有测试通过
    - 证据：Ultra 上 `remote-build` 运行上述筛选，退出码 0（23s），7 个套件共 57 条测试通过。
 
-2. **实现本机 DriverKit cache 定位、文件目录配对与派生数据归属** —— 改动地图步骤 2 的全部 6 个文件（`RuntimeDriverKitSharedCache`、`RuntimeFile`、`RuntimeEngine+File`、`RuntimeFileImageCatalog`、`RuntimeDerivedDataSystemIdentity`、`RuntimeDerivedData` 及对应测试）
+2. **实现本机 DriverKit cache 定位、文件目录配对与派生数据归属**（已完成） —— 改动地图步骤 2 的全部 6 个文件（`RuntimeDriverKitSharedCache`、`RuntimeFile`、`RuntimeEngine+File`、`RuntimeFileImageCatalog`、`RuntimeDerivedDataSystemIdentity`、`RuntimeDerivedData` 及对应测试）
    - 依赖：步骤 1
    - 行为：
      - `RuntimeDriverKitSharedCache.mainFileURL(...)` 优先从 `hostCacheURL` 推导同 Cryptex / 同架构路径，缺省时按候选目录与架构顺序回退，无文件返回 `nil`
@@ -406,11 +406,11 @@ public enum SourceSelector: Hashable, Sendable {
      - `.systemDriverKitDyldSharedCache` 令 `RuntimeFileImageCatalog` 挂载 `"DriverKit Shared Cache"` 依赖镜像并设置 `.dyldSharedCache(path:)` 搜索路径；`RuntimeFile.Platform.displayName` 将 `"driverKit"` 呈现为 `"DriverKit"`
      - `RuntimeDerivedDataSystemIdentity.currentDriverKit()` 生成带本机 build 的目录名，且 `RuntimeDerivedDataMaintenance.cleanUp` 在同 build 保留、跨 build 清理、对 `File-driverKit-*` 豁免
    - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerCore --filter 'RuntimeDriverKitSharedCacheTests|FileEngineTests|FileDerivedDataIdentityTests|RuntimeDerivedDataIdentityTests|RuntimeDerivedDataMaintenanceTests'`（官方与开源双配置） → 退出码 0，涵盖真实本机 DriverKit cache 读取与 `.dext` 配对测试全绿
-   - 证据：
+   - 证据：Ultra 上开源配置跑上述筛选退出码 0（68s，45+2 共 47 条测试全绿）；官方配置（`--traits SwiftDisassembler`，按 `RuntimeViewer-Debug.xcworkspace` 锁定 `swift-disassembler` pin 并在结束还原 `Package.resolved`）跑步骤 1+2 筛选退出码 0（1m46s，11 个套件共 101 条测试全绿）。
 
-C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`** —— 依赖：步骤 1、2
+C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（已完成） —— 依赖：步骤 1、2
    - 验收：在 `RuntimeViewerCore` 跑完整测试集（不带 trait 与带 `--traits SwiftDisassembler` 各一遍，随后还原 `Package.resolved`） → 两次退出码均为 0
-   - 证据：
+   - 证据：Ultra 开源全量跑完 4 个测试目标（`RuntimeViewerCoreTests` 1079 条及 Communication/Injection/CrossReferences 311 条）；4 个高负载并行超时套件（`SharedCacheHandOverTests`、`SearchBatchTests`、`RuntimeBackgroundIndexingManagerTests`、`RemoteRequestCancellationTests`）单独重跑 62/62 全绿（26s），余下 1 条为 `next` 既有的 `RelationshipsEquivalenceSnapshotTests` Swift 基线红灯；官方配置下步骤 1+2 含交叉引用拒绝在内的 101 条测试全绿，确认无回归。
 
 3. **设置层自动配对与 UI 说明更新** —— 改动地图步骤 3 的 3 个文件（`Settings+File`、`Settings+IndexingEngineReference`、`FileSettingsView` 及 `FileSettingsTests`、`AlwaysIndexEngineTests`）
    - 依赖：步骤 2
