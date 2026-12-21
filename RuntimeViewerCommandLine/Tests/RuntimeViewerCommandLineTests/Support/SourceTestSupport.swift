@@ -17,6 +17,10 @@ enum TestEngines {
         RuntimeEngine(source: .remote(name: "My Mac (Mac Catalyst)", identifier: .macCatalyst, role: .client), engineID: engineID, hostInfo: localHost)
     }
 
+    static func driverKit(engineID: String = "engine.driverkit") -> RuntimeEngine {
+        RuntimeEngine(source: .driverKitCache, engineID: engineID, hostInfo: localHost)
+    }
+
     static func attached(name: String, processIdentifier: Int32, isSandbox: Bool = false) -> RuntimeEngine {
         let identifier = RuntimeSource.Identifier(rawValue: String(processIdentifier))
         let source: RuntimeSource = isSandbox
@@ -64,13 +68,33 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
     private let lock = NSLock()
     private var snapshotStorage: SourceCatalogSnapshot
     private var terminatedStorage: [RuntimeEngine] = []
+    private var preparedStorage: [RuntimeEngine] = []
+    private var beganUsingStorage: [RuntimeEngine] = []
+    private var endedUsingStorage: [RuntimeEngine] = []
+    private let prepareHandler: (@MainActor @Sendable (RuntimeEngine) async throws -> RuntimeEngine)?
 
-    init(snapshot: SourceCatalogSnapshot = SourceCatalogSnapshot()) {
+    init(
+        snapshot: SourceCatalogSnapshot = SourceCatalogSnapshot(),
+        prepareHandler: (@MainActor @Sendable (RuntimeEngine) async throws -> RuntimeEngine)? = nil
+    ) {
         snapshotStorage = snapshot
+        self.prepareHandler = prepareHandler
     }
 
     var terminated: [RuntimeEngine] {
         lock.withLock { terminatedStorage }
+    }
+
+    var prepared: [RuntimeEngine] {
+        lock.withLock { preparedStorage }
+    }
+
+    var beganUsing: [RuntimeEngine] {
+        lock.withLock { beganUsingStorage }
+    }
+
+    var endedUsing: [RuntimeEngine] {
+        lock.withLock { endedUsingStorage }
     }
 
     func update(_ snapshot: SourceCatalogSnapshot) {
@@ -79,6 +103,29 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
 
     func snapshot() -> SourceCatalogSnapshot {
         lock.withLock { snapshotStorage }
+    }
+
+    @MainActor
+    func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        lock.withLock { preparedStorage.append(engine) }
+        if let prepareHandler {
+            return try await prepareHandler(engine)
+        }
+        return engine
+    }
+
+    @MainActor
+    func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        lock.withLock { beganUsingStorage.append(engine) }
+        if let prepareHandler {
+            return try await prepareHandler(engine)
+        }
+        return engine
+    }
+
+    @MainActor
+    func endUsing(_ engine: RuntimeEngine) {
+        lock.withLock { endedUsingStorage.append(engine) }
     }
 
     func terminate(_ engine: RuntimeEngine) {

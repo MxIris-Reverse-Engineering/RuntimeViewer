@@ -133,10 +133,15 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             }
         case .dyldSharedCache:
             let cache: FullDyldCache
-            do {
-                cache = try FullDyldCache(url: file.url)
-            } catch {
-                throw RuntimeFileError.unsupportedContent(file.url)
+            if RuntimeDriverKitSharedCache.isHostDriverKitCacheFile(at: file.url),
+               let sharedDriverKitCache = RuntimeDriverKitSharedCache.cachedHost {
+                cache = sharedDriverKitCache
+            } else {
+                do {
+                    cache = try FullDyldCache(url: file.url)
+                } catch {
+                    throw RuntimeFileError.unsupportedContent(file.url)
+                }
             }
             cacheImages = Self.images(of: cache)
             cacheUUID = cache.mainCacheHeader.uuid
@@ -156,6 +161,14 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 cacheUUID = cache.mainCacheHeader.uuid
                 pairedCacheName = "Dyld Shared Cache"
                 dependencySearchPaths.append(.systemDyldSharedCache)
+            case .systemDriverKitDyldSharedCache:
+                guard let cache = RuntimeDriverKitSharedCache.cachedHost else {
+                    throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no DriverKit dyld shared cache to read")
+                }
+                cacheImages = Self.images(of: cache)
+                cacheUUID = cache.mainCacheHeader.uuid
+                pairedCacheName = RuntimeDriverKitSharedCache.imageRootNodeName
+                dependencySearchPaths.append(.dyldSharedCache(path: cache.url.path))
             case .dyldSharedCache(let cacheURL):
                 let cache: FullDyldCache
                 do {

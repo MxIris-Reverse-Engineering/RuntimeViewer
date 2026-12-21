@@ -2,11 +2,11 @@
 
 - **面向**: 在终端或脚本里查本机运行时的人；把 RuntimeViewer 接进 agent 工作流的人
 - **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的六个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
-- **最后更新**: 2026-12-15
+- **最后更新**: 2026-12-21
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像
-的接口导出到目录。来源覆盖 GUI 支持的全部：本机进程内引擎（`--source local`，默认值）、Mac
-Catalyst 运行时、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
+的接口导出到目录。来源覆盖 GUI 支持的系统与远端来源：本机进程内引擎（`--source local`，默认值）、Mac
+Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
 列出此刻能用的来源和回填 `--source` 的 selector。App 在跑时由 App 充当 host（见「App 优先与
 接管」），否则第一条命令在后台拉起独立 host。
 
@@ -81,6 +81,7 @@ git checkout -- Package.resolved
 |---|---|---|
 | `local` | 系统引擎组里的本机进程内引擎 | 刚拉起的 host 还没把它起来，稍后重试 |
 | `catalyst` | 系统引擎组里 `source == .macCatalystClient` 的引擎 | 报 `sourceUnavailable`，附上管理器记录的失败原因。App 充当 host 时它是 App 内嵌的 Catalyst service，不需要 helper daemon；独立 host 需要 helper daemon 与 App 包里的 Catalyst helper |
+| `driverkit`（别名 `driverkitcache`） | 系统引擎组里 `source == .driverKitCache` 的引擎（本机 DriverKit dyld shared cache） | 报 `sourceUnavailable`（仅在装有可读 DriverKit cache 的 macOS 上出现）。首次请求自动按需拉起：App 充当 host 时唤醒 File Service 实例并在无窗口占用 30 s 后自动停放释放；独立 host 时在进程内加载并复用至 host 退出 |
 | `pid:<n>` | attach 组里 identifier 等于该 pid 的引擎（XPC 或 local socket 都算） | 提示先 `attach <n>` |
 | `process:<名>` | attach 组里显示名等于该名字（不分大小写）的引擎；多个同名报 `sourceUnavailable` 并列出各自的 `pid:` | 提示 `attach <名>` |
 | `engine:<id>` | 四组里 `engineID` 相等的引擎——Bonjour 直连、镜像引擎，以及 sections 里隐藏的管理连接都靠它 | 提示 `sources --wait 5` 重新发现；对端重连后 id 会变 |
@@ -153,7 +154,7 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 
 `disassemble --compact` 印紧凑写法（swift-disassembler 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
 
-只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源报 `crossReferencesUnavailable`。
+只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源与 `driverkit` 均报 `crossReferencesUnavailable`。
 
 ## 必须遵守的契约
 
@@ -180,8 +181,8 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 6. **退出码**：`0` 成功；`1` 命令失败（错误码见 stderr 或 JSON 的 `error.code`）；`64` 参数错误；
    `69` 没有 host 且拉不起来（或 `--no-spawn` 时没有 host）。
 7. **协议版本不匹配时**：host 是独立进程就会被自动换掉（客户端先请它退出、等它真正退出，必要时
-   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 5
-   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` / `disassemble` 是 4 新增的，`disassemble --compact` 是 5 新增的——4 版的 host 会悄悄丢掉这个字段、印出默认写法，所以升了版本）。
+   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 6
+   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` / `disassemble` 是 4 新增的，`disassemble --compact` 是 5 新增的，本机 DriverKit cache 来源 `driverkit` / `SourceKind.driverKit` 是 6 新增的——5 版客户端解不出含它的 `sources`，5 版 host 解不出 `--source driverkit`，所以升了版本）。
    落到 `SIGTERM` 这一步时，只会发给**与 `host.json` 记录相符**的 pid——握手里报的那个 pid 只是
    一面之词，不足以据此对任何进程发信号。
 8. **`--timeout` 覆盖整条调用**，包括等 `host.lock`、拉起 host、等它应答（含它 accept 了却迟迟

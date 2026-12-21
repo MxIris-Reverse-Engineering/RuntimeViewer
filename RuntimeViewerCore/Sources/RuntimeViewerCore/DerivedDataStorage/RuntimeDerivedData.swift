@@ -70,6 +70,10 @@ public enum RuntimeDerivedData {
     /// read alone, or a cache that cannot be read.
     static func systemIdentity(forCacheImagesOf file: RuntimeFile) -> RuntimeDerivedDataSystemIdentity? {
         if case .dyldSharedCache = file.content {
+            if RuntimeDriverKitSharedCache.isHostDriverKitCacheFile(at: file.url),
+               let hostDriverKitIdentity = RuntimeDerivedDataSystemIdentity.currentDriverKit(cacheURL: file.url) {
+                return hostDriverKitIdentity
+            }
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: file.url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }
         switch file.dependencyCache {
@@ -77,6 +81,8 @@ public enum RuntimeDerivedData {
             return nil
         case .systemDyldSharedCache:
             return RuntimeDerivedDataSystemIdentity.current()
+        case .systemDriverKitDyldSharedCache:
+            return RuntimeDerivedDataSystemIdentity.currentDriverKit()
         case .dyldSharedCache(let url):
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }

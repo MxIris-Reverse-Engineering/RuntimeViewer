@@ -819,7 +819,15 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// shows no placeholder, and one that shows it keeps it up long enough
     /// not to blink.
     static func placeholders(for engine: RuntimeEngine) -> Observable<Placeholder> {
-        guard case .file(let name, _) = engine.source else { return .just(.noSelection) }
+        let name: String
+        switch engine.source {
+        case .file(let fileName, _):
+            name = fileName
+        case .driverKitCache:
+            name = engine.source.description
+        default:
+            return .just(.noSelection)
+        }
         let isReading = engine.statePublisher.asObservable()
             .map { state in state == .initializing || state == .connecting }
             .distinctUntilChanged()

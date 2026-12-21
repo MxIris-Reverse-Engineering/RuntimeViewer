@@ -77,6 +77,7 @@ struct ProtocolCodingTests {
         .sources(SourcesResult(hosts: [
             SourceHost(hostIdentifier: "host.local", hostName: "This Mac", sources: [
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),
+                SourceInfo(engineIdentifier: "engine.driverkit", displayName: "My Mac (DriverKit)", kind: .driverKit, selector: .driverKit, stableIdentity: "v1:driverKitCache::", isConnected: false),
                 SourceInfo(engineIdentifier: "engine.finder", displayName: "Finder", kind: .attachedXPC, selector: .attachedProcess(processIdentifier: 550), stableIdentity: nil, isConnected: false),
             ]),
             SourceHost(hostIdentifier: "host.phone", hostName: "iPhone", sources: [
@@ -151,9 +152,15 @@ struct ProtocolCodingTests {
         #expect(decoded == .welcome(welcome))
     }
 
+    @Test("DriverKit source support bumped the CLI protocol version to 6")
+    func protocolVersionIsSix() {
+        #expect(CommandLineProtocol.version == 6)
+    }
+
     @Test("Source selectors parse from and print to their textual form", arguments: [
         ("local", SourceSelector.local),
         ("catalyst", .macCatalyst),
+        ("driverkit", .driverKit),
         ("pid:1234", .attachedProcess(processIdentifier: 1234)),
         ("process:Finder", .attachedProcessNamed("Finder")),
         ("engine:ABC-123", .engine(identifier: "ABC-123")),
@@ -164,6 +171,11 @@ struct ProtocolCodingTests {
         let encoded = try JSONEncoder().encode([selector])
         #expect(String(decoding: encoded, as: UTF8.self) == "[\"\(text)\"]")
         #expect(try JSONDecoder().decode([SourceSelector].self, from: encoded) == [selector])
+    }
+
+    @Test("DriverKit selector aliases parse to .driverKit", arguments: ["driverkit", "DriverKit", "driverkitcache", "DriverKitCache"])
+    func driverKitSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .driverKit)
     }
 
     @Test("Malformed selectors are rejected", arguments: ["", "pid:", "pid:abc", "bogus", "process:", "engine:"])

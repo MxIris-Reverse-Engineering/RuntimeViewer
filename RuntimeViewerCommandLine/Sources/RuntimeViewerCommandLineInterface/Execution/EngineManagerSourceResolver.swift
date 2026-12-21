@@ -81,10 +81,52 @@ public final class EngineManagerSourceResolver: SourceResolving {
     // MARK: - Resolution
 
     public func resolve(_ selector: SourceSelector) async throws -> RuntimeEngine {
+        try await resolve(selector, holdsDemandLease: false)
+    }
+
+    public func acquire(_ selector: SourceSelector) async throws -> RuntimeEngine {
+        try await resolve(selector, holdsDemandLease: true)
+    }
+
+    public func release(_ engine: RuntimeEngine) async {
+        await catalog.endUsing(engine)
+    }
+
+    private func resolve(_ selector: SourceSelector, holdsDemandLease: Bool) async throws -> RuntimeEngine {
         while true {
             let snapshot = await catalog.snapshot()
             let failure: CommandFailure
             switch Self.lookup(selector, in: snapshot) {
+            case .found(let engine) where engine.source == .driverKitCache:
+                // Prepare DriverKit on demand: wakes the file service (or loads
+                // in-process in a standalone host) when suspended or
+                // disconnected. Under `acquire`, retains an active lease until
+                // `release(_:)` so long-running commands are never suspended
+                // mid-flight.
+                do {
+                    let prepared = holdsDemandLease
+                        ? try await catalog.beginUsing(engine)
+                        : try await catalog.prepare(engine)
+                    if prepared.state.isReady {
+                        return prepared
+                    }
+                    if holdsDemandLease {
+                        await catalog.endUsing(prepared)
+                    }
+                    failure = CommandFailure(
+                        code: .sourceUnavailable,
+                        message: "Source '\(selector)' (\(prepared.source.description)) is not connected: \(Self.describe(prepared.state))."
+                    )
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch let commandFailure as CommandFailure {
+                    throw commandFailure
+                } catch {
+                    throw CommandFailure(
+                        code: .sourceUnavailable,
+                        message: "Could not read this Mac's DriverKit dyld shared cache: \(error.localizedDescription)"
+                    )
+                }
             case .found(let engine) where engine.state.isReady:
                 return engine
             case .found(let engine):
@@ -131,6 +173,15 @@ public final class EngineManagerSourceResolver: SourceResolving {
             return .missing(CommandFailure(
                 code: .sourceUnavailable,
                 message: "The Mac Catalyst runtime is not available\(reason). While RuntimeViewer is running it comes from the app, so relaunch RuntimeViewer; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app: install the daemon in RuntimeViewer → Settings → Helper Service, then run `host restart`."
+            ))
+
+        case .driverKit:
+            if let engine = snapshot.systemEngines.first(where: { SourceKind(source: $0.source) == .driverKit }) {
+                return .found(engine)
+            }
+            return .missing(CommandFailure(
+                code: .sourceUnavailable,
+                message: "This Mac's DriverKit dyld shared cache is not available. It is only listed on macOS installations that carry a readable DriverKit dyld shared cache."
             ))
 
         case .attachedProcess(let processIdentifier):
@@ -313,7 +364,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
         switch kind {
         case .attachedXPC, .attachedSocket, .bonjour, .injectedDevice:
             break
-        case .local, .macCatalyst, .mirrored:
+        case .local, .macCatalyst, .driverKit, .mirrored:
             throw CommandFailure(
                 code: .invalidArgument,
                 message: "'\(selector)' is a \(kind.rawValue) source and cannot be detached; only attached processes and Bonjour peers can."

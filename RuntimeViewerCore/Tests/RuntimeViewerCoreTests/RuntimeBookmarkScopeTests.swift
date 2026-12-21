@@ -19,6 +19,9 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             .directTCP(port: 8080, host: "192.168.1.10", role: .client),
             .directTCP(port: 0, host: nil, role: .server),
             .bonjour(deviceID: "11111111-2222-3333-4444-555555555555", processName: "SpringBoard", role: .client),
+            .file(path: "/tmp/Example.framework"),
+            .frameworkInstance(path: "/tmp/Example.framework"),
+            .driverKitCache,
         ]
 
         for identity in identities {
@@ -30,6 +33,8 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
     @Test("Raw values are the documented, readable shape")
     func rawValueShape() {
         #expect(RuntimeBookmarkScope.Identity.local.rawValue == "v1:local::")
+        #expect(RuntimeBookmarkScope.Identity.driverKitCache.rawValue == "v1:driverKitCache::")
+        #expect(RuntimeBookmarkScope.recovered(from: .driverKitCache) == .identified(.driverKitCache))
         #expect(
             RuntimeBookmarkScope.Identity
                 .remote(identifier: "com.RuntimeViewer.RuntimeSource.MacCatalyst", role: .client)
@@ -125,6 +130,8 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             "v1:bonjour:client::Process",              // empty device ID
             "v1:local:client:",                        // local carries no role
             "v1:local::something",                     // local carries no remainder
+            "v1:driverKitCache:client:",               // driverKitCache carries no role
+            "v1:driverKitCache::something",            // driverKitCache carries no remainder
             "v1:remote:client:",                       // empty identifier
             "v1:directTCP:client:notaport:host",       // non-numeric port
             "v1:directTCP:client:99999:host",          // port out of UInt16 range

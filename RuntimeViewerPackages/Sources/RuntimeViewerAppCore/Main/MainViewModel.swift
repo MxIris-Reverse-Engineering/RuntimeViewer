@@ -171,7 +171,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             switch documentState.runtimeEngine.source {
             case .local:
                 router.trigger(.openIsolatedFrameworks(urls))
-            case .file:
+            case .file, .driverKitCache:
                 break
             default:
                 let frameworkLoader = documentState.frameworkLoader
@@ -324,19 +324,17 @@ public final class MainViewModel: ViewModel<MainRoute> {
             guard let engine = owner.runtimeEngineManager.runtimeEngines.first(where: {
                 $0.engineID == identifier
             }) else { return }
-            guard owner.runtimeEngineManager.isFileEngineSuspended(engine),
-                  let file = owner.runtimeEngineManager.file(of: engine)
-            else {
+            guard owner.runtimeEngineManager.needsFileEngineResume(engine) else {
                 owner.switchToEngine(engine)
                 return
             }
-            // Its process was let go while no window was on it: the window
-            // moves there at once, saying it is reading, while a new instance
-            // reads the file again.
+            // Its process was let go while no window was on it (or has not
+            // started yet): the window moves there at once, saying it is
+            // reading, while a new instance reads the file.
             Task { @MainActor [weak owner] in
                 guard let owner else { return }
                 do {
-                    let engine = try await owner.runtimeEngineManager.startReading(file)
+                    try owner.runtimeEngineManager.beginResumingFileEngine(engine)
                     owner.switchToEngine(engine)
                     try await owner.runtimeEngineManager.waitUntilFileIsRead(by: engine)
                 } catch {
@@ -360,8 +358,10 @@ public final class MainViewModel: ViewModel<MainRoute> {
 
         let runtimeEngineOfDocument = documentState.$runtimeEngineSession.asDriver().map(\.engine)
         let isLoadFrameworksEnabled = runtimeEngineOfDocument.map { engine -> Bool in
-            if case .file = engine.source { return false }
-            return true
+            switch engine.source {
+            case .file, .driverKitCache: return false
+            default: return true
+            }
         }
         let loadFrameworksToolTip = runtimeEngineOfDocument.map { engine -> String in
             switch engine.source {

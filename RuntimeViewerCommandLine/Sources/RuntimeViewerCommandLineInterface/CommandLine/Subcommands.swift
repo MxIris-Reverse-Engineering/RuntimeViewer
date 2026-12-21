@@ -501,7 +501,7 @@ extension RuntimeViewerCommandLineTool {
     public struct Sources: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
             abstract: "List the runtime sources the host can serve and the selector that reaches each.",
-            discussion: "Sources are grouped by host: this Mac (local, catalyst, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            discussion: "Sources are grouped by host: this Mac (local, catalyst, driverkit, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
         )
 
         @OptionGroup public var globalOptions: GlobalOptions

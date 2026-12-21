@@ -77,6 +77,23 @@ extension RuntimeEngineManager.FileReading {
     }
 }
 
+extension RuntimeEngineManager.DriverKitCacheLaunching {
+    /// On the Mac, locates this Mac's DriverKit dyld shared cache and reads it
+    /// in an instance of the app's file service (or in-process when running
+    /// outside the app bundle, where `credential` returns `nil`). Off the Mac,
+    /// no built-in DriverKit cache engine is registered.
+    static let live: Self = {
+        #if os(macOS)
+        Self(
+            locateCache: { try? RuntimeDriverKitSharedCache.runtimeFile() },
+            credential: { file in try RuntimeFileService.credential(for: file) }
+        )
+        #else
+        .unavailable
+        #endif
+    }()
+}
+
 extension RuntimeEngineManager.FrameworkInstanceLaunching {
     /// In an instance of the app's framework service on the Mac — `nil`, and
     /// so unavailable, in a process that embeds none — and unavailable

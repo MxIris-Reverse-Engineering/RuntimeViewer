@@ -10,6 +10,8 @@ public enum SourceSelector: Hashable, Sendable {
     case local
     /// The Mac Catalyst runtime, served through the Catalyst helper.
     case macCatalyst
+    /// This Mac's DriverKit dyld shared cache, read from disk on demand.
+    case driverKit
     /// A process the host injected into, addressed by process identifier.
     case attachedProcess(processIdentifier: Int32)
     /// A process the host injected into, addressed by name.
@@ -22,7 +24,7 @@ public enum SourceSelector: Hashable, Sendable {
 
 extension SourceSelector: LosslessStringConvertible {
     /// Parses the form used on the command line and on the wire:
-    /// `local`, `catalyst`, `pid:<number>`, `process:<name>`, `engine:<identifier>`.
+    /// `local`, `catalyst`, `driverkit`, `pid:<number>`, `process:<name>`, `engine:<identifier>`.
     public init?(_ description: String) {
         let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
         switch trimmed.lowercased() {
@@ -31,6 +33,9 @@ extension SourceSelector: LosslessStringConvertible {
             return
         case "catalyst", "maccatalyst":
             self = .macCatalyst
+            return
+        case "driverkit", "driverkitcache":
+            self = .driverKit
             return
         default:
             break
@@ -58,6 +63,8 @@ extension SourceSelector: LosslessStringConvertible {
             return "local"
         case .macCatalyst:
             return "catalyst"
+        case .driverKit:
+            return "driverkit"
         case .attachedProcess(let processIdentifier):
             return "pid:\(processIdentifier)"
         case .attachedProcessNamed(let name):

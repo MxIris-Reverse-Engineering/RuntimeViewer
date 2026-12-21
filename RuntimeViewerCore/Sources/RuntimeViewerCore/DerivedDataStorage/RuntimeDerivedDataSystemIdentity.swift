@@ -20,10 +20,11 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
         case visionOSSimulator
         case driverKit
 
-        /// Whether this Mac's own processes run on it: the platforms of a
-        /// system directory, as opposed to a file cache's.
+        /// Whether this Mac's own processes or built-in caches belong to this
+        /// system's OS build: the platforms of a system directory, as opposed
+        /// to an external file cache's.
         var isThisMacsOwn: Bool {
-            self == .macOS || self == .macCatalyst
+            self == .macOS || self == .macCatalyst || self == .driverKit
         }
     }
 
@@ -109,6 +110,35 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
             operatingSystemVersion: versionString,
             operatingSystemBuild: operatingSystemBuild,
             sharedCacheUUID: sharedCache.mainCacheHeader.uuid
+        )
+        #else
+        return nil
+        #endif
+    }
+
+    /// This Mac's DriverKit shared cache identity under the running OS build;
+    /// `nil` when no DriverKit shared cache is installed or readable, or when
+    /// the build cannot be read.
+    public static func currentDriverKit(cacheURL: URL? = RuntimeDriverKitSharedCache.mainFileURL()) -> RuntimeDerivedDataSystemIdentity? {
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        guard let cacheURL,
+              let summary = try? RuntimeDyldSharedCacheSummary(contentsOf: cacheURL),
+              let operatingSystemBuild = Self.kernelString(named: "kern.osversion"), !operatingSystemBuild.isEmpty
+        else { return nil }
+        let versionString: String
+        if let summaryVersion = summary.platform?.version, !summaryVersion.isEmpty {
+            versionString = summaryVersion
+        } else {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            versionString = version.patchVersion == 0
+                ? "\(version.majorVersion).\(version.minorVersion)"
+                : "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        }
+        return RuntimeDerivedDataSystemIdentity(
+            platform: .driverKit,
+            operatingSystemVersion: versionString,
+            operatingSystemBuild: operatingSystemBuild,
+            sharedCacheUUID: summary.uuid
         )
         #else
         return nil

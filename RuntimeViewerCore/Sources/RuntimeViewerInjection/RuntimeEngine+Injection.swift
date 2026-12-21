@@ -78,9 +78,10 @@ extension RuntimeEngine {
             return hostInfo.metadata.isSimulator
         case .directTCP, .injectedTCP:
             return false
-        // A file on disk has no processes; `injectionAvailability()` answers
-        // that it cannot inject without asking.
-        case .file:
+        // A file on disk or this Mac's DriverKit shared cache has no
+        // processes; `injectionAvailability()` answers that it cannot inject
+        // without asking.
+        case .file, .driverKitCache:
             return false
         }
     }
@@ -101,8 +102,13 @@ extension RuntimeEngine {
     /// ``RuntimeInjection/install(service:)`` is indistinguishable from both —
     /// which is the one cost of installing these commands from outside Core.
     public func injectionAvailability() async -> RuntimeInjectionAvailability {
-        if case .file = source {
+        switch source {
+        case .file:
             return .unsupported(reason: "A file has no processes to inject into.")
+        case .driverKitCache:
+            return .unsupported(reason: "The DriverKit shared cache has no processes to inject into.")
+        default:
+            break
         }
         do {
             return try await dispatch(RuntimeInjection.InjectionCapabilityCommand())

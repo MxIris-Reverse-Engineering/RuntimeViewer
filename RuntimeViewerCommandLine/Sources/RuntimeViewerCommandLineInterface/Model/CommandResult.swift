@@ -298,6 +298,8 @@ public enum SourceKind: String, Codable, Sendable, Hashable, CaseIterable {
     case local
     /// The Mac Catalyst runtime, served by the Catalyst helper.
     case macCatalyst
+    /// This Mac's DriverKit dyld shared cache, read from disk on demand.
+    case driverKit
     /// A process this Mac injected into, reached over XPC.
     case attachedXPC
     /// A sandboxed process this Mac injected into, reached over a localhost socket.

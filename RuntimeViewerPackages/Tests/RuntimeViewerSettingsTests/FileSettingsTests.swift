@@ -82,6 +82,35 @@ struct FileSettingsTests {
         #expect(!Settings.File.canPairWithThisDevicesCache(Self.file(platform: "macOS", content: .dyldSharedCache)), "a cache is its own")
     }
 
+    @Test("A DriverKit file pairs with this Mac's DriverKit cache when installed, and falls back to registered caches otherwise")
+    func driverKitFilesPairWithThisMacsDriverKitCache() {
+        let registered = Self.cache("driverKit", "27.0")
+        let fileSettings = Settings.File(dependencyCaches: [registered])
+        let dext = Self.file(platform: "driverKit", version: "27.0", content: .bundle)
+
+        #expect(fileSettings.defaultDependencyCache(for: dext, hasThisDevicesDriverKitCache: true) == .systemDriverKitDyldSharedCache)
+        #expect(Self.path(of: fileSettings.defaultDependencyCache(for: dext, hasThisDevicesDriverKitCache: false)) == registered.path)
+        #expect(Settings.File().defaultDependencyCache(for: dext, hasThisDevicesDriverKitCache: false) == nil)
+    }
+
+    @Test("DriverKit cache pairing is offered to DriverKit binaries and folders only when this Mac has a DriverKit cache")
+    func canPairWithThisDevicesDriverKitCache() {
+        let dext = Self.file(platform: "driverKit", content: .bundle)
+        let machO = Self.file(platform: "driverKit", content: .machO(slice: nil))
+        let folder = Self.file(platform: "iOS", content: .folder)
+        let macBinary = Self.file(platform: "macOS", content: .machO(slice: nil))
+        let cacheFile = Self.file(platform: "driverKit", content: .dyldSharedCache)
+
+        #expect(Settings.File.canPairWithThisDevicesDriverKitCache(dext, hasThisDevicesDriverKitCache: true))
+        #expect(Settings.File.canPairWithThisDevicesDriverKitCache(machO, hasThisDevicesDriverKitCache: true))
+        #expect(Settings.File.canPairWithThisDevicesDriverKitCache(folder, hasThisDevicesDriverKitCache: true))
+        #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(macBinary, hasThisDevicesDriverKitCache: true))
+        #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(cacheFile, hasThisDevicesDriverKitCache: true))
+
+        #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(dext, hasThisDevicesDriverKitCache: false))
+        #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(folder, hasThisDevicesDriverKitCache: false))
+    }
+
     @Test("A cache, a file of another platform with nothing registered, or a file that names no platform reads alone")
     func otherwiseTheFileReadsAlone() {
         let fileSettings = Settings.File(dependencyCaches: [Self.cache("iOS", "27.0")])

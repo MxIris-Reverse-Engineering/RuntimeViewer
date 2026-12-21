@@ -264,6 +264,25 @@ struct RuntimeSourceTests {
         let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
         #expect(decoded == original)
     }
+
+    // MARK: - driverKitCache
+
+    @Test("driverKitCache description, identity, transport classification and mirrorability")
+    func driverKitCacheProperties() throws {
+        let source = RuntimeSource.driverKitCache
+        #expect(source.description == "My Mac (DriverKit)")
+        #expect(source.identifier == "driverKitCache")
+        #expect(source.remoteRole == nil)
+        #expect(source.isXPC == false)
+        #expect(source.isMirrorableToPeers == false)
+        #expect(source == .driverKitCache)
+        #expect(source != .local)
+        #expect(source.hashValue == RuntimeSource.driverKitCache.hashValue)
+
+        let data = try JSONEncoder().encode(source)
+        let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
+        #expect(decoded == source)
+    }
 }
 
 // MARK: - Role Tests

@@ -268,6 +268,7 @@ Every command runs against one source, chosen with `--source`:
 |---|---|
 | `local` (the default) | This Mac — the **My Mac** source. |
 | `catalyst` | The Mac Catalyst runtime — **My Mac (Mac Catalyst)**. |
+| `driverkit` | This Mac's DriverKit dyld shared cache — **My Mac (DriverKit)**, loaded on demand (alias `driverkitcache`). |
 | `pid:<number>` | A process attached earlier, by process identifier. |
 | `process:<name>` | A process attached earlier, by name, ignoring case. When several attached processes share the name, the error lists their `pid:` selectors. |
 | `engine:<identifier>` | Any other source: another Mac or device running Runtime Viewer on your network, or a source it shares. The identifier changes when the peer reconnects. |
@@ -305,8 +306,8 @@ runtime-viewer-cli detach 550
 - A process attached before is not attached twice: the existing source answers.
 - Attaching changes the target process. Attach only when the question is about that live process.
 - `detach` takes a process identifier, a `pid:` or `process:` selector, or the `engine:` selector of a
-  device on the network; without one it uses `--source`. `local`, `catalyst` and other sources cannot
-  be detached. A detached
+  device on the network; without one it uses `--source`. `local`, `catalyst`, `driverkit` and other
+  sources cannot be detached. A detached
   process stays attached but is no longer a source, and is not reconnected later. A device on the
   network is only disconnected, and may be found and connected again.
 
@@ -441,10 +442,10 @@ An installed plugin picks up a new revision only when its version changes. To up
 
 ## Limits
 
-- *Files are not available.* The tool reads running processes only — this Mac, Mac Catalyst, attached
-  processes and devices on the network — never a file on disk: it cannot read a dyld shared cache of
-  another macOS version or a binary built for another platform. Open those in the app; see
-  [Opening Files](Opening-Files).
+- *Files are not available.* Arbitrary files opened in File Mode — a dyld shared cache of another
+  macOS version or a binary built for another platform — are not served by the tool; open those in
+  the app (see [Opening Files](Opening-Files)). This Mac's own DriverKit dyld shared cache is
+  available through `--source driverkit`, without cross references.
 - *The tool and the app must speak the same protocol.* When the app that answers speaks another
   protocol version, commands fail with `internalError` and a message that says so; update the app, or
   use the tool inside it. A background host that speaks another protocol version is replaced on its

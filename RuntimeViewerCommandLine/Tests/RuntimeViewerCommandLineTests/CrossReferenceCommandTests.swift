@@ -18,9 +18,9 @@ struct CrossReferenceCommandTests {
         return CommandExecutor(sourceResolver: LocalSourceResolver(engine: try await TestLocalEngine.shared()))
     }
 
-    @Test("disassemble's text style is new in protocol version 5; a version 4 host would drop it and print the aligned text")
-    func commandLineProtocolVersionIsFive() {
-        #expect(CommandLineProtocol.version == 5)
+    @Test("disassemble's text style arrived in protocol version 5; a version 4 host would drop it and print the aligned text")
+    func commandLineProtocolVersionAtLeastFive() {
+        #expect(CommandLineProtocol.version >= 5)
     }
 
     @Test("functions and disassemble parse their options; disassemble takes exactly one of --address and --name, and a name starting with a dash")
