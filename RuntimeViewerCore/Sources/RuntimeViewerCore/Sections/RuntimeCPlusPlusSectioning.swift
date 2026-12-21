@@ -1,12 +1,6 @@
 import Foundation
 import Semantic
 
-/// A class in another C++ section whose direct base is declared outside its own image.
-struct RuntimeCPlusPlusExternalDerivedClass: Sendable, Hashable {
-    let object: RuntimeObject
-    let baseInstallName: String?
-}
-
 /// What the engine asks an image's C++ section.
 protocol RuntimeCPlusPlusSectioning: Actor {
     nonisolated var imagePath: String { get }

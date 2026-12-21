@@ -30,11 +30,10 @@ extension RuntimeViewerCommandLineTool {
         @OptionGroup public var globalOptions: GlobalOptions
 
         private static var imagePathHelp: ArgumentHelp {
-            #if MachOKernelCache
-            ArgumentHelp("Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
-            #else
-            ArgumentHelp("Path of the Mach-O image, framework binary, or dylib.")
-            #endif
+            if RuntimeKernelCache.isAvailable {
+                return ArgumentHelp("Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
+            }
+            return ArgumentHelp("Path of the Mach-O image, framework binary, or dylib.")
         }
 
         @Argument(help: imagePathHelp)

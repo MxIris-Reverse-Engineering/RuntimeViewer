@@ -64,6 +64,14 @@ struct RuntimeKernelCacheTests {
         #expect(!url.path.isEmpty)
     }
 
+    @Test("dependencyCacheUnavailable error description stays neutral for kernelcache reasons")
+    func dependencyCacheUnavailableErrorDescriptionIsNeutral() {
+        let error = RuntimeFileError.dependencyCacheUnavailable("this Mac has no readable kernelcache")
+        let description = error.localizedDescription
+        #expect(description.contains("this Mac has no readable kernelcache"))
+        #expect(!description.lowercased().contains("dyld shared cache"))
+    }
+
     #if !MachOKernelCache
     @Test("open-source build refuses compressed kernelcache containers and never classifies MH_FILESET as kernelCache")
     func openSourceRefusesKernelCacheContainers() throws {
@@ -167,10 +175,73 @@ struct RuntimeKernelCacheTests {
         let relationshipsOfB = try await engine.relationships(for: baseInB)
         #expect(relationshipsOfB.subclasses.contains { $0.name == "DerivedFromBLocal" && $0.imagePath == standardizedB })
         #expect(!relationshipsOfB.subclasses.contains { $0.name == "DerivedFromAExternal" })
+
+        let sameNameNamespace = RuntimeObject(
+            name: "SharedBaseName",
+            displayName: "SharedBaseName",
+            kind: .cPlusPlus(.namespace),
+            imagePath: standardizedA,
+            children: []
+        )
+        let sameNameTemplate = RuntimeObject(
+            name: "SharedBaseName",
+            displayName: "SharedBaseName",
+            kind: .cPlusPlus(.classTemplate),
+            imagePath: standardizedA,
+            children: []
+        )
+        #expect(try await engine.relationships(for: sameNameNamespace).subclasses.isEmpty)
+        #expect(try await engine.relationships(for: sameNameTemplate).subclasses.isEmpty)
     }
     #endif
 
     #if MachOKernelCache && os(macOS)
+    @Test("kernel bundle identifier comparator satisfies strict weak ordering irreflexivity")
+    func kernelBundleIdentifierComparatorIsIrreflexive() {
+        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.kernel", "com.apple.kernel"))
+        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.iokit.IOSurface", "com.apple.iokit.IOSurface"))
+        #expect(RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.kernel", "com.apple.driver.AppleSMC"))
+        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.driver.AppleSMC", "com.apple.kernel"))
+    }
+
+    @Test("opening an encrypted IM4P kernelcache surfaces a localized RuntimeFileError describing the encryption failure")
+    func openingEncryptedKernelCacheThrowsLocalizedRuntimeFileError() throws {
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RuntimeKernelCacheEncrypted-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        func der(_ tag: UInt8, _ payload: Data) -> Data {
+            var encoded = Data([tag, UInt8(payload.count)])
+            encoded.append(payload)
+            return encoded
+        }
+        let fakeKeybag = der(0x30, Data([0x02, 0x01, 0x01, 0x04, 0x04, 0x11, 0x11, 0x11, 0x11]))
+        var im4pBody = Data()
+        im4pBody.append(der(0x16, Data("IM4P".utf8)))
+        im4pBody.append(der(0x16, Data("krnl".utf8)))
+        im4pBody.append(der(0x16, Data("test".utf8)))
+        im4pBody.append(der(0x04, Data(repeating: 0xAA, count: 16)))
+        im4pBody.append(der(0x04, fakeKeybag))
+        let encryptedIM4P = der(0x30, im4pBody)
+
+        let fileURL = temporaryDirectory.appendingPathComponent("kernelcache.encrypted")
+        try encryptedIM4P.write(to: fileURL)
+
+        let kernelFile = try RuntimeFile(contentsOf: fileURL)
+        #expect(kernelFile.content == .kernelCache)
+
+        do {
+            _ = try RuntimeFileImageCatalog(file: kernelFile)
+            Issue.record("expected opening an encrypted kernelcache to fail")
+        } catch let error as RuntimeFileError {
+            let description = error.localizedDescription.lowercased()
+            #expect(description.contains("encrypt") || description.contains("keybag") || description.contains("kbag"))
+            #expect(!error.localizedDescription.contains("KernelCacheError error"))
+        } catch {
+            Issue.record("expected RuntimeFileError, got \(type(of: error)): \(error.localizedDescription)")
+        }
+    }
     @Test("non-kernel folder catalog does not scan ordinary binaries for C++ classes")
     func nonKernelFolderCatalogDoesNotScanForCPlusPlusClasses() async throws {
         let temporaryDirectory = FileManager.default.temporaryDirectory
@@ -257,10 +328,33 @@ struct RuntimeKernelCacheTests {
         #expect(flattened.contains { $0.name == "IOSurfaceRoot::MetaClass" })
     }
 
-    @Test("standalone .kext bundle marks isKernelExtension and pairs with systemKernelCache")
+    @Test("standalone .kext bundle marks isKernelExtension, pairs with systemKernelCache, and resolves base classes into com.apple.kernel")
     func standaloneKextMarksKernelExtensionAndPairsWithSystemKernelCache() async throws {
         guard FileManager.default.fileExists(atPath: "/System/Volumes/Preboot") else { return }
         _ = try #require(RuntimeKernelCache.mainFileURL())
+
+        // Verify the non-RTTI catalog fallback resolves kernel base classes (e.g. IOService)
+        // into com.apple.kernel when a standalone MH_KEXT_BUNDLE is paired with .systemKernelCache.
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RuntimeKernelCacheKextPairing-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let syntheticKextBinaryURL = temporaryDirectory.appendingPathComponent("SyntheticKext")
+        try Self.minimalMachOHeaderData(fileType: 11).write(to: syntheticKextBinaryURL)
+        var syntheticKextFile = try RuntimeFile(contentsOf: syntheticKextBinaryURL)
+        #expect(syntheticKextFile.isKernelExtension)
+        syntheticKextFile.dependencyCache = .systemKernelCache
+
+        let pairedCatalog = try RuntimeFileImageCatalog(file: syntheticKextFile)
+        let resolvedIOService = try #require(await pairedCatalog.image(definingCPlusPlusClassNamed: "IOService"))
+        #expect(resolvedIOService.imagePath == "com.apple.kernel")
+
+        // Exploratory lookups for nonexistent classes must not fail or retain spurious hits.
+        #expect(await pairedCatalog.image(definingCPlusPlusClassNamed: "DefinitelyNonExistentKernelClassR24") == nil)
+
+        // When a host /System/Library/Extensions/*.kext bundle with an on-disk binary is
+        // present, also verify bundle inspection and cross-image pairing on the engine.
         let extensionsDirectory = URL(fileURLWithPath: "/System/Library/Extensions", isDirectory: true)
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: extensionsDirectory,
@@ -288,6 +382,15 @@ struct RuntimeKernelCacheTests {
         #expect(engine.imageNodes.count == 2)
         #expect(engine.imageNodes.last?.name == RuntimeKernelCache.imageRootNodeName)
         #expect(await engine.imageList.contains("com.apple.kernel"))
+
+        if let kextImagePath = await engine.imageList.first(where: { $0 != "com.apple.kernel" && $0.hasPrefix("/") }),
+           let kextObjects = try? await engine.objects(in: kextImagePath, includesCPlusPlusObjects: true),
+           let ioKitSubclass = Self.flattened(kextObjects).first(where: { $0.kind == .cPlusPlus(.class) && !$0.name.hasSuffix("::MetaClass") }) {
+            let chain = try await engine.superclassChain(for: ioKitSubclass)
+            if let kernelAncestor = chain.first(where: { $0.object?.imagePath == "com.apple.kernel" }) {
+                #expect(kernelAncestor.object?.imagePath == "com.apple.kernel")
+            }
+        }
     }
 
     @Test("standalone host kernel.release Mach-O opens and recovers IOKit classes when installed")

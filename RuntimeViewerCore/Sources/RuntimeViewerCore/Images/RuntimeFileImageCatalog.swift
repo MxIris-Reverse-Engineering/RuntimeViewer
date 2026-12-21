@@ -58,6 +58,17 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// The kernelcache this catalog reads directly (when `file.content == .kernelCache`)
     /// or pairs with (when `file.dependencyCache == .systemKernelCache`).
     private let kernelCache: KernelCache?
+
+    /// `true` when ``kernelCache`` was opened specifically for this catalog (not
+    /// borrowed from the process-wide `RuntimeKernelCache.cachedHost`), so
+    /// `deinit` evicts its container context and unpacked file mapping.
+    private let ownsKernelCache: Bool
+
+    /// Bundle identifiers returned via `machO(forImagePath:)` so exploratory
+    /// non-RTTI base-class probes do not leave unindexed kext analyses cached
+    /// in the global stores.
+    @Mutex
+    private var openedKernelCacheImagePaths: Set<String> = []
     #endif
 
     /// Bundle identifiers exposed by ``kernelCache`` (`com.apple.kernel` first,
@@ -135,6 +146,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         var cacheImages: OrderedDictionary<String, MachOFile> = [:]
         #if MachOKernelCache
         var kernelCache: KernelCache?
+        var ownsKernelCache = false
         #endif
         var kernelCacheImagePaths: [String] = []
         var cacheUUID: UUID?
@@ -180,10 +192,17 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                let sharedHostKernelCache = RuntimeKernelCache.cachedHost {
                 openedKernelCache = sharedHostKernelCache
             } else {
-                openedKernelCache = try KernelCache(
-                    url: file.url,
-                    cacheDirectory: RuntimeKernelCache.unpackedCacheDirectoryURL()
-                )
+                do {
+                    openedKernelCache = try KernelCache(
+                        url: file.url,
+                        cacheDirectory: RuntimeKernelCache.unpackedCacheDirectoryURL()
+                    )
+                    ownsKernelCache = true
+                } catch let error as KernelCacheError {
+                    throw RuntimeFileError.unreadableContent(file.url, error.description)
+                } catch {
+                    throw RuntimeFileError.unreadableContent(file.url, error.localizedDescription)
+                }
             }
             kernelCache = openedKernelCache
             kernelCacheImagePaths = Self.orderedBundleIdentifiers(of: openedKernelCache)
@@ -250,6 +269,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         self.cacheImages = cacheImages
         #if MachOKernelCache
         self.kernelCache = kernelCache
+        self.ownsKernelCache = ownsKernelCache
         #endif
         self.kernelCacheImagePaths = kernelCacheImagePaths
         self.kernelCacheImagePathSet = Set(kernelCacheImagePaths)
@@ -267,6 +287,14 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         self.openedFileImages = openedFileImages
         #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImagePaths.count, privacy: .public) of a kernelcache")
     }
+
+    #if MachOKernelCache
+    deinit {
+        if ownsKernelCache, let kernelCache {
+            IOKitClassIndexStore.shared.remove(for: kernelCache)
+        }
+    }
+    #endif
 
     // MARK: - RuntimeImageCatalog
 
@@ -332,7 +360,9 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             #if MachOKernelCache
             if let kernelCache, kernelCacheImagePathSet.contains(imagePath) {
                 do {
-                    return try kernelCache.image(forBundleIdentifier: imagePath)
+                    let image = try kernelCache.image(forBundleIdentifier: imagePath)
+                    _openedKernelCacheImagePaths.withLock { _ = $0.insert(imagePath) }
+                    return image
                 } catch {
                     #log(.error, "Could not open kernelcache image \(imagePath, privacy: .public): \(error, privacy: .public)")
                     return nil
@@ -415,24 +445,29 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 break
             }
             if alreadyOpened == nil {
-                IOKitClassIndexStore.shared.remove(for: image)
-                CPlusPlusClassIndexStore.shared.remove(for: image)
-                CPlusPlusSymbolIndexStore.shared.remove(for: image)
+                Self.evictExploratoryCaches(for: image)
             }
         }
         if foundPath == nil, let kernelCache {
             // Check com.apple.kernel first: OSObject, IORegistryEntry, IOService,
             // OSMetaClass, and core libkern classes live there.
             if kernelCacheImagePathSet.contains("com.apple.kernel"),
-               let kernelImage = try? kernelCache.image(forBundleIdentifier: "com.apple.kernel"),
-               Self.machOFile(kernelImage, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: true) {
-                foundPath = "com.apple.kernel"
-            } else {
+               let kernelImage = try? kernelCache.image(forBundleIdentifier: "com.apple.kernel") {
+                if Self.machOFile(kernelImage, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: true) {
+                    foundPath = "com.apple.kernel"
+                } else if !openedKernelCacheImagePaths.contains("com.apple.kernel") {
+                    Self.evictExploratoryCaches(for: kernelImage)
+                }
+            }
+            if foundPath == nil {
                 for bundleIdentifier in kernelCacheImagePaths where bundleIdentifier != "com.apple.kernel" {
                     guard let image = try? kernelCache.image(forBundleIdentifier: bundleIdentifier) else { continue }
                     if Self.machOFile(image, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: false) {
                         foundPath = bundleIdentifier
                         break
+                    }
+                    if !openedKernelCacheImagePaths.contains(bundleIdentifier) {
+                        Self.evictExploratoryCaches(for: image)
                     }
                 }
             }
@@ -555,6 +590,19 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     }
 
     #if MachOKernelCache
+    static func isKernelBundleIdentifierOrderedBefore(_ leftIdentifier: String, _ rightIdentifier: String) -> Bool {
+        if leftIdentifier == rightIdentifier { return false }
+        if leftIdentifier == "com.apple.kernel" { return true }
+        if rightIdentifier == "com.apple.kernel" { return false }
+        return leftIdentifier.localizedStandardCompare(rightIdentifier) == .orderedAscending
+    }
+
+    private static func evictExploratoryCaches(for image: MachOFile) {
+        IOKitClassIndexStore.shared.remove(for: image)
+        CPlusPlusClassIndexStore.shared.remove(for: image)
+        CPlusPlusSymbolIndexStore.shared.remove(for: image)
+    }
+
     /// Bundle identifiers of a kernelcache, with `com.apple.kernel` first and
     /// all remaining entries sorted alphabetically.
     private static func orderedBundleIdentifiers(of kernelCache: KernelCache) -> [String] {
@@ -564,11 +612,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         for entry in kernelCache.entries where seen.insert(entry.bundleIdentifier).inserted {
             identifiers.append(entry.bundleIdentifier)
         }
-        identifiers.sort { leftIdentifier, rightIdentifier in
-            if leftIdentifier == "com.apple.kernel" { return true }
-            if rightIdentifier == "com.apple.kernel" { return false }
-            return leftIdentifier.localizedStandardCompare(rightIdentifier) == .orderedAscending
-        }
+        identifiers.sort(by: isKernelBundleIdentifierOrderedBefore)
         return identifiers
     }
 

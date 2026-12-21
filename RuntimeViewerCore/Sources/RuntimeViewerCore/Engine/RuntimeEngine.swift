@@ -1833,7 +1833,10 @@ extension RuntimeEngine {
     }
 
     func _relationships(for object: RuntimeObject) async -> RuntimeRelationships {
-        if case .cPlusPlus = object.kind {
+        if case .cPlusPlus(let cPlusPlusKind) = object.kind {
+            guard cPlusPlusKind == .class else {
+                return RuntimeRelationships(subclasses: [], conformingTypes: [])
+            }
             let canonicalPath = imageCatalog.canonicalImagePath(object.imagePath)
             var seenKeys: Set<RuntimeObjectKey> = []
             var subclasses: [RuntimeObject] = []
