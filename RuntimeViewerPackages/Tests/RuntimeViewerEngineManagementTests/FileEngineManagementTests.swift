@@ -86,6 +86,26 @@ struct FileEngineManagementTests {
         #expect(await pollUntil { await !engine.imageList.isEmpty })
     }
 
+    @Test("Asking for a listed file whose service disconnected unexpectedly starts the same engine in a new instance")
+    func disconnectedFileEngineResumesOnReopen() async throws {
+        let instances = FileServiceInstances()
+        let manager = Self.makeManager(serving: instances)
+        defer { Task { await instances.stopAll() } }
+        let file = try Self.file()
+        let engine = try await manager.runtimeEngine(reading: file)
+
+        // Simulate the file service exiting without an explicit suspend.
+        await engine.stop()
+        #expect(!manager.isFileEngineSuspended(engine))
+        #expect(engine.state == .disconnected(error: nil))
+
+        let recovered = try await manager.runtimeEngine(reading: file)
+
+        #expect(recovered === engine)
+        #expect(engine.state == .connected)
+        #expect(instances.count == 2, "reopening a disconnected file engine should spawn a fresh instance")
+    }
+
     @Test("Pairing a listed file with a dependency cache starts its engine over with the cache's images")
     func newPairingStartsTheEngineOver() async throws {
         let instances = FileServiceInstances()

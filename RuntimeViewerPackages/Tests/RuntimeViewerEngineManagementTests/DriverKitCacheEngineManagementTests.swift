@@ -2,6 +2,7 @@
 
 import Combine
 import Foundation
+import Synchronization
 import Testing
 import RuntimeViewerCore
 @testable import RuntimeViewerCommunication
@@ -469,6 +470,153 @@ extension LocalEngineManagerSuites {
             #expect(manager.currentDriverKitCacheRuntimeEngine == nil)
             #expect(!manager.systemRuntimeEngines.contains { $0 === driverKitEngine })
             #expect(driverKitEngine.state == .disconnected(error: nil))
+        }
+
+        @Test("Resuming a DriverKit engine while a suspend is queued behind an in-flight read leaves it connected")
+        func resumingWhileSuspendIsQueuedBehindInFlightReadLeavesEngineConnected() async throws {
+            let instances = DriverKitFileServiceInstances(startsHosts: false)
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            // Queue read1 (held until startHosts).
+            try manager.beginResumingFileEngine(driverKitEngine)
+            #expect(instances.count == 1)
+
+            // Queue suspend behind read1 before read1 finishes.
+            let suspendTask = Task { await manager.suspendFileEngine(driverKitEngine) }
+            #expect(await pollUntil { manager.isFileEngineSuspended(driverKitEngine) })
+
+            // Window switches back before read1 finishes: needsFileEngineResume must
+            // still be true so read2 is queued after the pending stop.
+            #expect(manager.needsFileEngineResume(driverKitEngine))
+            try manager.beginResumingFileEngine(driverKitEngine)
+            #expect(instances.count == 2)
+
+            instances.startHosts()
+            await suspendTask.value
+            try await manager.waitUntilFileIsRead(by: driverKitEngine)
+
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .connected)
+        }
+
+        @Test("CLI demand arriving while a suspend is queued behind an in-flight read queues a fresh wakeup instead of returning a connection about to stop")
+        func cliDemandWhileSuspendIsQueuedBehindInFlightReadQueuesFreshWakeup() async throws {
+            let instances = DriverKitFileServiceInstances(startsHosts: false)
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            // Window starts read1 (held), then idle parking queues suspend behind read1.
+            try manager.beginResumingFileEngine(driverKitEngine)
+            let suspendTask = Task { await manager.suspendFileEngine(driverKitEngine) }
+            #expect(await pollUntil { manager.isFileEngineSuspended(driverKitEngine) })
+
+            // CLI demand arrives while read1 + queued stop are still pending.
+            let demandTask = Task { try await manager.beginDriverKitCacheDemand() }
+            try await Task.sleep(for: .milliseconds(30))
+
+            instances.startHosts()
+            let readyEngine = try #require(try await demandTask.value)
+            defer { manager.endDriverKitCacheDemand(for: readyEngine) }
+            await suspendTask.value
+
+            #expect(readyEngine === driverKitEngine)
+            #expect(instances.count == 2)
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .connected)
+        }
+
+        @Test("Concurrent CLI waiters encountering a transient disconnect right after an in-flight read share a single recovery instance")
+        func concurrentWaitersAfterTransientDisconnectShareSingleRecoveryInstance() async throws {
+            let instances = DriverKitFileServiceInstances(startsHosts: false)
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            // Start read1 (held) and attach two concurrent CLI waiters to it.
+            try manager.beginResumingFileEngine(driverKitEngine)
+            let firstWake = Task { try await manager.beginDriverKitCacheDemand() }
+            let secondWake = Task { try await manager.beginDriverKitCacheDemand() }
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(instances.count == 1)
+
+            // Force a deterministic transient disconnect right as read1 completes
+            // off-MainActor, before the waiters re-evaluate `engine.state.isReady`.
+            let disconnectCompleted = DispatchSemaphore(value: 0)
+            let droppedOnce = Mutex(false)
+            let stateCancellable = driverKitEngine.statePublisher.sink { state in
+                guard state == .connected else { return }
+                let shouldDrop = droppedOnce.withLock { alreadyDropped in
+                    guard !alreadyDropped else { return false }
+                    alreadyDropped = true
+                    return true
+                }
+                guard shouldDrop else { return }
+                Task.detached(priority: .high) {
+                    await driverKitEngine.stop()
+                    disconnectCompleted.signal()
+                }
+            }
+            defer { stateCancellable.cancel() }
+
+            instances.startHosts()
+            let waitResult = disconnectCompleted.wait(timeout: .now() + .seconds(10))
+            #expect(waitResult == .success)
+
+            // Give the waiters a turn on MainActor to observe the disconnect and
+            // enqueue recovery before activating the recovery host(s).
+            try await Task.sleep(for: .milliseconds(50))
+            instances.startHosts()
+
+            let firstEngine = try #require(try await firstWake.value)
+            let secondEngine = try #require(try await secondWake.value)
+            defer {
+                manager.endDriverKitCacheDemand(for: firstEngine)
+                manager.endDriverKitCacheDemand(for: secondEngine)
+            }
+
+            #expect(firstEngine === driverKitEngine)
+            #expect(secondEngine === driverKitEngine)
+            #expect(instances.count == 2, "concurrent waiters after a transient disconnect must share one recovery file service instance")
+            #expect(driverKitEngine.state == .connected)
         }
     }
 }
