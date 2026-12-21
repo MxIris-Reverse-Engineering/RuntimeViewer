@@ -272,4 +272,28 @@ struct SourceResolverReadinessTests {
         #expect(catalog.endedUsing.count == 2)
         #expect(catalog.endedUsing.last === readyEngine)
     }
+
+    @Test("Cancellation during DriverKit preparation propagates as CancellationError (mapped to .cancelled, not .sourceUnavailable)")
+    func driverKitPreparationCancellationMapsToCancelled() async {
+        let placeholder = TestEngines.driverKit(engineID: "engine.driverkit.cancelled")
+        let catalog = StaticSourceCatalog(
+            snapshot: .grouping(systemEngines: [placeholder]),
+            prepareHandler: { _ in throw CancellationError() }
+        )
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .seconds(5), retryInterval: .milliseconds(50))
+        )
+        let executor = CommandExecutor(sourceResolver: resolver)
+
+        do {
+            _ = try await executor.execute(.listImages(ListImagesCommand(source: .driverKit)))
+            Issue.record("expected cancelled DriverKit preparation to fail")
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .cancelled)
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+    }
 }

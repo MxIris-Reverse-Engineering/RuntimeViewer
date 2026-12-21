@@ -232,12 +232,14 @@ extension LocalEngineManagerSuites {
             await manager.waitForMacCatalystLaunch()
             #expect(manager.systemRuntimeEngines.map(\.source) == [.local, .macCatalystClient, .driverKitCache])
 
+            let initialEngineID = try #require(manager.currentDriverKitCacheRuntimeEngine).engineID
             async let firstRequest = manager.prepareDriverKitCacheEngine()
             async let secondRequest = manager.prepareDriverKitCacheEngine()
             let (firstEngine, secondEngine) = try await (firstRequest, secondRequest)
 
             let readyEngine = try #require(firstEngine)
             #expect(secondEngine === readyEngine)
+            #expect(readyEngine.engineID == initialEngineID, "standalone in-process load must keep the placeholder engineID reported by `sources`")
             #expect(readyEngine.source == .driverKitCache)
             #expect(readyEngine.state == .localOnly)
             #expect(!(await readyEngine.forwardsRequests))
@@ -349,21 +351,157 @@ extension LocalEngineManagerSuites {
             #expect(manager.currentDriverKitCacheRuntimeEngine == nil)
             #expect(!manager.systemRuntimeEngines.contains { $0.source == .driverKitCache })
         }
+
+        @Test("Concurrent wakeups after suspend or unexpected disconnect spawn only one file service instance")
+        func concurrentWakeupsSpawnSingleFileServiceInstance() async throws {
+            let instances = DriverKitFileServiceInstances(startsHosts: false)
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            // First wake and connect, then suspend so `state == .disconnected(error: nil)`.
+            let initialWake = Task { try await manager.prepareDriverKitCacheEngine() }
+            try await Task.sleep(for: .milliseconds(30))
+            instances.startHosts()
+            _ = try await initialWake.value
+            #expect(instances.count == 1)
+
+            await manager.suspendFileEngine(driverKitEngine)
+            #expect(driverKitEngine.state == .disconnected(error: nil))
+
+            // Two concurrent CLI wakeups while suspended (and before `connect` sets `.connecting`).
+            let firstWake = Task { try await manager.beginDriverKitCacheDemand() }
+            let secondWake = Task { try await manager.beginDriverKitCacheDemand() }
+            try await Task.sleep(for: .milliseconds(50))
+            instances.startHosts()
+            let (firstEngine, secondEngine) = try await (firstWake.value, secondWake.value)
+            #expect(firstEngine === driverKitEngine)
+            #expect(secondEngine === driverKitEngine)
+            #expect(instances.count == 2, "concurrent wakeups after suspend must share one file service instance")
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+
+            // Now simulate an unexpected disconnect (not suspended) and wake concurrently again.
+            await driverKitEngine.stop()
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            let thirdWake = Task { try await manager.beginDriverKitCacheDemand() }
+            let fourthWake = Task { try await manager.beginDriverKitCacheDemand() }
+            try await Task.sleep(for: .milliseconds(50))
+            instances.startHosts()
+            let (thirdEngine, fourthEngine) = try await (thirdWake.value, fourthWake.value)
+            #expect(thirdEngine === driverKitEngine)
+            #expect(fourthEngine === driverKitEngine)
+            #expect(instances.count == 3, "concurrent wakeups after unexpected disconnect must share one file service instance")
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+            manager.endDriverKitCacheDemand(for: driverKitEngine)
+        }
+
+        @Test("suspendFileEngine refuses to suspend DriverKit while a CLI demand lease is active")
+        func suspendWhileDemandLeaseIsActiveIsIgnored() async throws {
+            let instances = DriverKitFileServiceInstances()
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(await manager.beginDriverKitCacheDemand())
+            defer { manager.endDriverKitCacheDemand(for: driverKitEngine) }
+
+            await manager.suspendFileEngine(driverKitEngine)
+
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(driverKitEngine.state == .connected)
+        }
+
+        @Test("Terminating DriverKit while a file-service wakeup is in flight stops the engine and does not leave a live connection")
+        func terminatingDuringFileServiceWakeupStopsEngine() async throws {
+            let instances = DriverKitFileServiceInstances(startsHosts: false)
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(manager.currentDriverKitCacheRuntimeEngine)
+
+            let wakeTask = Task { try await manager.beginDriverKitCacheDemand() }
+            try await Task.sleep(for: .milliseconds(30))
+            manager.terminateRuntimeEngine(for: .driverKitCache)
+            instances.startHosts()
+
+            do {
+                _ = try await wakeTask.value
+                Issue.record("expected wakeup of a terminated DriverKit engine to fail")
+            } catch is CancellationError {
+                // expected
+            } catch {
+                // also acceptable if underlying connection stopped first
+            }
+            #expect(manager.currentDriverKitCacheRuntimeEngine == nil)
+            #expect(!manager.systemRuntimeEngines.contains { $0 === driverKitEngine })
+            #expect(driverKitEngine.state == .disconnected(error: nil))
+        }
     }
 }
 
 @MainActor
 private final class DriverKitFileServiceInstances {
     private var hosts: [RuntimeFileServiceHost] = []
+    private var waitingHosts: [RuntimeFileServiceHost] = []
+    private let startsHosts: Bool
+
+    init(startsHosts: Bool = true) {
+        self.startsHosts = startsHosts
+    }
 
     var count: Int { hosts.count }
 
     func credential(for file: RuntimeFile) throws -> RuntimeConnectionCredential? {
         let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
         let host = RuntimeFileServiceHost(connection: listener)
-        host.activate()
+        if startsHosts {
+            host.activate()
+        } else {
+            waitingHosts.append(host)
+        }
         hosts.append(host)
         return .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+    }
+
+    func startHosts() {
+        for host in waitingHosts {
+            host.activate()
+        }
+        waitingHosts.removeAll()
     }
 
     func stopAll() async {
