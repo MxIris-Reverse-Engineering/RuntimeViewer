@@ -459,7 +459,7 @@ C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（
    - 证据：Python 校验 4 份 Wiki 的 52 条内部页名与锚点链接，0 错误；6 份文档均已同步并提交。
 
 C2. **检查点：全量构建与真实场景端到端验收** —— 依赖：步骤 1–7
-   - 验收：按项目配方完成 App 构建（Tuist / 原生工程验证通过）与三个包的测试，在独立 CLI 实测 `runtime-viewer-cli sources`、`images --source driverkit`、`objects --source driverkit --image DriverKit`、`interface --source driverkit --image libswiftCore ...`，并确认 App 内切换 **My Mac (DriverKit)** 与打开 `.dext` 文件正常 → 全部退出码 0、真实数据输出正确；界面手测项若未启动用户桌面 App 则明确标注「要你看」
+   - 验收：按项目配方完成 App 构建（Tuist / 原生工程验证通过）与三个包的测试，在独立 CLI 实测 `runtime-viewer-cli sources`、`images --source driverkit`、`types --source driverkit --image libswiftCore`、`interface Swift.Optional --source driverkit --image libswiftCore`，并确认 App 内切换 **My Mac (DriverKit)** 与打开 `.dext` 文件正常 → 全部退出码 0、真实数据输出正确；界面手测项若未启动用户桌面 App 则明确标注「要你看」
    - 证据：
 
 ## 实测结果

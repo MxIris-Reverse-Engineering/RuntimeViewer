@@ -2,12 +2,12 @@
 name: runtime-viewer-cli
 description: >-
   Reading Objective-C and Swift interfaces, class hierarchies and member addresses from a live
-  runtime — this Mac, Mac Catalyst, an attached process, a Bonjour peer — with
-  runtime-viewer-cli, RuntimeViewer's command-line tool: images, types, search, interface,
-  members, specialize, export, callers, callees, references, symbolicate, functions,
-  disassemble, sources, attach and its background host. Read before running it. Triggers on
-  runtime-viewer-cli, RuntimeViewer CLI, "export this framework's headers", "who calls this
-  method", "disassemble this method".
+  runtime or this Mac's DriverKit shared cache — this Mac, Mac Catalyst, DriverKit, an attached
+  process, a Bonjour peer — with runtime-viewer-cli, RuntimeViewer's command-line tool: images,
+  types, search, interface, members, specialize, export, callers, callees, references,
+  symbolicate, functions, disassemble, sources, attach and its background host. Read before
+  running it. Triggers on runtime-viewer-cli, RuntimeViewer CLI, "export this framework's
+  headers", "who calls this method", "disassemble this method".
 ---
 
 # runtime-viewer-cli
@@ -18,10 +18,12 @@ server, driven from a shell or a script: list images and types, print a type's O
 Swift interface, its hierarchy, relationships and member addresses, specialize a generic Swift
 type, or export every interface of an image to disk — as text or as JSON.
 
-**It reads a live runtime, never a file at rest.** Every answer comes from a process running
-now: this Mac's local runtime, its Mac Catalyst runtime, a process you attach to, or another
-RuntimeViewer reached over Bonjour. So every answer — declarations and addresses alike — belongs
-to the OS build those processes run. It cannot read an archived dyld shared cache of another OS
+**It reads this Mac's live runtimes and installed DriverKit shared cache, never arbitrary files
+at rest.** Answers come from a process running now — this Mac's local runtime, its Mac Catalyst
+runtime, a process you attach to, or another RuntimeViewer reached over Bonjour — or from this
+Mac's own DriverKit dyld shared cache (`--source driverkit`, loaded on demand without cross
+references). Every answer — declarations and addresses alike — belongs to the OS build of that
+host. It cannot read files opened in File Mode, an archived dyld shared cache of another OS
 version, or a binary built for another platform; use a static Mach-O reader for those, such as
 the `swift-section` CLI (the `swift-section-cli` skill of the `swift-section` plugin).
 
@@ -90,7 +92,7 @@ others, or name one with `--image`, which loads it. A target is `-[Class selecto
 leading underscore, or an unslid `0x…` address, which needs `--image`. Addresses in and out
 are unslid, as IDA and `dyld_info` show them. `--json` rows carry hexadecimal-string
 addresses and the same fields as the MCP tools; `isComplete: false` means `--limit` cut the
-result short. A file source cannot answer (`crossReferencesUnavailable`).
+result short. A file source or `--source driverkit` cannot answer (`crossReferencesUnavailable`).
 
 **`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` exist in
 official builds only** — the tool inside a released app. A tool built from the public sources
@@ -181,6 +183,7 @@ function and without modules: `Visitor #1 in TableDataSource.performDrop(to:)`. 
 |---|---|
 | `local` (default) | The local runtime of the host |
 | `catalyst` | The Mac Catalyst runtime. With RuntimeViewer running it is the app's own and needs nothing else; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app |
+| `driverkit` (alias `driverkitcache`) | This Mac's DriverKit dyld shared cache (`My Mac (DriverKit)`), listed when a readable DriverKit cache is installed and loaded on demand. When the app is the host, it wakes a dedicated file service instance and suspends it 30 s after the last CLI request finishes (while no window is on it); in a standalone host it loads in-process until the host exits. Cannot be detached; cross references report `crossReferencesUnavailable` |
 | `pid:<n>` | A process attached earlier, by process identifier |
 | `process:<name>` | A process attached earlier, by name, case-insensitively; several matches are an error that lists their `pid:` selectors |
 | `engine:<id>` | Any engine the host knows — Bonjour peers and the engines they forward; the identifier changes when the peer reconnects |
