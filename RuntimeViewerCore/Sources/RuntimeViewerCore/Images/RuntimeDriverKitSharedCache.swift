@@ -49,7 +49,10 @@ public enum RuntimeDriverKitSharedCache {
     static func hostDyldSharedCacheFileURL() -> URL? {
         #if canImport(Darwin)
         typealias DyldSharedCacheFilePathFunction = @convention(c) () -> UnsafePointer<CChar>?
-        guard let symbol = dlsym(RTLD_DEFAULT, "dyld_shared_cache_file_path") else {
+        // `RTLD_DEFAULT` is `#define RTLD_DEFAULT ((void *) -2)` in `<dlfcn.h>`,
+        // which Swift's Clang importer does not expose directly.
+        let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let symbol = dlsym(rtldDefault, "dyld_shared_cache_file_path") else {
             return nil
         }
         let filePathFunction = unsafeBitCast(symbol, to: DyldSharedCacheFilePathFunction.self)
