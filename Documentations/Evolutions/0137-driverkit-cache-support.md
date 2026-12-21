@@ -1,6 +1,6 @@
-# Draft - 支持本机 DriverKit dyld shared cache
+# 0137 - 支持本机 DriverKit dyld shared cache
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-21
 - **最后更新**: 2026-12-21
@@ -8,7 +8,7 @@
 - **关联提案**: [0069](0069-file-mode.md)（文件模式：复用其 `RuntimeFile`、`RuntimeFileImageCatalog`、`RuntimeViewerFileService` 与停放机制）、[0081](0081-shared-cache-images-across-engines.md)（系统共享缓存跨 engine 共享边界：DriverKit cache 独立于 macOS / Mac Catalyst 缓存）、[0061](0061-derived-data.md)（派生数据身份与清理规则）、[0033](0033-runtime-bookmark-scope.md)（新来源的稳定持久化身份）、[0035](0035-cli-multi-source-and-app-host.md)（命令行多来源与 App 充当宿主）
 - **实现分支 / PR**: `feature/driverkit-cache-support`（从 `next` 切）
 - **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Indexing-and-Derived-Data.md](../Wiki/Indexing-and-Derived-Data.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、`AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md`
-- **网页版**: `draft-driverkit-cache-support.html`
+- **网页版**: `0137-driverkit-cache-support.html`
 
 ## 摘要
 
@@ -516,3 +516,4 @@ C2. **检查点：全量构建与真实场景端到端验收**（已完成） �
 | 2026-12-21 | Accepted | 用户批准，开始实现；实现方式选定在当前会话直接完成（不每步派 subagent），按带验收步骤推进。 |
 | 2026-12-21 | 多轮自审与回归修复 | 独立审查发现并修复多处并发与边界缺陷：改用 `dyld_shared_cache_file_path()` 进程级缓存避免重开 macOS 共享缓存、CLI 引入活跃租约（`beginUsing`/`endUsing` 与 `acquire`/`release`）防止长命令中途停放、同步去重并发唤醒并实现断连前 `stop()` 自愈、消除 `suspendFileEngine` 异步挂起窗口与终止竞态、独立 CLI 保留占位 `engineID`、透传 `CancellationError`、同步 `AgentPlugins/runtime-viewer` 至 `1.9.0` 并补齐所有永久回归测试。 |
 | 2026-12-21 | 文档同步与阶段完成 | 全部 7 步与 C1/C2 检查点已通过；已同步 4 篇 Wiki、2 份使用指南与 CLI 插件文档，评估确认无需新增独立使用指南或术语表条目。提案保持 `In Progress` 与未编号状态，准备先本地合入常驻检出供用户试用，正式编号与收尾留待 `finish-feature`。 |
+| 2026-12-21 | Implemented | 用户验收后正式收尾，取号 `0137` 并落进 `next`。不另写独立使用指南或实现说明：本机 DriverKit 缓存来源、`.dext` 自动配对、`--source driverkit` 与派生数据规则已同步进既有的 `Documentations/Guides/FileMode.md`、`CommandLineInterface.md`、4 篇 Wiki 用户手册及 CLI 插件（`1.9.0`），实现细节已记入本提案详细设计；未引入新的项目自造术语，术语表 `Documentations/Glossary.md` 不变。三条后续项已登记进 `Documentations/Evolutions/README.md` 的「暂缓的后续项」。 |

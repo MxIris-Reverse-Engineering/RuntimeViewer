@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 支持本机 DriverKit dyld shared cache</title>
+<title>0137 - 支持本机 DriverKit dyld shared cache</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,13 +177,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 支持本机 DriverKit dyld shared cache</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0137</span></p>
+  <h1><span class="proposal-number">0137</span> 支持本机 DriverKit dyld shared cache</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-driverkit-cache-support.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0137-driverkit-cache-support.md</code></dd></div>
   </dl>
 </header>
 
@@ -213,10 +213,10 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="status-note">
   <h2>当前进展</h2>
   <div class="callout callout-note">
-    <p class="callout-title">实现与多轮自审已完成，待用户试用后正式收尾</p>
+    <p class="callout-title">已于 2026-12-21 落地为 0137（Implemented）</p>
     <ul>
-      <li>全部 7 个落地步骤及检查点 C1、C2 已完成并通过自动化回归测试与官方配置 Tuist App 构建。</li>
-      <li>提案按约定保持 <code>In Progress</code> 与未编号状态；代码先在本地合入常驻检出（不推送 <code>next</code>）供人工核验桌面界面效果，确认无误后再经 <code>finish-feature</code> 编号与正式收尾。</li>
+      <li>全部 7 个落地步骤及检查点 C1、C2 已完成，经过 3 轮全覆盖独立审查、348 条自动化回归测试与官方配置 Tuist App 构建验证，并合入 <code>next</code>。</li>
+      <li>用户手册（4 篇 Wiki）、2 份使用指南、CLI 插件（<code>1.9.0</code>）与后续项索引已同批同步完成。</li>
     </ul>
   </div>
 </section>
@@ -524,7 +524,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>7 条，最近一条：2026-12-21 文档同步与阶段完成</summary>
+    <summary>8 条，最近一条：2026-12-21 Implemented</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -537,6 +537,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准，开始实现；在当前会话按带验收步骤直接推进。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>多轮自审与回归修复</td><td>独立审查发现并修复多处并发与边界缺陷：改用 <code>dyld_shared_cache_file_path()</code> 进程级缓存避免重开 macOS 共享缓存、CLI 引入活跃租约防止长命令中途停放、同步去重并发唤醒与断连自愈、消除 <code>suspendFileEngine</code> 挂起窗口与终止竞态、独立 CLI 保留占位 <code>engineID</code>、透传 <code>CancellationError</code>、同步 <code>AgentPlugins/runtime-viewer</code> 至 <code>1.9.0</code> 并补齐所有永久回归测试。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>文档同步与阶段完成</td><td>全部 7 步与 C1/C2 检查点已通过；已同步 4 篇 Wiki、2 份使用指南与 CLI 插件文档，无需新增独立指南或术语表条目。提案保持 <code>In Progress</code> 与未编号状态，先本地合入常驻检出供试用。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>Implemented</td><td>用户验收后正式收尾，取号 <code>0137</code> 并落进 <code>next</code>。不另写独立使用指南或实现说明，未引入新的项目自造术语（术语表不变），三条后续项已登记进提案索引。</td></tr>
         </tbody>
       </table>
       </div>
