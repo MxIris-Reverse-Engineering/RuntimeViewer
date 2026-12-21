@@ -5,6 +5,9 @@ import MachOKitExtensions
 import MachODependencies
 import CPlusPlusSymbols
 import Semantic
+#if MachOKernelCache
+import MachOKernelCache
+#endif
 
 /// An image's C++ classes and namespaces, read through MachOKitExtensions:
 /// the scope tree `CPlusPlusSymbolIndexStore` sorts the image's C++ symbols
@@ -400,12 +403,14 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
             declaration.virtualTableAddress = tables.first(where: \.isPrimary).map { address(forOffset: $0.addressPointOffset) }
             #if MachOKernelCache
             switch polymorphicClass.metadataKind {
-            case .itaniumRTTI:
+            case .runtimeTypeInformation:
                 declaration.metadataOrigin = .itaniumRTTI
             case .ioKitMetaClass:
                 declaration.metadataOrigin = .ioKitMetaClass
             case .virtualTableSymbol:
                 declaration.metadataOrigin = .virtualTableSymbol
+            default:
+                declaration.metadataOrigin = .itaniumRTTI
             }
             declaration.instanceSize = polymorphicClass.instanceSize
             declaration.isRecoveredFromTypeInfoOnly = declaration.metadataOrigin == .itaniumRTTI && !polymorphicClass.hasTypeInfoSymbol
