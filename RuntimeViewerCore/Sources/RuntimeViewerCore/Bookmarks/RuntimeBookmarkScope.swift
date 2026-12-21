@@ -82,6 +82,9 @@ extension RuntimeBookmarkScope {
         /// first framework chosen: loading that framework again, in another
         /// instance or on another launch, brings its bookmarks back.
         case frameworkInstance(path: String)
+
+        /// This Mac's built-in DriverKit dyld shared cache.
+        case driverKitCache
     }
 }
 
@@ -97,6 +100,7 @@ extension RuntimeBookmarkScope.Identity {
         case bonjour
         case file
         case frameworkInstance
+        case driverKitCache
     }
 
     public var kind: Kind {
@@ -109,12 +113,13 @@ extension RuntimeBookmarkScope.Identity {
         case .bonjour: .bonjour
         case .file: .file
         case .frameworkInstance: .frameworkInstance
+        case .driverKitCache: .driverKitCache
         }
     }
 
     public var role: RuntimeSource.Role? {
         switch self {
-        case .local, .file, .frameworkInstance: nil
+        case .local, .file, .frameworkInstance, .driverKitCache: nil
         case .remote(_, let role), .localSocket(_, let role), .injectedTCP(_, let role): role
         case .directTCP(_, _, let role), .bonjour(_, _, let role): role
         }
@@ -164,7 +169,7 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
     /// The kind-specific tail of ``rawValue``.
     private var remainder: String {
         switch self {
-        case .local:
+        case .local, .driverKitCache:
             return ""
         case .remote(let identifier, _), .localSocket(let identifier, _), .injectedTCP(let identifier, _):
             return identifier
@@ -239,6 +244,10 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
         case .frameworkInstance:
             guard roleToken.isEmpty, !remainder.isEmpty else { return nil }
             self = .frameworkInstance(path: remainder)
+
+        case .driverKitCache:
+            guard roleToken.isEmpty, remainder.isEmpty else { return nil }
+            self = .driverKitCache
         }
     }
 
@@ -391,6 +400,9 @@ extension RuntimeBookmarkScope {
 
         case .frameworkInstance(_, let frameworkURL, _):
             return .identified(.frameworkInstance(path: frameworkURL.standardizedFileURL.path))
+
+        case .driverKitCache:
+            return .identified(.driverKitCache)
         }
     }
 

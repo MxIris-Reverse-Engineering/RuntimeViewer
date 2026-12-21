@@ -128,6 +128,19 @@ struct FileEngineTests {
         }
     }
 
+    @Test("an engine made for the DriverKit shared cache forwards from the start and supports search preparation")
+    func engineForDriverKitCacheForwardsFromTheStart() async throws {
+        let engine = RuntimeEngine(source: .driverKitCache, engineID: "FileEngineTests.driverKitHandle")
+
+        #expect(await engine.forwardsRequests)
+        #expect(engine.preparesImagesForSearch)
+        #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .driverKitCache))
+        #expect(engine.bookmarkScope == .identified(.driverKitCache))
+        await #expect(throws: (any Error).self) {
+            _ = try await engine.objects(in: Self.testBundleBinaryPath)
+        }
+    }
+
     // MARK: - Reading the same image both ways
 
     @Test("the file engine lists what the in-process engine lists for the same image")

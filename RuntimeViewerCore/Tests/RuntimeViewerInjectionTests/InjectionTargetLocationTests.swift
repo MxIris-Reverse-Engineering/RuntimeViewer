@@ -96,4 +96,15 @@ struct InjectionTargetLocationTests {
         )
         #expect(!engine(for: source).injectionTargetsRunOnThisMachine)
     }
+
+    @Test("The DriverKit shared cache has no processes to inject into")
+    func driverKitCacheCannotInject() async {
+        let driverKitEngine = engine(for: .driverKitCache)
+        #expect(!driverKitEngine.injectionTargetsRunOnThisMachine)
+        let availability = await driverKitEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .driverKitCache, got \(availability)")
+            return
+        }
+    }
 }

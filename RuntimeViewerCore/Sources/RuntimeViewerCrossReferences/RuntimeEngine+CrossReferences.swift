@@ -171,7 +171,11 @@ extension RuntimeEngine {
         guard RuntimeCrossReferences.isAvailable else {
             throw RuntimeCrossReferenceError.unavailableInThisBuild
         }
-        guard case .file = source else { return }
-        throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
+        switch source {
+        case .file, .driverKitCache:
+            throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
+        default:
+            return
+        }
     }
 }

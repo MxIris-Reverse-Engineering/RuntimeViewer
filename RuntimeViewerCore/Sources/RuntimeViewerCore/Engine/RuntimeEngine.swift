@@ -324,11 +324,12 @@ public actor RuntimeEngine {
     private var forwardsToServiceProcess: Bool
 
     /// Whether a credential moves `source`'s work into another process. Only
-    /// `.local`, `.file` and `.frameworkInstance` are identities rather than
-    /// transports; every other source names its transport through `remoteRole`.
+    /// `.local`, `.file`, `.frameworkInstance` and `.driverKitCache` are
+    /// identities rather than transports; every other source names its
+    /// transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .file, .frameworkInstance:
+        case .local, .file, .frameworkInstance, .driverKitCache:
             return true
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             return false
@@ -378,10 +379,11 @@ public actor RuntimeEngine {
         pushesRuntimeData: Bool = true,
         bookmarkScope: RuntimeBookmarkScope? = nil,
     ) {
-        // A file, or frameworks loaded into an instance: the work happens in
-        // a process of its own from the moment the engine exists.
+        // A file, frameworks loaded into an instance, or this Mac's DriverKit
+        // shared cache: the work happens in a process of its own from the
+        // moment the engine exists.
         let worksInAnotherProcess = switch source {
-        case .file, .frameworkInstance: true
+        case .file, .frameworkInstance, .driverKitCache: true
         default: false
         }
         self.init(

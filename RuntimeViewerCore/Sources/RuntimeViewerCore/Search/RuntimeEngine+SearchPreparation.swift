@@ -18,7 +18,7 @@ extension RuntimeEngine {
     /// Catalyst service and helper carry.
     public nonisolated var preparesImagesForSearch: Bool {
         switch source {
-        case .local, .file, .frameworkInstance:
+        case .local, .file, .frameworkInstance, .driverKitCache:
             return true
         case .remote(_, let identifier, _):
             return identifier == .macCatalyst

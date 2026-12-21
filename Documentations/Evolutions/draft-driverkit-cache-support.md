@@ -1,6 +1,6 @@
 # Draft - 支持本机 DriverKit dyld shared cache
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-21
 - **最后更新**: 2026-12-21
