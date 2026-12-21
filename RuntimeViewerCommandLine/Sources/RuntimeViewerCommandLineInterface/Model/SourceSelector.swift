@@ -12,6 +12,8 @@ public enum SourceSelector: Hashable, Sendable {
     case macCatalyst
     /// This Mac's DriverKit dyld shared cache, read from disk on demand.
     case driverKit
+    /// This Mac's active boot kernelcache, read from disk on demand (official builds only).
+    case kernel
     /// A process the host injected into, addressed by process identifier.
     case attachedProcess(processIdentifier: Int32)
     /// A process the host injected into, addressed by name.
@@ -36,6 +38,9 @@ extension SourceSelector: LosslessStringConvertible {
             return
         case "driverkit", "driverkitcache":
             self = .driverKit
+            return
+        case "kernel", "kernelcache":
+            self = .kernel
             return
         default:
             break
@@ -65,6 +70,8 @@ extension SourceSelector: LosslessStringConvertible {
             return "catalyst"
         case .driverKit:
             return "driverkit"
+        case .kernel:
+            return "kernel"
         case .attachedProcess(let processIdentifier):
             return "pid:\(processIdentifier)"
         case .attachedProcessNamed(let name):

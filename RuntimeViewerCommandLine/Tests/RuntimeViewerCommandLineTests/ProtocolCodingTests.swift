@@ -12,14 +12,14 @@ struct ProtocolCodingTests {
     static let sampleCommands: [Command] = [
         .listImages(ListImagesCommand(source: .local, loadedOnly: true, query: "objc")),
         .loadImage(LoadImageCommand(imagePath: "/usr/lib/libobjc.A.dylib")),
-        .listTypes(ListTypesCommand(image: "libobjc.A", kinds: [.objcClass, .swiftStruct])),
-        .searchTypes(SearchTypesCommand(image: nil, query: "^NS", isRegularExpression: true)),
+        .listTypes(ListTypesCommand(image: "libobjc.A", kinds: [.objcClass, .swiftStruct, .cPlusPlusClass], includesCPlusPlusObjects: true)),
+        .searchTypes(SearchTypesCommand(image: nil, query: "^NS", isRegularExpression: true, kinds: [.cPlusPlusNamespace], includesCPlusPlusObjects: true)),
         .interface(InterfaceCommand(source: .macCatalyst, image: "AppKit", typeName: "NSView", options: .full)),
-        .hierarchy(HierarchyCommand(typeName: "NSView")),
+        .hierarchy(HierarchyCommand(source: .kernel, image: "com.apple.iokit.IOSurface", typeName: "IOSurfaceRoot")),
         .relationships(RelationshipsCommand(typeName: "NSCoding")),
         .memberAddresses(MemberAddressesCommand(typeName: "NSObject", memberName: "init")),
         .specialize(SpecializeCommand(source: .attachedProcess(processIdentifier: 42), image: "Foo", typeName: "Box", arguments: ["Element": "Int"], listOnly: false, options: .application)),
-        .export(ExportCommand(source: .engine(identifier: "abc"), image: "libobjc.A", outputDirectory: "/tmp/out", objcLayout: .directory, swiftLayout: .single, includeMetadata: false)),
+        .export(ExportCommand(source: .engine(identifier: "abc"), image: "libobjc.A", outputDirectory: "/tmp/out", objcLayout: .directory, swiftLayout: .single, cPlusPlusLayout: .directory, includesCPlusPlusObjects: true, includeMetadata: false)),
         .callers(CallersCommand(source: .local, target: "-[NSWindow makeKeyAndOrderFront:]", image: "AppKit", scope: .image, receiverClassName: "NSWindow", limit: 10)),
         .callers(CallersCommand(target: "makeKeyAndOrderFront:", isSelector: true)),
         .callees(CalleesCommand(target: "0x1880a1000", image: "AppKit", includesRuntimeHelperCalls: true, limit: 5)),
@@ -48,7 +48,7 @@ struct ProtocolCodingTests {
         .memberAddresses(MemberAddressesResult(typeInfo: sampleTypeInfo, members: [MemberAddress(name: "init", kind: "Method", symbolName: "-[NSObject init]", address: "0x1")])),
         .specializationParameters(SpecializationParametersResult(typeInfo: sampleTypeInfo, parameters: [SpecializationParameter(name: "Element", displayDescription: "Element", candidates: [SpecializationCandidate(displayName: "Int", imagePath: "/usr/lib/swift/libswiftCore.dylib", imageName: "libswiftCore", kind: "struct", isGeneric: false)])])),
         .specialized(SpecializedInterfaceResult(typeInfo: sampleTypeInfo, interfaceText: "struct Box<Int> {}", warnings: ["layout"])),
-        .export(ExportResult(imagePath: "/usr/lib/libobjc.A.dylib", imageName: "libobjc.A", outputDirectory: "/tmp/out", succeeded: 10, failed: 1, objcCount: 10, swiftCount: 0, totalDuration: 1.5)),
+        .export(ExportResult(imagePath: "/usr/lib/libobjc.A.dylib", imageName: "libobjc.A", outputDirectory: "/tmp/out", succeeded: 12, failed: 1, objcCount: 10, swiftCount: 0, cPlusPlusCount: 2, totalDuration: 1.5)),
         .crossReferences(CrossReferencesResult(subject: "-[NSObject release]", references: [
             RuntimeCrossReferenceRow(RuntimeCrossReference(
                 referencingFunction: RuntimeFunctionReference(imagePath: "/usr/lib/libobjc.A.dylib", address: 0x1_8000_0000, displayName: "objc_storeStrong", symbolName: "_objc_storeStrong", member: nil, foldedSymbolCount: 0),
@@ -78,6 +78,7 @@ struct ProtocolCodingTests {
             SourceHost(hostIdentifier: "host.local", hostName: "This Mac", sources: [
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),
                 SourceInfo(engineIdentifier: "engine.driverkit", displayName: "My Mac (DriverKit)", kind: .driverKit, selector: .driverKit, stableIdentity: "v1:driverKitCache::", isConnected: false),
+                SourceInfo(engineIdentifier: "engine.kernel", displayName: "My Mac (Kernel)", kind: .kernel, selector: .kernel, stableIdentity: "v1:kernelCache::", isConnected: false),
                 SourceInfo(engineIdentifier: "engine.finder", displayName: "Finder", kind: .attachedXPC, selector: .attachedProcess(processIdentifier: 550), stableIdentity: nil, isConnected: false),
             ]),
             SourceHost(hostIdentifier: "host.phone", hostName: "iPhone", sources: [
@@ -152,15 +153,16 @@ struct ProtocolCodingTests {
         #expect(decoded == .welcome(welcome))
     }
 
-    @Test("DriverKit source support bumped the CLI protocol version to 6")
-    func protocolVersionIsSix() {
-        #expect(CommandLineProtocol.version == 6)
+    @Test("Kernel source and C++ support bumped the CLI protocol version to 7")
+    func protocolVersionIsSeven() {
+        #expect(CommandLineProtocol.version == 7)
     }
 
     @Test("Source selectors parse from and print to their textual form", arguments: [
         ("local", SourceSelector.local),
         ("catalyst", .macCatalyst),
         ("driverkit", .driverKit),
+        ("kernel", .kernel),
         ("pid:1234", .attachedProcess(processIdentifier: 1234)),
         ("process:Finder", .attachedProcessNamed("Finder")),
         ("engine:ABC-123", .engine(identifier: "ABC-123")),
@@ -176,6 +178,11 @@ struct ProtocolCodingTests {
     @Test("DriverKit selector aliases parse to .driverKit", arguments: ["driverkit", "DriverKit", "driverkitcache", "DriverKitCache"])
     func driverKitSelectorAliases(text: String) {
         #expect(SourceSelector(text) == .driverKit)
+    }
+
+    @Test("Kernel selector aliases parse to .kernel", arguments: ["kernel", "Kernel", "kernelcache", "KernelCache"])
+    func kernelSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .kernel)
     }
 
     @Test("Malformed selectors are rejected", arguments: ["", "pid:", "pid:abc", "bogus", "process:", "engine:"])

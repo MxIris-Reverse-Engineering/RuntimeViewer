@@ -1,9 +1,17 @@
 import ArgumentParser
 import Foundation
+import RuntimeViewerCore
 
 /// Options every subcommand accepts.
 public struct GlobalOptions: ParsableArguments, Sendable {
-    @Option(name: .long, help: ArgumentHelp("Runtime source to inspect.", discussion: "local (default), catalyst, driverkit, pid:<number>, process:<name>, engine:<identifier>. `sources` lists what the host can serve; `attach` adds a process.", valueName: "selector"))
+    private static var sourceDiscussion: String {
+        if RuntimeKernelCache.isAvailable {
+            return "local (default), catalyst, driverkit, kernel, pid:<number>, process:<name>, engine:<identifier>. `sources` lists what the host can serve; `attach` adds a process."
+        }
+        return "local (default), catalyst, driverkit, pid:<number>, process:<name>, engine:<identifier>. `sources` lists what the host can serve; `attach` adds a process."
+    }
+
+    @Option(name: .long, help: ArgumentHelp("Runtime source to inspect.", discussion: GlobalOptions.sourceDiscussion, valueName: "selector"))
     public var source: SourceSelector = .local
 
     @Flag(name: .long, help: "Print the result as one JSON document.")

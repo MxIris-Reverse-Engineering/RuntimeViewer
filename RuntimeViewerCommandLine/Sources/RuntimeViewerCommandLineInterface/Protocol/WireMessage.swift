@@ -19,7 +19,13 @@ public enum CommandLineProtocol {
     /// - 6: the DriverKit shared cache source (`driverkit` / `SourceKind.driverKit`);
     ///   a version 5 client cannot decode `sources` listing it and a version 5
     ///   host cannot decode `--source driverkit`.
-    public static let version = 6
+    /// - 7: the Kernel cache source (`kernel` / `SourceKind.kernel`) and C++
+    ///   type inspection/export (`--include-cpp`, `cpp-class` /
+    ///   `cpp-class-template` / `cpp-namespace`, `export --cpp` and
+    ///   `ExportResult.cPlusPlusCount`); a version 6 client cannot decode
+    ///   `sources` listing `kernel` and a version 6 host cannot decode
+    ///   `--source kernel` or the C++ flags.
+    public static let version = 7
 }
 
 /// Version of the tool and of the host it starts.
