@@ -37,17 +37,20 @@ are marked in the sidebar; see
 ### C++
 
 An image's C++ classes and namespaces are listed beside its Objective-C and Swift objects — the
-classes its run-time type information shows, stripped ones included, and the classes and namespaces
-its symbols name. The specializations of a class template are gathered under one entry named after
+classes its run-time type information shows, stripped ones included, the classes and namespaces
+its symbols name, and (in official builds for Apple kernelcaches, standalone kernels and `.kext`
+binaries) non-RTTI kernel C++ classes recovered from IOKit `OSMetaClass` metadata and virtual
+tables. The specializations of a class template are gathered under one entry named after
 the template.
 
 A class prints as a pseudo-header: its bases, then the slots of each vtable in order, then its
 constructors and destructors, its other member functions, its variables and the types declared in it.
 A namespace prints its functions, variables and what is declared in it. Slot numbers, addresses, and
-whether a slot overrides or inherits its base's function are given in comments. Only what the binary
-records is printed: C++ binaries do not record access levels, whether a member is static, or most
-return types, so these are not shown. ⌘-click a base class to open it, even when it is in another
-image.
+whether a slot overrides or inherits its base's function are given in comments; IOKit classes show
+their `metaclass` address, instance `size` and `vtable` in the header comment instead of Itanium
+`typeinfo`. Only what the binary records is printed: C++ binaries do not record access levels,
+whether a member is static, or most return types, so these are not shown. ⌘-click a base class to
+open it, even when it is in another image or another kext.
 
 The type encodings of an image's Objective-C instance variables, properties and methods record the
 structs and unions they use, C and C++ alike. Wherever the image's C++ objects are listed, a struct or
@@ -69,10 +72,11 @@ classes, protocols and C structs of the data members are links too, and so are t
 in member functions' parameters. A type whose encoding cannot be told from C stays a C struct when
 another image defines it, such as the `Seconds` that WebKit's encodings take from WTF.
 
-C++ objects are listed in the sidebar, the jump bar and an image's page, but
-[Find](Find-and-Cross-References) and Open Quickly do not find them yet. So Find, Open Quickly, MCP
-and the [command-line tool](Command-Line-Interface) still show every struct and union of the type
-encodings as a C struct or union.
+C++ objects are listed in the sidebar, the jump bar, an image's page, and — when requested with
+`--include-cpp`, a `cpp-*` `--kind`, `--cpp`, or `--source kernel` — in the
+[command-line tool](Command-Line-Interface), while [Find](Find-and-Cross-References), Open Quickly
+and MCP do not index them yet. Find, Open Quickly, MCP, and CLI commands run without C++ enabled
+still show every struct and union of the type encodings as a C struct or union.
 
 ## Following Names
 

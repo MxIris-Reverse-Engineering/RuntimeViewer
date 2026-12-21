@@ -48,13 +48,13 @@
 
 ## 使用指南（Guides）
 
-- [`CommandLineInterface.md`](Guides/CommandLineInterface.md) —— `runtime-viewer-cli` 的命令一览、类型 / 镜像 / 来源的解析规则、必须遵守的契约（相对路径在客户端解析、Debug / Release 成对、host 空闲退出、退出码）、CLI host 的文件布局、App 优先与接管、attach 的前提与手动验证清单；交叉引用的六个子命令只在官方构建里，开源构建隐去并报 `crossReferencesUnavailable`。
+- [`CommandLineInterface.md`](Guides/CommandLineInterface.md) —— `runtime-viewer-cli` 的命令一览、类型 / 镜像 / 来源的解析规则（含 `--source kernel`、C++ 类型筛选与 `--cpp` 导出）、必须遵守的契约（相对路径在客户端解析、Debug / Release 成对、host 空闲退出、退出码）、CLI host 的文件布局、App 优先与接管、attach 的前提与手动验证清单；交叉引用的六个子命令与 `--source kernel` 只在官方构建里，开源构建隐去并报不可用错误。
 
-- [`FileMode.md`](Guides/FileMode.md) —— 从磁盘读 Mach-O 文件、`.app` / `.framework` 包、文件夹与 dyld shared cache：能打开什么、从哪打开，包和文件夹列出什么、只在用到时打开二进制，依赖 cache 怎么配对与更换，每个文件一个进程、无人使用 30 秒后停放，哪些功能不支持，文件 cache 的派生数据。
+- [`FileMode.md`](Guides/FileMode.md) —— 从磁盘读 Mach-O 文件、`.app` / `.framework` / `.kext` 包、文件夹、dyld shared cache 与（官方构建）Apple kernelcache：能打开什么、从哪打开，包和文件夹列出什么、只在用到时打开二进制，依赖 cache（含本机 Kernel Cache）怎么配对与更换，每个文件一个进程、无人使用 30 秒后停放，哪些功能不支持，文件 cache 的派生数据与 kernelcache 解压缓存。
 - [`JailbrokenDeviceInjection.md`](Guides/JailbrokenDeviceInjection.md) —— 注入越狱 iOS 设备上的进程：三条 entitlement 前提、网络方向是「设备连 Mac」（防火墙与虚拟机网络模式的要求）、越狱版必须在设备屏幕上、能注什么不能注什么，以及每条错误文案该怎么读。
 
-- [`TuistDevelopment.md`](Guides/TuistDevelopment.md) —— Tuist 开发 workspace（`RuntimeViewer-Tuist.xcworkspace`）：第一次使用与日常命令、必须用与原生锁文件相同的 Xcode、只能用 `RuntimeViewer macOS` scheme 构建 App、构建设置只写在 xcconfig 里、改原生工程时同批同步并跑 `./TuistScript.sh check`（逐项说明它查什么）、存放位置、与原生构建的已知差异，以及清单里各处绕开 Tuist 限制的写法为什么不能改；它是官方构建，四个本地包带 `SwiftDisassembler` trait；另有本地依赖模式（`--local-dependencies`，八个上游库从检出旁边那组链接编进去，其余照旧走缓存，没有包的测试），以及增删文件后自动重新生成（`./TuistScript.sh watch` 盯着本地包的文件集合与各清单，变了就 `generate`；同一检出的命令改为排队）。
-- [`LocalDependencies.md`](Guides/LocalDependencies.md) —— 本地依赖 workspace（`RuntimeViewer-Local.xcworkspace`，官方构建）：八个上游库（含私有的 swift-disassembler）改用本地检出、其余依赖照锁文件，什么时候开它、什么时候开 Debug workspace，`RunScript.sh` 怎么换过来，`.worktrees/` 下的八个链接与「包按目录名认」，不进仓库的锁文件从 Debug workspace 拷，为什么不用各个 `Package.swift` 里的本地开关代替它，以及 Tuist workspace 的同类模式。
+- [`TuistDevelopment.md`](Guides/TuistDevelopment.md) —— Tuist 开发 workspace（`RuntimeViewer-Tuist.xcworkspace`）：第一次使用与日常命令、必须用与原生锁文件相同的 Xcode、只能用 `RuntimeViewer macOS` scheme 构建 App、构建设置只写在 xcconfig 里、改原生工程时同批同步并跑 `./TuistScript.sh check`（逐项说明它查什么）、存放位置、与原生构建的已知差异，以及清单里各处绕开 Tuist 限制的写法为什么不能改；它是官方构建，四个本地包带 `SwiftDisassembler` 与 `MachOKernelCache` 两个 trait，七个常改上游包走源码编译；另有本地依赖模式（`--local-dependencies`，九个上游库从检出旁边那组链接编进去，其余照旧走缓存，没有包的测试），以及增删文件后自动重新生成（`./TuistScript.sh watch` 盯着本地包的文件集合与各清单，变了就 `generate`；同一检出的命令改为排队）。
+- [`LocalDependencies.md`](Guides/LocalDependencies.md) —— 本地依赖 workspace（`RuntimeViewer-Local.xcworkspace`，官方构建）：九个上游库（含私有的 swift-disassembler 与 MachOKernelCache）改用本地检出、其余依赖照锁文件，什么时候开它、什么时候开 Debug workspace，`RunScript.sh` 怎么换过来，`.worktrees/` 下的九个链接与「包按目录名认」，不进仓库的锁文件从 Debug workspace 拷，为什么不用各个 `Package.swift` 里的本地开关代替它，以及 Tuist workspace 的同类模式。
 
 ## 用户手册（Wiki）
 
