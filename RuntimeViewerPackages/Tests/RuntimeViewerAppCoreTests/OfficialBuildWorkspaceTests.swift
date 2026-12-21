@@ -133,12 +133,10 @@ struct OfficialBuildWorkspaceTests {
     @Test("a package of this repository declares every official trait and forwards it to RuntimeViewerCore", arguments: forwardingPackageNames)
     func packageForwardsTheTraits(_ packageName: String) throws {
         let manifest = try Self.manifestWithoutLineComments(ofPackageNamed: packageName)
-        let coreDependencyPattern = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\[[\s\S]*?\]"#
-        let coreDependencyRange = try #require(
-            manifest.range(of: coreDependencyPattern, options: .regularExpression),
+        let coreDependencyBlock = try #require(
+            Self.coreDependencyTraitsBlock(inManifest: manifest),
             "\(packageName) does not declare a traits list on ../RuntimeViewerCore"
         )
-        let coreDependencyBlock = String(manifest[coreDependencyRange])
         for traitName in Self.officialTraitNames {
             let declaration = #"\.trait\(\s*name:\s*""# + traitName + #"",\s*description:"#
             #expect(manifest.range(of: declaration, options: .regularExpression) != nil, "\(packageName) declares no \(traitName) trait")
@@ -187,11 +185,35 @@ struct OfficialBuildWorkspaceTests {
             .joined(separator: "\n")
     }
 
+    /// Extracts the balanced `[...]` traits list of `.package(path: "../RuntimeViewerCore", traits: [...])`.
+    private static func coreDependencyTraitsBlock(inManifest manifest: String) -> String? {
+        let prefixPattern = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\["#
+        guard let prefixRange = manifest.range(of: prefixPattern, options: .regularExpression) else {
+            return nil
+        }
+        var depth = 1
+        var cursor = prefixRange.upperBound
+        while cursor < manifest.endIndex {
+            let character = manifest[cursor]
+            if character == "[" {
+                depth += 1
+            } else if character == "]" {
+                depth -= 1
+                if depth == 0 {
+                    return String(manifest[prefixRange.lowerBound ... cursor])
+                }
+            }
+            cursor = manifest.index(after: cursor)
+        }
+        return nil
+    }
+
     /// How many times the manifest names `traitName` other than to declare it,
     /// to require it of a dependency, or to pass it on under the same trait.
     static func unconditionalTraitUses(inManifest manifest: String, traitName: String = "SwiftDisassembler") -> Int {
         var remainder = manifest
         let permittedForms = [
+            #"\.product\(\s*name:\s*""# + traitName + #"",\s*package:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
             #"\.trait\(\s*name:\s*""# + traitName + #"",\s*description:"#,
             #"\.trait\(\s*name:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
             #"\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)"#,
@@ -247,8 +269,10 @@ struct OfficialBuildTraitUseScanTests {
         ],
         .package(path: "../RuntimeViewerCore", traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]),
         .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
+        .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
         """
-        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest) == 0)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest, traitName: "SwiftDisassembler") == 0)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest, traitName: "MachOKernelCache") == 0)
     }
 
     @Test("turning the trait on for a dependency, or by default, is counted")
@@ -256,5 +280,6 @@ struct OfficialBuildTraitUseScanTests {
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"])"#) == 1)
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".default(enabledTraits: ["SwiftDisassembler"])"#) == 1)
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".package(path: "../RuntimeViewerCore", traits: [.trait(name: "SwiftDisassembler")])"#) == 1)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".product(name: "MachOKernelCache", package: "MachOKernelCache")"#, traitName: "MachOKernelCache") > 0)
     }
 }
