@@ -43,7 +43,7 @@ extension RuntimeEngine {
     nonisolated func loadImageForUser(at imagePath: String, reportProgress: @escaping @Sendable (RuntimeObjectsLoadingProgress) async -> Void) async throws {
         switch source {
         // Served by a process this build embeds, so it knows the load that reports progress.
-        case .local, .file, .frameworkInstance, .driverKitCache:
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache:
             try await loadImage(at: imagePath, onProgress: reportProgress)
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             try await loadImage(at: imagePath)

@@ -81,6 +81,32 @@ struct ContentPlaceholderViewModelTests {
         #expect(await pollUntil { recorder.placeholders.last == .noSelection })
         #expect(recorder.placeholders.contains(.readingFile(named: RuntimeSource.driverKitCache.description)))
     }
+
+    @Test("The Kernel cache engine shows Reading My Mac (Kernel) while connecting, then asks for a selection")
+    func kernelCacheBeingReadSaysSo() async throws {
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        let file = try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true"))
+        let engine = RuntimeEngine(source: .kernelCache, engineID: "content-placeholder-test.kernel")
+        let recorder = PlaceholderRecorder()
+        let subscription = ContentPlaceholderViewModel.placeholders(for: engine).subscribeOnNext { placeholder in
+            recorder.record(placeholder)
+        }
+        defer {
+            subscription.dispose()
+            Task { await host.stop() }
+        }
+        let credential = RuntimeConnectionCredential.xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+        let connecting = Task { try await engine.connect(credential: credential) }
+
+        #expect(await pollUntil { recorder.placeholders.last == .readingFile(named: RuntimeSource.kernelCache.description) })
+
+        host.activate()
+        try await connecting.value
+
+        #expect(await pollUntil { recorder.placeholders.last == .noSelection })
+        #expect(recorder.placeholders.contains(.readingFile(named: RuntimeSource.kernelCache.description)))
+    }
 }
 
 private final class PlaceholderRecorder: @unchecked Sendable {

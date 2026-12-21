@@ -283,6 +283,26 @@ struct RuntimeSourceTests {
         let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
         #expect(decoded == source)
     }
+
+    // MARK: - kernelCache
+
+    @Test("kernelCache description, identity, transport classification and mirrorability")
+    func kernelCacheProperties() throws {
+        let source = RuntimeSource.kernelCache
+        #expect(source.description == "My Mac (Kernel)")
+        #expect(source.identifier == "kernelCache")
+        #expect(source.remoteRole == nil)
+        #expect(source.isXPC == false)
+        #expect(source.isMirrorableToPeers == false)
+        #expect(source == .kernelCache)
+        #expect(source != .driverKitCache)
+        #expect(source != .local)
+        #expect(source.hashValue == RuntimeSource.kernelCache.hashValue)
+
+        let data = try JSONEncoder().encode(source)
+        let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
+        #expect(decoded == source)
+    }
 }
 
 // MARK: - Role Tests

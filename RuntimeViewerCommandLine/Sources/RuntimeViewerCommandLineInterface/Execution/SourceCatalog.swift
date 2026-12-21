@@ -115,6 +115,8 @@ extension SourceKind {
             self = .mirrored
         case .driverKitCache:
             self = .driverKit
+        case .kernelCache:
+            self = .kernel
         // A framework instance belongs to the app window that started it.
         case .file, .frameworkInstance:
             return nil
@@ -134,6 +136,8 @@ extension SourceSelector {
             return .macCatalyst
         case .driverKit:
             return .driverKit
+        case .kernel:
+            return .kernel
         case .attachedXPC, .attachedSocket:
             if let processIdentifier = Int32(engine.source.identifier) {
                 return .attachedProcess(processIdentifier: processIdentifier)
@@ -218,30 +222,45 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
     }
 
     public func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
-        guard case .driverKitCache = engine.source else { return engine }
-        guard let preparedEngine = try await engineManager.prepareDriverKitCacheEngine() else {
+        guard Self.isOnDemandSystemCacheSource(engine.source) else { return engine }
+        guard let preparedEngine = try await engineManager.prepareOnDemandCacheEngine(for: engine.source) else {
             throw CommandFailure(
                 code: .sourceUnavailable,
-                message: "This Mac's DriverKit dyld shared cache is not available."
+                message: Self.unavailableMessage(for: engine.source)
             )
         }
         return preparedEngine
     }
 
     public func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
-        guard case .driverKitCache = engine.source else { return engine }
-        guard let preparedEngine = try await engineManager.beginDriverKitCacheDemand() else {
+        guard Self.isOnDemandSystemCacheSource(engine.source) else { return engine }
+        guard let preparedEngine = try await engineManager.beginOnDemandCacheDemand(for: engine.source) else {
             throw CommandFailure(
                 code: .sourceUnavailable,
-                message: "This Mac's DriverKit dyld shared cache is not available."
+                message: Self.unavailableMessage(for: engine.source)
             )
         }
         return preparedEngine
     }
 
     public func endUsing(_ engine: RuntimeEngine) {
-        guard case .driverKitCache = engine.source else { return }
-        engineManager.endDriverKitCacheDemand(for: engine)
+        guard Self.isOnDemandSystemCacheSource(engine.source) else { return }
+        engineManager.endOnDemandCacheDemand(for: engine)
+    }
+
+    private static func isOnDemandSystemCacheSource(_ source: RuntimeSource) -> Bool {
+        source == .driverKitCache || source == .kernelCache
+    }
+
+    private static func unavailableMessage(for source: RuntimeSource) -> String {
+        switch source {
+        case .driverKitCache:
+            return "This Mac's DriverKit dyld shared cache is not available."
+        case .kernelCache:
+            return "This Mac's kernelcache is not available."
+        default:
+            return "Source '\(source.description)' is not available."
+        }
     }
 }
 #endif

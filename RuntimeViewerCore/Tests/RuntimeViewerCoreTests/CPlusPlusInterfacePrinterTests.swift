@@ -376,4 +376,45 @@ struct CPlusPlusInterfacePrinterTests {
         #expect(Self.spans(of: .member(.declaration), in: string) == ["count"])
         #expect(Self.spans(of: .keyword, in: string).contains("const"))
     }
+
+    @Test("an IOKit MetaClass declaration prints metaclass, size, and vtable without typeinfo")
+    func ioKitMetaClassPrintsMetaclassAndSize() {
+        var declaration = Printer.ClassDeclaration(
+            qualifiedName: "IOSurfaceRoot",
+            imageName: "com.apple.iokit.IOSurface",
+            metadataOrigin: .ioKitMetaClass,
+            instanceSize: 0x188,
+            typeInfoAddress: "0xFFFFFE001000",
+            virtualTableAddress: "0xFFFFFE002000"
+        )
+        declaration.bases = [.init(qualifiedName: "IOService", isVirtual: false, isPublic: true)]
+
+        let withAddresses = Self.text(declaration, showsAddresses: true)
+        #expect(withAddresses.contains("// com.apple.iokit.IOSurface · metaclass 0xFFFFFE001000 · size 0x188 · vtable 0xFFFFFE002000\n"))
+        #expect(withAddresses.contains("// Recovered from IOKit OSMetaClass metadata.\n"))
+        #expect(!withAddresses.contains("typeinfo"))
+
+        let withoutAddresses = Self.text(declaration, showsAddresses: false)
+        #expect(withoutAddresses.contains("// com.apple.iokit.IOSurface · size 0x188\n"))
+        #expect(!withoutAddresses.contains("metaclass 0x"))
+        #expect(!withoutAddresses.contains("vtable 0x"))
+    }
+
+    @Test("a virtual table symbol declaration prints vtable only without typeinfo or metaclass")
+    func virtualTableSymbolDeclarationPrintsVtableOnly() {
+        let declaration = Printer.ClassDeclaration(
+            qualifiedName: "NonOSObjectHelper",
+            imageName: "com.apple.kernel",
+            metadataOrigin: .virtualTableSymbol,
+            instanceSize: nil,
+            typeInfoAddress: "0xFFFFFE003000",
+            virtualTableAddress: "0xFFFFFE003000"
+        )
+
+        let text = Self.text(declaration, showsAddresses: true)
+        #expect(text.contains("// com.apple.kernel · vtable 0xFFFFFE003000\n"))
+        #expect(text.contains("// Recovered from virtual table symbol metadata.\n"))
+        #expect(!text.contains("typeinfo"))
+        #expect(!text.contains("metaclass"))
+    }
 }

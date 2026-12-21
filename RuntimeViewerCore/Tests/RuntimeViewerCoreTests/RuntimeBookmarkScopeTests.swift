@@ -22,6 +22,7 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             .file(path: "/tmp/Example.framework"),
             .frameworkInstance(path: "/tmp/Example.framework"),
             .driverKitCache,
+            .kernelCache,
         ]
 
         for identity in identities {
@@ -35,6 +36,8 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
         #expect(RuntimeBookmarkScope.Identity.local.rawValue == "v1:local::")
         #expect(RuntimeBookmarkScope.Identity.driverKitCache.rawValue == "v1:driverKitCache::")
         #expect(RuntimeBookmarkScope.recovered(from: .driverKitCache) == .identified(.driverKitCache))
+        #expect(RuntimeBookmarkScope.Identity.kernelCache.rawValue == "v1:kernelCache::")
+        #expect(RuntimeBookmarkScope.recovered(from: .kernelCache) == .identified(.kernelCache))
         #expect(
             RuntimeBookmarkScope.Identity
                 .remote(identifier: "com.RuntimeViewer.RuntimeSource.MacCatalyst", role: .client)
@@ -132,6 +135,8 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             "v1:local::something",                     // local carries no remainder
             "v1:driverKitCache:client:",               // driverKitCache carries no role
             "v1:driverKitCache::something",            // driverKitCache carries no remainder
+            "v1:kernelCache:client:",                  // kernelCache carries no role
+            "v1:kernelCache::something",               // kernelCache carries no remainder
             "v1:remote:client:",                       // empty identifier
             "v1:directTCP:client:notaport:host",       // non-numeric port
             "v1:directTCP:client:99999:host",          // port out of UInt16 range

@@ -5,6 +5,9 @@ import MachOKitExtensions
 import MachODependencies
 import CPlusPlusSymbols
 import Semantic
+#if MachOKernelCache
+import MachOKernelCache
+#endif
 
 /// An image's C++ classes and namespaces, read through MachOKitExtensions:
 /// the scope tree `CPlusPlusSymbolIndexStore` sorts the image's C++ symbols
@@ -60,6 +63,10 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
     /// base's qualified name.
     private let mangledTypeNamesByBaseName: [String: String]
 
+    /// The resolved defining image path or bundle identifier of bases in
+    /// other images, by the base's qualified name.
+    private let baseInstallNamesByName: [String: String]
+
     /// `imagePath` is the key the factory caches the section under.
     /// `dependencySearchPaths` are the catalog's for the image; they are used
     /// only when `machO` is a standalone file.
@@ -84,17 +91,27 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
 
         var classesByName: [String: CPlusPlusClass] = [:]
         var mangledTypeNamesByBaseName: [String: String] = [:]
+        var baseInstallNamesByName: [String: String] = [:]
         // `classes(in:)` is ascending by name, then typeinfo offset: the
         // first of several hidden classes sharing a name is the one
         // `class(named:in:)` answers with.
         for polymorphicClass in classes where classesByName[polymorphicClass.qualifiedName] == nil {
             classesByName[polymorphicClass.qualifiedName] = polymorphicClass
-            for base in polymorphicClass.bases where mangledTypeNamesByBaseName[base.qualifiedName] == nil {
-                mangledTypeNamesByBaseName[base.qualifiedName] = base.mangledTypeName
+            for base in polymorphicClass.bases {
+                if mangledTypeNamesByBaseName[base.qualifiedName] == nil {
+                    mangledTypeNamesByBaseName[base.qualifiedName] = base.mangledTypeName
+                }
+                if case .otherImage(let installName) = base.location,
+                   let installName,
+                   !installName.isEmpty,
+                   baseInstallNamesByName[base.qualifiedName] == nil {
+                    baseInstallNamesByName[base.qualifiedName] = installName
+                }
             }
         }
         self.classesByName = classesByName
         self.mangledTypeNamesByBaseName = mangledTypeNamesByBaseName
+        self.baseInstallNamesByName = baseInstallNamesByName
 
         let objects = CPlusPlusObjectTreeBuilder(imagePath: imagePath).objects(
             globalScope: Self.treeScope(of: .global, in: machO),
@@ -170,16 +187,146 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         mangledTypeNamesByBaseName[qualifiedName]
     }
 
+    func definingImagePath(ofBaseNamed qualifiedName: String) -> String? {
+        baseInstallNamesByName[qualifiedName]
+    }
+
     func primaryBase(ofClassNamed qualifiedName: String) -> RuntimeCPlusPlusBaseReference? {
         guard let polymorphicClass = classesByName[qualifiedName],
               let base = polymorphicClass.bases.first(where: { !$0.isVirtual && $0.offset == 0 }) else { return nil }
-        let isInSameImage = if case .sameImage = base.location { true } else { false }
-        return RuntimeCPlusPlusBaseReference(qualifiedName: base.qualifiedName, mangledTypeName: base.mangledTypeName, isInSameImage: isInSameImage)
+        let isInSameImage: Bool
+        let installName: String?
+        switch base.location {
+        case .sameImage:
+            isInSameImage = true
+            installName = nil
+        case .otherImage(let resolvedInstallName):
+            isInSameImage = false
+            installName = resolvedInstallName
+        }
+        return RuntimeCPlusPlusBaseReference(
+            qualifiedName: base.qualifiedName,
+            mangledTypeName: base.mangledTypeName,
+            isInSameImage: isInSameImage,
+            installName: installName
+        )
     }
 
     func derivedClasses(of object: RuntimeObject) -> [RuntimeObject] {
         guard let polymorphicClass = classesByName[object.name] else { return [] }
         return CPlusPlusClassIndexStore.shared.derivedClasses(of: polymorphicClass, in: machO).compactMap { objectsByName[$0.qualifiedName] }
+    }
+
+    func externalDirectDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeCPlusPlusExternalDerivedClass] {
+        var result: [RuntimeCPlusPlusExternalDerivedClass] = []
+        for polymorphicClass in classesByName.values {
+            guard let object = objectsByName[polymorphicClass.qualifiedName] else { continue }
+            var matched = false
+            var matchedInstallName: String?
+            for base in polymorphicClass.bases where base.qualifiedName == qualifiedName {
+                guard case .otherImage(let installName) = base.location else { continue }
+                matched = true
+                if let installName, !installName.isEmpty {
+                    matchedInstallName = installName
+                    break
+                }
+            }
+            if matched {
+                result.append(RuntimeCPlusPlusExternalDerivedClass(object: object, baseInstallName: matchedInstallName))
+            }
+        }
+        return result.sorted { $0.object.name < $1.object.name }
+    }
+
+    func memberAddresses(for object: RuntimeObject, memberName: String?) -> [RuntimeMemberAddress] {
+        guard let listedObject = objectsByName[object.name] else { return [] }
+        let normalizedFilter = memberName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let matchesFilter: (String, String) -> Bool = { printedName, symbolName in
+            guard let normalizedFilter, !normalizedFilter.isEmpty else { return true }
+            return printedName.lowercased().contains(normalizedFilter)
+                || symbolName.lowercased().contains(normalizedFilter)
+        }
+
+        var results: [RuntimeMemberAddress] = []
+        var seenKeySet: Set<String> = []
+
+        func appendIfNew(name: String, kind: String, symbolName: String, address: String) {
+            guard matchesFilter(name, symbolName) else { return }
+            let dedupeKey = "\(name)\u{0}\(address)"
+            guard seenKeySet.insert(dedupeKey).inserted else { return }
+            results.append(RuntimeMemberAddress(name: name, kind: kind, symbolName: symbolName, address: address))
+        }
+
+        switch listedObject.kind {
+        case .cPlusPlus(.class):
+            if let polymorphicClass = classesByName[listedObject.name] {
+                for table in virtualTables(of: polymorphicClass) {
+                    for virtualFunction in table.functions {
+                        let resolvedAddress: String? = switch virtualFunction.implementation {
+                        case .function(let offset):
+                            address(forOffset: offset)
+                        case .otherImage(let otherAddress):
+                            "0x" + String(otherAddress, radix: 16, uppercase: true)
+                        case .imported, .pureVirtual, .deletedVirtual:
+                            nil
+                        }
+                        guard let resolvedAddress else { continue }
+                        let printedName = virtualFunction.name.map(Self.printedMemberName(of:)) ?? "slot_\(virtualFunction.slotIndex)"
+                        let symbolName = virtualFunction.symbolName?.mangledName
+                            ?? virtualFunction.baseFunction?.name?.mangledName
+                            ?? ""
+                        let kind = virtualFunction.baseFunction?.isInherited == true ? "vtable.inherited" : "vtable"
+                        appendIfNew(name: printedName, kind: kind, symbolName: symbolName, address: resolvedAddress)
+                    }
+                }
+            }
+            if let scope = CPlusPlusSymbolIndexStore.shared.scope(named: listedObject.name, in: machO) {
+                for member in CPlusPlusSymbolIndexStore.shared.members(of: scope, in: machO) where member.name.suffix == nil {
+                    guard let kind = Self.memberAddressKind(of: member.name.kind) else { continue }
+                    appendIfNew(
+                        name: Self.printedMemberName(of: member.name),
+                        kind: kind,
+                        symbolName: member.symbol.name,
+                        address: address(forOffset: member.offset)
+                    )
+                }
+            }
+        case .cPlusPlus(.namespace):
+            let isGlobal = listedObject.name == CPlusPlusObjectTreeBuilder.globalNamespaceName
+            let scope = isGlobal ? CPlusPlusScope.global : CPlusPlusSymbolIndexStore.shared.scope(named: listedObject.name, in: machO)
+            if let scope {
+                for member in CPlusPlusSymbolIndexStore.shared.members(of: scope, in: machO) where member.name.suffix == nil {
+                    guard let kind = Self.memberAddressKind(of: member.name.kind) else { continue }
+                    appendIfNew(
+                        name: Self.printedMemberName(of: member.name),
+                        kind: kind,
+                        symbolName: member.symbol.name,
+                        address: address(forOffset: member.offset)
+                    )
+                }
+            }
+        default:
+            break
+        }
+        return results
+    }
+
+    private static func memberAddressKind(of kind: CPlusPlusSymbolName.Kind) -> String? {
+        switch kind {
+        case .constructor: "ctor"
+        case .destructor: "dtor"
+        case .function: "func"
+        case .variable: "var"
+        default: nil
+        }
+    }
+
+    private static func printedMemberName(of symbolName: CPlusPlusSymbolName) -> String {
+        let base = symbolName.baseName + (symbolName.templateArguments ?? "")
+        if let parameters = symbolName.parameters {
+            return base + parameters
+        }
+        return base
     }
 
     // MARK: - Records of Objective-C type encodings
@@ -246,7 +393,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
     }
 
     private var imageName: String {
-        imagePath.lastPathComponent.deletingPathExtension
+        imagePath.runtimeImageDisplayName
     }
 
     private func address(forOffset offset: Int) -> String {
@@ -265,7 +412,24 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
             let tables = virtualTables(of: polymorphicClass)
             declaration.typeInfoAddress = address(forOffset: polymorphicClass.typeInfoOffset)
             declaration.virtualTableAddress = tables.first(where: \.isPrimary).map { address(forOffset: $0.addressPointOffset) }
+            #if MachOKernelCache
+            switch polymorphicClass.metadataKind {
+            case .runtimeTypeInformation:
+                declaration.metadataOrigin = .itaniumRTTI
+            case .ioKitMetaClass:
+                declaration.metadataOrigin = .ioKitMetaClass
+            case .virtualTableSymbol:
+                declaration.metadataOrigin = .virtualTableSymbol
+            default:
+                declaration.metadataOrigin = .itaniumRTTI
+            }
+            declaration.instanceSize = polymorphicClass.instanceSize
+            declaration.isRecoveredFromTypeInfoOnly = declaration.metadataOrigin == .itaniumRTTI && !polymorphicClass.hasTypeInfoSymbol
+            #else
+            declaration.metadataOrigin = .itaniumRTTI
+            declaration.instanceSize = nil
             declaration.isRecoveredFromTypeInfoOnly = !polymorphicClass.hasTypeInfoSymbol
+            #endif
             declaration.hasNonUniqueTypeInfo = !polymorphicClass.hasUniqueTypeInfo
             declaration.bases = polymorphicClass.bases.map { .init(qualifiedName: $0.qualifiedName, isVirtual: $0.isVirtual, isPublic: $0.isPublic) }
             declaration.tables = tables.map { table in

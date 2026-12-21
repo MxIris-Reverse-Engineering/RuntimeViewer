@@ -113,6 +113,14 @@ let package = Package(
             name: "SwiftDisassembler",
             description: "Builds cross references and disassembly on the private swift-disassembler package. Only official builds enable it."
         ),
+        // Off by default, so that the public sources resolve and build without
+        // the private MachOKernelCache package. The official workspaces turn
+        // it on through the RuntimeViewerOfficialBuild package; package tests
+        // take it with `--traits MachOKernelCache`.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Builds kernelcache unpacking and IOKit C++ analysis on the private MachOKernelCache package. Only official builds enable it."
+        ),
     ],
     dependencies: [
         .package(
@@ -237,6 +245,20 @@ let package = Package(
                 branch: "main"
             ),
         ),
+        // Apple kernelcache container unpacking, host Preboot discovery, and
+        // non-RTTI IOKit C++ analysis; private, so only the `MachOKernelCache`
+        // trait reaches it, and SwiftPM resolves it for no other build. Follows
+        // `main` until its first tag.
+        .package(
+            local: .package(
+                path: "../../MachOKernelCache",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache",
+                branch: "main"
+            ),
+        ),
         .package(
             url: "https://github.com/MxIris-Library-Forks/Semaphore",
             from: "0.1.1",
@@ -342,6 +364,7 @@ let package = Package(
                 .product(name: "SwiftIndexing", package: "MachOSwiftSection"),
                 .product(name: "MachODependencies", package: "MachOKitExtensions"),
                 .product(name: "CPlusPlusSymbols", package: "MachOKitExtensions"),
+                .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
                 .product(name: "SwiftPrinting", package: "MachOSwiftSection"),
                 .product(name: "SwiftSpecialization", package: "MachOSwiftSection"),
                 .product(name: "SwiftInterface", package: "MachOSwiftSection"),
@@ -435,6 +458,7 @@ let package = Package(
             dependencies: [
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
+                .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
                 .product(name: "OutputTransformer", package: "swift-semantic-string"),
                 .product(name: "ObjCOutputTransformer", package: "MachOObjCSection"),
                 .product(name: "SwiftOutputTransformer", package: "MachOSwiftSection"),

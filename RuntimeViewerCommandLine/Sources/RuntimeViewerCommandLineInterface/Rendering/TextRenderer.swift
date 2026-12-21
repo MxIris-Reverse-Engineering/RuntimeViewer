@@ -210,8 +210,9 @@ public enum TextRenderer {
 
     private static func render(_ result: ExportResult) -> RenderedOutput {
         let duration = String(format: "%.1f", result.totalDuration)
+        let cPlusPlus = result.cPlusPlusCount == 0 ? "" : ", C++ \(result.cPlusPlusCount)"
         let failed = result.failed == 0 ? "" : ", \(result.failed) failed"
-        return RenderedOutput(output: "Exported \(result.succeeded) interface\(result.succeeded == 1 ? "" : "s") of \(result.imageName) to \(result.outputDirectory) in \(duration) s (Objective-C \(result.objcCount), Swift \(result.swiftCount)\(failed)).\n")
+        return RenderedOutput(output: "Exported \(result.succeeded) interface\(result.succeeded == 1 ? "" : "s") of \(result.imageName) to \(result.outputDirectory) in \(duration) s (Objective-C \(result.objcCount), Swift \(result.swiftCount)\(cPlusPlus)\(failed)).\n")
     }
 
     /// One block per host: its name and identifier, then a table of its sources.

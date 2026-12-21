@@ -21,6 +21,10 @@ enum TestEngines {
         RuntimeEngine(source: .driverKitCache, engineID: engineID, hostInfo: localHost)
     }
 
+    static func kernel(engineID: String = "engine.kernel") -> RuntimeEngine {
+        RuntimeEngine(source: .kernelCache, engineID: engineID, hostInfo: localHost)
+    }
+
     static func attached(name: String, processIdentifier: Int32, isSandbox: Bool = false) -> RuntimeEngine {
         let identifier = RuntimeSource.Identifier(rawValue: String(processIdentifier))
         let source: RuntimeSource = isSandbox

@@ -158,6 +158,19 @@ struct MainViewModelLoadFrameworksTests {
         #expect(fixture.loadedImagePaths.paths.isEmpty)
     }
 
+    @Test("on Kernel cache Load Frameworks does nothing, and the button is off")
+    func loadFrameworksIsDisabledOnKernelCache() async throws {
+        let engine = RuntimeEngine(source: .kernelCache, engineID: "MainViewModelLoadFrameworksTests.\(UUID().uuidString)")
+        let fixture = Self.makeFixture(on: engine)
+        defer { withExtendedLifetime(fixture) {} }
+
+        fixture.frameworksSelected.accept(Self.frameworkURLs)
+
+        #expect(try await nextValue(from: fixture.output.isLoadFrameworksEnabled) == false)
+        #expect(fixture.router.triggeredRoutes.isEmpty)
+        #expect(fixture.loadedImagePaths.paths.isEmpty)
+    }
+
     @Test("a refusal in a framework instance window that shows nothing stays in its panes")
     func refusalInAnEmptyInstanceWindowIsNoSheet() async {
         let fixture = Self.makeFixture(on: Self.frameworkInstanceEngine())

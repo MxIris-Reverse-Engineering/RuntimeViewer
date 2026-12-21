@@ -3,12 +3,14 @@ import MetaCodable
 public import RuntimeViewerCore
 
 extension Settings {
-    /// Reading Mach-O files, bundles and dyld shared caches from disk.
+    /// Reading Mach-O files, bundles, dyld shared caches and kernelcaches from
+    /// disk.
     ///
     /// A file built for macOS or Mac Catalyst reads what it links from this
-    /// Mac's dyld shared cache, and a DriverKit file reads from this Mac's
-    /// DriverKit dyld shared cache when installed. A file built for another
-    /// platform reads it from a cache registered here, picked by
+    /// Mac's dyld shared cache, a DriverKit file reads from this Mac's
+    /// DriverKit dyld shared cache when installed, and a standalone kernel
+    /// extension reads from this Mac's kernelcache when available. A file built
+    /// for another platform reads it from a cache registered here, picked by
     /// ``defaultDependencyCache(for:)``.
     @Codable
     @MemberInit
@@ -73,15 +75,27 @@ extension Settings.File {
     public func defaultDependencyCache(for file: RuntimeFile) -> RuntimeFile.DependencyCache? {
         defaultDependencyCache(
             for: file,
-            hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil
+            hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil,
+            hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil
         )
     }
 
     package func defaultDependencyCache(
         for file: RuntimeFile,
-        hasThisDevicesDriverKitCache: Bool
+        hasThisDevicesDriverKitCache: Bool,
+        hasThisDevicesKernelCache: Bool = false
     ) -> RuntimeFile.DependencyCache? {
-        if case .dyldSharedCache = file.content { return nil }
+        switch file.content {
+        case .dyldSharedCache, .kernelCache:
+            return nil
+        case .machO, .bundle, .folder:
+            break
+        }
+        #if os(macOS)
+        if hasThisDevicesKernelCache, file.isKernelExtension {
+            return .systemKernelCache
+        }
+        #endif
         guard let platform = file.platform else { return nil }
         if Self.platformNamesPairedWithThisDevice.contains(platform.name) {
             return .systemDyldSharedCache
@@ -118,7 +132,7 @@ extension Settings.File {
         switch file.content {
         case .folder:
             true
-        case .dyldSharedCache:
+        case .dyldSharedCache, .kernelCache:
             false
         case .machO, .bundle:
             file.platform.map { platformNamesPairedWithThisDevice.contains($0.name) } ?? false
@@ -145,11 +159,41 @@ extension Settings.File {
         switch file.content {
         case .folder:
             return true
-        case .dyldSharedCache:
+        case .dyldSharedCache, .kernelCache:
             return false
         case .machO, .bundle:
             return file.platform.map { platformNamesPairedWithThisDevicesDriverKitCache.contains($0.name) } ?? false
         }
+    }
+
+    /// Whether `file` can be paired with this Mac's active kernelcache:
+    /// a standalone kernel extension (`.kext` bundle or `MH_KEXT_BUNDLE`), or a
+    /// folder, when this Mac has a readable kernelcache and kernelcache support
+    /// is available in this build.
+    public static func canPairWithThisDevicesKernelCache(_ file: RuntimeFile) -> Bool {
+        canPairWithThisDevicesKernelCache(
+            file,
+            hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil
+        )
+    }
+
+    package static func canPairWithThisDevicesKernelCache(
+        _ file: RuntimeFile,
+        hasThisDevicesKernelCache: Bool
+    ) -> Bool {
+        #if os(macOS)
+        guard hasThisDevicesKernelCache else { return false }
+        switch file.content {
+        case .folder:
+            return true
+        case .dyldSharedCache, .kernelCache:
+            return false
+        case .machO, .bundle:
+            return file.isKernelExtension
+        }
+        #else
+        return false
+        #endif
     }
 
     /// Platforms whose files read this device's own dyld shared cache: macOS

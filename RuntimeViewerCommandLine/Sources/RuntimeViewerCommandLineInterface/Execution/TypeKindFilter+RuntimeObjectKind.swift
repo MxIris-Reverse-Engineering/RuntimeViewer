@@ -17,6 +17,10 @@ extension TypeKindFilter {
             return true
         case (.swiftExtension, .swift(.extension)), (.swiftConformance, .swift(.conformance)):
             return true
+        case (.cPlusPlusClass, .cPlusPlus(.class)),
+             (.cPlusPlusClassTemplate, .cPlusPlus(.classTemplate)),
+             (.cPlusPlusNamespace, .cPlusPlus(.namespace)):
+            return true
         default:
             return false
         }

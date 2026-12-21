@@ -37,6 +37,7 @@ struct DriverKitAppCoreTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         await manager.launchSystemRuntimeEngines()
@@ -96,6 +97,7 @@ struct DriverKitAppCoreTests {
             startupHandler: { _ in },
             macCatalystLaunching: nil,
             driverKitCacheLaunching: .live,
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess
@@ -167,6 +169,7 @@ struct DriverKitAppCoreTests {
                 locateCache: { stubFile },
                 credential: { _ in nil }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess

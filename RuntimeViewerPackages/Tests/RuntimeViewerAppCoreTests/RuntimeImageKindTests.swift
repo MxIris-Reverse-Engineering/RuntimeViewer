@@ -114,9 +114,33 @@ struct RuntimeImageKindTests {
         #expect(RuntimeImageKind(imageFileAt: imagePath) == expectedKind)
     }
 
-    @Test("an image named like a bundle is still an image: only directories make the bundle")
+    @Test("a file named like a bundle is still an image: only directories make the bundle")
     func fileNamedLikeABundle() {
         #expect(RuntimeImageKind(ofImageAt: "/tmp/Strange.framework") == .image)
+    }
+
+    @Test("kernelcache fileset bundle identifiers classify kexts as kernelExtension and com.apple.kernel as image")
+    func kernelCacheFilesetIdentifiers() throws {
+        let rootNode = RuntimeImageNode.rootNode(
+            for: ["com.apple.kernel", "com.apple.iokit.IOSurface", "com.apple.driver.AppleSMC"],
+            name: "Kernel Cache"
+        )
+        let kernelNode = try #require(rootNode.first { $0.name == "com.apple.kernel" })
+        let surfaceNode = try #require(rootNode.first { $0.name == "com.apple.iokit.IOSurface" })
+        let smcNode = try #require(rootNode.first { $0.name == "com.apple.driver.AppleSMC" })
+
+        #expect(kernelNode.kind == .image)
+        #expect(surfaceNode.kind == .kernelExtension)
+        #expect(smcNode.kind == .kernelExtension)
+        #expect(RuntimeImageKind(ofImageAt: "com.apple.kernel") == .image)
+        #expect(RuntimeImageKind(ofImageAt: "com.apple.iokit.IOSurface") == .kernelExtension)
+    }
+
+    @Test("a standalone leaf node without a parent or explicitPath classifies by its name")
+    func standaloneLeafNodeWithoutParentClassifiesByName() {
+        #expect(RuntimeImageKind(node: RuntimeImageNode("libobjc.A.dylib")) == .dynamicLibrary)
+        #expect(RuntimeImageKind(node: RuntimeImageNode("AppKit")) == .image)
+        #expect(RuntimeImageKind(node: RuntimeImageNode("com.apple.askpermission.AccountNotificationPlugin")) == .image)
     }
 
     @Test("a row of the image tree shows its node's icon in the colour of the node's kind")

@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 
 extension RuntimeViewerCommandLineTool {
@@ -28,15 +29,30 @@ extension RuntimeViewerCommandLineTool {
 
         @OptionGroup public var globalOptions: GlobalOptions
 
-        @Argument(help: "Path of the Mach-O image, framework binary or dylib.")
+        private static var imagePathHelp: ArgumentHelp {
+            if RuntimeKernelCache.isAvailable {
+                return ArgumentHelp("Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
+            }
+            return ArgumentHelp("Path of the Mach-O image, framework binary, or dylib.")
+        }
+
+        @Argument(help: imagePathHelp)
         public var imagePath: String
+
+        @Flag(name: .customLong("include-cpp"), help: "Also index C++ types in the image.")
+        public var includeCpp = false
 
         public init() {}
 
         public func run() async throws {
+            let resolvedPath = resolvedImagePath()
             try await CommandRunner(globalOptions: globalOptions).run(
-                .loadImage(LoadImageCommand(source: globalOptions.source, imagePath: GlobalOptions.absolutePath(imagePath)))
+                .loadImage(LoadImageCommand(source: globalOptions.source, imagePath: resolvedPath, includesCPlusPlusObjects: includeCpp))
             )
+        }
+
+        func resolvedImagePath(isRegularFile: (String) -> Bool = isRegularFile(atPath:)) -> String {
+            imageArgument(imagePath, isRegularFile: isRegularFile)
         }
     }
 
@@ -51,11 +67,14 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Only these kinds; repeatable.", valueName: "kind"))
         public var kind: [TypeKindFilter] = []
 
+        @Flag(name: .customLong("include-cpp"), help: "Include C++ classes, templates and namespaces.")
+        public var includeCpp = false
+
         public init() {}
 
         public func run() async throws {
             try await CommandRunner(globalOptions: globalOptions).run(
-                .listTypes(ListTypesCommand(source: globalOptions.source, image: image.map(imageArgument), kinds: kind))
+                .listTypes(ListTypesCommand(source: globalOptions.source, image: image.map(imageArgument), kinds: kind, includesCPlusPlusObjects: includeCpp))
             )
         }
     }
@@ -77,11 +96,14 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Only these kinds; repeatable.", valueName: "kind"))
         public var kind: [TypeKindFilter] = []
 
+        @Flag(name: .customLong("include-cpp"), help: "Include C++ classes, templates and namespaces.")
+        public var includeCpp = false
+
         public init() {}
 
         public func run() async throws {
             try await CommandRunner(globalOptions: globalOptions).run(
-                .searchTypes(SearchTypesCommand(source: globalOptions.source, image: image.map(imageArgument), query: query, isRegularExpression: regex, kinds: kind))
+                .searchTypes(SearchTypesCommand(source: globalOptions.source, image: image.map(imageArgument), query: query, isRegularExpression: regex, kinds: kind, includesCPlusPlusObjects: includeCpp))
             )
         }
     }
@@ -476,6 +498,9 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Layout of the Swift interfaces.", valueName: "layout"))
         public var swift: ExportLayout = .single
 
+        @Option(name: .long, help: ArgumentHelp("Layout of the C++ headers; implies including C++ types.", valueName: "layout"))
+        public var cpp: ExportLayout?
+
         @Flag(name: .customLong("no-metadata"), help: "Do not write the metadata file next to the interfaces.")
         public var noMetadata = false
 
@@ -489,6 +514,8 @@ extension RuntimeViewerCommandLineTool {
                     outputDirectory: GlobalOptions.absolutePath(output),
                     objcLayout: objc,
                     swiftLayout: swift,
+                    cPlusPlusLayout: cpp,
+                    includesCPlusPlusObjects: cpp != nil,
                     includeMetadata: !noMetadata,
                     options: generation.choice
                 ))
@@ -499,9 +526,16 @@ extension RuntimeViewerCommandLineTool {
 
 extension RuntimeViewerCommandLineTool {
     public struct Sources: AsyncParsableCommand {
+        private static var sourcesDiscussion: String {
+            if RuntimeKernelCache.isAvailable {
+                return "Sources are grouped by host: this Mac (local, catalyst, driverkit, kernel, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            }
+            return "Sources are grouped by host: this Mac (local, catalyst, driverkit, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+        }
+
         public static let configuration = CommandConfiguration(
             abstract: "List the runtime sources the host can serve and the selector that reaches each.",
-            discussion: "Sources are grouped by host: this Mac (local, catalyst, driverkit, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            discussion: sourcesDiscussion
         )
 
         @OptionGroup public var globalOptions: GlobalOptions

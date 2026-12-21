@@ -12,6 +12,7 @@ public enum RuntimeFileError: Error, LocalizedError, Sendable, Equatable {
     /// below it.
     case folderWithoutMachOFiles(URL)
     case noSupportedSlice(URL)
+    case unreadableContent(URL, String)
     case dependencyCacheUnavailable(String)
 
     public var errorDescription: String? {
@@ -19,15 +20,21 @@ public enum RuntimeFileError: Error, LocalizedError, Sendable, Equatable {
         case .unreadable(let url):
             "“\(url.lastPathComponent)” cannot be read."
         case .unsupportedContent(let url):
-            "“\(url.lastPathComponent)” is not a Mach-O file, a bundle or a dyld shared cache."
+            if RuntimeKernelCache.isAvailable {
+                "“\(url.lastPathComponent)” is not a Mach-O file, a bundle, a dyld shared cache or a kernelcache."
+            } else {
+                "“\(url.lastPathComponent)” is not a Mach-O file, a bundle or a dyld shared cache."
+            }
         case .bundleWithoutExecutable(let url):
             "The bundle “\(url.lastPathComponent)” has no executable."
         case .folderWithoutMachOFiles(let url):
             "The folder “\(url.lastPathComponent)” holds no executable, library or bundle."
         case .noSupportedSlice(let url):
             "“\(url.lastPathComponent)” has no slice this Mac can read."
+        case .unreadableContent(let url, let reason):
+            "“\(url.lastPathComponent)” cannot be opened: \(reason)."
         case .dependencyCacheUnavailable(let description):
-            "The dyld shared cache to read dependencies from cannot be opened: \(description)."
+            "The dependency cache cannot be opened: \(description)."
         }
     }
 }

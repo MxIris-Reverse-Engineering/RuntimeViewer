@@ -609,11 +609,9 @@ public actor MCPBridgeServer {
     private func resolveImageNameFromImageList(_ imageName: String, engine: RuntimeEngine) async -> String? {
         let allImages = await engine.imageList
         let nameLowercased = imageName.lowercased()
-        // Exact name match (without extension)
+        // Exact name match (without extension; preserves full non-filesystem bundle IDs)
         if let match = allImages.first(where: { path in
-            let lastComponent = (path as NSString).lastPathComponent
-            let nameWithoutExtension = (lastComponent as NSString).deletingPathExtension
-            return nameWithoutExtension.lowercased() == nameLowercased
+            path.runtimeImageDisplayName.lowercased() == nameLowercased
         }) {
             return match
         }
@@ -628,9 +626,7 @@ public actor MCPBridgeServer {
         let loadedPaths = await engine.loadedImagePaths
         let nameLowercased = imageName.lowercased()
         let matched = loadedPaths.filter { path in
-            let lastComponent = (path as NSString).lastPathComponent
-            let nameWithoutExtension = (lastComponent as NSString).deletingPathExtension
-            return nameWithoutExtension.lowercased() == nameLowercased
+            path.runtimeImageDisplayName.lowercased() == nameLowercased
         }
         if !matched.isEmpty {
             return matched

@@ -22,7 +22,7 @@ extension RuntimeEngine {
             return true
         case .remote(_, let identifier, _):
             return identifier == .macCatalyst
-        case .bonjour, .localSocket, .directTCP, .injectedTCP:
+        case .bonjour, .localSocket, .directTCP, .injectedTCP, .kernelCache:
             return false
         }
     }

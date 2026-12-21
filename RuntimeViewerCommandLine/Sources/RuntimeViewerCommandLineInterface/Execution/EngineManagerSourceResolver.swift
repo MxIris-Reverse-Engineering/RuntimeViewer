@@ -97,9 +97,9 @@ public final class EngineManagerSourceResolver: SourceResolving {
             let snapshot = await catalog.snapshot()
             let failure: CommandFailure
             switch Self.lookup(selector, in: snapshot) {
-            case .found(let engine) where engine.source == .driverKitCache:
-                // Prepare DriverKit on demand: wakes the file service (or loads
-                // in-process in a standalone host) when suspended or
+            case .found(let engine) where engine.source == .driverKitCache || engine.source == .kernelCache:
+                // Prepare DriverKit / Kernel on demand: wakes the file service
+                // (or loads in-process in a standalone host) when suspended or
                 // disconnected. Under `acquire`, retains an active lease until
                 // `release(_:)` so long-running commands are never suspended
                 // mid-flight.
@@ -122,9 +122,12 @@ public final class EngineManagerSourceResolver: SourceResolving {
                 } catch let commandFailure as CommandFailure {
                     throw commandFailure
                 } catch {
+                    let cacheDescription = engine.source == .kernelCache
+                        ? "this Mac's kernelcache"
+                        : "this Mac's DriverKit dyld shared cache"
                     throw CommandFailure(
                         code: .sourceUnavailable,
-                        message: "Could not read this Mac's DriverKit dyld shared cache: \(error.localizedDescription)"
+                        message: "Could not read \(cacheDescription): \(error.localizedDescription)"
                     )
                 }
             case .found(let engine) where engine.state.isReady:
@@ -136,6 +139,8 @@ public final class EngineManagerSourceResolver: SourceResolving {
                 )
             case .missing(let missingFailure):
                 failure = missingFailure
+            case .unavailable(let permanentFailure):
+                throw permanentFailure
             }
             guard isInsideStartupGracePeriod else {
                 throw failure
@@ -151,6 +156,9 @@ public final class EngineManagerSourceResolver: SourceResolving {
     enum Lookup {
         case found(RuntimeEngine)
         case missing(CommandFailure)
+        /// Permanently unavailable in this build — fails immediately instead of
+        /// waiting out the host startup grace period.
+        case unavailable(CommandFailure)
     }
 
     /// The pure part of ``resolve(_:)``: which engine a selector names in a
@@ -182,6 +190,21 @@ public final class EngineManagerSourceResolver: SourceResolving {
             return .missing(CommandFailure(
                 code: .sourceUnavailable,
                 message: "This Mac's DriverKit dyld shared cache is not available. It is only listed on macOS installations that carry a readable DriverKit dyld shared cache."
+            ))
+
+        case .kernel:
+            if let engine = snapshot.systemEngines.first(where: { SourceKind(source: $0.source) == .kernel }) {
+                return .found(engine)
+            }
+            guard RuntimeKernelCache.isAvailable else {
+                return .unavailable(CommandFailure(
+                    code: .sourceUnavailable,
+                    message: "The kernel source is only available in official releases of RuntimeViewer."
+                ))
+            }
+            return .missing(CommandFailure(
+                code: .sourceUnavailable,
+                message: "This Mac's kernelcache is not available. It is only listed on macOS installations that carry a readable Preboot kernelcache."
             ))
 
         case .attachedProcess(let processIdentifier):
@@ -355,7 +378,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
         switch Self.lookup(selector, in: snapshot) {
         case .found(let found):
             engine = found
-        case .missing(let failure):
+        case .missing(let failure), .unavailable(let failure):
             throw failure
         }
         guard let kind = SourceKind(source: engine.source) else {
@@ -364,7 +387,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
         switch kind {
         case .attachedXPC, .attachedSocket, .bonjour, .injectedDevice:
             break
-        case .local, .macCatalyst, .driverKit, .mirrored:
+        case .local, .macCatalyst, .driverKit, .kernel, .mirrored:
             throw CommandFailure(
                 code: .invalidArgument,
                 message: "'\(selector)' is a \(kind.rawValue) source and cannot be detached; only attached processes and Bonjour peers can."

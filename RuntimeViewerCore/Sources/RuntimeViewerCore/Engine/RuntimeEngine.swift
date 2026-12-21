@@ -329,7 +329,7 @@ public actor RuntimeEngine {
     /// transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .file, .frameworkInstance, .driverKitCache:
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache:
             return true
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             return false
@@ -383,7 +383,7 @@ public actor RuntimeEngine {
         // shared cache: the work happens in a process of its own from the
         // moment the engine exists.
         let worksInAnotherProcess = switch source {
-        case .file, .frameworkInstance, .driverKitCache: true
+        case .file, .frameworkInstance, .driverKitCache, .kernelCache: true
         default: false
         }
         self.init(
@@ -1013,24 +1013,64 @@ public actor RuntimeEngine {
         return rawInterface
     }
 
+    /// Resolves the C++ section defining `className` outside `excludingImagePath`,
+    /// preferring an explicit cross-image `installName` (such as `"com.apple.kernel"`),
+    /// then exported `__ZTI*` typeinfo lookup, then non-RTTI catalog lookup.
+    private func resolveDefiningCPlusPlusSection(
+        forClassNamed className: String,
+        mangledTypeName: String?,
+        installName: String?,
+        excludingImagePath: String? = nil
+    ) async -> (any RuntimeCPlusPlusSectioning)? {
+        if let installName, !installName.isEmpty {
+            let candidatePath = imageCatalog.canonicalImagePath(installName)
+            if candidatePath != excludingImagePath,
+               let section = try? await cPlusPlusSectionFactory.section(for: candidatePath).section,
+               await section.object(named: className) != nil {
+                return section
+            }
+        }
+        if let mangledTypeName, !mangledTypeName.isEmpty,
+           let section = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
+           section.imagePath != excludingImagePath,
+           await section.object(named: className) != nil {
+            return section
+        }
+        if let section = try? await cPlusPlusSectionFactory.section(definingClassNamed: className),
+           section.imagePath != excludingImagePath,
+           await section.object(named: className) != nil {
+            return section
+        }
+        return nil
+    }
+
     /// The interface of a C++ class `object` names that its own image does not
     /// define: a base of one of the image's classes, printed by the section of
-    /// the image that exports its typeinfo. `nil` when no image does — a type
-    /// every image keeps a hidden copy of the typeinfo of.
+    /// the image that defines it (by explicit `installName`, exported typeinfo,
+    /// or non-RTTI kernelcache lookup).
     private func cPlusPlusInterfaceInDefiningImage(of object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) async -> RuntimeObjectInterface? {
-        guard let referringSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath)),
-              let mangledTypeName = await referringSection.mangledTypeName(ofBaseNamed: object.name),
-              let definingSection = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
-              definingSection.imagePath != referringSection.imagePath
-        else { return nil }
+        guard let referringSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath)) else {
+            return nil
+        }
+        let installName = await referringSection.definingImagePath(ofBaseNamed: object.name)
+        let mangledTypeName = await referringSection.mangledTypeName(ofBaseNamed: object.name)
+        guard installName != nil || mangledTypeName != nil else { return nil }
+        guard let definingSection = await resolveDefiningCPlusPlusSection(
+            forClassNamed: object.name,
+            mangledTypeName: mangledTypeName,
+            installName: installName,
+            excludingImagePath: referringSection.imagePath
+        ) else {
+            return nil
+        }
         return try? await cPlusPlusInterface(of: object, in: definingSection, options: options)
     }
 
     /// The primary bases of the C++ class `object`, nearest first: each level
     /// the first direct base that is not virtual and sits at offset zero,
-    /// followed into the image that exports its typeinfo when the class's own
-    /// image does not define it. A level no image this engine reads defines
-    /// carries its name only and ends the chain.
+    /// followed into the defining image when the class's own image does not
+    /// define it. A level no image this engine reads defines carries its name
+    /// only and ends the chain.
     func cPlusPlusPrimaryBaseChain(of object: RuntimeObject) async -> [(qualifiedName: String, object: RuntimeObject?)] {
         guard case .cPlusPlus(.class) = object.kind else { return [] }
         var chain: [(qualifiedName: String, object: RuntimeObject?)] = []
@@ -1042,7 +1082,12 @@ public actor RuntimeEngine {
             let baseSection: (any RuntimeCPlusPlusSectioning)? = if base.isInSameImage {
                 currentSection
             } else {
-                try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: base.mangledTypeName)
+                await resolveDefiningCPlusPlusSection(
+                    forClassNamed: base.qualifiedName,
+                    mangledTypeName: base.mangledTypeName,
+                    installName: base.installName,
+                    excludingImagePath: currentSection.imagePath
+                )
             }
             chain.append((base.qualifiedName, await baseSection?.object(named: base.qualifiedName)))
             guard visitedNames.insert(base.qualifiedName).inserted else { break }
@@ -1788,12 +1833,38 @@ extension RuntimeEngine {
     }
 
     func _relationships(for object: RuntimeObject) async -> RuntimeRelationships {
-        if case .cPlusPlus = object.kind {
-            // The classes of the class's own image deriving from it directly;
-            // a participant that never listed the image's C++ objects has no
-            // section for it and answers nothing.
-            let section = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath))
-            return RuntimeRelationships(subclasses: await section?.derivedClasses(of: object) ?? [], conformingTypes: [])
+        if case .cPlusPlus(let cPlusPlusKind) = object.kind {
+            guard cPlusPlusKind == .class else {
+                return RuntimeRelationships(subclasses: [], conformingTypes: [])
+            }
+            let canonicalPath = imageCatalog.canonicalImagePath(object.imagePath)
+            var seenKeys: Set<RuntimeObjectKey> = []
+            var subclasses: [RuntimeObject] = []
+            if let ownSection = await cPlusPlusSectionFactory.existingSection(for: canonicalPath) {
+                for subclass in await ownSection.derivedClasses(of: object) where seenKeys.insert(subclass.key).inserted {
+                    subclasses.append(subclass)
+                }
+            }
+            for otherSection in await cPlusPlusSectionFactory.existingSections() where otherSection.imagePath != canonicalPath {
+                for derived in await otherSection.externalDirectDerivedClasses(ofClassNamed: object.name) {
+                    if let baseInstallName = derived.baseInstallName, !baseInstallName.isEmpty {
+                        let canonicalBaseImagePath = imageCatalog.canonicalImagePath(baseInstallName)
+                        guard canonicalBaseImagePath == canonicalPath || baseInstallName == object.imagePath else {
+                            continue
+                        }
+                    }
+                    if seenKeys.insert(derived.object.key).inserted {
+                        subclasses.append(derived.object)
+                    }
+                }
+            }
+            subclasses.sort { leftSubclass, rightSubclass in
+                if leftSubclass.name != rightSubclass.name {
+                    return leftSubclass.name < rightSubclass.name
+                }
+                return leftSubclass.imagePath < rightSubclass.imagePath
+            }
+            return RuntimeRelationships(subclasses: subclasses, conformingTypes: [])
         }
         return await relationshipsResolver.relationships(for: object)
     }
@@ -1854,6 +1925,10 @@ extension RuntimeEngine {
             return try await swiftSectionFactory.existingSection(for: object.imagePath)?.memberAddresses(for: object, memberName: memberName) ?? []
         case .objc:
             return try await objcSectionFactory.existingSection(for: object.imagePath)?.memberAddresses(for: object, memberName: memberName) ?? []
+        case .cPlusPlus:
+            let canonicalPath = imageCatalog.canonicalImagePath(object.imagePath)
+            let section = try await cPlusPlusSectionFactory.section(for: canonicalPath).section
+            return await section.memberAddresses(for: object, memberName: memberName)
         default:
             return []
         }

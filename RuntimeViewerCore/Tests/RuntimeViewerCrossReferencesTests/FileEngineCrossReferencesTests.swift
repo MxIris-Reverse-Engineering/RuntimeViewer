@@ -41,4 +41,18 @@ struct FileEngineCrossReferencesTests {
             #expect(error.isUnknownCommand, "the engine answered \(error.message)")
         }
     }
+
+    @Test("The kernelcache engine answers cross-reference commands as unsupported without asking")
+    func kernelCacheEngineAnswersUnknownCommand() async throws {
+        let engine = RuntimeEngine(source: .kernelCache, engineID: "kernelcache-cross-references-test")
+        #expect(await engine.forwardsRequests)
+        #expect(!engine.preparesImagesForSearch)
+
+        do {
+            _ = try await engine.preparedCrossReferenceByteCount()
+            Issue.record("the kernelcache engine answered a cross-reference command")
+        } catch let error as RuntimeNetworkRequestError {
+            #expect(error.isUnknownCommand, "the engine answered \(error.message)")
+        }
+    }
 }

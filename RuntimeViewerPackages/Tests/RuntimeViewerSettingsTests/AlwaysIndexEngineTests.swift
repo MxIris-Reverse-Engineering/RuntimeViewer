@@ -40,6 +40,12 @@ struct AlwaysIndexEngineTests {
             expectedKey: "scope:v1:driverKitCache::"
         ),
         EngineKeyCase(
+            label: "Kernel",
+            source: .kernelCache,
+            bookmarkScope: nil,
+            expectedKey: "scope:v1:kernelCache::"
+        ),
+        EngineKeyCase(
             label: "process attached over XPC",
             source: .remote(name: "Safari", identifier: "4242", role: .client),
             bookmarkScope: nil,

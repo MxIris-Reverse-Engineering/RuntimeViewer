@@ -76,8 +76,9 @@ as two copies of WebKit, get `WebKit` and `WebKit-2`.
 - *Every language.* The app's exports always include C++ objects when the image has any.
 - *C++ types as C++.* The structs and unions of Objective-C type encodings that are known to be C++
   are written as C++ classes, in `.hpp` files, the way the sidebar lists them; see
-  [Reading Interfaces](Reading-Interfaces#c). An export from the
-  [command-line tool](Command-Line-Interface), which writes no C++, still writes them as C headers.
+  [Reading Interfaces](Reading-Interfaces#c). From the [command-line tool](Command-Line-Interface),
+  passing `--cpp` (or exporting from `--source kernel`) writes C++ classes as `.hpp` files as well;
+  without `--cpp` on non-kernel sources, Objective-C encoded records are written as C headers.
 - *Read-only.* Exporting reads the image; it changes nothing in the source's process, apart from
   loading an image that was not loaded.
 

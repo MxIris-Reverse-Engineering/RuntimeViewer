@@ -69,9 +69,9 @@ public final class RuntimeFileOpener {
     /// so it is taken off the manager's list and its access to the file ends.
     public func letGoOfFile(readBy engine: RuntimeEngine) async {
         if runtimeEngineManager.readsFilesInThisProcess {
-            // The built-in DriverKit cache engine belongs to `systemRuntimeEngines`
-            // and is never removed from the source list.
-            guard engine.source != .driverKitCache else { return }
+            // Built-in on-demand system cache engines belong to `systemRuntimeEngines`
+            // and are never removed from the source list.
+            guard engine.source != .driverKitCache, engine.source != .kernelCache else { return }
             runtimeEngineManager.terminateRuntimeEngine(for: engine.source)
             accessedURLsBySource.removeValue(forKey: engine.source)?.stopAccessingSecurityScopedResource()
             #log(.info, "Let go of \(engine.source.description, privacy: .public), read in this process")
@@ -84,7 +84,7 @@ public final class RuntimeFileOpener {
         do {
             return try await runtimeEngineManager.startReading(file)
         } catch RuntimeFileError.dependencyCacheUnavailable(let reason)
-            where (file.dependencyCache == .systemDyldSharedCache || file.dependencyCache == .systemDriverKitDyldSharedCache)
+            where (file.dependencyCache == .systemDyldSharedCache || file.dependencyCache == .systemDriverKitDyldSharedCache || file.dependencyCache == .systemKernelCache)
                 && runtimeEngineManager.readsFilesInThisProcess {
             // A sandboxed app may not be able to open the device's cache. The
             // file alone still shows its own types.

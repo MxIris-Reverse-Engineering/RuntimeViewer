@@ -136,6 +136,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -183,6 +184,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -234,6 +236,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            kernelCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -271,6 +274,60 @@ struct RuntimeFileEngineParkingTests {
 
         let suspended = await pollUntil { manager.isFileEngineSuspended(driverKitEngine) }
         #expect(suspended, "DriverKit cache was not suspended after the CLI demand ended")
+    }
+
+    @Test("Kernel cache woken on demand with no document stays running while CLI demand is active, and parks after it ends")
+    func kernelCacheDemandWakeupParksAfterDemandEnds() async throws {
+        let stubFile = try Self.file()
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        host.activate()
+        defer { Task { await host.stop() } }
+
+        let manager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .init(
+                locateCache: { stubFile },
+                credential: { file in
+                    .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+                }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        let (parking, registry) = withDependencies {
+            $0.runtimeEngineManager = manager
+        } operation: {
+            let opener = RuntimeFileOpener()
+            return withDependencies {
+                $0.runtimeFileOpener = opener
+            } operation: {
+                @Dependency(\.runtimeEngineBackgroundWorkRegistry) var registry
+                let parking = RuntimeFileEngineParking()
+                parking.gracePeriod = .milliseconds(100)
+                parking.start()
+                return (parking, registry)
+            }
+        }
+
+        await manager.launchSystemRuntimeEngines()
+        let kernelEngine = try #require(await manager.beginKernelCacheDemand())
+        #expect(kernelEngine.state == .connected)
+        #expect(!parking.isSuspensionPending(for: kernelEngine))
+
+        registry.occupancyChanges.send(.vacated(kernelEngine))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(!manager.isFileEngineSuspended(kernelEngine))
+        #expect(!parking.isSuspensionPending(for: kernelEngine))
+
+        manager.endKernelCacheDemand(for: kernelEngine)
+        #expect(parking.isSuspensionPending(for: kernelEngine))
+
+        let suspended = await pollUntil { manager.isFileEngineSuspended(kernelEngine) }
+        #expect(suspended, "Kernel cache was not suspended after the CLI demand ended")
+        #expect(manager.systemRuntimeEngines.contains { $0 === kernelEngine })
     }
 }
 

@@ -217,7 +217,10 @@ you switch to starts from its own settings.
 **Dependency Caches** lists the dyld shared caches that files built for another platform, such as iOS,
 read what they link from — each with its platform, version, architecture and path — or
 *No dyld shared caches registered.* **Add Dyld Shared Cache…** adds one: choose the main file of a
-cache, such as `dyld_shared_cache_arm64e`. The button beside a cache removes it. See
+cache, such as `dyld_shared_cache_arm64e`. The button beside a cache removes it. macOS files pair with
+this Mac's dyld shared cache automatically; DriverKit binaries pair with this Mac's DriverKit dyld
+shared cache when installed; and in official macOS builds, standalone `.kext` kernel extensions pair
+with this Mac's active boot kernelcache automatically when readable. See
 [Opening Files](Opening-Files#where-dependencies-come-from).
 
 ## MCP

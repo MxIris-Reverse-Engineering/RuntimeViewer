@@ -118,8 +118,16 @@ struct CPlusPlusInterfacePrinter {
     }
 
     struct ClassDeclaration: Sendable {
+        enum MetadataOrigin: Hashable, Sendable {
+            case itaniumRTTI
+            case ioKitMetaClass
+            case virtualTableSymbol
+        }
+
         var qualifiedName: String
         var imageName: String
+        var metadataOrigin: MetadataOrigin = .itaniumRTTI
+        var instanceSize: Int?
         var typeInfoAddress: String?
         var virtualTableAddress: String?
         /// No symbol of the image names the class: only its run-time type
@@ -175,18 +183,42 @@ struct CPlusPlusInterfacePrinter {
     func interface(of declaration: ClassDeclaration) -> SemanticString {
         var string = SemanticString()
         var headerParts = [declaration.imageName]
-        if showsAddresses, let typeInfoAddress = declaration.typeInfoAddress {
-            headerParts.append("typeinfo \(typeInfoAddress)")
-        }
-        if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
-            headerParts.append("vtable \(virtualTableAddress)")
+        switch declaration.metadataOrigin {
+        case .itaniumRTTI:
+            if showsAddresses, let typeInfoAddress = declaration.typeInfoAddress {
+                headerParts.append("typeinfo \(typeInfoAddress)")
+            }
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
+        case .ioKitMetaClass:
+            if showsAddresses, let metaClassAddress = declaration.typeInfoAddress {
+                headerParts.append("metaclass \(metaClassAddress)")
+            }
+            if let instanceSize = declaration.instanceSize {
+                headerParts.append("size 0x\(String(instanceSize, radix: 16, uppercase: true))")
+            }
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
+        case .virtualTableSymbol:
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
         }
         appendCommentLine(headerParts.joined(separator: " · "), to: &string)
-        if declaration.isRecoveredFromTypeInfoOnly {
-            appendCommentLine("Recovered from run-time type information only: no symbol of the image names the class.", to: &string)
-        }
-        if declaration.hasNonUniqueTypeInfo {
-            appendCommentLine("Its typeinfo is not unique: each image keeps a copy, compared by name.", to: &string)
+        switch declaration.metadataOrigin {
+        case .itaniumRTTI:
+            if declaration.isRecoveredFromTypeInfoOnly {
+                appendCommentLine("Recovered from run-time type information only: no symbol of the image names the class.", to: &string)
+            }
+            if declaration.hasNonUniqueTypeInfo {
+                appendCommentLine("Its typeinfo is not unique: each image keeps a copy, compared by name.", to: &string)
+            }
+        case .ioKitMetaClass:
+            appendCommentLine("Recovered from IOKit OSMetaClass metadata.", to: &string)
+        case .virtualTableSymbol:
+            appendCommentLine("Recovered from virtual table symbol metadata.", to: &string)
         }
         if declaration.isKnownFromEncodingsOnly {
             appendCommentLine("Known only from Objective-C type encodings: no symbol or run-time type information of the image names it, and an encoding records no namespace.", to: &string)

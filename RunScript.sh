@@ -15,7 +15,7 @@
 #   ./RunScript.sh --local-deps             # build against local dependency checkouts
 #   ./RunScript.sh --open-source            # build RuntimeViewer.xcworkspace (Debug),
 #                                           # the open-source configuration, which
-#                                           # has no cross references
+#                                           # has neither cross references nor kernelcache support
 #   ./RunScript.sh --unoptimized-dependencies
 #                                           # build the third-party packages
 #                                           # unoptimized too, to step into them
@@ -43,15 +43,15 @@
 # still builds: the app then shows interfaces in the built-in text view.
 #
 # The default workspace, RuntimeViewer-Debug.xcworkspace, is an official
-# build: it resolves the private package swift-disassembler, which cross
-# references are built on. Unless a workspace is chosen with --workspace, the
-# script first checks with `git ls-remote` that it can read that package. When
-# GitHub refuses the credentials (or their absence), it builds
-# RuntimeViewer.xcworkspace in the Debug configuration instead, the build
-# anyone can make from the public sources, which has no cross references; when
-# the check fails any other way (offline, a proxy, a GitHub outage), it builds
-# the official workspace anyway and warns. --open-source builds the
-# open-source workspace regardless.
+# build: it resolves the private packages swift-disassembler (cross references)
+# and MachOKernelCache (kernelcache / IOKit C++ support). Unless a workspace is
+# chosen with --workspace, the script first checks with `git ls-remote` that it
+# can read those packages. When GitHub refuses the credentials (or their
+# absence), it builds RuntimeViewer.xcworkspace in the Debug configuration
+# instead, the build anyone can make from the public sources, which has neither
+# cross references nor kernelcache support; when the check fails any other way
+# (offline, a proxy, a GitHub outage), it builds the official workspace anyway
+# and warns. --open-source builds the open-source workspace regardless.
 # RuntimeViewer.xcworkspace cannot build Debug-arm64e (it does not set
 # iOSPackagesShouldBuildARM64e) and gets a DerivedData of its own.
 #
@@ -69,11 +69,14 @@ CONFIGURATION="Debug-arm64e"
 BUILD_NUMBER="$(date +"%Y%m%d.%H.%M")"
 
 # The open-source workspace and the configuration it builds. Official builds
-# take swift-disassembler from this repository; RuntimeViewerCore/Package.swift
-# names the same URL.
+# take the private packages below from these repositories;
+# RuntimeViewerCore/Package.swift names the same URLs.
 OPEN_SOURCE_WORKSPACE="RuntimeViewer.xcworkspace"
 OPEN_SOURCE_CONFIGURATION="Debug"
-SWIFT_DISASSEMBLER_URL="https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+OFFICIAL_PRIVATE_PACKAGES=(
+    "swift-disassembler|https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+    "MachOKernelCache|https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
+)
 
 # DerivedData prefers the dedicated /Volumes/DerivedData cache volume so the
 # SwiftPM checkouts under DerivedData/SourcePackages stay OUT of the project
@@ -160,48 +163,58 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Whether this machine can read swift-disassembler, the private package the
-# official workspaces resolve. Sets SWIFT_DISASSEMBLER_ACCESS to "readable";
-# to "denied" when GitHub refused the credentials or their absence (a private
-# repository answers "not found" to anyone who may not read it); or to
-# "unreachable" when the check failed any other way — offline, a proxy, a
-# timeout, a GitHub outage — which says nothing about access. In the last two
-# cases SWIFT_DISASSEMBLER_ACCESS_ERROR holds git's message.
-# GIT_TERMINAL_PROMPT=0 makes a missing credential fail at once instead of
-# waiting for input that never comes. UpdatePackagesScript.sh has the same
-# check; keep the two alike.
-check_swift_disassembler_access() {
-    local git_error_output
-    if git_error_output="$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$SWIFT_DISASSEMBLER_URL" HEAD 2>&1 >/dev/null)"; then
-        SWIFT_DISASSEMBLER_ACCESS="readable"
-        SWIFT_DISASSEMBLER_ACCESS_ERROR=""
+# Whether this machine can read every private package the official workspaces
+# resolve. Sets OFFICIAL_PRIVATE_PACKAGES_ACCESS to "readable"; to "denied"
+# when GitHub refused the credentials or their absence (a private repository
+# answers "not found" to anyone who may not read it); or to "unreachable" when
+# the check failed any other way — offline, a proxy, a timeout, a GitHub outage
+# — which says nothing about access. In the last two cases
+# OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR, _NAME, and _URL describe the package
+# that failed. GIT_TERMINAL_PROMPT=0 makes a missing credential fail at once
+# instead of waiting for input that never comes. UpdatePackagesScript.sh has
+# the same check; keep the two alike.
+check_official_private_packages_access() {
+    local entry package_name package_url git_error_output
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS="readable"
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR=""
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME=""
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL=""
+    for entry in "${OFFICIAL_PRIVATE_PACKAGES[@]}"; do
+        package_name="${entry%%|*}"
+        package_url="${entry#*|}"
+        if git_error_output="$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$package_url" HEAD 2>&1 >/dev/null)"; then
+            continue
+        fi
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME="$package_name"
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL="$package_url"
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR="$(printf '%s\n' "$git_error_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        if grep -qiE "could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or password|Repository not found|Permission denied|returned error: (401|403)|HTTP (401|403)" <<<"$git_error_output"; then
+            OFFICIAL_PRIVATE_PACKAGES_ACCESS="denied"
+            return
+        fi
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS="unreachable"
         return
-    fi
-    SWIFT_DISASSEMBLER_ACCESS_ERROR="$(printf '%s\n' "$git_error_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
-    if grep -qiE "could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or password|Repository not found|Permission denied|returned error: (401|403)|HTTP (401|403)" <<<"$git_error_output"; then
-        SWIFT_DISASSEMBLER_ACCESS="denied"
-    else
-        SWIFT_DISASSEMBLER_ACCESS="unreachable"
-    fi
+    done
 }
 
-# Official builds resolve the private package swift-disassembler; without read
-# access the Debug workspace cannot resolve, so build the open-source workspace.
-# A check that could not reach GitHub proves nothing either way, so it builds
-# the official workspace, which may still resolve from the local package
-# mirrors. A workspace chosen with --workspace is built as chosen.
+# Official builds resolve the private packages (swift-disassembler and
+# MachOKernelCache); without read access the Debug workspace cannot resolve,
+# so build the open-source workspace. A check that could not reach GitHub
+# proves nothing either way, so it builds the official workspace, which may
+# still resolve from the local package mirrors. A workspace chosen with
+# --workspace is built as chosen.
 if $OPEN_SOURCE; then
     if $WORKSPACE_GIVEN && [[ "$(basename "$WORKSPACE")" != "$OPEN_SOURCE_WORKSPACE" ]]; then
         fail "--open-source builds $OPEN_SOURCE_WORKSPACE; drop --workspace $WORKSPACE"
     fi
 elif ! $WORKSPACE_GIVEN; then
-    check_swift_disassembler_access
-    case "$SWIFT_DISASSEMBLER_ACCESS" in
+    check_official_private_packages_access
+    case "$OFFICIAL_PRIVATE_PACKAGES_ACCESS" in
         denied)
-            warn "no read access to swift-disassembler ($SWIFT_DISASSEMBLER_URL; git: $SWIFT_DISASSEMBLER_ACCESS_ERROR): building $OPEN_SOURCE_WORKSPACE ($OPEN_SOURCE_CONFIGURATION) without cross references; if you do have access, build the official workspace with --workspace $WORKSPACE"
+            warn "no read access to $OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME ($OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL; git: $OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR): building $OPEN_SOURCE_WORKSPACE ($OPEN_SOURCE_CONFIGURATION) as the open-source build; if you do have access, build the official workspace with --workspace $WORKSPACE"
             OPEN_SOURCE=true;;
         unreachable)
-            warn "could not confirm read access to swift-disassembler ($SWIFT_DISASSEMBLER_URL; git: $SWIFT_DISASSEMBLER_ACCESS_ERROR): building the official workspace $WORKSPACE anyway; without access, add --open-source";;
+            warn "could not confirm read access to $OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME ($OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL; git: $OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR): building the official workspace $WORKSPACE anyway; without access, add --open-source";;
     esac
 fi
 if $OPEN_SOURCE; then

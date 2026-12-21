@@ -60,6 +60,10 @@ protocol RuntimeImageCatalog<Reading>: Sendable {
     /// copy of the typeinfo of.
     func image(definingCPlusPlusTypeInfoForMangledTypeName mangledTypeName: String) async -> (imagePath: String, machO: MachO)?
 
+    /// Fallback C++ class lookup by qualified name for images without exported
+    /// `__ZTI*` typeinfo symbols (such as non-RTTI kernelcache images and kexts).
+    func image(definingCPlusPlusClassNamed qualifiedName: String) async -> (imagePath: String, machO: MachO)?
+
     /// The main executable `@executable_path` expands against.
     func mainExecutablePath() -> String
 
@@ -98,6 +102,10 @@ protocol RuntimeImageCatalog<Reading>: Sendable {
 
 extension RuntimeImageCatalog {
     var rootNodesFollowLoads: Bool { false }
+
+    func image(definingCPlusPlusClassNamed qualifiedName: String) async -> (imagePath: String, machO: MachO)? {
+        nil
+    }
 
     /// Whether the catalog can produce the image at `path`.
     func canOpenImage(at path: String) -> Bool {

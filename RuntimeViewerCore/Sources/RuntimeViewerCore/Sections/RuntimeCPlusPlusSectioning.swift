@@ -16,6 +16,10 @@ protocol RuntimeCPlusPlusSectioning: Actor {
     /// base's qualified name: how a jump to a base in another image starts.
     func mangledTypeName(ofBaseNamed qualifiedName: String) -> String?
 
+    /// The target image path or bundle identifier recorded for a base in
+    /// another image (e.g. `"com.apple.kernel"`), if already known.
+    func definingImagePath(ofBaseNamed qualifiedName: String) -> String?
+
     /// `object` printed as a pseudo-header (`CPlusPlusInterfacePrinter`).
     ///
     /// `dataMembers` are the fields of the encoded record a class claimed
@@ -35,6 +39,17 @@ protocol RuntimeCPlusPlusSectioning: Actor {
     /// The classes of the image deriving directly from the class `object`
     /// names.
     func derivedClasses(of object: RuntimeObject) -> [RuntimeObject]
+
+    /// Classes of this image whose direct base list references an external
+    /// (`otherImage`) class named `qualifiedName`, along with the base's
+    /// recorded defining image path or bundle identifier when known. Same-image
+    /// bases are excluded so private same-named classes in another image never
+    /// leak across images.
+    func externalDirectDerivedClasses(ofClassNamed qualifiedName: String) -> [RuntimeCPlusPlusExternalDerivedClass]
+
+    /// Runtime addresses of the vtable slots and symbol-table members of a C++
+    /// class or namespace, optionally filtered by `memberName`.
+    func memberAddresses(for object: RuntimeObject, memberName: String?) -> [RuntimeMemberAddress]
 
     // MARK: - Records of Objective-C type encodings
 

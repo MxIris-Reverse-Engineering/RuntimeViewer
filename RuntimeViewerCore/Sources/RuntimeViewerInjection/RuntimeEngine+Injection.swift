@@ -78,10 +78,10 @@ extension RuntimeEngine {
             return hostInfo.metadata.isSimulator
         case .directTCP, .injectedTCP:
             return false
-        // A file on disk or this Mac's DriverKit shared cache has no
+        // A file on disk, DriverKit shared cache, or kernelcache has no
         // processes; `injectionAvailability()` answers that it cannot inject
         // without asking.
-        case .file, .driverKitCache:
+        case .file, .driverKitCache, .kernelCache:
             return false
         }
     }
@@ -107,6 +107,8 @@ extension RuntimeEngine {
             return .unsupported(reason: "A file has no processes to inject into.")
         case .driverKitCache:
             return .unsupported(reason: "The DriverKit shared cache has no processes to inject into.")
+        case .kernelCache:
+            return .unsupported(reason: "The kernelcache has no processes to inject into.")
         default:
             break
         }

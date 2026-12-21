@@ -1,6 +1,10 @@
 import Foundation
 import FoundationToolbox
+import MachOKit
 import CPlusPlusSymbols
+#if MachOKernelCache
+import MachOKernelCache
+#endif
 
 /// The C++ sections of an engine's images, built when first asked for.
 ///
@@ -37,6 +41,10 @@ actor RuntimeCPlusPlusSectionFactory<Reading: RuntimeImageReading>: RuntimeCPlus
         sections[imagePath]
     }
 
+    func existingSections() -> [RuntimeCPlusPlusSection<Reading>] {
+        Array(sections.values)
+    }
+
     func section(for imagePath: String, progressContinuation: LoadingEventContinuation?) async throws -> (isExisted: Bool, section: RuntimeCPlusPlusSection<Reading>) {
         if let section = sections[imagePath] {
             return (true, section)
@@ -62,6 +70,18 @@ actor RuntimeCPlusPlusSectionFactory<Reading: RuntimeImageReading>: RuntimeCPlus
             #log(.debug, "No image exports the typeinfo of \(mangledTypeName, privacy: .public)")
             return nil
         }
+        return try await cachedOrBuiltSection(for: imagePath, machO: machO)
+    }
+
+    func section(definingClassNamed qualifiedName: String) async throws -> RuntimeCPlusPlusSection<Reading>? {
+        guard let (imagePath, machO) = await catalog.image(definingCPlusPlusClassNamed: qualifiedName) else {
+            #log(.debug, "No catalog image defines C++ class \(qualifiedName, privacy: .public)")
+            return nil
+        }
+        return try await cachedOrBuiltSection(for: imagePath, machO: machO)
+    }
+
+    private func cachedOrBuiltSection(for imagePath: String, machO: MachO) async throws -> RuntimeCPlusPlusSection<Reading> {
         if let section = sections[imagePath] {
             return section
         }
@@ -120,6 +140,11 @@ actor RuntimeCPlusPlusSectionFactory<Reading: RuntimeImageReading>: RuntimeCPlus
         guard let machO = machOsByImagePath.removeValue(forKey: imagePath) else { return }
         CPlusPlusClassIndexStore.shared.remove(for: machO)
         CPlusPlusSymbolIndexStore.shared.remove(for: machO)
+        #if MachOKernelCache
+        if let machOFile = machO as? MachOFile {
+            IOKitClassIndexStore.shared.remove(for: machOFile)
+        }
+        #endif
     }
 
     /// Drops every section and what the two stores keep for their images.
@@ -130,6 +155,11 @@ actor RuntimeCPlusPlusSectionFactory<Reading: RuntimeImageReading>: RuntimeCPlus
         for machO in machOsByImagePath.values {
             CPlusPlusClassIndexStore.shared.remove(for: machO)
             CPlusPlusSymbolIndexStore.shared.remove(for: machO)
+            #if MachOKernelCache
+            if let machOFile = machO as? MachOFile {
+                IOKitClassIndexStore.shared.remove(for: machOFile)
+            }
+            #endif
         }
         machOsByImagePath.removeAll()
         sections.removeAll()

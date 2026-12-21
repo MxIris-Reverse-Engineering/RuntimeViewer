@@ -2,7 +2,7 @@
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
 - **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)；Debug 下我们 target 的部署版本见 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/0126-debug-concurrency-thunk-deployment-floor.md)；它算官方构建、带交叉引用见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
-- **最后更新**: 2026-12-15
+- **最后更新**: 2026-12-21
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -10,20 +10,17 @@
 四个本地包（`RuntimeViewerCore` / `RuntimeViewerPackages` / `RuntimeViewerMCP` /
 `RuntimeViewerCommandLine`）照常是源码、可跳转可编辑。
 
-**MachOSwiftSection、MachOObjCSection、swift-disassembler、swift-semantic-string、swift-type-indexing、MachOKitExtensions
-这六个第三方包不进缓存，始终从源码编。**
+**MachOSwiftSection、MachOObjCSection、MachOKernelCache、swift-disassembler、swift-semantic-string、swift-type-indexing、MachOKitExtensions
+这七个第三方包不进缓存，始终从源码编。**
 它们经常跟着本仓库一起改，pin 动得勤，放进缓存就得一次次重新预热，缓存里也越积越多旧版本。除了彼此，没有别的第三方包
 依赖它们，所以其余缓存照常命中。名单在 `Tuist.swift` 的 `sourceDependencyTargetNames`，包名在 `TuistScript.sh` 的
 `SOURCE_DEPENDENCIES`。
 
-**Tuist workspace 是官方构建，带交叉引用。** 交叉引用基于私有包 swift-disassembler，由 RuntimeViewerCore 的
-`SwiftDisassembler` trait 开关（默认关）。`Tuist/Package.swift` 给四个本地包的路径依赖都带上这个 trait，与原生的
-Debug、Distribution、Local workspace 收录的 `RuntimeViewerOfficialBuild` 包做的事一样；另外三个包只把它转交给
+**Tuist workspace 是官方构建，带交叉引用与 kernelcache 支持。** 交叉引用基于私有包 swift-disassembler（`SwiftDisassembler` trait），kernelcache 与非 RTTI 内核 C++ 支持基于私有包 MachOKernelCache（`MachOKernelCache` trait），两个 trait 均默认关闭。`Tuist/Package.swift` 给四个本地包的路径依赖都带上这两个 trait，与原生的
+Debug、Distribution、Local workspace 收录的 `RuntimeViewerOfficialBuild` 包做的事一样；另外三个包只把它们转交给
 RuntimeViewerCore，也要打开，它们核对转交是否生效的测试才与 Core 一致。Tuist 4.210.0 自己把打开的 trait 写进对应包
 target 的 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`，并只链接在已打开的 trait 下依赖的 product，所以不用在 `targetSettings`
-里补 `SwiftDisassembler` 的宏（下文 `check` 第 4 项管的是另一回事：以 trait 为条件的 `.define` 之类设置）。没有
-swift-disassembler 读权限的机器生成不了这个 workspace，只能编开源的 `RuntimeViewer.xcworkspace`（根 `AGENTS.md`
-「Official and open-source builds」）。
+里补 trait 的宏（下文 `check` 第 4 项管的是另一回事：以 trait 为条件的 `.define` 之类设置）。没有两个私有仓库读权限的机器生成不了这个 workspace，只能编开源的 `RuntimeViewer.xcworkspace`（根 `AGENTS.md`「Official and open-source builds」）。
 
 实测（Xcode 27，完整 App，按 `RunScript.sh` 的参数从空的 DerivedData 构建 Debug）：不用缓存 504 秒，走缓存
 155 秒；预热一次约 8 分钟。没有预热过的 Debug-arm64e 与 Release 从源码编，分别约 9 分钟和 18 分钟（这两套配置下
@@ -74,7 +71,7 @@ Xcode 27 解析出 `swift-issue-reporting` 2.1），锁文件就和原生的对�
 | 命令行构建（同 `RunScript.sh` 的参数） | `./TuistScript.sh build [--configuration Debug-arm64e] [--launch]` |
 | 本地包里增删了源文件 | 开着 `./TuistScript.sh watch` 就不用管；没开就 `./TuistScript.sh generate`（Tuist 转换包时按 glob 展开文件；只改已有文件不用）。见下文「增删文件后自动重新生成」 |
 | 改了某个 `Package.swift`（依赖、target、设置） | 同上，watch 会替你跑，没开就 `./TuistScript.sh generate`；清单变了，它先自己重新 `install` |
-| 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那六个从源码编的包时，`generate` 就够了 |
+| 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那七个从源码编的包时，`generate` 就够了 |
 | 让另一个第三方包也从源码编 | 它的库与宏 target 加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，它的 checkout 目录名加进 `TuistScript.sh` 的 `SOURCE_DEPENDENCIES`，再 `generate`。先确认没有留在缓存里的第三方包依赖它：那种情况 Tuist 怎么处理没有实测 |
 | 换了 Xcode 版本 | `./TuistScript.sh warm` |
 | 要在 lldb 里单步进第三方包 | `TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh warm`，之后的命令都带这个变量；切回优化时不带变量再 `warm`。见上文 |
@@ -245,7 +242,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
    工程级设置有差别的键，两个载荷 target 的 xcconfig 都自己给出了值（Tuist 工程里它们处在 AppKit 的工程级
    之下）；Tuist 工程的每个 target 都带 `-ObjC`（见「已知的坑」）。
 2. **target 名单**：四个本地包的非测试 target（加 Tuist 为带资源的 target 生成的 `<包>_<target>`）与
-   `Tuist.swift` 的 `localPackageTargetNames`、helpers 里的名单一致；`SOURCE_DEPENDENCIES` 那六个第三方包的库与宏
+   `Tuist.swift` 的 `localPackageTargetNames`、helpers 里的名单一致；`SOURCE_DEPENDENCIES` 那七个第三方包的库与宏
    target 与 `sourceDependencyTargetNames` 一致（读它们 checkout 里的清单），且别的依赖没有同名的 target——缓存例外
    按名字匹配所有包，同名的会被一起留成源码；测试 target 都在测试 scheme 里；三个只给 macOS App
    用的包的 product 都声明成了 macOS；macOS 最低版本声明在 14 以下的包，测试 target 的部署版本抬到了 14.0；
@@ -267,7 +264,7 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 | `… sets X in the project file` | 有人在 Xcode 里改了设置。把值挪进它说的那个 xcconfig，工程文件里删掉 |
 | `Target … has no counterpart …` | 原生工程加了 target 而 `Project.swift` 没跟上（或反之） |
 | `… localPackageTargetNames: X is missing` | 本地包加了 target：`Tuist.swift` 与 `LocalPackages.swift` 两处都加上 |
-| `… sourceDependencyTargetNames: X is missing` | 从源码编的六个包之一加了 target：加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，不加它就进缓存 |
+| `… sourceDependencyTargetNames: X is missing` | 从源码编的七个包之一加了 target：加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，不加它就进缓存 |
 | `the cache exception X is no longer a target …` | 名单里的 target 被删了或改了名：从 `Tuist.swift` 里删掉或改名 |
 | `… X is also a target of …` | 别的依赖有同名 target。例外只能按名字写，两个会一起从源码编：接受的话给 `check` 加一条豁免，否则就得给其中一个改名 |
 | 锁文件不一致 | 用原生锁文件那个 Xcode 跑 `./TuistScript.sh install` |

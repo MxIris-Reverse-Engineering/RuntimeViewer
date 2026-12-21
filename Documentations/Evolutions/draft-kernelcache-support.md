@@ -1,13 +1,13 @@
 # Draft - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-21
 - **最后更新**: 2026-12-21
 - **所属愿景**: 无
 - **关联提案**: [0137](0137-driverkit-cache-support.md)（本机 DriverKit dyld shared cache：复用按需拉起、闲置 30 秒停放与 CLI 租约范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、[0069](0069-file-mode.md)（文件模式与 `RuntimeViewerFileService`）、[0103](0103-cplusplus-objects.md)（C++ 对象浏览）、[0107](0107-cplusplus-export.md)（C++ 头文件导出）、[0033](0033-runtime-bookmark-scope.md)（稳定持久化作用域）
 - **实现分支 / PR**: `feature/kernelcache-support`
-- **配套文档**: 待定 —— 落地时同步 Wiki（`Runtime-Sources.md`、`Opening-Files.md`、`Command-Line-Interface.md`）、使用指南（`FileMode.md`、`CommandLineInterface.md`）与 `AgentPlugins/runtime-viewer`
+- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Browsing-Images-and-Objects.md](../Wiki/Browsing-Images-and-Objects.md)、[Exporting-Interfaces.md](../Wiki/Exporting-Interfaces.md)、[Reading-Interfaces.md](../Wiki/Reading-Interfaces.md)、[Settings-Reference.md](../Wiki/Settings-Reference.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
 - **网页版**: `draft-kernelcache-support.html`
 
 ## 摘要
@@ -50,7 +50,7 @@
 - `RuntimeViewerOfficialBuild/Package.swift` 与 `Tuist/Package.swift` 在打开 `SwiftDisassembler` 的同时打开 `MachOKernelCache`；开源工作区 `RuntimeViewer.xcworkspace` 不包含 `RuntimeViewerOfficialBuild` 也不触及该 trait。
 - `RuntimeViewer-Local.xcworkspace` 新增 `../MachOKernelCache`；`Tuist.swift` 的 `sourceDependencyTargetNames` 与 `TuistScript.sh` 的 `SOURCE_DEPENDENCIES` 纳入 `MachOKernelCache`（及其自动注册目标）。
 - 同步更新 `RunScript.sh`、`UpdatePackagesScript.sh`（检查私有包读权限并在无权限时回退/报错）、`ArchiveScript.sh`（校验官方归档的 `RuntimeViewerServicePlugin` 携带 `MachOKernelCache` 代码）、`.github/workflows/release.yml`（注入 `MachOKernelCache` git `insteadOf` token，优先读 `MACHOKERNELCACHE_READ_TOKEN`，缺省复用组织读权限 token）与 `OfficialBuildWorkspaceTests`（对 `MachOKernelCache` 施加与 `SwiftDisassembler` 同等的守卫测试）。
-- 暴露 `RuntimeKernelCache.isAvailable: Bool`（类似 `RuntimeCrossReferences.isAvailable`）：开源构建为 `false`，彻底隐藏本机 **My Mac (Kernel)** 入口、Dependency Cache 菜单项、设置与打开面板中的 Kernel Cache 说明、CLI `--source` 帮助说明及文件模式对 kernelcache 容器的识别（按常规未知文件返回 `unsupportedContent`）。
+- 暴露 `RuntimeKernelCache.isAvailable: Bool`（类似 `RuntimeCrossReferences.isAvailable`）：开源构建为 `false`，彻底隐藏本机 **My Mac (Kernel)** 入口、Dependency Cache 菜单项、设置与打开面板中的 Kernel Cache 说明、CLI `--source` 帮助说明及文件模式对 kernelcache 的识别（压缩容器返回 `unsupportedContent`，裸 `MH_FILESET` 按既有单 Mach-O 路径处理且永不识别为 `.kernelCache`）。
 
 ### 2. 本机 KernelCache 定位、解压缓存与 `RuntimeFile` 扩展
 
@@ -64,7 +64,7 @@
   - `registerClassProviderIfAvailable()` 在 `#if MachOKernelCache` 下调用 `IOKitClassIndexStore.registerWithCPlusPlusClassIndexStore(.shared)`，确保静态链接下 provider 必定生效。
 - 扩展 `RuntimeFile`：
   - `RuntimeFile.Content` 新增 `case kernelCache`；`RuntimeFile.DependencyCache` 新增 `case systemKernelCache`；`RuntimeFile` 新增 `@Default(false) public let isKernelExtension: Bool`（对 `MH_KEXT_BUNDLE` 单文件、`.kext` bundle 或主程序为 `MH_KEXT_BUNDLE` 的 bundle 为 `true`）。
-  - `RuntimeFile(contentsOf:)` 仅在 `#if MachOKernelCache` 下调用 `KernelCacheContainer.isKernelCacheFile(at:)` 轻量识别 kernelcache 并返回 `.kernelCache`（**不在 `init(contentsOf:)` 解压整个文件**；加密载荷在打开时保留明确错误信息）；开源构建不执行该探测，按既有逻辑返回 `unsupportedContent`。
+  - `RuntimeFile(contentsOf:)` 仅在 `#if MachOKernelCache` 下调用 `KernelCacheContainer.isKernelCacheFile(at:)` 轻量识别 kernelcache 并返回 `.kernelCache`（**不在 `init(contentsOf:)` 解压整个文件**；加密或损坏载荷在打开时转为 `RuntimeFileError.unreadableContent` 保留清晰错误信息）；开源构建不执行该探测，对压缩容器返回 `unsupportedContent`，对裸 `MH_FILESET` 按既有单 Mach-O 路径读取且绝不归为 `.kernelCache`。
   - 文件打开面板提示语（`DocumentController`）与 `FileSettingsView` 底部说明按 `RuntimeKernelCache.isAvailable` 条件拼接 Kernel Cache 文案，开源构建保持原状。
 
 ### 3. Bundle ID 路径规范、镜像目录与 `.kext` 自动配对
@@ -142,24 +142,24 @@
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
 | 上游 `MachOKit` (`next`) & `MachOKitExtensions` (`3.9.0`) | 外部前提 | 合入 kernelcache / fileset / `CPlusPlusClassProviderRegistry` 改动并发版 | 为 RuntimeViewer 提供稳定上游基线 | 1 |
-| `RuntimeViewerCore/Package.swift` | 修改 | 提升 `MachOKitExtensions` 下限至 `3.9.0`；新增默认关闭 `MachOKernelCache` trait 与条件依赖 `MachOKernelCache` | 开源构建不解析私有包，官方构建按 trait 接入 | 1 |
+| `RuntimeViewerCore/Package.swift` | 修改 | 新增默认关闭 `MachOKernelCache` trait 与条件依赖 `MachOKernelCache`（待上游 `MachOKitExtensions 3.9.0` 发版后再同步升开源下限） | 开源构建不解析私有包且兼容已发布的 `3.8.0`，官方构建按 trait 接入 | 1 |
 | `RuntimeViewerPackages/Package.swift`、`RuntimeViewerMCP/Package.swift`、`RuntimeViewerCommandLine/Package.swift` | 修改 | 声明并向 `RuntimeViewerCore` 转发 `MachOKernelCache` trait | 让各包 `swift test --traits MachOKernelCache` 与官方构建一致 | 1 |
 | `RuntimeViewerOfficialBuild/Package.swift`、`RuntimeViewer-Local.xcworkspace/contents.xcworkspacedata` | 修改 | 官方开关包打开 `MachOKernelCache`；Local workspace 加入 `../MachOKernelCache` | 官方原生工作区与本地联调工作区自动启用 | 1 |
-| `Tuist/Package.swift`、`Tuist.swift`、`TuistScript.sh` | 修改 | Tuist 开启 `MachOKernelCache` trait；将 `MachOKernelCache` 与 `MachOKernelCacheAutoRegistration` 纳入源码依赖表 | 保持 Tuist 开发工作区与原生官方构建一致且通过 `TuistScript.sh check` | 1 |
+| `Tuist/Package.swift`、`Tuist.swift`、`TuistScript.sh` | 修改 | Tuist 开启 `MachOKernelCache` trait；将 `MachOKernelCache`、`MachOKernelCacheAutoRegistration` 与 `MachOKernelCacheTestingSupport` 纳入源码依赖表 | 保持 Tuist 开发工作区与原生官方构建一致且通过 `TuistScript.sh check` | 1 |
 | `RunScript.sh`、`UpdatePackagesScript.sh`、`ArchiveScript.sh`、`.github/workflows/release.yml`、`RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/OfficialBuildWorkspaceTests.swift` | 修改 | 扩展私有包权限检查、官方归档符号校验、CI token 配置与官方/开源工作区单元测试守卫 | 确保无权限自动回退、发版归档不漏内核能力、开源工作区永不污染 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeSource.swift`、`RuntimeCommunicator.swift` | 修改 | 新增 `RuntimeSource.kernelCache`（`"My Mac (Kernel)"`、`isMirrorableToPeers = false`）；`connect` 走 `.xpcService` 凭证 | 为本机内核缓存提供稳定、不可镜像的系统来源身份 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Bookmarks/RuntimeBookmarkScope.swift` | 修改 | `Identity` 与 `Kind` 新增 `kernelCache`（`v1:kernelCache::`） | 书签、侧栏展开与 Always Index 跨系统版本稳定 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift`、`RuntimeEngine+ImagePathCanonicalization.swift`、`ImageLoadDiagnosis/RuntimeEngine+ImageLoadDiagnosis.swift`、`Search/RuntimeEngine+SearchPreparation.swift`、`RuntimeViewerInjection/RuntimeEngine+Injection.swift`、`RuntimeViewerCrossReferences/RuntimeEngine+CrossReferences.swift` | 修改 | 补全 `.kernelCache` 穷举分支（跨进程转发、不可注入、不支持交叉引用、关闭搜索准备与加载诊断） | 保持来源能力边界一致且编译穷举 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageNode.swift`、`Extensions/String+PathComponents.swift`、`Objects/RuntimeObject.swift` | 修改 | `RuntimeImageNode` 支持非 `/` `explicitPath`（可选 `imagePath` 编码键）；新增 `String.runtimeImageDisplayName` 并用于 `RuntimeObject.imageName` | 修复 bundle ID 补前导 `/` 与 `.IOSurface` 被当扩展名裁掉两类缺陷 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeKernelCache.swift` | 新增 | `#if MachOKernelCache` 薄转发层：`isAvailable`、`mainFileURL()`（转发 `KernelCache.hostMainFileURL()`）、`unpackedCacheDirectoryURL()`、`cachedHost()`、`runtimeFile()`、`registerClassProviderIfAvailable()` | 所有宿主定位与容器探测留在私有库，公开仓库零实现细节暴露 | 3 |
-| `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift`、`DerivedDataStorage/RuntimeDerivedData.swift` | 修改 | `Content` 新增 `.kernelCache`、`DependencyCache` 新增 `.systemKernelCache`、新增 `isKernelExtension`、`init(contentsOf:)` 在 `#if MachOKernelCache` 下调用 `KernelCacheContainer.isKernelCacheFile(at:)` 轻识别；DerivedData 对 kernelcache 返回 `nil` | 让官方文件模式原生识别 kernelcache 与 `.kext` 且开源构建零暴露 | 3 |
-| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift`、`RuntimeFileImageCatalog.swift`、`RuntimeProcessImageCatalog.swift`、`FrameworkInstance/RuntimeFrameworkInstanceImageCatalog.swift` | 修改 | `RuntimeFileImageCatalog` 接入 `KernelCache`（含 `.kernelCache` 主文件与 `.systemKernelCache` 依赖分组）；协议新增可选 `image(definingCPlusPlusClassNamed:)` 兜底 | 懒加载 355 个 kext 镜像、支持独立 `.kext` 跨镜像查父类 | 3 |
-| `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusBaseReference.swift`、`RuntimeCPlusPlusSectioning.swift`、`RuntimeCPlusPlusSection.swift`、`RuntimeCPlusPlusSectionFactory.swift`、`RuntimeCPlusPlusSectionProviding.swift`、`CPlusPlusInterfacePrinter.swift`、`Engine/RuntimeEngine.swift` | 修改 | 基类引用携带 `installName`；跨 kext 跳转与 `cPlusPlusPrimaryBaseChain` 优先按 `installName` 定位；`_relationships` 跨已缓存 C++ section 聚合子类；打印机适配 `.ioKitMetaClass`（`metaclass` + `size`）与 `.virtualTableSymbol`；实现 C++ `memberAddresses` | 打通无 RTTI 内核跨 kext 跳转、完整继承链、子类查询、正确伪头文件与成员地址 | 4 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift`、`RuntimeFileError.swift`、`DerivedDataStorage/RuntimeDerivedData.swift` | 修改 | `Content` 新增 `.kernelCache`、`DependencyCache` 新增 `.systemKernelCache`、新增 `isKernelExtension`、`init(contentsOf:)` 在 `#if MachOKernelCache` 下调用 `KernelCacheContainer.isKernelCacheFile(at:)` 轻识别；`RuntimeFileError` 新增 `unreadableContent`（转换加密/损坏内核容器错误）并中性化 `dependencyCacheUnavailable` 文案；DerivedData 对 kernelcache 返回 `nil` | 让官方文件模式原生识别 kernelcache 与 `.kext`、清晰呈现加密/损坏错误且开源构建零暴露 | 3 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageCatalog.swift`、`RuntimeFileImageCatalog.swift`、`Sections/ObjC/RuntimeObjCSection.swift` | 修改 | `RuntimeFileImageCatalog` 接入 `KernelCache`（含 `.kernelCache` 主文件与 `.systemKernelCache` 依赖分组）；协议新增带默认实现的 `image(definingCPlusPlusClassNamed:)` 兜底；`RuntimeObjCSection` 对无 `__objc_*` section 的镜像跳过 `objcIndexer.prepare()` | 懒加载 355 个 kext 镜像、支持独立 `.kext` 跨镜像查父类，并避免内核高位虚拟地址触发上游 `ObjCExportIndex` 溢出陷阱 | 3 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusBaseReference.swift`、`RuntimeCPlusPlusExternalDerivedClass.swift`、`RuntimeCPlusPlusSectioning.swift`、`RuntimeCPlusPlusSection.swift`、`RuntimeCPlusPlusSectionFactory.swift`、`RuntimeCPlusPlusSectionProviding.swift`、`CPlusPlusInterfacePrinter.swift`、`Engine/RuntimeEngine.swift` | 修改 / 新增 | 基类引用携带 `installName`；跨 kext 跳转与 `cPlusPlusPrimaryBaseChain` 优先按 `installName` 定位；`_relationships` 仅对 `.cPlusPlus(.class)` 跨已缓存 C++ section 按 `.otherImage` 聚合子类；打印机适配 `.ioKitMetaClass`（`metaclass` + `size`）与 `.virtualTableSymbol`；实现 C++ `memberAddresses` | 打通无 RTTI 内核跨 kext 跳转、完整继承链、精确子类查询、正确伪头文件与成员地址 | 4 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+File.swift`、`Settings+IndexingEngineReference.swift`、`RuntimeViewerSettingsUI/Components/FileSettingsView.swift` | 修改 | `defaultDependencyCache(for:)` 对 `isKernelExtension` 自动配对 `.systemKernelCache`；新增 `canPairWithThisDevicesKernelCache(_:)`；Always Index 补齐 `.kernelCache`；更新设置页说明 | 实现 `.kext` 零配置配对本机 Kernel Cache | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift`、`RuntimeEngineManager+PlatformServices.swift` | 修改 | 泛化按需系统文件引擎状态机（共享 DriverKit 与 KernelCache 的唤醒、租约、并发去重、自愈、停放与进程内加载）；新增 `KernelCacheLaunching`；固定本机顺序（Mac → Catalyst → DriverKit → Kernel） | 复用经验证的按需停放与并发租约机制，启动零内存 | 6 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Main/MainViewModel.swift`、`Content/ContentPlaceholderViewModel.swift`、`Engine/RuntimeFileDependencyCaches.swift`、`Engine/RuntimeFileOpener.swift`、`Engine/RuntimeFileEngineParking.swift`、`Sidebar/Root/SidebarRootViewModel.swift`、`BackgroundWork/Indexing/RuntimeEngine+ImageIndexing.swift`、`RuntimeImage/RuntimeImageKind.swift` | 修改 | 切源唤醒、禁用 Load Frameworks、`Reading "My Mac (Kernel)"…` 占位、Dependency Cache 增加 `"This Mac's Kernel Cache"`、30 秒停放订阅统一按需活动流、kext bundle ID 显示 `.kernelExtension` 图标 | 完成 AppCore 交互与停放闭环 | 7 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/Engine/RuntimeEngineIconProvider.swift`、`Engine/RuntimeEngineSymbol.swift`、`RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/DocumentController.swift` | 修改 | `.kernelCache` 复用本机设备图标；打开面板提示语加入 kernelcache | 保持工具栏来源图标与打开体验一致 | 7 |
-| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Protocol/WireMessage.swift`、`Model/{Command,CommandResult,SourceSelector}.swift`、`Execution/{SourceCatalog,EngineManagerSourceResolver,CommandExecutor,ImageResolver,TypeKindFilter+RuntimeObjectKind}.swift`、`CommandLine/{GlobalOptions,Subcommands}.swift`、`Rendering/TextRenderer.swift` | 修改 | 协议升至 v7；`SourceKind`/`SourceSelector` 新增 `kernel`；`TypeKindFilter` 新增 3 个 C++ 种类；`types`/`search`/`load` 支持 `--include-cpp`（`kernel` 自动开启）；`interface`/`hierarchy`/`relationships`/`members` 自动回退查 C++；`export` 支持 `--cpp` 与 `cPlusPlusCount`；`ImageResolver` 精确匹配 bundle ID | 让 CLI 在 `--source kernel` 与其他来源上完整查询并导出 C++ / IOKit 类型 | 8 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Protocol/WireMessage.swift`、`Model/{Command,CommandResult,SourceSelector}.swift`、`Execution/{SourceCatalog,EngineManagerSourceResolver,CommandExecutor,ImageResolver,TypeKindFilter+RuntimeObjectKind}.swift`、`CommandLine/{GlobalOptions,Subcommands}.swift`、`Rendering/TextRenderer.swift` | 修改 | 协议升至 v7；`SourceKind`/`SourceSelector` 新增 `kernel`；`TypeKindFilter` 新增 3 个 C++ 种类；`types`/`search`/`load` 支持 `--include-cpp`（`kernel` 自动开启）；`interface`/`hierarchy`/`relationships`/`members` 自动回退查 C++；`export` 支持 `--cpp` 与 `cPlusPlusCount`；`ImageResolver` 精确匹配 bundle ID 且扁平表对 C++ 使用限定名 | 让 CLI 在 `--source kernel` 与其他来源上完整查询并导出 C++ / IOKit 类型 | 8 |
 | `Documentations/Wiki/{Runtime-Sources,Opening-Files,Command-Line-Interface}.md`、`Documentations/Guides/{FileMode,CommandLineInterface}.md`、`AgentPlugins/runtime-viewer/{skills/runtime-viewer-cli/SKILL.md,.claude-plugin/plugin.json,.codex-plugin/plugin.json}` | 修改 | 补充 **My Mac (Kernel)**、kernelcache / `.kext` 文件模式、`--source kernel`、CLI C++ 选项与协议 v7；插件版本升至 `1.10.0` | 文档、用户手册与 agent 插件同批同步 | 9 |
 | 单元测试与集成测试（`OfficialBuildWorkspaceTests`、`RuntimeKernelCacheTests`、`RuntimeImageNodeTests`、`CPlusPlusInterfacePrinterTests`、`FileEngineTests`、`FileSettingsTests`、`KernelCacheEngineManagementTests`、`RuntimeFileEngineParkingTests`、`SourceCatalogTests`、`CommandExecutorCPlusPlusTests` 等） | 新增 / 修改 | 覆盖 trait 隔离、IORegistry 定位、真实 Preboot kernelcache / 独立 kernel / `.kext` 读取、跨 kext 跳转与继承链、按需停放与 CLI C++ 命令 | 逐项锁定行为与防回归 | 1–8 |
 
@@ -533,8 +533,8 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - 开源配置（不带 trait）下四个包与 `RuntimeViewer.xcworkspace` 不解析 `MachOKernelCache` 且全部编译通过
      - 官方配置（带 `--traits MachOKernelCache` 或官方工作区）解析并链接 `MachOKernelCache`
      - `OfficialBuildWorkspaceTests` 覆盖 `MachOKernelCache` 的官方工作区开启、开源工作区缺席与包级锁文件不锁定检查
-   - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerPackages --filter OfficialBuildWorkspaceTests`（开源与官方 `--traits SwiftDisassembler,MachOKernelCache` 各一遍，随后还原 `Package.resolved`）与 `./TuistScript.sh check` → 全部退出码 0
-   - 证据：（实现时填）
+   - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerPackages --filter "OfficialBuildWorkspaceTests|OfficialBuildTraitUseScanTests"`（开源与官方 `--traits SwiftDisassembler,MachOKernelCache` 各一遍，随后还原 `Package.resolved`）与 `./TuistScript.sh check` → 全部退出码 0
+   - 证据：Ultra 上以 `--filter "OfficialBuildWorkspaceTests|OfficialBuildTraitUseScanTests"` 跑完开源配置（10/10 通过：8 + 2，0.013s）、`--traits MachOKernelCache`（10/10，0.014s）与双 trait `--traits SwiftDisassembler,MachOKernelCache`（10/10，0.017s），退出码均为 0；`Package.resolved` 已还原（`TuistScript.sh check` 核验见 C2 证据）。
 
 2. **来源身份、书签作用域与 Bundle ID 路径规范** —— 改动地图步骤 2 的全部文件（`RuntimeSource`、`RuntimeCommunicator`、`RuntimeBookmarkScope`、`RuntimeEngine` 及其 5 处穷举分支、`RuntimeImageNode`、`String+PathComponents`、`RuntimeObject`）
    - 依赖：步骤 1
@@ -545,16 +545,16 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - `RuntimeImageNode.rootNode(for: ["com.apple.kernel", "com.apple.iokit.IOSurface"], name: "Kernel Cache")` 保留叶子 `path == "com.apple.iokit.IOSurface"` 且 Codable 往返无损；既有 `/` 路径节点 JSON 不变
      - `String.runtimeImageDisplayName` 对 `"com.apple.iokit.IOSurface"` 返回原名，对 `"/usr/lib/libobjc.A.dylib"` 返回 `"libobjc.A"`
    - 验收：在 `RuntimeViewerCore` 运行 `RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|RuntimeImageNodeTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests` → 退出码 0，所有测试通过
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerCore` 开源配置（135/135 通过）与双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache`（142/142 通过）下运行 `RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|RuntimeImageNodeTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests|FileEngineTests|RuntimeKernelCacheTests`，全部通过，退出码 0。
 
 3. **本机 KernelCache 定位、`RuntimeFile` 识别与 `RuntimeFileImageCatalog` 接入** —— 改动地图步骤 3 的全部文件（`RuntimeKernelCache`、`RuntimeFile`、`RuntimeDerivedData`、`RuntimeImageCatalog`、`RuntimeFileImageCatalog` 等）
    - 依赖：步骤 2
    - 行为：
      - `RuntimeKernelCache.mainFileURL()` 在官方 macOS 构建下转发 `KernelCache.hostMainFileURL()` 并命中真实 Preboot kernelcache；开源构建返回 `nil`
-     - `RuntimeFile(contentsOf:)` 在官方构建下不解压全文件即识别 `IMG4` / `IM4P` / `LZFSE` / `complzss` / `MH_FILESET` 为 `.kernelCache`，对 `.kext` bundle 与 `MH_KEXT_BUNDLE` 标记 `isKernelExtension == true`；开源构建遇到 kernelcache 返回既有 `unsupportedContent`
+     - `RuntimeFile(contentsOf:)` 在官方构建下不解压全文件即识别 `IMG4` / `IM4P` / `LZFSE` / `complzss` / `MH_FILESET` 为 `.kernelCache`，对 `.kext` bundle 与 `MH_KEXT_BUNDLE` 标记 `isKernelExtension == true`；开源构建对压缩 kernelcache 容器返回 `unsupportedContent`，对裸 `MH_FILESET` 按单 Mach-O 路径读取且永不归为 `.kernelCache`
      - `RuntimeFileImageCatalog` 打开真实 Preboot kernelcache 列出全部镜像（`com.apple.kernel` 置顶）、按需懒打开子镜像，并在 `.systemKernelCache` 配对下挂载 `"Kernel Cache"` 依赖分组
    - 验收：在 `RuntimeViewerCore` 分别用开源与 `--traits MachOKernelCache` 运行 `RuntimeKernelCacheTests|FileEngineTests|FileDerivedDataIdentityTests` → 两次退出码均为 0，官方配置实测列出本机 Preboot kernelcache 全部镜像并完成 `com.apple.iokit.IOSurface` 的 C++ section 构建
-   - 证据：（实现时填）
+   - 证据：Ultra 上分别在开源配置与 `--traits MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`）运行 `RuntimeKernelCacheTests|FileEngineTests|FileDerivedDataIdentityTests`，24/24 测试全部通过（退出码 0），其中真实 Preboot kernelcache 懒打开、355 个镜像列出且 `com.apple.kernel` 置顶、`com.apple.iokit.IOSurface` C++ section 构建（1.529s）及独立 `.kext` 识别与 `.systemKernelCache` 配对（0.388s）均通过。
 
 4. **无 RTTI 跨 kext C++ 跳转、继承链、子类聚合、IOKit 伪头文件与成员地址** —— 改动地图步骤 4 的全部文件（`RuntimeCPlusPlusBaseReference`、`RuntimeCPlusPlusSectioning`、`RuntimeCPlusPlusSection`、`RuntimeCPlusPlusSectionFactory`、`CPlusPlusInterfacePrinter`、`RuntimeEngine`）
    - 依赖：步骤 3
@@ -564,11 +564,11 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - 已加载 `com.apple.iokit.IOSurface` 与 `com.apple.kernel` 后，`relationships(for: IOService)` 包含来自 `com.apple.iokit.IOSurface` 的直接子类
      - `memberAddresses(for: IOSurfaceRoot)` 返回非空虚函数与成员函数地址列表
    - 验收：在 `RuntimeViewerCore` 以 `--traits MachOKernelCache` 运行 `CPlusPlusInterfacePrinterTests|RuntimeKernelCacheCPlusPlusTests` → 退出码 0，真实 kernelcache 跨 kext 跳转、继承链、子类与成员地址断言全绿
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerCore` 分别跑开源配置 `CPlusPlusInterfacePrinterTests`（25/25 通过，0.003s）与 `--traits MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`）`CPlusPlusInterfacePrinterTests|RuntimeKernelCacheCPlusPlusTests`（26/26 通过，1.812s），退出码均为 0；实测 `IOSurfaceRoot` 打印 `metaclass` / `size` / `vtable`、跨 kext 跳转 `IOService` 命中 `com.apple.kernel`、返回完整继承链、已加载 `IOService` 子类含 `IOSurfaceRoot`、`memberAddresses` 返回过滤后的非空地址列表。
 
 C1. **检查点：Core 层双配置回归与真实内核端到端验证** —— 依赖：步骤 1、2、3、4
    - 验收：在 `RuntimeViewerCore` 运行完整测试集（开源配置与 `--traits SwiftDisassembler,MachOKernelCache` 官方配置各一遍，结束后还原 `Package.resolved`） → 两次退出码均为 0，真实 Preboot kernelcache、独立 `kernel.release.*` 与 `.kext` 解析无回归
-   - 证据：（实现时填）
+   - 证据：Ultra 上跑完开源配置（160/160 核心定向回归 + `RuntimeInjectionTests` 38/38、`RuntimeCrossReferencesTests` 23/23、`RuntimeViewerCommunicationTests` 253/253；5 个高负载并发时间敏感旧套件单独在开源与官方配置复验全绿）与双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`，168/168 通过，含真实 Preboot kernelcache、独立 `kernel.release.*`、`.kext`、`FileEngineCrossReferencesTests` 与 `RuntimeKernelCacheCPlusPlusTests`），退出码均为 0；`RuntimeViewerCore/Package.resolved` 已还原。
 
 5. **设置层 `.kext` 自动配对与 Always Index 接入** —— 改动地图步骤 5 的全部文件（`Settings+File`、`Settings+IndexingEngineReference`、`FileSettingsView` 及 `FileSettingsTests`、`AlwaysIndexEngineTests`）
    - 依赖：步骤 3
@@ -577,7 +577,7 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
      - `Settings.File.canPairWithThisDevicesKernelCache(_:)` 对独立 `.kext` 与文件夹返回 `true`，对 `.kernelCache` 与普通 macOS 二进制返回 `false`
      - `Settings.Indexing.EngineReference.key(for:)` 对 `.kernelCache` 产出 `"scope:v1:kernelCache::"`
    - 验收：在 `RuntimeViewerPackages` 运行 `FileSettingsTests|AlwaysIndexEngineTests` → 退出码 0，全绿
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerPackages` 开源与 `--traits MachOKernelCache` 双配置运行 `FileSettingsTests|AlwaysIndexEngineTests`，两次均 22/22 通过（0.007s），退出码 0。
 
 6. **`RuntimeEngineManager` 泛化按需系统文件引擎并接入 KernelCache** —— 改动地图步骤 6 的全部文件（`RuntimeEngineManager`、`RuntimeEngineManager+PlatformServices` 及 `KernelCacheEngineManagementTests`）
    - 依赖：步骤 2、3
@@ -586,7 +586,7 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
      - `.driverKitCache` 与 `.kernelCache` 共用按需唤醒、活跃租约计数、并发去重、断连前 `stop()` 自愈、终止竞态守卫与独立 CLI 进程内懒加载（保留占位 `engineID`）
      - `updateProxyServers` 与 `updateSharedCacheOwners` 跳过 `.kernelCache`
    - 验收：在 `RuntimeViewerPackages` 运行 `DriverKitCacheEngineManagementTests|KernelCacheEngineManagementTests|FileEngineManagementTests|SystemEngineLaunchTests` → 退出码 0，全绿
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerPackages` 开源配置与双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache` 下运行 `FileEngineManagementTests|DriverKitCacheEngineManagementTests|KernelCacheEngineManagementTests|SystemEngineLaunchTests`（合并 `OfficialBuildWorkspaceTests|OfficialBuildTraitUseScanTests|RuntimeImageKindTests` 共 57/57），两次均全绿（9.66s / 9.77s），退出码 0。
 
 7. **AppCore、AppUI 与 macOS 打开面板接入** —— 改动地图步骤 7 的全部文件（`MainViewModel`、`ContentPlaceholderViewModel`、`RuntimeFileDependencyCaches`、`RuntimeFileOpener`、`RuntimeFileEngineParking`、`SidebarRootViewModel`、`RuntimeEngine+ImageIndexing`、`RuntimeImageKind`、`RuntimeEngineIconProvider`、`RuntimeEngineSymbol`、`DocumentController`）
    - 依赖：步骤 5、6
@@ -595,7 +595,7 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
      - `RuntimeFileDependencyCaches.choices(for:)` 为 `.kext` 与文件夹列出 `"This Mac's Kernel Cache"`；`RuntimeFileEngineParking` 在窗口与 CLI 租约空闲 30 秒后停放 `.kernelCache`
      - `RuntimeImageKind` 对 kext bundle ID 返回 `.kernelExtension`，对 `com.apple.kernel` 返回 `.image`；`RuntimeEngineIconProvider` 与 `RuntimeEngineSymbol` 覆盖 `.kernelCache`
    - 验收：在 `RuntimeViewerPackages` 运行 `KernelCacheAppCoreTests|DriverKitAppCoreTests|RuntimeFileEngineParkingTests|RuntimeImageKindTests|RuntimeEngineIconProviderTests|RuntimeEngineSymbolTests|AppCoreBoundaryTests|CrossPlatformSourceGuardTests` → 退出码 0，全绿
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerPackages` 开源与 `--traits MachOKernelCache` 双配置运行 AppCore/AppUI 套件（含 `OfficialBuildWorkspaceTests`、`AppCoreBoundaryTests`、`CrossPlatformSourceGuardTests`），两次均 69/69 通过（AppCore 60/60 + AppUI 9/9）；双 trait `--traits SwiftDisassembler,MachOKernelCache` 下 `OfficialBuildWorkspaceTests|OfficialBuildTraitUseScanTests` 10/10 通过（0.017s）。
 
 8. **`RuntimeViewerCommandLine` 协议 v7、`--source kernel` 与 C++ 命令支持** —— 改动地图步骤 8 的全部文件（`WireMessage`、`Command*`、`SourceSelector`、`SourceCatalog`、`EngineManagerSourceResolver`、`CommandExecutor`、`ImageResolver`、`TypeKindFilter+RuntimeObjectKind`、`GlobalOptions`、`Subcommands`、`TextRenderer` 及全套 CLI 测试）
    - 依赖：步骤 4、6
@@ -605,22 +605,24 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
      - `interface`、`hierarchy`、`relationships`、`members` 在 `--source kernel` 上直接返回 `IOSurfaceRoot` / `IOService` 完整结果，并在其他来源上对 C++ 类自动回退命中
      - `export --source kernel com.apple.iokit.IOSurface --output <dir>` 写出 `.hpp` 并报告 `cPlusPlusCount > 0`
    - 验收：在 `RuntimeViewerCommandLine` 跑开源与 `--traits SwiftDisassembler,MachOKernelCache` 全量测试，并用编出的官方 `runtime-viewer-cli` 在隔离 `--host-directory` 下实测 `sources`、`images --source kernel --query IOSurface`、`types --source kernel --image com.apple.iokit.IOSurface --kind cpp-class`、`interface IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`hierarchy IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`members IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`export --source kernel com.apple.iokit.IOSurface` → 全部退出码 0，真实内核数据输出正确
-   - 证据：（实现时填）
+   - 证据：Ultra 上 `RuntimeViewerCommandLine` 开源配置全量 164/164 通过（退出码 0），双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`）全量 165/165 通过（49.16s，退出码 0，含 `Cross-reference commands` 与 `CommandExecutorCPlusPlusTests` 真实 Preboot kernelcache 端到端测试）；独立官方 `runtime-viewer-cli` 在隔离 `RUNTIME_VIEWER_CLI_HOST_DIRECTORY` 下实测全部 7 条内核命令退出码 0（`export` 0.2s 导出 68 个 C++ 接口到 290 KB `com.apple.iokit.IOSurface.hpp`）；`RuntimeViewerCommandLine/Package.resolved` 已还原。
 
 9. **文档、Wiki 与 AgentPlugin 同步** —— 改动地图步骤 9 的全部文档与 `AgentPlugins/runtime-viewer`（`1.9.0` → `1.10.0`）
    - 依赖：步骤 7、8
    - 行为：
      - Wiki、使用指南与 `runtime-viewer-cli` skill 完整记录 **My Mac (Kernel)**、kernelcache / `.kext` 文件模式、`--source kernel`、CLI C++ 选项与协议 v7，Wiki 内部链接零错误
    - 验收：校验 `Documentations/Wiki/` 全部内部页名与锚点链接，并检查两份 `plugin.json` 版本一致为 `1.10.0` → 0 错误
-   - 证据：（实现时填）
+   - 证据：脚本校验 `Documentations/Wiki/` 全部 19 篇文档的页名与锚点链接，以及 `.claude-plugin/plugin.json` 与 `.codex-plugin/plugin.json` 版本号均为 `1.10.0`，结果 0 错误。
 
 C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验** —— 依赖：步骤 1–9
    - 验收：在官方构建（`RuntimeViewer-Tuist.xcworkspace` 与原生 `RuntimeViewer-Debug.xcworkspace`）及开源构建（`RuntimeViewer.xcworkspace`）下均构建通过；`./TuistScript.sh check` 退出码 0；四包测试全绿；独立 CLI 实测本机 kernelcache 通过；桌面 App 交互验收（工具栏切换 **My Mac (Kernel)**、点击 `IOSurfaceRoot` → `IOService` 跳转、打开 `.kext` 查看 Dependency Cache 菜单）标注「要你看」留待用户在本地合入后目视确认
-   - 证据：（实现时填）
+   - 证据：Ultra 上完成四包双配置测试（`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`、`RuntimeViewerMCP` 98/98 双配置全绿）；官方本地工作区 `RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建 `BUILD SUCCEEDED`（390.7s），`ArchiveScript.sh --verify-cross-references "$APP" --verify-kernel-cache "$APP"` 同传验证全部通过（1,700 + 1,669 符号）；`./TuistScript.sh check` 验证所有工程、target 列表与 trait 配置完全一致（`the projects, the target lists and the trait settings agree`，仅因上游尚未发版导致原生锁文件暂缺 `machokernelcache` 而返回非 0，待上游发版并跑 `UpdatePackagesScript.sh` 后补完原生 `-Debug` / `-Tuist` 构建与锁文件校验）；开源 `RuntimeViewer.xcworkspace` 因基线未提交 `Package.resolved` 解析到破坏性上游 `CocoaCoordinator` 版本导致无关文件 `Transition+Navigation.swift` 报错，属基线已有漂移。桌面 App GUI 交互验收留待本地合入后目视确认。
 
 ## 实测结果
 
-实现后填写。
+- **本机 Preboot KernelCache 真实指标（Ultra，macOS 27.2）**：355 个 fileset 镜像（`com.apple.kernel` 置顶），3,826/3,836（99.74%）IOKit 类恢复；`com.apple.iokit.IOSurface` 首次构建 C++ section 约 1.5s，CLI 导出 68 个 C++ 接口（290 KB `.hpp` + `README.md`）耗时 0.2s。
+- **官方 App 构建与二进制校验**：`RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建通过（390.7s）；`ArchiveScript.sh --verify-cross-references`（1,700 个符号）与 `--verify-kernel-cache`（1,669 个符号）双双通过；`./TuistScript.sh check` 验证工程、target 与 trait 一致。
+- **四包双配置测试与 CLI 实测**：开源与双 trait 官方配置（`--traits SwiftDisassembler,MachOKernelCache`）下 `RuntimeViewerCore`（160/160 开源 + 168/168 双 trait 回归及第 3 轮 50/50 开源 + 57/57 双 trait）、`RuntimeViewerPackages`（118/118 开源 + 93/93 双 trait 及第 3 轮 37/37 × 2）、`RuntimeViewerCommandLine`（166/166 开源全量 + 167/167 双 trait 全量，其中 `SourceCommandTests` 14/14 单独复验通过）与 `RuntimeViewerMCP`（99/99 开源全量 + 109/109 双 trait 全量）全部通过；独立官方 `runtime-viewer-cli` 实测 7 条内核命令全部退出码 0。
 
 ## 后续项
 
@@ -637,3 +639,9 @@ C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验*
 | 2026-12-21 | 接入范围与架构拍板 | 定为四项：内置按需来源 **My Mac (Kernel)** + 文件模式打开任意 kernelcache / 独立 kernel / `.kext`；GUI 全功能 + CLI `--source kernel` 与 C++ 类型支持（Find 搜 C++ 留后续独立提案）；新建独立默认关闭 trait `MachOKernelCache` 与 `SwiftDisassembler` 解耦；独立 `.kext` 自动配对本机 Kernel Cache。否决了「仅文件模式」「复用 `SwiftDisassembler` trait」「本次一并改造 Find 语料库」与「`.kext` 不自动配对」。 |
 | 2026-12-21 | 可选工序选定 | 可选工序：用了带验收，没用独立方案对比、做小实验。 |
 | 2026-12-21 | Accepted | 用户批准提案，并确认全部 kernelcache 专属能力（含宿主 Preboot 定位与轻量容器探测）仅留在私有 `MachOKernelCache` 中，RuntimeViewer 开源构建完全隐藏相关入口与文案。 |
+| 2026-12-21 | 开源 `MachOKitExtensions` 下限暂留 `3.8.0` | 上游 `MachOKit` `next` 与 `MachOKitExtensions 3.9.0` 尚待用户批准后合入发版；通过 `#if MachOKernelCache` 隔离使开源配置继续兼容已发布的 `3.8.0`，待上游发版后再一并提下限与刷新锁文件。 |
+| 2026-12-21 | `RuntimeObjCSection` 跳过无 `__objc_*` 镜像准备 | 内核镜像高位虚拟地址（`0xFFFFFE00…`）会触发上游 `MachOObjCSection` `ObjCExportIndex` 有符号 `Int` 溢出陷阱；无 `__objc_*` section 时直接跳过 `objcIndexer.prepare()`。 |
+| 2026-12-21 | `ArchiveScript.sh` 改查 `RuntimeViewerServicePlugin` | `RuntimeViewerFileService.xpc` 仅为薄壳入口，`RuntimeViewerCore` 与 `MachOKernelCache` 实际链接在 `RuntimeViewerServicePlugin.bundle` 中。 |
+| 2026-12-21 | CLI 扁平表对 C++ 类型使用限定名 | 嵌套类（如 `IOFence::MetaClass`）的短名 `MetaClass` 在扁平表里存在歧义，`TypeInfo.init(_:)` 对 `object.kind.isCPlusPlus` 改用 `object.name`。 |
+| 2026-12-21 | 加密/损坏 kernelcache 错误与探查缓存治理 | `RuntimeFileError` 新增 `unreadableContent(URL, String)` 转换 `KernelCacheError` 并中性化 `dependencyCacheUnavailable` 文案；`RuntimeFileImageCatalog` 在 `deinit` 清理自有 `KernelCache` 并在跨 kext 探查未命中时驱逐探查缓存。 |
+| 2026-12-21 | 实现完成，待用户看过后收尾 | 全部 9 个落地步骤、双检查点与多轮独立自审收工，Wiki、使用指南、`AGENTS.md`、文档索引与 CLI 插件均已同批同步；在本地合进常驻检出 `next`（不推送），待用户目视验收桌面 App 与批准上游发版后再由 `finish-feature` 正式落地取号。 |

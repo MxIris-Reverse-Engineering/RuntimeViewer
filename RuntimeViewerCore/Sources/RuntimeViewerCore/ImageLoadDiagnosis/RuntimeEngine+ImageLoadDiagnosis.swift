@@ -13,7 +13,7 @@ extension RuntimeEngine {
         switch source {
         case .local, .frameworkInstance:
             return true
-        case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP, .file, .driverKitCache:
+        case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP, .file, .driverKitCache, .kernelCache:
             return false
         }
     }

@@ -239,9 +239,10 @@ public struct ExportResult: Codable, Sendable, Hashable {
     public let failed: Int
     public let objcCount: Int
     public let swiftCount: Int
+    public let cPlusPlusCount: Int
     public let totalDuration: TimeInterval
 
-    public init(imagePath: String, imageName: String, outputDirectory: String, succeeded: Int, failed: Int, objcCount: Int, swiftCount: Int, totalDuration: TimeInterval) {
+    public init(imagePath: String, imageName: String, outputDirectory: String, succeeded: Int, failed: Int, objcCount: Int, swiftCount: Int, cPlusPlusCount: Int = 0, totalDuration: TimeInterval) {
         self.imagePath = imagePath
         self.imageName = imageName
         self.outputDirectory = outputDirectory
@@ -249,6 +250,7 @@ public struct ExportResult: Codable, Sendable, Hashable {
         self.failed = failed
         self.objcCount = objcCount
         self.swiftCount = swiftCount
+        self.cPlusPlusCount = cPlusPlusCount
         self.totalDuration = totalDuration
     }
 }
@@ -300,6 +302,8 @@ public enum SourceKind: String, Codable, Sendable, Hashable, CaseIterable {
     case macCatalyst
     /// This Mac's DriverKit dyld shared cache, read from disk on demand.
     case driverKit
+    /// This Mac's active boot kernelcache, read from disk on demand (official builds only).
+    case kernel
     /// A process this Mac injected into, reached over XPC.
     case attachedXPC
     /// A sandboxed process this Mac injected into, reached over a localhost socket.

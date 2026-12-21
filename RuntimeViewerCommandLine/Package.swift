@@ -75,11 +75,22 @@ let package = Package(
             name: "SwiftDisassembler",
             description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
         ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOKernelCache` here builds kernelcache support;
+        // the app's copy of the tool gets the trait from the official workspaces.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Forwards RuntimeViewerCore's MachOKernelCache trait, for `swift test --traits MachOKernelCache`."
+        ),
     ],
     dependencies: [
         .package(
             path: "../RuntimeViewerCore",
-            traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]
+            traits: [
+                .defaults,
+                .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .trait(name: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+            ]
         ),
         // Engine management (all runtime sources, attach) and the helper
         // client it needs. Only the UI-free products are linked.

@@ -24,6 +24,8 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         case folder
         /// The main file of a dyld shared cache; its subcaches lie next to it.
         case dyldSharedCache
+        /// An Apple kernelcache (`MH_FILESET` or compressed container).
+        case kernelCache
     }
 
     /// One slice of a fat file, by its CPU type and subtype.
@@ -44,6 +46,8 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         case systemDyldSharedCache
         /// This Mac's DriverKit dyld shared cache.
         case systemDriverKitDyldSharedCache
+        /// This Mac's active boot kernelcache (official builds only).
+        case systemKernelCache
         /// A dyld shared cache read from disk, by the URL of its main file.
         case dyldSharedCache(URL)
     }
@@ -101,12 +105,44 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     /// platform, version and architecture of a dyld shared cache.
     public let displayName: String
 
-    public init(url: URL, content: Content, dependencyCache: DependencyCache? = nil, platform: Platform?, displayName: String) {
+    /// Whether this file is a standalone kernel extension (`MH_KEXT_BUNDLE` or
+    /// `.kext` bundle), which pairs by default with `.systemKernelCache` on
+    /// official macOS builds.
+    public let isKernelExtension: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case url
+        case content
+        case dependencyCache
+        case platform
+        case displayName
+        case isKernelExtension
+    }
+
+    public init(
+        url: URL,
+        content: Content,
+        dependencyCache: DependencyCache? = nil,
+        platform: Platform?,
+        displayName: String,
+        isKernelExtension: Bool = false
+    ) {
         self.url = url
         self.content = content
         self.dependencyCache = dependencyCache
         self.platform = platform
         self.displayName = displayName
+        self.isKernelExtension = isKernelExtension
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.url = try container.decode(URL.self, forKey: .url)
+        self.content = try container.decode(Content.self, forKey: .content)
+        self.dependencyCache = try container.decodeIfPresent(DependencyCache.self, forKey: .dependencyCache)
+        self.platform = try container.decodeIfPresent(Platform.self, forKey: .platform)
+        self.displayName = try container.decode(String.self, forKey: .displayName)
+        self.isKernelExtension = try container.decodeIfPresent(Bool.self, forKey: .isKernelExtension) ?? false
     }
 
     /// Inspects what is at `url`: a bundle — a directory that names an
@@ -126,7 +162,15 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         if isDirectory.boolValue {
             if let executableURL = Bundle(url: fileURL)?.executableURL {
                 let executable = try Self.machOFile(at: executableURL, preferring: nil)
-                self.init(url: fileURL, content: .bundle, platform: Self.platform(of: executable), displayName: fileURL.lastPathComponent)
+                let isKernelExtension = executable.header.fileType == .kextBundle
+                    || fileURL.pathExtension.lowercased() == "kext"
+                self.init(
+                    url: fileURL,
+                    content: .bundle,
+                    platform: Self.platform(of: executable),
+                    displayName: fileURL.lastPathComponent,
+                    isKernelExtension: isKernelExtension
+                )
                 return
             }
             guard let firstImage = RuntimeDirectoryImageScanner.firstImage(in: fileURL) else {
@@ -152,12 +196,29 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
             )
             return
         }
+        #if MachOKernelCache
+        if RuntimeKernelCache.isKernelCacheFile(at: fileURL) {
+            self.init(
+                url: fileURL,
+                content: .kernelCache,
+                platform: nil,
+                displayName: fileURL.lastPathComponent
+            )
+            return
+        }
+        #endif
         guard Self.isMachOOrFatMagic(leadingBytes) else {
             throw RuntimeFileError.unsupportedContent(fileURL)
         }
         let machOFile = try Self.machOFile(at: fileURL, preferring: nil)
         let slice: Slice? = Self.isFatMagic(leadingBytes) ? Slice(cpuType: machOFile.header.layout.cputype, cpuSubtype: machOFile.header.layout.cpusubtype) : nil
-        self.init(url: fileURL, content: .machO(slice: slice), platform: Self.platform(of: machOFile), displayName: fileURL.lastPathComponent)
+        self.init(
+            url: fileURL,
+            content: .machO(slice: slice),
+            platform: Self.platform(of: machOFile),
+            displayName: fileURL.lastPathComponent,
+            isKernelExtension: machOFile.header.fileType == .kextBundle
+        )
     }
 
     public var source: RuntimeSource {

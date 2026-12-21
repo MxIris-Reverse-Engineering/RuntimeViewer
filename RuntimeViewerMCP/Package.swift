@@ -72,11 +72,21 @@ let package = Package(
             name: "SwiftDisassembler",
             description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
         ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOKernelCache` here builds kernelcache support.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Forwards RuntimeViewerCore's MachOKernelCache trait, for `swift test --traits MachOKernelCache`."
+        ),
     ],
     dependencies: [
         .package(
             path: "../RuntimeViewerCore",
-            traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]
+            traits: [
+                .defaults,
+                .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .trait(name: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+            ]
         ),
         .package(path: "../RuntimeViewerPackages"),
         .package(url: "https://github.com/Cocoanetics/SwiftMCP", from: "1.9.0", traits: ["Server", "Client", "OpenAPI"]),

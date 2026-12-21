@@ -127,15 +127,32 @@ public actor CommandExecutor {
     }
 
     private func loadImage(_ command: LoadImageCommand, engine: RuntimeEngine) async throws -> LoadImageResult {
+        guard !command.imagePath.isEmpty else {
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "Image path cannot be empty. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
+        }
         let resolver = ImageResolver(engine: engine)
-        let path = command.imagePath
+        let path: String
+        if command.imagePath.hasPrefix("/") {
+            path = command.imagePath
+        } else if let resolvedPath = try await resolver.resolveShortName(command.imagePath) {
+            path = resolvedPath
+        } else {
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "No image matches '\(command.imagePath)'. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
+        }
         let wasAlreadyLoaded = (try? await engine.isImageLoaded(path: path)) ?? false
         try await resolver.ensureLoaded(path)
-        let objects = try await objects(in: [path], engine: engine).flatMap(\.objects)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects
+        let loadedObjects = try await objects(in: [path], includesCPlusPlusObjects: includesCPlusPlus, engine: engine).flatMap { Self.flattenedForListing($0.objects) }
         return LoadImageResult(
             imagePath: path,
             imageName: ImageResolver.baseName(of: path),
-            objectCount: objects.count,
+            objectCount: loadedObjects.count,
             wasAlreadyLoaded: wasAlreadyLoaded
         )
     }
@@ -144,9 +161,10 @@ public actor CommandExecutor {
 
     private func listTypes(_ command: ListTypesCommand, engine: RuntimeEngine) async throws -> TypeListResult {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(command.image)
-        let collected = try await objects(in: paths, engine: engine)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.kinds.contains(where: \.isCPlusPlus)
+        let collected = try await objects(in: paths, includesCPlusPlusObjects: includesCPlusPlus, engine: engine)
         let types = collected
-            .flatMap(\.objects)
+            .flatMap { Self.flattenedForListing($0.objects) }
             .filter { TypeKindFilter.filters(command.kinds, accept: $0.kind) }
             .map(TypeInfo.init)
         return TypeListResult(imagePaths: collected.map(\.path), types: types)
@@ -154,7 +172,8 @@ public actor CommandExecutor {
 
     private func searchTypes(_ command: SearchTypesCommand, engine: RuntimeEngine) async throws -> TypeListResult {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(command.image)
-        let collected = try await objects(in: paths, engine: engine)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.kinds.contains(where: \.isCPlusPlus)
+        let collected = try await objects(in: paths, includesCPlusPlusObjects: includesCPlusPlus, engine: engine)
         let matches: (RuntimeObject) -> Bool
         if command.isRegularExpression {
             let regularExpression: Regex<AnyRegexOutput>
@@ -173,7 +192,7 @@ public actor CommandExecutor {
             }
         }
         let types = collected
-            .flatMap(\.objects)
+            .flatMap { Self.flattenedForListing($0.objects) }
             .filter { TypeKindFilter.filters(command.kinds, accept: $0.kind) && matches($0) }
             .map(TypeInfo.init)
         return TypeListResult(imagePaths: collected.map(\.path), types: types)
@@ -254,7 +273,7 @@ public actor CommandExecutor {
     }
 
     private func typeReferences(_ command: TypeReferencesCommand, progress: ProgressHandler?, engine: RuntimeEngine) async throws -> CrossReferencesResult {
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
+        let object = try await findType(command.typeName, image: command.image, engine: engine, allowsCPlusPlusFallback: false)
         let imagePath = try await crossReferenceImagePath(command.image, engine: engine)
         let result = try await engine.typeReferences(
             to: object,
@@ -384,7 +403,7 @@ public actor CommandExecutor {
     // MARK: - Specialization
 
     private func specialize(_ command: SpecializeCommand, engine: RuntimeEngine) async throws -> CommandResult {
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
+        let object = try await findType(command.typeName, image: command.image, engine: engine, allowsCPlusPlusFallback: false)
         let request: RuntimeSpecializationRequest
         do {
             request = try await engine.specializationRequest(for: object)
@@ -495,14 +514,17 @@ public actor CommandExecutor {
             throw CommandFailure(code: .exportFailed, message: "Could not create '\(directory.path)': \(error.localizedDescription)")
         }
         let imageName = ImageResolver.baseName(of: imagePath)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.cPlusPlusLayout != nil
         let configuration = RuntimeInterfaceExportConfiguration(
             imagePath: imagePath,
             imageName: imageName,
             directory: directory,
             objcFormat: command.objcLayout.exportFormat,
             swiftFormat: command.swiftLayout.exportFormat,
+            cPlusPlusFormat: (command.cPlusPlusLayout ?? .single).exportFormat,
             generationOptions: await generationOptions(for: command.options),
-            includeMetadata: command.includeMetadata
+            includeMetadata: command.includeMetadata,
+            includesCPlusPlusObjects: includesCPlusPlus
         )
 
         let reporter = RuntimeInterfaceExportReporter()
@@ -569,6 +591,7 @@ public actor CommandExecutor {
             failed: completed.failed,
             objcCount: completed.objcCount,
             swiftCount: completed.swiftCount,
+            cPlusPlusCount: completed.cPlusPlusCount,
             totalDuration: completed.totalDuration
         )
     }
@@ -604,12 +627,12 @@ public actor CommandExecutor {
 
     /// Indexes each image and returns its objects. An image that fails to index
     /// is skipped; only when every image fails does the command fail.
-    private func objects(in paths: [String], engine: RuntimeEngine) async throws -> [(path: String, objects: [RuntimeObject])] {
+    private func objects(in paths: [String], includesCPlusPlusObjects: Bool = false, engine: RuntimeEngine) async throws -> [(path: String, objects: [RuntimeObject])] {
         var collected: [(path: String, objects: [RuntimeObject])] = []
         var failures: [String] = []
         for path in paths {
             do {
-                collected.append((path, try await engine.objects(in: path)))
+                collected.append((path, try await engine.objects(in: path, includesCPlusPlusObjects: includesCPlusPlusObjects)))
             } catch {
                 #log(.default, "Could not index \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 failures.append("'\(path)': \(error.localizedDescription)")
@@ -621,21 +644,57 @@ public actor CommandExecutor {
         return collected
     }
 
+    /// Expands nested C++ namespace/class children for `types` and `search`
+    /// while leaving Objective-C and Swift top-level entries as listed.
+    private static func flattenedForListing(_ objects: [RuntimeObject]) -> [RuntimeObject] {
+        var flattened: [RuntimeObject] = []
+        func append(_ object: RuntimeObject) {
+            flattened.append(object)
+            if object.kind.isCPlusPlus {
+                for child in object.children {
+                    append(child)
+                }
+            }
+        }
+        for object in objects {
+            append(object)
+        }
+        return flattened
+    }
+
     /// The first object the name finds in the first image that has one: the type a command that
     /// asks about the type itself (`hierarchy`, `relationships`, `references`, `specialize`) answers
     /// for.
-    private func findType(_ typeName: String, image: String?, engine: RuntimeEngine) async throws -> RuntimeObject {
-        try await findTypeEntries(typeName, image: image, engine: engine)[0]
+    private func findType(
+        _ typeName: String,
+        image: String?,
+        engine: RuntimeEngine,
+        allowsCPlusPlusFallback: Bool = true
+    ) async throws -> RuntimeObject {
+        try await findTypeEntries(typeName, image: image, engine: engine, allowsCPlusPlusFallback: allowsCPlusPlusFallback)[0]
     }
 
     /// The object the name finds (`RuntimeObject.find(named:in:)`), then the Swift extension and
     /// conformance entries its image lists under the same name
     /// (`RuntimeObject.entries(sharingNameWith:in:)`); never empty.
-    private func findTypeEntries(_ typeName: String, image: String?, engine: RuntimeEngine) async throws -> [RuntimeObject] {
+    private func findTypeEntries(
+        _ typeName: String,
+        image: String?,
+        engine: RuntimeEngine,
+        allowsCPlusPlusFallback: Bool = true
+    ) async throws -> [RuntimeObject] {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(image)
-        for (_, objects) in try await objects(in: paths, engine: engine) {
+        let startWithCPlusPlus = engine.source == .kernelCache
+        for (_, objects) in try await objects(in: paths, includesCPlusPlusObjects: startWithCPlusPlus, engine: engine) {
             if let found = RuntimeObject.find(named: typeName, in: objects) {
                 return RuntimeObject.entries(sharingNameWith: found, in: objects)
+            }
+        }
+        if allowsCPlusPlusFallback, !startWithCPlusPlus {
+            for (_, objects) in try await objects(in: paths, includesCPlusPlusObjects: true, engine: engine) {
+                if let found = RuntimeObject.find(named: typeName, in: objects) {
+                    return RuntimeObject.entries(sharingNameWith: found, in: objects)
+                }
             }
         }
         let scope = image.map { "'\($0)'" } ?? "the \(paths.count) loaded image\(paths.count == 1 ? "" : "s")"

@@ -94,6 +94,25 @@ extension RuntimeEngineManager.DriverKitCacheLaunching {
     }()
 }
 
+extension RuntimeEngineManager.KernelCacheLaunching {
+    /// On the Mac in official builds (where `RuntimeKernelCache.isAvailable` is
+    /// `true`), locates this Mac's active boot kernelcache and reads it in an
+    /// instance of the app's file service (or in-process when running outside
+    /// the app bundle, where `credential` returns `nil`). Off the Mac or in
+    /// open-source builds, no built-in Kernel cache engine is registered.
+    static let live: Self = {
+        #if os(macOS)
+        guard RuntimeKernelCache.isAvailable else { return .unavailable }
+        return Self(
+            locateCache: { try? RuntimeKernelCache.runtimeFile() },
+            credential: { file in try RuntimeFileService.credential(for: file) }
+        )
+        #else
+        return .unavailable
+        #endif
+    }()
+}
+
 extension RuntimeEngineManager.FrameworkInstanceLaunching {
     /// In an instance of the app's framework service on the Mac — `nil`, and
     /// so unavailable, in a process that embeds none — and unavailable

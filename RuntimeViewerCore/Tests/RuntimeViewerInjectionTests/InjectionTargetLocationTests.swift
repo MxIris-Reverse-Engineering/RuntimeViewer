@@ -107,4 +107,15 @@ struct InjectionTargetLocationTests {
             return
         }
     }
+
+    @Test("The kernelcache has no processes to inject into")
+    func kernelCacheCannotInject() async {
+        let kernelEngine = engine(for: .kernelCache)
+        #expect(!kernelEngine.injectionTargetsRunOnThisMachine)
+        let availability = await kernelEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .kernelCache, got \(availability)")
+            return
+        }
+    }
 }

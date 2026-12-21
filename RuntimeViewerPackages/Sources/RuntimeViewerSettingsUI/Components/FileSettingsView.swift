@@ -59,9 +59,16 @@ struct FileSettingsView: View {
             } header: {
                 Text("Dependency Caches")
             } footer: {
-                Text("A file built for macOS or Mac Catalyst reads what it links from this Mac's dyld shared cache, and a DriverKit binary reads from this Mac's DriverKit dyld shared cache when installed. A file built for another platform reads it from a cache registered here: of its platform's caches — a simulator's file pairs only with that simulator's — the oldest one no older than the SDK the file was built with, or the newest when all are older. With none registered for its platform, the file is read alone. Dependency Cache at the bottom of the toolbar's runtime source list picks another for an open file.")
+                Text(Self.dependencyCachesFooterText)
             }
         }
+    }
+
+    private static var dependencyCachesFooterText: String {
+        let kernelSuffix = RuntimeKernelCache.isAvailable
+            ? " A standalone kernel extension (.kext) reads from this Mac's kernelcache when available."
+            : ""
+        return "A file built for macOS or Mac Catalyst reads what it links from this Mac's dyld shared cache, and a DriverKit binary reads from this Mac's DriverKit dyld shared cache when installed.\(kernelSuffix) A file built for another platform reads it from a cache registered here: of its platform's caches — a simulator's file pairs only with that simulator's — the oldest one no older than the SDK the file was built with, or the newest when all are older. With none registered for its platform, the file is read alone. Dependency Cache at the bottom of the toolbar's runtime source list picks another for an open file."
     }
 
     private func registerCache() {
