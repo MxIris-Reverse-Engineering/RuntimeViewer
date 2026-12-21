@@ -24,10 +24,10 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler"]),
-        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler"]),
-        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler"]),
-        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler"]),
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
     ],
     targets: [
         .target(

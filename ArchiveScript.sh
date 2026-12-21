@@ -64,6 +64,7 @@ SKIP_OPEN_FINDER=false
 KEEP_INTERMEDIATE=false
 DRY_RUN=false
 CROSS_REFERENCES_APP_TO_VERIFY=""
+KERNEL_CACHE_APP_TO_VERIFY=""
 
 NOTARY_PROFILE="notarytool-password"
 NOTARY_API_KEY=""
@@ -145,6 +146,9 @@ while [[ $# -gt 0 ]]; do
         --verify-cross-references)
             [[ $# -ge 2 ]] || fail "--verify-cross-references needs the path of a built RuntimeViewer app"
             CROSS_REFERENCES_APP_TO_VERIFY="$2"; shift 2;;
+        --verify-kernel-cache)
+            [[ $# -ge 2 ]] || fail "--verify-kernel-cache needs the path of a built RuntimeViewer app"
+            KERNEL_CACHE_APP_TO_VERIFY="$2"; shift 2;;
         --notary-profile) NOTARY_PROFILE="$2"; shift 2;;
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
@@ -176,9 +180,30 @@ verify_cross_references() {
     log "Verified the service plugin carries cross references ($analysis_symbol_count CrossReferenceAnalysis symbols)"
 }
 
+# Official builds also carry kernelcache support, built on the private package
+# MachOKernelCache behind RuntimeViewerCore's MachOKernelCache trait. File mode
+# and "My Mac (Kernel)" open kernelcaches inside RuntimeViewerFileService.xpc,
+# so verify that binary carries MachOKernelCache Swift symbols.
+verify_kernel_cache() {
+    local app="$1"
+    local file_service_binary="$app/Contents/XPCServices/RuntimeViewerFileService.xpc/Contents/MacOS/RuntimeViewerFileService"
+    local kernel_cache_symbol_count
+    [[ -f "$file_service_binary" ]] || fail "$app carries no file service at ${file_service_binary#"$app"/}"
+    kernel_cache_symbol_count=$(nm -U "$file_service_binary" 2>/dev/null | grep -c "16MachOKernelCache" || true)
+    [[ "$kernel_cache_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry kernelcache support, and RuntimeViewerFileService has no MachOKernelCache code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOKernelCache"
+    log "Verified the file service carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
+}
+
 if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
     [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
     verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
+    exit 0
+fi
+
+if [[ -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
+    [[ -d "$KERNEL_CACHE_APP_TO_VERIFY" ]] || fail "app not found: $KERNEL_CACHE_APP_TO_VERIFY"
+    verify_kernel_cache "$KERNEL_CACHE_APP_TO_VERIFY"
     exit 0
 fi
 
@@ -673,6 +698,7 @@ if ! $DRY_RUN; then
     log "Verified embedded SourceEditor frameworks"
 
     verify_cross_references "$APP_PATH"
+    verify_kernel_cache "$APP_PATH"
     verify_embedded_run_paths
     verify_no_lookinside_server "$APP_PATH" "the app" "Configurations/RuntimeViewerUsingAppKit/Release.xcconfig"
 fi

@@ -32,7 +32,17 @@ struct OfficialBuildWorkspaceTests {
 
     static let officialBuildPackageLocation = "group:RuntimeViewerOfficialBuild"
 
-    static let swiftDisassemblerCheckoutLocation = "group:../swift-disassembler"
+    static let officialTraitNames = ["SwiftDisassembler", "MachOKernelCache"]
+
+    static let privateCheckoutLocations = [
+        "group:../swift-disassembler",
+        "group:../MachOKernelCache",
+    ]
+
+    static let privatePackageIdentities = [
+        "swift-disassembler",
+        "machokernelcache",
+    ]
 
     static let swiftDisassemblerIdentity = "swift-disassembler"
 
@@ -41,28 +51,32 @@ struct OfficialBuildWorkspaceTests {
     @Test("an official workspace contains the package that turns the trait on", arguments: officialWorkspaceNames)
     func debugDistributionAndLocalWorkspacesResolveSwiftDisassembler(_ workspaceName: String) throws {
         let memberLocations = try Self.memberLocations(ofWorkspaceNamed: workspaceName)
-        #expect(memberLocations.contains(Self.officialBuildPackageLocation), "\(workspaceName).xcworkspace does not contain RuntimeViewerOfficialBuild, so it builds without cross references")
+        #expect(memberLocations.contains(Self.officialBuildPackageLocation), "\(workspaceName).xcworkspace does not contain RuntimeViewerOfficialBuild, so it builds without official traits")
     }
 
-    @Test("the Local workspace takes swift-disassembler from the checkout beside this one")
-    func localWorkspaceTakesSwiftDisassemblerFromItsCheckout() throws {
+    @Test("the Local workspace takes each private package from the checkout beside this one", arguments: privateCheckoutLocations)
+    func localWorkspaceTakesPrivatePackagesFromTheirCheckouts(_ checkoutLocation: String) throws {
         let memberLocations = try Self.memberLocations(ofWorkspaceNamed: "RuntimeViewer-Local")
-        #expect(memberLocations.contains(Self.swiftDisassemblerCheckoutLocation))
+        #expect(memberLocations.contains(checkoutLocation))
     }
 
-    /// RuntimeViewerCore's trait builds the analysis; the other three packages' traits are the ones
-    /// their own tests check RuntimeViewerCore's against, and in a workspace those packages are roots
-    /// whose traits stay off unless this package turns them on.
-    @Test("RuntimeViewerOfficialBuild depends on each local package with the trait on", arguments: ["RuntimeViewerCore"] + forwardingPackageNames)
-    func officialBuildPackageTurnsTheTraitOn(_ packageName: String) throws {
+    /// RuntimeViewerCore's traits build the private capabilities; the other three packages' traits
+    /// are the ones their own tests check RuntimeViewerCore's against, and in a workspace those
+    /// packages are roots whose traits stay off unless this package turns them on.
+    @Test("RuntimeViewerOfficialBuild depends on each local package with every official trait on", arguments: ["RuntimeViewerCore"] + forwardingPackageNames)
+    func officialBuildPackageTurnsTheTraitsOn(_ packageName: String) throws {
         let manifest = try Self.manifestWithoutLineComments(ofPackageNamed: "RuntimeViewerOfficialBuild")
-        let pattern = #"\.package\(\s*path:\s*"\.\./"# + packageName + #"",\s*traits:\s*\[\s*\.defaults,\s*"SwiftDisassembler"\s*\]\s*\)"#
-        #expect(manifest.range(of: pattern, options: .regularExpression) != nil, "RuntimeViewerOfficialBuild/Package.swift no longer turns \(packageName)'s SwiftDisassembler trait on")
+        for traitName in Self.officialTraitNames {
+            let pattern = #"\.package\(\s*path:\s*"\.\./"# + packageName + #"",\s*traits:\s*\[[^\]]*""# + traitName + #""[^\]]*\]\s*\)"#
+            #expect(manifest.range(of: pattern, options: .regularExpression) != nil, "RuntimeViewerOfficialBuild/Package.swift no longer turns \(packageName)'s \(traitName) trait on")
+        }
     }
 
     /// Only whether the private package is pinned: which MachOSwiftSection it builds against is the
     /// workspace's own pin, which `UpdatePackagesScript.sh` moves without touching any package-level
     /// lock file, so comparing it with RuntimeViewerCore's would fail on the next update.
+    /// Note: `machokernelcache` will be added here once upstream MachOKit / MachOKitExtensions
+    /// releases land and `UpdatePackagesScript.sh` pins it in the official workspaces' lock files.
     @Test("an official workspace's committed lock file pins swift-disassembler", arguments: committedLockFileWorkspaceNames)
     func officialLockFilePinsSwiftDisassembler(_ workspaceName: String) throws {
         let workspacePins = try Self.pins(inLockFileAt: "\(workspaceName).xcworkspace/xcshareddata/swiftpm/Package.resolved")
@@ -70,25 +84,29 @@ struct OfficialBuildWorkspaceTests {
     }
 
     /// SwiftPM fetches every package a lock file pins, also one that only a trait the build leaves
-    /// off uses. A package-level lock file that pinned the private package would make `swift build`
+    /// off uses. A package-level lock file that pinned a private package would make `swift build`
     /// in that package fail for anyone without read access to it, so only the official workspaces'
-    /// lock files pin it.
-    @Test("a package-level lock file does not pin swift-disassembler", arguments: packageLockFilePackageNames)
-    func packageLockFileDoesNotPinSwiftDisassembler(_ packageName: String) throws {
+    /// lock files pin them.
+    @Test("a package-level lock file does not pin any private package", arguments: packageLockFilePackageNames)
+    func packageLockFileDoesNotPinPrivatePackages(_ packageName: String) throws {
         let packagePins = try Self.pins(inLockFileAt: "\(packageName)/Package.resolved")
-        #expect(packagePins[Self.swiftDisassemblerIdentity] == nil, "\(packageName)/Package.resolved pins \(Self.swiftDisassemblerIdentity); without read access to it, `swift build` in \(packageName) fails")
+        for identity in Self.privatePackageIdentities {
+            #expect(packagePins[identity] == nil, "\(packageName)/Package.resolved pins \(identity); without read access to it, `swift build` in \(packageName) fails")
+        }
     }
 
     // MARK: - The open-source workspace
 
-    @Test("the open-source workspace contains nothing that turns the trait on")
-    func theOpenSourceWorkspaceNeverResolvesSwiftDisassembler() throws {
+    @Test("the open-source workspace contains nothing that turns an official trait on")
+    func theOpenSourceWorkspaceNeverResolvesOfficialPrivatePackages() throws {
         let memberLocations = try Self.memberLocations(ofWorkspaceNamed: Self.openSourceWorkspaceName)
         #expect(!memberLocations.contains(Self.officialBuildPackageLocation))
-        #expect(!memberLocations.contains(Self.swiftDisassemblerCheckoutLocation))
+        for checkoutLocation in Self.privateCheckoutLocations {
+            #expect(!memberLocations.contains(checkoutLocation))
+        }
 
-        // Every member either never names the trait, or names it only to declare it or to pass it on
-        // under the same trait: nothing turns it on by default.
+        // Every member either never names an official trait, or names it only to declare it or to
+        // pass it on under the same trait: nothing turns it on by default.
         let memberPaths = memberLocations.compactMap { $0.hasPrefix("group:") ? String($0.dropFirst("group:".count)) : nil }
         #expect(memberPaths.contains("RuntimeViewerCore"), "the scan does not see RuntimeViewerCore among the members")
         for memberPath in memberPaths {
@@ -96,25 +114,37 @@ struct OfficialBuildWorkspaceTests {
             if memberPath.hasSuffix(".xcodeproj") {
                 for fileURL in try Self.regularFiles(in: memberURL) {
                     let contents = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
-                    #expect(!contents.contains("SwiftDisassembler"), "\(memberPath)/\(fileURL.lastPathComponent) names the SwiftDisassembler trait")
+                    for traitName in Self.officialTraitNames {
+                        #expect(!contents.contains(traitName), "\(memberPath)/\(fileURL.lastPathComponent) names the \(traitName) trait")
+                    }
                 }
             } else if FileManager.default.fileExists(atPath: memberURL.appendingPathComponent("Package.swift").path) {
                 let manifest = try Self.manifestWithoutLineComments(ofPackageAt: memberURL)
-                let unconditionalUses = Self.unconditionalTraitUses(inManifest: manifest)
-                #expect(unconditionalUses == 0, "\(memberPath)/Package.swift turns the SwiftDisassembler trait on unconditionally (\(unconditionalUses) place(s))")
+                for traitName in Self.officialTraitNames {
+                    let unconditionalUses = Self.unconditionalTraitUses(inManifest: manifest, traitName: traitName)
+                    #expect(unconditionalUses == 0, "\(memberPath)/Package.swift turns the \(traitName) trait on unconditionally (\(unconditionalUses) place(s))")
+                }
             }
         }
     }
 
     // MARK: - Package tests
 
-    @Test("a package of this repository declares the trait and forwards it to RuntimeViewerCore", arguments: forwardingPackageNames)
-    func packageForwardsTheTrait(_ packageName: String) throws {
+    @Test("a package of this repository declares every official trait and forwards it to RuntimeViewerCore", arguments: forwardingPackageNames)
+    func packageForwardsTheTraits(_ packageName: String) throws {
         let manifest = try Self.manifestWithoutLineComments(ofPackageNamed: packageName)
-        let declaration = #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*description:"#
-        #expect(manifest.range(of: declaration, options: .regularExpression) != nil, "\(packageName) declares no SwiftDisassembler trait")
-        let forwarding = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\[\s*\.defaults,\s*\.trait\(\s*name:\s*"SwiftDisassembler",\s*condition:\s*\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)\s*\)\s*\]"#
-        #expect(manifest.range(of: forwarding, options: .regularExpression) != nil, "\(packageName) does not pass its SwiftDisassembler trait on to RuntimeViewerCore")
+        let coreDependencyPattern = #"\.package\(\s*path:\s*"\.\./RuntimeViewerCore",\s*traits:\s*\[[\s\S]*?\]"#
+        let coreDependencyRange = try #require(
+            manifest.range(of: coreDependencyPattern, options: .regularExpression),
+            "\(packageName) does not declare a traits list on ../RuntimeViewerCore"
+        )
+        let coreDependencyBlock = String(manifest[coreDependencyRange])
+        for traitName in Self.officialTraitNames {
+            let declaration = #"\.trait\(\s*name:\s*""# + traitName + #"",\s*description:"#
+            #expect(manifest.range(of: declaration, options: .regularExpression) != nil, "\(packageName) declares no \(traitName) trait")
+            let forwarding = #"\.trait\(\s*name:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#
+            #expect(coreDependencyBlock.range(of: forwarding, options: .regularExpression) != nil, "\(packageName) does not pass its \(traitName) trait on to RuntimeViewerCore")
+        }
     }
 
     @Test("RuntimeViewerPackages' tests build the analysis exactly when they are run with the trait")
@@ -157,19 +187,19 @@ struct OfficialBuildWorkspaceTests {
             .joined(separator: "\n")
     }
 
-    /// How many times the manifest names the trait other than to declare it, to require it of a
-    /// dependency, or to pass it on under the same trait.
-    static func unconditionalTraitUses(inManifest manifest: String) -> Int {
+    /// How many times the manifest names `traitName` other than to declare it,
+    /// to require it of a dependency, or to pass it on under the same trait.
+    static func unconditionalTraitUses(inManifest manifest: String, traitName: String = "SwiftDisassembler") -> Int {
         var remainder = manifest
         let permittedForms = [
-            #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*description:"#,
-            #"\.trait\(\s*name:\s*"SwiftDisassembler",\s*condition:\s*\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)\s*\)"#,
-            #"\.when\(\s*traits:\s*\[\s*"SwiftDisassembler"\s*\]\s*\)"#,
+            #"\.trait\(\s*name:\s*""# + traitName + #"",\s*description:"#,
+            #"\.trait\(\s*name:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
+            #"\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)"#,
         ]
         for permittedForm in permittedForms {
             remainder = remainder.replacingOccurrences(of: permittedForm, with: "", options: .regularExpression)
         }
-        return remainder.components(separatedBy: #""SwiftDisassembler""#).count - 1
+        return remainder.components(separatedBy: "\"\(traitName)\"").count - 1
     }
 
     /// Each pin's identity and revision.

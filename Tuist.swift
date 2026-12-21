@@ -67,6 +67,12 @@ let sourceDependencyTargetNames = [
     "CPlusPlusSymbolsFixture",
     "MachOFixtureSupport",
     "MachOTestingSupport",
+    // MachOKernelCache, which provides Apple kernelcache unpacking, host Preboot discovery, and
+    // non-RTTI IOKit C++ analysis. Private: Tuist/Package.swift turns RuntimeViewerCore's
+    // MachOKernelCache trait on, as the official native workspaces do.
+    "MachOKernelCacheAutoRegistration",
+    "MachOKernelCache",
+    "MachOKernelCacheTestingSupport",
     // MachOObjCSection
     "MachOObjCSection",
     "MachOObjCSectionC",

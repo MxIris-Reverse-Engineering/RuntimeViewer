@@ -158,6 +158,21 @@ jobs:
             url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/swift-disassembler".insteadOf \
             "https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
 
+      - name: Allow reading MachOKernelCache
+        # Official builds also resolve the private package MachOKernelCache, which carries
+        # kernelcache unpacking and IOKit C++ analysis. Uses MACHOKERNELCACHE_READ_TOKEN when set
+        # and falls back to SWIFT_DISASSEMBLER_READ_TOKEN when one org-scoped token covers both.
+        env:
+          TOKEN: ${{ secrets.MACHOKERNELCACHE_READ_TOKEN || secrets.SWIFT_DISASSEMBLER_READ_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::The secret MACHOKERNELCACHE_READ_TOKEN (or SWIFT_DISASSEMBLER_READ_TOKEN) is missing or empty. Official builds resolve the private repository MxIris-Reverse-Engineering/MachOKernelCache; give this repository a fine-grained token with read access to its contents."
+            exit 1
+          fi
+          git config --global \
+            url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/MachOKernelCache".insteadOf \
+            "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
@@ -221,11 +236,13 @@ jobs:
           rm -f "$RUNNER_TEMP/developer_id.p12" \
                 "$RUNNER_TEMP/sparkle_ed25519_priv.pem"
           rm -rf "$RUNNER_TEMP/notary_keys"
-          # Drop the git rule that carries the swift-disassembler token. The rule's name holds
-          # the token, so find it by what it rewrites instead of rebuilding it from the secret.
-          git config --global --name-only --get-regexp \
-            '^url\..*@github\.com/MxIris-Reverse-Engineering/swift-disassembler\.insteadof$' \
-            | sed 's/\.insteadof$//' \
-            | while IFS= read -r section; do
-                git config --global --remove-section "$section"
-              done || true
+          # Drop the git rules that carry private-package read tokens. Each rule's name holds the
+          # token, so find it by what it rewrites instead of rebuilding it from the secret.
+          for private_repo in swift-disassembler MachOKernelCache; do
+            git config --global --name-only --get-regexp \
+              "^url\..*@github\.com/MxIris-Reverse-Engineering/${private_repo}\.insteadof$" \
+              | sed 's/\.insteadof$//' \
+              | while IFS= read -r section; do
+                  git config --global --remove-section "$section"
+                done || true
+          done
