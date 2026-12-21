@@ -122,13 +122,26 @@ struct CommandExecutorCPlusPlusTests {
 
     @Test("loadImage reports wasAlreadyLoaded == false for an unloaded image resolved by short name")
     func loadImageWithShortNameReportsNotAlreadyLoadedWhenUnloaded() async throws {
-        let engine = try RuntimeEngine(
-            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
-            source: .kernelCache,
-            engineID: "engine.kernel.load-short-name"
-        )
+        let engine = RuntimeEngine(source: .local, engineID: "engine.local.load-short-name")
         try await engine.connect()
         defer { Task { await engine.stop() } }
+
+        let imageResolver = ImageResolver(engine: engine)
+        let loadedPaths = Set(await engine.imageList)
+        let candidatePaths = imageResolver.catalogPaths().filter { path in
+            path.hasPrefix("/usr/lib/lib")
+                && path.hasSuffix(".dylib")
+                && !loadedPaths.contains(path)
+        }
+        let unloadedPath = try #require(
+            candidatePaths.first { path in
+                let shortName = ImageResolver.baseName(of: path)
+                return ImageResolver.match(shortName, in: imageResolver.catalogPaths()) == path
+            },
+            "expected at least one unloaded /usr/lib dylib in the local system catalog"
+        )
+        let shortName = ImageResolver.baseName(of: unloadedPath)
+        #expect(!(try await engine.isImageLoaded(path: unloadedPath)))
 
         let catalog = StaticSourceCatalog(snapshot: .grouping(systemEngines: [engine]))
         let resolver = EngineManagerSourceResolver(
@@ -138,15 +151,15 @@ struct CommandExecutorCPlusPlusTests {
         )
         let executor = CommandExecutor(sourceResolver: resolver)
 
-        let result = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "true")))
+        let result = try await executor.execute(.loadImage(LoadImageCommand(source: .local, imagePath: shortName)))
         guard case .imageLoaded(let loadResult) = result else {
             Issue.record("expected imageLoaded result")
             return
         }
-        #expect(loadResult.imagePath == "/usr/bin/true")
+        #expect(loadResult.imagePath == unloadedPath)
         #expect(!loadResult.wasAlreadyLoaded)
 
-        let secondResult = try await executor.execute(.loadImage(LoadImageCommand(source: .kernel, imagePath: "true")))
+        let secondResult = try await executor.execute(.loadImage(LoadImageCommand(source: .local, imagePath: shortName)))
         guard case .imageLoaded(let secondLoadResult) = secondResult else {
             Issue.record("expected imageLoaded result on second call")
             return
