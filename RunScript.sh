@@ -15,7 +15,7 @@
 #   ./RunScript.sh --local-deps             # build against local dependency checkouts
 #   ./RunScript.sh --open-source            # build RuntimeViewer.xcworkspace (Debug),
 #                                           # the open-source configuration, which
-#                                           # has no cross references
+#                                           # has neither cross references nor kernelcache support
 #   ./RunScript.sh --unoptimized-dependencies
 #                                           # build the third-party packages
 #                                           # unoptimized too, to step into them

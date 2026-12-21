@@ -222,7 +222,9 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
             return actions
         }
         var actions: [RuntimeImageAction] = [.open, .findInImage, .showNamingWordCloud, .copyName, .copyPath, .copyFullPath]
-        if Self.isOnThisMac(documentState.runtimeEngine.source), FileManager.default.fileExists(atPath: node.path) {
+        if Self.isOnThisMac(documentState.runtimeEngine.source),
+           node.path.hasPrefix("/"),
+           FileManager.default.fileExists(atPath: node.path) {
             actions.append(.showInFinder)
         }
         return actions

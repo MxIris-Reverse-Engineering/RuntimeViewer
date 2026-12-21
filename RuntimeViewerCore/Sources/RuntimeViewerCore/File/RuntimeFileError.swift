@@ -20,7 +20,11 @@ public enum RuntimeFileError: Error, LocalizedError, Sendable, Equatable {
         case .unreadable(let url):
             "“\(url.lastPathComponent)” cannot be read."
         case .unsupportedContent(let url):
-            "“\(url.lastPathComponent)” is not a Mach-O file, a bundle or a dyld shared cache."
+            if RuntimeKernelCache.isAvailable {
+                "“\(url.lastPathComponent)” is not a Mach-O file, a bundle, a dyld shared cache or a kernelcache."
+            } else {
+                "“\(url.lastPathComponent)” is not a Mach-O file, a bundle or a dyld shared cache."
+            }
         case .bundleWithoutExecutable(let url):
             "The bundle “\(url.lastPathComponent)” has no executable."
         case .folderWithoutMachOFiles(let url):

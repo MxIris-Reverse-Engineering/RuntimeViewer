@@ -39,7 +39,7 @@ public enum NamingWordCountsExport {
     /// the type that declares it — the most common first.
     public static func json(of wordCounts: [NamingWordCount], context: Context) throws -> Data {
         let document = Document(
-            image: URL(fileURLWithPath: context.imagePath).deletingPathExtension().lastPathComponent,
+            image: context.imagePath.runtimeImageDisplayName,
             imagePath: context.imagePath,
             measure: context.measure.rawValue,
             memberGroup: context.measure == .memberWords ? context.memberGroup?.rawValue : nil,

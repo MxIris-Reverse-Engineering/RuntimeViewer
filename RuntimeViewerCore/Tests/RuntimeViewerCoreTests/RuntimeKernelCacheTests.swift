@@ -72,6 +72,13 @@ struct RuntimeKernelCacheTests {
         #expect(!description.lowercased().contains("dyld shared cache"))
     }
 
+    @Test("unsupportedContent error description mentions kernelcache only in official builds")
+    func unsupportedContentErrorDescriptionMatchesKernelCacheAvailability() {
+        let error = RuntimeFileError.unsupportedContent(URL(fileURLWithPath: "/tmp/unknown.bin"))
+        let description = error.localizedDescription.lowercased()
+        #expect(description.contains("kernelcache") == RuntimeKernelCache.isAvailable)
+    }
+
     #if !MachOKernelCache
     @Test("open-source build refuses compressed kernelcache containers and never classifies MH_FILESET as kernelCache")
     func openSourceRefusesKernelCacheContainers() throws {
@@ -384,11 +391,20 @@ struct RuntimeKernelCacheTests {
         #expect(await engine.imageList.contains("com.apple.kernel"))
 
         if let kextImagePath = await engine.imageList.first(where: { $0 != "com.apple.kernel" && $0.hasPrefix("/") }),
-           let kextObjects = try? await engine.objects(in: kextImagePath, includesCPlusPlusObjects: true),
-           let ioKitSubclass = Self.flattened(kextObjects).first(where: { $0.kind == .cPlusPlus(.class) && !$0.name.hasSuffix("::MetaClass") }) {
-            let chain = try await engine.superclassChain(for: ioKitSubclass)
-            if let kernelAncestor = chain.first(where: { $0.object?.imagePath == "com.apple.kernel" }) {
-                #expect(kernelAncestor.object?.imagePath == "com.apple.kernel")
+           let kextObjects = try? await engine.objects(in: kextImagePath, includesCPlusPlusObjects: true) {
+            let ioKitSubclasses = Self.flattened(kextObjects).filter {
+                $0.kind == .cPlusPlus(.class) && !$0.name.hasSuffix("::MetaClass")
+            }
+            if !ioKitSubclasses.isEmpty {
+                var resolvedKernelAncestor = false
+                for candidate in ioKitSubclasses {
+                    let chain = try await engine.superclassChain(for: candidate)
+                    if chain.contains(where: { $0.object?.imagePath == "com.apple.kernel" }) {
+                        resolvedKernelAncestor = true
+                        break
+                    }
+                }
+                #expect(resolvedKernelAncestor, "expected at least one IOKit class in \(kextImagePath) to resolve its ancestor in com.apple.kernel via .systemKernelCache")
             }
         }
     }

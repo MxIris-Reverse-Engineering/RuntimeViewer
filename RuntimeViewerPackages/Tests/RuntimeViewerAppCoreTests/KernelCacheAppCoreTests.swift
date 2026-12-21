@@ -177,6 +177,57 @@ struct KernelCacheAppCoreTests {
         #expect(manager.systemRuntimeEngines.contains { $0 === kernelEngine })
         #expect(manager.currentKernelCacheRuntimeEngine === kernelEngine)
     }
+
+    @Test("Sidebar never offers Show in Finder for non-filesystem bundle ID nodes even on a file source when a same-named entry exists in CWD")
+    func sidebarNeverOffersShowInFinderForNonFilesystemBundleIDNodes() throws {
+        let fileEngine = try RuntimeEngine(
+            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
+            engineID: "kernel-appcore.file-show-in-finder"
+        )
+        let environment = ViewModelTestEnvironment(runtimeEngine: fileEngine)
+        let router = MockRouter<SidebarRootRoute>()
+        let viewModel = environment.make {
+            SidebarRootViewModel(documentState: environment.documentState, router: router, nodesSource: .empty())
+        }
+        // "Package.swift" exists as a relative path in the package's current working directory,
+        // simulating a non-filesystem bundle ID colliding with an entry in CWD.
+        let nonFilesystemRoot = RuntimeImageNode.rootNode(for: ["Package.swift"], name: "Kernel Cache")
+        let leaf = try #require(nonFilesystemRoot.children.first)
+        #expect(leaf.path == "Package.swift")
+        #expect(!leaf.path.hasPrefix("/"))
+
+        let actions = viewModel.imageActions(for: leaf)
+        #expect(!actions.contains(.showInFinder))
+    }
+
+    @Test("NamingWordCloudViewModel and NamingWordCountsExport preserve full kernelcache bundle identifiers")
+    func namingWordCloudPreservesKernelBundleIdentifiers() throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: nil)
+        let router = MockRouter<NamingWordCloudRoute>()
+        let viewModel = environment.make {
+            NamingWordCloudViewModel(
+                imagePath: "com.apple.iokit.IOSurface",
+                documentState: environment.documentState,
+                router: router
+            )
+        }
+        #expect(viewModel.imageName == "com.apple.iokit.IOSurface")
+        #expect(viewModel.windowSubtitle == "com.apple.iokit.IOSurface")
+
+        let jsonData = try NamingWordCountsExport.json(
+            of: [],
+            context: NamingWordCountsExport.Context(
+                imagePath: "com.apple.iokit.IOSurface",
+                measure: .typeWords,
+                memberGroup: nil,
+                removedTypePrefix: nil,
+                ignoresCommonWords: true,
+                mergesCompoundWords: false
+            )
+        )
+        let jsonObject = try #require(try JSONSerialization.jsonObject(with: jsonData) as? [String: Any])
+        #expect(jsonObject["image"] as? String == "com.apple.iokit.IOSurface")
+    }
 }
 
 #endif

@@ -70,7 +70,7 @@ public final class NamingWordCloudViewModel: ViewModel<NamingWordCloudRoute> {
     public let imagePath: String
 
     public var imageName: String {
-        URL(fileURLWithPath: imagePath).deletingPathExtension().lastPathComponent
+        imagePath.runtimeImageDisplayName
     }
 
     public var windowTitle: String {

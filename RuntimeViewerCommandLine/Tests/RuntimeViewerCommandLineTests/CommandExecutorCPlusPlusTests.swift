@@ -204,7 +204,7 @@ struct CommandExecutorCPlusPlusTests {
         #expect(command.resolvedImagePath(isRegularFile: { _ in false }) == "com.apple.iokit.IOSurface")
     }
 
-    @Test("Open-source builds hide kernel from help text and fail --source kernel cleanly", .enabled(if: !RuntimeKernelCache.isAvailable))
+    @Test("Open-source builds hide kernel from help text and fail --source kernel immediately without waiting out startup grace period", .enabled(if: !RuntimeKernelCache.isAvailable))
     func openSourceHidesKernelFromHelpAndRejectsSource() async {
         let sourcesHelp = RuntimeViewerCommandLineTool.Sources.helpMessage(columns: 400)
         #expect(!sourcesHelp.contains("kernel"))
@@ -215,17 +215,143 @@ struct CommandExecutorCPlusPlusTests {
         let resolver = EngineManagerSourceResolver(
             catalog: catalog,
             attacher: nil,
-            configuration: .init(startupGracePeriod: .zero)
+            configuration: .init(startupGracePeriod: .seconds(5), retryInterval: .milliseconds(50))
         )
+        let startedAt = ContinuousClock.now
         do {
             _ = try await resolver.resolve(.kernel)
             Issue.record("open-source build must reject --source kernel")
         } catch let failure as CommandFailure {
+            let elapsed = ContinuousClock.now - startedAt
             #expect(failure.code == .sourceUnavailable)
             #expect(failure.message.contains("official releases"))
+            #expect(elapsed < .seconds(1), "compile-time unavailable kernel source must fail immediately instead of waiting out startupGracePeriod (\(elapsed))")
         } catch {
             Issue.record("Unexpected error: \(error)")
         }
+    }
+
+    @Test("Non-kernel sources honor --include-cpp, --kind cpp-*, C++ auto-fallback, and export --cpp")
+    func nonKernelSourceCPlusPlusCommandsAndAutoFallback() async throws {
+        let engine = RuntimeEngine(source: .local, engineID: "engine.local.cpp-cli-tests")
+        try await engine.connect()
+        defer { Task { await engine.stop() } }
+
+        let catalog = StaticSourceCatalog(snapshot: .grouping(systemEngines: [engine]))
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .zero)
+        )
+        let executor = CommandExecutor(sourceResolver: resolver)
+        let libcxxabiPath = "/usr/lib/libc++abi.dylib"
+
+        // 1. types without --include-cpp omits C++ classes; with --include-cpp or --kind cpp-class returns them.
+        let typesDefault = try await executor.execute(.listTypes(ListTypesCommand(source: .local, image: libcxxabiPath)))
+        guard case .typeList(let defaultList) = typesDefault else {
+            Issue.record("expected typeList")
+            return
+        }
+        #expect(!defaultList.types.contains { $0.name == "std::bad_alloc" })
+
+        let typesWithInclude = try await executor.execute(.listTypes(ListTypesCommand(source: .local, image: libcxxabiPath, includesCPlusPlusObjects: true)))
+        guard case .typeList(let includedList) = typesWithInclude else {
+            Issue.record("expected typeList")
+            return
+        }
+        #expect(includedList.types.contains { $0.name == "std::bad_alloc" })
+
+        let typesWithKind = try await executor.execute(.listTypes(ListTypesCommand(source: .local, image: libcxxabiPath, kinds: [.cPlusPlusClass])))
+        guard case .typeList(let kindList) = typesWithKind else {
+            Issue.record("expected typeList")
+            return
+        }
+        #expect(kindList.types.contains { $0.name == "std::bad_alloc" })
+
+        // 2. search omits C++ by default and finds std::bad_alloc with --include-cpp or --kind cpp-class.
+        let searchDefault = try await executor.execute(.searchTypes(SearchTypesCommand(source: .local, image: libcxxabiPath, query: "bad_alloc")))
+        guard case .typeList(let defaultSearchList) = searchDefault else {
+            Issue.record("expected typeList")
+            return
+        }
+        #expect(!defaultSearchList.types.contains { $0.name == "std::bad_alloc" })
+
+        let searchWithCpp = try await executor.execute(.searchTypes(SearchTypesCommand(source: .local, image: libcxxabiPath, query: "bad_alloc", includesCPlusPlusObjects: true)))
+        guard case .typeList(let cppSearchList) = searchWithCpp else {
+            Issue.record("expected typeList")
+            return
+        }
+        #expect(cppSearchList.types.contains { $0.name == "std::bad_alloc" })
+
+        // 3. load with --include-cpp counts C++ objects.
+        let loadWithCpp = try await executor.execute(.loadImage(LoadImageCommand(source: .local, imagePath: libcxxabiPath, includesCPlusPlusObjects: true)))
+        guard case .imageLoaded(let loadResult) = loadWithCpp else {
+            Issue.record("expected imageLoaded")
+            return
+        }
+        #expect(loadResult.objectCount > 0)
+
+        // 4. Single-type commands auto-fall back to C++ on non-kernel sources.
+        let interfaceResult = try await executor.execute(.interface(InterfaceCommand(source: .local, image: libcxxabiPath, typeName: "std::bad_array_new_length")))
+        guard case .interface(let printed) = interfaceResult else {
+            Issue.record("expected interface")
+            return
+        }
+        #expect(printed.interfaceText.contains("bad_array_new_length"))
+
+        let hierarchyResult = try await executor.execute(.hierarchy(HierarchyCommand(source: .local, image: libcxxabiPath, typeName: "std::bad_array_new_length")))
+        guard case .hierarchy(let hierarchy) = hierarchyResult else {
+            Issue.record("expected hierarchy")
+            return
+        }
+        #expect(hierarchy.hierarchy.contains("std::bad_alloc"))
+
+        let relationshipsResult = try await executor.execute(.relationships(RelationshipsCommand(source: .local, image: libcxxabiPath, typeName: "std::bad_alloc")))
+        guard case .relationships(let relationships) = relationshipsResult else {
+            Issue.record("expected relationships")
+            return
+        }
+        #expect(relationships.subclasses.contains { $0.name == "std::bad_array_new_length" })
+
+        let membersResult = try await executor.execute(.memberAddresses(MemberAddressesCommand(source: .local, image: libcxxabiPath, typeName: "std::bad_alloc")))
+        guard case .memberAddresses(let members) = membersResult else {
+            Issue.record("expected memberAddresses")
+            return
+        }
+        #expect(!members.members.isEmpty)
+
+        // 5. export on non-kernel source omits C++ by default and writes C++ when --cpp is passed.
+        let defaultExportDir = FileManager.default.temporaryDirectory
+            .appending(path: "RuntimeViewerLocalCLIExportDefault-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let cppExportDir = FileManager.default.temporaryDirectory
+            .appending(path: "RuntimeViewerLocalCLIExportCpp-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer {
+            try? FileManager.default.removeItem(at: defaultExportDir)
+            try? FileManager.default.removeItem(at: cppExportDir)
+        }
+
+        let defaultExport = try await executor.execute(.export(ExportCommand(
+            source: .local,
+            image: libcxxabiPath,
+            outputDirectory: defaultExportDir.path
+        )))
+        guard case .export(let defaultExportResult) = defaultExport else {
+            Issue.record("expected export")
+            return
+        }
+        #expect(defaultExportResult.cPlusPlusCount == 0)
+
+        let cppExport = try await executor.execute(.export(ExportCommand(
+            source: .local,
+            image: libcxxabiPath,
+            outputDirectory: cppExportDir.path,
+            cPlusPlusLayout: .single
+        )))
+        guard case .export(let cppExportResult) = cppExport else {
+            Issue.record("expected export")
+            return
+        }
+        #expect(cppExportResult.cPlusPlusCount > 0)
     }
 
     @Test("TextRenderer prints C++ export count only when non-zero")
@@ -290,6 +416,13 @@ struct CommandExecutorCPlusPlusTests {
         }
         #expect(typeList.types.contains { $0.name == "IOSurfaceRoot" })
 
+        let searchResult = try await executor.execute(.searchTypes(SearchTypesCommand(source: .kernel, image: "com.apple.iokit.IOSurface", query: "IOSurfaceRoot")))
+        guard case .typeList(let searchList) = searchResult else {
+            Issue.record("expected typeList for search")
+            return
+        }
+        #expect(searchList.types.contains { $0.name == "IOSurfaceRoot" })
+
         let interfaceResult = try await executor.execute(.interface(InterfaceCommand(source: .kernel, image: "com.apple.iokit.IOSurface", typeName: "IOSurfaceRoot", options: .full)))
         guard case .interface(let printed) = interfaceResult else {
             Issue.record("expected interface")
@@ -304,6 +437,13 @@ struct CommandExecutorCPlusPlusTests {
             return
         }
         #expect(hierarchy.hierarchy.prefix(4) == ["IOSurfaceRoot", "IOService", "IORegistryEntry", "OSObject"])
+
+        let relationshipsResult = try await executor.execute(.relationships(RelationshipsCommand(source: .kernel, image: "com.apple.kernel", typeName: "IOService")))
+        guard case .relationships(let relationships) = relationshipsResult else {
+            Issue.record("expected relationships")
+            return
+        }
+        #expect(relationships.subclasses.contains { $0.name == "IOSurfaceRoot" && $0.imagePath == "com.apple.iokit.IOSurface" })
 
         let membersResult = try await executor.execute(.memberAddresses(MemberAddressesCommand(source: .kernel, image: "com.apple.iokit.IOSurface", typeName: "IOSurfaceRoot", memberName: "start")))
         guard case .memberAddresses(let members) = membersResult else {

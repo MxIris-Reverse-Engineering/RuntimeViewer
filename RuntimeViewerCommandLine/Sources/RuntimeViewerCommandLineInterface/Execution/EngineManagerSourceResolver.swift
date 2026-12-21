@@ -139,6 +139,8 @@ public final class EngineManagerSourceResolver: SourceResolving {
                 )
             case .missing(let missingFailure):
                 failure = missingFailure
+            case .unavailable(let permanentFailure):
+                throw permanentFailure
             }
             guard isInsideStartupGracePeriod else {
                 throw failure
@@ -154,6 +156,9 @@ public final class EngineManagerSourceResolver: SourceResolving {
     enum Lookup {
         case found(RuntimeEngine)
         case missing(CommandFailure)
+        /// Permanently unavailable in this build — fails immediately instead of
+        /// waiting out the host startup grace period.
+        case unavailable(CommandFailure)
     }
 
     /// The pure part of ``resolve(_:)``: which engine a selector names in a
@@ -192,7 +197,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
                 return .found(engine)
             }
             guard RuntimeKernelCache.isAvailable else {
-                return .missing(CommandFailure(
+                return .unavailable(CommandFailure(
                     code: .sourceUnavailable,
                     message: "The kernel source is only available in official releases of RuntimeViewer."
                 ))

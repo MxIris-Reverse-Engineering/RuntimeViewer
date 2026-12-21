@@ -1,12 +1,13 @@
 import Testing
+import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 
-/// `swift test --traits SwiftDisassembler` in RuntimeViewerMCP passes the trait on to RuntimeViewerCore, so
-/// the tests run against a build with the cross-reference analysis; without it they run against the
-/// open-source build (proposal `cross-references-official-builds-only`).
-@Suite("RuntimeViewerMCP forwards the SwiftDisassembler trait")
+/// `swift test --traits SwiftDisassembler,MachOKernelCache` in RuntimeViewerMCP passes both traits on to
+/// RuntimeViewerCore, so the tests run against a build with cross references and kernelcache support;
+/// without them they run against the open-source build.
+@Suite("RuntimeViewerMCP forwards official build traits")
 struct SwiftDisassemblerTraitForwardingTests {
-    @Test("the tests build the analysis exactly when they are run with the trait")
+    @Test("the tests build cross references exactly when run with SwiftDisassembler")
     func packageTestsTakeTheTraitThroughForwarding() {
         #if SwiftDisassembler
         let packageTraitIsOn = true
@@ -14,5 +15,15 @@ struct SwiftDisassemblerTraitForwardingTests {
         let packageTraitIsOn = false
         #endif
         #expect(RuntimeCrossReferences.isAvailable == packageTraitIsOn)
+    }
+
+    @Test("the tests build kernelcache support exactly when run with MachOKernelCache")
+    func packageTestsTakeKernelCacheTraitThroughForwarding() {
+        #if MachOKernelCache
+        let packageTraitIsOn = true
+        #else
+        let packageTraitIsOn = false
+        #endif
+        #expect(RuntimeKernelCache.isAvailable == packageTraitIsOn)
     }
 }
