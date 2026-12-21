@@ -135,7 +135,10 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.8.0 is the release MachOSwiftSection's next
+        // taken by version. 3.9.0 adds high-half kernel address handling,
+        // `FilesetImageLocator`, `.filesetImage` cache keys, and the
+        // `CPlusPlusClassProviderRegistry` extension point for non-RTTI kernel
+        // C++ recovery (proposal 0138). 3.8.0 is the release MachOSwiftSection's next
         // requires: it freezes a swept symbol table's offset index into the
         // flat `SymbolRowOffsetTable` and keeps a single-row symbol table in
         // one allocation, which MachOSwiftSection's compact symbol index reads
@@ -168,7 +171,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.8.0"
+                from: "3.9.0"
             ),
         ),
         .package(
