@@ -273,6 +273,68 @@ extension LocalEngineManagerSuites {
             manager.sharesSharedCacheImages = false
             await manager.waitForSharedCacheOwnersUpdate()
         }
+
+        @Test("prepareDriverKitCacheEngine recovers when the file service disconnected without going through suspend")
+        func prepareRecoversAfterUnexpectedFileServiceDisconnect() async throws {
+            let instances = DriverKitFileServiceInstances()
+            defer { Task { await instances.stopAll() } }
+            let stubFile = try Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { stubFile },
+                    credential: { file in try instances.credential(for: file) }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            let driverKitEngine = try #require(await manager.prepareDriverKitCacheEngine())
+            #expect(driverKitEngine.state == .connected)
+            #expect(instances.count == 1)
+
+            // Simulate the file service crashing and exhausting reattach retries
+            // without `suspendFileEngine(_:)` having marked the engine suspended.
+            await driverKitEngine.stop()
+            #expect(!manager.isFileEngineSuspended(driverKitEngine))
+            #expect(!driverKitEngine.state.isReady)
+
+            let recovered = try #require(await manager.prepareDriverKitCacheEngine())
+            #expect(recovered === driverKitEngine)
+            #expect(recovered.state == .connected)
+            #expect(instances.count == 2, "a fresh file service instance must replace the disconnected one")
+        }
+
+        @Test("Terminating the DriverKit engine during an in-process standalone read does not resurrect it")
+        func terminatingDuringInProcessReadDoesNotResurrectEngine() async throws {
+            let cacheFile = try RuntimeDriverKitSharedCache.runtimeFile() ?? Self.stubCacheFile()
+            let manager = RuntimeEngineManager(
+                configuration: .headlessHost,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .init(
+                    locateCache: { cacheFile },
+                    credential: { _ in nil }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+
+            await manager.launchSystemRuntimeEngines()
+            #expect(manager.currentDriverKitCacheRuntimeEngine != nil)
+
+            let preparation = Task { try await manager.prepareDriverKitCacheEngine() }
+            // Let `prepareDriverKitCacheEngine` enter the detached read before
+            // termination arrives on the main actor.
+            try await Task.sleep(for: .milliseconds(10))
+            manager.terminateRuntimeEngine(for: .driverKitCache)
+
+            _ = await preparation.result
+
+            #expect(manager.currentDriverKitCacheRuntimeEngine == nil)
+            #expect(!manager.systemRuntimeEngines.contains { $0.source == .driverKitCache })
+        }
     }
 }
 

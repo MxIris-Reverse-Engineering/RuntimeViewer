@@ -136,6 +136,24 @@ struct DriverKitAppCoreTests {
                 $0.title == "This Mac's DriverKit Shared Cache" && $0.dependencyCache == .systemDriverKitDyldSharedCache
             } == expectsDriverKitChoice
         )
+
+        // Registered caches in folder mode should also use human-readable platform names.
+        let settings = SettingsAccess.preview
+        settings.file.dependencyCaches = [
+            Settings.File.DependencyCache(
+                path: "/Caches/DriverKit-26.0/dyld_shared_cache_arm64e",
+                platformName: "driverKit",
+                version: "26.0",
+                architecture: "arm64e",
+                uuid: UUID().uuidString
+            ),
+        ]
+        let folderChoicesWithRegistered = RuntimeFileDependencyCaches.choices(
+            for: folderEngine,
+            runtimeEngineManager: manager,
+            settings: settings
+        )
+        #expect(folderChoicesWithRegistered.contains { $0.title.hasPrefix("DriverKit 26.0 (arm64e)") })
     }
 
     @Test("Letting go of the built-in DriverKit engine in in-process mode leaves it listed in systemRuntimeEngines")

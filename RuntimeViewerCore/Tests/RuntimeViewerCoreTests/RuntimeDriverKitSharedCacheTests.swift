@@ -103,6 +103,19 @@ struct RuntimeDriverKitSharedCacheTests {
 
     // MARK: - Live host DriverKit cache
 
+    @Test("Locating the host DriverKit shared cache is cached and avoids opening the macOS shared cache repeatedly")
+    func mainFileURLIsCachedWithoutReopeningHostSharedCache() {
+        let first = RuntimeDriverKitSharedCache.mainFileURL()
+        let started = ContinuousClock.now
+        for _ in 0 ..< 25 {
+            #expect(RuntimeDriverKitSharedCache.mainFileURL() == first)
+        }
+        let elapsed = ContinuousClock.now - started
+        // Repeated calls must return the cached URL immediately rather than
+        // reopening and mapping ~82 macOS dyld subcache files per call.
+        #expect(elapsed < .milliseconds(50), "25 mainFileURL() calls took \(elapsed)")
+    }
+
     @Test("Reads this Mac's DriverKit shared cache, lists its images, and indexes C++ and Swift objects")
     func readsHostDriverKitSharedCache() async throws {
         let mainFileURL = try #require(RuntimeDriverKitSharedCache.mainFileURL(), "this Mac exposes no DriverKit dyld shared cache")
