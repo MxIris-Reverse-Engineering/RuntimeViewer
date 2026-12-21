@@ -65,6 +65,17 @@ public protocol SourceCatalog: Sendable {
 
     /// Drops an engine the catalog holds: an attached process or a Bonjour peer.
     @MainActor func terminate(_ engine: RuntimeEngine)
+
+    /// Prepares an on-demand engine (such as the DriverKit shared cache) before
+    /// a command runs against it, returning the ready engine.
+    @MainActor func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine
+}
+
+extension SourceCatalog {
+    @MainActor
+    public func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        engine
+    }
 }
 
 // MARK: - Deriving source descriptions from engines
@@ -87,6 +98,8 @@ extension SourceKind {
             self = .bonjour
         case .directTCP:
             self = .mirrored
+        case .driverKitCache:
+            self = .driverKit
         // A framework instance belongs to the app window that started it.
         case .file, .frameworkInstance:
             return nil
@@ -104,6 +117,8 @@ extension SourceSelector {
             return .local
         case .macCatalyst:
             return .macCatalyst
+        case .driverKit:
+            return .driverKit
         case .attachedXPC, .attachedSocket:
             if let processIdentifier = Int32(engine.source.identifier) {
                 return .attachedProcess(processIdentifier: processIdentifier)
@@ -185,6 +200,17 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
 
     public func terminate(_ engine: RuntimeEngine) {
         engineManager.terminateRuntimeEngine(for: engine.source)
+    }
+
+    public func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        guard case .driverKitCache = engine.source else { return engine }
+        guard let preparedEngine = try await engineManager.prepareDriverKitCacheEngine() else {
+            throw CommandFailure(
+                code: .sourceUnavailable,
+                message: "This Mac's DriverKit dyld shared cache is not available."
+            )
+        }
+        return preparedEngine
     }
 }
 #endif

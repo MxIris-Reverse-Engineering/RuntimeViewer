@@ -16,7 +16,10 @@ public enum CommandLineProtocol {
     ///   cannot decode them.
     /// - 5: `disassemble`'s text style (`--compact`); a version 4 host would
     ///   silently drop it and print the aligned text.
-    public static let version = 5
+    /// - 6: the DriverKit shared cache source (`driverkit` / `SourceKind.driverKit`);
+    ///   a version 5 client cannot decode `sources` listing it and a version 5
+    ///   host cannot decode `--source driverkit`.
+    public static let version = 6
 }
 
 /// Version of the tool and of the host it starts.

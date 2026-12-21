@@ -85,6 +85,28 @@ public final class EngineManagerSourceResolver: SourceResolving {
             let snapshot = await catalog.snapshot()
             let failure: CommandFailure
             switch Self.lookup(selector, in: snapshot) {
+            case .found(let engine) where engine.source == .driverKitCache:
+                // Always go through `prepare(_:)` so an idle/suspended DriverKit
+                // engine is woken immediately (in the file service or in-process)
+                // and an already-ready app-hosted engine refreshes its idle
+                // parking grace period.
+                do {
+                    let prepared = try await catalog.prepare(engine)
+                    if prepared.state.isReady {
+                        return prepared
+                    }
+                    failure = CommandFailure(
+                        code: .sourceUnavailable,
+                        message: "Source '\(selector)' (\(prepared.source.description)) is not connected: \(Self.describe(prepared.state))."
+                    )
+                } catch let commandFailure as CommandFailure {
+                    throw commandFailure
+                } catch {
+                    throw CommandFailure(
+                        code: .sourceUnavailable,
+                        message: "Could not read this Mac's DriverKit dyld shared cache: \(error.localizedDescription)"
+                    )
+                }
             case .found(let engine) where engine.state.isReady:
                 return engine
             case .found(let engine):
@@ -131,6 +153,15 @@ public final class EngineManagerSourceResolver: SourceResolving {
             return .missing(CommandFailure(
                 code: .sourceUnavailable,
                 message: "The Mac Catalyst runtime is not available\(reason). While RuntimeViewer is running it comes from the app, so relaunch RuntimeViewer; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app: install the daemon in RuntimeViewer → Settings → Helper Service, then run `host restart`."
+            ))
+
+        case .driverKit:
+            if let engine = snapshot.systemEngines.first(where: { SourceKind(source: $0.source) == .driverKit }) {
+                return .found(engine)
+            }
+            return .missing(CommandFailure(
+                code: .sourceUnavailable,
+                message: "This Mac's DriverKit dyld shared cache is not available. It is only listed on macOS installations that carry a readable DriverKit dyld shared cache."
             ))
 
         case .attachedProcess(let processIdentifier):
@@ -313,7 +344,7 @@ public final class EngineManagerSourceResolver: SourceResolving {
         switch kind {
         case .attachedXPC, .attachedSocket, .bonjour, .injectedDevice:
             break
-        case .local, .macCatalyst, .mirrored:
+        case .local, .macCatalyst, .driverKit, .mirrored:
             throw CommandFailure(
                 code: .invalidArgument,
                 message: "'\(selector)' is a \(kind.rawValue) source and cannot be detached; only attached processes and Bonjour peers can."

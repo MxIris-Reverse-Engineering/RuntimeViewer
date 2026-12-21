@@ -183,11 +183,12 @@ struct SourceCommandTests {
     @Test("Only attached processes and Bonjour peers can be detached", arguments: [
         SourceSelector.local,
         .macCatalyst,
+        .driverKit,
         .engine(identifier: "engine.mirrored"),
     ])
     func detachRefusesOtherKinds(selector: SourceSelector) async {
         let catalog = StaticSourceCatalog(snapshot: .grouping(
-            systemEngines: [TestEngines.local(), TestEngines.catalyst()],
+            systemEngines: [TestEngines.local(), TestEngines.catalyst(), TestEngines.driverKit()],
             mirroredEngines: [TestEngines.mirrored(name: "Finder")]
         ))
         let resolver = makeResolver(catalog: catalog, attacher: nil)

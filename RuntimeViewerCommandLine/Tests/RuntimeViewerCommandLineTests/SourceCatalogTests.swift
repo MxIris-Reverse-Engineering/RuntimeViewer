@@ -12,6 +12,7 @@ struct SourceCatalogTests {
     func kinds() {
         #expect(SourceKind(source: TestEngines.local().source) == .local)
         #expect(SourceKind(source: TestEngines.catalyst().source) == .macCatalyst)
+        #expect(SourceKind(source: TestEngines.driverKit().source) == .driverKit)
         #expect(SourceKind(source: TestEngines.attached(name: "Finder", processIdentifier: 550).source) == .attachedXPC)
         #expect(SourceKind(source: TestEngines.attached(name: "Mail", processIdentifier: 551, isSandbox: true).source) == .attachedSocket)
         #expect(SourceKind(source: TestEngines.bonjour(name: "SpringBoard", endpointKey: "device-1-77").source) == .bonjour)
@@ -33,6 +34,7 @@ struct SourceCatalogTests {
     func selectors() {
         let local = TestEngines.local()
         let catalyst = TestEngines.catalyst()
+        let driverKit = TestEngines.driverKit()
         let finder = TestEngines.attached(name: "Finder", processIdentifier: 550)
         let mail = TestEngines.attached(name: "Mail", processIdentifier: 551, isSandbox: true)
         let springBoard = TestEngines.bonjour(name: "SpringBoard", endpointKey: "device-1-77")
@@ -40,6 +42,7 @@ struct SourceCatalogTests {
 
         #expect(SourceSelector.selector(for: local) == .local)
         #expect(SourceSelector.selector(for: catalyst) == .macCatalyst)
+        #expect(SourceSelector.selector(for: driverKit) == .driverKit)
         #expect(SourceSelector.selector(for: finder) == .attachedProcess(processIdentifier: 550))
         #expect(SourceSelector.selector(for: mail) == .attachedProcess(processIdentifier: 551))
         #expect(SourceSelector.selector(for: springBoard) == .engine(identifier: springBoard.engineID))
@@ -52,7 +55,7 @@ struct SourceCatalogTests {
         #expect(SourceSelector.selector(for: injectedDevice) == .engine(identifier: injectedDevice.engineID))
 
         let snapshot = SourceCatalogSnapshot.grouping(
-            systemEngines: [local, catalyst],
+            systemEngines: [local, catalyst, driverKit],
             attachedEngines: [finder, mail],
             bonjourEngines: [springBoard],
             mirroredEngines: [mirrored]
@@ -93,6 +96,7 @@ struct SourceCatalogTests {
     @Test("A miss explains what to do next", arguments: [
         (SourceSelector.local, "has not started yet"),
         (.macCatalyst, "helper daemon"),
+        (.driverKit, "DriverKit dyld shared cache"),
         (.attachedProcess(processIdentifier: 42), "attach 42"),
         (.attachedProcessNamed("Mail"), "attach Mail"),
         (.engine(identifier: "nope"), "sources --wait"),
@@ -172,5 +176,59 @@ struct SourceResolverReadinessTests {
 
         #expect(engine === sharedEngine)
         #expect(ContinuousClock.now - started < .seconds(3))
+    }
+
+    @Test("Resolving DriverKit prepares the on-demand engine immediately instead of waiting out the startup grace period")
+    func driverKitResolverPreparesEngineOnDemand() async throws {
+        let placeholder = TestEngines.driverKit(engineID: "engine.driverkit.suspended")
+        let readyEngine = try RuntimeEngine(
+            reading: try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true")),
+            source: .driverKitCache,
+            engineID: "engine.driverkit.ready"
+        )
+        try await readyEngine.connect()
+
+        let catalog = StaticSourceCatalog(
+            snapshot: .grouping(systemEngines: [placeholder]),
+            prepareHandler: { _ in readyEngine }
+        )
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .seconds(5), retryInterval: .milliseconds(50))
+        )
+
+        let started = ContinuousClock.now
+        let resolved = try await resolver.resolve(.driverKit)
+
+        #expect(resolved === readyEngine)
+        #expect(catalog.prepared.map(\.engineID) == [placeholder.engineID])
+        #expect(ContinuousClock.now - started < .seconds(2))
+    }
+
+    @Test("A DriverKit preparation failure surfaces as sourceUnavailable immediately")
+    func driverKitPreparationFailureThrowsSourceUnavailable() async {
+        let placeholder = TestEngines.driverKit(engineID: "engine.driverkit.failing")
+        let catalog = StaticSourceCatalog(
+            snapshot: .grouping(systemEngines: [placeholder]),
+            prepareHandler: { _ in throw StubError(message: "cache unreadable") }
+        )
+        let resolver = EngineManagerSourceResolver(
+            catalog: catalog,
+            attacher: nil,
+            configuration: .init(startupGracePeriod: .seconds(5), retryInterval: .milliseconds(50))
+        )
+
+        let started = ContinuousClock.now
+        do {
+            _ = try await resolver.resolve(.driverKit)
+            Issue.record("expected DriverKit preparation failure to throw")
+        } catch let failure as CommandFailure {
+            #expect(failure.code == .sourceUnavailable)
+            #expect(failure.message.contains("cache unreadable"))
+            #expect(ContinuousClock.now - started < .seconds(2))
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
     }
 }
