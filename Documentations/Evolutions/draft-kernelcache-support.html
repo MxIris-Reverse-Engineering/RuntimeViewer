@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 接入 Apple KernelCache 与非 RTTI 内核 C++ 浏览支持</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-kernelcache-support.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研与动机</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>在官方构建中接入私有库 <code>MachOKernelCache</code>，让 RuntimeViewer 原生支持浏览 macOS / iOS Apple kernelcache（<code>IMG4</code> / <code>IM4P</code> / <code>LZFSE</code> / <code>complzss</code> 与 raw <code>MH_FILESET</code>）、独立内核及独立 <code>.kext</code>。工具栏来源选择器本机分组新增按需拉起、闲置 30 秒自动停放的 <strong>My Mac (Kernel)</strong>；文件模式支持直接打开任意 kernelcache 与 <code>.kext</code>（<code>.kext</code> 自动配对本机 Kernel Cache），补齐无 RTTI 跨 kext 父类跳转、完整继承链与 IOKit 元类/实例大小展示；<code>runtime-viewer-cli</code> 同步支持 <code>--source kernel</code> 与 C++ 类型查询及导出。开源构建经默认关闭的独立 <code>MachOKernelCache</code> trait 完全隔离私有依赖。</p>
+  <div class="callout callout-note">
+    <p class="callout-title">已定范围与前置条件</p>
+    <ul>
+      <li><strong>形态</strong>：本机内置来源 <strong>My Mac (Kernel)</strong>（按需拉起 / 30 秒停放）+ 文件模式（任意 kernelcache / 独立 kernel / <code>.kext</code> 自动配对本机 Kernel Cache）。</li>
+      <li><strong>范围</strong>：GUI 全功能 + CLI <code>--source kernel</code> 及 C++ 查询与导出；Find 全文搜索 C++ 留给后续独立提案。</li>
+      <li><strong>隔离</strong>：独立默认关闭 trait <code>MachOKernelCache</code>（与 <code>SwiftDisassembler</code> 解耦），由 <code>RuntimeViewerOfficialBuild</code> 与 Tuist 开启。</li>
+      <li><strong>上游前提</strong>：需先将 <code>MachOKit</code> 特性分支合入 <code>next</code>、将 <code>MachOKitExtensions</code> 推送并发布 <code>3.9.0</code>。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+
+  <h3>1. 模块依赖与官方 / 开源构建隔离</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 420" role="img" aria-label="Module dependencies and official vs open-source isolation">
+    <!-- Top row: Build switches -->
+    <rect class="group" x="10" y="10" width="465" height="90" rx="10"/>
+    <text class="group-label" x="24" y="30">Open-Source (RuntimeViewer.xcworkspace)</text>
+    <rect class="box-kept" x="26" y="42" width="433" height="44" rx="6"/>
+    <text x="38" y="60">Default traits only (MachOKernelCache = OFF)</text>
+    <text class="caption" x="38" y="76">Private package never resolved · RuntimeKernelCache.isAvailable == false</text>
+
+    <rect class="group" x="495" y="10" width="495" height="90" rx="10"/>
+    <text class="group-label" x="509" y="30">Official (-Debug / -Distribution / -Local / -Tuist)</text>
+    <rect class="box-changed" x="511" y="42" width="463" height="44" rx="6"/>
+    <text x="523" y="60">RuntimeViewerOfficialBuild / Tuist/Package.swift</text>
+    <text class="caption" x="523" y="76">enables ["SwiftDisassembler", +"MachOKernelCache"] across all 4 packages</text>
+
+    <!-- Core layer -->
+    <rect class="group" x="10" y="122" width="980" height="134" rx="10"/>
+    <text class="group-label" x="24" y="142">RuntimeViewerCore + RuntimeViewerCommunication</text>
+
+    <rect class="box-added" x="26" y="154" width="245" height="86" rx="6"/>
+    <text x="38" y="174">MachOKernelCache (private)</text>
+    <text class="caption" x="38" y="191">IMG4/IM4P/LZFSE/LZSS + probe</text>
+    <text class="caption" x="38" y="207">IORegistry Preboot host locator</text>
+    <text class="caption" x="38" y="223">KernelCache &amp; IOKit provider</text>
+
+    <rect class="box-added" x="290" y="154" width="215" height="86" rx="6"/>
+    <text x="302" y="174">RuntimeKernelCache (thin)</text>
+    <text class="caption" x="302" y="191">#if MachOKernelCache forwarder</text>
+    <text class="caption" x="302" y="207">Caches/&lt;bundle&gt;/KernelCache</text>
+    <text class="caption" x="302" y="223">explicit provider registration</text>
+
+    <rect class="box-changed" x="524" y="154" width="215" height="86" rx="6"/>
+    <text x="536" y="174">File &amp; Catalog Layer</text>
+    <text class="caption" x="536" y="191">RuntimeSource.kernelCache</text>
+    <text class="caption" x="536" y="207">RuntimeFile (.kernelCache, kext)</text>
+    <text class="caption" x="536" y="223">RuntimeImageNode explicitPath</text>
+
+    <rect class="box-changed" x="758" y="154" width="216" height="86" rx="6"/>
+    <text x="770" y="174">C++ Section &amp; Printer</text>
+    <text class="caption" x="770" y="191">BaseReference.installName</text>
+    <text class="caption" x="770" y="207">metaclass + size + vtable</text>
+    <text class="caption" x="770" y="223">cross-kext hierarchy &amp; members</text>
+
+    <!-- Packages + CLI layer -->
+    <rect class="group" x="10" y="278" width="510" height="128" rx="10"/>
+    <text class="group-label" x="24" y="298">RuntimeViewerPackages (Settings / EngineManagement / AppCore / AppUI)</text>
+    <rect class="box-changed" x="26" y="310" width="230" height="82" rx="6"/>
+    <text x="38" y="330">RuntimeEngineManager</text>
+    <text class="caption" x="38" y="347">Generalized on-demand cache</text>
+    <text class="caption" x="38" y="363">(DriverKit + Kernel, 30s park)</text>
+    <text class="caption" x="38" y="379">Mac -&gt; Catalyst -&gt; DK -&gt; Kernel</text>
+
+    <rect class="box-changed" x="274" y="310" width="230" height="82" rx="6"/>
+    <text x="286" y="330">Settings &amp; App Layer</text>
+    <text class="caption" x="286" y="347">.kext -&gt; .systemKernelCache</text>
+    <text class="caption" x="286" y="363">My Mac (Kernel) &amp; kext icons</text>
+    <text class="caption" x="286" y="379">Dependency Cache menu entry</text>
+
+    <rect class="group" x="540" y="278" width="450" height="128" rx="10"/>
+    <text class="group-label" x="554" y="298">RuntimeViewerCommandLine (Protocol v7)</text>
+    <rect class="box-changed" x="556" y="310" width="200" height="82" rx="6"/>
+    <text x="568" y="330">Sources &amp; Leases</text>
+    <text class="caption" x="568" y="347">--source kernel / kernelcache</text>
+    <text class="caption" x="568" y="363">App host lease / CLI in-proc</text>
+    <text class="caption" x="568" y="379">exact bundle ID matching</text>
+
+    <rect class="box-changed" x="774" y="310" width="200" height="82" rx="6"/>
+    <text x="786" y="330">C++ CLI Surface</text>
+    <text class="caption" x="786" y="347">--include-cpp &amp; cpp-* kinds</text>
+    <text class="caption" x="786" y="363">auto fallback on single type</text>
+    <text class="caption" x="786" y="379">export --cpp &amp; members</text>
+
+    <!-- Arrows -->
+    <path class="arrow" d="M 742 86 L 742 122"/>
+    <path class="arrow arrow-weak" d="M 242 86 L 242 122"/>
+    <path class="arrow" d="M 271 197 L 290 197"/>
+    <path class="arrow" d="M 505 197 L 524 197"/>
+    <path class="arrow" d="M 739 197 L 758 197"/>
+    <path class="arrow" d="M 300 256 L 300 278"/>
+    <path class="arrow" d="M 760 256 L 760 278"/>
+  </svg>
+  </div>
+  <p class="figure-caption">私有依赖通过独立的 <code>MachOKernelCache</code> trait 隔离在官方构建内；开源工作区不解析也不链接私有包。</p>
+
+  <h3>2. 按需拉起、跨 kext 解析与三路径数据流</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 340" role="img" aria-label="On-demand wakeup, cross-kext lookup, and CLI data flow">
+    <!-- Path A -->
+    <rect class="group" x="10" y="10" width="980" height="96" rx="10"/>
+    <text class="group-label" x="24" y="30">Path A — Toolbar "My Mac (Kernel)" (Zero Memory at Launch)</text>
+    <rect class="box-changed" x="26" y="42" width="185" height="50" rx="6"/>
+    <text x="36" y="61">Source Picker</text>
+    <text class="caption" x="36" y="78">suspended at launch</text>
+    <rect class="box-changed" x="242" y="42" width="225" height="50" rx="6"/>
+    <text x="252" y="61">RuntimeViewerFileService</text>
+    <text class="caption" x="252" y="78">unpacks Preboot kernelcache</text>
+    <rect class="box-added" x="498" y="42" width="235" height="50" rx="6"/>
+    <text x="508" y="61">Cross-Kext C++ Jump</text>
+    <text class="caption" x="508" y="78">Base.installName -&gt; com.apple.kernel</text>
+    <rect class="box-changed" x="764" y="42" width="210" height="50" rx="6"/>
+    <text x="774" y="61">30s Idle Parking</text>
+    <text class="caption" x="774" y="78">XPC exits, frees ~276 MB</text>
+    <path class="arrow" d="M 211 67 L 242 67"/>
+    <path class="arrow" d="M 467 67 L 498 67"/>
+    <path class="arrow" d="M 733 67 L 764 67"/>
+
+    <!-- Path B -->
+    <rect class="group" x="10" y="122" width="980" height="96" rx="10"/>
+    <text class="group-label" x="24" y="142">Path B — File Mode (External KernelCache / Standalone Kernel / .kext)</text>
+    <rect class="box-changed" x="26" y="154" width="225" height="50" rx="6"/>
+    <text x="36" y="173">RuntimeFile(contentsOf:)</text>
+    <text class="caption" x="36" y="190">header-only detect, no unpack</text>
+    <rect class="box-changed" x="284" y="154" width="285" height="50" rx="6"/>
+    <text x="294" y="173">Settings.File Auto Pairing</text>
+    <text class="caption" x="294" y="190">isKernelExtension -&gt; .systemKernelCache</text>
+    <rect class="box-changed" x="602" y="154" width="372" height="50" rx="6"/>
+    <text x="612" y="173">RuntimeFileImageCatalog</text>
+    <text class="caption" x="612" y="190">mounts .kext + "Kernel Cache" group; IOKit provider active</text>
+    <path class="arrow" d="M 251 179 L 284 179"/>
+    <path class="arrow" d="M 569 179 L 602 179"/>
+
+    <!-- Path C -->
+    <rect class="group" x="10" y="234" width="980" height="96" rx="10"/>
+    <text class="group-label" x="24" y="254">Path C — CLI (`runtime-viewer-cli --source kernel ...`)</text>
+    <rect class="box-changed" x="26" y="266" width="230" height="50" rx="6"/>
+    <text x="36" y="285">CommandExecutor.withEngine</text>
+    <text class="caption" x="36" y="302">acquires active demand lease</text>
+    <rect class="box-changed" x="288" y="266" width="315" height="50" rx="6"/>
+    <text x="298" y="285">App Host / Standalone Host</text>
+    <text class="caption" x="298" y="302">File Service (deduped) or in-process read</text>
+    <rect class="box-added" x="635" y="266" width="339" height="50" rx="6"/>
+    <text x="645" y="285">C++ Query &amp; Export</text>
+    <text class="caption" x="645" y="302">types / search / interface / hierarchy / members / export</text>
+    <path class="arrow" d="M 256 291 L 288 291"/>
+    <path class="arrow" d="M 603 291 L 635 291"/>
+  </svg>
+  </div>
+  <p class="figure-caption">App 界面、文件模式与命令行共享同一套按需拉起、活跃租约与跨 kext 解析管道。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td>上游 <code>MachOKit</code> (<code>next</code>) &amp; <code>MachOKitExtensions</code> (<code>3.9.0</code>)</td><td><span class="tag">外部前提</span></td><td>合入 kernelcache / fileset / <code>CPlusPlusClassProviderRegistry</code> 改动并发版</td><td>提供稳定上游依赖基线</td><td class="numeric">1</td></tr>
+      <tr><td>4 个本地包 <code>Package.swift</code>、<code>RuntimeViewerOfficialBuild</code>、<code>RuntimeViewer-Local.xcworkspace</code>、<code>Tuist*</code>、构建脚本、<code>release.yml</code>、<code>OfficialBuildWorkspaceTests</code></td><td><span class="tag tag-changed">修改</span></td><td>新增并转发默认关闭 <code>MachOKernelCache</code> trait，接入官方工作区 / Tuist / 脚本校验与 CI token</td><td>将私有库与开源构建彻底隔离，同时保证官方归档完整</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeSource</code>、<code>RuntimeCommunicator</code>、<code>RuntimeBookmarkScope</code>、<code>RuntimeEngine</code> 及其 5 处穷举分支</td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>RuntimeSource.kernelCache</code>（<code>"My Mac (Kernel)"</code>，不可镜像）与 <code>v1:kernelCache::</code> 作用域，补齐能力边界</td><td>提供独立系统来源与稳定持久化身份</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeImageNode</code>、<code>String+PathComponents</code>、<code>RuntimeObject</code></td><td><span class="tag tag-changed">修改</span></td><td>支持非 <code>/</code> 的 <code>explicitPath</code>（可选 JSON 键 <code>imagePath</code>）；新增 <code>runtimeImageDisplayName</code> 保留 bundle ID</td><td>避免给 bundle ID 补前导 <code>/</code> 与截断 <code>.IOSurface</code></td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Images/RuntimeKernelCache.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>#if MachOKernelCache</code> 薄转发层（转发私有库宿主定位、App 缓存目录、共享打开与显式注册 provider）</td><td>所有宿主定位与容器探测留在私有库，公开仓库零实现细节暴露</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeFile</code>、<code>RuntimeDerivedData</code>、<code>RuntimeImageCatalog</code>、<code>RuntimeFileImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.kernelCache</code>、<code>.systemKernelCache</code>、<code>isKernelExtension</code>；官方构建调用私有轻探测，开源构建零暴露</td><td>支持官方文件模式打开任意 kernelcache / kernel / <code>.kext</code></td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeCPlusPlusBaseReference</code>、<code>RuntimeCPlusPlusSection*</code>、<code>CPlusPlusInterfacePrinter</code>、<code>RuntimeEngine</code></td><td><span class="tag tag-changed">修改</span></td><td>基类引用携带 <code>installName</code>；跨 kext 跳转与继承链直达；跨已加载镜像聚合子类；打印 <code>metaclass</code> / <code>size</code> / <code>vtable</code>；补齐 C++ <code>memberAddresses</code></td><td>打通无 RTTI 内核跨 kext 浏览与精确伪头文件</td><td class="numeric">4</td></tr>
+      <tr><td><code>Settings+File</code>、<code>Settings+IndexingEngineReference</code>、<code>FileSettingsView</code></td><td><span class="tag tag-changed">修改</span></td><td><code>isKernelExtension</code> 自动配对 <code>.systemKernelCache</code>，补齐 Always Index 与设置页说明</td><td>打开独立 <code>.kext</code> 零配置获得本机内核依赖</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeEngineManager</code>、<code>RuntimeEngineManager+PlatformServices</code></td><td><span class="tag tag-changed">修改</span></td><td>泛化按需系统文件引擎状态机（DriverKit + Kernel 共用），固定本机分组排序</td><td>启动零内存、并发安全唤醒与 30 秒自动停放</td><td class="numeric">6</td></tr>
+      <tr><td><code>MainViewModel</code>、<code>ContentPlaceholderViewModel</code>、<code>RuntimeFileDependencyCaches</code>、<code>RuntimeFileOpener</code>、<code>RuntimeFileEngineParking</code>、<code>RuntimeImageKind</code>、<code>RuntimeEngineIconProvider</code>、<code>DocumentController</code></td><td><span class="tag tag-changed">修改</span></td><td>切源唤醒、加载占位、Dependency Cache 菜单、停放监听、kext 图标、设备图标与打开面板文案</td><td>完成 AppCore / AppUI 交互与视觉闭环</td><td class="numeric">7</td></tr>
+      <tr><td><code>RuntimeViewerCommandLine</code>（<code>WireMessage</code>、<code>Command*</code>、<code>SourceSelector</code>、<code>SourceCatalog</code>、<code>EngineManagerSourceResolver</code>、<code>CommandExecutor</code>、<code>ImageResolver</code>、<code>TypeKindFilter</code>、<code>Subcommands</code>、<code>TextRenderer</code>）</td><td><span class="tag tag-changed">修改</span></td><td>协议升至 v7；<code>--source kernel</code>；<code>--include-cpp</code> 与 <code>cpp-*</code> 种类；单类型查询自动回退 C++；<code>export --cpp</code></td><td>让 CLI 完整支持内核与 C++ 类型查询和导出</td><td class="numeric">8</td></tr>
+      <tr><td><code>Documentations/Wiki/*</code>、<code>Documentations/Guides/*</code>、<code>AgentPlugins/runtime-viewer/*</code></td><td><span class="tag tag-changed">修改</span></td><td>同步用户手册、使用指南与 CLI 插件（版本 <code>1.9.0</code> → <code>1.10.0</code>）</td><td>保持文档与 CLI 表面同步</td><td class="numeric">9</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details open>
+    <summary>1. 独立 Trait、<code>RuntimeKernelCache</code> 与 <code>RuntimeFile</code> 签名</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// RuntimeViewerCore/Package.swift</span>
+traits: [
+    .trait(name: <span class="token-string">"SwiftDisassembler"</span>, description: <span class="token-string">"..."</span>),
+    .trait(name: <span class="token-string">"MachOKernelCache"</span>, description: <span class="token-string">"Builds kernelcache container unpacking and IOKit C++ class analysis on the private MachOKernelCache package."</span>),
+]
+
+<span class="token-comment">// RuntimeViewerCore/Images/RuntimeKernelCache.swift</span>
+<span class="token-keyword">public enum</span> <span class="token-type">RuntimeKernelCache</span> {
+    <span class="token-keyword">public static var</span> isAvailable: <span class="token-type">Bool</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">public static let</span> imageRootNodeName = <span class="token-string">"Kernel Cache"</span>
+    <span class="token-keyword">public static func</span> mainFileURL() -> <span class="token-type">URL</span>?
+    <span class="token-keyword">public static func</span> unpackedCacheDirectoryURL() -> <span class="token-type">URL</span>
+    <span class="token-keyword">public static func</span> runtimeFile(at url: <span class="token-type">URL</span>? = mainFileURL()) <span class="token-keyword">throws</span> -> <span class="token-type">RuntimeFile</span>?
+    <span class="token-keyword">static func</span> registerClassProviderIfAvailable()
+}
+
+<span class="token-comment">// RuntimeViewerCore/File/RuntimeFile.swift</span>
+<span class="token-keyword">extension</span> <span class="token-type">RuntimeFile</span> {
+    <span class="token-keyword">public enum</span> <span class="token-type">Content</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span>, <span class="token-type">Codable</span> {
+        <span class="token-keyword">case</span> machO(slice: <span class="token-type">Slice</span>?), bundle, folder, dyldSharedCache, kernelCache
+    }
+    <span class="token-keyword">public enum</span> <span class="token-type">DependencyCache</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span>, <span class="token-type">Codable</span> {
+        <span class="token-keyword">case</span> systemDyldSharedCache, systemDriverKitDyldSharedCache, systemKernelCache, dyldSharedCache(<span class="token-type">URL</span>)
+    }
+}</code></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>2. Bundle ID 路径规范、跨 kext 解析与 IOKit 伪头文件样式</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusBaseReference.swift</span>
+<span class="token-keyword">struct</span> <span class="token-type">RuntimeCPlusPlusBaseReference</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">var</span> qualifiedName: <span class="token-type">String</span>
+    <span class="token-keyword">var</span> mangledTypeName: <span class="token-type">String</span>
+    <span class="token-keyword">var</span> isInSameImage: <span class="token-type">Bool</span>
+    <span class="token-keyword">var</span> installName: <span class="token-type">String</span>?
+}
+
+<span class="token-comment">// Rendered IOKit class header sample</span>
+<span class="token-comment">// com.apple.iokit.IOSurface · metaclass 0xFFFFFE00... · size 0x188 · vtable 0xFFFFFE00...</span>
+<span class="token-comment">// Recovered from IOKit OSMetaClass metadata.</span>
+<span class="token-keyword">class</span> <span class="token-type">IOSurfaceRoot</span> : <span class="token-keyword">public</span> <span class="token-type">IOService</span> {
+    <span class="token-comment">// Virtual functions (primary vtable)</span>
+    <span class="token-keyword">virtual</span> ~IOSurfaceRoot();  <span class="token-comment">// slots 0–1  0xFFFFFE00..., 0xFFFFFE00...  overrides IOService</span>
+};</code></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>3. <code>RuntimeEngineManager</code> 泛化按需缓存与 CLI 协议 v7</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// RuntimeViewerCommandLine (Protocol v7)</span>
+<span class="token-keyword">public enum</span> <span class="token-type">CommandLineProtocol</span> { <span class="token-keyword">public static let</span> version = <span class="token-number">7</span> }
+
+<span class="token-keyword">public enum</span> <span class="token-type">SourceKind</span>: <span class="token-type">String</span>, <span class="token-type">Codable</span>, <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span>, <span class="token-type">CaseIterable</span> {
+    <span class="token-keyword">case</span> local, macCatalyst, driverKit, kernel, attachedXPC, attachedSocket, bonjour, mirrored, injectedDevice
+}
+
+<span class="token-keyword">public enum</span> <span class="token-type">TypeKindFilter</span>: <span class="token-type">String</span>, <span class="token-type">Codable</span>, <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span>, <span class="token-type">CaseIterable</span> {
+    <span class="token-comment">// ... existing ObjC / Swift / C cases ...</span>
+    <span class="token-keyword">case</span> cPlusPlusClass = <span class="token-string">"cpp-class"</span>
+    <span class="token-keyword">case</span> cPlusPlusClassTemplate = <span class="token-string">"cpp-class-template"</span>
+    <span class="token-keyword">case</span> cPlusPlusNamespace = <span class="token-string">"cpp-namespace"</span>
+}</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研与动机</h2>
+  <details>
+    <summary>本机 Preboot 实测、现有缺陷定位与上游基线</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>本机定位免 root</strong>：实测 macOS 27.2（build <code>26B123</code>）经 <code>IODeviceTree:/chosen</code> 的 <code>apfs-preboot-uuid</code> 与 <code>boot-manifest-hash</code> 拼出的 <code>/System/Volumes/Preboot/&lt;uuid&gt;/boot/&lt;hash&gt;/System/Library/Caches/com.apple.kernelcaches/kernelcache</code> 权限为 <code>-rw-r--r--</code>（33.2 MB），普通进程与 <code>RuntimeViewerFileService</code> 可直接读取。</li>
+        <li><strong>三处既有路径/打印缺陷</strong>：<code>RuntimeImageNode.path</code> 给无 <code>/</code> 的 bundle ID 补前导 <code>/</code>；<code>deletingPathExtension</code> 把 <code>com.apple.iokit.IOSurface</code> 裁成 <code>com.apple.iokit</code>；<code>CPlusPlusInterfacePrinter</code> 将 IOKit 元类误印为 <code>typeinfo</code>。</li>
+        <li><strong>无 RTTI 跨 kext 跳转</strong>：<code>MachOKernelCache</code> 与 <code>MachOKitExtensions</code> 已在 <code>CPlusPlusClass.Base.location</code> 中填入 <code>.otherImage(installName:)</code>，可直接定位目标 kext 而无需 <code>__ZTI</code> 导出表。</li>
+        <li><strong>静态链接构造器免疫</strong>：在 <code>RuntimeViewerCore</code> 打开 kernelcache / kext 时显式调用幂等注册函数，避免 Tuist 静态 framework 裁剪 C 构造器。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见变化</strong>：官方 macOS 构建新增 <strong>My Mac (Kernel)</strong>（本机分组第 4 项，启动零内存、30 秒自动停放）；File › Open… 支持任意压缩/未压缩 kernelcache、独立内核与 <code>.kext</code>（自动配对本机 Kernel Cache）；伪头文件正确显示 <code>metaclass</code>、<code>size</code> 与 <code>vtable</code>；CLI v7 支持 <code>--source kernel</code>、<code>--include-cpp</code>、<code>--kind cpp-*</code>、<code>members</code> 与 <code>export --cpp</code>。</li>
+    <li><strong>数据与配置兼容</strong>：<code>RuntimeBookmarkScope</code>、<code>RuntimeFile</code> 与 <code>RuntimeImageNode</code> 均为纯增量扩展，现有书签、设置与 JSON 编码 100% 向后兼容；解压缓存存放于 <code>~/Library/Caches/&lt;bundle id&gt;/KernelCache/</code>。</li>
+    <li><strong>发布与权限</strong>：无需新 entitlement 或隐私清单；官方归档与 CI 需配置 <code>MachOKernelCache</code> 读权限并在 <code>ArchiveScript.sh</code> 校验 <code>RuntimeViewerServicePlugin</code> 携带内核能力。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤（带验收）</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>步骤</th><th>目标</th><th>依赖</th><th>验收判据</th></tr></thead>
+    <tbody>
+      <tr><td class="numeric">1</td><td>上游合入 + <code>MachOKernelCache</code> 独立 trait、工作区、Tuist、脚本与守卫测试</td><td>无</td><td>双配置 <code>OfficialBuildWorkspaceTests</code> 与 <code>./TuistScript.sh check</code> 退出码 0</td></tr>
+      <tr><td class="numeric">2</td><td><code>RuntimeSource.kernelCache</code>、书签作用域与 Bundle ID 路径/显示名规范</td><td>1</td><td>Core 来源/书签/<code>RuntimeImageNodeTests</code> 全部通过</td></tr>
+      <tr><td class="numeric">3</td><td><code>RuntimeKernelCache</code> 本机定位、<code>RuntimeFile</code> 轻识别与 <code>RuntimeFileImageCatalog</code> 接入</td><td>2</td><td>双配置 <code>RuntimeKernelCacheTests</code> + 真实 Preboot kernelcache 列出全部镜像</td></tr>
+      <tr><td class="numeric">4</td><td>跨 kext 跳转、完整继承链、已加载子类聚合、IOKit 伪头文件与 C++ <code>memberAddresses</code></td><td>3</td><td><code>IOSurfaceRoot</code> 跨 kext 跳 <code>IOService</code>、继承链 5 级完整且打印 <code>metaclass</code>/<code>size</code></td></tr>
+      <tr><td class="numeric"><strong>C1</strong></td><td><strong>检查点：Core 层开源 / 官方双配置回归与真实内核验证</strong></td><td>1–4</td><td><code>RuntimeViewerCore</code> 双配置全量测试退出码 0，还原 <code>Package.resolved</code></td></tr>
+      <tr><td class="numeric">5</td><td>设置层 <code>.kext</code> 自动配对 <code>.systemKernelCache</code> 与 Always Index</td><td>3</td><td><code>FileSettingsTests</code> 与 <code>AlwaysIndexEngineTests</code> 全绿</td></tr>
+      <tr><td class="numeric">6</td><td><code>RuntimeEngineManager</code> 泛化按需系统缓存状态机并接入 KernelCache</td><td>2, 3</td><td><code>DriverKitCacheEngineManagementTests</code> 与 <code>KernelCacheEngineManagementTests</code> 全绿</td></tr>
+      <tr><td class="numeric">7</td><td>AppCore、AppUI（占位、Dependency Cache、停放、kext 图标）与打开面板</td><td>5, 6</td><td>AppCore / AppUI 回归与边界守卫测试全绿</td></tr>
+      <tr><td class="numeric">8</td><td>CLI 协议 v7、<code>--source kernel</code> 与 C++ 查询/导出支持</td><td>4, 6</td><td>CLI 双配置全量测试通过 + 独立 CLI 实测本机 kernelcache 7 条命令退出码 0</td></tr>
+      <tr><td class="numeric">9</td><td>Wiki、使用指南与 <code>AgentPlugins/runtime-viewer</code>（<code>1.10.0</code>）同步</td><td>7, 8</td><td>Wiki 内部链接 0 错误，两份插件清单版本一致</td></tr>
+      <tr><td class="numeric"><strong>C2</strong></td><td><strong>检查点：全仓官方 / 开源构建、四包测试与 CLI 实测</strong></td><td>1–9</td><td>Tuist、原生官方/开源工作区构建通过，桌面 GUI 交互项留待目视确认</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>Find 全文搜索、Open Quickly 与 MCP 的 C++ 支持</strong>：独立提案统一改造语料快照与成员定位器。</li>
+    <li><strong>KernelCache 与文件模式离线交叉引用</strong>：待 <code>RuntimeViewerCrossReferences</code> 支持离线 <code>MachOFile</code> / <code>MH_FILESET</code> 后一并开放。</li>
+    <li><strong>跨 Mac 镜像分享 <code>.kernelCache</code></strong>：待旧版对端全部支持解码后评估放开 <code>isMirrorableToPeers</code>。</li>
+    <li><strong><code>MachOKernelCache</code> 公开后移除 trait</strong>：独立 trait 可单独拆除而不影响 <code>SwiftDisassembler</code>。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>4 条，最近一条：Accepted</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-21</td><td>Created as Draft</td><td>完成 RuntimeViewer 接入点、本机 Preboot kernelcache 权限与 0137 范式调研后起草提案。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>接入范围与架构拍板</td><td>选定本机来源 My Mac (Kernel) + 文件模式（含 .kext 自动配对）、GUI 全功能 + CLI C++、独立 <code>MachOKernelCache</code> trait；Find 搜 C++ 留后续独立提案。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>可选工序选定</td><td>可选工序：用了带验收，没用独立方案对比、做小实验。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准提案，并确认全部 kernelcache 专属能力（含宿主 Preboot 定位与轻量容器探测）仅留在私有 <code>MachOKernelCache</code> 中，开源构建完全隐藏相关入口与文案。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
