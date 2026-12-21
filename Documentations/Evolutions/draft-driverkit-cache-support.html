@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 支持本机 DriverKit dyld shared cache</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 支持本机 DriverKit dyld shared cache</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-driverkit-cache-support.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">前期调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>在 macOS 上原生支持本机的 DriverKit dyld shared cache：工具栏来源选择器的本机分组下新增 <strong>My Mac (DriverKit)</strong>（与 <strong>My Mac</strong>、<strong>My Mac (Mac Catalyst)</strong> 并列），启动时不占内存，切过去再按需读取、所有窗口离开 30 秒后自动释放进程。文件模式下打开 <code>.dext</code> 等 DriverKit 二进制时自动配对本机 DriverKit cache，并在 Dependency Cache 菜单提供本机选项。命令行工具 <code>runtime-viewer-cli</code> 同步在 <code>sources</code> 中列出该来源并支持 <code>--source driverkit</code>。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">待批准进入实现</p>
+    <ol>
+      <li>确认本提案的设计范围、命名与四条默认假设（显示名 <code>My Mac (DriverKit)</code>、侧栏根节点 <code>DriverKit Shared Cache</code>、手动 File › Open… 不重定向、交叉引用暂不开放），批准后将状态置为 <code>Accepted</code> 并按带验收的落地步骤开始实现。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 500" role="img" aria-label="Module and type changes">
+    <!-- Communication -->
+    <rect class="group" x="14" y="12" width="972" height="86" rx="10"/>
+    <text class="group-label" x="28" y="32">RuntimeViewerCommunication</text>
+    <rect class="box-changed" x="28" y="42" width="440" height="44" rx="6"/>
+    <text x="40" y="60">RuntimeSource</text>
+    <text class="caption" x="40" y="77">+ case .driverKitCache · non-mirrorable · remoteRole == nil</text>
+    <rect class="box-changed" x="494" y="42" width="478" height="44" rx="6"/>
+    <text x="506" y="60">RuntimeCommunicator</text>
+    <text class="caption" x="506" y="77">.driverKitCache connects via .xpcService dedicated instance credential</text>
+
+    <!-- Core -->
+    <rect class="group" x="14" y="114" width="972" height="142" rx="10"/>
+    <text class="group-label" x="28" y="134">RuntimeViewerCore (+ RuntimeViewerInjection + RuntimeViewerCrossReferences)</text>
+    <rect class="box-added" x="28" y="144" width="300" height="48" rx="6"/>
+    <text x="40" y="163">RuntimeDriverKitSharedCache</text>
+    <text class="caption" x="40" y="180">mainFileURL() · cachedHost · runtimeFile()</text>
+    <rect class="box-changed" x="344" y="144" width="308" height="48" rx="6"/>
+    <text x="356" y="163">RuntimeFile &amp; RuntimeFileImageCatalog</text>
+    <text class="caption" x="356" y="180">+ .systemDriverKitDyldSharedCache · Platform.displayName</text>
+    <rect class="box-changed" x="668" y="144" width="304" height="48" rx="6"/>
+    <text x="680" y="163">RuntimeDerivedData*</text>
+    <text class="caption" x="680" y="180">driverKit.isThisMacsOwn · currentDriverKit()</text>
+    <rect class="box-changed" x="28" y="202" width="300" height="42" rx="6"/>
+    <text x="40" y="220">RuntimeBookmarkScope</text>
+    <text class="caption" x="40" y="236">+ Identity.driverKitCache (v1:driverKitCache::)</text>
+    <rect class="box-changed" x="344" y="202" width="628" height="42" rx="6"/>
+    <text x="356" y="220">RuntimeEngine / Injection / CrossReferences</text>
+    <text class="caption" x="356" y="236">out-of-process forwarding · preparesImagesForSearch = true · no inject / no xrefs</text>
+
+    <!-- Packages -->
+    <rect class="group" x="14" y="272" width="972" height="114" rx="10"/>
+    <text class="group-label" x="28" y="292">RuntimeViewerPackages (Settings · EngineManagement · AppCore · AppUI)</text>
+    <rect class="box-changed" x="28" y="302" width="290" height="72" rx="6"/>
+    <text x="40" y="322">Settings.File &amp; FileSettingsView</text>
+    <text class="caption" x="40" y="340">auto-pair "driverKit" binaries</text>
+    <text class="caption" x="40" y="357">canPairWithThisDevicesDriverKitCache</text>
+    <rect class="box-changed" x="334" y="302" width="320" height="72" rx="6"/>
+    <text x="346" y="322">RuntimeEngineManager</text>
+    <text class="caption" x="346" y="340">+ DriverKitCacheLaunching · suspended at launch</text>
+    <text class="caption" x="346" y="357">beginResumingFileEngine · prepareDriverKitCacheEngine</text>
+    <rect class="box-changed" x="670" y="302" width="302" height="72" rx="6"/>
+    <text x="682" y="322">AppCore &amp; AppUI</text>
+    <text class="caption" x="682" y="340">MainViewModel · Parking · DependencyCaches</text>
+    <text class="caption" x="682" y="357">Placeholder · IconProvider (.machine) · Symbol</text>
+
+    <!-- CLI -->
+    <rect class="group" x="14" y="402" width="972" height="84" rx="10"/>
+    <text class="group-label" x="28" y="422">RuntimeViewerCommandLine</text>
+    <rect class="box-changed" x="28" y="432" width="440" height="42" rx="6"/>
+    <text x="40" y="450">SourceKind &amp; SourceSelector</text>
+    <text class="caption" x="40" y="466">+ .driverKit · parses "driverkit" / "driverkitcache"</text>
+    <rect class="box-changed" x="494" y="432" width="478" height="42" rx="6"/>
+    <text x="506" y="450">SourceCatalog &amp; EngineManagerSourceResolver</text>
+    <text class="caption" x="506" y="466">+ prepare(_:) demand wakeup for App Host &amp; Standalone CLI</text>
+
+    <!-- Arrows -->
+    <path class="arrow" d="M 468 64 L 494 64"/>
+    <path class="arrow" d="M 248 98 L 248 114"/>
+    <path class="arrow" d="M 494 256 L 494 272"/>
+    <path class="arrow" d="M 494 386 L 494 402"/>
+  </svg>
+  </div>
+  <p class="figure-caption">图 1：跨模块改动地图，所有改动沿既有分层向下依赖，无需修改上游 MachOKit / MachOKitExtensions。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 320" role="img" aria-label="On-demand launch, idle parking, and dext pairing flow">
+    <!-- Path A -->
+    <rect class="group" x="14" y="12" width="972" height="90" rx="10"/>
+    <text class="group-label" x="28" y="32">Path A — App Window switches to "My Mac (DriverKit)" (starts suspended, 0 MB at launch)</text>
+    <rect class="box-changed" x="28" y="44" width="210" height="46" rx="6"/>
+    <text x="40" y="63">MainViewModel</text>
+    <text class="caption" x="40" y="80">beginResumingFileEngine()</text>
+    <rect class="box-kept" x="272" y="44" width="230" height="46" rx="6"/>
+    <text x="284" y="63">RuntimeViewerFileService.xpc</text>
+    <text class="caption" x="284" y="80">oneshot instance · FullDyldCache 25.5 MB</text>
+    <rect class="box-changed" x="536" y="44" width="200" height="46" rx="6"/>
+    <text x="548" y="63">Document Window</text>
+    <text class="caption" x="548" y="80">Reading placeholder -&gt; 66 images</text>
+    <rect class="box-changed" x="770" y="44" width="202" height="46" rx="6"/>
+    <text x="782" y="63">RuntimeFileEngineParking</text>
+    <text class="caption" x="782" y="80">vacated 30s -&gt; suspend &amp; exit</text>
+    <path class="arrow" d="M 238 67 L 272 67"/>
+    <path class="arrow" d="M 502 67 L 536 67"/>
+    <path class="arrow" d="M 736 67 L 770 67"/>
+
+    <!-- Path B -->
+    <rect class="group" x="14" y="114" width="972" height="92" rx="10"/>
+    <text class="group-label" x="28" y="134">Path B — CLI: runtime-viewer-cli --source driverkit</text>
+    <rect class="box-changed" x="28" y="146" width="270" height="48" rx="6"/>
+    <text x="40" y="165">EngineManagerSourceResolver</text>
+    <text class="caption" x="40" y="182">!isReady -&gt; catalog.prepare(engine)</text>
+    <rect class="box-changed" x="340" y="140" width="290" height="28" rx="6"/>
+    <text x="352" y="159">App Host: wake File Service instance</text>
+    <rect class="box-added" x="668" y="140" width="304" height="28" rx="6"/>
+    <text x="680" y="159">30s unoccupied timer -&gt; suspend</text>
+    <rect class="box-changed" x="340" y="174" width="290" height="28" rx="6"/>
+    <text x="352" y="193">Standalone CLI: read in-process once</text>
+    <rect class="box-kept" x="668" y="174" width="304" height="28" rx="6"/>
+    <text x="680" y="193">stays ready until headless host exits</text>
+    <path class="arrow" d="M 298 162 L 340 154"/>
+    <path class="arrow" d="M 630 154 L 668 154"/>
+    <path class="arrow" d="M 298 178 L 340 188"/>
+    <path class="arrow" d="M 630 188 L 668 188"/>
+
+    <!-- Path C -->
+    <rect class="group" x="14" y="218" width="972" height="90" rx="10"/>
+    <text class="group-label" x="28" y="238">Path C — Opening a .dext Binary in File Mode</text>
+    <rect class="box-kept" x="28" y="250" width="220" height="46" rx="6"/>
+    <text x="40" y="269">RuntimeFile(contentsOf:)</text>
+    <text class="caption" x="40" y="286">LC_BUILD_VERSION platform = driverKit</text>
+    <rect class="box-changed" x="282" y="250" width="270" height="46" rx="6"/>
+    <text x="294" y="269">Settings.File.defaultDependencyCache</text>
+    <text class="caption" x="294" y="286">-&gt; .systemDriverKitDyldSharedCache</text>
+    <rect class="box-changed" x="586" y="250" width="386" height="46" rx="6"/>
+    <text x="598" y="269">RuntimeFileImageCatalog</text>
+    <text class="caption" x="598" y="286">RuntimeDriverKitSharedCache.cachedHost + .dyldSharedCache(path)</text>
+    <path class="arrow" d="M 248 273 L 282 273"/>
+    <path class="arrow" d="M 552 273 L 586 273"/>
+  </svg>
+  </div>
+  <p class="figure-caption">图 2：三条核心运行路径（App 窗口按需切换与停放、CLI 双宿主唤醒、文件模式打开 <code>.dext</code> 自动配对）。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeSource.swift</code> · <code>RuntimeSource</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>case driverKitCache</code>，实现描述、标识、相等/哈希与不可镜像规则</td><td>提供独立、稳定且线协议兼容的系统来源身份</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeCommunicator.swift</code> · <code>RuntimeCommunicator</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.driverKitCache</code> 走 <code>.xpcService</code> 凭证连接</td><td>连接专用 File Service 实例</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift</code> 等 6 处 Core / Injection / CrossReferences</td><td><span class="tag tag-changed">修改</span></td><td>转发模式、<code>RuntimeBookmarkScope</code>（<code>v1:driverKitCache::</code>）、搜索准备、禁用注入与交叉引用</td><td>补齐全部 <code>RuntimeSource</code> 穷举分支与能力边界</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift</code> · <code>RuntimeDriverKitSharedCache</code></td><td><span class="tag tag-added">新增</span></td><td>定位本机 DriverKit cache 主文件、进程共享打开 <code>cachedHost</code>、构造 <code>RuntimeFile</code></td><td>集中收口路径推导、映射复用与测试缝</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift</code> &amp; <code>RuntimeEngine+File.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DependencyCache.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>init(reading:source:)</code></td><td>支持配对本机 DriverKit cache、修小写显示名并支持 CLI 进程内读</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>处理 <code>.systemDriverKitDyldSharedCache</code>，加载 <code>cachedHost</code> 与依赖搜索路径</td><td>让 <code>.dext</code> 解析本机 DriverKit 框架依赖</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/RuntimeDerivedData*.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>driverKit.isThisMacsOwn = true</code>、新增 <code>currentDriverKit()</code> 并接入文件存储</td><td>按本机 build 共享语料并随系统更新清理</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+File.swift</code> &amp; <code>Settings+IndexingEngineReference.swift</code> &amp; <code>FileSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>默认自动配对本机 DriverKit cache、索引引用键、更新设置说明</td><td>打开 <code>.dext</code> 免配置即可配对</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager*.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DriverKitCacheLaunching</code>、初始停放登记、顺序保证、双宿主唤醒、跳过 proxy 与共享缓存借用</td><td>实现零启动开销、按需拉起与闲置停放</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/*</code> &amp; <code>RuntimeViewerAppUI/*</code>（7 文件）</td><td><span class="tag tag-changed">修改</span></td><td>切换唤醒、加载占位、Dependency Cache 选项、无窗口停放计时、本机设备图标与符号</td><td>打通 App 交互与视觉呈现</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/*</code>（6 文件）</td><td><span class="tag tag-changed">修改</span></td><td><code>SourceKind.driverKit</code>、<code>SourceSelector.driverKit</code>、<code>SourceCatalog.prepare(_:)</code> 与帮助文本</td><td>支持 <code>sources</code> 列出与 <code>--source driverkit</code> 按需唤醒</td><td class="numeric">6</td></tr>
+      <tr><td><code>Documentations/Wiki/*</code> &amp; <code>Documentations/Guides/*</code>（6 份文档）</td><td><span class="tag tag-changed">修改</span></td><td>同步用户手册与使用指南中的来源、文件配对、CLI 与派生数据条目</td><td>保持文档与实现同步</td><td class="numeric">7</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+
+  <details open>
+    <summary>1. 来源身份、缓存定位与依赖配对签名</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// RuntimeViewerCommunication/RuntimeSource.swift</span>
+<span class="token-keyword">public enum</span> <span class="token-type">RuntimeSource</span>: <span class="token-type">Sendable</span>, <span class="token-type">CustomStringConvertible</span>, <span class="token-type">Codable</span> {
+    <span class="token-comment">// … existing cases …</span>
+    <span class="token-keyword">case</span> driverKitCache
+}
+
+<span class="token-comment">// RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift</span>
+<span class="token-keyword">public enum</span> <span class="token-type">RuntimeDriverKitSharedCache</span> {
+    <span class="token-keyword">public static let</span> imageRootNodeName = <span class="token-string">"DriverKit Shared Cache"</span>
+    <span class="token-keyword">public static func</span> mainFileURL() -&gt; <span class="token-type">URL</span>?
+    <span class="token-keyword">static func</span> mainFileURL(
+        hostCacheURL: <span class="token-type">URL</span>?,
+        candidateDirectories: [<span class="token-type">URL</span>],
+        preferredArchitectures: [<span class="token-type">String</span>],
+        fileManager: <span class="token-type">FileManager</span>
+    ) -&gt; <span class="token-type">URL</span>?
+    <span class="token-keyword">public static var</span> cachedHost: <span class="token-type">FullDyldCache</span>? { get }
+    <span class="token-keyword">public static func</span> runtimeFile(at url: <span class="token-type">URL</span>? = mainFileURL()) <span class="token-keyword">throws</span> -&gt; <span class="token-type">RuntimeFile</span>?
+}
+
+<span class="token-comment">// RuntimeViewerCore/File/RuntimeFile.swift</span>
+<span class="token-keyword">public enum</span> <span class="token-type">DependencyCache</span>: <span class="token-type">Sendable</span>, <span class="token-type">Hashable</span>, <span class="token-type">Codable</span> {
+    <span class="token-keyword">case</span> systemDyldSharedCache
+    <span class="token-keyword">case</span> systemDriverKitDyldSharedCache
+    <span class="token-keyword">case</span> dyldSharedCache(<span class="token-type">URL</span>)
+}</code></pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>2. 引擎管理器按需拉起与 CLI 唤醒接缝</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// RuntimeViewerEngineManagement/RuntimeEngineManager.swift</span>
+<span class="token-keyword">extension</span> <span class="token-type">RuntimeEngineManager</span> {
+    <span class="token-keyword">struct</span> <span class="token-type">DriverKitCacheLaunching</span> {
+        <span class="token-keyword">var</span> locateCache: <span class="token-macro">@Sendable</span> () -&gt; <span class="token-type">RuntimeFile</span>?
+        <span class="token-keyword">var</span> credential: <span class="token-macro">@MainActor</span> (<span class="token-type">RuntimeFile</span>) <span class="token-keyword">throws</span> -&gt; <span class="token-type">RuntimeConnectionCredential</span>?
+        <span class="token-keyword">static let</span> unavailable = <span class="token-type">Self</span>(locateCache: { <span class="token-keyword">nil</span> }, credential: { _ <span class="token-keyword">in nil</span> })
+    }
+
+    <span class="token-keyword">public func</span> beginResumingFileEngine(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">throws</span>
+    <span class="token-keyword">public func</span> prepareDriverKitCacheEngine() <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>?
+    <span class="token-keyword">public var</span> driverKitCacheDemandWakeups: <span class="token-type">AnyPublisher</span>&lt;<span class="token-type">RuntimeEngine</span>, <span class="token-type">Never</span>&gt; { get }
+}
+
+<span class="token-comment">// RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift</span>
+<span class="token-keyword">public protocol</span> <span class="token-type">SourceCatalog</span>: <span class="token-type">Sendable</span> {
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> snapshot() -&gt; <span class="token-type">SourceCatalogSnapshot</span>
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> terminate(_ engine: <span class="token-type">RuntimeEngine</span>)
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> prepare(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>
+}</code></pre>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>前期调研</h2>
+  <details>
+    <summary>本机 macOS 27.2 DriverKit cache 实测、dyld 路径规则与现状核查</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>本机缓存文件</strong>：<code>/System/Volumes/Preboot/Cryptexes/OS/System/DriverKit/System/Library/dyld/dyld_shared_cache_arm64e</code>，单文件 25.5 MB（无 subcache），配 <code>.symbols</code>（3.7 MB）与 <code>.atlas</code>；<code>platform = 10</code>（<code>driverKit</code>）、<code>osVersion = 27.2.0</code>、共 66 个镜像，无 ObjC runtime（<code>objcOpts = 0</code>），以 C++ 与 Swift 镜像为主。</li>
+        <li><strong>dyld 标准路径</strong>：AppleOSS <code>dyld/common/ProcessAtlas.cpp:864-881</code> 枚举 Cryptexes OS、<code>/private/preboot/...</code> 与 <code>/System/DriverKit/System/Library/dyld/</code>。</li>
+        <li><strong>上游验证</strong>：<code>swift-section</code> 正常解析 <code>libswiftCore</code> 的 Swift 类型，<code>swift-disassembler</code> 正常识别 <code>DriverKit</code>（1,580 函数）与 <code>USBDriverKit</code>（182 函数）；<code>MachODependencies</code> 的 <code>SharedDyldCacheOpenings</code> 按 URL 复用映射，无需改上游。</li>
+        <li><strong>关键坑点</strong>：<code>RuntimeEngineManager.updateProxyServers(for:)</code> 需跳过不可镜像来源；<code>launchMacCatalystRuntimeEngine()</code> 需插在 DriverKit 来源前以维持顺序；App 充当 CLI 宿主在无窗口占用时唤醒 DriverKit 引擎后，需要 30 秒无窗口停放计时释放进程。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li><strong>用户可见变化</strong>：本机分组新增 <strong>My Mac (DriverKit)</strong>（按需拉起、30 秒停放）；打开 <code>.dext</code> 自动配对本机 DriverKit cache 并在 Dependency Cache 菜单提供 <strong>This Mac's DriverKit Shared Cache</strong>；修正 DriverKit cache 外部文件小写显示名；CLI 新增 <code>--source driverkit</code> 与 <code>sources</code> 条目。</li>
+    <li><strong>可发现性</strong>：装有 DriverKit cache 的 macOS 默认可见，无需配置；Settings › Files 底部说明同步更新。</li>
+    <li><strong>数据与配置兼容</strong>：新增 enum case 与 <code>v1:driverKitCache::</code> 作用域键均向后兼容；本机派生数据走 <code>driverKit-&lt;version&gt;-&lt;build&gt;-&lt;uuid&gt;</code>，随系统升级自动清理。</li>
+    <li><strong>平台与最低版本</strong>：最低版本不变；内置来源与 CLI 仅限 macOS，iOS / iPadOS / visionOS 保持编译通过与沙盒降级。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤（带验收）</h2>
+  <ol>
+    <li><strong>新增来源身份与 Core 基础接入</strong>（依赖：无）—— 补齐 <code>RuntimeSource.driverKitCache</code>、连接凭证、书签作用域与全仓 Core 穷举分支；验收：Core 单元测试全绿。</li>
+    <li><strong>本机 DriverKit cache 定位、文件目录配对与派生数据归属</strong>（依赖：步骤 1）—— 实现 <code>RuntimeDriverKitSharedCache</code>、<code>.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>currentDriverKit()</code>；验收：官方与开源双配置 Core 测试（含本机真实 cache 与 <code>.dext</code>）全绿。</li>
+    <li><strong>检查点 C1</strong>（依赖：步骤 1、2）—— <code>RuntimeViewerCore</code> 全量测试双配置通过并还原包级 <code>Package.resolved</code>。</li>
+    <li><strong>设置层自动配对与 UI 说明更新</strong>（依赖：步骤 2）—— <code>Settings.File</code> 自动配对 <code>driverKit</code> 二进制与 <code>FileSettingsView</code> 说明更新；验收：<code>FileSettingsTests</code> 与 <code>AlwaysIndexEngineTests</code> 通过。</li>
+    <li><strong>引擎管理器按需拉起、顺序保证与双宿主唤醒</strong>（依赖：步骤 1、2）—— <code>DriverKitCacheLaunching</code>、初始停放登记、顺序插入、代理过滤与双宿主唤醒；验收：<code>DriverKitCacheEngineManagementTests</code> 与 <code>FileEngineManagementTests</code> 通过。</li>
+    <li><strong>AppCore 与 AppUI 接入</strong>（依赖：步骤 3、4）—— 切换唤醒、加载占位、Dependency Cache 菜单项、无窗口停放计时与设备图标；验收：<code>RuntimeViewerPackages</code> 四个测试套件全绿。</li>
+    <li><strong>命令行工具支持 <code>--source driverkit</code></strong>（依赖：步骤 4、5）—— 补齐选择器、目录、按需唤醒与帮助文案；验收：CLI 全套测试通过，实测 <code>sources</code> 与 <code>images --source driverkit --query DriverKit</code>。</li>
+    <li><strong>文档与 Wiki 同步</strong>（依赖：步骤 5、6）—— 同步 4 篇 Wiki 页面与 2 份使用指南并核查链接。</li>
+    <li><strong>检查点 C2</strong>（依赖：步骤 1–7）—— App 全量构建、三包测试与真实 CLI 命令端到端验收。</li>
+  </ol>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>离线交叉引用</strong>：待 <code>RuntimeViewerCrossReferences</code> 支持 <code>FullDyldCache</code> / <code>MachOFile</code> 后一并为文件模式与 DriverKit cache 开放。</li>
+    <li><strong>跨 Mac 镜像分享</strong>：待旧版对端不再需要兼容后评估放开 <code>isMirrorableToPeers</code>。</li>
+    <li><strong>上游自动推断路径</strong>：在 <code>MachOKitExtensions</code> 的 <code>DependencySearchPath.inferred(forRoot:)</code> 中补充 <code>System/DriverKit/System/Library/dyld</code>。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>5 条，最近一条：2026-12-21 Accepted</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-21</td><td>Created as Draft</td><td>响应新增 DriverKitCache 支持的需求，完成代码库与本机 macOS 27.2 DriverKit cache 调研后起草提案。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>可选工序选定</td><td>可选工序：用了带验收，没用独立方案对比、做小实验。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>形态、生命周期与 CLI 拍板</td><td>选定独立系统来源 <strong>My Mac (DriverKit)</strong> + 自动配对 <code>.dext</code>、按需拉起 + 30 秒停放、并同步支持 CLI <code>--source driverkit</code>；否决了仅增强文件模式、并入 My Mac 侧栏与启动常驻。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>来源建模与边界决定</td><td>新增 <code>RuntimeSource.driverKitCache</code>（不可镜像）而非复用 <code>.file</code>，确保图标、书签作用域与 CLI 识别无歧义；手动 File › Open… 不重定向。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准，开始实现；在当前会话按带验收步骤直接推进。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
