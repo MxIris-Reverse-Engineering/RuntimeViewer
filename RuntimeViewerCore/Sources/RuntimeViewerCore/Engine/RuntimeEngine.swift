@@ -329,7 +329,7 @@ public actor RuntimeEngine {
     /// transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .file, .frameworkInstance, .driverKitCache:
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache:
             return true
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             return false
@@ -383,7 +383,7 @@ public actor RuntimeEngine {
         // shared cache: the work happens in a process of its own from the
         // moment the engine exists.
         let worksInAnotherProcess = switch source {
-        case .file, .frameworkInstance, .driverKitCache: true
+        case .file, .frameworkInstance, .driverKitCache, .kernelCache: true
         default: false
         }
         self.init(

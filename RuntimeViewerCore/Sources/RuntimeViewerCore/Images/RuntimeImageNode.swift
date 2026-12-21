@@ -1,10 +1,11 @@
 import Foundation
 
 public final class RuntimeImageNode: Codable {
-    private enum CodingKeys: CodingKey {
+    private enum CodingKeys: String, CodingKey {
         case name
         case children
         case absolutePath
+        case explicitPath = "imagePath"
     }
 
     public let name: String
@@ -12,6 +13,12 @@ public final class RuntimeImageNode: Codable {
     public private(set) weak var parent: RuntimeImageNode?
 
     public private(set) var children: [RuntimeImageNode] = []
+
+    /// Explicit image identifier for non-filesystem entries (such as
+    /// kernelcache bundle identifiers like `"com.apple.iokit.IOSurface"`).
+    /// `nil` for standard filesystem `/` paths, leaving their serialized JSON
+    /// byte-identical.
+    private var explicitPath: String?
 
     /// Absolute path from the tree root.
     ///
@@ -25,12 +32,13 @@ public final class RuntimeImageNode: Codable {
         return directory + "/" + name
     }()
 
-    public init(_ name: String, parent: RuntimeImageNode? = nil) {
+    public init(_ name: String, parent: RuntimeImageNode? = nil, explicitPath: String? = nil) {
         self.parent = parent
         self.name = name
+        self.explicitPath = explicitPath
     }
 
-    public var path: String { absolutePath.removeFirstPathComponent() }
+    public var path: String { explicitPath ?? absolutePath.removeFirstPathComponent() }
 
     public var isLeaf: Bool { children.isEmpty }
 
@@ -65,6 +73,11 @@ public final class RuntimeImageNode: Codable {
             }
         }
         for path in imagePaths {
+            if !path.isEmpty, !path.hasPrefix("/"), !path.contains("/") {
+                let leaf = root.child(named: path)
+                leaf.explicitPath = path
+                continue
+            }
             var current = root
             for pathComponent in path.dropFirst(directoryPrefixLength).split(separator: "/") {
                 switch pathComponent {
@@ -87,12 +100,14 @@ public final class RuntimeImageNode: Codable {
         try container.encode(name, forKey: .name)
         try container.encode(children, forKey: .children)
         try container.encode(absolutePath, forKey: .absolutePath)
+        try container.encodeIfPresent(explicitPath, forKey: .explicitPath)
     }
 
     public required init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.name = try container.decode(String.self, forKey: .name)
         self.children = try container.decode([RuntimeImageNode].self, forKey: .children)
+        self.explicitPath = try container.decodeIfPresent(String.self, forKey: .explicitPath)
 
         // Only assign when the payload actually carries a path. Leaving the lazy var
         // unmaterialized on the nil branch lets descendants of a node written without
@@ -110,12 +125,16 @@ public final class RuntimeImageNode: Codable {
 
 extension RuntimeImageNode: Hashable {
     public static func == (leftNode: RuntimeImageNode, rightNode: RuntimeImageNode) -> Bool {
-        leftNode.name == rightNode.name && leftNode.children == rightNode.children && leftNode.absolutePath == rightNode.absolutePath
+        leftNode.name == rightNode.name
+            && leftNode.children == rightNode.children
+            && leftNode.absolutePath == rightNode.absolutePath
+            && leftNode.explicitPath == rightNode.explicitPath
     }
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(name)
         hasher.combine(children)
         hasher.combine(absolutePath)
+        hasher.combine(explicitPath)
     }
 }

@@ -76,7 +76,8 @@ extension RuntimeEngine {
              .injectedTCP,
              .file,
              .frameworkInstance,
-             .driverKitCache:
+             .driverKitCache,
+             .kernelCache:
             false
         }
     }

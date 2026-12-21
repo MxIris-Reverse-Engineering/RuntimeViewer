@@ -534,7 +534,7 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - 官方配置（带 `--traits MachOKernelCache` 或官方工作区）解析并链接 `MachOKernelCache`
      - `OfficialBuildWorkspaceTests` 覆盖 `MachOKernelCache` 的官方工作区开启、开源工作区缺席与包级锁文件不锁定检查
    - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerPackages --filter OfficialBuildWorkspaceTests`（开源与官方 `--traits SwiftDisassembler,MachOKernelCache` 各一遍，随后还原 `Package.resolved`）与 `./TuistScript.sh check` → 全部退出码 0
-   - 证据：（实现时填）
+   - 证据：Ultra 上跑完开源配置（10/10 通过，0.013s）与 `--traits MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`，10/10 通过，0.014s），退出码均为 0；`Package.resolved` 已还原（`TuistScript.sh check` 留待 C2 与全仓统一校验）。
 
 2. **来源身份、书签作用域与 Bundle ID 路径规范** —— 改动地图步骤 2 的全部文件（`RuntimeSource`、`RuntimeCommunicator`、`RuntimeBookmarkScope`、`RuntimeEngine` 及其 5 处穷举分支、`RuntimeImageNode`、`String+PathComponents`、`RuntimeObject`）
    - 依赖：步骤 1

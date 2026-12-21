@@ -165,7 +165,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
 
     public var id: RuntimeObjectKey { key }
 
-    public var imageName: String { imagePath.lastPathComponent.deletingPathExtension }
+    public var imageName: String { imagePath.runtimeImageDisplayName }
 
     public func withImagePath(_ imagePath: String) -> RuntimeObject {
         .init(name: name, displayName: displayName, kind: kind, imagePath: imagePath, children: children, properties: properties, privateDeclarations: privateDeclarations)

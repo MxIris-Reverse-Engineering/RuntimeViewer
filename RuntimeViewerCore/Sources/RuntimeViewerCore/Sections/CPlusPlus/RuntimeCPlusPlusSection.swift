@@ -246,7 +246,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
     }
 
     private var imageName: String {
-        imagePath.lastPathComponent.deletingPathExtension
+        imagePath.runtimeImageDisplayName
     }
 
     private func address(forOffset offset: Int) -> String {
