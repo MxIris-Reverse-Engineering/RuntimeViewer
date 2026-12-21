@@ -177,7 +177,7 @@ extension TypeInfo {
     init(_ object: RuntimeObject) {
         self.init(
             name: object.name,
-            displayName: object.displayName,
+            displayName: object.kind.isCPlusPlus ? object.name : object.displayName,
             kind: object.kind.description,
             imagePath: object.imagePath,
             imageName: object.imageName

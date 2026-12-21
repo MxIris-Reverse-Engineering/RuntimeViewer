@@ -40,6 +40,21 @@ struct CommandExecutorCPlusPlusTests {
         #expect(ImageResolver.match("kernel", in: paths) == "com.apple.kernel")
     }
 
+    @Test("TypeInfo prints qualified C++ names in flat CLI tables")
+    func typeInfoUsesQualifiedNameForNestedCPlusPlusObject() {
+        let nestedMetaClass = RuntimeObject(
+            name: "IOFence::MetaClass",
+            displayName: "MetaClass",
+            kind: .cPlusPlus(.class),
+            imagePath: "com.apple.iokit.IOSurface",
+            children: []
+        )
+        let info = TypeInfo(nestedMetaClass)
+        #expect(info.name == "IOFence::MetaClass")
+        #expect(info.displayName == "IOFence::MetaClass")
+        #expect(info.imageName == "com.apple.iokit.IOSurface")
+    }
+
     @Test("Resolving kernel prepares the on-demand engine and refuses detach")
     func kernelSourcePreparesOnDemandAndRefusesDetach() async throws {
         let placeholder = TestEngines.kernel(engineID: "engine.kernel.suspended")
