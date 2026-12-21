@@ -117,6 +117,8 @@ public final class EngineManagerSourceResolver: SourceResolving {
                         code: .sourceUnavailable,
                         message: "Source '\(selector)' (\(prepared.source.description)) is not connected: \(Self.describe(prepared.state))."
                     )
+                } catch is CancellationError {
+                    throw CancellationError()
                 } catch let commandFailure as CommandFailure {
                     throw commandFailure
                 } catch {
