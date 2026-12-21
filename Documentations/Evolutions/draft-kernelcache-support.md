@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [0137](0137-driverkit-cache-support.md)（本机 DriverKit dyld shared cache：复用按需拉起、闲置 30 秒停放与 CLI 租约范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、[0069](0069-file-mode.md)（文件模式与 `RuntimeViewerFileService`）、[0103](0103-cplusplus-objects.md)（C++ 对象浏览）、[0107](0107-cplusplus-export.md)（C++ 头文件导出）、[0033](0033-runtime-bookmark-scope.md)（稳定持久化作用域）
 - **实现分支 / PR**: `feature/kernelcache-support`
-- **配套文档**: 待定 —— 落地时同步 Wiki（`Runtime-Sources.md`、`Opening-Files.md`、`Command-Line-Interface.md`）、使用指南（`FileMode.md`、`CommandLineInterface.md`）与 `AgentPlugins/runtime-viewer`
+- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Browsing-Images-and-Objects.md](../Wiki/Browsing-Images-and-Objects.md)、[Exporting-Interfaces.md](../Wiki/Exporting-Interfaces.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
 - **网页版**: `draft-kernelcache-support.html`
 
 ## 摘要
@@ -616,7 +616,7 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
 
 C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验** —— 依赖：步骤 1–9
    - 验收：在官方构建（`RuntimeViewer-Tuist.xcworkspace` 与原生 `RuntimeViewer-Debug.xcworkspace`）及开源构建（`RuntimeViewer.xcworkspace`）下均构建通过；`./TuistScript.sh check` 退出码 0；四包测试全绿；独立 CLI 实测本机 kernelcache 通过；桌面 App 交互验收（工具栏切换 **My Mac (Kernel)**、点击 `IOSurfaceRoot` → `IOService` 跳转、打开 `.kext` 查看 Dependency Cache 菜单）标注「要你看」留待用户在本地合入后目视确认
-   - 证据：Ultra 上完成四包双配置测试（`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`、`RuntimeViewerMCP` 98/98 双配置全绿）；官方本地工作区 `RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建 `BUILD SUCCEEDED`（390.7s），`ArchiveScript.sh --verify-cross-references`（1,700 个符号）与 `--verify-kernel-cache`（1,669 个符号）双双通过；`./TuistScript.sh check` 验证所有工程、target 列表与 trait 配置完全一致（`the projects, the target lists and the trait settings agree`，仅余待上游发版后写入原生锁文件的 `machokernelcache` 一项预期差异）；开源 `RuntimeViewer.xcworkspace` 因基线未提交 `Package.resolved` 解析到破坏性上游 `CocoaCoordinator` 版本导致无关文件 `Transition+Navigation.swift` 报错，属基线已有漂移。桌面 App GUI 交互验收留待本地合入后目视确认。
+   - 证据：Ultra 上完成四包双配置测试（`RuntimeViewerCore`、`RuntimeViewerPackages`、`RuntimeViewerCommandLine`、`RuntimeViewerMCP` 98/98 双配置全绿）；官方本地工作区 `RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建 `BUILD SUCCEEDED`（390.7s），`ArchiveScript.sh --verify-cross-references`（1,700 个符号）与 `--verify-kernel-cache`（1,669 个符号）双双通过；`./TuistScript.sh check` 验证所有工程、target 列表与 trait 配置完全一致（`the projects, the target lists and the trait settings agree`，仅因上游尚未发版导致原生锁文件暂缺 `machokernelcache` 而返回非 0，待上游发版并跑 `UpdatePackagesScript.sh` 后闭环）；开源 `RuntimeViewer.xcworkspace` 因基线未提交 `Package.resolved` 解析到破坏性上游 `CocoaCoordinator` 版本导致无关文件 `Transition+Navigation.swift` 报错，属基线已有漂移。桌面 App GUI 交互验收留待本地合入后目视确认。
 
 ## 实测结果
 

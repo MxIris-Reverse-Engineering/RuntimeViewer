@@ -46,27 +46,32 @@ commit. A file's name is its page's (`Runtime-Sources.md`), links omit `.md`
 `RuntimeViewer-Distribution.xcworkspace` (release archives) hold this repository's four packages, its
 projects and the precompiled swift-syntax, and take every other package at the version their committed
 `Package.resolved` pins. **`RuntimeViewer-Local.xcworkspace` adds the local checkouts of MachOKit,
-MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-disassembler,
-swift-semantic-string and swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those eight packages
+MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache, swift-demangling,
+swift-disassembler, swift-semantic-string and swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those nine packages
 everywhere in the graph: open it to build changes in them before they are pushed, and the Debug workspace
 to build against the pins; a project is open in one workspace at a time. Do not switch some manifests'
 local candidates on instead — the libraries' manifests still name the same packages by URL, and SwiftPM
 rejects a package reached through both. Setup, its uncommitted lock file and `RunScript.sh`:
 `Documentations/Guides/LocalDependencies.md`.
 
-**Official and open-source builds**: cross references are built on the private package swift-disassembler,
-behind RuntimeViewerCore's `SwiftDisassembler` trait (off by default). The Debug, Distribution and Local
-workspaces are **official**: they contain `RuntimeViewerOfficialBuild`, a package that only turns the trait on
-for the four local packages, so they resolve swift-disassembler and build cross references (the Tuist one too,
+**Official and open-source builds**: cross references are built on the private package swift-disassembler
+behind RuntimeViewerCore's `SwiftDisassembler` trait (off by default), and Apple kernelcache / non-RTTI
+IOKit C++ support is built on the private package MachOKernelCache behind RuntimeViewerCore's independent
+`MachOKernelCache` trait (also off by default). The Debug, Distribution and Local workspaces are **official**:
+they contain `RuntimeViewerOfficialBuild`, a package that turns both traits on for the four local packages,
+so they resolve both private packages and build cross references and kernelcache support (the Tuist one too,
 below).
-**`RuntimeViewer.xcworkspace` is the open-source workspace**: the trait stays off, swift-disassembler is never
-resolved, and every cross-reference entry is hidden (`RuntimeCrossReferences.isAvailable`); never add the
-package or swift-disassembler to it. Without read access `RunScript.sh` falls back to it (Debug) and
-`UpdatePackagesScript.sh` stops before updating an official workspace; a check that only fails to reach GitHub
-is no proof of either, so `RunScript.sh` then builds the official workspace with a warning and
-`UpdatePackagesScript.sh` stops saying it could not connect (one shared check, kept alike in both); `ArchiveScript.sh` resolves with the system's git, as CI does, and fails an
-archive whose service plugin lacks the analysis. CI builds the open-source configuration on every push to
-`next`. Background: proposal `cross-references-official-builds-only`.
+**`RuntimeViewer.xcworkspace` is the open-source workspace**: both traits stay off, neither private package is
+ever resolved, and every cross-reference (`RuntimeCrossReferences.isAvailable`) and kernelcache
+(`RuntimeKernelCache.isAvailable`) entry is hidden; never add `RuntimeViewerOfficialBuild`,
+`swift-disassembler` or `MachOKernelCache` to it. Without read access `RunScript.sh` falls back to it (Debug)
+and `UpdatePackagesScript.sh` stops before updating an official workspace; a check that only fails to reach
+GitHub is no proof of either, so `RunScript.sh` then builds the official workspace with a warning and
+`UpdatePackagesScript.sh` stops saying it could not connect (one shared check, kept alike in both);
+`ArchiveScript.sh` resolves with the system's git, as CI does, and fails an archive whose service plugin lacks
+either cross-reference analysis (`--verify-cross-references`) or kernelcache support (`--verify-kernel-cache`).
+CI builds the open-source configuration on every push to `next`. Background: proposals
+`cross-references-official-builds-only` and `kernelcache-support`.
 
 **Embedded non-macOS products**: the app embeds three products that are not macOS — the Mac Catalyst
 service (`RuntimeViewerCatalystService`), the Mac Catalyst helper (`RuntimeViewerCatalystHelper`) and the
@@ -199,12 +204,13 @@ views). Which test goes where, how the suites stay off the user's real settings 
 they get an engine: `RuntimeViewerPackages/Tests/AGENTS.md`.
 
 **Run package tests in both configurations.** Without a trait a package builds the open-source
-configuration, and the tests that need the real cross-reference analysis skip themselves; on a machine that
-can read swift-disassembler, also pass `--traits SwiftDisassembler` to both `swift build` and `swift test`
-(each of the four packages declares the trait, the other three only forward it to RuntimeViewerCore). That
-run writes swift-disassembler's pin into the package's `Package.resolved`, which must never pin it — SwiftPM
-fetches a pinned package even with the trait off, and the open-source build then fails to resolve — so
-`git checkout -- Package.resolved` afterwards.
+configuration, and the tests that need cross-reference analysis or kernelcache support skip themselves; on a
+machine that can read the private packages, also pass `--traits SwiftDisassembler,MachOKernelCache` (or the
+individual trait being changed) to both `swift build` and `swift test` (each of the four packages declares
+both traits, the other three only forward them to RuntimeViewerCore). That run writes the private packages'
+pins into the package's `Package.resolved`, which must never pin them — SwiftPM fetches a pinned package even
+with the trait off, and the open-source build then fails to resolve — so `git checkout -- Package.resolved`
+afterwards.
 
 </important>
 
@@ -231,8 +237,8 @@ Tuist generates it from `Tuist.swift`, `Workspace.swift`, `Tuist/Package.swift` 
 `RuntimeViewerUsingAppKit/Project.swift`; it builds the same targets from the same sources and the
 same xcconfig files, with the four local packages as source and the third-party dependencies taken
 from Tuist's local binary cache — all but MachOKitExtensions, MachOObjCSection, MachOSwiftSection,
-swift-disassembler, swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
-too. It is an official build: `Tuist/Package.swift` turns the `SwiftDisassembler` trait on for the four local
+MachOKernelCache, swift-disassembler, swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
+too. It is an official build: `Tuist/Package.swift` turns both `SwiftDisassembler` and `MachOKernelCache` traits on for the four local
 packages, and Tuist (4.210.0) makes an enabled trait a compilation condition of the package's targets. **Releases, CI, `RunScript.sh`, `ArchiveScript.sh` and every
 other script use the native projects only**, and the generated files are gitignored.
 
@@ -249,7 +255,7 @@ open RuntimeViewer-Tuist.xcworkspace
   included, which `Tuist.swift` and `Tuist/ProjectDescriptionHelpers/LocalPackages.swift` repeat — and
   `./TuistScript.sh check` passes before it is committed; `check --build` also builds both workspaces
   and compares the two apps.
-- **`Tuist.swift` also lists every target of those six third-party packages**
+- **`Tuist.swift` also lists every target of those seven third-party packages**
   (`sourceDependencyTargetNames`; the packages are `SOURCE_DEPENDENCIES` in `TuistScript.sh`). A pin
   move that adds or renames a target of theirs fails `check` until the list follows; a target left
   out goes into the binary cache.
@@ -351,8 +357,12 @@ scope tree, the floor MachOSwiftSection and MachOObjCSection require.
 swift-disassembler (`MxIris-Reverse-Engineering`, private) follows `branch: "main"` in `RuntimeViewerCore` until
 its first tag, and only the `SwiftDisassembler` trait reaches it: it holds `CrossReferenceAnalysis` and
 `AnnotatedDisassembly`, which moved there out of MachOSwiftSection, and declares targets of the names the
-removed modules had, so it needs a MachOSwiftSection `next` from after their removal. The official workspaces'
-lock files pin it; **the package-level `Package.resolved` files must not** (see *Testing*).
+removed modules had, so it needs a MachOSwiftSection `next` from after their removal. MachOKernelCache
+(`MxIris-Reverse-Engineering`, private) likewise follows `branch: "main"` in `RuntimeViewerCore` until its
+first tag, behind the independent `MachOKernelCache` trait: it unpacks Apple kernelcaches (`IMG4` / `IM4P` /
+`LZFSE` / `complzss` / `MH_FILESET`), locates this Mac's active Preboot kernelcache and recovers non-RTTI
+IOKit `OSMetaClass` hierarchies and virtual tables. The official workspaces' lock files pin the private
+packages; **the package-level `Package.resolved` files must not** (see *Testing*).
 SwiftyXPC (the `MxIris-macOS-Library-Forks` fork) is declared `from: "0.5.106"`, the first release with
 connections to an instance of an embedded service of their own (`ConnectionType.remoteServiceInstance`, which
 each file's process is started with) and with listener handlers that reach connections accepted before
@@ -416,15 +426,18 @@ The project uses three Swift Package Manager packages:
 
 **RuntimeViewerCore** (`RuntimeViewerCore/`):
 - `RuntimeViewerCore` — Runtime inspection engine using MachOObjCSection (ObjC), MachOSwiftSection (Swift)
-  and MachOKitExtensions' `CPlusPlusSymbols` (C++). **An image's C++ section is no part of indexing**: it
-  is built the first time a request asks for C++ objects (`objects(in:includesCPlusPlusObjects:)`, which
-  only the sidebar's list, the jump bar, the image page, the start page's recent objects (of an image
-  already indexed) and the app's two exports pass `true` to), and
-  Find, the word cloud, MCP, the CLI and background indexing never see a C++ object. The flag is an
-  optional field of `objectsInImage`, never a command of its own, so a peer of an earlier build answers it
-  with Objective-C and Swift objects. An export asks only when `RuntimeInterfaceExportConfiguration`'s
-  `includesCPlusPlusObjects` is on (off by default: the CLI's `export` writes no C++). Background:
-  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`
+  and MachOKitExtensions' `CPlusPlusSymbols` (C++, augmented in official builds by `MachOKernelCache` for
+  non-RTTI IOKit `OSMetaClass` and kernel virtual tables). **An image's C++ section is no part of indexing**:
+  it is built the first time a request asks for C++ objects (`objects(in:includesCPlusPlusObjects:)`, which
+  the sidebar's list, the jump bar, the image page, the start page's recent objects of an image already
+  indexed, the app's two exports, and the CLI when `--source kernel`, `--include-cpp`, a `cpp-*` `--kind`,
+  single-type C++ fallback or `export --cpp` asks for them pass `true` to), while Find, the word cloud, MCP
+  and background indexing never see a C++ object. The flag is an optional field of `objectsInImage`, never a
+  command of its own, so a peer of an earlier build answers it with Objective-C and Swift objects. An export
+  asks only when `RuntimeInterfaceExportConfiguration`'s `includesCPlusPlusObjects` is on (off by default; the
+  CLI turns it on for `--cpp` or `--source kernel`). Background:
+  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`,
+  `Documentations/Evolutions/draft-kernelcache-support.md`
 - `RuntimeViewerCommunication` — XPC/TCP-based IPC layer for cross-process inspection
 - `RuntimeViewerInjection` — process injection as a RuntimeEngine command extension: the
   `RuntimeInjectionService` protocol, the wire types (`RuntimeProcess`,

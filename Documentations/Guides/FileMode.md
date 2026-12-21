@@ -56,7 +56,9 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看
   References Ready」（Find 与 Report 显示「此来源不支持」）。命令行 `runtime-viewer-cli` 第一版看不到文件引擎；
   MCP 按窗口工作，照常可用。
 - **文件变了不会自动刷新**：改了磁盘上的文件，要关掉它的窗口等停放、或换一次 Dependency Cache，才会重读。
-- **派生数据**：打开外部 dyld cache 或配对外部 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
+- **派生数据与解压缓存**：打开外部 dyld cache 或配对外部 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
   `File-<平台>-<版本>-<UUID>`），下次打开同一份 cache 时直接读回，这些目录只由「删除派生数据」清掉；本机
   DriverKit cache 以及配对它的 `.dext` 共享按本机系统 build 归属的派生数据（`driverKit-<版本>-<build>-<UUID>`），
-  与 **My Mac (DriverKit)** 共用并在系统升级后自动清理。
+  与 **My Mac (DriverKit)** 共用并在系统升级后自动清理。KernelCache（含 **My Mac (Kernel)**、打开的压缩/未压缩
+  kernelcache 文件以及配对本机 Kernel Cache 的独立 `.kext`）当前不写入 Find 派生数据；压缩容器（`IMG4` / `IM4P` /
+  `LZFSE` / `complzss`）解压后的只读 raw Mach-O 缓存在 `~/Library/Caches/<App Bundle ID>/KernelCache/`，同一份容器再次打开时直接复用映射。

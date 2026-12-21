@@ -197,7 +197,8 @@ Its tabs depend on the object:
 | References | Types with code | **Callers**, **Callees** and **Type References**; see [Find and Cross References](Find-and-Cross-References#the-inspectors-references-tab). |
 
 Subclasses and conforming types are looked up in the images that have been indexed, so the list grows
-as background indexing goes on; a C++ class's derived classes come from its own image only. A
+as background indexing goes on; a C++ class's derived classes come from its own image and any other
+image whose C++ section has already been loaded. A
 superclass that is in no indexed image is marked as not found. The Inspector keeps the tab you chose
 when you move to another object.
 

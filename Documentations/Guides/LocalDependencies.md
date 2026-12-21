@@ -2,22 +2,19 @@
 
 - **面向**: 同时改本仓库和 MachO 那几个上游库、要在 App 里直接编进未推送改动的人
 - **对应提案**: [0078](../Evolutions/0078-local-dependencies-workspace.md)
-- **最后更新**: 2026-12-15
+- **最后更新**: 2026-12-21
 
-`RuntimeViewer-Local.xcworkspace` 的内容与 `RuntimeViewer-Debug.xcworkspace` 相同，另外多了八个上游库的本地检出：
-MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-disassembler、
+`RuntimeViewer-Local.xcworkspace` 的内容与 `RuntimeViewer-Debug.xcworkspace` 相同，另外多了九个上游库的本地检出：
+MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、MachOKernelCache、swift-demangling、swift-disassembler、
 swift-semantic-string、swift-type-indexing。
 workspace 里的本地包会顶替依赖图里所有同名的包，不论哪个清单、用哪个 URL 引用它。所以在这个 workspace 里，
-这八个库用本地检出编进 App，其余依赖照锁文件里的版本。
+这九个库用本地检出编进 App，其余依赖照锁文件里的版本。
 
-它和 Debug workspace 一样是官方构建：都收录 `RuntimeViewerOfficialBuild` 包，打开 `SwiftDisassembler` trait，交叉引用
-基于私有的 swift-disassembler 编进 App（根 `AGENTS.md`「Official and open-source builds」）。swift-disassembler
-的本地检出只在这里、以及包级 `USING_LOCAL_DEPENDENCIES=1` 加 `--traits SwiftDisassembler` 的构建里用到；开源工作区
-`RuntimeViewer.xcworkspace` 与不带 trait 的包级构建从不解析它。
+它和 Debug workspace 一样是官方构建：都收录 `RuntimeViewerOfficialBuild` 包，打开 `SwiftDisassembler` 与 `MachOKernelCache` 两个 trait，交叉引用基于私有的 swift-disassembler 编进 App，kernelcache / 非 RTTI 内核 C++ 基于私有的 MachOKernelCache 编进 App（根 `AGENTS.md`「Official and open-source builds」）。这两个私有库的本地检出只在这里、以及包级 `USING_LOCAL_DEPENDENCIES=1` 加对应 `--traits` 的构建里用到；开源工作区 `RuntimeViewer.xcworkspace` 与不带 trait 的包级构建从不解析它们。
 
 ## 什么时候开哪个
 
-- 改了这八个库、要在 App 里马上看到效果：开 `RuntimeViewer-Local.xcworkspace`。
+- 改了这九个库、要在 App 里马上看到效果：开 `RuntimeViewer-Local.xcworkspace`。
 - 要按 RV 钉住的版本编（推送前核对、对照 CI 与发版）：开 `RuntimeViewer-Debug.xcworkspace`。
 - 同一个工程不能同时开在两个 workspace 里，先关掉一个再开另一个。两个 workspace 各用各的 DerivedData，
   来回切换都是增量编译。
@@ -30,23 +27,23 @@ workspace 里的本地包会顶替依赖图里所有同名的包，不论哪个�
 
   这个 workspace 已经用本地检出，不要再加 `--local-deps`。
 - `RunScript.sh` 在 Debug 配置下把第三方包按 `-O` 编、自家 target 按 `-Onone` 编（[Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)），
-  这八个库在这里也算第三方包，照样开优化，按整模块编译。常改的库例外：`Configurations/IncrementalLocalDependencies.txt`
+  这九个库在这里也算第三方包，照样开优化，按整模块编译。常改的库例外：`Configurations/IncrementalLocalDependencies.txt`
   列出的库（现在只有 MachOSwiftSection）按文件增量编译，改一个文件只重编这个文件，不用把整个库按 `-O` 重编一遍；
   MachOKit、MachOKitExtensions 这些不常改的库按整模块编，运行接近 Release。只想这一次换名单，加
   `--incremental-dependencies MachOSwiftSection,MachOObjCSection`（空字符串表示一个都不增量）。要在 lldb 里单步进
   它们，加 `--unoptimized-dependencies`。在 Xcode 里直接编这个 workspace 不经过 `RunScript.sh`：装了 XcodePlugins 仓库的
   `XcodeOverridingBuildSettings` 插件时，它读 workspace 里的 `xcshareddata/OverridingBuildSettings.xcconfig`，第三方包
-  同样开优化，但这八个库全部整模块编译，不照增量名单；要单步进三方库，把这个文件临时改名，下一次构建就不带它。没装插件时
+  同样开优化，但这九个库全部整模块编译，不照增量名单；要单步进三方库，把这个文件临时改名，下一次构建就不带它。没装插件时
   所有 target 都不优化。
 
 - 想让其余第三方依赖走 Tuist 的二进制缓存：Tuist workspace 有同样的模式，`./TuistScript.sh generate --local-dependencies`
-  打开，经同一组链接取这八个库，见 [Tuist 开发 workspace](TuistDevelopment.md)「用本地检出的上游库」。那个模式下
+  打开，经同一组链接取这九个库，见 [Tuist 开发 workspace](TuistDevelopment.md)「用本地检出的上游库」。那个模式下
   跑不了四个本地包的测试，要跑就用这个 workspace。
 
-## 它从哪找这八个库
+## 它从哪找这九个库
 
-workspace 里这八条的路径写成 `../MachOKit` 这样，相对 workspace 所在的检出，落在检出旁边的 `.worktrees/` 目录里，
-也就是本仓库 `.worktrees/` 下的八个符号链接。`RuntimeViewerCore/Package.swift` 的本地候选（`../../MachOKit` 等）
+workspace 里这九条的路径写成 `../MachOKit` 这样，相对 workspace 所在的检出，落在检出旁边的 `.worktrees/` 目录里，
+也就是本仓库 `.worktrees/` 下的九个符号链接。`RuntimeViewerCore/Package.swift` 的本地候选（`../../MachOKit` 等）
 用的也是这组链接。
 
 | 链接 | 指向（都在 `MxIris-Reverse-Engineering/` 下） |
@@ -55,6 +52,7 @@ workspace 里这八条的路径写成 `../MachOKit` 这样，相对 workspace �
 | `MachOKitExtensions` | `MachOKitExtensions`（仓库根，它没有常驻 worktree） |
 | `MachOObjCSection` | `MachOObjCSection/.worktrees/MachOObjCSection` |
 | `MachOSwiftSection` | `MachOSwiftSection/.worktrees/MachOSwiftSection` |
+| `MachOKernelCache` | `MachOKernelCache`（仓库根，它没有常驻 worktree；私有仓库） |
 | `swift-demangling` | `swift-demangling/.worktrees/swift-demangling` |
 | `swift-disassembler` | `swift-disassembler`（仓库根，它没有常驻 worktree；私有仓库） |
 | `swift-semantic-string` | `swift-semantic-string/.worktrees/swift-semantic-string` |
@@ -63,21 +61,21 @@ workspace 里这八条的路径写成 `../MachOKit` 这样，相对 workspace �
 - `.worktrees/` 不进仓库，链接每台机器各建一次。两台 Mac Studio 在 2026-11-08 都已建好，`swift-type-indexing` 那条在 2026-11-23 补上（它的仓库要先克隆到 `MxIris-Reverse-Engineering/swift-type-indexing`），
   `swift-disassembler` 那条在 2026-12-15 补上（同样先克隆到 `MxIris-Reverse-Engineering/swift-disassembler`，要有读权限）。新机器上照表在仓库根执行
   `ln -s <指向的绝对路径> .worktrees/<链接名>`。
-- 本仓库的任何 worktree（`.worktrees/RuntimeViewer-<用途>`）都经同一组链接找到这八个库，同一个 workspace 文件不用改。
+- 本仓库的任何 worktree（`.worktrees/RuntimeViewer-<用途>`）都经同一组链接找到这九个库，同一个 workspace 文件不用改。
 - **包按目录名认**：Xcode 拿路径最后一段的小写当包的身份。要改用某个库的功能 worktree，把对应的链接改指过去
   （链接是本仓库所有检出共用的，改完记得指回来）。直接把 workspace 里的路径改成功能 worktree 的路径（目录名是 `MachOSwiftSection-<用途>` 这种）会解析失败：
   `unable to override package 'MachOSwiftSection' because its identity … doesn't match override's identity (directory name)`。
 
 ## 锁文件
 
-本地 workspace 的 `xcshareddata/swiftpm/Package.resolved` 不进仓库（见 `.gitignore`）：它随本机这八个检出的清单变化，
+本地 workspace 的 `xcshareddata/swiftpm/Package.resolved` 不进仓库（见 `.gitignore`）：它随本机这九个检出的清单变化，
 提交了就会频繁改动，两台 Mac 还会互相覆盖。第一次使用、或 RV 的 pin 有了变化之后，从 Debug workspace 拷一份：
 
 ```bash
 cp RuntimeViewer-Debug.xcworkspace/xcshareddata/swiftpm/Package.resolved RuntimeViewer-Local.xcworkspace/xcshareddata/swiftpm/
 ```
 
-Xcode 解析时去掉这八个库的条目（它们用的是本地检出），再加上本地检出自己要的测试依赖（如 MachOSwiftSection 的
+Xcode 解析时去掉这九个库的条目（它们用的是本地检出），再加上本地检出自己要的测试依赖（如 MachOSwiftSection 的
 swift-snapshot-testing），其余 pin 不变。不拷也能用，只是 Xcode 会把其余依赖解析到清单允许的最新版本，与 RV 钉的
 版本不一定相同。`UpdatePackagesScript.sh` 不处理这个 workspace。
 
@@ -100,7 +98,7 @@ macOS App、iOS App（也出 tvOS）和越狱版在 Release 以外的配置里�
 `USING_LOCAL_DEPENDENCIES`，Debug、Distribution、本地三个 workspace 与包级 `swift build` 都一样。
 
 - **经 `.worktrees/LookInside-MonoRepo` 链接找单仓里专给 RuntimeViewer 用的一棵树**：清单写的是
-  `../../LookInside-MonoRepo/LocalOverrides/LookInside-Release`，和上表八个库一样落在检出旁边的 `.worktrees/` 里。链接不指向
+  `../../LookInside-MonoRepo/LocalOverrides/LookInside-Release`，和上表九个库一样落在检出旁边的 `.worktrees/` 里。链接不指向
   单仓的主检出，而指向单仓的 worktree `.worktrees/LookInside-MonoRepo-RuntimeViewer`：`LookInside.xcworkspace` 把覆盖版和
   `LookInside-Server` 当本地包打开，Xcode 把链接展开成真实目录来认本地包，一个目录同一时刻只能在一个 workspace 里打开，
   所以两边要同时开着，RuntimeViewer 只能用另一份目录（MachOSwiftSection 也是这样，链接指向它的 `next` worktree）。

@@ -14,8 +14,8 @@ description: >-
 
 RuntimeViewer without its window. The tool runs the same engine as the
 [RuntimeViewer](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer) app and its MCP
-server, driven from a shell or a script: list images and types, print a type's Objective-C or
-Swift interface, its hierarchy, relationships and member addresses, specialize a generic Swift
+server, driven from a shell or a script: list images and types, print a type's Objective-C,
+Swift or C++ interface, its hierarchy, relationships and member addresses, specialize a generic Swift
 type, or export every interface of an image to disk — as text or as JSON.
 
 **It reads this Mac's live runtimes, installed DriverKit shared cache, and (in official builds)
@@ -96,7 +96,8 @@ others, or name one with `--image`, which loads it. A target is `-[Class selecto
 leading underscore, or an unslid `0x…` address, which needs `--image`. Addresses in and out
 are unslid, as IDA and `dyld_info` show them. `--json` rows carry hexadecimal-string
 addresses and the same fields as the MCP tools; `isComplete: false` means `--limit` cut the
-result short. A file source or `--source driverkit` cannot answer (`crossReferencesUnavailable`).
+result short. A file source, `--source driverkit` or `--source kernel` cannot answer
+(`crossReferencesUnavailable`).
 
 **`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` exist in
 official builds only** — the tool inside a released app. A tool built from the public sources
@@ -158,11 +159,13 @@ default layout instead.
 ### Images: `--image`
 
 - An absolute path is taken as is. A short name is looked up in the images already loaded,
-  then the images mapped into the host process, then the system catalog (the shared cache and
-  the framework directories). Each step tries the file name without its extension, exactly and
-  case-insensitively, before trying it as a substring, and several hits resolve to the first by
-  full path — the answer does not depend on how warm the host is. `--image AppKit` works on a
-  fresh host; `--image objc` hits `libobjc.A.dylib`.
+  then the images mapped into the host process, then the system catalog (the shared cache,
+  framework directories, or kernelcache fileset bundle IDs). Each step tries an exact match on
+  the full image identifier (such as `com.apple.kernel` or `com.apple.iokit.IOSurface`), then the
+  file name without its extension, then the trailing dot-separated segment of a bundle ID (so
+  `--image IOSurface` hits `com.apple.iokit.IOSurface`), and finally a substring, case-insensitively;
+  several hits resolve to the first by full path — the answer does not depend on how warm the host
+  is. `--image AppKit` works on a fresh host; `--image objc` hits `libobjc.A.dylib`.
 - **Without `--image`, only images already loaded are searched**, and a fresh host has none:
   the command fails with `imageNotFound`. Pass `--image`, or `load` the image first.
 - The client turns paths into absolute ones before they reach the host, whose working directory
@@ -178,7 +181,9 @@ case-insensitively, descending into specializations that already exist. A Swift 
 `displayName` is **module-qualified** and its `name` is a mangled form, so it is
 `Combine.Just`, never `Just` — the bare name fails with `typeNotFound`. The exception is a type
 declared in a function or closure body, which is listed the way a reader says it, after the
-function and without modules: `Visitor #1 in TableDataSource.performDrop(to:)`. When unsure,
+function and without modules: `Visitor #1 in TableDataSource.performDrop(to:)`. C++ types use
+their qualified names (such as `std::bad_alloc`, `IOSurfaceRoot`, or nested `IOFence::MetaClass`),
+and `types` / `search` print that qualified name in flat tables. When unsure,
 `search` first and copy the name it prints.
 
 ### Sources: `--source`
