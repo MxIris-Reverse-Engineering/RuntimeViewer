@@ -62,9 +62,13 @@ struct RuntimeDerivedDataMaintenanceTests {
         let otherBuild = RuntimeDerivedDataSystemIdentity(platform: .macOS, operatingSystemVersion: "27.1", operatingSystemBuild: "26A5000a", sharedCacheUUID: UUID())
         let otherSharedCache = RuntimeDerivedDataSystemIdentity(platform: .macOS, operatingSystemVersion: current.operatingSystemVersion, operatingSystemBuild: current.operatingSystemBuild, sharedCacheUUID: UUID())
         let catalyst = RuntimeDerivedDataSystemIdentity(platform: .macCatalyst, operatingSystemVersion: current.operatingSystemVersion, operatingSystemBuild: current.operatingSystemBuild, sharedCacheUUID: current.sharedCacheUUID)
-        for system in [current, otherBuild, otherSharedCache, catalyst] {
+        let currentDriverKit = RuntimeDerivedDataSystemIdentity(platform: .driverKit, operatingSystemVersion: current.operatingSystemVersion, operatingSystemBuild: current.operatingSystemBuild, sharedCacheUUID: UUID())
+        let oldDriverKit = RuntimeDerivedDataSystemIdentity(platform: .driverKit, operatingSystemVersion: "27.1", operatingSystemBuild: "26A5000a", sharedCacheUUID: UUID())
+        for system in [current, otherBuild, otherSharedCache, catalyst, currentDriverKit, oldDriverKit] {
             try layout.producer(named: DerivedDataTestIdentities.producer.directoryName, in: layout.systemURL(system), lastUse: Date())
         }
+        let externalDriverKitFileCacheURL = layout.rootURL.appendingPathComponent("File-driverKit-26.0-\(UUID().uuidString)", isDirectory: true)
+        try layout.producer(named: DerivedDataTestIdentities.producer.directoryName, in: externalDriverKitFileCacheURL, lastUse: Date(timeIntervalSinceNow: -60 * Self.day))
         let foreignURL = layout.rootURL.appendingPathComponent("NotASystem", isDirectory: true)
         try layout.fileManager.createDirectory(at: foreignURL, withIntermediateDirectories: true)
 
@@ -73,6 +77,9 @@ struct RuntimeDerivedDataMaintenanceTests {
         #expect(!layout.exists(layout.systemURL(otherBuild)))
         #expect(layout.exists(layout.systemURL(otherSharedCache)))
         #expect(layout.exists(layout.systemURL(catalyst)))
+        #expect(layout.exists(layout.systemURL(currentDriverKit)))
+        #expect(!layout.exists(layout.systemURL(oldDriverKit)))
+        #expect(layout.exists(externalDriverKitFileCacheURL))
         #expect(!layout.exists(foreignURL))
     }
 

@@ -99,6 +99,7 @@
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/RuntimeDerivedData.swift` · `RuntimeDerivedData` | 修改 | `systemIdentity(forCacheImagesOf:)` 对本机 DriverKit cache 文件与 `.systemDriverKitDyldSharedCache` 返回 `currentDriverKit` | 让内置来源与 `.dext` 配对共享本机 DriverKit 派生数据 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift` · `RuntimeEngine` | 修改 | `credentialMovesWorkOutOfProcess(for:)` 与 `init(source:...)` 的 `worksInAnotherProcess` 纳入 `.driverKitCache` | 未连接前即转发请求，绝不误答 App 自身进程镜像 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine+ImagePathCanonicalization.swift` · `RuntimeEngine` | 修改 | `asksForServingDyldRootPath(on:)` 将 `.driverKitCache` 返回 `false` | 穷举分支补齐，DriverKit cache 无 `DYLD_ROOT_PATH` | 1 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/ImageLoadDiagnosis/RuntimeEngine+ImageLoadDiagnosis.swift` · `RuntimeEngine` | 修改 | `diagnosesImageLoadsOnRequest` 将 `.driverKitCache` 返回 `false` | 穷举分支补齐，DriverKit cache 无进程内 `dlopen` 诊断 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Search/RuntimeEngine+SearchPreparation.swift` · `RuntimeEngine` | 修改 | `preparesImagesForSearch` 将 `.driverKitCache` 返回 `true` | File Service 与本机同版本，支持按需语料准备 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Bookmarks/RuntimeBookmarkScope.swift` · `RuntimeBookmarkScope` | 修改 | `Identity` 与 `Kind` 新增 `driverKitCache`，补全 `rawValue` / `init?(rawValue:)` / `recovered(from:)` | 书签、侧栏状态与 Always Index 跨系统版本稳定持久化 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerInjection/RuntimeEngine+Injection.swift` · `RuntimeEngine` | 修改 | `injectionTargetsRunOnThisMachine` 返回 `false`；`injectionAvailability()` 对 `.driverKitCache` 直接返回 `.unsupported` | DriverKit cache 无运行中进程可注入 | 1 |
@@ -388,14 +389,14 @@ public enum SourceSelector: Hashable, Sendable {
 
 ## 落地步骤
 
-1. **新增来源身份与 Core 基础接入** —— 改动地图步骤 1 的全部 9 个文件（`RuntimeSource`、`RuntimeCommunicator`、`RuntimeEngine`、`RuntimeBookmarkScope`、`RuntimeEngine+ImagePathCanonicalization`、`RuntimeEngine+SearchPreparation`、`RuntimeEngine+Injection`、`RuntimeEngine+CrossReferences` 及对应测试）
+1. **新增来源身份与 Core 基础接入**（已完成） —— 改动地图步骤 1 的全部 10 个文件（`RuntimeSource`、`RuntimeCommunicator`、`RuntimeEngine`、`RuntimeBookmarkScope`、`RuntimeEngine+ImagePathCanonicalization`、`RuntimeEngine+ImageLoadDiagnosis`、`RuntimeEngine+SearchPreparation`、`RuntimeEngine+Injection`、`RuntimeEngine+CrossReferences` 及对应测试）
    - 依赖：无
    - 行为：
      - `RuntimeSource.driverKitCache` 的描述为 `"My Mac (DriverKit)"`、`identifier` 为 `"driverKitCache"`、`remoteRole` 为 `nil`、`isMirrorableToPeers` 为 `false`，且支持 `Codable` / `Equatable` / `Hashable`
      - `RuntimeBookmarkScope.Identity.driverKitCache` 序列化为 `"v1:driverKitCache::"` 并可无损解析回自身，`recovered(from: .driverKitCache)` 命中它
-     - `RuntimeEngine(source: .driverKitCache)` 默认处于转发模式，拒绝注入与交叉引用，允许搜索准备，不请求 `DYLD_ROOT_PATH`
-   - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerCore --filter 'RuntimeSourceTests|RuntimeBookmarkScopeTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests'` → 退出码 0，所有新增与既有测试通过
-   - 证据：
+     - `RuntimeEngine(source: .driverKitCache)` 默认处于转发模式，拒绝注入、加载诊断与交叉引用，允许搜索准备，不请求 `DYLD_ROOT_PATH`
+   - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerCore --filter 'RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests|engineForDriverKitCacheForwardsFromTheStart'` → 退出码 0，所有新增与既有测试通过
+   - 证据：Ultra 上 `remote-build` 运行上述筛选，退出码 0（23s），7 个套件共 57 条测试通过。
 
 2. **实现本机 DriverKit cache 定位、文件目录配对与派生数据归属** —— 改动地图步骤 2 的全部 6 个文件（`RuntimeDriverKitSharedCache`、`RuntimeFile`、`RuntimeEngine+File`、`RuntimeFileImageCatalog`、`RuntimeDerivedDataSystemIdentity`、`RuntimeDerivedData` 及对应测试）
    - 依赖：步骤 1

@@ -12,6 +12,7 @@ extension RuntimeEngine {
     /// cannot be opened.
     public init(
         reading file: RuntimeFile,
+        source: RuntimeSource? = nil,
         engineID: String = UUID().uuidString,
         hostInfo: RuntimeHostInfo = RuntimeHostInfo(
             hostID: RuntimeNetworkBonjour.localInstanceID,
@@ -25,7 +26,7 @@ extension RuntimeEngine {
             throw RuntimeFileError.unsupportedContent(file.url)
         }
         self.init(
-            source: file.source,
+            source: source ?? file.source,
             engineID: engineID,
             hostInfo: hostInfo,
             originChain: [RuntimeNetworkBonjour.localInstanceID],

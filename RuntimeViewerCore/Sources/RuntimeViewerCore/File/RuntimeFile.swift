@@ -42,6 +42,8 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     public enum DependencyCache: Sendable, Hashable, Codable {
         /// This Mac's dyld shared cache.
         case systemDyldSharedCache
+        /// This Mac's DriverKit dyld shared cache.
+        case systemDriverKitDyldSharedCache
         /// A dyld shared cache read from disk, by the URL of its main file.
         case dyldSharedCache(URL)
     }
@@ -59,6 +61,25 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         public init(name: String, version: String) {
             self.name = name
             self.version = version
+        }
+
+        /// Human-readable platform name (`"driverKit"` -> `"DriverKit"`,
+        /// `"iOSSimulator"` -> `"iOS Simulator"`).
+        public var displayName: String {
+            Self.displayName(for: name)
+        }
+
+        /// Formats a persisted ``name`` for user-facing labels.
+        public static func displayName(for platformName: String) -> String {
+            switch platformName {
+            case "macCatalyst": "Mac Catalyst"
+            case "iOSSimulator": "iOS Simulator"
+            case "tvOSSimulator": "tvOS Simulator"
+            case "watchOSSimulator": "watchOS Simulator"
+            case "visionOSSimulator": "visionOS Simulator"
+            case "driverKit": "DriverKit"
+            default: platformName
+            }
         }
     }
 
@@ -122,7 +143,7 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
             let architecture = cache.header.magic
                 .replacingOccurrences(of: "dyld_v1", with: "")
                 .trimmingCharacters(in: .whitespaces)
-            let platformDescription = platform.map { "\($0.name) \($0.version)" } ?? "Unknown Platform"
+            let platformDescription = platform.map { $0.version.isEmpty ? $0.displayName : "\($0.displayName) \($0.version)" } ?? "Unknown Platform"
             self.init(
                 url: mainCacheURL,
                 content: .dyldSharedCache,
