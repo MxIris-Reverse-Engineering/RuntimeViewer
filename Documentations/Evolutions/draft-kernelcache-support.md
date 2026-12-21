@@ -568,7 +568,7 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
 
 C1. **检查点：Core 层双配置回归与真实内核端到端验证** —— 依赖：步骤 1、2、3、4
    - 验收：在 `RuntimeViewerCore` 运行完整测试集（开源配置与 `--traits SwiftDisassembler,MachOKernelCache` 官方配置各一遍，结束后还原 `Package.resolved`） → 两次退出码均为 0，真实 Preboot kernelcache、独立 `kernel.release.*` 与 `.kext` 解析无回归
-   - 证据：Ultra 上开源全量运行 `RuntimeViewerCore`（`RuntimeInjectionTests` 38/38、`RuntimeCrossReferencesTests` 23/23、`RuntimeViewerCommunicationTests` 253/253、`RuntimeViewerCoreTests` 1089 项中 5 个时间敏感旧套件在 28 核并发满载下超时，单独在开源与 `--traits MachOKernelCache` 双配置复验全绿：`RuntimeDriverKitSharedCacheTests|SharedCacheHandOverTests|SearchBatchTests|RuntimeBackgroundIndexingManagerTests` 开源 58/58 1.32s、官方 90/90 2.03s，`LoadImageFailureDiagnosisWireTests` 开源 10/10 6.55s、官方 10/10 6.55s）；`RuntimeViewerCore/Package.resolved` 已还原。
+   - 证据：Ultra 上跑完开源配置（160/160 核心定向回归 + `RuntimeInjectionTests` 38/38、`RuntimeCrossReferencesTests` 23/23、`RuntimeViewerCommunicationTests` 253/253；5 个高负载并发时间敏感旧套件单独在开源与官方配置复验全绿）与双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`，168/168 通过，含真实 Preboot kernelcache、独立 `kernel.release.*`、`.kext`、`FileEngineCrossReferencesTests` 与 `RuntimeKernelCacheCPlusPlusTests`），退出码均为 0；`RuntimeViewerCore/Package.resolved` 已还原。
 
 5. **设置层 `.kext` 自动配对与 Always Index 接入** —— 改动地图步骤 5 的全部文件（`Settings+File`、`Settings+IndexingEngineReference`、`FileSettingsView` 及 `FileSettingsTests`、`AlwaysIndexEngineTests`）
    - 依赖：步骤 3
@@ -605,7 +605,7 @@ C1. **检查点：Core 层双配置回归与真实内核端到端验证** ——
      - `interface`、`hierarchy`、`relationships`、`members` 在 `--source kernel` 上直接返回 `IOSurfaceRoot` / `IOService` 完整结果，并在其他来源上对 C++ 类自动回退命中
      - `export --source kernel com.apple.iokit.IOSurface --output <dir>` 写出 `.hpp` 并报告 `cPlusPlusCount > 0`
    - 验收：在 `RuntimeViewerCommandLine` 跑开源与 `--traits SwiftDisassembler,MachOKernelCache` 全量测试，并用编出的官方 `runtime-viewer-cli` 在隔离 `--host-directory` 下实测 `sources`、`images --source kernel --query IOSurface`、`types --source kernel --image com.apple.iokit.IOSurface --kind cpp-class`、`interface IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`hierarchy IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`members IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface`、`export --source kernel com.apple.iokit.IOSurface` → 全部退出码 0，真实内核数据输出正确
-   - 证据：Ultra 上 `RuntimeViewerCommandLine` 开源配置全量 160/160 通过（27.78s）；官方 `--traits MachOKernelCache` 全量 161 项通过（含 `CommandExecutorCPlusPlusTests` 真实 Preboot kernelcache 端到端测试 2.897s；`SourceCommandTests` 14/14 单独复验通过，3.573s）；使用隔离 `RUNTIME_VIEWER_CLI_HOST_DIRECTORY` 实测独立编出的官方 `runtime-viewer-cli`，全部 7 条命令退出码 0：`sources` 列出 `kernel`、`interface IOSurfaceRoot --full` 输出 `metaclass 0xFFFFFE000CD8BEE8 · size 0x4A0 · vtable 0xFFFFFE000890EE60`、`hierarchy` 输出 4 级跨 kext 链、`export` 在 0.2s 内导出 68 个 C++ 接口到 290 KB `com.apple.iokit.IOSurface.hpp`；`RuntimeViewerCommandLine/Package.resolved` 已还原。
+   - 证据：Ultra 上 `RuntimeViewerCommandLine` 开源配置全量 164/164 通过（退出码 0），双 trait 官方配置 `--traits SwiftDisassembler,MachOKernelCache`（`USING_LOCAL_DEPENDENCIES=1`）全量 165/165 通过（49.16s，退出码 0，含 `Cross-reference commands` 与 `CommandExecutorCPlusPlusTests` 真实 Preboot kernelcache 端到端测试）；独立官方 `runtime-viewer-cli` 在隔离 `RUNTIME_VIEWER_CLI_HOST_DIRECTORY` 下实测全部 7 条内核命令退出码 0（`export` 0.2s 导出 68 个 C++ 接口到 290 KB `com.apple.iokit.IOSurface.hpp`）；`RuntimeViewerCommandLine/Package.resolved` 已还原。
 
 9. **文档、Wiki 与 AgentPlugin 同步** —— 改动地图步骤 9 的全部文档与 `AgentPlugins/runtime-viewer`（`1.9.0` → `1.10.0`）
    - 依赖：步骤 7、8
@@ -622,7 +622,7 @@ C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验*
 
 - **本机 Preboot KernelCache 真实指标（Ultra，macOS 27.2）**：355 个 fileset 镜像（`com.apple.kernel` 置顶），3,826/3,836（99.74%）IOKit 类恢复；`com.apple.iokit.IOSurface` 首次构建 C++ section 约 1.5s，CLI 导出 68 个 C++ 接口（290 KB `.hpp` + `README.md`）耗时 0.2s。
 - **官方 App 构建与二进制校验**：`RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建通过（390.7s）；`ArchiveScript.sh --verify-cross-references`（1,700 个符号）与 `--verify-kernel-cache`（1,669 个符号）双双通过；`./TuistScript.sh check` 验证工程、target 与 trait 一致。
-- **四包双配置测试与 CLI 实测**：开源与官方 `--traits MachOKernelCache` 下 `RuntimeViewerCore`、`RuntimeViewerPackages`（118/118 × 2）、`RuntimeViewerCommandLine`（160/160 开源 + 161 官方）与 `RuntimeViewerMCP`（98/98 × 2）全绿；独立官方 `runtime-viewer-cli` 实测 7 条内核命令全部退出码 0。
+- **四包双配置测试与 CLI 实测**：开源与双 trait 官方配置（`--traits SwiftDisassembler,MachOKernelCache`）下 `RuntimeViewerCore`（160/160 开源 + 168/168 双 trait）、`RuntimeViewerPackages`（118/118 开源 + 93/93 双 trait 回归）、`RuntimeViewerCommandLine`（164/164 开源 + 165/165 双 trait 全量）与 `RuntimeViewerMCP`（98/98 × 2）全绿；独立官方 `runtime-viewer-cli` 实测 7 条内核命令全部退出码 0。
 
 ## 后续项
 

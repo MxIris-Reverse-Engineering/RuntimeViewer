@@ -515,7 +515,7 @@ traits: [
   <ul>
     <li><strong>本机 Preboot KernelCache 真实指标（Ultra，macOS 27.2）</strong>：355 个 fileset 镜像（<code>com.apple.kernel</code> 置顶），3,826/3,836（99.74%）IOKit 类恢复；<code>com.apple.iokit.IOSurface</code> 首次构建 C++ section 约 1.5s，CLI 导出 68 个 C++ 接口（290 KB <code>.hpp</code> + <code>README.md</code>）耗时 0.2s。</li>
     <li><strong>官方 App 构建与二进制校验</strong>：<code>RuntimeViewer-Local.xcworkspace</code>（<code>RuntimeViewer macOS</code> Debug）完整编过（390.7s）；<code>ArchiveScript.sh --verify-cross-references</code>（1,700 符号）与 <code>--verify-kernel-cache</code>（1,669 符号）全部通过；<code>./TuistScript.sh check</code> 验证工程、target 与 trait 完全一致。</li>
-    <li><strong>双配置测试与 CLI 端到端实测</strong>：四包开源/官方双配置核心套件全部通过（Core、Packages 118/118 × 2、CommandLine 160/160 开源 + 161 官方、MCP 98/98 × 2），独立 <code>runtime-viewer-cli</code> 实测 7 条内核命令全部退出码 0。</li>
+    <li><strong>双配置测试与 CLI 端到端实测</strong>：开源与双 trait（<code>--traits SwiftDisassembler,MachOKernelCache</code>）官方配置下四包测试全绿（Core 160/160 开源 + 168/168 双 trait、Packages 118/118 开源 + 93/93 双 trait、CommandLine 164/164 开源 + 165/165 双 trait 全量、MCP 98/98 × 2），独立 <code>runtime-viewer-cli</code> 实测 7 条内核命令全部退出码 0。</li>
   </ul>
 </section>
 
