@@ -539,3 +539,19 @@ when picking up follow-up work.
   kept inside the insets as before, line heights pinned across weights, a log category's place, and the
   lifecycle controller list. `SS.17`–`SS.19` from the third and last round, fixed and not reviewed again:
   test names in the proposal, frame origins rounded to whole points, a page count in `AGENTS.md`.
+- [2026-12-21-kernelcache-support-review-findings.md](2026-12-21-kernelcache-support-review-findings.md) —
+  three-round independent self-review of `feature/kernelcache-support` (proposal `kernelcache-support`:
+  official-build Apple KernelCache and non-RTTI kernel C++ browsing behind the independent
+  `MachOKernelCache` trait, **My Mac (Kernel)** on-demand system source, `.kext` auto-pairing,
+  cross-kext C++ navigation, and CLI v7 C++ support). `KC.1`–`KC.12` from round 1 (11 fixed and
+  verified in round 2; `KC.6` deferred to upstream `MachOKit` `next` and `MachOKitExtensions 3.9.0`
+  release approval, confirmed by rounds 2 and 3); `KC.13`–`KC.22` from round 2 (all 10 fixed and
+  verified in round 3: localized `RuntimeFileError.unreadableContent` for encrypted/corrupt containers,
+  strict-weak-ordering bundle comparator, `.cPlusPlus(.class)` relationship guard, exploratory cache
+  eviction and non-host `KernelCache` `deinit` cleanup, one-top-level-type split, Wiki/README/proposal
+  sync, and neutral `dependencyCacheUnavailable` wording); `KC.23`–`KC.29` from the third and final
+  round, all fixed with regression tests and not re-reviewed (non-kernel CLI C++ execution tests and
+  kernel `search`/`relationships`, immediate open-source `--source kernel` failure without waiting out
+  startup grace period, `Show in Finder` leading-slash guard, `runtimeImageDisplayName` in Naming Word
+  Cloud and MCP, non-tautological `.kext` ancestor assertion, MCP/CLI `MachOKernelCache` trait
+  forwarding tests, and remaining script/error copy).

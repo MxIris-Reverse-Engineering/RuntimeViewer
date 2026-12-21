@@ -622,7 +622,7 @@ C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验*
 
 - **本机 Preboot KernelCache 真实指标（Ultra，macOS 27.2）**：355 个 fileset 镜像（`com.apple.kernel` 置顶），3,826/3,836（99.74%）IOKit 类恢复；`com.apple.iokit.IOSurface` 首次构建 C++ section 约 1.5s，CLI 导出 68 个 C++ 接口（290 KB `.hpp` + `README.md`）耗时 0.2s。
 - **官方 App 构建与二进制校验**：`RuntimeViewer-Local.xcworkspace`（`RuntimeViewer macOS` Debug）完整构建通过（390.7s）；`ArchiveScript.sh --verify-cross-references`（1,700 个符号）与 `--verify-kernel-cache`（1,669 个符号）双双通过；`./TuistScript.sh check` 验证工程、target 与 trait 一致。
-- **四包双配置测试与 CLI 实测**：开源与双 trait 官方配置（`--traits SwiftDisassembler,MachOKernelCache`）下 `RuntimeViewerCore`（160/160 开源 + 168/168 双 trait）、`RuntimeViewerPackages`（118/118 开源 + 93/93 双 trait 回归）、`RuntimeViewerCommandLine`（164/164 开源 + 165/165 双 trait 全量）与 `RuntimeViewerMCP`（98/98 × 2）全绿；独立官方 `runtime-viewer-cli` 实测 7 条内核命令全部退出码 0。
+- **四包双配置测试与 CLI 实测**：开源与双 trait 官方配置（`--traits SwiftDisassembler,MachOKernelCache`）下 `RuntimeViewerCore`（160/160 开源 + 168/168 双 trait 回归及第 3 轮 50/50 开源 + 57/57 双 trait）、`RuntimeViewerPackages`（118/118 开源 + 93/93 双 trait 及第 3 轮 37/37 × 2）、`RuntimeViewerCommandLine`（166/166 开源全量 + 167/167 双 trait 全量，其中 `SourceCommandTests` 14/14 单独复验通过）与 `RuntimeViewerMCP`（99/99 开源全量 + 109/109 双 trait 全量）全部通过；独立官方 `runtime-viewer-cli` 实测 7 条内核命令全部退出码 0。
 
 ## 后续项
 
@@ -643,3 +643,5 @@ C2. **检查点：全仓构建、开源/官方双配置验收与端到端核验*
 | 2026-12-21 | `RuntimeObjCSection` 跳过无 `__objc_*` 镜像准备 | 内核镜像高位虚拟地址（`0xFFFFFE00…`）会触发上游 `MachOObjCSection` `ObjCExportIndex` 有符号 `Int` 溢出陷阱；无 `__objc_*` section 时直接跳过 `objcIndexer.prepare()`。 |
 | 2026-12-21 | `ArchiveScript.sh` 改查 `RuntimeViewerServicePlugin` | `RuntimeViewerFileService.xpc` 仅为薄壳入口，`RuntimeViewerCore` 与 `MachOKernelCache` 实际链接在 `RuntimeViewerServicePlugin.bundle` 中。 |
 | 2026-12-21 | CLI 扁平表对 C++ 类型使用限定名 | 嵌套类（如 `IOFence::MetaClass`）的短名 `MetaClass` 在扁平表里存在歧义，`TypeInfo.init(_:)` 对 `object.kind.isCPlusPlus` 改用 `object.name`。 |
+| 2026-12-21 | 加密/损坏 kernelcache 错误与探查缓存治理 | `RuntimeFileError` 新增 `unreadableContent(URL, String)` 转换 `KernelCacheError` 并中性化 `dependencyCacheUnavailable` 文案；`RuntimeFileImageCatalog` 在 `deinit` 清理自有 `KernelCache` 并在跨 kext 探查未命中时驱逐探查缓存。 |
+| 2026-12-21 | 实现完成，待用户看过后收尾 | 全部 9 个落地步骤、双检查点与多轮独立自审收工，Wiki、使用指南、`AGENTS.md`、文档索引与 CLI 插件均已同批同步；在本地合进常驻检出 `next`（不推送），待用户目视验收桌面 App 与批准上游发版后再由 `finish-feature` 正式落地取号。 |
