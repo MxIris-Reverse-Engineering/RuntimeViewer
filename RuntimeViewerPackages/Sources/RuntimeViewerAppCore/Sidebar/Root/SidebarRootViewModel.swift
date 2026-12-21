@@ -261,11 +261,13 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
     /// Whether an engine of `source` reads images from this Mac's disk: My Mac,
     /// Mac Catalyst and a process attached on this Mac (XPC or a local socket),
     /// a file read from disk here, or frameworks loaded into an instance here.
+    /// Kernel cache entries are fileset bundle identifiers rather than disk
+    /// paths, so "Show in Finder" does not apply to them.
     package static func isOnThisMac(_ source: RuntimeSource) -> Bool {
         switch source {
         case .local, .remote, .localSocket, .file, .frameworkInstance, .driverKitCache:
             return true
-        case .injectedTCP, .directTCP, .bonjour:
+        case .injectedTCP, .directTCP, .bonjour, .kernelCache:
             return false
         }
     }

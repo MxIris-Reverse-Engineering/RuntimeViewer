@@ -57,6 +57,26 @@ struct RuntimeEngineIconProviderTests {
             Issue.record("DriverKit source picker icon kind did not match My Mac's")
         }
     }
+
+    @Test("Kernel cache draws the same local machine icon as My Mac")
+    func kernelCacheUsesMachineIcon() {
+        let localEngine = RuntimeEngine(source: .local, engineID: "RuntimeEngineIconProviderTests.local-kernel")
+        let kernelEngine = RuntimeEngine(source: .kernelCache, engineID: "RuntimeEngineIconProviderTests.kernel")
+
+        let localIcon = runtimeEngineIconProvider.icon(for: localEngine)
+        let kernelIcon = runtimeEngineIconProvider.icon(for: kernelEngine)
+        #expect(kernelIcon.tiffRepresentation == localIcon.tiffRepresentation)
+
+        let localPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: localEngine)
+        let kernelPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: kernelEngine)
+        switch (localPickerIcon, kernelPickerIcon) {
+        case (.symbol(let localImage), .symbol(let kernelImage)),
+             (.image(let localImage), .image(let kernelImage)):
+            #expect(kernelImage.tiffRepresentation == localImage.tiffRepresentation)
+        default:
+            Issue.record("Kernel source picker icon kind did not match My Mac's")
+        }
+    }
 }
 
 #endif

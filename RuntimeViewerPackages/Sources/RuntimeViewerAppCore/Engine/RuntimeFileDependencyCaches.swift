@@ -21,13 +21,21 @@ enum RuntimeFileDependencyCaches {
         settings: SettingsAccess
     ) -> [RuntimeSourcePickerContent.DependencyCacheChoice] {
         guard let file = runtimeEngineManager.file(of: engine) else { return [] }
-        if case .dyldSharedCache = file.content { return [] }
+        switch file.content {
+        case .dyldSharedCache, .kernelCache:
+            return []
+        case .machO, .bundle, .folder:
+            break
+        }
         var choices: [RuntimeSourcePickerContent.DependencyCacheChoice] = []
         if Settings.File.canPairWithThisDevicesCache(file) {
             choices.append(.init(title: "This Mac's Dyld Shared Cache", dependencyCache: .systemDyldSharedCache, isCurrent: file.dependencyCache == .systemDyldSharedCache))
         }
         if Settings.File.canPairWithThisDevicesDriverKitCache(file) {
             choices.append(.init(title: "This Mac's DriverKit Shared Cache", dependencyCache: .systemDriverKitDyldSharedCache, isCurrent: file.dependencyCache == .systemDriverKitDyldSharedCache))
+        }
+        if RuntimeKernelCache.isAvailable, Settings.File.canPairWithThisDevicesKernelCache(file) {
+            choices.append(.init(title: "This Mac's Kernel Cache", dependencyCache: .systemKernelCache, isCurrent: file.dependencyCache == .systemKernelCache))
         }
         let namesPlatforms = file.content == .folder
         for cache in settings.file.dependencyCaches(for: file) {

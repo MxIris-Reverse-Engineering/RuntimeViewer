@@ -7,12 +7,18 @@ import RuntimeViewerCore
 /// has not picked one.
 @Suite("File dependency cache selection")
 struct FileSettingsTests {
-    private static func file(platform: String?, version: String = "27.0", content: RuntimeFile.Content = .machO(slice: nil)) -> RuntimeFile {
+    private static func file(
+        platform: String?,
+        version: String = "27.0",
+        content: RuntimeFile.Content = .machO(slice: nil),
+        isKernelExtension: Bool = false
+    ) -> RuntimeFile {
         RuntimeFile(
             url: URL(fileURLWithPath: "/tmp/Foo.framework"),
             content: content,
             platform: platform.map { RuntimeFile.Platform(name: $0, version: version) },
-            displayName: "Foo.framework"
+            displayName: "Foo.framework",
+            isKernelExtension: isKernelExtension
         )
     }
 
@@ -109,6 +115,44 @@ struct FileSettingsTests {
 
         #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(dext, hasThisDevicesDriverKitCache: false))
         #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(folder, hasThisDevicesDriverKitCache: false))
+    }
+
+    @Test("A standalone kernel extension pairs with this Mac's kernelcache when available, while a regular macOS binary still pairs with the dyld shared cache")
+    func kernelExtensionsPairWithThisMacsKernelCache() {
+        let fileSettings = Settings.File()
+        let kextBundle = Self.file(platform: "macOS", content: .bundle, isKernelExtension: true)
+        let kextBinary = Self.file(platform: nil, content: .machO(slice: nil), isKernelExtension: true)
+        let macBinary = Self.file(platform: "macOS", content: .machO(slice: nil), isKernelExtension: false)
+        let kernelCacheFile = Self.file(platform: "macOS", content: .kernelCache)
+
+        #expect(fileSettings.defaultDependencyCache(for: kextBundle, hasThisDevicesDriverKitCache: false, hasThisDevicesKernelCache: true) == .systemKernelCache)
+        #expect(fileSettings.defaultDependencyCache(for: kextBinary, hasThisDevicesDriverKitCache: false, hasThisDevicesKernelCache: true) == .systemKernelCache)
+        #expect(fileSettings.defaultDependencyCache(for: kextBundle, hasThisDevicesDriverKitCache: false, hasThisDevicesKernelCache: false) == .systemDyldSharedCache)
+        #expect(fileSettings.defaultDependencyCache(for: macBinary, hasThisDevicesDriverKitCache: false, hasThisDevicesKernelCache: true) == .systemDyldSharedCache)
+        #expect(fileSettings.defaultDependencyCache(for: kernelCacheFile, hasThisDevicesDriverKitCache: true, hasThisDevicesKernelCache: true) == nil)
+    }
+
+    @Test("Kernelcache pairing is offered to standalone kernel extensions and folders only when this Mac has a kernelcache")
+    func canPairWithThisDevicesKernelCache() {
+        let kextBundle = Self.file(platform: "macOS", content: .bundle, isKernelExtension: true)
+        let kextBinary = Self.file(platform: nil, content: .machO(slice: nil), isKernelExtension: true)
+        let folder = Self.file(platform: "iOS", content: .folder)
+        let macBinary = Self.file(platform: "macOS", content: .machO(slice: nil))
+        let dyldCacheFile = Self.file(platform: "macOS", content: .dyldSharedCache)
+        let kernelCacheFile = Self.file(platform: "macOS", content: .kernelCache)
+
+        #expect(Settings.File.canPairWithThisDevicesKernelCache(kextBundle, hasThisDevicesKernelCache: true))
+        #expect(Settings.File.canPairWithThisDevicesKernelCache(kextBinary, hasThisDevicesKernelCache: true))
+        #expect(Settings.File.canPairWithThisDevicesKernelCache(folder, hasThisDevicesKernelCache: true))
+        #expect(!Settings.File.canPairWithThisDevicesKernelCache(macBinary, hasThisDevicesKernelCache: true))
+        #expect(!Settings.File.canPairWithThisDevicesKernelCache(dyldCacheFile, hasThisDevicesKernelCache: true))
+        #expect(!Settings.File.canPairWithThisDevicesKernelCache(kernelCacheFile, hasThisDevicesKernelCache: true))
+
+        #expect(!Settings.File.canPairWithThisDevicesKernelCache(kextBundle, hasThisDevicesKernelCache: false))
+        #expect(!Settings.File.canPairWithThisDevicesKernelCache(folder, hasThisDevicesKernelCache: false))
+
+        #expect(!Settings.File.canPairWithThisDevicesCache(kernelCacheFile))
+        #expect(!Settings.File.canPairWithThisDevicesDriverKitCache(kernelCacheFile, hasThisDevicesDriverKitCache: true))
     }
 
     @Test("A cache, a file of another platform with nothing registered, or a file that names no platform reads alone")

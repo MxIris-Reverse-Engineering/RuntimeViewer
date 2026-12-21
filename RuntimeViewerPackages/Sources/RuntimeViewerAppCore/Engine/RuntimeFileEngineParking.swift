@@ -46,14 +46,15 @@ public final class RuntimeFileEngineParking {
     init() {}
 
     /// Starts watching documents come and go, as well as on-demand CLI usage
-    /// of the built-in DriverKit cache engine. Calling it again does nothing.
+    /// of built-in system cache engines (DriverKit and Kernel). Calling it
+    /// again does nothing.
     public func start() {
         guard occupancySubscription == nil else { return }
         occupancySubscription = runtimeEngineBackgroundWorkRegistry.occupancyChanges.sink { [weak self] change in
             guard let self else { return }
             handle(change)
         }
-        demandActivitySubscription = runtimeEngineManager.driverKitCacheDemandActivity.sink { [weak self] activity in
+        demandActivitySubscription = runtimeEngineManager.onDemandSystemCacheDemandActivity.sink { [weak self] activity in
             guard let self else { return }
             handle(activity)
         }
@@ -73,7 +74,7 @@ public final class RuntimeFileEngineParking {
         }
     }
 
-    private func handle(_ activity: RuntimeEngineManager.DriverKitCacheDemandActivity) {
+    private func handle(_ activity: RuntimeEngineManager.OnDemandSystemCacheDemandActivity) {
         switch activity {
         case .began(let engine):
             pendingSuspensions.removeValue(forKey: ObjectIdentifier(engine))?.cancel()
@@ -84,7 +85,7 @@ public final class RuntimeFileEngineParking {
 
     private func isIdle(_ engine: RuntimeEngine) -> Bool {
         guard runtimeEngineBackgroundWorkRegistry.backgroundWork(on: engine) == nil else { return false }
-        if engine.source == .driverKitCache, runtimeEngineManager.hasActiveDriverKitCacheDemand {
+        if runtimeEngineManager.hasActiveOnDemandCacheDemand(for: engine) {
             return false
         }
         return true

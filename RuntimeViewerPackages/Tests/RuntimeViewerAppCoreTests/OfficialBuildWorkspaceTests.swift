@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 
 /// Which workspaces are official builds (proposal `cross-references-official-builds-only`).
@@ -145,14 +146,21 @@ struct OfficialBuildWorkspaceTests {
         }
     }
 
-    @Test("RuntimeViewerPackages' tests build the analysis exactly when they are run with the trait")
+    @Test("RuntimeViewerPackages' tests build the analysis and kernelcache support exactly when they are run with the traits")
     func packageTestsTakeTheTraitThroughForwarding() {
         #if SwiftDisassembler
-        let packageTraitIsOn = true
+        let crossReferencesTraitIsOn = true
         #else
-        let packageTraitIsOn = false
+        let crossReferencesTraitIsOn = false
         #endif
-        #expect(RuntimeCrossReferences.isAvailable == packageTraitIsOn)
+        #expect(RuntimeCrossReferences.isAvailable == crossReferencesTraitIsOn)
+
+        #if MachOKernelCache
+        let kernelCacheTraitIsOn = true
+        #else
+        let kernelCacheTraitIsOn = false
+        #endif
+        #expect(RuntimeKernelCache.isAvailable == kernelCacheTraitIsOn)
     }
 
     // MARK: - Reading

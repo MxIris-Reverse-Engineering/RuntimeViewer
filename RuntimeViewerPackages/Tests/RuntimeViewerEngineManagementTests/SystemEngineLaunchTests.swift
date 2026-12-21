@@ -45,6 +45,7 @@ extension LocalEngineManagerSuites {
                 startupHandler: { _ in },
                 macCatalystLaunching: nil,
                 driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
             var events: [RuntimeEngineManagerEvent] = []
@@ -93,6 +94,7 @@ extension LocalEngineManagerSuites {
                     )
                 ),
                 driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
