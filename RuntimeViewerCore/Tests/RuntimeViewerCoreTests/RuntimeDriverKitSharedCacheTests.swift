@@ -124,8 +124,12 @@ struct RuntimeDriverKitSharedCacheTests {
         #expect(imageList.contains(Self.driverKitSwiftCorePath))
         #expect(engine.imageNodes.map(\.name) == [RuntimeDriverKitSharedCache.imageRootNodeName])
 
-        let driverKitObjects = try await engine.objects(in: Self.driverKitFrameworkPath)
+        let driverKitObjects = try await engine.objects(in: Self.driverKitFrameworkPath, includesCPlusPlusObjects: true)
         #expect(!driverKitObjects.isEmpty)
+        #expect(driverKitObjects.contains {
+            if case .cPlusPlus = $0.kind { return true }
+            return false
+        })
 
         let swiftCoreObjects = try await engine.objects(in: Self.driverKitSwiftCorePath)
         #expect(!swiftCoreObjects.isEmpty)
