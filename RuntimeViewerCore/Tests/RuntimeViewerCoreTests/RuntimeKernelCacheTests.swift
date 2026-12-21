@@ -65,19 +65,12 @@ struct RuntimeKernelCacheTests {
     }
 
     #if !MachOKernelCache
-    @Test("open-source build refuses kernelcache containers and MH_FILESET files with unsupportedContent")
+    @Test("open-source build refuses compressed kernelcache containers and never classifies MH_FILESET as kernelCache")
     func openSourceRefusesKernelCacheContainers() throws {
         let temporaryDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("RuntimeKernelCacheOpenSource-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
-
-        let filesetURL = temporaryDirectory.appendingPathComponent("kernelcache.fileset")
-        try Self.minimalMachOHeaderData(fileType: 12).write(to: filesetURL)
-        let standardizedFilesetURL = filesetURL.standardizedFileURL.resolvingSymlinksInPath()
-        #expect(throws: RuntimeFileError.unsupportedContent(standardizedFilesetURL)) {
-            try RuntimeFile(contentsOf: filesetURL)
-        }
 
         let im4pURL = temporaryDirectory.appendingPathComponent("kernelcache.im4p")
         // Minimal DER SEQUENCE { IA5String "IM4P", IA5String "krnl", ... }
@@ -87,6 +80,12 @@ struct RuntimeKernelCacheTests {
         #expect(throws: RuntimeFileError.unsupportedContent(standardizedIM4PURL)) {
             try RuntimeFile(contentsOf: im4pURL)
         }
+
+        let filesetURL = temporaryDirectory.appendingPathComponent("kernelcache.fileset")
+        try Self.minimalMachOHeaderData(fileType: 12).write(to: filesetURL)
+        let parsedFileset = try RuntimeFile(contentsOf: filesetURL)
+        #expect(parsedFileset.content != .kernelCache)
+        #expect(parsedFileset.content == .machO(slice: nil))
     }
     #endif
 
