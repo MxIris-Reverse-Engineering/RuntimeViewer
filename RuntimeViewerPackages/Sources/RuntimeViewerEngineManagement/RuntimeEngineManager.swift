@@ -2310,7 +2310,7 @@ extension RuntimeEngineManager {
                 filesByEngineID[listedEngine.engineID] = file
                 await suspendFileEngine(listedEngine)
             }
-            if isFileEngineSuspended(listedEngine) {
+            if needsFileEngineResume(listedEngine) {
                 try startResuming(listedEngine)
             }
             return listedEngine
@@ -2413,12 +2413,14 @@ extension RuntimeEngineManager {
 
     /// Whether `engine` is a file-backed engine that needs to be started in a
     /// new file service instance before serving requests: either explicitly
-    /// suspended, or disconnected after its file service exited unexpectedly
-    /// (and with no read already queued or in flight).
+    /// suspended (even if an earlier read is still draining ahead of the queued
+    /// stop), or disconnected after its file service exited unexpectedly with
+    /// no read already queued or in flight.
     public func needsFileEngineResume(_ engine: RuntimeEngine) -> Bool {
-        guard inFlightFileReadGenerationsByEngineID[engine.engineID] == nil else { return false }
         if isFileEngineSuspended(engine) { return true }
-        guard isFileBackedEngine(engine) else { return false }
+        guard isFileBackedEngine(engine),
+              inFlightFileReadGenerationsByEngineID[engine.engineID] == nil
+        else { return false }
         if case .disconnected = engine.state {
             return true
         }
@@ -2447,6 +2449,9 @@ extension RuntimeEngineManager {
             guard case .inFileService = fileReading else { return }
         }
         suspendedFileEngineIDs.insert(engine.engineID)
+        // Any in-flight read is now superseded by the queued stop below and
+        // will not leave the engine running.
+        inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
         await enqueueFileEngineOperation(on: engine) {
             await engine.stop()
         }.value
@@ -2526,97 +2531,107 @@ extension RuntimeEngineManager {
     }
 
     private func ensureDriverKitCacheEngineReady() async throws -> RuntimeEngine? {
-        if let readUnderWay = inProcessDriverKitReadTask {
-            return try await readUnderWay.value
-        }
-        guard let engine = driverKitCacheRuntimeEngine,
-              let file = filesByEngineID[engine.engineID]
-        else { return nil }
-
-        // Already read in-process (standalone CLI host).
-        if engine.state == .localOnly {
-            return engine
-        }
-
-        // Already running in the file service with no competing read queued.
-        if engine.state.isReady,
-           !isFileEngineSuspended(engine),
-           inFlightFileReadGenerationsByEngineID[engine.engineID] == nil {
-            return engine
-        }
-
-        // Another caller already queued or started a file-service read for this
-        // engine: wait on that same read instead of spawning a second instance.
-        if inFlightFileReadGenerationsByEngineID[engine.engineID] != nil {
-            try await waitUntilFileIsRead(by: engine)
-            guard driverKitCacheRuntimeEngine === engine else {
-                await engine.stop()
-                throw CancellationError()
+        var recoveryAttempts = 0
+        while true {
+            try Task.checkCancellation()
+            if let readUnderWay = inProcessDriverKitReadTask {
+                return try await readUnderWay.value
             }
-            if engine.state.isReady {
+            guard let engine = driverKitCacheRuntimeEngine,
+                  let file = filesByEngineID[engine.engineID]
+            else { return nil }
+
+            // Already read in-process (standalone CLI host).
+            if engine.state == .localOnly {
                 return engine
             }
-        }
 
-        // Suspended, or disconnected after an unexpected file service exit:
-        // try the embedded file service first (app host).
-        if let credential = try driverKitCacheLaunching.credential(file) {
-            let stopsExistingConnection = !isFileEngineSuspended(engine)
-            suspendedFileEngineIDs.remove(engine.engineID)
-            startReadingFile(
-                by: engine,
-                with: credential,
-                isFirstRead: false,
-                stopsExistingConnection: stopsExistingConnection
-            )
-            #log(.info, "Waking the DriverKit cache engine in the file service on demand")
-            try await waitUntilFileIsRead(by: engine)
-            guard driverKitCacheRuntimeEngine === engine else {
-                await engine.stop()
-                throw CancellationError()
+            // Already running in the file service with no suspend or newer read queued.
+            if engine.state.isReady,
+               !isFileEngineSuspended(engine),
+               inFlightFileReadGenerationsByEngineID[engine.engineID] == nil {
+                return engine
             }
-            return engine
-        }
 
-        // Standalone CLI host (no embedded file service): read once in-process
-        // keeping the placeholder's `engineID` so earlier `sources` output stays
-        // valid, then replace the placeholder in `systemRuntimeEngines`.
-        let placeholderEngineID = engine.engineID
-        let readTask = Task { @MainActor in
-            defer { self.inProcessDriverKitReadTask = nil }
-            let readyEngine = try await Task.detached(priority: .userInitiated) {
-                try RuntimeEngine(reading: file, source: .driverKitCache, engineID: placeholderEngineID)
-            }.value
-            guard !Task.isCancelled, self.driverKitCacheRuntimeEngine === engine else {
-                await readyEngine.stop()
-                throw CancellationError()
+            // Another caller already queued or started a non-superseded
+            // file-service read for this engine: wait on that same read and
+            // re-evaluate in the loop so concurrent waiters share any single
+            // recovery read if the connection drops right after handshake.
+            if !isFileEngineSuspended(engine),
+               inFlightFileReadGenerationsByEngineID[engine.engineID] != nil {
+                try await waitUntilFileIsRead(by: engine)
+                guard driverKitCacheRuntimeEngine === engine else {
+                    await engine.stop()
+                    throw CancellationError()
+                }
+                continue
             }
-            do {
-                try await readyEngine.connect()
-            } catch {
-                await readyEngine.stop()
-                throw error
+
+            // Suspended (including a suspend queued behind an earlier read), or
+            // disconnected after an unexpected file service exit: try the
+            // embedded file service first (app host).
+            if let credential = try driverKitCacheLaunching.credential(file) {
+                recoveryAttempts += 1
+                guard recoveryAttempts <= 3 else {
+                    throw RuntimeFileEngineError.serviceUnavailable
+                }
+                let stopsExistingConnection = !isFileEngineSuspended(engine)
+                suspendedFileEngineIDs.remove(engine.engineID)
+                startReadingFile(
+                    by: engine,
+                    with: credential,
+                    isFirstRead: false,
+                    stopsExistingConnection: stopsExistingConnection
+                )
+                #log(.info, "Waking the DriverKit cache engine in the file service on demand")
+                try await waitUntilFileIsRead(by: engine)
+                guard driverKitCacheRuntimeEngine === engine else {
+                    await engine.stop()
+                    throw CancellationError()
+                }
+                continue
             }
-            guard !Task.isCancelled,
-                  self.driverKitCacheRuntimeEngine === engine,
-                  let existingIndex = self.systemRuntimeEngines.firstIndex(where: { $0 === engine })
-            else {
-                await readyEngine.stop()
-                throw CancellationError()
+
+            // Standalone CLI host (no embedded file service): read once in-process
+            // keeping the placeholder's `engineID` so earlier `sources` output stays
+            // valid, then replace the placeholder in `systemRuntimeEngines`.
+            let placeholderEngineID = engine.engineID
+            let readTask = Task { @MainActor in
+                defer { self.inProcessDriverKitReadTask = nil }
+                let readyEngine = try await Task.detached(priority: .userInitiated) {
+                    try RuntimeEngine(reading: file, source: .driverKitCache, engineID: placeholderEngineID)
+                }.value
+                guard !Task.isCancelled, self.driverKitCacheRuntimeEngine === engine else {
+                    await readyEngine.stop()
+                    throw CancellationError()
+                }
+                do {
+                    try await readyEngine.connect()
+                } catch {
+                    await readyEngine.stop()
+                    throw error
+                }
+                guard !Task.isCancelled,
+                      self.driverKitCacheRuntimeEngine === engine,
+                      let existingIndex = self.systemRuntimeEngines.firstIndex(where: { $0 === engine })
+                else {
+                    await readyEngine.stop()
+                    throw CancellationError()
+                }
+                self.systemRuntimeEngines[existingIndex] = readyEngine
+                self.suspendedFileEngineIDs.remove(engine.engineID)
+                self.lastFileEngineOperationsByEngineID.removeValue(forKey: engine.engineID)
+                self.inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
+                self.driverKitCacheRuntimeEngine = readyEngine
+                self.filesByEngineID[readyEngine.engineID] = file
+                self.fileReadsByEngineID[readyEngine.engineID] = Task {}
+                self.rebuildSections()
+                #log(.info, "Loaded the DriverKit shared cache in this process on demand")
+                return readyEngine
             }
-            self.systemRuntimeEngines[existingIndex] = readyEngine
-            self.suspendedFileEngineIDs.remove(engine.engineID)
-            self.lastFileEngineOperationsByEngineID.removeValue(forKey: engine.engineID)
-            self.inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
-            self.driverKitCacheRuntimeEngine = readyEngine
-            self.filesByEngineID[readyEngine.engineID] = file
-            self.fileReadsByEngineID[readyEngine.engineID] = Task {}
-            self.rebuildSections()
-            #log(.info, "Loaded the DriverKit shared cache in this process on demand")
-            return readyEngine
+            inProcessDriverKitReadTask = readTask
+            return try await readTask.value
         }
-        inProcessDriverKitReadTask = readTask
-        return try await readTask.value
     }
 
     private func startResuming(_ engine: RuntimeEngine) throws {
@@ -2682,7 +2697,7 @@ extension RuntimeEngineManager {
             do {
                 try await engine.connect(credential: credential)
             } catch {
-                await self.fileReadFailed(by: engine, isFirstRead: isFirstRead, error: error)
+                await self.fileReadFailed(by: engine, isFirstRead: isFirstRead, generation: generation, error: error)
                 throw error
             }
             guard self.isFileBackedEngine(engine) else {
@@ -2694,20 +2709,30 @@ extension RuntimeEngineManager {
         lastFileEngineOperationsByEngineID[engine.engineID] = Task { _ = await read.result }
     }
 
-    private func fileReadFailed(by engine: RuntimeEngine, isFirstRead: Bool, error: any Error) async {
+    private func fileReadFailed(
+        by engine: RuntimeEngine,
+        isFirstRead: Bool,
+        generation: UInt64,
+        error: any Error
+    ) async {
         #log(.error, "Could not read \(engine.source.description, privacy: .public) from disk: \(error.localizedDescription, privacy: .public)")
         // Terminated while it was reading: nothing is left to undo.
         guard isFileBackedEngine(engine) else { return }
-        if isFirstRead, engine !== driverKitCacheRuntimeEngine {
-            // The failed read stays behind for whoever still waits on it.
-            fileRuntimeEngines.removeAll { $0 === engine }
-            filesByEngineID.removeValue(forKey: engine.engineID)
-            suspendedFileEngineIDs.remove(engine.engineID)
-            lastFileEngineOperationsByEngineID.removeValue(forKey: engine.engineID)
-            inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
-            rebuildSections()
-        } else {
-            suspendedFileEngineIDs.insert(engine.engineID)
+        // If a newer suspend or resume already superseded this read, only stop
+        // this failed attempt so the queued operation still determines state.
+        if inFlightFileReadGenerationsByEngineID[engine.engineID] == generation {
+            if isFirstRead, engine !== driverKitCacheRuntimeEngine {
+                // The failed read stays behind for whoever still waits on it.
+                fileRuntimeEngines.removeAll { $0 === engine }
+                filesByEngineID.removeValue(forKey: engine.engineID)
+                suspendedFileEngineIDs.remove(engine.engineID)
+                lastFileEngineOperationsByEngineID.removeValue(forKey: engine.engineID)
+                inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
+                rebuildSections()
+            } else {
+                suspendedFileEngineIDs.insert(engine.engineID)
+                inFlightFileReadGenerationsByEngineID.removeValue(forKey: engine.engineID)
+            }
         }
         await engine.stop()
     }
