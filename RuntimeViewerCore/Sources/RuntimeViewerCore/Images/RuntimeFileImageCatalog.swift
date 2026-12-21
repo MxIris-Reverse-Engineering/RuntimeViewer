@@ -6,6 +6,10 @@ import MachODependencies
 // module reaches through MachOSwiftSection's re-export.
 import MachOSwiftSection
 import OrderedCollections
+#if MachOKernelCache
+import MachOKernelCache
+import CPlusPlusSymbols
+#endif
 
 /// The images of a file on disk — a Mach-O file, a bundle, a folder or a dyld
 /// shared cache — and of the dyld shared cache it is paired with, read as
@@ -49,6 +53,19 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// The images of the dyld shared cache the file is, or is paired with, by
     /// install name.
     private let cacheImages: OrderedDictionary<String, MachOFile>
+
+    #if MachOKernelCache
+    /// The kernelcache this catalog reads directly (when `file.content == .kernelCache`)
+    /// or pairs with (when `file.dependencyCache == .systemKernelCache`).
+    private let kernelCache: KernelCache?
+    #endif
+
+    /// Bundle identifiers exposed by ``kernelCache`` (`com.apple.kernel` first,
+    /// then remaining entries sorted alphabetically). Empty when no kernelcache
+    /// is attached.
+    private let kernelCacheImagePaths: [String]
+
+    private let kernelCacheImagePathSet: Set<String>
 
     /// The UUID of that cache's main file; `nil` for a file paired with no
     /// cache.
@@ -95,6 +112,11 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     @Mutex
     private var cPlusPlusTypeInfoImagePaths: [String: String?] = [:]
 
+    /// The images that define the non-RTTI C++ classes asked about so far, by
+    /// qualified name — `nil` when none defines the class.
+    @Mutex
+    private var cPlusPlusClassImagePaths: [String: String?] = [:]
+
     /// The file's own image that exports each Objective-C class, by class
     /// name, made the first time a class is looked up: looking a name up image
     /// by image would open every image of a folder for every name.
@@ -104,12 +126,17 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// Lists the file's images and opens its paired cache. Throws
     /// `RuntimeFileError`.
     init(file: RuntimeFile) throws {
+        RuntimeKernelCache.registerClassProviderIfAvailable()
         self.file = file
         var fileImagePaths: [String] = []
         var fileImageTypes: [String: FileType] = [:]
         var openedFileImages: [String: MachOFile] = [:]
         var fileSlice: RuntimeFile.Slice?
         var cacheImages: OrderedDictionary<String, MachOFile> = [:]
+        #if MachOKernelCache
+        var kernelCache: KernelCache?
+        #endif
+        var kernelCacheImagePaths: [String] = []
         var cacheUUID: UUID?
         var pairedCacheName: String?
         var dependencySearchPaths: [DependencySearchPath] = []
@@ -146,9 +173,26 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             cacheImages = Self.images(of: cache)
             cacheUUID = cache.mainCacheHeader.uuid
             dependencySearchPaths.append(.dyldSharedCache(path: file.url.path))
+        case .kernelCache:
+            #if MachOKernelCache
+            let openedKernelCache: KernelCache
+            if RuntimeKernelCache.isHostKernelCacheFile(at: file.url),
+               let sharedHostKernelCache = RuntimeKernelCache.cachedHost {
+                openedKernelCache = sharedHostKernelCache
+            } else {
+                openedKernelCache = try KernelCache(
+                    url: file.url,
+                    cacheDirectory: RuntimeKernelCache.unpackedCacheDirectoryURL()
+                )
+            }
+            kernelCache = openedKernelCache
+            kernelCacheImagePaths = Self.orderedBundleIdentifiers(of: openedKernelCache)
+            #else
+            throw RuntimeFileError.unsupportedContent(file.url)
+            #endif
         }
 
-        if file.content != .dyldSharedCache {
+        if file.content != .dyldSharedCache && file.content != .kernelCache {
             switch file.dependencyCache {
             case .systemDyldSharedCache:
                 // The process's one opening of this Mac's cache, which the
@@ -169,6 +213,17 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 cacheUUID = cache.mainCacheHeader.uuid
                 pairedCacheName = RuntimeDriverKitSharedCache.imageRootNodeName
                 dependencySearchPaths.append(.dyldSharedCache(path: cache.url.path))
+            case .systemKernelCache:
+                #if MachOKernelCache
+                guard let hostKernelCache = RuntimeKernelCache.cachedHost else {
+                    throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no readable kernelcache")
+                }
+                kernelCache = hostKernelCache
+                kernelCacheImagePaths = Self.orderedBundleIdentifiers(of: hostKernelCache)
+                pairedCacheName = RuntimeKernelCache.imageRootNodeName
+                #else
+                throw RuntimeFileError.dependencyCacheUnavailable("this Mac's kernelcache is unavailable in this build")
+                #endif
             case .dyldSharedCache(let cacheURL):
                 let cache: FullDyldCache
                 do {
@@ -193,6 +248,11 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         self.fileImagePathSet = Set(fileImagePaths)
         self.fileSlice = fileSlice
         self.cacheImages = cacheImages
+        #if MachOKernelCache
+        self.kernelCache = kernelCache
+        #endif
+        self.kernelCacheImagePaths = kernelCacheImagePaths
+        self.kernelCacheImagePathSet = Set(kernelCacheImagePaths)
         self.cacheUUID = cacheUUID
         self.pairedCacheName = pairedCacheName
         self.fileImageTypes = fileImageTypes
@@ -205,19 +265,21 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             directoryPath: file.content == .folder || file.content == .bundle ? file.url.path : file.url.deletingLastPathComponent().path
         )
         self.openedFileImages = openedFileImages
-        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache")
+        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImagePaths.count, privacy: .public) of a kernelcache")
     }
 
     // MARK: - RuntimeImageCatalog
 
     func imagePaths() -> [String] {
-        fileImagePaths + Array(cacheImages.keys)
+        fileImagePaths + Array(cacheImages.keys) + kernelCacheImagePaths
     }
 
     func rootNodes() -> [RuntimeImageNode] {
         switch file.content {
         case .dyldSharedCache:
             return [RuntimeImageNode.rootNode(for: Array(cacheImages.keys), name: file.displayName)]
+        case .kernelCache:
+            return [RuntimeImageNode.rootNode(for: kernelCacheImagePaths, name: file.displayName)]
         case .machO, .bundle, .folder:
             // The file's group starts where the file was opened — at the bundle or the folder
             // itself, at the directory a Mach-O file is in. The directories above it lead to
@@ -229,7 +291,10 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             }
             var rootNodes = [RuntimeImageNode.rootNode(for: fileImagePaths, name: file.displayName, startingAt: openedDirectoryPath)]
             if let pairedCacheName {
-                rootNodes.append(RuntimeImageNode.rootNode(for: Array(cacheImages.keys), name: pairedCacheName))
+                let pairedImagePaths = !cacheImages.isEmpty ? Array(cacheImages.keys) : kernelCacheImagePaths
+                if !pairedImagePaths.isEmpty {
+                    rootNodes.append(RuntimeImageNode.rootNode(for: pairedImagePaths, name: pairedCacheName))
+                }
             }
             return rootNodes
         }
@@ -246,7 +311,9 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// to `…/MacOS/../Frameworks/X.framework/X`, and the file listed is
     /// `…/Frameworks/X.framework/Versions/A/X`.
     func listedImagePath(forResolvedPath resolvedPath: String) -> String {
-        guard !fileImagePathSet.contains(resolvedPath), cacheImages[resolvedPath] == nil,
+        guard !fileImagePathSet.contains(resolvedPath),
+              cacheImages[resolvedPath] == nil,
+              !kernelCacheImagePathSet.contains(resolvedPath),
               let realPathPointer = realpath(resolvedPath, nil)
         else { return resolvedPath }
         let listedPath = pathRebasing.rebased(String(cString: realPathPointer))
@@ -258,8 +325,21 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     /// `nil` when it cannot be opened any more — removed or changed since it
     /// was listed.
     func machO(forImagePath imagePath: String) -> MachOFile? {
-        guard fileImagePathSet.contains(imagePath) else {
-            return cacheImages[imagePath]
+        if !fileImagePathSet.contains(imagePath) {
+            if let cachedImage = cacheImages[imagePath] {
+                return cachedImage
+            }
+            #if MachOKernelCache
+            if let kernelCache, kernelCacheImagePathSet.contains(imagePath) {
+                do {
+                    return try kernelCache.image(forBundleIdentifier: imagePath)
+                } catch {
+                    #log(.error, "Could not open kernelcache image \(imagePath, privacy: .public): \(error, privacy: .public)")
+                    return nil
+                }
+            }
+            #endif
+            return nil
         }
         return _openedFileImages.withLock { openedFileImages in
             if let openedImage = openedFileImages[imagePath] {
@@ -315,11 +395,50 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         return foundPath.flatMap { imagePath in machO(forImagePath: imagePath).map { (imagePath, $0) } }
     }
 
+    func image(definingCPlusPlusClassNamed qualifiedName: String) async -> (imagePath: String, machO: MachOFile)? {
+        #if MachOKernelCache
+        if let known = cPlusPlusClassImagePaths[qualifiedName] {
+            return known.flatMap { imagePath in machO(forImagePath: imagePath).map { (imagePath, $0) } }
+        }
+        var foundPath: String?
+        for imagePath in fileImagePaths {
+            let image = openedFileImages[imagePath]
+                ?? (try? RuntimeFile.machOFile(at: URL(fileURLWithPath: imagePath), preferring: fileSlice))
+            if let image, Self.machOFile(image, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: true) {
+                foundPath = imagePath
+                break
+            }
+        }
+        if foundPath == nil, let kernelCache {
+            // Check com.apple.kernel first: OSObject, IORegistryEntry, IOService,
+            // OSMetaClass, and core libkern classes live there.
+            if kernelCacheImagePathSet.contains("com.apple.kernel"),
+               let kernelImage = try? kernelCache.image(forBundleIdentifier: "com.apple.kernel"),
+               Self.machOFile(kernelImage, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: true) {
+                foundPath = "com.apple.kernel"
+            } else {
+                for bundleIdentifier in kernelCacheImagePaths where bundleIdentifier != "com.apple.kernel" {
+                    guard let image = try? kernelCache.image(forBundleIdentifier: bundleIdentifier) else { continue }
+                    if Self.machOFile(image, definesCPlusPlusClassNamed: qualifiedName, checksFullClassStore: false) {
+                        foundPath = bundleIdentifier
+                        break
+                    }
+                }
+            }
+        }
+        cPlusPlusClassImagePaths[qualifiedName] = .some(foundPath)
+        return foundPath.flatMap { imagePath in machO(forImagePath: imagePath).map { (imagePath, $0) } }
+        #else
+        return nil
+        #endif
+    }
+
     /// The first of the file's own images: there is nothing to run, so
     /// nothing else stands out. A folder has none: whatever runs there is one
     /// of its several executables.
     func mainExecutablePath() -> String {
         if case .folder = file.content { return "" }
+        if case .kernelCache = file.content { return kernelCacheImagePaths.first ?? "" }
         return fileImagePaths.first ?? ""
     }
 
@@ -354,6 +473,8 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         switch file.content {
         case .dyldSharedCache:
             return cacheDependencySearchPaths
+        case .kernelCache:
+            return []
         case .machO:
             return fileImagePaths.map { DependencySearchPath.machOFile(path: $0) } + cacheDependencySearchPaths
         case .bundle, .folder:
@@ -421,6 +542,44 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         }
         return images
     }
+
+    #if MachOKernelCache
+    /// Bundle identifiers of a kernelcache, with `com.apple.kernel` first and
+    /// all remaining entries sorted alphabetically.
+    private static func orderedBundleIdentifiers(of kernelCache: KernelCache) -> [String] {
+        var seen: Set<String> = []
+        var identifiers: [String] = []
+        identifiers.reserveCapacity(kernelCache.entries.count)
+        for entry in kernelCache.entries where seen.insert(entry.bundleIdentifier).inserted {
+            identifiers.append(entry.bundleIdentifier)
+        }
+        identifiers.sort { leftIdentifier, rightIdentifier in
+            if leftIdentifier == "com.apple.kernel" { return true }
+            if rightIdentifier == "com.apple.kernel" { return false }
+            return leftIdentifier.localizedStandardCompare(rightIdentifier) == .orderedAscending
+        }
+        return identifiers
+    }
+
+    private static func machOFile(
+        _ machOFile: MachOFile,
+        definesCPlusPlusClassNamed qualifiedName: String,
+        checksFullClassStore: Bool
+    ) -> Bool {
+        let metaClassSuffix = "::MetaClass"
+        if qualifiedName.hasSuffix(metaClassSuffix) {
+            let businessClassName = String(qualifiedName.dropLast(metaClassSuffix.count))
+            if IOKitClassIndexStore.shared.class(named: businessClassName, in: machOFile) != nil {
+                return CPlusPlusClassIndexStore.shared.class(named: qualifiedName, in: machOFile) != nil
+            }
+            return checksFullClassStore && CPlusPlusClassIndexStore.shared.class(named: qualifiedName, in: machOFile) != nil
+        }
+        if IOKitClassIndexStore.shared.class(named: qualifiedName, in: machOFile) != nil {
+            return true
+        }
+        return checksFullClassStore && CPlusPlusClassIndexStore.shared.class(named: qualifiedName, in: machOFile) != nil
+    }
+    #endif
 
     /// Puts a bundle's main executable before its other images.
     private static func moveMainExecutableFirst(ofBundleAt bundleURL: URL, in imagePaths: inout [String]) {

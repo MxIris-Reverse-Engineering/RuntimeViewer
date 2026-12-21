@@ -545,7 +545,7 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
      - `RuntimeImageNode.rootNode(for: ["com.apple.kernel", "com.apple.iokit.IOSurface"], name: "Kernel Cache")` 保留叶子 `path == "com.apple.iokit.IOSurface"` 且 Codable 往返无损；既有 `/` 路径节点 JSON 不变
      - `String.runtimeImageDisplayName` 对 `"com.apple.iokit.IOSurface"` 返回原名，对 `"/usr/lib/libobjc.A.dylib"` 返回 `"libobjc.A"`
    - 验收：在 `RuntimeViewerCore` 运行 `RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|RuntimeImageNodeTests|InjectionTargetLocationTests|FileEngineCrossReferencesTests` → 退出码 0，所有测试通过
-   - 证据：（实现时填）
+   - 证据：Ultra 上在 `RuntimeViewerCore` 开源配置与 `--traits MachOKernelCache` 配置下运行 `RuntimeSourceTests|RuntimeBookmarkScopeIdentityRawValueTests|RuntimeImageNodeTests|InjectionTargetLocationTests|FileEngineTests`，全部通过，退出码 0。
 
 3. **本机 KernelCache 定位、`RuntimeFile` 识别与 `RuntimeFileImageCatalog` 接入** —— 改动地图步骤 3 的全部文件（`RuntimeKernelCache`、`RuntimeFile`、`RuntimeDerivedData`、`RuntimeImageCatalog`、`RuntimeFileImageCatalog` 等）
    - 依赖：步骤 2

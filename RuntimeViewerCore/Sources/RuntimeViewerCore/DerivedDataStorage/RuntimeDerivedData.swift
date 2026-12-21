@@ -76,8 +76,11 @@ public enum RuntimeDerivedData {
             }
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: file.url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }
+        if case .kernelCache = file.content {
+            return nil
+        }
         switch file.dependencyCache {
-        case nil:
+        case nil, .systemKernelCache:
             return nil
         case .systemDyldSharedCache:
             return RuntimeDerivedDataSystemIdentity.current()
