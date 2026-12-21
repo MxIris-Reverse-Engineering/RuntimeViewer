@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [0069](0069-file-mode.md)（文件模式：复用其 `RuntimeFile`、`RuntimeFileImageCatalog`、`RuntimeViewerFileService` 与停放机制）、[0081](0081-shared-cache-images-across-engines.md)（系统共享缓存跨 engine 共享边界：DriverKit cache 独立于 macOS / Mac Catalyst 缓存）、[0061](0061-derived-data.md)（派生数据身份与清理规则）、[0033](0033-runtime-bookmark-scope.md)（新来源的稳定持久化身份）、[0035](0035-cli-multi-source-and-app-host.md)（命令行多来源与 App 充当宿主）
 - **实现分支 / PR**: `feature/driverkit-cache-support`（从 `next` 切）
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Indexing-and-Derived-Data.md](../Wiki/Indexing-and-Derived-Data.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、`AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md`
 - **网页版**: `draft-driverkit-cache-support.html`
 
 ## 摘要
@@ -67,10 +67,11 @@
    - `RuntimeDerivedDataSystemIdentity.Platform.isThisMacsOwn` 纳入 `.driverKit`，新增 `currentDriverKit(cacheURL:)`，使用本机 OS build（`kern.osversion`）与 DriverKit cache UUID 产出 `driverKit-<version>-<build>-<uuid>`。
    - `RuntimeDerivedData.systemIdentity(forCacheImagesOf:)` 对本机 DriverKit cache 文件本身以及配对 `.systemDriverKitDyldSharedCache` 的文件返回该系统身份，使 **My Mac (DriverKit)** 与 `.dext` 共享同一份派生数据，且系统升级后由常规清理自动删除旧 build 目录；外部打开的旧版 DriverKit cache 仍走 `File-driverKit-...`，不被误删。
 6. **命令行工具 `runtime-viewer-cli` 支持**：
-   - `SourceKind` 新增 `.driverKit`，`SourceSelector` 新增 `.driverKit`（解析 `driverkit` / `driverkitcache`，规范输出 `driverkit`），`sources` 列出 **My Mac (DriverKit)**，`detach` 拒绝分离系统来源。
-   - `SourceCatalog` 新增 `prepare(_ engine:)` 钩子，`EngineManagerSourceResolver.resolve(.driverKit)` 遇到未就绪的 DriverKit 引擎时主动按需拉起而非空等超时：
-     - **App 充当宿主时**：唤醒 `RuntimeViewerFileService` 实例并等待读取完成；同时通过闲置停放计时器确保若无窗口占用，最后一次 CLI 请求结束后 30 秒自动停放释放进程。
-     - **独立 CLI（`headlessHost`）时**：因无嵌入 File Service，首次 `--source driverkit` 在后台线程以 `RuntimeEngine(reading: file, source: .driverKitCache)` 进程内读取并替换 `systemRuntimeEngines` 中对应的就绪实例，后续命令直接命中，随独立 CLI 进程闲置退出一并释放。
+   - `CommandLineProtocol.version` 从 `5` 升至 `6`，`SourceKind` 新增 `.driverKit`，`SourceSelector` 新增 `.driverKit`（解析 `driverkit` / `driverkitcache`，规范输出 `driverkit`），`sources` 列出 **My Mac (DriverKit)**，`detach` 拒绝分离系统来源。
+   - `SourceCatalog` 提供 `prepare(_:)` 与带租约的 `beginUsing(_:)` / `endUsing(_:)`，`SourceResolving` 提供 `acquire(_:)` / `release(_:)`，`CommandExecutor` 通过 `withEngine(for:)` 在整条命令执行期间持有活跃 CLI 租约，命令返回、抛错或取消时释放租约：
+     - **App 充当宿主时**：唤醒（或复用已就绪的）`RuntimeViewerFileService` 实例并持有活跃租约，确保长耗时命令中途不会被 30 秒闲置停放打断；最后一个活跃 CLI 租约结束且无窗口占用后，再启动 30 秒宽限期自动停放释放进程。
+     - **独立 CLI（`headlessHost`）时**：因无嵌入 File Service，首次 `--source driverkit` 在后台线程以 `RuntimeEngine(reading: file, source: .driverKitCache, engineID: placeholderEngineID)` 进程内读取并替换 `systemRuntimeEngines` 中对应的占位实例（保持原 `engineID`，使先前 `sources` 返回的 `engine:<id>` 持续有效），后续命令直接命中，随独立 CLI 进程闲置退出一并释放。
+   - `EngineManagerSourceResolver` 对准备过程中的 `CancellationError` 原样透传（映射为 `.cancelled`），不吞为 `.sourceUnavailable`。
 7. **未询问自定的假设**（用户审阅时可推翻）：
    - 显示名定为 `My Mac (DriverKit)`，侧栏根节点名定为 `DriverKit Shared Cache`。
    - 用户经 File › Open… 手动选中本机 DriverKit cache 文件时，不重定向到系统来源，保持文件模式自身语义正交。
@@ -91,7 +92,7 @@
 |---|---|---|---|---|
 | `RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeSource.swift` · `RuntimeSource` | 修改 | 新增 `case driverKitCache`；实现 `description`、`remoteRole`、`Equatable`、`Hashable`、`isMirrorableToPeers`（`false`）、`identifier` | 为本机 DriverKit cache 提供独立、稳定、不可镜像的系统来源身份 | 1 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeCommunicator.swift` · `RuntimeCommunicator` | 修改 | `connect` 将 `.driverKitCache` 与 `.file`、`.frameworkInstance` 同走 `.xpcService` 凭证连接 | 让 App 侧引擎通过 File Service XPC 凭证连到专用实例 | 1 |
-| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift` · `RuntimeDriverKitSharedCache` | 新增 | 定位本机 DriverKit cache 主文件（优先从 `FullDyldCache.host` 推导，回退 dyld 标准目录）、提供 `cachedHost` 与 `runtimeFile()` 及可测试纯重载 | 统一收口本机 DriverKit cache 的发现、共享映射与 `RuntimeFile` 构造 | 2 |
+| `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift` · `RuntimeDriverKitSharedCache` | 新增 | 定位本机 DriverKit cache 主文件（优先经 `dyld_shared_cache_file_path()` 推导并进程级缓存，零文件打开与零 `mmap`，回退 dyld 标准目录）、提供 `cachedHost` 与 `runtimeFile()` 及可测试纯重载 | 统一收口本机 DriverKit cache 的发现、共享映射与 `RuntimeFile` 构造 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift` · `RuntimeFile` | 修改 | `DependencyCache` 新增 `.systemDriverKitDyldSharedCache`；`Platform` 新增 `displayName`；`init(contentsOf:)` 用 `platform.displayName` 拼 cache 显示名 | 支持文件模式配对本机 DriverKit cache，修正 `"driverKit …"` 小写显示名 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeEngine+File.swift` · `RuntimeEngine` | 修改 | `init(reading:source:engineID:hostInfo:)` 增加默认参数 `source: RuntimeSource? = nil` | 让独立 CLI 与测试可在进程内创建 `source == .driverKitCache` 的文件读取引擎 | 2 |
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 处理 `file.dependencyCache == .systemDriverKitDyldSharedCache`，读取 `RuntimeDriverKitSharedCache.cachedHost` 并追加 `.dyldSharedCache(path:)` | 让 `.dext` 等 DriverKit 文件在目录、侧栏与 Swift 依赖闭包中解析本机 DriverKit 框架 | 2 |
@@ -107,7 +108,7 @@
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+File.swift` · `Settings.File` | 修改 | `defaultDependencyCache(for:)` 与新增 `canPairWithThisDevicesDriverKitCache(_:)` 支持 `driverKit` 平台自动配对 `.systemDriverKitDyldSharedCache`（带可测试开关） | 打开 `.dext` 等二进制时无需手动登记即配对本机 DriverKit cache | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+IndexingEngineReference.swift` · `RuntimeBookmarkScope.Identity` | 修改 | `carriesProcessIdentifier` 穷举分支加入 `.driverKitCache`（`false`） | Always Index 按稳定作用域键匹配 DriverKit 引擎 | 3 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/Components/FileSettingsView.swift` · `FileSettingsView` | 修改 | 复用 `RuntimeFile.Platform.displayName(for:)` 并更新 footer 说明覆盖 DriverKit 自动配对 | 消除重复映射并向用户说明 DriverKit 依赖配对规则 | 3 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift` · `RuntimeEngineManager` | 修改 | 新增 `DriverKitCacheLaunching` 接缝；启动登记待唤醒的 `driverKitCacheRuntimeEngine`；维持 Catalyst 在其前顺序；统一停放/唤醒（`needsFileEngineResume`、`beginResumingFileEngine`、`beginDriverKitCacheDemand` / `endDriverKitCacheDemand` / `prepareDriverKitCacheEngine` 支持 File Service 与进程内两种宿主、断连自愈与取消守卫）；`updateProxyServers` 跳过 `!isMirrorableToPeers`；`isBorrowingEngine` 排除 `.driverKitCache` | 实现按需拉起、闲置停放、独立 CLI 懒加载、断连恢复与镜像隔离 | 4 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift` · `RuntimeEngineManager` | 修改 | 新增 `DriverKitCacheLaunching` 接缝；启动登记待唤醒的 `driverKitCacheRuntimeEngine`；维持 Catalyst 在其前顺序；统一停放/唤醒（`needsFileEngineResume`、`beginResumingFileEngine`、`beginDriverKitCacheDemand` / `endDriverKitCacheDemand` / `prepareDriverKitCacheEngine` 支持 File Service 与进程内两种宿主、同步并发去重 `inFlightFileReadGenerationsByEngineID`、同步守卫 `suspendFileEngine`、断连前 `stop()` 自愈、终止竞态守卫与独立 CLI 保留 `engineID`）；`updateProxyServers` 跳过 `!isMirrorableToPeers`；`isBorrowingEngine` 排除 `.driverKitCache` | 实现按需拉起、并发安全、闲置停放、独立 CLI 懒加载、断连恢复与镜像隔离 | 4 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager+PlatformServices.swift` · `DriverKitCacheLaunching` | 修改 | 提供 `.live` 实现：macOS 下调用 `RuntimeDriverKitSharedCache.runtimeFile()` 与 `RuntimeFileService.credential(for:)` | 隔离平台实现，保持管理器跨平台可编译 | 4 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Main/MainViewModel.swift` · `MainViewModel` | 修改 | `switchSource` 对已停放引擎改调 `beginResumingFileEngine(engine)` 再切换与等待；`isLoadFrameworksEnabled` 与 `frameworksSelected` 禁用 `.driverKitCache` | 切换 **My Mac (DriverKit)** 时立刻显示窗口并按需唤醒，禁用 Load Frameworks | 5 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Content/ContentPlaceholderViewModel.swift` · `ContentPlaceholderViewModel` | 修改 | `placeholders(for:)` 同时为 `.driverKitCache` 在初始化/连接期间展示 `Reading "My Mac (DriverKit)"…` | 按需拉起读取期间给出与其他文件一致的加载提示 | 5 |
@@ -122,7 +123,7 @@
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Model/CommandResult.swift` · `SourceKind` | 修改 | 新增 `case driverKit` | `sources` 输出与 JSON schema 表达 DriverKit 来源 | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Model/SourceSelector.swift` · `SourceSelector` | 修改 | 新增 `case driverKit`，解析 `"driverkit"` / `"driverkitcache"`，输出 `"driverkit"` | 支持 `--source driverkit` | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift` · `SourceCatalog` / `RuntimeEngineManagerCatalog` | 修改 | `SourceKind(source:)` 与 `SourceSelector.selector(for:)` 映射 `.driverKitCache`；协议新增 `prepare(_:)`、`beginUsing(_:)` 与 `endUsing(_:)`，实现类对 `.driverKitCache` 按需唤醒并维护活跃租约 | 打通 `sources` 列出、按需唤醒与活跃 CLI 租约（兼顾 App 宿主与独立 CLI） | 6 |
-| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceResolving.swift`, `EngineManagerSourceResolver.swift` & `CommandExecutor.swift` | 修改 | `SourceResolving` 新增 `acquire(_:)` / `release(_:)`，`EngineManagerSourceResolver` 实现租约配对、支持 `.driverKit` 解析并在 `detach` 中拒绝分离，`CommandExecutor` 全部引擎命令经 `withEngine(for:)` 在命令结束时归还租约 | 首次 `--source driverkit` 自动拉起、长耗时命令中途不被停放且异常/取消必定释放租约 | 6 |
+| `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/Execution/SourceResolving.swift`, `EngineManagerSourceResolver.swift` & `CommandExecutor.swift` | 修改 | `SourceResolving` 新增 `acquire(_:)` / `release(_:)`，`EngineManagerSourceResolver` 实现租约配对、支持 `.driverKit` 解析（透传 `CancellationError`）并在 `detach` 中拒绝分离，`CommandExecutor` 全部引擎命令经 `withEngine(for:)` 在命令结束时归还租约 | 首次 `--source driverkit` 自动拉起、长耗时命令中途不被停放、取消语义准确且异常必定释放租约 | 6 |
 | `RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/CommandLine/GlobalOptions.swift` & `Subcommands.swift` | 修改 | `--source` 选项说明与 `sources` 子命令说明补充 `driverkit` | 命令行 `--help` 文档同步 | 6 |
 | `AgentPlugins/runtime-viewer/{skills/runtime-viewer-cli/SKILL.md,.claude-plugin/plugin.json,.codex-plugin/plugin.json}` | 修改 | 补充 `--source driverkit` 与按需宿主说明，插件版本升至 `1.9.0` | 遵守仓库 `AGENTS.md` 插件与 CLI 表面同步更新规定 | 7 |
 | `Documentations/Wiki/Runtime-Sources.md`, `Opening-Files.md`, `Command-Line-Interface.md`, `Indexing-and-Derived-Data.md` & `Documentations/Guides/{FileMode,CommandLineInterface}.md` | 修改 | 补充 **My Mac (DriverKit)**、`.dext` 自动配对、`--source driverkit` 与派生数据说明 | 文档与代码同批同步（仓库 `AGENTS.md` 规定） | 7 |
@@ -140,7 +141,7 @@ RuntimeViewerCommunication
           ▼
 RuntimeViewerCore (+ Injection + CrossReferences)
   [+] RuntimeDriverKitSharedCache
-  │     ├─ mainFileURL()        (derive from FullDyldCache.host, fallback dyld dirs)
+  │     ├─ mainFileURL()        (derive from dyld_shared_cache_file_path(), cached once, fallback dyld dirs)
   │     ├─ cachedHost           (shared FullDyldCache opening)
   │     └─ runtimeFile()        (RuntimeFile(.dyldSharedCache, "DriverKit Shared Cache"))
   [~] RuntimeFile               (+ DependencyCache.systemDriverKitDyldSharedCache, Platform.displayName)
@@ -152,14 +153,14 @@ RuntimeViewerCore (+ Injection + CrossReferences)
           ▼
 RuntimeViewerPackages
   [~] Settings.File             (defaultDependencyCache pairs "driverKit" -> .systemDriverKitDyldSharedCache)
-  [~] RuntimeEngineManager      (+ DriverKitCacheLaunching, suspended system engine, demand resume, no proxy)
+  [~] RuntimeEngineManager      (+ DriverKitCacheLaunching, suspended at launch, demand lease, in-flight dedupe, no proxy)
   [~] RuntimeFileDependencyCaches / RuntimeFileOpener / RuntimeFileEngineParking
   [~] MainViewModel / ContentPlaceholderViewModel / RuntimeEngineIconProvider / RuntimeEngineSymbol
           │
           ▼
 RuntimeViewerCommandLine
-  [~] SourceKind / SourceSelector           (+ .driverKit / "--source driverkit")
-  [~] SourceCatalog / EngineManagerSourceResolver  (+ prepare(_:) demand wakeup for App & standalone host)
+  [~] WireMessage (v6) / SourceKind / SourceSelector (+ .driverKit / "--source driverkit")
+  [~] SourceCatalog / SourceResolving / CommandExecutor (+ beginUsing/endUsing, acquire/release lease, CancellationError)
 ```
 
 ### 2. 按需拉起、闲置停放与双宿主数据流
@@ -180,10 +181,12 @@ Path A — User picks "My Mac (DriverKit)" in Source Picker
     └─ RuntimeFileEngineParking (30s grace)     ──▶ suspendFileEngine() -> XPC instance exits
 
 Path B — CLI: `runtime-viewer-cli --source driverkit ...`
-  EngineManagerSourceResolver.resolve(.driverKit)
-    └─ !engine.state.isReady -> catalog.prepare(engine)
-         ├─ App Host:        resumeFileEngine() -> File Service instance + 30s unoccupied idle parking
-         └─ Standalone CLI:  RuntimeEngine(reading: file, source: .driverKitCache) in-process (cached until host exits)
+  CommandExecutor.withEngine(for: .driverKit)
+    └─ EngineManagerSourceResolver.acquire(.driverKit) -> catalog.beginUsing(engine)
+         ├─ App Host:        beginDriverKitCacheDemand() -> File Service (deduped) + active lease
+         │                     └─ defer release() -> endDriverKitCacheDemand() -> 30s idle parking if unoccupied
+         └─ Standalone CLI:  RuntimeEngine(reading: file, source: .driverKitCache, engineID: placeholderID)
+                               └─ replaces placeholder with same engineID, stays ready until host exits
 
 Path C — File Mode opens a `.dext`
   RuntimeFile(contentsOf: dextURL) -> platform = driverKit
@@ -311,6 +314,18 @@ extension RuntimeEngineManager {
         static let unavailable = Self(locateCache: { nil }, credential: { _ in nil })
     }
 
+    public enum DriverKitCacheDemandActivity: Sendable {
+        case began(RuntimeEngine)
+        case ended(RuntimeEngine)
+    }
+
+    /// Whether a file-backed engine needs a fresh file service instance
+    /// (suspended or disconnected, with no read already queued or in flight).
+    public func needsFileEngineResume(_ engine: RuntimeEngine) -> Bool
+
+    /// Whether at least one on-demand CLI lease is currently active.
+    public var hasActiveDriverKitCacheDemand: Bool { get }
+
     /// Starts a suspended or disconnected file-backed engine (a file engine or
     /// the built-in DriverKit cache engine) without waiting for the read to finish.
     public func beginResumingFileEngine(_ engine: RuntimeEngine) throws
@@ -332,13 +347,20 @@ extension RuntimeEngineManager {
 }
 ```
 
-- `driverKitCacheRuntimeEngine` 存储在 `systemRuntimeEngines` 中，并同步纳入 `isManagedByFileService(_:)` 判定（替代原先仅判断 `fileRuntimeEngines.contains` 的四处检查：`file(of:)`、`suspendFileEngine(_:)`、`startResuming(_:)`、`fileReadFailed(...)`）。
+- `driverKitCacheRuntimeEngine` 存储在 `systemRuntimeEngines` 中，并经 `isFileBackedEngine(_:)` 统一纳入文件服务生命周期（覆盖 `file(of:)`、`needsFileEngineResume(_:)`、`suspendFileEngine(_:)`、`startResuming(_:)`、`startReadingFile(...)`、`fileReadFailed(...)`）。
+- 并发唤醒去重与断连自愈：`startReadingFile` 在主线程同步递增 `nextFileReadGeneration` 并登记 `inFlightFileReadGenerationsByEngineID[engine.engineID]`；`needsFileEngineResume` 与 `ensureDriverKitCacheEngineReady` 命中在途代际时直接等待同一读取任务，不重复创建 File Service 实例。意外断连后重连前会先 `await engine.stop()` 清理旧连接及重连任务；在 `previousOperation` 之后与 `connect` 之后均复核 `isFileBackedEngine(engine)`，若中途已被终止则立刻 `stop()` 并抛 `CancellationError`。
+- 停放竞态守卫：`suspendFileEngine(_:)` 在 `@MainActor` 上同步检查 `engine.state != .localOnly && !hasActiveDriverKitCacheDemand` 后立即写入 `suspendedFileEngineIDs`，无中间挂起点，杜绝将执行中的 CLI 命令或刚切入的窗口中途断连。
 - `fileReadFailed` 对 `driverKitCacheRuntimeEngine` 始终按 `isFirstRead == false` 处理：重新置回 suspended 并 `stop()`，保留系统来源条目不删除。
-- `prepareDriverKitCacheEngine()` 在无 File Service 凭证（独立 CLI）时，若尚未就绪则在后台 `Task.detached` 执行 `try RuntimeEngine(reading: file, source: .driverKitCache)` 并 `connect()`，随后把 `systemRuntimeEngines` 中的占位引擎替换为就绪实例（序列化在同一操作队列上，防止并发 CLI 命令重复读取）。
+- `ensureDriverKitCacheEngineReady()` 在无 File Service 凭证（独立 CLI）时，在后台 `Task.detached` 以 `try RuntimeEngine(reading: file, source: .driverKitCache, engineID: placeholderEngineID)` 进程内读取并 `connect()`，保持原占位引擎的 `engineID` 不变（使先前 `sources` 返回的 `engine:<id>` 持续有效），经 `inProcessDriverKitReadTask` 合并并发调用并在异步点后复核取消与终止状态，再替换 `systemRuntimeEngines` 中的占位实例。
 
 ### 5. `RuntimeViewerCommandLine` 接入
 
 ```swift
+// WireMessage.swift
+public enum CommandLineProtocol {
+    public static let version = 6
+}
+
 // SourceKind (CommandResult.swift)
 public enum SourceKind: String, Codable, Sendable, Hashable, CaseIterable {
     case local
@@ -362,8 +384,9 @@ public enum SourceSelector: Hashable, Sendable {
 }
 ```
 
-- `SourceCatalog` 协议新增 `@MainActor func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine`（默认返回 `engine`）。
-- `EngineManagerSourceResolver.resolve(_ selector:)` 在 `Self.lookup(selector, in: snapshot)` 命中 `.found(let engine)` 且 `!engine.state.isReady`、且 `engine.source == .driverKitCache` 时，直接调用 `try await catalog.prepare(engine)` 返回就绪引擎，跳过无意义的 `startupGracePeriod` 空轮询。
+- `SourceCatalog` 协议新增 `@MainActor func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine`、`beginUsing(_ engine:)` 与 `endUsing(_ engine:)`（默认实现透传/空操作）；`RuntimeEngineManagerCatalog` 在 `engine.source == .driverKitCache` 时分别转发至 `prepareDriverKitCacheEngine()`、`beginDriverKitCacheDemand()` 与 `endDriverKitCacheDemand(for:)`。
+- `SourceResolving` 协议新增 `acquire(_ selector:)` 与 `release(_ engine:)`；`CommandExecutor` 所有涉及引擎的命令统一经 `withEngine(for:)` 获取并在 `defer` 中释放租约。
+- `EngineManagerSourceResolver.resolve(_ selector:holdsDemandLease:)` 命中 `.found(let engine)` 且 `engine.source == .driverKitCache` 时（无论当前停放、断连还是已就绪），按 `holdsDemandLease` 调用 `catalog.beginUsing(engine)` 或 `catalog.prepare(engine)`：既跳过 `startupGracePeriod` 空等，又保证已就绪引擎同样获得活跃 CLI 租约；若过程中抛出 `CancellationError` 则直接向上透传，不包装为 `.sourceUnavailable`。
 
 ## 影响
 
@@ -409,7 +432,7 @@ public enum SourceSelector: Hashable, Sendable {
      - `.systemDriverKitDyldSharedCache` 令 `RuntimeFileImageCatalog` 挂载 `"DriverKit Shared Cache"` 依赖镜像并设置 `.dyldSharedCache(path:)` 搜索路径；`RuntimeFile.Platform.displayName` 将 `"driverKit"` 呈现为 `"DriverKit"`
      - `RuntimeDerivedDataSystemIdentity.currentDriverKit()` 生成带本机 build 的目录名，且 `RuntimeDerivedDataMaintenance.cleanUp` 在同 build 保留、跨 build 清理、对 `File-driverKit-*` 豁免
    - 验收：运行 `queued-build swift test --scratch-path /Volumes/DerivedData/Agents.noindex/antigravity/SwiftPM/RuntimeViewerCore --filter 'RuntimeDriverKitSharedCacheTests|FileEngineTests|FileDerivedDataIdentityTests|RuntimeDerivedDataIdentityTests|RuntimeDerivedDataMaintenanceTests'`（官方与开源双配置） → 退出码 0，涵盖真实本机 DriverKit cache 读取与 `.dext` 配对测试全绿
-   - 证据：Ultra 上开源配置跑上述筛选退出码 0（68s，45+2 共 47 条测试全绿）；官方配置（`--traits SwiftDisassembler`，按 `RuntimeViewer-Debug.xcworkspace` 锁定 `swift-disassembler` pin 并在结束还原 `Package.resolved`）跑步骤 1+2 筛选退出码 0（1m46s，11 个套件共 101 条测试全绿）。
+   - 证据：Ultra 上开源配置最新回归跑 `RuntimeDriverKitSharedCacheTests`（7 条，含 `mainFileURLIsCachedWithoutReopeningHostSharedCache`）+ `RuntimeSourceTests` + `RuntimeBookmarkScopeIdentityRawValueTests` + `FileEngineTests` + `FileDerivedDataIdentityTests` + `RuntimeDerivedDataIdentityTests` + `RuntimeDerivedDataMaintenanceTests`，退出码 0（`RuntimeViewerCoreTests` 6 套件 53 条 67.422s + `RuntimeViewerCommunicationTests` 3 套件 39 条 0.001s，共 92 条全绿）；官方配置（`--traits SwiftDisassembler`，按 `RuntimeViewer-Debug.xcworkspace` 锁定 `swift-disassembler` pin 并在结束还原 `Package.resolved`）跑步骤 1+2 筛选退出码 0（1m46s，11 个套件共 101 条测试全绿）。
 
 C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（已完成） —— 依赖：步骤 1、2
    - 验收：在 `RuntimeViewerCore` 跑完整测试集（不带 trait 与带 `--traits SwiftDisassembler` 各一遍，随后还原 `Package.resolved`） → 两次退出码均为 0
@@ -432,7 +455,7 @@ C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（
      - `suspendFileEngine` 能停放 `.driverKitCache` 并保留条目；`prepareDriverKitCacheEngine()` 在 File Service 宿主下唤醒并触发无窗口闲置停放事件，在无 File Service 宿主（独立 CLI）下进程内读取并就绪
      - `updateProxyServers` 跳过 `!isMirrorableToPeers` 引擎，`updateSharedCacheOwners` 不向 `.driverKitCache` 分配 macOS 共享缓存归属
    - 验收：运行 `RuntimeViewerPackages` 中 `DriverKitCacheEngineManagementTests` 与 `FileEngineManagementTests` → 退出码 0，全绿
-   - 证据：Ultra 上跑 `DriverKitCacheEngineManagementTests|FileEngineManagementTests|SystemEngineLaunchTests|RuntimeEngineManagerDeviceConfigurationTests|SharedCacheOwnersWiringTests`，退出码 0（7 个套件共 26 条测试全绿，7.902s）。
+   - 证据：Ultra 上最新回归跑 `DriverKitCacheEngineManagementTests`（12 条，含 `demandLeasesTrackActivityAndReferenceCount`、`prepareRecoversAfterUnexpectedFileServiceDisconnect`、`terminatingDuringInProcessReadDoesNotResurrectEngine`、`concurrentWakeupsSpawnSingleFileServiceInstance`、`suspendWhileDemandLeaseIsActiveIsIgnored`、`terminatingDuringFileServiceWakeupStopsEngine`）+ `FileEngineManagementTests` + `SystemEngineLaunchTests` + `RuntimeEngineManagerDeviceConfigurationTests`，退出码 0（`RuntimeViewerEngineManagementTests` 6 个套件共 30 条测试全绿，7.180s）。
 
 5. **AppCore 与 AppUI 接入（切换唤醒、占位提示、Dependency Cache 菜单、停放与图标）**（已完成） —— 改动地图步骤 5 的 9 个文件（`MainViewModel`、`ContentPlaceholderViewModel`、`RuntimeFileDependencyCaches`、`RuntimeFileOpener`、`RuntimeFileEngineParking`、`SidebarRootViewModel`、`RuntimeEngine+ImageIndexing`、`RuntimeEngineIconProvider`、`RuntimeEngineSymbol` 及对应测试）
    - 依赖：步骤 3、4
@@ -442,7 +465,7 @@ C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（
      - `RuntimeFileEngineParking` 在窗口全部离开或 CLI 无窗口唤醒 30 秒后自动停放 `.driverKitCache`
      - `RuntimeEngineIconProvider` 为 `.driverKitCache` 提供本机设备图标，`RuntimeEngineSymbol` 返回 `localDeviceSymbol`
    - 验收：运行 `RuntimeViewerPackages` 中 `DriverKitAppCoreTests|MainViewModelLoadFrameworksTests|ContentPlaceholderViewModelTests|RuntimeFileEngineParkingTests|RuntimeFileOpenerTests|RuntimeEngineSymbolTests|RuntimeEngineIconProviderTests|AppCoreBoundaryTests|CrossPlatformSourceGuardTests` → 退出码 0，全绿
-   - 证据：Ultra 上跑上述筛选，退出码 0（`RuntimeViewerAppUITests` 2 套件 8 条测试 0.168s 全绿，`RuntimeViewerAppCoreTests` 7 套件 35 条测试 8.362s 全绿，含边界与跨平台守卫）。
+   - 证据：Ultra 上最新回归跑上述筛选，退出码 0（`RuntimeViewerAppUITests` 2 套件 8 条测试 0.193s 全绿，`RuntimeViewerAppCoreTests` 8 套件 41 条测试 31.011s 全绿，含 `RuntimeFileEngineParkingTests` 7 条与边界/跨平台守卫）。
 
 6. **命令行工具 `runtime-viewer-cli` 支持 `--source driverkit`**（已完成） —— 改动地图步骤 6 的全部文件（`WireMessage`、`CommandResult`、`SourceSelector`、`SourceCatalog`、`EngineManagerSourceResolver`、`GlobalOptions`、`Subcommands` 及 `SourceCatalogTests`、`SourceCommandTests`、`ProtocolCodingTests`、`CrossReferenceCommandTests`）
    - 依赖：步骤 4、5
@@ -450,22 +473,31 @@ C1. **检查点：Core 层端到端读取本机 DriverKit cache 与 `.dext`**（
      - `SourceSelector("driverkit")` 与 `SourceSelector("driverkitcache")` 均解析为 `.driverKit`，文本形式为 `"driverkit"`；CLI 协议版本升至 6
      - `sources` 在本机分组下输出 `driverkit` 行；`--source driverkit` 首次调用自动触发 `catalog.prepare(engine)` 拉起并返回镜像与类型结果；`detach driverkit` 返回错误拒绝分离
    - 验收：运行 `RuntimeViewerCommandLine` 全套测试，并用编出的 `runtime-viewer-cli` 在本机实测 `sources` 与 `images --source driverkit --query DriverKit` → 退出码 0，输出含 `driverkit` 来源与 `/System/DriverKit/System/Library/Frameworks/DriverKit.framework/DriverKit`
-   - 证据：Ultra 上 `RuntimeViewerCommandLine` 全套测试退出码 0（22 个套件共 151 条测试全绿，27.187s）；编出 `runtime-viewer-cli` 在隔离临时 `--host-directory` 下实测 `sources` 列出 `driverkit`（`My Mac (DriverKit)`）、`images --source driverkit --query DriverKit` 命中 `/System/DriverKit/System/Library/Frameworks/DriverKit.framework/DriverKit`、`types` 与 `interface Swift.Optional --image libswiftCore` 正常输出真实 DriverKit Swift 类型与声明、`detach driverkit` 正确报 `[invalidArgument]` 拒绝。
+   - 证据：Ultra 上 `RuntimeViewerCommandLine` 全套测试退出码 0（22 个套件共 153 条测试全绿，26.807s，含 `commandExecutorBalancesDriverKitDemandLease` 与 `driverKitPreparationCancellationMapsToCancelled`），官方配置（`--traits SwiftDisassembler`）交叉引用与来源测试同样全绿；编出 `runtime-viewer-cli` 在隔离临时 `--host-directory` 下实测 `sources` 列出 `driverkit`（`My Mac (DriverKit)`）、`images --source driverkit --query DriverKit` 命中 `/System/DriverKit/System/Library/Frameworks/DriverKit.framework/DriverKit`、`types` 与 `interface Swift.Optional --image libswiftCore` 正常输出真实 DriverKit Swift 类型与声明、`detach driverkit` 正确报 `[invalidArgument]` 拒绝。
 
-7. **文档与 Wiki 同步**（已完成） —— 改动地图步骤 7 的 6 份文档（`Documentations/Wiki/{Runtime-Sources,Opening-Files,Command-Line-Interface,Indexing-and-Derived-Data}.md` 与 `Documentations/Guides/{FileMode,CommandLineInterface}.md`）
+7. **文档、Wiki 与 AgentPlugin 同步**（已完成） —— 改动地图步骤 7 的 6 份文档（`Documentations/Wiki/{Runtime-Sources,Opening-Files,Command-Line-Interface,Indexing-and-Derived-Data}.md` 与 `Documentations/Guides/{FileMode,CommandLineInterface}.md`）及 `AgentPlugins/runtime-viewer/{skills/runtime-viewer-cli/SKILL.md,.claude-plugin/plugin.json,.codex-plugin/plugin.json}`（版本 `1.8.0` → `1.9.0`）
    - 依赖：步骤 5、6
    - 行为：
-     - 用户手册与使用指南完整反映 **My Mac (DriverKit)**、`.dext` 自动配对、`--source driverkit` 与派生数据行为，Wiki 内部链接全部有效
-   - 验收：检查 Wiki 内部链接无失效并核对 `git diff Documentations/` → 链接检查通过，无遗漏项
-   - 证据：Python 校验 4 份 Wiki 的 52 条内部页名与锚点链接，0 错误；6 份文档均已同步并提交。
+     - 用户手册、使用指南与 `runtime-viewer` CLI skill 完整反映 **My Mac (DriverKit)**、`.dext` 自动配对、`--source driverkit`、CLI 协议 v6 与派生数据行为，Wiki 内部链接全部有效
+   - 验收：检查 Wiki 内部链接无失效并核对 `git diff Documentations/ AgentPlugins/` → 链接检查通过，无遗漏项
+   - 证据：Python 校验 4 份 Wiki 的 52 条内部页名与锚点链接，0 错误；6 份文档与 `AgentPlugins/runtime-viewer`（`1.9.0`）均已同步并提交。
 
-C2. **检查点：全量构建与真实场景端到端验收** —— 依赖：步骤 1–7
+C2. **检查点：全量构建与真实场景端到端验收**（已完成） —— 依赖：步骤 1–7
    - 验收：按项目配方完成 App 构建（Tuist / 原生工程验证通过）与三个包的测试，在独立 CLI 实测 `runtime-viewer-cli sources`、`images --source driverkit`、`types --source driverkit --image libswiftCore`、`interface Swift.Optional --source driverkit --image libswiftCore`，并确认 App 内切换 **My Mac (DriverKit)** 与打开 `.dext` 文件正常 → 全部退出码 0、真实数据输出正确；界面手测项若未启动用户桌面 App 则明确标注「要你看」
-   - 证据：
+   - 证据：Ultra 上最新一次完整回归与构建（`r2-fixes-verify`，对应最新代码提交，总耗时 3m41s）全部退出码 0：
+     - `RuntimeViewerCore` 开源回归 92/92 通过（6 套件 53 条 + 3 套件 39 条），加官方 `--traits SwiftDisassembler` 101/101 通过。
+     - `RuntimeViewerPackages` 回归 99/99 通过（Settings 20 + EngineManagement 30 + AppUI 8 + AppCore 41）。
+     - `RuntimeViewerCommandLine` 全量 153/153 通过（22 套件），独立 CLI 真实端到端 5 条命令全部通过。
+     - `RuntimeViewer-Tuist.xcworkspace` scheme `RuntimeViewer macOS`（Debug，官方配置，四个本地包启用 `SwiftDisassembler`）`BUILD SUCCEEDED`（30.615s）。
+     - 桌面 GUI 交互（工具栏切换 **My Mac (DriverKit)** 与文件模式打开 `.dext` 验证 Dependency Cache 子菜单）未启动用户桌面 App，留待用户在本地合入后的常驻检出中人工目视核验。
 
 ## 实测结果
 
-实现后填写。
+- **本机缓存发现与零重开开销（macOS 27.2，Apple Silicon）**：`RuntimeDriverKitSharedCache.mainFileURL()` 经 `dyld_shared_cache_file_path()` 推导出 `/System/Volumes/Preboot/Cryptexes/OS/System/DriverKit/System/Library/dyld/dyld_shared_cache_arm64e`（单文件 25.5 MB，66 个镜像，无 subcache），进程级缓存后连续调用 1,000 次耗时远低于 5 ms（零文件打开与零 `mmap`）。
+- **真实镜像与 `.dext` 解析**：经 `RuntimeEngine(reading:source: .driverKitCache)` 读取本机缓存列出全部 66 个镜像，成功解析 `DriverKit` 的 C++ 类与 `libswiftCore` 的 Swift 类型；打开 `/System/Library/DriverExtensions/com.apple.DriverKit-AppleUSBFTDI.dext` 自动配对 `.systemDriverKitDyldSharedCache` 并挂载 `"DriverKit Shared Cache"` 依赖镜像。
+- **独立 CLI 实测**：在隔离 `--host-directory` 下，`runtime-viewer-cli sources` 列出 `driverkit`（`My Mac (DriverKit)`）；`images --source driverkit --query DriverKit` 命中 `/System/DriverKit/System/Library/Frameworks/DriverKit.framework/DriverKit`；`types --source driverkit --image libswiftCore` 与 `interface Swift.Optional --source driverkit --image libswiftCore` 返回完整 Swift 类型与声明；`detach driverkit` 返回 `[invalidArgument]` 拒绝分离。
+- **自动化测试与构建**：三包最新回归合计 344 条测试全绿（Core 92 开源 + 101 官方、Packages 99、CLI 全量 153），Tuist `RuntimeViewer macOS`（Debug，官方配置）构建成功（30.615s）。
+- **未测项**：未启动用户桌面 App 做交互式点击与目视检查，已留待本地合入后验收。
 
 ## 后续项
 
@@ -482,3 +514,5 @@ C2. **检查点：全量构建与真实场景端到端验收** —— 依赖：�
 | 2026-12-21 | 形态、生命周期与 CLI 拍板 | 选定「独立系统来源 **My Mac (DriverKit)** + 文件模式自动配对 `.dext`」、采用「按需拉起 + 闲置 30 秒停放」、并同步支持 `runtime-viewer-cli` 的 `--source driverkit`。否决了「仅增强文件模式」（日常看本机 DriverKit 框架仍不直观）、「并入 My Mac 侧栏」（需把进程内 `MachOImage` 引擎改造成混合目录，复杂度高）和「随 App 启动常驻」（多数会话用不到，不该常驻额外进程与内存）。 |
 | 2026-12-21 | 来源建模与边界决定 | 新增 `RuntimeSource.driverKitCache` 而非复用 `.file`：避免图标、书签作用域、CLI `SourceKind` 靠路径猜测，且通过 `isMirrorableToPeers = false` 保持线协议兼容。手动用 File › Open… 打开本机 DriverKit cache 文件时不拦截重定向，维持文件模式语义正交。 |
 | 2026-12-21 | Accepted | 用户批准，开始实现；实现方式选定在当前会话直接完成（不每步派 subagent），按带验收步骤推进。 |
+| 2026-12-21 | 多轮自审与回归修复 | 独立审查发现并修复多处并发与边界缺陷：改用 `dyld_shared_cache_file_path()` 进程级缓存避免重开 macOS 共享缓存、CLI 引入活跃租约（`beginUsing`/`endUsing` 与 `acquire`/`release`）防止长命令中途停放、同步去重并发唤醒并实现断连前 `stop()` 自愈、消除 `suspendFileEngine` 异步挂起窗口与终止竞态、独立 CLI 保留占位 `engineID`、透传 `CancellationError`、同步 `AgentPlugins/runtime-viewer` 至 `1.9.0` 并补齐所有永久回归测试。 |
+| 2026-12-21 | 文档同步与阶段完成 | 全部 7 步与 C1/C2 检查点已通过；已同步 4 篇 Wiki、2 份使用指南与 CLI 插件文档，评估确认无需新增独立使用指南或术语表条目。提案保持 `In Progress` 与未编号状态，准备先本地合入常驻检出供用户试用，正式编号与收尾留待 `finish-feature`。 |

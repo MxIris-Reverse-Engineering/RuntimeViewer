@@ -180,7 +180,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> 支持本机 DriverKit dyld shared cache</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-21</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>draft-driverkit-cache-support.md</code></dd></div>
@@ -190,7 +190,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <nav class="toc" aria-label="目录">
   <ol>
     <li><a href="#summary">摘要</a></li>
-    <li><a href="#decide">要你定</a></li>
+    <li><a href="#status-note">当前进展</a></li>
     <li><a href="#architecture">架构图</a></li>
     <li><a href="#map">改动地图</a></li>
     <li><a href="#design">详细设计</a></li>
@@ -207,16 +207,17 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="summary">
   <h2>摘要</h2>
-  <p>在 macOS 上原生支持本机的 DriverKit dyld shared cache：工具栏来源选择器的本机分组下新增 <strong>My Mac (DriverKit)</strong>（与 <strong>My Mac</strong>、<strong>My Mac (Mac Catalyst)</strong> 并列），启动时不占内存，切过去再按需读取、所有窗口离开 30 秒后自动释放进程。文件模式下打开 <code>.dext</code> 等 DriverKit 二进制时自动配对本机 DriverKit cache，并在 Dependency Cache 菜单提供本机选项。命令行工具 <code>runtime-viewer-cli</code> 同步在 <code>sources</code> 中列出该来源并支持 <code>--source driverkit</code>。</p>
+  <p>在 macOS 上原生支持本机的 DriverKit dyld shared cache：工具栏来源选择器的本机分组下新增 <strong>My Mac (DriverKit)</strong>（与 <strong>My Mac</strong>、<strong>My Mac (Mac Catalyst)</strong> 并列），启动时不占内存，切过去再按需读取、所有窗口离开 30 秒后自动释放进程。文件模式下打开 <code>.dext</code> 等 DriverKit 二进制时自动配对本机 DriverKit cache，并在 Dependency Cache 菜单提供本机选项。命令行工具 <code>runtime-viewer-cli</code> 同步在 <code>sources</code> 中列出该来源并支持 <code>--source driverkit</code>（协议 v6）。</p>
 </section>
 
-<section id="decide">
-  <h2>要你定</h2>
-  <div class="callout">
-    <p class="callout-title">待批准进入实现</p>
-    <ol>
-      <li>确认本提案的设计范围、命名与四条默认假设（显示名 <code>My Mac (DriverKit)</code>、侧栏根节点 <code>DriverKit Shared Cache</code>、手动 File › Open… 不重定向、交叉引用暂不开放），批准后将状态置为 <code>Accepted</code> 并按带验收的落地步骤开始实现。</li>
-    </ol>
+<section id="status-note">
+  <h2>当前进展</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">实现与多轮自审已完成，待用户试用后正式收尾</p>
+    <ul>
+      <li>全部 7 个落地步骤及检查点 C1、C2 已完成并通过自动化回归测试与官方配置 Tuist App 构建。</li>
+      <li>提案按约定保持 <code>In Progress</code> 与未编号状态；代码先在本地合入常驻检出（不推送 <code>next</code>）供人工核验桌面界面效果，确认无误后再经 <code>finish-feature</code> 编号与正式收尾。</li>
+    </ul>
   </div>
 </section>
 
@@ -245,7 +246,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <text class="group-label" x="28" y="134">RuntimeViewerCore (+ RuntimeViewerInjection + RuntimeViewerCrossReferences)</text>
     <rect class="box-added" x="28" y="144" width="300" height="48" rx="6"/>
     <text x="40" y="163">RuntimeDriverKitSharedCache</text>
-    <text class="caption" x="40" y="180">mainFileURL() · cachedHost · runtimeFile()</text>
+    <text class="caption" x="40" y="180">dyld_shared_cache_file_path() · cachedHost · runtimeFile()</text>
     <rect class="box-changed" x="344" y="144" width="308" height="48" rx="6"/>
     <text x="356" y="163">RuntimeFile &amp; RuntimeFileImageCatalog</text>
     <text class="caption" x="356" y="180">+ .systemDriverKitDyldSharedCache · Platform.displayName</text>
@@ -268,22 +269,22 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <text class="caption" x="40" y="357">canPairWithThisDevicesDriverKitCache</text>
     <rect class="box-changed" x="334" y="302" width="320" height="72" rx="6"/>
     <text x="346" y="322">RuntimeEngineManager</text>
-    <text class="caption" x="346" y="340">+ DriverKitCacheLaunching · suspended at launch</text>
-    <text class="caption" x="346" y="357">beginResumingFileEngine · prepareDriverKitCacheEngine</text>
+    <text class="caption" x="346" y="340">DriverKitCacheLaunching · demand leases · dedupe</text>
+    <text class="caption" x="346" y="357">sync suspend guard · termination guard · keep engineID</text>
     <rect class="box-changed" x="670" y="302" width="302" height="72" rx="6"/>
     <text x="682" y="322">AppCore &amp; AppUI</text>
-    <text class="caption" x="682" y="340">MainViewModel · Parking · DependencyCaches</text>
+    <text class="caption" x="682" y="340">MainViewModel · Parking (lease+window) · Menu</text>
     <text class="caption" x="682" y="357">Placeholder · IconProvider (.machine) · Symbol</text>
 
     <!-- CLI -->
     <rect class="group" x="14" y="402" width="972" height="84" rx="10"/>
-    <text class="group-label" x="28" y="422">RuntimeViewerCommandLine</text>
+    <text class="group-label" x="28" y="422">RuntimeViewerCommandLine (Protocol v6)</text>
     <rect class="box-changed" x="28" y="432" width="440" height="42" rx="6"/>
     <text x="40" y="450">SourceKind &amp; SourceSelector</text>
     <text class="caption" x="40" y="466">+ .driverKit · parses "driverkit" / "driverkitcache"</text>
     <rect class="box-changed" x="494" y="432" width="478" height="42" rx="6"/>
-    <text x="506" y="450">SourceCatalog &amp; EngineManagerSourceResolver</text>
-    <text class="caption" x="506" y="466">+ prepare(_:) demand wakeup for App Host &amp; Standalone CLI</text>
+    <text x="506" y="450">SourceCatalog / SourceResolving / CommandExecutor</text>
+    <text class="caption" x="506" y="466">beginUsing/endUsing · acquire/release · CancellationError</text>
 
     <!-- Arrows -->
     <path class="arrow" d="M 468 64 L 494 64"/>
@@ -319,14 +320,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <rect class="group" x="14" y="114" width="972" height="92" rx="10"/>
     <text class="group-label" x="28" y="134">Path B — CLI: runtime-viewer-cli --source driverkit</text>
     <rect class="box-changed" x="28" y="146" width="270" height="48" rx="6"/>
-    <text x="40" y="165">EngineManagerSourceResolver</text>
-    <text class="caption" x="40" y="182">!isReady -&gt; catalog.prepare(engine)</text>
+    <text x="40" y="165">CommandExecutor.withEngine</text>
+    <text class="caption" x="40" y="182">acquire() -&gt; catalog.beginUsing() / defer release()</text>
     <rect class="box-changed" x="340" y="140" width="290" height="28" rx="6"/>
-    <text x="352" y="159">App Host: wake File Service instance</text>
+    <text x="352" y="159">App Host: deduped File Service + lease</text>
     <rect class="box-added" x="668" y="140" width="304" height="28" rx="6"/>
-    <text x="680" y="159">30s unoccupied timer -&gt; suspend</text>
+    <text x="680" y="159">endDriverKitCacheDemand -&gt; 30s idle park</text>
     <rect class="box-changed" x="340" y="174" width="290" height="28" rx="6"/>
-    <text x="352" y="193">Standalone CLI: read in-process once</text>
+    <text x="352" y="193">Standalone CLI: read in-process (same ID)</text>
     <rect class="box-kept" x="668" y="174" width="304" height="28" rx="6"/>
     <text x="680" y="193">stays ready until headless host exits</text>
     <path class="arrow" d="M 298 162 L 340 154"/>
@@ -350,7 +351,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <path class="arrow" d="M 552 273 L 586 273"/>
   </svg>
   </div>
-  <p class="figure-caption">图 2：三条核心运行路径（App 窗口按需切换与停放、CLI 双宿主唤醒、文件模式打开 <code>.dext</code> 自动配对）。</p>
+  <p class="figure-caption">图 2：三条核心运行路径（App 窗口按需切换与停放、CLI 带活跃租约的双宿主唤醒、文件模式打开 <code>.dext</code> 自动配对）。</p>
 </section>
 
 <section id="map">
@@ -361,16 +362,16 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <tbody>
       <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeSource.swift</code> · <code>RuntimeSource</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>case driverKitCache</code>，实现描述、标识、相等/哈希与不可镜像规则</td><td>提供独立、稳定且线协议兼容的系统来源身份</td><td class="numeric">1</td></tr>
       <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCommunication/RuntimeCommunicator.swift</code> · <code>RuntimeCommunicator</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.driverKitCache</code> 走 <code>.xpcService</code> 凭证连接</td><td>连接专用 File Service 实例</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift</code> 等 6 处 Core / Injection / CrossReferences</td><td><span class="tag tag-changed">修改</span></td><td>转发模式、<code>RuntimeBookmarkScope</code>（<code>v1:driverKitCache::</code>）、搜索准备、禁用注入与交叉引用</td><td>补齐全部 <code>RuntimeSource</code> 穷举分支与能力边界</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift</code> · <code>RuntimeDriverKitSharedCache</code></td><td><span class="tag tag-added">新增</span></td><td>定位本机 DriverKit cache 主文件、进程共享打开 <code>cachedHost</code>、构造 <code>RuntimeFile</code></td><td>集中收口路径推导、映射复用与测试缝</td><td class="numeric">2</td></tr>
-      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift</code> &amp; <code>RuntimeEngine+File.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DependencyCache.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>init(reading:source:)</code></td><td>支持配对本机 DriverKit cache、修小写显示名并支持 CLI 进程内读</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift</code> 等 7 处 Core / Injection / CrossReferences</td><td><span class="tag tag-changed">修改</span></td><td>转发模式、<code>RuntimeBookmarkScope</code>（<code>v1:driverKitCache::</code>）、搜索准备、禁用加载诊断/注入与交叉引用</td><td>补齐全部 <code>RuntimeSource</code> 穷举分支与能力边界</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift</code> · <code>RuntimeDriverKitSharedCache</code></td><td><span class="tag tag-added">新增</span></td><td>优先经 <code>dyld_shared_cache_file_path()</code> 推导并进程级缓存（零文件打开与零 <code>mmap</code>），回退 dyld 标准目录；提供 <code>cachedHost</code> 与 <code>runtimeFile()</code></td><td>集中收口路径推导、映射复用与测试缝</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift</code> &amp; <code>RuntimeEngine+File.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DependencyCache.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>init(reading:source:engineID:hostInfo:)</code></td><td>支持配对本机 DriverKit cache、修小写显示名并支持 CLI 进程内读</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>处理 <code>.systemDriverKitDyldSharedCache</code>，加载 <code>cachedHost</code> 与依赖搜索路径</td><td>让 <code>.dext</code> 解析本机 DriverKit 框架依赖</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/RuntimeDerivedData*.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>driverKit.isThisMacsOwn = true</code>、新增 <code>currentDriverKit()</code> 并接入文件存储</td><td>按本机 build 共享语料并随系统更新清理</td><td class="numeric">2</td></tr>
       <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings+File.swift</code> &amp; <code>Settings+IndexingEngineReference.swift</code> &amp; <code>FileSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>默认自动配对本机 DriverKit cache、索引引用键、更新设置说明</td><td>打开 <code>.dext</code> 免配置即可配对</td><td class="numeric">3</td></tr>
-      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager*.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DriverKitCacheLaunching</code>、初始停放登记、顺序保证、双宿主唤醒、跳过 proxy 与共享缓存借用</td><td>实现零启动开销、按需拉起与闲置停放</td><td class="numeric">4</td></tr>
-      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/*</code> &amp; <code>RuntimeViewerAppUI/*</code>（7 文件）</td><td><span class="tag tag-changed">修改</span></td><td>切换唤醒、加载占位、Dependency Cache 选项、无窗口停放计时、本机设备图标与符号</td><td>打通 App 交互与视觉呈现</td><td class="numeric">5</td></tr>
-      <tr><td><code>RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/*</code>（6 文件）</td><td><span class="tag tag-changed">修改</span></td><td><code>SourceKind.driverKit</code>、<code>SourceSelector.driverKit</code>、<code>SourceCatalog.prepare(_:)</code> 与帮助文本</td><td>支持 <code>sources</code> 列出与 <code>--source driverkit</code> 按需唤醒</td><td class="numeric">6</td></tr>
-      <tr><td><code>Documentations/Wiki/*</code> &amp; <code>Documentations/Guides/*</code>（6 份文档）</td><td><span class="tag tag-changed">修改</span></td><td>同步用户手册与使用指南中的来源、文件配对、CLI 与派生数据条目</td><td>保持文档与实现同步</td><td class="numeric">7</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager*.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>DriverKitCacheLaunching</code>、初始停放登记、顺序保证、双宿主活跃租约唤醒、并发去重（<code>inFlightFileReadGenerationsByEngineID</code>）、同步停放与终止守卫、独立 CLI 保留 <code>engineID</code>、跳过 proxy 与共享缓存借用</td><td>实现零启动开销、并发安全、按需拉起与闲置停放</td><td class="numeric">4</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/*</code> &amp; <code>RuntimeViewerAppUI/*</code>（9 文件）</td><td><span class="tag tag-changed">修改</span></td><td>切换唤醒、加载占位、Dependency Cache 选项、窗口与 CLI 租约联合停放计时、本机设备图标与符号</td><td>打通 App 交互与视觉呈现</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeViewerCommandLine/Sources/RuntimeViewerCommandLineInterface/*</code>（9 文件）</td><td><span class="tag tag-changed">修改</span></td><td>协议升至 v6、<code>SourceKind.driverKit</code>、<code>SourceSelector.driverKit</code>、<code>SourceCatalog.beginUsing/endUsing</code>、<code>SourceResolving.acquire/release</code>、<code>CommandExecutor.withEngine</code>、透传 <code>CancellationError</code> 与帮助文本</td><td>支持 <code>sources</code> 列出、<code>--source driverkit</code> 按需唤醒与全命令周期租约</td><td class="numeric">6</td></tr>
+      <tr><td><code>Documentations/Wiki/*</code>、<code>Documentations/Guides/*</code>（6 份文档）与 <code>AgentPlugins/runtime-viewer/*</code>（<code>1.9.0</code>）</td><td><span class="tag tag-changed">修改</span></td><td>同步用户手册、使用指南与 CLI 插件 skill / 版本号</td><td>保持文档与实现同批同步</td><td class="numeric">7</td></tr>
     </tbody>
   </table>
   </div>
@@ -391,6 +392,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <span class="token-comment">// RuntimeViewerCore/Images/RuntimeDriverKitSharedCache.swift</span>
 <span class="token-keyword">public enum</span> <span class="token-type">RuntimeDriverKitSharedCache</span> {
     <span class="token-keyword">public static let</span> imageRootNodeName = <span class="token-string">"DriverKit Shared Cache"</span>
+    <span class="token-comment">// Computed once per process via dyld_shared_cache_file_path() without opening or mmapping cache files.</span>
     <span class="token-keyword">public static func</span> mainFileURL() -&gt; <span class="token-type">URL</span>?
     <span class="token-keyword">static func</span> mainFileURL(
         hostCacheURL: <span class="token-type">URL</span>?,
@@ -412,7 +414,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   </details>
 
   <details>
-    <summary>2. 引擎管理器按需拉起与 CLI 唤醒接缝</summary>
+    <summary>2. 引擎管理器按需拉起、活跃租约与 CLI 唤醒接缝</summary>
     <div class="details-body">
 <pre><code><span class="token-comment">// RuntimeViewerEngineManagement/RuntimeEngineManager.swift</span>
 <span class="token-keyword">extension</span> <span class="token-type">RuntimeEngineManager</span> {
@@ -422,17 +424,39 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <span class="token-keyword">static let</span> unavailable = <span class="token-type">Self</span>(locateCache: { <span class="token-keyword">nil</span> }, credential: { _ <span class="token-keyword">in nil</span> })
     }
 
+    <span class="token-keyword">public enum</span> <span class="token-type">DriverKitCacheDemandActivity</span>: <span class="token-type">Sendable</span> {
+        <span class="token-keyword">case</span> began(<span class="token-type">RuntimeEngine</span>)
+        <span class="token-keyword">case</span> ended(<span class="token-type">RuntimeEngine</span>)
+    }
+
+    <span class="token-keyword">public func</span> needsFileEngineResume(_ engine: <span class="token-type">RuntimeEngine</span>) -&gt; <span class="token-type">Bool</span>
+    <span class="token-keyword">public var</span> hasActiveDriverKitCacheDemand: <span class="token-type">Bool</span> { get }
     <span class="token-keyword">public func</span> beginResumingFileEngine(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">throws</span>
+    <span class="token-keyword">public func</span> beginDriverKitCacheDemand() <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>?
+    <span class="token-keyword">public func</span> endDriverKitCacheDemand(for engine: <span class="token-type">RuntimeEngine</span>)
     <span class="token-keyword">public func</span> prepareDriverKitCacheEngine() <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>?
-    <span class="token-keyword">public var</span> driverKitCacheDemandWakeups: <span class="token-type">AnyPublisher</span>&lt;<span class="token-type">RuntimeEngine</span>, <span class="token-type">Never</span>&gt; { get }
+    <span class="token-keyword">public var</span> driverKitCacheDemandActivity: <span class="token-type">AnyPublisher</span>&lt;<span class="token-type">DriverKitCacheDemandActivity</span>, <span class="token-type">Never</span>&gt; { get }
 }
 
-<span class="token-comment">// RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift</span>
+<span class="token-comment">// RuntimeViewerCommandLineInterface/Execution/SourceCatalog.swift &amp; SourceResolving.swift</span>
 <span class="token-keyword">public protocol</span> <span class="token-type">SourceCatalog</span>: <span class="token-type">Sendable</span> {
     <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> snapshot() -&gt; <span class="token-type">SourceCatalogSnapshot</span>
     <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> terminate(_ engine: <span class="token-type">RuntimeEngine</span>)
     <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> prepare(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> beginUsing(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>
+    <span class="token-macro">@MainActor</span> <span class="token-keyword">func</span> endUsing(_ engine: <span class="token-type">RuntimeEngine</span>)
+}
+
+<span class="token-keyword">public protocol</span> <span class="token-type">SourceResolving</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">func</span> resolve(_ selector: <span class="token-type">SourceSelector</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>
+    <span class="token-keyword">func</span> acquire(_ selector: <span class="token-type">SourceSelector</span>) <span class="token-keyword">async throws</span> -&gt; <span class="token-type">RuntimeEngine</span>
+    <span class="token-keyword">func</span> release(_ engine: <span class="token-type">RuntimeEngine</span>) <span class="token-keyword">async</span>
 }</code></pre>
+      <ul>
+        <li><strong>并发去重与断连自愈</strong>：<code>startReadingFile</code> 同步登记 <code>inFlightFileReadGenerationsByEngineID</code>，并发唤醒复等同一任务；断连重连前先 <code>stop()</code> 旧连接并在异步点前后守卫 <code>isFileBackedEngine(engine)</code>。</li>
+        <li><strong>停放竞态守卫</strong>：<code>suspendFileEngine</code> 同步校验 <code>engine.state != .localOnly &amp;&amp; !hasActiveDriverKitCacheDemand</code> 后立刻插入 <code>suspendedFileEngineIDs</code>，不让出 <code>@MainActor</code>。</li>
+        <li><strong>独立 CLI 保持 <code>engineID</code></strong>：进程内加载传 <code>engineID: placeholderEngineID</code>，确保先前 <code>sources</code> 返回的 <code>engine:&lt;id&gt;</code> 在加载后继续有效；解析器原样透传 <code>CancellationError</code> 映射为 <code>.cancelled</code>。</li>
+      </ul>
     </div>
   </details>
 </section>
@@ -446,7 +470,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li><strong>本机缓存文件</strong>：<code>/System/Volumes/Preboot/Cryptexes/OS/System/DriverKit/System/Library/dyld/dyld_shared_cache_arm64e</code>，单文件 25.5 MB（无 subcache），配 <code>.symbols</code>（3.7 MB）与 <code>.atlas</code>；<code>platform = 10</code>（<code>driverKit</code>）、<code>osVersion = 27.2.0</code>、共 66 个镜像，无 ObjC runtime（<code>objcOpts = 0</code>），以 C++ 与 Swift 镜像为主。</li>
         <li><strong>dyld 标准路径</strong>：AppleOSS <code>dyld/common/ProcessAtlas.cpp:864-881</code> 枚举 Cryptexes OS、<code>/private/preboot/...</code> 与 <code>/System/DriverKit/System/Library/dyld/</code>。</li>
         <li><strong>上游验证</strong>：<code>swift-section</code> 正常解析 <code>libswiftCore</code> 的 Swift 类型，<code>swift-disassembler</code> 正常识别 <code>DriverKit</code>（1,580 函数）与 <code>USBDriverKit</code>（182 函数）；<code>MachODependencies</code> 的 <code>SharedDyldCacheOpenings</code> 按 URL 复用映射，无需改上游。</li>
-        <li><strong>关键坑点</strong>：<code>RuntimeEngineManager.updateProxyServers(for:)</code> 需跳过不可镜像来源；<code>launchMacCatalystRuntimeEngine()</code> 需插在 DriverKit 来源前以维持顺序；App 充当 CLI 宿主在无窗口占用时唤醒 DriverKit 引擎后，需要 30 秒无窗口停放计时释放进程。</li>
+        <li><strong>关键坑点</strong>：<code>RuntimeEngineManager.updateProxyServers(for:)</code> 需跳过不可镜像来源；<code>launchMacCatalystRuntimeEngine()</code> 需插在 DriverKit 来源前以维持顺序；App 充当 CLI 宿主在无窗口占用时唤醒 DriverKit 引擎后，需要带活跃租约的 30 秒无窗口停放计时释放进程。</li>
       </ul>
     </div>
   </details>
@@ -455,7 +479,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="impact">
   <h2>影响</h2>
   <ul>
-    <li><strong>用户可见变化</strong>：本机分组新增 <strong>My Mac (DriverKit)</strong>（按需拉起、30 秒停放）；打开 <code>.dext</code> 自动配对本机 DriverKit cache 并在 Dependency Cache 菜单提供 <strong>This Mac's DriverKit Shared Cache</strong>；修正 DriverKit cache 外部文件小写显示名；CLI 新增 <code>--source driverkit</code> 与 <code>sources</code> 条目。</li>
+    <li><strong>用户可见变化</strong>：本机分组新增 <strong>My Mac (DriverKit)</strong>（按需拉起、30 秒停放）；打开 <code>.dext</code> 自动配对本机 DriverKit cache 并在 Dependency Cache 菜单提供 <strong>This Mac's DriverKit Shared Cache</strong>；修正 DriverKit cache 外部文件小写显示名；CLI 协议升至 v6，新增 <code>--source driverkit</code> 与 <code>sources</code> 条目。</li>
     <li><strong>可发现性</strong>：装有 DriverKit cache 的 macOS 默认可见，无需配置；Settings › Files 底部说明同步更新。</li>
     <li><strong>数据与配置兼容</strong>：新增 enum case 与 <code>v1:driverKitCache::</code> 作用域键均向后兼容；本机派生数据走 <code>driverKit-&lt;version&gt;-&lt;build&gt;-&lt;uuid&gt;</code>，随系统升级自动清理。</li>
     <li><strong>平台与最低版本</strong>：最低版本不变；内置来源与 CLI 仅限 macOS，iOS / iPadOS / visionOS 保持编译通过与沙盒降级。</li>
@@ -465,21 +489,27 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="steps">
   <h2>落地步骤（带验收）</h2>
   <ol>
-    <li><strong>新增来源身份与 Core 基础接入</strong>（依赖：无）—— 补齐 <code>RuntimeSource.driverKitCache</code>、连接凭证、书签作用域与全仓 Core 穷举分支；验收：Core 单元测试全绿。</li>
-    <li><strong>本机 DriverKit cache 定位、文件目录配对与派生数据归属</strong>（依赖：步骤 1）—— 实现 <code>RuntimeDriverKitSharedCache</code>、<code>.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>currentDriverKit()</code>；验收：官方与开源双配置 Core 测试（含本机真实 cache 与 <code>.dext</code>）全绿。</li>
-    <li><strong>检查点 C1</strong>（依赖：步骤 1、2）—— <code>RuntimeViewerCore</code> 全量测试双配置通过并还原包级 <code>Package.resolved</code>。</li>
-    <li><strong>设置层自动配对与 UI 说明更新</strong>（依赖：步骤 2）—— <code>Settings.File</code> 自动配对 <code>driverKit</code> 二进制与 <code>FileSettingsView</code> 说明更新；验收：<code>FileSettingsTests</code> 与 <code>AlwaysIndexEngineTests</code> 通过。</li>
-    <li><strong>引擎管理器按需拉起、顺序保证与双宿主唤醒</strong>（依赖：步骤 1、2）—— <code>DriverKitCacheLaunching</code>、初始停放登记、顺序插入、代理过滤与双宿主唤醒；验收：<code>DriverKitCacheEngineManagementTests</code> 与 <code>FileEngineManagementTests</code> 通过。</li>
-    <li><strong>AppCore 与 AppUI 接入</strong>（依赖：步骤 3、4）—— 切换唤醒、加载占位、Dependency Cache 菜单项、无窗口停放计时与设备图标；验收：<code>RuntimeViewerPackages</code> 四个测试套件全绿。</li>
-    <li><strong>命令行工具支持 <code>--source driverkit</code></strong>（依赖：步骤 4、5）—— 补齐选择器、目录、按需唤醒与帮助文案；验收：CLI 全套测试通过，实测 <code>sources</code> 与 <code>images --source driverkit --query DriverKit</code>。</li>
-    <li><strong>文档与 Wiki 同步</strong>（依赖：步骤 5、6）—— 同步 4 篇 Wiki 页面与 2 份使用指南并核查链接。</li>
-    <li><strong>检查点 C2</strong>（依赖：步骤 1–7）—— App 全量构建、三包测试与真实 CLI 命令端到端验收。</li>
+    <li><strong>新增来源身份与 Core 基础接入</strong>（已完成）—— 补齐 <code>RuntimeSource.driverKitCache</code>、连接凭证、书签作用域与全仓 Core 穷举分支；证据：Ultra 上 7 套件 57 条测试全绿。</li>
+    <li><strong>本机 DriverKit cache 定位、文件目录配对与派生数据归属</strong>（已完成）—— 实现 <code>RuntimeDriverKitSharedCache</code>（<code>dyld_shared_cache_file_path()</code> + 进程级缓存）、<code>.systemDriverKitDyldSharedCache</code>、<code>Platform.displayName</code> 与 <code>currentDriverKit()</code>；证据：Ultra 开源回归 92/92（CoreTests 53 + CommunicationTests 39）、官方 <code>--traits SwiftDisassembler</code> 101/101 全绿。</li>
+    <li><strong>检查点 C1</strong>（已完成）—— <code>RuntimeViewerCore</code> 全量测试双配置验证无回归并还原包级 <code>Package.resolved</code>。</li>
+    <li><strong>设置层自动配对与 UI 说明更新</strong>（已完成）—— <code>Settings.File</code> 自动配对 <code>driverKit</code> 二进制与 <code>FileSettingsView</code> 说明更新；证据：<code>RuntimeViewerSettingsTests</code> 2 套件 20 条测试全绿。</li>
+    <li><strong>引擎管理器按需拉起、顺序保证与双宿主活跃租约唤醒</strong>（已完成）—— <code>DriverKitCacheLaunching</code>、初始停放登记、顺序插入、代理过滤、并发去重、同步停放守卫、终止守卫与独立 CLI 保留 <code>engineID</code>；证据：<code>RuntimeViewerEngineManagementTests</code> 6 套件 30 条测试全绿（含 <code>DriverKitCacheEngineManagementTests</code> 12 条）。</li>
+    <li><strong>AppCore 与 AppUI 接入</strong>（已完成）—— 切换唤醒、加载占位、Dependency Cache 菜单项、窗口与 CLI 租约联合停放计时与设备图标；证据：<code>RuntimeViewerAppCoreTests</code> 8 套件 41 条 + <code>RuntimeViewerAppUITests</code> 2 套件 8 条全绿。</li>
+    <li><strong>命令行工具支持 <code>--source driverkit</code></strong>（已完成）—— 协议升至 v6，补齐选择器、目录、租约配对、取消透传与帮助文案；证据：<code>RuntimeViewerCommandLineTests</code> 全量 22 套件 153 条全绿，独立 CLI 真实端到端 5 条命令与官方配置交叉引用测试通过。</li>
+    <li><strong>文档、Wiki 与 AgentPlugin 同步</strong>（已完成）—— 同步 4 篇 Wiki（52 条内部链接 0 错误）、2 份使用指南与 <code>AgentPlugins/runtime-viewer</code>（<code>1.9.0</code>）。</li>
+    <li><strong>检查点 C2</strong>（已完成）—— Tuist <code>RuntimeViewer macOS</code>（Debug，官方配置）构建成功（30.615s），三包 344 条回归测试全绿，CLI 实测通过；桌面 GUI 交互留待本地合入后人工目视核验。</li>
   </ol>
 </section>
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <ul>
+    <li><strong>缓存发现与零重开开销</strong>：macOS 27.2（Apple Silicon）上 <code>RuntimeDriverKitSharedCache.mainFileURL()</code> 经 <code>dyld_shared_cache_file_path()</code> 定位至 <code>/System/Volumes/Preboot/Cryptexes/OS/System/DriverKit/System/Library/dyld/dyld_shared_cache_arm64e</code>（25.5 MB，66 个镜像）；进程级缓存后 1,000 次连续调用远低于 5 ms，零文件打开与零 <code>mmap</code>。</li>
+    <li><strong>镜像与 <code>.dext</code> 实测</strong>：进程内读取列出全部 66 个镜像并解析 <code>DriverKit</code> C++ 类与 <code>libswiftCore</code> Swift 类型；打开 <code>com.apple.DriverKit-AppleUSBFTDI.dext</code> 自动配对 <code>.systemDriverKitDyldSharedCache</code> 并挂载 <code>DriverKit Shared Cache</code> 依赖镜像。</li>
+    <li><strong>独立 CLI 端到端</strong>：隔离 <code>--host-directory</code> 下实测 <code>sources</code> 列出 <code>driverkit</code>（<code>My Mac (DriverKit)</code>），<code>images --source driverkit --query DriverKit</code> 命中 <code>DriverKit.framework/DriverKit</code>，<code>types</code> 与 <code>interface Swift.Optional --image libswiftCore</code> 正常输出，<code>detach driverkit</code> 返回 <code>[invalidArgument]</code>。</li>
+    <li><strong>测试与构建</strong>：最新回归合计 344 条测试全绿（Core 92 开源 + 101 官方、Packages 99、CLI 全量 153），Tuist <code>RuntimeViewer macOS</code>（Debug，官方配置）<code>BUILD SUCCEEDED</code>（30.615s）。</li>
+    <li><strong>未测项</strong>：未启动用户桌面 App 做交互点击与目视检查，留待用户在本地合入后的常驻检出中人工核验。</li>
+  </ul>
 </section>
 
 <section id="follow-ups">
@@ -494,7 +524,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>5 条，最近一条：2026-12-21 Accepted</summary>
+    <summary>7 条，最近一条：2026-12-21 文档同步与阶段完成</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -505,6 +535,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-21</td><td>形态、生命周期与 CLI 拍板</td><td>选定独立系统来源 <strong>My Mac (DriverKit)</strong> + 自动配对 <code>.dext</code>、按需拉起 + 30 秒停放、并同步支持 CLI <code>--source driverkit</code>；否决了仅增强文件模式、并入 My Mac 侧栏与启动常驻。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>来源建模与边界决定</td><td>新增 <code>RuntimeSource.driverKitCache</code>（不可镜像）而非复用 <code>.file</code>，确保图标、书签作用域与 CLI 识别无歧义；手动 File › Open… 不重定向。</td></tr>
           <tr><td class="numeric">2026-12-21</td><td>Accepted</td><td>用户批准，开始实现；在当前会话按带验收步骤直接推进。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>多轮自审与回归修复</td><td>独立审查发现并修复多处并发与边界缺陷：改用 <code>dyld_shared_cache_file_path()</code> 进程级缓存避免重开 macOS 共享缓存、CLI 引入活跃租约防止长命令中途停放、同步去重并发唤醒与断连自愈、消除 <code>suspendFileEngine</code> 挂起窗口与终止竞态、独立 CLI 保留占位 <code>engineID</code>、透传 <code>CancellationError</code>、同步 <code>AgentPlugins/runtime-viewer</code> 至 <code>1.9.0</code> 并补齐所有永久回归测试。</td></tr>
+          <tr><td class="numeric">2026-12-21</td><td>文档同步与阶段完成</td><td>全部 7 步与 C1/C2 检查点已通过；已同步 4 篇 Wiki、2 份使用指南与 CLI 插件文档，无需新增独立指南或术语表条目。提案保持 <code>In Progress</code> 与未编号状态，先本地合入常驻检出供试用。</td></tr>
         </tbody>
       </table>
       </div>
