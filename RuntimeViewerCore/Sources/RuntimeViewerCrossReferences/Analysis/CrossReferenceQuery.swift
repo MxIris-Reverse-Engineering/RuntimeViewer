@@ -911,7 +911,7 @@ extension CrossReferenceQuery {
         }
     }
 
-    private static func symbolication(
+    static func symbolication(
         _ symbolication: AddressSymbolication,
         analyzer: CrossReferenceAnalyzer,
         builder: inout FunctionReferenceBuilder
@@ -947,12 +947,35 @@ extension CrossReferenceQuery {
         case .constantString(let characters):
             return make(.constantString, summary: "@" + Self.quoted(characters))
         case .symbol(let name, let offset):
-            return make(.symbol, offset: offset, summary: name + Self.offsetText(offset))
+            let baseSummary = name + Self.offsetText(offset)
+            let summary = symbolication.structure.map { baseSummary + ", " + Self.structureText($0, at: symbolication.address) } ?? baseSummary
+            return make(.symbol, offset: offset, summary: summary)
         case .data:
-            return make(.data, summary: "data")
+            let summary: String
+            if let structure = symbolication.structure {
+                summary = Self.structureText(structure, at: symbolication.address)
+            } else {
+                summary = "data" + Self.nearbySymbolHint(symbolication.nearestSymbolBefore)
+            }
+            return make(.data, summary: summary)
         case .unmapped:
             return make(.unmapped, summary: "unmapped")
         }
+    }
+
+    /// A structure the address lies in — an Objective-C literal, a UTF-16
+    /// string, a key path pattern, a global block — as one line, with how far
+    /// into it the address lies when past its start.
+    private static func structureText(_ structure: DataStructure, at address: UInt64) -> String {
+        let into = address == structure.address ? "" : "+0x\(String(address &- structure.address, radix: 16)) into "
+        return into + structure.summary
+    }
+
+    /// The nearest symbol before unnamed data, labelled as a hint rather than
+    /// a name.
+    private static func nearbySymbolHint(_ nearestSymbolBefore: NearbySymbol?) -> String {
+        guard let nearestSymbolBefore else { return "" }
+        return " (nearest symbol before it: \(nearestSymbolBefore.name)+0x\(String(nearestSymbolBefore.offset, radix: 16)))"
     }
 
     /// A target as the wire has it, when it has one, and in words.
@@ -965,8 +988,26 @@ extension CrossReferenceQuery {
         case .importedSymbol(let name):
             return (.importedSymbol(name: name), "\(name) (imported)")
         case .messageSend(let selector, let receiver):
-            let receiverClassName: String? = if case .classLiteral(let className) = receiver { className } else { nil }
-            return (.selector(name: selector, receiverClassName: receiverClassName), "send \(selector)" + (receiverClassName.map { " to \($0)" } ?? ""))
+            let receiverClassName: String?
+            let receiverDescription: String
+            switch receiver {
+            case .classLiteral(let className):
+                receiverClassName = className
+                receiverDescription = " to \(className)"
+            case .instance(kindOf: let className):
+                receiverClassName = className
+                receiverDescription = " to \(className) instance"
+            case .classObject(kindOf: let className):
+                receiverClassName = className
+                receiverDescription = " to \(className) class object"
+            case .methodReceiver:
+                receiverClassName = nil
+                receiverDescription = " to self"
+            case .unknown:
+                receiverClassName = nil
+                receiverDescription = ""
+            }
+            return (.selector(name: selector, receiverClassName: receiverClassName), "send \(selector)" + receiverDescription)
         case .superMessageSend(let selector, _):
             return (.selector(name: selector, receiverClassName: nil), "send super \(selector)")
         case .selector(let selector):
@@ -1075,7 +1116,7 @@ extension CrossReferenceQuery {
                 let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
                 let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
                 let context = Self.context(of: function, in: contexts)
-                let functionDisassembly = try analyzer.disassembly(of: function)
+                let functionDisassembly = try analyzer.disassembly(of: function, context: context)
                 let disassembly = RuntimeFunctionDisassembly(
                     function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
                     text: functionDisassembly.annotatedText(style: Self.annotatedTextStyle(for: style), context: context)
@@ -1106,20 +1147,19 @@ extension CrossReferenceQuery {
     }
 
     /// The images whose function tables symbolicating `disassembly` built:
-    /// those of the functions its operand addresses land in, and of the
-    /// functions its references, stubs and pointer slots lead to.
+    /// those of the functions its operand addresses and loaded pointers land
+    /// in, of its jump tables' owning functions, and of the functions its
+    /// references, stubs and pointer slots lead to.
     private static func imageIndices(namedFunctionsIn disassembly: FunctionDisassembly) -> Set<Int> {
         var imageIndices = Set(disassembly.referencedFunctions.keys.map(\.imageIndex))
+        for jumpTable in disassembly.jumpTables {
+            imageIndices.insert(jumpTable.function.location.imageIndex)
+        }
         func insert(_ target: CodeReferenceTarget) {
             if case .function(let location) = target { imageIndices.insert(location.imageIndex) }
         }
-        for instruction in disassembly.instructions {
-            instruction.references.forEach { insert($0.target) }
-            guard let operandAddress = instruction.operandAddress else { continue }
-            if let function = operandAddress.function {
-                imageIndices.insert(function.location.imageIndex)
-            }
-            switch operandAddress.symbolication.meaning {
+        func insert(_ meaning: AddressSymbolication.Meaning) {
+            switch meaning {
             case .function(let start, _, _):
                 imageIndices.insert(start.imageIndex)
             case .stub(_, let target), .pointerSlot(_, let target):
@@ -1127,6 +1167,19 @@ extension CrossReferenceQuery {
             default:
                 break
             }
+        }
+        for instruction in disassembly.instructions {
+            instruction.references.forEach { insert($0.target) }
+            for loadedValue in instruction.loadedValues {
+                if case .pointer(let symbolication) = loadedValue.content {
+                    insert(symbolication.meaning)
+                }
+            }
+            guard let operandAddress = instruction.operandAddress else { continue }
+            if let function = operandAddress.function {
+                imageIndices.insert(function.location.imageIndex)
+            }
+            insert(operandAddress.symbolication.meaning)
         }
         return imageIndices
     }

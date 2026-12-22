@@ -7,10 +7,12 @@ import CrossReferenceAnalysis
 /// A send names a selector, never a method. What else the analysis knows is
 /// the receiver: the sending method's own `self` (whose class is the one the
 /// sending method belongs to, or a subclass), a class literal
-/// (`[NSWindow alloc]`, whose receiver is the class object), or nothing. A
-/// send whose receiver is known to be an instance cannot reach a class
-/// method, nor the other way round — except that a class object reaches its
-/// root class's instance methods.
+/// (`[NSWindow alloc]`, whose receiver is the class object), an inferred
+/// instance or class object of a class (from `alloc`/`init`, properties, ivars,
+/// `[receiver class]`, or SDK declarations), or nothing. A send whose receiver
+/// is known to be an instance cannot reach a class method, nor the other way
+/// round — except that a class object reaches its root class's instance
+/// methods.
 ///
 /// The class hierarchy is not consulted: a known receiver of another class
 /// may be a subclass, so it matches by selector rather than being excluded.
@@ -39,9 +41,12 @@ enum ObjectiveCSendMatching {
             return reaches ? .matchedBySelector : nil
         }
         switch receiver {
-        case .classLiteral(let className):
+        case .classLiteral(let className), .classObject(kindOf: let className):
             guard canReceive(method, onClassObject: true) else { return nil }
             return method.isClassMethod && className == method.className ? .exact : .matchedBySelector
+        case .instance(kindOf: let className):
+            guard canReceive(method, onClassObject: false) else { return nil }
+            return className == method.className ? .exact : .matchedBySelector
         case .methodReceiver:
             guard !sendingMethods.isEmpty else { return .matchedBySelector }
             var best: RuntimeCrossReferencePrecision?
@@ -57,11 +62,12 @@ enum ObjectiveCSendMatching {
     }
 
     /// The class the receiver is known to belong to, when it is known: a
-    /// class literal's, or the sending method's own for its `self`.
+    /// class literal's, an inferred instance's or class object's, or the
+    /// sending method's own for its `self`.
     static func receiverClassName(of receiver: ReceiverClassHint, isSuperSend: Bool, from sendingMethods: [ObjectiveCMethodName]) -> String? {
         guard !isSuperSend else { return nil }
         switch receiver {
-        case .classLiteral(let className):
+        case .classLiteral(let className), .instance(kindOf: let className), .classObject(kindOf: let className):
             return className
         case .methodReceiver:
             return sendingMethods.first?.className

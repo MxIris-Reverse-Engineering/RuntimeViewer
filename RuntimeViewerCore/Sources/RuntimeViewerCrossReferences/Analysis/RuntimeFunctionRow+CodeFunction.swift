@@ -9,6 +9,7 @@ extension RuntimeFunctionRow {
         case .symbol?: "symbol"
         case .objectiveCMethod?: "objc"
         case .swiftMetadata?: "swift"
+        case .swiftRuntimeHelper?: "shape"
         case nil: nil
         }
         self.init(
