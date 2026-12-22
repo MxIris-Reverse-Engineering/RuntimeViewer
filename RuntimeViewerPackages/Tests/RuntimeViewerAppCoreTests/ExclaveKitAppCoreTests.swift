@@ -863,7 +863,6 @@ struct ExclaveKitAppCoreTests {
             exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
-        openerManager.fileReading = .inThisProcess
         let openerSettings = SettingsAccess.preview
         openerSettings.file.dependencyCaches = settingsWithRegistered.file.dependencyCaches
         let opener = withDependencies {
@@ -873,9 +872,11 @@ struct ExclaveKitAppCoreTests {
             RuntimeFileOpener()
         }
 
-        // startReading fails trying to open stub registeredCacheURL as a FullDyldCache, or succeeds if valid,
-        // AFTER fileToRead(at:) has already resolved defaultDependencyCache to registeredCacheURL.
+        // fileToRead(at:) runs in full (resolving defaultDependencyCache to registeredCacheURL) before
+        // startReading(_:) tries to connect to the file XPC service (absent in unit tests, avoiding
+        // in-process DyldCache parsing on the 16-byte stub).
         _ = try? await opener.startReading(fileAt: standaloneBinaryURL)
+        openerManager.fileReading = .inThisProcess
         var standaloneUnpairedFile = try RuntimeFile(contentsOf: standaloneBinaryURL)
         standaloneUnpairedFile.dependencyCache = nil
         let standaloneEngine = try await openerManager.runtimeEngine(reading: standaloneUnpairedFile)
@@ -897,6 +898,7 @@ struct ExclaveKitAppCoreTests {
         // 3. After sibling S is removed from disk and the file is reopened via RuntimeFileOpener,
         //    stale remembered sibling S must be cleared so choices no longer offer it.
         if RuntimeExclaveKit.isAvailable {
+            RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches()
             let reopenManager = RuntimeEngineManager(
                 configuration: .application,
                 startupHandler: { _ in },
@@ -906,7 +908,6 @@ struct ExclaveKitAppCoreTests {
                 exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
-            reopenManager.fileReading = .inThisProcess
             let reopenOpener = withDependencies {
                 $0.runtimeEngineManager = reopenManager
                 $0.settings = .preview
@@ -914,10 +915,44 @@ struct ExclaveKitAppCoreTests {
                 RuntimeFileOpener()
             }
 
-            // First open discovers sibling S on disk (even though stub cache open fails afterwards).
+            // First open runs fileToRead(at:) off-main, discovering and remembering sibling S
+            // (XPC launch fails harmlessly in unit tests without parsing the 16-byte stub).
             _ = try? await reopenOpener.startReading(fileAt: frameworkBinaryURL)
-            // Remove sibling S from disk, then reopen the file so fileToRead refreshes sibling state.
+            // Verify sibling S actually got remembered before we delete it from disk.
+            let preRemovalUnpairedFile = RuntimeFile(
+                url: frameworkBinaryURL,
+                content: .machO(slice: nil),
+                dependencyCache: nil,
+                platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+                displayName: "SwitchExclave",
+                isExclaveKitBinary: true
+            )
+            let checkManager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .init(
+                    locateCache: { preRemovalUnpairedFile },
+                    credential: { _ in nil }
+                ),
+                sharedCacheEligibility: .unavailable
+            )
+            await checkManager.launchSystemRuntimeEngines()
+            let checkEngine = try #require(checkManager.currentExclaveKitCacheRuntimeEngine)
+            let choicesBeforeRemoval = RuntimeFileDependencyCaches.choices(
+                for: checkEngine,
+                runtimeEngineManager: checkManager,
+                settings: .preview,
+                isExclaveKitAvailable: true,
+                hasThisDevicesExclaveKitCache: false
+            )
+            #expect(choicesBeforeRemoval.contains { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) })
+
+            // Remove sibling S from disk, then reopen the file via RuntimeFileOpener so fileToRead clears stale memory.
             try FileManager.default.removeItem(at: siblingCacheURL)
+            reopenManager.fileReading = .inThisProcess
             let reopenedEngine = try await reopenOpener.startReading(fileAt: frameworkBinaryURL)
             defer { reopenManager.terminateRuntimeEngine(for: reopenedEngine.source) }
 
