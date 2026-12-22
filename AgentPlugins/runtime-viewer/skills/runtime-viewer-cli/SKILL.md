@@ -2,12 +2,13 @@
 name: runtime-viewer-cli
 description: >-
   Reading Objective-C, Swift and C++ interfaces, class hierarchies and member addresses from a live
-  runtime or this Mac's DriverKit / Kernel cache — this Mac, Mac Catalyst, DriverKit, Kernel (official
-  releases), an attached process, a Bonjour peer — with runtime-viewer-cli, RuntimeViewer's
-  command-line tool: images, types, search, interface, members, specialize, export, callers, callees,
-  references, symbolicate, functions, disassemble, sources, attach and its background host. Read before
-  running it. Triggers on runtime-viewer-cli, RuntimeViewer CLI, "export this framework's headers",
-  "who calls this method", "disassemble this method".
+  runtime or this Mac's DriverKit / Kernel / ExclaveKit cache — this Mac, Mac Catalyst, DriverKit,
+  Kernel, ExclaveKit (official releases), an attached process, a Bonjour peer — with
+  runtime-viewer-cli, RuntimeViewer's command-line tool: images, types, search, interface, members,
+  specialize, export, callers, callees, references, symbolicate, functions, disassemble, sources,
+  attach and its background host. Read before running it. Triggers on runtime-viewer-cli,
+  RuntimeViewer CLI, "export this framework's headers", "who calls this method", "disassemble this
+  method".
 ---
 
 # runtime-viewer-cli
@@ -19,14 +20,16 @@ Swift or C++ interface, its hierarchy, relationships and member addresses, speci
 type, or export every interface of an image to disk — as text or as JSON.
 
 **It reads this Mac's live runtimes, installed DriverKit shared cache, and (in official builds)
-active boot kernelcache, never arbitrary files at rest.** Answers come from a process running now —
-this Mac's local runtime, its Mac Catalyst runtime, a process you attach to, or another
-RuntimeViewer reached over Bonjour — or from this Mac's own DriverKit dyld shared cache
-(`--source driverkit`) or Preboot kernelcache (`--source kernel`, official builds only), both loaded
-on demand without cross references. Every answer — declarations and addresses alike — belongs to the
-OS build of that host. It cannot read files opened in File Mode, an archived dyld shared cache of
-another OS version, or a binary built for another platform; use a static Mach-O reader for those,
-such as the `swift-section` CLI (the `swift-section-cli` skill of the `swift-section` plugin).
+active boot kernelcache and ExclaveKit shared cache, never arbitrary files at rest.** Answers come
+from a process running now — this Mac's local runtime, its Mac Catalyst runtime, a process you
+attach to, or another RuntimeViewer reached over Bonjour — or from this Mac's own DriverKit dyld
+shared cache (`--source driverkit`), Preboot kernelcache (`--source kernel`, official builds only),
+or ExclaveKit dyld shared cache (`--source exclavekit`, official builds only on M4 and later Macs),
+all loaded on demand without cross references. Every answer — declarations and addresses alike —
+belongs to the OS build of that host. It cannot read files opened in File Mode, an archived dyld
+shared cache of another OS version, or a binary built for another platform; use a static Mach-O
+reader for those, such as the `swift-section` CLI (the `swift-section-cli` skill of the
+`swift-section` plugin).
 
 ## 0. Find the tool
 
@@ -96,8 +99,8 @@ others, or name one with `--image`, which loads it. A target is `-[Class selecto
 leading underscore, or an unslid `0x…` address, which needs `--image`. Addresses in and out
 are unslid, as IDA and `dyld_info` show them. `--json` rows carry hexadecimal-string
 addresses and the same fields as the MCP tools; `isComplete: false` means `--limit` cut the
-result short. A file source, `--source driverkit` or `--source kernel` cannot answer
-(`crossReferencesUnavailable`).
+result short. A file source, `--source driverkit`, `--source kernel` or `--source exclavekit` cannot
+answer (`crossReferencesUnavailable`).
 
 **`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` exist in
 official builds only** — the tool inside a released app. A tool built from the public sources
@@ -194,6 +197,7 @@ and `types` / `search` print that qualified name in flat tables. When unsure,
 | `catalyst` | The Mac Catalyst runtime. With RuntimeViewer running it is the app's own and needs nothing else; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app |
 | `driverkit` (alias `driverkitcache`) | This Mac's DriverKit dyld shared cache (`My Mac (DriverKit)`), listed when a readable DriverKit cache is installed and loaded on demand. When the app is the host, it wakes a dedicated file service instance and suspends it 30 s after the last CLI request finishes (while no window is on it); in a standalone host it loads in-process until the host exits. Cannot be detached; cross references report `crossReferencesUnavailable` |
 | `kernel` (alias `kernelcache`, official builds only) | This Mac's active boot kernelcache (`My Mac (Kernel)`), listed when a readable Preboot kernelcache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Images are named by bundle identifier (`com.apple.kernel`, `com.apple.iokit.IOSurface`) and C++ types are enabled by default. Cannot be detached; cross references report `crossReferencesUnavailable` |
+| `exclavekit` (aliases `exclave`, `exclavekitcache`, official builds only) | This Mac's ExclaveKit dyld shared cache (`My Mac (ExclaveKit)`), listed on M4 and later Macs when a readable ExclaveOS ExclaveKit shared cache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Does not enable C++ by default; cannot be detached; cross references report `crossReferencesUnavailable` |
 | `pid:<n>` | A process attached earlier, by process identifier |
 | `process:<name>` | A process attached earlier, by name, case-insensitively; several matches are an error that lists their `pid:` selectors |
 | `engine:<id>` | Any engine the host knows — Bonjour peers and the engines they forward; the identifier changes when the peer reconnects |
@@ -324,8 +328,9 @@ start costs a few seconds of indexing.
   answer — so it is a real upper bound for a script.
 - When the connection drops, a read-only command is retried once; `export`, `attach` and
   `detach` never are.
-- A standalone host speaking a different protocol version is replaced automatically. An app
-  that does is an error: update the app or the tool.
+- Current protocol version is 8 (adding `--source exclavekit`). A standalone host speaking a
+  different protocol version is replaced automatically. An app that does is an error: update the app
+  or the tool.
 
 ## 6. Attaching to a running process
 

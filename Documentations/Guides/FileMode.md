@@ -1,14 +1,14 @@
 # 使用指南：文件模式
 
 RuntimeViewer 可以不运行任何东西，直接从磁盘读一个 Mach-O 文件、一个 `.app` / `.framework` / `.kext` 包、一个文件夹、一份
-dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看「My Mac」一样浏览它的 ObjC、Swift 与 C++ 接口。设计与取舍见提案
-[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)与[KernelCache 支持](../Evolutions/0138-kernelcache-support.md)。
+dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 ExclaveCore 固件包，像看「My Mac」一样浏览它的 ObjC、Swift 与 C++ 接口。设计与取舍见提案
+[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)、[KernelCache 支持](../Evolutions/0138-kernelcache-support.md)与[Exclave 支持](../Evolutions/draft-exclave-support.md)。
 
 ## 能打开什么、从哪打开
 
 - **能打开**：薄或胖的 Mach-O 文件（胖文件按 arm64e、arm64、x86_64 的顺序取本机优先的切片）；`.app`、
   `.framework`、`.kext` 等包（主程序排第一）；文件夹，即不是包的目录，`.xcframework`、`.xcarchive` 与没有主程序的包也按文件夹
-  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，其余按 kext bundle ID 列出）。
+  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，其余按 kext bundle ID 列出），以及未加密的 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `IMG4` / `IM4P` 或裸 `BUND`，侧栏按 `SYSTEM`（如 `kernel`）与 `APP`（`hib_server`、`pmm_exclave`、`roottask`、`sharedcache` 等）两层展示各隔室并按需懒加载）。
 - **包和文件夹列出什么**：它和所有子目录里——包括其中的 App 与框架——的可执行文件、动态库与插件，按路径排序。不列
   `.o` 目标文件和 dSYM 里的调试符号文件（读不出类），也不列小于 4 KB 的文件和符号链接（框架的 `Versions/Current`
   因此不会重复）。隐藏目录照样进去，SwiftPM 的 `.build` 里就是产物。
@@ -21,8 +21,8 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看
   它时才真正打开。所以文件夹再大也能打开，花的时间在遍历上：像 Xcode.app 这样十几万个文件的目录要几秒。
 - **路径从打开的那一层开始**：侧栏和编辑区的 jump bar 里，文件那一组就代表打开的包或文件夹，往下列它里面的目录；
   单个二进制直接列在组下。上层目录（如 `/Volumes/…`）不显示：右键菜单的 Copy Path 拷界面上显示的这段路径，Copy Full Path 与 Show in Finder 用完整路径。侧栏的文件夹行与编辑栏路径栏的每一段也有这两项。
-- 打不开时弹出原因：认不出的文件（不是 Mach-O 文件、包或 dyld cache，包里没有主程序，胖文件里没有能读的切片，
-  文件夹里一个可执行文件、动态库或插件都没有）在开窗口之前就报错；后台读失败的（文件读不了、配对的 cache 打不开）
+- 打不开时弹出原因：认不出的文件（不是 Mach-O 文件、包、dyld cache、kernelcache 或 ExclaveCore 固件包，包里没有主程序，胖文件里没有能读的切片，
+  文件夹里一个可执行文件、动态库或插件都没有）在开窗口之前就报错；拖入未解密的 `AEA1` 加密镜像（如 IPSW 里的 `.dmg.aea`）会直接报错并提示先用 `ipsw fw aea` 解密后再打开；开源构建打开 ExclaveCore 固件包也会报错提示仅官方构建支持；后台读失败的（文件读不了、配对的 cache 打不开）
   在窗口上弹提示，点 OK 后窗口关掉。判断一个文件夹里有没有二进制，要遍历到第一个为止，一个很大、又一个二进制都没有的
   文件夹要走完才知道。
 
@@ -33,13 +33,14 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看
 - **macOS 与 Mac Catalyst 的文件**：自动配本机的 cache。
 - **DriverKit 二进制（如 `.dext`）**：本机装有可读的 DriverKit dyld shared cache 时自动配本机的 DriverKit cache；否则回退到 Settings › Files 登记的 DriverKit cache。
 - **独立内核扩展（`.kext` 包或 `MH_KEXT_BUNDLE`，官方 macOS 构建）**：本机存在可读的 Preboot kernelcache 时自动配本机 Kernel Cache，使跨 kext 基类（如 `IOService`）能直接跳转到 `com.apple.kernel`。
+- **独立 ExclaveKit 二进制（如独立 ExclaveKit `.framework`）**：官方构建优先沿所在卷自动匹配同卷的 ExclaveKit dyld shared cache；找不到时，`macOSExclaveKit` 二进制在 M4 及更新芯片 Mac 上若存在可读本机 ExclaveKit 共享缓存则自动配对本机 ExclaveKit Cache（**This Mac's ExclaveKit Cache**）；否则回退到 Settings › Files 登记的同平台 ExclaveKit cache。
 - **别的平台的文件**：从 Settings › Files 登记的 cache 里挑——同平台的（模拟器的文件只配模拟器的
   cache），取版本不低于文件 SDK 版本的最旧一份，都更旧就取最新的；没有同平台的就只读文件本身。
 - **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面几条挑。一个文件夹可能混着几个平台的二进制（比如
-  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）和所有登记的 cache，每份都带平台名。
+  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）、本机 ExclaveKit Cache（官方构建且 M4+ 本机可读时）和所有登记的 cache，每份都带平台名。
 - **换一份**：窗口在文件引擎上时，工具栏来源选择器弹出列表的底部多一项 Dependency Cache，选它进入下一层，
   列出可选的 cache 与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
-- 打开的本来就是 dyld cache 或 kernelcache 时没有配对这一说，Dependency Cache 不出现。
+- 打开的本来就是 dyld cache、kernelcache 或 ExclaveCore 固件包时没有配对这一说，Dependency Cache 不出现（ExclaveCore 隔室自包含，不链接 dyld 共享缓存）。
 - **包和文件夹里的依赖**：一个二进制链接的框架先在它所在的 App 里找，再在不属于任何 App 的二进制里找，不会拿别的
   App 里同名的框架顶替；`@executable_path` 按它所在 App 的主程序展开，App 扩展（`.appex`）、XPC service 用它们自己的。
 
@@ -56,9 +57,8 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache，像看
   References Ready」（Find 与 Report 显示「此来源不支持」）。命令行 `runtime-viewer-cli` 第一版看不到文件引擎；
   MCP 按窗口工作，照常可用。
 - **文件变了不会自动刷新**：改了磁盘上的文件，要关掉它的窗口等停放、或换一次 Dependency Cache，才会重读。
-- **派生数据与解压缓存**：打开外部 dyld cache 或配对外部 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
-  `File-<平台>-<版本>-<UUID>`），下次打开同一份 cache 时直接读回，这些目录只由「删除派生数据」清掉；本机
-  DriverKit cache 以及配对它的 `.dext` 共享按本机系统 build 归属的派生数据（`driverKit-<版本>-<build>-<UUID>`），
-  与 **My Mac (DriverKit)** 共用并在系统升级后自动清理。KernelCache（含 **My Mac (Kernel)**、打开的压缩/未压缩
-  kernelcache 文件以及配对本机 Kernel Cache 的独立 `.kext`）当前不写入 Find 派生数据；压缩容器（`IMG4` / `IM4P` /
-  `LZFSE` / `complzss`）解压后的只读 raw Mach-O 缓存在 `~/Library/Caches/<App Bundle ID>/KernelCache/`，同一份容器再次打开时直接复用映射。
+- **派生数据与解压缓存**：打开外部 dyld cache（含离线 ExclaveKit 共享缓存）或配对外部 cache 时，cache 镜像的 Find 语料会存进派生数据（目录名
+  `File-<平台>-<版本>-<UUID>`，离线 ExclaveKit 缓存如 `File-iOSExclaveKit-<版本>-<UUID>`），下次打开同一份 cache 时直接读回，这些目录只由「删除派生数据」清掉；本机
+  DriverKit cache 以及配对它的 `.dext` 共享按本机系统 build 归属的派生数据（`driverKit-<版本>-<build>-<UUID>`），本机 ExclaveKit cache 以及配对它的 ExclaveKit 二进制共享 `macOSExclaveKit-<版本>-<build>-<UUID>`，分别与 **My Mac (DriverKit)**、**My Mac (ExclaveKit)** 共用并在系统升级后自动清理。KernelCache（含 **My Mac (Kernel)**、打开的压缩/未压缩
+  kernelcache 文件以及配对本机 Kernel Cache 的独立 `.kext`）与 ExclaveCore 固件包当前不写入 Find 派生数据；压缩 kernelcache 容器（`IMG4` / `IM4P` /
+  `LZFSE` / `complzss`）解压后的只读 raw Mach-O 缓存在 `~/Library/Caches/<App Bundle ID>/KernelCache/`，ExclaveCore 固件包重建后的隔室 Mach-O 缓存在 `~/Library/Caches/<App Bundle ID>/ExclaveBundles/`（非 App 包时回退临时目录），同一份容器再次打开时直接复用映射。

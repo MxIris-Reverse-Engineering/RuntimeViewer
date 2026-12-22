@@ -220,7 +220,9 @@ read what they link from — each with its platform, version, architecture and p
 cache, such as `dyld_shared_cache_arm64e`. The button beside a cache removes it. macOS files pair with
 this Mac's dyld shared cache automatically; DriverKit binaries pair with this Mac's DriverKit dyld
 shared cache when installed; and in official macOS builds, standalone `.kext` kernel extensions pair
-with this Mac's active boot kernelcache automatically when readable. See
+with this Mac's active boot kernelcache automatically when readable, while ExclaveKit binaries pair
+with a sibling ExclaveKit shared cache on the same volume or with this Mac's ExclaveKit shared cache
+when readable (ExclaveCore bundles are self-contained and read alone). See
 [Opening Files](Opening-Files#where-dependencies-come-from).
 
 ## MCP
