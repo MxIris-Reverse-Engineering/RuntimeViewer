@@ -716,6 +716,248 @@ struct ExclaveKitAppCoreTests {
             "choices(for:) must not synchronously scan disk on MainActor"
         )
     }
+
+    @Test("Sibling ExclaveKit cache survives S -> R -> None switches, never mislabels registered caches, and clears when reopened without sibling")
+    func siblingExclaveKitCacheSurvivesRegisteredSwitchesAndStaysAccurate() async throws {
+        RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches()
+        defer { RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches() }
+
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExclaveKitAppCoreTests-R31-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let dyldDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/dyld", isDirectory: true)
+        let frameworkDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/PrivateFrameworks/SwitchExclave.framework", isDirectory: true)
+        let registeredDirectory = temporaryDirectory
+            .appendingPathComponent("RegisteredCaches", isDirectory: true)
+        try FileManager.default.createDirectory(at: dyldDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworkDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: registeredDirectory, withIntermediateDirectories: true)
+
+        let siblingCacheURL = dyldDirectory
+            .appendingPathComponent("dyld_shared_cache_arm64e", isDirectory: false)
+            .standardizedFileURL.resolvingSymlinksInPath()
+        try Data("dyld_v1  arm64e\0".utf8).write(to: siblingCacheURL)
+        let registeredCacheURL = registeredDirectory
+            .appendingPathComponent("dyld_shared_cache_registered", isDirectory: false)
+            .standardizedFileURL.resolvingSymlinksInPath()
+        try Data("dyld_v1  arm64e\0".utf8).write(to: registeredCacheURL)
+        let frameworkBinaryURL = frameworkDirectory
+            .appendingPathComponent("SwitchExclave", isDirectory: false)
+            .standardizedFileURL.resolvingSymlinksInPath()
+        try Self.writeHeaderOnlyIOSExclaveKitMachO(to: frameworkBinaryURL)
+
+        let settingsWithRegistered = SettingsAccess.preview
+        settingsWithRegistered.file.dependencyCaches = [
+            Settings.File.DependencyCache(
+                path: registeredCacheURL.path,
+                platformName: "iOSExclaveKit",
+                version: "26.5",
+                architecture: "arm64e",
+                uuid: UUID().uuidString
+            ),
+        ]
+
+        // 1. S -> R -> None must keep sibling S selectable instead of overwriting it with registered R.
+        let initialSiblingFile = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: .dyldSharedCache(siblingCacheURL),
+            platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+            displayName: "SwitchExclave",
+            isExclaveKitBinary: true
+        )
+        let siblingManager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { initialSiblingFile },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        await siblingManager.launchSystemRuntimeEngines()
+        let siblingEngine = try #require(siblingManager.currentExclaveKitCacheRuntimeEngine)
+
+        let initialChoices = RuntimeFileDependencyCaches.choices(
+            for: siblingEngine,
+            runtimeEngineManager: siblingManager,
+            settings: settingsWithRegistered,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false
+        )
+        #expect(initialChoices.contains { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) && $0.isCurrent })
+
+        // Now switch from registered R to None via RuntimeFileDependencyCaches.pair(_:with:runtimeEngineManager:).
+        // Because dependencyCache becomes nil, in-process opening reads only the 4 KB Mach-O header and succeeds.
+        let filePairedWithRegistered = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: .dyldSharedCache(registeredCacheURL),
+            platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+            displayName: "SwitchExclave",
+            isExclaveKitBinary: true
+        )
+        let switchManager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { filePairedWithRegistered },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        switchManager.fileReading = .inThisProcess
+        await switchManager.launchSystemRuntimeEngines()
+        let registeredEngine = try #require(switchManager.currentExclaveKitCacheRuntimeEngine)
+        try await RuntimeFileDependencyCaches.pair(registeredEngine, with: nil, runtimeEngineManager: switchManager)
+        let unpairedEngine = try #require(switchManager.fileRuntimeEngines.first)
+        defer { switchManager.terminateRuntimeEngine(for: unpairedEngine.source) }
+
+        let choicesAfterRegisteredToNone = RuntimeFileDependencyCaches.choices(
+            for: unpairedEngine,
+            runtimeEngineManager: switchManager,
+            settings: settingsWithRegistered,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false
+        )
+        #expect(
+            choicesAfterRegisteredToNone.contains {
+                $0.dependencyCache == .dyldSharedCache(siblingCacheURL)
+                    && $0.title == "Sibling ExclaveKit Cache — dyld_shared_cache_arm64e"
+                    && !$0.isCurrent
+            },
+            "switching S -> R -> None must preserve offline sibling cache S in choices"
+        )
+
+        // 2. Opening a standalone iOSExclaveKit binary with NO sibling cache via RuntimeFileOpener
+        //    falls back to registered R; deleting R from Settings must NEVER mislabel R as a sibling cache.
+        let standaloneDirectory = temporaryDirectory.appendingPathComponent("Standalone", isDirectory: true)
+        try FileManager.default.createDirectory(at: standaloneDirectory, withIntermediateDirectories: true)
+        let standaloneBinaryURL = standaloneDirectory.appendingPathComponent("StandaloneExclave", isDirectory: false)
+        try Self.writeHeaderOnlyIOSExclaveKitMachO(to: standaloneBinaryURL)
+
+        let openerManager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
+            sharedCacheEligibility: .unavailable
+        )
+        openerManager.fileReading = .inThisProcess
+        let openerSettings = SettingsAccess.preview
+        openerSettings.file.dependencyCaches = settingsWithRegistered.file.dependencyCaches
+        let opener = withDependencies {
+            $0.runtimeEngineManager = openerManager
+            $0.settings = openerSettings
+        } operation: {
+            RuntimeFileOpener()
+        }
+
+        // startReading fails trying to open stub registeredCacheURL as a FullDyldCache, or succeeds if valid,
+        // AFTER fileToRead(at:) has already resolved defaultDependencyCache to registeredCacheURL.
+        _ = try? await opener.startReading(fileAt: standaloneBinaryURL)
+        var standaloneUnpairedFile = try RuntimeFile(contentsOf: standaloneBinaryURL)
+        standaloneUnpairedFile.dependencyCache = nil
+        let standaloneEngine = try await openerManager.runtimeEngine(reading: standaloneUnpairedFile)
+        defer { openerManager.terminateRuntimeEngine(for: standaloneEngine.source) }
+
+        openerSettings.file.dependencyCaches = []
+        let standaloneChoicesAfterDeletingRegistered = RuntimeFileDependencyCaches.choices(
+            for: standaloneEngine,
+            runtimeEngineManager: openerManager,
+            settings: openerSettings,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false
+        )
+        #expect(
+            !standaloneChoicesAfterDeletingRegistered.contains { $0.title.hasPrefix("Sibling ExclaveKit Cache") },
+            "fallback registered cache R must never be remembered or labeled as a sibling ExclaveKit cache"
+        )
+
+        // 3. After sibling S is removed from disk and the file is reopened via RuntimeFileOpener,
+        //    stale remembered sibling S must be cleared so choices no longer offer it.
+        if RuntimeExclaveKit.isAvailable {
+            let reopenManager = RuntimeEngineManager(
+                configuration: .application,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
+                sharedCacheEligibility: .unavailable
+            )
+            reopenManager.fileReading = .inThisProcess
+            let reopenOpener = withDependencies {
+                $0.runtimeEngineManager = reopenManager
+                $0.settings = .preview
+            } operation: {
+                RuntimeFileOpener()
+            }
+
+            // First open discovers sibling S on disk (even though stub cache open fails afterwards).
+            _ = try? await reopenOpener.startReading(fileAt: frameworkBinaryURL)
+            // Remove sibling S from disk, then reopen the file so fileToRead refreshes sibling state.
+            try FileManager.default.removeItem(at: siblingCacheURL)
+            let reopenedEngine = try await reopenOpener.startReading(fileAt: frameworkBinaryURL)
+            defer { reopenManager.terminateRuntimeEngine(for: reopenedEngine.source) }
+
+            let choicesAfterSiblingRemoved = RuntimeFileDependencyCaches.choices(
+                for: reopenedEngine,
+                runtimeEngineManager: reopenManager,
+                settings: .preview,
+                isExclaveKitAvailable: true,
+                hasThisDevicesExclaveKitCache: false
+            )
+            #expect(
+                !choicesAfterSiblingRemoved.contains { $0.title.hasPrefix("Sibling ExclaveKit Cache") },
+                "reopening after sibling cache S was removed from disk must clear stale remembered entry"
+            )
+        }
+    }
+
+    private static func writeHeaderOnlyIOSExclaveKitMachO(to fileURL: URL) throws {
+        let iOSExclaveKitPlatformRawValue: UInt32 = 17
+        let buildVersionWords: [UInt32] = [
+            0x0000_0032,                  // LC_BUILD_VERSION
+            24,                           // cmdsize
+            iOSExclaveKitPlatformRawValue,
+            0x001A_0000,                  // minos (26.0.0)
+            0x001A_0500,                  // sdk (26.5.0)
+            0,                            // ntools
+        ]
+        var loadCommandsData = Data()
+        for word in buildVersionWords {
+            withUnsafeBytes(of: word.littleEndian) { loadCommandsData.append(contentsOf: $0) }
+        }
+        let headerWords: [UInt32] = [
+            0xFEED_FACF,                    // MH_MAGIC_64
+            0x0100_000C,                    // CPU_TYPE_ARM64
+            2,                              // CPU_SUBTYPE_ARM64E
+            0x0000_0006,                    // MH_DYLIB
+            1,                              // ncmds
+            UInt32(loadCommandsData.count), // sizeofcmds
+            0,                              // flags
+            0,                              // reserved
+        ]
+        var machOData = Data()
+        for word in headerWords {
+            withUnsafeBytes(of: word.littleEndian) { machOData.append(contentsOf: $0) }
+        }
+        machOData.append(loadCommandsData)
+        machOData.append(Data(count: 4096 - machOData.count))
+        try machOData.write(to: fileURL)
+    }
 }
 
 private final class ExclavePlaceholderRecorder: @unchecked Sendable {
