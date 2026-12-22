@@ -184,7 +184,8 @@ public final class SettingsAccess {
     /// the user's settings, which a later build or a person could still read. Once the file is aside
     /// there is nothing left to protect, and saving has to go on at once: left to the store, it
     /// resumes when its file watching reports the file gone, and what is changed before that, or the
-    /// app quitting, saves nothing. A file that cannot be moved keeps saving off for the session.
+    /// app quitting, saves nothing. A file that cannot be moved keeps saving off, until
+    /// `flushSynchronously()` has another try.
     /// Named as `ResilientFileStorage` names the files of `AppDefaults` it cannot read, and never
     /// over an earlier one.
     private func keepUnreadableSettingsFile() {
@@ -260,13 +261,24 @@ public final class SettingsAccess {
     /// helper-reinstall relaunch does exactly that — AppKit's nested
     /// wait-for-reply run loop cannot drain the main queue, so the reply
     /// never arrives and the app can only be force-quit.
+    ///
+    /// The store writes nothing over a file it cannot read, one someone broke
+    /// by hand while the app runs included. That file is moved aside here, as
+    /// one unreadable at launch is, so that the settings of this session are
+    /// saved: left where it is, it would lose them, and the next launch would
+    /// start from the defaults.
     public func flushSynchronously() {
         do {
             // Resolves to the store's synchronous save() overload — this
             // method is not async, so the compiler cannot pick the async one.
-            try store.save()
+            do {
+                try store.save()
+            } catch SettingsStore<Settings>.SaveError.storedDataNotLoaded {
+                keepUnreadableSettingsFile()
+                try store.save()
+            }
         } catch {
-            #log(.debug, "Failed to flush settings: \(error, privacy: .public)")
+            #log(.error, "Failed to flush settings: \(error, privacy: .public)")
         }
     }
 

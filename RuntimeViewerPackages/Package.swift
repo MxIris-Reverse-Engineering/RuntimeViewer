@@ -591,8 +591,8 @@ let package = Package(
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundation", package: "UIFoundation"),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
-                // UIKitPlus is AppKitPlus built for UIKit, with the same type names: the object icons'
-                // NSIcon on iOS and visionOS.
+                // UIKitPlus is AppKitPlus built for UIKit, its types under the `UI` prefix: the object icons'
+                // `UIIcon` on iOS and visionOS.
                 .product(name: "UIKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: uikitPlusPlatforms)),
                 .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),

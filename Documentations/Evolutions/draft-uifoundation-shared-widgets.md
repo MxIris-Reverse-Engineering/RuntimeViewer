@@ -101,7 +101,10 @@
 | `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.1"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从 `0.56.0` 起才有，iOS 从 `0.56.1` 起才编得过；UIKitPlus 改名从 `0.29.0` 起 | 1 |
 | Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只改这两个依赖的版本，后两份同时更新 `originHash` | 发版按锁文件解析；不顺带抬别的依赖 | 1 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/RuntimeObject/NSIconRuntimeObjectIconRenderer.swift` | 修改 | 非 macOS 分支加三个 `private typealias`，指向 `UI` 前缀的类型 | UIKitPlus 改名；绘制代码两边共用，不拆两份 | 1 |
-| `AGENTS.md`「Dependency floors」 | 修改 | 两个下限及理由 | 下限的原因写在那里 | 1 |
+| `AGENTS.md`「Dependency floors」「Settings Integration」 | 修改 | 两个下限及理由；设置存储暂停保存的契约 | 下限的原因写在那里 | 1 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings.swift` · `keepUnreadableSettingsFile()`、`flushSynchronously()` | 修改 | 移走坏文件后恢复保存；退出时遇到坏文件先移走再存 | 新版设置存储遇到读不懂的文件就暂停保存 | 1 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/SettingsWindowController.swift` | 修改 | 页面列表抽成 `pages()`，每页指定图标颜色 | 新版库的默认颜色变了 | 1 |
+| `RuntimeViewerPackages/Tests/` 的 `SettingsUnreadableFileTests.swift`、`SettingsWindowPagesTests.swift` | 修改、新增 | 看住上面两行 | 审查发现 | 1 |
 | `UI/EventMonitor.swift` | 删除 | 由 `EventMonitor` 替代，`App/Content/ContentTextViewController.swift` 不用改 | 同名同用法 | 2 |
 | `UI/DeviceGlyph.swift` | 删除 | `RuntimeEngineIconProvider.swift` 不用改 | 同名同用法 | 2 |
 | `UI/StackedHeightSharing.swift` | 删除 | `App/Inspector/InspectorReferencesViewController.swift` 不用改 | 同名同用法 | 2 |
@@ -120,6 +123,7 @@
 | `UI/NavigatorFilterControlBar.swift` → `ScrollPocketFilterControlBar` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController` 换名字 | 库里改了名 | 3 |
 | `UI/HorizontalSeparatorView.swift` → `Divider` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController`、`SidebarRuntimeObjectScopeViewController` 换名字 | 库里的 `Divider` 带上了同一处修复 | 3 |
 | `UI/Divider+StackedNavigatorLayout.swift` · `Divider.makeForStackedNavigatorLayout()` | 新增 | 原来那个工厂方法，注释一并搬过来 | 只有本仓库的页面用，库里没收 | 3 |
+| `UI/StatefulOutlineView+FirstShownItems.swift` · `expandFirstShownItems(_:)` | 新增 | `ReportViewController` 展开第一次出现的行时用它；`Tests/ReportOutlineBindingTests.swift` 加一条用例 | 库的过滤恢复会把刚展开的新行收起 | 3 |
 | `RuntimeViewerUsingAppKit/AGENTS.md`、`RuntimeViewerPackages/Sources/AGENTS.md`、根 `AGENTS.md`、`Documentations/Glossary.md` | 修改 | 换类型名与所在库；「看着能删其实不能删」一段改为指向库里的文档 | 规则引用了这些类型 | 2、3 |
 | `Tests/` 下 14 个套件：`StatefulOutlineView` 的 `ExpandItems`、`Reveal`、`Filtering`、`Autosave`、`CellReuse`，以及 `NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TagButtonHitTesting`、`ChoiceFilterControlBarItem`、`ListKeyPress`、`ApplicationIconMask`、`DeviceGlyph`、`StackedHeightSharing`、`FrameTimingSummary` | 删除 | 先在库的实现上跑通，再删 | 库里已有对应测试 | 4 |
 | `Tests/SkeletonPlaceholderHeightTests.swift` | 新增 | 从 `StackedHeightSharingTests.swift` 里搬出来，内容不变 | 它测的是本仓库的骨架占位视图 | 4 |
@@ -238,9 +242,10 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 
 - 侧栏过滤前没有展开任何行时，清空过滤词后列表恢复成全部收起，不再停在全部展开。
 - 刚清空过滤词又马上输入时，新的过滤结果照常全部展开；再清空后恢复最初的展开状态。
-- 设置文件读不出来时，坏文件照旧改名留底；改名失败的，本次运行不再保存设置，以免盖掉唯一的一份。
+- 设置文件读不出来时，坏文件照旧改名留底；改名失败的先不保存，退出时再试一次，以免盖掉唯一的一份。
+- 应用运行时设置文件被改成读不懂的内容，会停止自动保存；退出时坏文件改名留底，再存下内存里的设置。以前是直接盖掉。
 - 应用运行时设置文件被别处改了，会读回来生效。两个实例共用一份设置文件时（只有 Debug 与 Debug-arm64e 会这样），本实例一秒内还没写下的修改让位给对方存下的内容。
-- 其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明。
+- 其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明；侧栏图标在新版库里默认改用强调色，这里给每页指定原来的颜色，外观不变。
 
 后两条来自 UIFoundation `0.53.1` 到 `0.56.1` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
 
@@ -263,8 +268,8 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 1. （已完成）**升级 UIFoundation 与 AppKitPlus，iOS 跟上改名** —— 改动地图里步骤 1 的四行
    - 依赖：无
    - 行为：macOS 版在两个新版本上编译通过；iOS 版用新名字画出与原来相同的图标；锁文件里只有这两个依赖变了版本
-   - 验收：远端编译 Debug 工作区的 `RuntimeViewer macOS` 与 `RuntimeViewer iOS`、开源工作区的 `RuntimeViewer macOS`，再跑 `RuntimeViewerAppUITests` → 三次编译与测试的退出码都是 0；`git diff` 里锁文件只动两个 pin
-   - 证据：开源工作区 macOS（`7219210f`）、官方 Debug 工作区 iOS 模拟器（`5739ac85`，UIFoundation `0.56.1`）编译退出码都是 0；官方 macOS 与第 2、3 步一起编，见 C1。锁文件只有这两个依赖变了版本。界面测试与第 2、3 步同一次跑，见步骤 3。
+   - 验收：远端编译 Debug 工作区的 `RuntimeViewer macOS` 与 `RuntimeViewer iOS`、开源工作区的 `RuntimeViewer macOS`，再跑 `RuntimeViewerAppUITests`、`RuntimeViewerSettingsTests` 与 `RuntimeViewerPackages` 其余四个快的测试目标（`Architectures`、`HelperClient`、`DeviceInjection`、`SimulatorInstaller`）→ 三次编译与测试的退出码都是 0；`git diff` 里锁文件只动两个 pin
+   - 证据：开源工作区 macOS（`7219210f`）、官方 Debug 工作区 iOS 模拟器（`5739ac85`，UIFoundation `0.56.1`）编译退出码都是 0；官方 macOS 与第 2、3 步一起编，见 C1。锁文件只有这两个依赖变了版本。界面测试与第 2、3 步同一次跑，见步骤 3。`RuntimeViewerSettingsTests` 在 `ac6197c2` 上 115 个里失败 1 个（读不出来的设置文件），修复后（`13a90a38`）全部通过；其余四个目标 118 个全部通过。
 2. （已完成）**换掉工具与小控件** —— 步骤 2 的各行
    - 依赖：步骤 1
    - 行为：列表里按回车与删除照常触发；标签按钮不可点时点击落到所在的行；按钮加载结束后恢复原来的可用状态；设备图标、应用图标遮罩、行号与原来一致
@@ -297,6 +302,7 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 
 ## 后续项
 
+- **设置侧栏图标是否改用强调色**：新版库的默认，和 Xcode 的设置窗口一致；要换只需去掉各页指定的颜色。
 - **按分支合并设置文件的外部改动**：给 `Settings` 声明库要的属性表，两个实例同时改不同设置时就不会互相覆盖。
 - **接入 IDEKit**：窗口外壳的替换，另写提案；它依赖这次升上去的两个版本。
 - **`HUDView` 是否换成系统样式的提示**：要先定外观，不和等价替换混在一起。
@@ -316,6 +322,8 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 | 2026-12-22 | 改准「清空后马上再过滤」的现象 | 写测试时发现旧实现在这种情况下连第二次过滤的结果都不展开，不只是最后恢复得不对 |
 | 2026-12-22 | 三个展开状态自动保存用例去掉「遍历了几次」的断言 | 计数器在库里只对包内开放；库自己的三个对应用例仍断言次数，这里保留对存下内容的断言 |
 | 2026-12-22 | 下限从 `0.56.0` 改为 `0.56.1` | 第 1 步编译 iOS 时发现 `0.56.0` 的设置搜索代码漏标可用性，编不过；用户批准在 UIFoundation 修好并发布 `0.56.1` |
+| 2026-12-23 | 设置窗口各页显式指定图标颜色 | 第二轮审查发现：新版库默认改用强调色，与「界面不变」不符 |
+| 2026-12-23 | 退出时把运行中被改坏的设置文件移走再存 | 第二轮审查发现：新版存储读不懂外部改动就停止保存，不处理会丢掉整次会话的修改 |
 | 2026-12-23 | 移走读不出来的设置文件后立即恢复保存 | 审查发现：新版的存储在加载失败后暂停保存，要显式恢复；不恢复的话，紧接着退出会丢掉改动。`RuntimeViewerSettingsTests` 里已有用例，修复前失败 |
 | 2026-12-23 | Report 页第一次出现的行，在过滤恢复之后再展开一次 | 审查发现：过滤前什么都没展开时，新版会把刚展开的新行收起；旧版不会 |
 | 2026-12-23 | 验收补上设置与其余四个测试目标 | 升级影响到控件以外的设置存储，原定的验收没有覆盖 |

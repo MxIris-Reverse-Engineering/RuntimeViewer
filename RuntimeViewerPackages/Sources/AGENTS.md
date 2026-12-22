@@ -200,7 +200,8 @@ the rows expanded in one `beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLay
 `NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and `Divider` (the
 `intrinsicContentSize` override, the whole fix for a separator box that holds a pane at its minimum width).
 UIFoundation's `Documentations/StatefulOutlineView.md`, `Documentations/ScrollPockets.md` and the types' doc
-comments say why. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
+comments say why; what undoing the kept cells and the one update costs, with the measurements, is in
+`Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md`. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
 
 This file sits here rather than in a target's folder because SwiftPM reports any file it has no rule for
 inside a target as unhandled — keep `AGENTS.md` and `CLAUDE.md` out of `Sources/<Target>/` and
