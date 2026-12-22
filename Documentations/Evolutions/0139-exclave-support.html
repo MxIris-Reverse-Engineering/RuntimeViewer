@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</title>
+<title>0139 - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,14 +177,14 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0139</span></p>
+  <h1><span class="proposal-number">0139</span> 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-22</dd></div>
-    <div><dt>实现分支</dt><dd><code>feature/exclave-support</code></dd></div>
+    <div><dt>实现分支</dt><dd><code>feature/exclave-support</code>（已合入 <code>next</code>）</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-exclave-support.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0139-exclave-support.md</code></dd></div>
   </dl>
 </header>
 
@@ -384,7 +384,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details open>
-    <summary>16 条，最近一条：2026-12-22 第三轮自审修复与本地合入</summary>
+    <summary>17 条，最近一条：2026-12-22 Implemented（分配编号 0139）</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -406,6 +406,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-22</td><td>第一轮自审修复</td><td>全量 112 文件独立审查报告 7 一般 + 2 建议，全部按先红后绿修复：新增 <code>preservesChildOrder</code>/<code>displayOrderedChildren</code>、组节点无前导 <code>/</code> <code>explicitPath</code> 与 Jump Bar 守卫、本机同卷提升与离线同卷菜单勾选、后台默认缓存解析、FIFO 非阻塞守卫、官方三私有包锁测试，并同步提案 <code>.md</code>/<code>.html</code> 与索引。</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>第二轮自审修复</td><td>全量 119 文件独立审查与首轮复核后，将剩余 4 一般 + 2 建议按先红后绿全部修复：彻底移除 <code>RuntimeFileDependencyCaches.choices</code> 的主线程同步磁盘遍历改走内存表、<code>DocumentController.openPanelMessage</code> 收紧为 <code>private</code>、Wiki 与指南同步 <strong>Sibling ExclaveKit Cache</strong> 菜单项、损坏 <code>IM4P(excl)</code> 准确抛 <code>unreadableContent</code>、无前导 <code>/</code> 隔室路径保留点号、同步提案签名与 <code>8661a74d</code> 复跑证据（Core 128/115、Packages 166/166、CLI 46/46、MCP 3、官方 App 构建均退出码 0）。</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>第三轮自审修复与本地合入</td><td>全量 120 文件独立审查复核第二轮 6/6 已修好并新报 3 一般 + 1 建议，全部修复并双配置复跑全绿（Core 128/115 含 <code>RuntimeBookmarkScope</code> 三套件与真实固件 3/3、Packages 双配置各 167/167 含 <code>ExclaveKitAppCoreTests</code> 11 项、CLI 46/46）：精确隔离离线同卷缓存记忆（不再被已注册缓存覆写或误记，重开自动清理过期项）、收紧两处多余 <code>internal</code> 静态成员、修正提案过滤名与计数并归档审查记录，随后在本地合入常驻 <code>next</code> 检出（不推送）待验收。</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>Implemented（分配编号 0139）</td><td>正式收尾合入 <code>next</code> 并推送：编号 <code>0139</code>，更正 Mac <code>Ap,ExclaveOS</code> 硬件门槛表述（M5 / A18 Pro 及更新芯片），并在 <code>Documentations/Glossary.md</code> 补登术语与三 trait 官方构建定义；配套 Wiki、指南与插件均已同步，无需另建独立实现说明。</td></tr>
         </tbody>
       </table>
       </div>
