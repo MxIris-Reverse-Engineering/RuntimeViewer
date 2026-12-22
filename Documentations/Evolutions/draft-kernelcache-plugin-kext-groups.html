@@ -180,7 +180,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> kernelcache 的插件扩展收进上级扩展</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-22</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
     <div><dt>原文</dt><dd><code>draft-kernelcache-plugin-kext-groups.md</code></dd></div>
@@ -190,7 +190,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <nav class="toc" aria-label="目录">
   <ol>
     <li><a href="#summary">摘要</a></li>
-    <li><a href="#decide">要你定</a></li>
+    <li><a href="#decide">要你看</a></li>
     <li><a href="#interface">界面原型图</a></li>
     <li><a href="#architecture">架构图</a></li>
     <li><a href="#proposal">提议方案</a></li>
@@ -213,11 +213,12 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 </section>
 
 <section id="decide">
-  <h2>要你定</h2>
+  <h2>要你看</h2>
   <div class="callout">
-    <p class="callout-title">批准后开始实现</p>
+    <p class="callout-title">实现完成，等你在 App 里看过后收尾</p>
     <ol>
-      <li>是否按本提案实现？层级样式（只把插件收进上级）已经选定。</li>
+      <li>切到 <strong>My Mac (Kernel)</strong>：内核在最前，展开 <code>IOUSBHostFamily.kext</code> 能打开它的插件。</li>
+      <li>路径栏显示 Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件，以前加的书签仍能打开。</li>
     </ol>
   </div>
 </section>
@@ -297,12 +298,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <path class="arrow" d="M 686 231 L 646 231"/>
     <path class="arrow" d="M 326 231 L 286 231"/>
 
-    <rect class="box-kept" x="10" y="368" width="980" height="54" rx="8"/><text x="24" y="390">RuntimeViewerPackages · macOS and iOS apps · command line</text><text class="caption" x="24" y="410">no code change</text>
+    <rect class="box-changed" x="10" y="368" width="470" height="54" rx="8"/><text x="24" y="390">BatchExportingImageTree (RuntimeViewerPackages)</text><text class="caption" x="24" y="410">full path search also matches the place in the tree</text>
+    <rect class="box-kept" x="500" y="368" width="490" height="54" rx="8"/><text x="514" y="390">rest of RuntimeViewerPackages · apps · command line</text><text class="caption" x="514" y="410">no code change</text>
     <path class="arrow" d="M 830 312 L 830 368"/>
     <text class="caption" x="842" y="352">imageNodes, same wire format</text>
   </svg>
   </div>
-  <p class="figure-caption">路径在私有库里读出，树在 RuntimeViewerCore 里建，应用层只换数据。</p>
+  <p class="figure-caption">路径在私有库里读出，树在 RuntimeViewerCore 里建；应用层只有批量导出的搜索多匹配一处，其余只换数据。</p>
 </section>
 
 <section id="proposal">
@@ -327,7 +329,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <li>组放在平铺镜像之前。组名是文件名、平铺行是 bundle ID，混在一起按字母排会让几个组散在两头。</li>
       <li>组默认收起，展开状态与其他目录一样由侧栏记住。</li>
       <li>组的完整路径写真实位置（<code>/System/Library/Extensions/IOUSBHostFamily.kext</code>），Copy Full Path 拷出来就能用。</li>
-      <li>两个上级同名、路径不同时，只有路径靠前的那个成组，另一个的插件留在顶层。本机没有这种情况。</li>
+      <li>两个上级同名、路径不同时，只有路径靠前的那个成组，另一个的插件留在顶层；上级的文件名与某个镜像的 bundle ID 相同时不成组。本机没有这两种情况。</li>
     </ul>
   </div>
   <h3>非目标</h3>
@@ -346,21 +348,23 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
     <tbody>
-      <tr><td>MachOKernelCache <code>Model/KernelCacheEntry.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>bundlePath: String?</code>，构造器加同名参数、默认 <code>nil</code></td><td>把路径交给调用方</td><td class="numeric">1</td></tr>
-      <tr><td>MachOKernelCache <code>Model/KernelCachePrelinkInformation.swift</code></td><td><span class="tag tag-added">新增</span></td><td>从外层 Mach-O 读 <code>__PRELINK_INFO,__info</code>，给出 bundle ID 到路径的表</td><td>解析只在一处，失败返回空表</td><td class="numeric">1</td></tr>
-      <tr><td>MachOKernelCache <code>Model/KernelCache.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>建 <code>entries</code> 时填 <code>bundlePath</code>（仅 <code>MH_FILESET</code>）</td><td>同上</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Model/KernelCacheEntry.swift</code> · <code>KernelCacheEntry</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>bundlePath: String?</code>，构造器加同名参数、默认 <code>nil</code></td><td>把路径交给调用方</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Model/KernelCachePrelinkInformation.swift</code> · <code>KernelCachePrelinkInformation</code></td><td><span class="tag tag-added">新增</span></td><td>从外层 Mach-O 读 <code>__PRELINK_INFO,__info</code>，给出 bundle ID 到路径的表</td><td>解析只在一处，失败返回空表</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Model/KernelCache.swift</code> · <code>KernelCache</code></td><td><span class="tag tag-changed">修改</span></td><td>建 <code>entries</code> 时填 <code>bundlePath</code>（仅 <code>MH_FILESET</code>）</td><td>同上</td><td class="numeric">1</td></tr>
       <tr><td>MachOKernelCache <code>Tests/TestingSupport/SyntheticKernelCacheBuilder.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>合成 kernelcache 可带一段 <code>__PRELINK_INFO,__info</code></td><td>不依赖本机文件就能测</td><td class="numeric">1</td></tr>
       <tr><td>MachOKernelCache <code>Tests/MachOKernelCacheTests/PrelinkInformationTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>路径读取与各种缺失的测试</td><td>—</td><td class="numeric">1</td></tr>
       <tr><td>MachOKernelCache <code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明条目带原路径</td><td>文档同步</td><td class="numeric">1</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeKernelCacheImageTree.swift</code></td><td><span class="tag tag-added">新增</span></td><td>由 bundle ID 与路径建出分组后的树；不依赖私有库</td><td>规则集中一处，开源配置也能测</td><td class="numeric">2</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeImageNode.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>child(named:explicitPath:)</code> 加参数 <code>preservesChildOrder</code>，默认 <code>false</code></td><td>组也要保留顺序，现在只有根能设</td><td class="numeric">2</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/RuntimeKernelCacheImageTreeTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>分组、顺序、回退的测试</td><td>—</td><td class="numeric">2</td></tr>
-      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeFileImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>打开时存下 <code>RuntimeKernelCacheImageTree</code>；<code>rootNodes()</code> 的两处改用它</td><td>接上显示</td><td class="numeric">3</td></tr>
-      <tr><td><code>RuntimeViewerCoreTests/RuntimeKernelCacheTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>本机 kernelcache 的测试核对树与镜像清单一致、内核在最前、USB 一组的形状</td><td>真实输入</td><td class="numeric">3</td></tr>
-      <tr><td><code>RuntimeViewerAppCoreTests/KernelCacheAppCoreTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>组行的图标种类、右键命令、过滤结果</td><td>应用层没有代码改动，用测试锁住</td><td class="numeric">3</td></tr>
-      <tr><td>Debug 与 Distribution 工作区的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKernelCache 的修订号</td><td>取到第 1 步的改动</td><td class="numeric">3</td></tr>
-      <tr><td><code>Wiki/Opening-Files.md</code>、<code>Wiki/Runtime-Sources.md</code>、<code>Guides/FileMode.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明插件收在上级扩展下</td><td>用户手册与代码同批</td><td class="numeric">3</td></tr>
-      <tr><td><code>Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>索引行</td><td>—</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeKernelCacheImageTree.swift</code> · <code>RuntimeKernelCacheImageTree</code></td><td><span class="tag tag-added">新增</span></td><td>由 bundle ID 与路径建出分组后的树；不依赖私有库</td><td>规则集中一处，开源配置也能测</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageNode.swift</code> · <code>RuntimeImageNode.child(named:explicitPath:)</code></td><td><span class="tag tag-changed">修改</span></td><td>加参数 <code>preservesChildOrder</code>，默认 <code>false</code></td><td>组也要保留顺序，现在只有根能设</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeKernelCacheImageTreeTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>分组、顺序、回退的测试</td><td>—</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift</code> · <code>RuntimeFileImageCatalog</code></td><td><span class="tag tag-changed">修改</span></td><td>打开时存下 <code>RuntimeKernelCacheImageTree</code>；<code>rootNodes()</code> 的两处改用它</td><td>接上显示</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeKernelCacheTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>本机 kernelcache 的测试核对树与镜像清单一致、内核在最前、USB 一组的形状</td><td>真实输入</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/KernelCacheAppCoreTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>组行的图标种类、右键命令、过滤结果</td><td>侧栏没有代码改动，用测试锁住</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/BatchExporting/BatchExportingImageTree.swift</code>、<code>BatchExportingImageQuery.swift</code>（只改注释）</td><td><span class="tag tag-changed">修改</span></td><td>按 Full Path 搜索时，以标识符命名的镜像除了标识符，也按它在列表里的位置匹配</td><td>搜上级扩展的名字要能找到整组</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/BatchExportingImageTreeTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>上一行的测试</td><td>—</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewer-Debug.xcworkspace</code>、<code>RuntimeViewer-Distribution.xcworkspace</code> 的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKernelCache 的修订号</td><td>取到第 1 步的改动</td><td class="numeric">3</td></tr>
+      <tr><td><code>Documentations/Wiki/Opening-Files.md</code>、<code>Documentations/Wiki/Runtime-Sources.md</code>、<code>Documentations/Wiki/Exporting-Interfaces.md</code>、<code>Documentations/Guides/FileMode.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明插件收在上级扩展下，以及批量导出怎么按 Full Path 搜</td><td>用户手册与代码同批</td><td class="numeric">3</td></tr>
+      <tr><td><code>Documentations/Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>索引行</td><td>—</td><td class="numeric">3</td></tr>
     </tbody>
   </table>
   </div>
@@ -458,7 +462,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <ul>
         <li><code>hostBundlePath(ofBundleAt:)</code> 找路径里第一个扩展名为 <code>kext</code>（不分大小写）的部分；它就是最后一个部分时返回 <code>nil</code>。<code>Contents/PlugIns/</code> 与 <code>System.kext/PlugIns/</code> 两种写法都不用特判。</li>
         <li>组节点：<code>name</code> 是上级的文件名，<code>explicitPath</code> 是上级的完整路径，<code>preservesChildOrder</code> 为 <code>true</code>。镜像节点：<code>name</code> 与 <code>explicitPath</code> 都是 bundle ID，与现在相同。</li>
-        <li><code>isKernelBundleIdentifierOrderedBefore(_:_:)</code> 从 <code>RuntimeFileImageCatalog</code> 的 <code>#if</code> 里移到这个类型，<code>imageList</code> 与树共用。</li>
+        <li>名字的比较 <code>isOrderedBefore(_:_:)</code>（原来是 <code>RuntimeFileImageCatalog</code> 的 <code>isKernelBundleIdentifierOrderedBefore(_:_:)</code>）放在这个类型里，<code>imageList</code> 与树共用。</li>
+        <li>压缩文件里只有一个内核时，它唯一的镜像以解压后文件的路径为标识符；行名只取文件名，完整路径不变。</li>
         <li><code>RuntimeImageNode</code> 的编码不变：<code>preservesChildOrder</code> 与 <code>imagePath</code> 两个键已经存在。</li>
       </ul>
     </div>
@@ -471,6 +476,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li>侧栏、路径栏、批量导出里，插件扩展要先展开上级才看得到。用过滤框找不受影响：过滤会自动展开。</li>
     <li>过滤按路径上每一级的名字匹配，这是现有规则。因此输入 <code>IOUSBHostFamily</code> 会列出整组，<strong>Does Not Contain</strong> 命中组名会隐藏整组。</li>
+    <li>批量导出按 Full Path 搜索时，kernelcache 的镜像除了 bundle ID，也按它在列表里的位置匹配（<code>IOUSBHostFamily.kext/com.apple.…</code>），搜上级扩展的名字能找到整组。</li>
     <li>组内镜像的 Copy Path 带上组名（<code>IOUSBHostFamily.kext/com.apple.…</code>）；Copy Name 与 Copy Full Path 仍是 bundle ID。</li>
     <li>命令行输出不变。</li>
   </ul>
@@ -483,7 +489,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="steps">
   <h2>落地步骤</h2>
   <ol>
-    <li><strong>MachOKernelCache 的条目带上原路径</strong>
+    <li><strong>MachOKernelCache 的条目带上原路径</strong>（已完成）
       <ul>
         <li>依赖：无</li>
         <li>行为：
@@ -495,10 +501,10 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           </ul>
         </li>
         <li>验收：<code>swift test</code> 中对本机 Preboot kernelcache 的测试 → 除 <code>com.apple.kernel</code> 外每个条目都有以 <code>.kext</code> 结尾的路径；另记录解析耗时，不超过 0.3 秒。</li>
-        <li>证据：（实现时填）</li>
+        <li>证据：<code>swift test</code>（MachOKernelCache，M1 Max 本机）退出码 0，28 条通过，含「this Mac's kernelcache records a .kext path for everything but the kernel」。345 个条目，解析 0.026 秒（Debug，由一条没有提交的临时测试连测三次）。</li>
       </ul>
     </li>
-    <li><strong>按路径建树</strong>
+    <li><strong>按路径建树</strong>（已完成）
       <ul>
         <li>依赖：无</li>
         <li>行为：
@@ -509,15 +515,16 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
             <li>没有插件的扩展留在顶层，以 bundle ID 显示。</li>
             <li>顺序是内核、各组、其余镜像，各段按名字排。</li>
             <li>全部没有路径时，结果是内核在最前的单层列表。</li>
-            <li>同名不同路径的两个上级只有一个成组，没有镜像丢失或重复。</li>
+            <li>以文件路径为标识符的单个内核，行名是文件名。</li>
+            <li>同名不同路径的两个上级只有一个成组，与镜像同名的上级不成组，没有镜像丢失或重复。</li>
             <li>树编码再解码后，顺序与每个镜像的 bundle ID 不变。</li>
           </ul>
         </li>
         <li>验收：开源配置下 <code>swift test --filter RuntimeKernelCacheImageTreeTests</code> → 退出码 0（只有单元测试，真实输入在步骤 3）。</li>
-        <li>证据：（实现时填）</li>
+        <li>证据：开源配置下 <code>swift test</code>（RuntimeViewerCore）中 <code>RuntimeKernelCacheImageTreeTests</code> 12 条全部通过；官方配置同样通过。只有单元测试，真实输入见步骤 3。</li>
       </ul>
     </li>
-    <li><strong>接进镜像目录，更新锁文件与文档</strong>
+    <li><strong>接进镜像目录，更新锁文件与文档</strong>（已完成）
       <ul>
         <li>依赖：步骤 1（已推到 MachOKernelCache 的 <code>main</code>，锁文件才取得到）、步骤 2</li>
         <li>行为：
@@ -525,12 +532,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
             <li>打开 kernelcache 时侧栏显示分组后的树。</li>
             <li>独立 <code>.kext</code> 配对本机 kernelcache 时，附加的 <code>Kernel Cache</code> 分组用同样的结构。</li>
             <li>引擎的镜像清单与原来逐项相同。</li>
-            <li>组行显示内核扩展图标，右键只有 Copy Path 与 Copy Full Path。</li>
+            <li>组行显示内核扩展图标，右键菜单与别的目录行一样：Copy Path、Copy Full Path，以及侧栏给每一行都加的 Add Item to Bookmark。</li>
             <li>过滤一个插件的 bundle ID 时，显示它和它的上级。</li>
+            <li>批量导出按 Full Path 搜上级扩展的名字，列出整组；按 bundle ID 开头搜仍能找到组里的镜像。</li>
           </ul>
         </li>
         <li>验收：官方配置（<code>--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit</code>）下跑 <code>RuntimeKernelCacheTests</code> 与 <code>KernelCacheAppCoreTests</code> → 退出码 0，其中本机 kernelcache 的测试确认：树的叶子集合等于镜像清单、每个镜像只出现一次、第一行是内核、<code>IOUSBHostFamily.kext</code> 组的第一行是 <code>com.apple.iokit.IOUSBHostFamily</code>。</li>
-        <li>证据：（实现时填）</li>
+        <li>证据：Ultra 上官方配置 <code>swift test --traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit</code> 退出码 0：RuntimeViewerCore 56 条，含「host Preboot kernelcache opens lazily, orders com.apple.kernel first…」，其中的断言就是上面四项；RuntimeViewerPackages 52 条，含 <code>KernelCacheAppCoreTests</code> 与 <code>BatchExportingImageTreeTests</code>。</li>
       </ul>
     </li>
   </ol>
@@ -538,21 +546,35 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <p class="callout-title">检查点 C1：在 App 里浏览分组后的本机内核</p>
     <ul>
       <li>依赖：步骤 3</li>
-      <li>验收：要你看：切到 <strong>My Mac (Kernel)</strong>，内核在最前；展开 <code>IOUSBHostFamily.kext</code> 打开一个插件，路径栏显示 Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件；以前加的书签仍能打开。</li>
-      <li>证据：（实现时填）</li>
+        <li>验收：要你看：切到 <strong>My Mac (Kernel)</strong>，内核在最前；展开 <code>IOUSBHostFamily.kext</code> 打开一个插件，路径栏显示 <code>Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件</code>；以前加的书签仍能打开。</li>
+        <li>证据：要你看，没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。</li>
     </ul>
   </div>
 </section>
 
 <section id="results">
   <h2>实测结果</h2>
-  <p>实现后填写。</p>
+  <ul>
+    <li><strong>最终验证</strong>：MachOKernelCache <code>swift test</code> 28 条全过；RuntimeViewer 与本改动有关的套件，开源与官方两种配置都通过。</li>
+    <li><strong>开源配置的全量测试</strong>：RuntimeViewerCore 与 RuntimeViewerPackages 的应用层两个 target 全量跑过一次。失败的套件单独重跑后，剩下的都与本改动无关：<code>TitleActivityIndicatorTests</code> 的一条在 <code>next</code> 上同样失败；<code>RuntimeCrossReferencesAvailabilityTests</code> 的一条是构建目录里留着官方构建的旧模块所致。</li>
+    <li><strong>没做的验证</strong>：没有在 App 里看过界面；没有编译完整的 App（改动只在包里，公开接口只加了带默认值的参数）；iOS 的 kernelcache 没有样本。</li>
+  </ul>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>项</th><th>数值</th></tr></thead>
+    <tbody>
+      <tr><td>本机 kernelcache（M1 Max，macOS 27.2）</td><td>345 个镜像，344 个有路径</td></tr>
+      <tr><td>顶层行数</td><td>345 → 278，其中 22 行是可展开的上级扩展</td></tr>
+      <tr><td>解析路径</td><td>0.026 秒（Debug）</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>6 条，最近一条：可选工序选定</summary>
+    <summary>11 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -564,6 +586,11 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-22</td><td>否决按 bundle ID 前缀分组</td><td>顶层最短（约 22 行），但不是文件里的目录，最大的一组仍有 238 行</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>内核来源不并进 My Mac</td><td>用户决定保持 <strong>My Mac (Kernel)</strong> 单独一项，本提案只改它的列表</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>可选工序：用了带验收，没用独立方案对比、做小实验</td><td>用户选定</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>Accepted</td><td>用户批准，开始实现；各步骤在当前会话里做，不交给 subagent</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>与镜像同名的上级扩展不成组；单个内核的行名取文件名</td><td>审查后补的两种边角输入，否则会丢一行，或把整条缓存路径当行名</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>批量导出的 Full Path 搜索也按列表里的位置匹配</td><td>搜上级扩展的名字应能找到整组；bundle ID 照旧能匹配，锚定的正则不受影响</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>读路径用 MachOKit 的 <code>SectionProtocol.data(in:)</code>，不自己算边界</td><td>损坏的段大小会让自己写的读法崩溃，上游的读法按无符号数查边界</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>实现完成，待用户看过后收尾</td><td>用户手册三页与文件模式指南已同批更新；不另写实现说明，规则都在 <code>RuntimeKernelCacheImageTree</code> 的注释里；没有新术语</td></tr>
         </tbody>
       </table>
       </div>

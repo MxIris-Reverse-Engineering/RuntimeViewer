@@ -6,7 +6,7 @@
 
 ## 第一轮
 
-结论 `issues`：0 条严重、2 条一般、3 条建议。
+结论 `issues`：0 条严重、2 条一般、3 条建议。第 2 轮复核：5 条全部「已修好」。
 
 | ID | 发现 | 严重度 | 复现 | 处理 |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@
 
 ## 第二轮
 
-第一部分（盲审）结论 `issues`：0 条严重、2 条一般、2 条建议。
+第一部分（盲审）结论 `issues`：0 条严重、2 条一般、2 条建议。第 3 轮复核：4 条全部「已修好」。
 
 | ID | 发现 | 严重度 | 复现 | 处理 |
 |---|---|---|---|---|
@@ -26,3 +26,12 @@
 | KPG.7 (`R2-2`) | 批量导出 Full Path 的匹配规则变了，用户手册 `Exporting-Interfaces.md` 没有同批更新 | 一般 | 能：读该页 | 已修：补上 kernelcache 的说明 |
 | KPG.8 (`R2-3`) | 修 `KPG.4` 时把候选字符串换成列表里的位置，以 bundle ID 开头锚定的正则（`^com\.apple\.driver\.usb`）不再命中组里的镜像 | 建议 | 能：Regular Expression 加 Full Path 搜它，结果为空；`next` 上能命中 | 已修：标识符与位置任一命中即算。回归断言在 `BatchExportingImageTreeTests.fullPathOfAnImageNamedByBundleIdentifier`（修前红，修后绿） |
 | KPG.9 (`R2-4`) | 提案写的比较方法名与实现不一致 | 建议 | 能：按提案的名字搜不到 | 已修：提案改用现名 |
+
+## 第三轮
+
+第一部分（盲审）结论 `clean`：0 条严重、0 条一般、2 条建议。按规则不再开第 4 轮。
+
+| ID | 发现 | 严重度 | 复现 | 处理 |
+|---|---|---|---|---|
+| KPG.10 (`R3-1`) | 提案写组行右键只有 Copy Path 与 Copy Full Path，实际还有侧栏给每一行都加的 Add Item to Bookmark | 建议 | 能：读 `SidebarRootDirectoryViewController.contextMenuItems(for:clickedRow:)` | 已修：改提案措辞，代码行为不变 |
+| KPG.11 (`R3-2`) | 两个不成组的镜像都以含 `/` 的路径为标识符、末段又相同时，树里只剩一行 | 建议 | 构造不出真实输入：fileset 的条目以 bundle ID 命名，不含 `/`；只有单个内核以路径命名，那时只有一个镜像 | 不修：疑似误报。出现标识符含 `/` 的真实 kernelcache 时重新判断 |

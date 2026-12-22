@@ -582,4 +582,6 @@ when picking up follow-up work.
   export's full path search missing the kexts in a host, and a settled entry (`KC.14`) naming a test
   that moved. `KPG.6`–`KPG.9` in the second, all fixed: a lone unpacked kernel listed by its whole
   path, the manual's page on batch export, anchored expressions the fix of `KPG.4` had stopped
-  matching, and a method's name in the proposal.
+  matching, and a method's name in the proposal. `KPG.10` in the third corrected the proposal, and
+  `KPG.11` — two images that go by paths with one last component — is not fixed: a kernelcache names
+  its images by bundle identifier.

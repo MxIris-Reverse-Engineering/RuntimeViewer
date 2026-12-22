@@ -248,7 +248,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
      - 独立内核与独立 `.kext` 的条目路径为空。
    - 验收：`swift test` 中对本机 Preboot kernelcache 的测试 → 除 `com.apple.kernel` 外每个条目都有以 `.kext` 结尾的路径；另记录解析耗时，不超过 0.3 秒。
    - 证据：`swift test`（MachOKernelCache，M1 Max 本机）退出码 0，28 条通过，含「this Mac's kernelcache records a .kext path for everything but the kernel」。345 个条目，解析 0.026 秒（Debug，由一条没有提交的临时测试连测三次）。
-2. **按路径建树** —— 改动地图里标 2 的行
+2. **按路径建树**（已完成）—— 改动地图里标 2 的行
    - 依赖：无
    - 行为：
      - 插件归最外层的上级扩展。
@@ -261,26 +261,35 @@ struct RuntimeKernelCacheImageTree: Sendable {
      - 同名不同路径的两个上级只有一个成组，与镜像同名的上级不成组，没有镜像丢失或重复。
      - 树编码再解码后，顺序与每个镜像的 bundle ID 不变。
    - 验收：开源配置下 `swift test --filter RuntimeKernelCacheImageTreeTests` → 退出码 0（只有单元测试，真实输入在步骤 3）。
-   - 证据：（实现时填）
-3. **接进镜像目录，更新锁文件与文档** —— 改动地图里标 3 的行
+   - 证据：开源配置下 `swift test`（RuntimeViewerCore）中 `RuntimeKernelCacheImageTreeTests` 12 条全部通过；官方配置同样通过。只有单元测试，真实输入见步骤 3。
+3. **接进镜像目录，更新锁文件与文档**（已完成）—— 改动地图里标 3 的行
    - 依赖：步骤 1（已推到 MachOKernelCache 的 `main`，锁文件才取得到）、步骤 2
    - 行为：
      - 打开 kernelcache 时侧栏显示分组后的树。
      - 独立 `.kext` 配对本机 kernelcache 时，附加的 `Kernel Cache` 分组用同样的结构。
      - 引擎的镜像清单与原来逐项相同。
-     - 组行显示内核扩展图标，右键只有 Copy Path 与 Copy Full Path。
+     - 组行显示内核扩展图标，右键菜单与别的目录行一样：Copy Path、Copy Full Path，以及侧栏给每一行都加的 Add Item to Bookmark。
      - 过滤一个插件的 bundle ID 时，显示它和它的上级。
      - 批量导出按 Full Path 搜上级扩展的名字，列出整组；按 bundle ID 开头搜仍能找到组里的镜像。
    - 验收：官方配置（`--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit`）下跑 `RuntimeKernelCacheTests` 与 `KernelCacheAppCoreTests` → 退出码 0，其中本机 kernelcache 的测试确认：树的叶子集合等于镜像清单、每个镜像只出现一次、第一行是内核、`IOUSBHostFamily.kext` 组的第一行是 `com.apple.iokit.IOUSBHostFamily`。
-   - 证据：（实现时填）
+   - 证据：Ultra 上官方配置 `swift test --traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` 退出码 0：RuntimeViewerCore 56 条，含「host Preboot kernelcache opens lazily, orders com.apple.kernel first…」，其中的断言就是上面四项；RuntimeViewerPackages 52 条，含 `KernelCacheAppCoreTests` 与 `BatchExportingImageTreeTests`。
 
 C1. **检查点：在 App 里浏览分组后的本机内核** —— 依赖：步骤 3
    - 验收：要你看：切到 **My Mac (Kernel)**，内核在最前；展开 `IOUSBHostFamily.kext` 打开一个插件，路径栏显示 `Kernel Cache > IOUSBHostFamily.kext > 插件`；以前加的书签仍能打开。
-   - 证据：（实现时填）
+   - 证据：要你看，没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。
 
 ## 实测结果
 
-实现后填写。
+- **最终验证**：MachOKernelCache `swift test` 28 条全过；RuntimeViewer 与本改动有关的套件，开源与官方两种配置都通过。
+- **开源配置的全量测试**：RuntimeViewerCore 与 RuntimeViewerPackages 的应用层两个 target 全量跑过一次。失败的套件单独重跑后，剩下的都与本改动无关：`TitleActivityIndicatorTests` 的一条在 `next` 上同样失败；`RuntimeCrossReferencesAvailabilityTests` 的一条是构建目录里留着官方构建的旧模块所致。
+
+| 项 | 数值 |
+|---|---|
+| 本机 kernelcache（M1 Max，macOS 27.2） | 345 个镜像，344 个有路径 |
+| 顶层行数 | 345 → 278，其中 22 行是可展开的上级扩展 |
+| 解析路径 | 0.026 秒（Debug） |
+
+- **没做的验证**：没有在 App 里看过界面；没有编译完整的 App（改动只在包里，公开接口只加了带默认值的参数）；iOS 的 kernelcache 没有样本。
 
 ## 决策日志
 
@@ -293,3 +302,7 @@ C1. **检查点：在 App 里浏览分组后的本机内核** —— 依赖：�
 | 2026-12-22 | 内核来源不并进 My Mac | 用户决定保持 **My Mac (Kernel)** 单独一项，本提案只改它的列表 |
 | 2026-12-22 | 可选工序：用了带验收，没用独立方案对比、做小实验 | 用户选定 |
 | 2026-12-22 | Accepted | 用户批准，开始实现；各步骤在当前会话里做，不交给 subagent |
+| 2026-12-22 | 与镜像同名的上级扩展不成组；单个内核的行名取文件名 | 审查后补的两种边角输入，否则会丢一行，或把整条缓存路径当行名 |
+| 2026-12-22 | 批量导出的 Full Path 搜索也按列表里的位置匹配 | 搜上级扩展的名字应能找到整组；bundle ID 照旧能匹配，锚定的正则不受影响 |
+| 2026-12-22 | 读路径用 MachOKit 的 `SectionProtocol.data(in:)`，不自己算边界 | 损坏的段大小会让自己写的读法崩溃，上游的读法按无符号数查边界 |
+| 2026-12-22 | 实现完成，待用户看过后收尾 | 用户手册三页与文件模式指南已同批更新；不另写实现说明，规则都在 `RuntimeKernelCacheImageTree` 的注释里；没有新术语 |
