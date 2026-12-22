@@ -85,10 +85,10 @@
 | `RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeFileImageCatalog.swift` · `RuntimeFileImageCatalog` | 修改 | 打开时存下 `RuntimeKernelCacheImageTree`；`rootNodes()` 的两处改用它 | 接上显示 | 3 |
 | `RuntimeViewerCore/Tests/RuntimeViewerCoreTests/RuntimeKernelCacheTests.swift` | 修改 | 本机 kernelcache 的测试核对树与镜像清单一致、内核在最前、USB 一组的形状 | 真实输入 | 3 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/KernelCacheAppCoreTests.swift` | 修改 | 组行的图标种类、右键命令、过滤结果 | 侧栏没有代码改动，用测试锁住 | 3 |
-| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/BatchExporting/BatchExportingImageTree.swift`、`BatchExportingImageQuery.swift`（只改注释） | 修改 | 按 Full Path 搜索时，以标识符命名的镜像用它在列表里的位置匹配 | 搜上级扩展的名字要能找到整组 | 3 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/BatchExporting/BatchExportingImageTree.swift`、`BatchExportingImageQuery.swift`（只改注释） | 修改 | 按 Full Path 搜索时，以标识符命名的镜像除了标识符，也按它在列表里的位置匹配 | 搜上级扩展的名字要能找到整组 | 3 |
 | `RuntimeViewerPackages/Tests/RuntimeViewerAppCoreTests/BatchExportingImageTreeTests.swift` | 修改 | 上一行的测试 | — | 3 |
 | `RuntimeViewer-Debug.xcworkspace`、`RuntimeViewer-Distribution.xcworkspace` 的 `Package.resolved` | 修改 | MachOKernelCache 的修订号 | 取到第 1 步的改动 | 3 |
-| `Documentations/Wiki/Opening-Files.md`、`Documentations/Wiki/Runtime-Sources.md`、`Documentations/Guides/FileMode.md` | 修改 | 说明插件收在上级扩展下 | 用户手册与代码同批 | 3 |
+| `Documentations/Wiki/Opening-Files.md`、`Documentations/Wiki/Runtime-Sources.md`、`Documentations/Wiki/Exporting-Interfaces.md`、`Documentations/Guides/FileMode.md` | 修改 | 说明插件收在上级扩展下，以及批量导出怎么按 Full Path 搜 | 用户手册与代码同批 | 3 |
 | `Documentations/Evolutions/README.md` | 修改 | 索引行 | — | 3 |
 
 ## 架构图
@@ -113,7 +113,7 @@ RuntimeViewerCore
         |
         v   imageNodes (same wire format)
 RuntimeViewerPackages
-~ BatchExportingImageTree                full path search matches the place in the tree
+~ BatchExportingImageTree                full path search also matches the place in the tree
   app / CLI                              no code change
 ```
 
@@ -215,7 +215,8 @@ struct RuntimeKernelCacheImageTree: Sendable {
 
 - `hostBundlePath(ofBundleAt:)` 找路径里第一个扩展名为 `kext`（不分大小写）的部分；它就是最后一个部分时返回 `nil`。`Contents/PlugIns/` 与 `System.kext/PlugIns/` 两种写法都不用特判。
 - 组节点：`name` 是上级的文件名，`explicitPath` 是上级的完整路径，`preservesChildOrder` 为 `true`。镜像节点：`name` 与 `explicitPath` 都是 bundle ID，与现在相同。
-- `isKernelBundleIdentifierOrderedBefore(_:_:)` 从 `RuntimeFileImageCatalog` 的 `#if` 里移到这个类型，`imageList` 与树共用。
+- 名字的比较 `isOrderedBefore(_:_:)`（原来是 `RuntimeFileImageCatalog` 的 `isKernelBundleIdentifierOrderedBefore(_:_:)`）放在这个类型里，`imageList` 与树共用。
+- 压缩文件里只有一个内核时，它唯一的镜像以解压后文件的路径为标识符；行名只取文件名，完整路径不变。
 - `RuntimeImageNode` 的编码不变：`preservesChildOrder` 与 `imagePath` 两个键已经存在。
 
 ## 影响
@@ -224,7 +225,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
 
 - 侧栏、路径栏、批量导出里，插件扩展要先展开上级才看得到。用过滤框找不受影响：过滤会自动展开。
 - 过滤按路径上每一级的名字匹配，这是现有规则。因此输入 `IOUSBHostFamily` 会列出整组，**Does Not Contain** 命中组名会隐藏整组。
-- 批量导出按 Full Path 搜索时，kernelcache 的镜像按它在列表里的位置匹配（`IOUSBHostFamily.kext/com.apple.…`），搜上级扩展的名字能找到整组。
+- 批量导出按 Full Path 搜索时，kernelcache 的镜像除了 bundle ID，也按它在列表里的位置匹配（`IOUSBHostFamily.kext/com.apple.…`），搜上级扩展的名字能找到整组。
 - 组内镜像的 Copy Path 带上组名（`IOUSBHostFamily.kext/com.apple.…`）；Copy Name 与 Copy Full Path 仍是 bundle ID。
 - 命令行输出不变。
 
@@ -256,6 +257,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
      - 没有插件的扩展留在顶层，以 bundle ID 显示。
      - 顺序是内核、各组、其余镜像，各段按名字排。
      - 全部没有路径时，结果是内核在最前的单层列表。
+     - 以文件路径为标识符的单个内核，行名是文件名。
      - 同名不同路径的两个上级只有一个成组，与镜像同名的上级不成组，没有镜像丢失或重复。
      - 树编码再解码后，顺序与每个镜像的 bundle ID 不变。
    - 验收：开源配置下 `swift test --filter RuntimeKernelCacheImageTreeTests` → 退出码 0（只有单元测试，真实输入在步骤 3）。
@@ -268,7 +270,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
      - 引擎的镜像清单与原来逐项相同。
      - 组行显示内核扩展图标，右键只有 Copy Path 与 Copy Full Path。
      - 过滤一个插件的 bundle ID 时，显示它和它的上级。
-     - 批量导出按 Full Path 搜上级扩展的名字，列出整组。
+     - 批量导出按 Full Path 搜上级扩展的名字，列出整组；按 bundle ID 开头搜仍能找到组里的镜像。
    - 验收：官方配置（`--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit`）下跑 `RuntimeKernelCacheTests` 与 `KernelCacheAppCoreTests` → 退出码 0，其中本机 kernelcache 的测试确认：树的叶子集合等于镜像清单、每个镜像只出现一次、第一行是内核、`IOUSBHostFamily.kext` 组的第一行是 `com.apple.iokit.IOUSBHostFamily`。
    - 证据：（实现时填）
 

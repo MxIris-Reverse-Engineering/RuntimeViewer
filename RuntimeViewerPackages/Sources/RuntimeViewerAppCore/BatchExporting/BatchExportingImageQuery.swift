@@ -28,9 +28,9 @@ public struct BatchExportingImageQuery: Equatable, Sendable {
         /// The image's file name, such as `UIKitCore`.
         case name
         /// The image's full path, such as
-        /// `/System/Library/PrivateFrameworks/UIKitCore.framework/Versions/A/UIKitCore`; an image that
-        /// goes by an identifier instead of a path is matched by where the list shows it, such as
-        /// `IOUSBHostFamily.kext/com.apple.driver.usb.AppleUSBHub`.
+        /// `/System/Library/PrivateFrameworks/UIKitCore.framework/Versions/A/UIKitCore`. An image that
+        /// goes by an identifier instead of a path is matched by that and by where the list shows it,
+        /// such as `IOUSBHostFamily.kext/com.apple.driver.usb.AppleUSBHub`.
         case fullPath
 
         public var description: String {
@@ -69,12 +69,13 @@ public struct BatchExportingImageQuery: Equatable, Sendable {
     }
 }
 
-/// The two strings of one image a query can be matched against, copied out of the tree so that
+/// The strings of one image a query can be matched against, copied out of the tree so that
 /// matching can run off the main actor.
 struct BatchExportingImageMatchCandidate: Sendable {
     let name: String
 
-    let path: String
+    /// What counts as the image's full path; a query matches when it matches one of them.
+    let paths: [String]
 }
 
 /// A query compiled once per filter pass.
@@ -114,7 +115,7 @@ struct BatchExportingImageMatcher {
         case .name:
             isMatching(candidate.name)
         case .fullPath:
-            isMatching(candidate.path)
+            candidate.paths.contains(where: isMatching)
         }
     }
 }

@@ -580,4 +580,6 @@ when picking up follow-up work.
   the first round, all fixed: a damaged `__PRELINK_INFO,__info` size that trapped before its bounds
   were checked, a test count in the proposal's evidence, a host kext named like an image, batch
   export's full path search missing the kexts in a host, and a settled entry (`KC.14`) naming a test
-  that moved.
+  that moved. `KPG.6`–`KPG.9` in the second, all fixed: a lone unpacked kernel listed by its whole
+  path, the manual's page on batch export, anchored expressions the fix of `KPG.4` had stopped
+  matching, and a method's name in the proposal.

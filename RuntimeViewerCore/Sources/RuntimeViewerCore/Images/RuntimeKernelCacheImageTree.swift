@@ -13,7 +13,8 @@ import Foundation
 /// configuration.
 struct RuntimeKernelCacheImageTree: Sendable {
     struct Image: Hashable, Sendable {
-        /// The image's path in the engine (`com.apple.iokit.IOSurface`).
+        /// The image's path in the engine (`com.apple.iokit.IOSurface`). A lone kernel or kernel
+        /// extension, which has no such list, goes by the path of its file instead.
         let bundleIdentifier: String
 
         /// Where the bundle was on disk, or `nil` when the kernelcache records no path; the image is
@@ -89,7 +90,8 @@ struct RuntimeKernelCacheImageTree: Sendable {
             }
         }
         for imagePath in ungroupedImagePaths where imagePath != Self.kernelBundleIdentifier {
-            rootNode.child(named: imagePath, explicitPath: imagePath)
+            // A bundle identifier is its own last component; a file is a row of its name alone.
+            rootNode.child(named: (imagePath as NSString).lastPathComponent, explicitPath: imagePath)
         }
         return rootNode
     }
