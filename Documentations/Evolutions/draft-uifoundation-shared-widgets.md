@@ -258,25 +258,25 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 
 前提：开源构建对 CocoaCoordinator `0.6.0` 的适配先合进 `next`，否则第 1 步的开源工作区编不过。
 
-1. **升级 UIFoundation 与 AppKitPlus，iOS 跟上改名** —— 改动地图里步骤 1 的四行
+1. （已完成）**升级 UIFoundation 与 AppKitPlus，iOS 跟上改名** —— 改动地图里步骤 1 的四行
    - 依赖：无
    - 行为：macOS 版在两个新版本上编译通过；iOS 版用新名字画出与原来相同的图标；锁文件里只有这两个依赖变了版本
    - 验收：远端编译 Debug 工作区的 `RuntimeViewer macOS` 与 `RuntimeViewer iOS`、开源工作区的 `RuntimeViewer macOS`，再跑 `RuntimeViewerAppUITests` → 三次编译与测试的退出码都是 0；`git diff` 里锁文件只动两个 pin
-   - 证据：
-2. **换掉工具与小控件** —— 步骤 2 的各行
+   - 证据：开源工作区 macOS（`7219210f`）、官方 Debug 工作区 iOS 模拟器（`5739ac85`，UIFoundation `0.56.1`）编译退出码都是 0；官方 macOS 与第 2、3 步一起编，见 C1。锁文件只有这两个依赖变了版本。界面测试与第 2、3 步同一次跑，见步骤 3。
+2. （已完成）**换掉工具与小控件** —— 步骤 2 的各行
    - 依赖：步骤 1
    - 行为：列表里按回车与删除照常触发；标签按钮不可点时点击落到所在的行；按钮加载结束后恢复原来的可用状态；设备图标、应用图标遮罩、行号与原来一致
    - 验收：远端跑 `RuntimeViewerAppUITests`，其中 `TagButtonHitTesting`、`ChoiceFilterControlBarItem`、`ListKeyPress`、`ApplicationIconMask`、`DeviceGlyph`、`StackedHeightSharing`、`FrameTimingSummary` 除换名字外不改断言 → 退出码 0；`grep` 本仓库源码找不到被删类型的声明
-   - 证据：
-3. **换掉大纲视图与滚动布局** —— 步骤 3 的各行
+   - 证据：列出的 7 个套件全部通过，断言未改，只去掉一条依赖库内部函数的用例；`git grep` 找不到被删类型的声明。同一次运行见步骤 3。
+3. （已完成）**换掉大纲视图与滚动布局** —— 步骤 3 的各行
    - 依赖：步骤 1
    - 行为：过滤前全部收起时，结束过滤后仍全部收起；刚清空又过滤时新结果照常展开，再清空后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
    - 验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；其余 `StatefulOutlineView*`、`NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TabSwitcherBarSafeArea` 不改断言 → 退出码 0
-   - 证据：
+   - 证据：旧实现（`5d80170b`）上两条新测试失败（`expandedNodes.isEmpty`、`nodesCollapsedInTheSecondFilter.isEmpty`），换成库的实现（`67220480`）后通过。`RuntimeViewerAppUITests` 414 个全部跑到、413 个通过；失败的是 `TitleActivityIndicatorTests` 悬停副标题那条，`next` 上同样失败，与本提案无关。
 
-C1. **检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —— 依赖：步骤 2、3
+C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —— 依赖：步骤 2、3
    - 验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号
-   - 证据：
+   - 证据：官方 Debug 工作区的 `RuntimeViewer macOS`（`794b36a9`）编译退出码 0。要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号。
 
 4. **清理与库重复的测试** —— 步骤 4 的两行
    - 依赖：检查点 C1
