@@ -16,7 +16,8 @@ what works differently for a file.
 - *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
   come along. For an iOS, watchOS, tvOS or visionOS device's cache, keep its `.symbols` file
   (`dyld_shared_cache_arm64e.symbols`) in the same folder: the names of the C++ and Swift functions
-  its frameworks do not export are only in there, and without it they are left out.
+  its frameworks do not export are only in there, and without it they are left out. Caches from before
+  iOS 15 and watchOS 8 have no such file and need none.
 - *A kernelcache (official releases).* Compressed (`IMG4` / `IM4P` / `LZFSE` / `complzss`) or
   uncompressed `MH_FILESET` kernelcaches. `com.apple.kernel` comes first, then the kexts that
   contain others — `IOUSBHostFamily.kext` holds its own image, `com.apple.iokit.IOUSBHostFamily`,
