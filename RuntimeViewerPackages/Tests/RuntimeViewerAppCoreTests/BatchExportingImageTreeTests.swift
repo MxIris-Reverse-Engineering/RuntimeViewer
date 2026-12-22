@@ -158,6 +158,10 @@ struct BatchExportingImageTreeTests {
 
         await tree.apply(BatchExportingImageQuery(text: "IOUSBHostFamily.kext", matchTarget: .name))
         #expect(shownRows(of: tree).isEmpty)
+
+        // The identifier is still what the image goes by, so an anchored expression finds it.
+        await tree.apply(BatchExportingImageQuery(text: #"^com\.apple\.driver\.usb"#, matchMode: .regularExpression, matchTarget: .fullPath))
+        #expect(shownRows(of: tree) == ["Kernel Cache", "  IOUSBHostFamily.kext", "    com.apple.driver.usb.AppleUSBHub"])
     }
 
     @Test("a blank query shows every image")

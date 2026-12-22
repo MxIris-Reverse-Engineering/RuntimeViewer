@@ -128,6 +128,20 @@ struct RuntimeKernelCacheImageTreeTests {
         #expect(leafPaths(of: rootNode) == outline(of: rootNode))
     }
 
+    /// A compressed kernelcache can hold a lone kernel, whose one image goes by the path of the
+    /// unpacked file.
+    @Test("an image that goes by a path is one row, named after its file")
+    func imageNamedByPath() throws {
+        let unpackedKernelPath = "/Users/user/Library/Caches/com.JH.RuntimeViewer/KernelCache/0123abcd.macho"
+        let imageTree = RuntimeKernelCacheImageTree(images: [Image(bundleIdentifier: unpackedKernelPath, bundlePath: nil)])
+        let imageNode = try #require(imageTree.rootNode(named: "kernelcache").children.first)
+
+        #expect(imageTree.imagePaths == [unpackedKernelPath])
+        #expect(imageNode.isLeaf)
+        #expect(imageNode.name == "0123abcd.macho")
+        #expect(imageNode.path == unpackedKernelPath)
+    }
+
     @Test("the arrangement survives encoding, as the file service sends it to the app")
     func encoding() throws {
         let rootNode = RuntimeKernelCacheImageTree(images: Self.images).rootNode(named: "Kernel Cache")
