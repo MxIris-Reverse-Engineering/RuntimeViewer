@@ -39,13 +39,13 @@ let localPackageTargetNames = [
     "RuntimeViewerCommandLineInterface",
 ]
 
-// The library and macro targets of seven third-party packages that change often alongside this
-// repository — MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache,
-// swift-disassembler, swift-semantic-string and swift-type-indexing —
+// The library and macro targets of eight third-party packages that change often alongside this
+// repository — MachOKitExtensions, MachOKernelCache, MachOExclaveKit, MachOObjCSection,
+// MachOSwiftSection, swift-disassembler, swift-semantic-string and swift-type-indexing —
 // which the profile keeps as source as well, so moving one of their pins never sends the binary cache
 // to be warmed again, and their sources stay in the workspace. No other third-party package depends
 // on them, so the rest of the cache is unaffected. Names match every package's targets alike, so
-// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the seven
+// `./TuistScript.sh check` (SOURCE_DEPENDENCIES there) also keeps this list in step with the eight
 // packages' manifests and reports a name another dependency's target shares.
 let sourceDependencyTargetNames = [
     // MachOKitExtensions
@@ -73,6 +73,11 @@ let sourceDependencyTargetNames = [
     "MachOKernelCacheAutoRegistration",
     "MachOKernelCache",
     "MachOKernelCacheTestingSupport",
+    // MachOExclaveKit, which provides Apple ExclaveCore bundle unpacking and ExclaveKit shared
+    // cache support. Private: Tuist/Package.swift turns RuntimeViewerCore's MachOExclaveKit trait
+    // on, as the official native workspaces do.
+    "MachOExclaveKit",
+    "MachOExclaveKitTestingSupport",
     // MachOObjCSection
     "MachOObjCSection",
     "MachOObjCSectionC",

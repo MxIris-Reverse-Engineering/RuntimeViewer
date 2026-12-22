@@ -1,12 +1,12 @@
 # Draft - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-21
-- **最后更新**: 2026-12-21
+- **最后更新**: 2026-12-22
 - **所属愿景**: 无
-- **关联提案**: [0138](0138-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `draft-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `draft-section-chained-fixups-and-cross-segment-relative-offsets`
-- **实现分支 / PR**: `feature/exclave-support`（待 `0138-kernelcache-support` 合入 `next` 后切出）
+- **关联提案**: [0138](0138-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `0001-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `0010-section-chained-fixups-and-cross-segment-relative-offsets`
+- **实现分支 / PR**: `feature/exclave-support`
 - **配套文档**: 待定 —— 落地时同步 Wiki（`Runtime-Sources.md`、`Opening-Files.md`、`Command-Line-Interface.md`）、使用指南（`FileMode.md`、`CommandLineInterface.md`）与 `AgentPlugins/runtime-viewer`
 - **网页版**: `draft-exclave-support.html`
 
@@ -370,3 +370,4 @@ C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 
 | 2026-12-21 | 范围与隔离决策 | 经用户确认：采用独立默认关闭 trait `MachOExclaveKit`（与 `MachOKernelCache`、`SwiftDisassembler` 解耦）；本波暂不纳入离线交叉引用（留独立提案统一为全文件模式解锁）；本波一并加入 **My Mac (ExclaveKit)** 与 CLI `--source exclavekit`；ExclaveCore 隔室在侧栏按 `SYSTEM` / `APP` 分两层展示。 |
 | 2026-12-21 | Accepted | 用户批准提案，待按依赖顺序实现。 |
 | 2026-12-21 | 提案入库待开工 | 用户批准提案；因前置 `feature/kernelcache-support` 仍在施工中，先将提案提交并推送至 `next`，待前置合入后再开工实现。 |
+| 2026-12-22 | 开始实现 | 前置 `0138-kernelcache-support` 已合入 `next`；经用户批准先发布上游三库（`MachOKit` `0.55.105`、`MachOKitExtensions` `3.10.0`、`MachOExclaveKit` `main`），从 `next` 切出 `feature/exclave-support` 开工；可选工序：用了每步交给 subagent、带验收。 |

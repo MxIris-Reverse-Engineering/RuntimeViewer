@@ -3,16 +3,19 @@ import Testing
 import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 
-/// Which workspaces are official builds (proposal `cross-references-official-builds-only`).
+/// Which workspaces are official builds (proposals `0134-cross-references-official-builds-only`,
+/// `0138-kernelcache-support`, and `exclave-support`).
 ///
-/// Cross references take their analysis from the private swift-disassembler package, behind
-/// RuntimeViewerCore's `SwiftDisassembler` trait. The Debug, Distribution and Local workspaces contain
-/// the `RuntimeViewerOfficialBuild` package, whose one job is to turn that trait on — traits merge
-/// across the graph, so every target there links RuntimeViewerCore with cross references.
+/// Official capabilities take their implementations from private packages behind
+/// RuntimeViewerCore's opt-in traits (`SwiftDisassembler`, `MachOKernelCache`, and
+/// `MachOExclaveKit`). The Debug, Distribution and Local workspaces contain the
+/// `RuntimeViewerOfficialBuild` package, whose one job is to turn those traits on — traits merge
+/// across the graph, so every target there links RuntimeViewerCore with all official capabilities.
 /// `RuntimeViewer.xcworkspace`, the one anybody can build from the public sources, contains nothing
-/// that turns it on, and so never resolves the private package. Neither Xcode nor SwiftPM says when a
-/// workspace changes sides, so this reads the workspaces, the manifests and the committed lock files.
-@Suite("Only the official workspaces build cross references")
+/// that turns them on, and so never resolves the private packages. Neither Xcode nor SwiftPM says
+/// when a workspace changes sides, so this reads the workspaces, the manifests and the committed
+/// lock files.
+@Suite("Only the official workspaces build official capabilities")
 struct OfficialBuildWorkspaceTests {
     static let officialWorkspaceNames = ["RuntimeViewer-Debug", "RuntimeViewer-Distribution", "RuntimeViewer-Local"]
 
@@ -33,16 +36,18 @@ struct OfficialBuildWorkspaceTests {
 
     static let officialBuildPackageLocation = "group:RuntimeViewerOfficialBuild"
 
-    static let officialTraitNames = ["SwiftDisassembler", "MachOKernelCache"]
+    static let officialTraitNames = ["SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]
 
     static let privateCheckoutLocations = [
         "group:../swift-disassembler",
         "group:../MachOKernelCache",
+        "group:../MachOExclaveKit",
     ]
 
     static let privatePackageIdentities = [
         "swift-disassembler",
         "machokernelcache",
+        "machoexclavekit",
     ]
 
     static let swiftDisassemblerIdentity = "swift-disassembler"
@@ -76,8 +81,8 @@ struct OfficialBuildWorkspaceTests {
     /// Only whether the private package is pinned: which MachOSwiftSection it builds against is the
     /// workspace's own pin, which `UpdatePackagesScript.sh` moves without touching any package-level
     /// lock file, so comparing it with RuntimeViewerCore's would fail on the next update.
-    /// Note: `machokernelcache` will be added here once upstream MachOKit / MachOKitExtensions
-    /// releases land and `UpdatePackagesScript.sh` pins it in the official workspaces' lock files.
+    /// Note: `machokernelcache` and `machoexclavekit` will be enforced here once all official
+    /// workspaces' lock files pin them via `UpdatePackagesScript.sh`.
     @Test("an official workspace's committed lock file pins swift-disassembler", arguments: committedLockFileWorkspaceNames)
     func officialLockFilePinsSwiftDisassembler(_ workspaceName: String) throws {
         let workspacePins = try Self.pins(inLockFileAt: "\(workspaceName).xcworkspace/xcshareddata/swiftpm/Package.resolved")
@@ -146,7 +151,7 @@ struct OfficialBuildWorkspaceTests {
         }
     }
 
-    @Test("RuntimeViewerPackages' tests build the analysis and kernelcache support exactly when they are run with the traits")
+    @Test("RuntimeViewerPackages' tests build official capabilities exactly when they are run with the traits")
     func packageTestsTakeTheTraitThroughForwarding() {
         #if SwiftDisassembler
         let crossReferencesTraitIsOn = true
@@ -161,6 +166,13 @@ struct OfficialBuildWorkspaceTests {
         let kernelCacheTraitIsOn = false
         #endif
         #expect(RuntimeKernelCache.isAvailable == kernelCacheTraitIsOn)
+
+        #if MachOExclaveKit
+        let exclaveKitTraitIsOn = true
+        #else
+        let exclaveKitTraitIsOn = false
+        #endif
+        #expect(RuntimeExclaveKit.isAvailable == exclaveKitTraitIsOn)
     }
 
     // MARK: - Reading
@@ -221,7 +233,7 @@ struct OfficialBuildWorkspaceTests {
     static func unconditionalTraitUses(inManifest manifest: String, traitName: String = "SwiftDisassembler") -> Int {
         var remainder = manifest
         let permittedForms = [
-            #"\.product\(\s*name:\s*""# + traitName + #"",\s*package:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
+            #"\.product\(\s*name:\s*"[^"]+",\s*package:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
             #"\.trait\(\s*name:\s*""# + traitName + #"",\s*description:"#,
             #"\.trait\(\s*name:\s*""# + traitName + #"",\s*condition:\s*\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)\s*\)"#,
             #"\.when\(\s*traits:\s*\[\s*""# + traitName + #""\s*\]\s*\)"#,
@@ -278,9 +290,12 @@ struct OfficialBuildTraitUseScanTests {
         .package(path: "../RuntimeViewerCore", traits: [.defaults, .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"]))]),
         .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
         .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+        .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
+        .product(name: "MachOExclaveKitTestingSupport", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
         """
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest, traitName: "SwiftDisassembler") == 0)
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest, traitName: "MachOKernelCache") == 0)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: manifest, traitName: "MachOExclaveKit") == 0)
     }
 
     @Test("turning the trait on for a dependency, or by default, is counted")
@@ -289,5 +304,7 @@ struct OfficialBuildTraitUseScanTests {
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".default(enabledTraits: ["SwiftDisassembler"])"#) == 1)
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".package(path: "../RuntimeViewerCore", traits: [.trait(name: "SwiftDisassembler")])"#) == 1)
         #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".product(name: "MachOKernelCache", package: "MachOKernelCache")"#, traitName: "MachOKernelCache") > 0)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".product(name: "MachOExclaveKit", package: "MachOExclaveKit")"#, traitName: "MachOExclaveKit") > 0)
+        #expect(OfficialBuildWorkspaceTests.unconditionalTraitUses(inManifest: #".product(name: "MachOExclaveKitTestingSupport", package: "MachOExclaveKit")"#, traitName: "MachOExclaveKit") > 0)
     }
 }

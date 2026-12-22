@@ -11,6 +11,7 @@
 #                      [--update-appcast] [--upload-to-github] [--commit-push]
 #   ./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
 #   ./ArchiveScript.sh --verify-kernel-cache <RuntimeViewer.app>
+#   ./ArchiveScript.sh --verify-exclave-kit <RuntimeViewer.app>
 #   ./ArchiveScript.sh --help
 #
 # Run without --update-appcast / --upload-to-github / --commit-push for a
@@ -20,10 +21,11 @@
 # --update-packages to refresh SwiftPM pins before archiving. Pass
 # --local-deps to build against local dependency checkouts. Pass
 # --derived-data to build in a DerivedData of your own instead of the
-# script's shared one. --verify-cross-references and --verify-kernel-cache run
-# the checks every official archive ends with on an app built elsewhere: that
-# its service plugin carries the cross-reference analysis and kernelcache
-# support, which official builds must. Both flags may be passed together.
+# script's shared one. --verify-cross-references, --verify-kernel-cache, and
+# --verify-exclave-kit run the checks every official archive ends with on an
+# app built elsewhere: that its service plugin carries the cross-reference
+# analysis, kernelcache support, and Exclave support, which official builds
+# must. Any combination of these flags may be passed together.
 #
 # Publishing a stable release (--version-tag vX.Y.Z) also retires its
 # pre-releases (vX.Y.Z-*): --update-appcast drops their appcast items, and
@@ -67,6 +69,7 @@ KEEP_INTERMEDIATE=false
 DRY_RUN=false
 CROSS_REFERENCES_APP_TO_VERIFY=""
 KERNEL_CACHE_APP_TO_VERIFY=""
+EXCLAVE_KIT_APP_TO_VERIFY=""
 
 NOTARY_PROFILE="notarytool-password"
 NOTARY_API_KEY=""
@@ -151,11 +154,14 @@ while [[ $# -gt 0 ]]; do
         --verify-kernel-cache)
             [[ $# -ge 2 ]] || fail "--verify-kernel-cache needs the path of a built RuntimeViewer app"
             KERNEL_CACHE_APP_TO_VERIFY="$2"; shift 2;;
+        --verify-exclave-kit)
+            [[ $# -ge 2 ]] || fail "--verify-exclave-kit needs the path of a built RuntimeViewer app"
+            EXCLAVE_KIT_APP_TO_VERIFY="$2"; shift 2;;
         --notary-profile) NOTARY_PROFILE="$2"; shift 2;;
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,31p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,33p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -198,7 +204,23 @@ verify_kernel_cache() {
     log "Verified the service plugin carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
 }
 
-if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" || -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
+# Official builds also carry Exclave support, built on the private package
+# MachOExclaveKit behind RuntimeViewerCore's MachOExclaveKit trait. The file
+# service shell loads RuntimeViewerServicePlugin, which links RuntimeViewerCore
+# and MachOExclaveKit, so verify that plugin binary carries MachOExclaveKit
+# Swift symbols.
+verify_exclave_kit() {
+    local app="$1"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+    local exclave_kit_symbol_count
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    exclave_kit_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "15MachOExclaveKit" || true)
+    [[ "$exclave_kit_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry Exclave support, and the service plugin has no MachOExclaveKit code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOExclaveKit"
+    log "Verified the service plugin carries Exclave support ($exclave_kit_symbol_count MachOExclaveKit symbols)"
+}
+
+if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" || -n "$KERNEL_CACHE_APP_TO_VERIFY" || -n "$EXCLAVE_KIT_APP_TO_VERIFY" ]]; then
     if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
         [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
         verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
@@ -206,6 +228,10 @@ if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" || -n "$KERNEL_CACHE_APP_TO_VERIFY" ]
     if [[ -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
         [[ -d "$KERNEL_CACHE_APP_TO_VERIFY" ]] || fail "app not found: $KERNEL_CACHE_APP_TO_VERIFY"
         verify_kernel_cache "$KERNEL_CACHE_APP_TO_VERIFY"
+    fi
+    if [[ -n "$EXCLAVE_KIT_APP_TO_VERIFY" ]]; then
+        [[ -d "$EXCLAVE_KIT_APP_TO_VERIFY" ]] || fail "app not found: $EXCLAVE_KIT_APP_TO_VERIFY"
+        verify_exclave_kit "$EXCLAVE_KIT_APP_TO_VERIFY"
     fi
     exit 0
 fi
@@ -702,6 +728,7 @@ if ! $DRY_RUN; then
 
     verify_cross_references "$APP_PATH"
     verify_kernel_cache "$APP_PATH"
+    verify_exclave_kit "$APP_PATH"
     verify_embedded_run_paths
     verify_no_lookinside_server "$APP_PATH" "the app" "Configurations/RuntimeViewerUsingAppKit/Release.xcconfig"
 fi
