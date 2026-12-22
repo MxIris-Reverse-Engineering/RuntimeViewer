@@ -37,7 +37,7 @@
 
 | 类型 | 库里的不同之处 | 对本仓库的影响 |
 |---|---|---|
-| `StatefulOutlineView` | 过滤前什么都没展开时，结束过滤也会收起；恢复还没跑完又开始过滤时，保留最初的展开状态；关闭行高估算改成运行时查找私有方法，且只在 `AppleInternal` 下编译 | 前两条是用户可见的修正；第三条见「风险」 |
+| `StatefulOutlineView` | 过滤前什么都没展开时，结束过滤也会收起；恢复还没跑完又开始过滤时，照常展开新的过滤结果，并保留最初的展开状态；关闭行高估算改成运行时查找私有方法，且只在 `AppleInternal` 下编译 | 前两条是用户可见的修正；第三条见「风险」 |
 | `NavigatorScrollViewLayout` | 新增 `invalidate()` 与析构时解除注册；滚动补偿后把位置收进合法范围；把滚动视图的 `automaticallyAdjustsContentInsets` 显式设为 `true` | 内容不满一屏时不会停在越界位置 |
 | `LineNumberRulerView`（原 `ContentLineNumberRulerView`） | 认 CR、CRLF 与段落分隔符；换滚动视图时重新监听；跳过可见区以上的行 | 接口文本只用 LF，行号不变 |
 | `LoadingButton` | 去掉 SnapKit；加载结束恢复加载前的 `isEnabled`，不再一律设成可用 | 唯一的使用处（特化面板的 Choose Type…）从不单独设 `isEnabled`，行为不变 |
@@ -237,7 +237,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 ### 用户可见变化
 
 - 侧栏过滤前没有展开任何行时，清空过滤词后列表恢复成全部收起，不再停在全部展开。
-- 刚清空过滤词又马上输入时，最后恢复的是最初的展开状态，不是中间那一次的。
+- 刚清空过滤词又马上输入时，新的过滤结果照常全部展开；再清空后恢复最初的展开状态。
 - 其余界面、快捷键与菜单不变。
 
 前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
@@ -270,7 +270,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
    - 证据：
 3. **换掉大纲视图与滚动布局** —— 步骤 3 的各行
    - 依赖：步骤 1
-   - 行为：过滤前全部收起时，结束过滤后仍全部收起；连续两次过滤后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
+   - 行为：过滤前全部收起时，结束过滤后仍全部收起；刚清空又过滤时新结果照常展开，再清空后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
    - 验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；其余 `StatefulOutlineView*`、`NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TabSwitcherBarSafeArea` 不改断言 → 退出码 0
    - 证据：
 
@@ -310,4 +310,5 @@ C1. **检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —
 | 2026-12-22 | 用户批准，开始实现 | 按五步实施；开源构建对 CocoaCoordinator `0.6.0` 的适配合进 `next` 之后再动代码 |
 | 2026-12-22 | `HUDView`、`FloatingPlatterView`、`CenteringClipView` 保留不动 | 用户确认这次只做等价替换，外观不同的以后单独定 |
 | 2026-12-22 | 可选工序：每步在当前会话里做，不交给 subagent | 以一对一替换为主，比对结论都已写在提案里 |
+| 2026-12-22 | 改准「清空后马上再过滤」的现象 | 写测试时发现旧实现在这种情况下连第二次过滤的结果都不展开，不只是最后恢复得不对 |
 | 2026-12-22 | 命令行包锁文件的 `originHash` 一并改对 | 加内核缓存与 Exclave 的 trait 时清单变了、哈希没跟上；不改的话下次解析会整体重算，顺带抬别的依赖 |

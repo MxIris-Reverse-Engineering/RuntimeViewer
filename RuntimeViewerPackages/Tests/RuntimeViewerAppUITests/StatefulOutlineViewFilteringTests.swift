@@ -39,6 +39,44 @@ struct StatefulOutlineViewFilteringTests {
         #expect(expandedNodes.map(\.title) == nodesExpandedBeforeFiltering.map(\.title))
     }
 
+    @Test("ending filtering leaves every row collapsed when none was expanded before it")
+    func endingFilteringLeavesEveryRowCollapsedWhenNoneWasExpandedBeforeIt() {
+        let fixture = Fixture()
+
+        fixture.filterAndEndFiltering()
+
+        let expandedNodes = fixture.allNodesWithChildren.filter { fixture.outlineView.isItemExpanded($0) }
+        #expect(expandedNodes.isEmpty, "\(expandedNodes.count) rows stayed expanded: \(expandedNodes.prefix(3).map(\.title))")
+    }
+
+    /// The user clears the filter field and types again at once: the second filter begins before the
+    /// list has been reloaded for the end of the first.
+    @Test("a filter begun before the last one's end is shown expands every row, and ending it restores the rows expanded before the first")
+    func filteringAgainBeforeTheRestoreKeepsTheExpansionFromBeforeTheFirstFilter() throws {
+        let fixture = Fixture()
+        let nodeExpandedBeforeFiltering = fixture.parents[1]
+        fixture.outlineView.expandItem(nodeExpandedBeforeFiltering)
+        fixture.outlineView.beginFiltering()
+        fixture.outlineView.reloadData()
+        let rowSelectedWhileFiltering = fixture.outlineView.row(forItem: fixture.parents[4].children[0].children[1])
+        try #require(rowSelectedWhileFiltering >= 0)
+        fixture.outlineView.selectRowIndexes(IndexSet(integer: rowSelectedWhileFiltering), byExtendingSelection: false)
+
+        fixture.outlineView.endFiltering()
+        fixture.outlineView.beginFiltering()
+        fixture.outlineView.reloadData()
+
+        let nodesCollapsedInTheSecondFilter = fixture.allNodesWithChildren.filter { !fixture.outlineView.isItemExpanded($0) }
+        #expect(nodesCollapsedInTheSecondFilter.isEmpty, "\(nodesCollapsedInTheSecondFilter.count) rows of the second filter stayed collapsed")
+
+        fixture.outlineView.deselectAll(nil)
+        fixture.outlineView.endFiltering()
+        fixture.outlineView.reloadData()
+
+        let expandedNodes = fixture.allNodesWithChildren.filter { fixture.outlineView.isItemExpanded($0) }
+        #expect(expandedNodes.map(\.title) == [nodeExpandedBeforeFiltering.title])
+    }
+
     @Test("ending filtering expands again a nested row expanded before it")
     func endingFilteringRestoresNestedExpandedRows() {
         let fixture = Fixture()
