@@ -203,6 +203,71 @@ struct KernelCacheAppCoreTests {
         #expect(!actions.contains(.showInFinder))
     }
 
+    /// The tree RuntimeViewerCore builds for a kernelcache: a plug-in under the kernel extension that
+    /// contains it (proposal `kernelcache-plugin-kext-groups`).
+    private func makeKernelCacheRootNode() -> RuntimeImageNode {
+        let rootNode = RuntimeImageNode("Kernel Cache", preservesChildOrder: true)
+        rootNode.child(named: "com.apple.kernel", explicitPath: "com.apple.kernel")
+        let hostNode = rootNode.child(
+            named: "IOUSBHostFamily.kext",
+            explicitPath: "/System/Library/Extensions/IOUSBHostFamily.kext",
+            preservesChildOrder: true
+        )
+        for imagePath in ["com.apple.iokit.IOUSBHostFamily", "com.apple.driver.usb.AppleUSBHub"] {
+            hostNode.child(named: imagePath, explicitPath: imagePath)
+        }
+        rootNode.child(named: "com.apple.driver.AppleAVD", explicitPath: "com.apple.driver.AppleAVD")
+        return rootNode
+    }
+
+    @Test("a kernel extension with plug-ins is a kernel extension row that only copies its path, and the images in it are images")
+    func hostRow() throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: nil)
+        let viewModel = environment.make {
+            SidebarRootViewModel(documentState: environment.documentState, router: MockRouter<SidebarRootRoute>(), nodesSource: .empty())
+        }
+        let hostNode = try #require(makeKernelCacheRootNode().children.first { !$0.isLeaf })
+
+        #expect(hostNode.kind == .kernelExtension)
+        #expect(viewModel.imageActions(for: hostNode) == [.copyPath, .copyFullPath])
+        #expect(hostNode.displayedPath == "IOUSBHostFamily.kext")
+        #expect(hostNode.fullPath == "/System/Library/Extensions/IOUSBHostFamily.kext")
+
+        let plugInNode = try #require(hostNode.children.last)
+        #expect(plugInNode.kind == .kernelExtension)
+        #expect(viewModel.imageActions(for: plugInNode).contains(.open))
+        #expect(plugInNode.displayedPath == "IOUSBHostFamily.kext/com.apple.driver.usb.AppleUSBHub")
+        #expect(plugInNode.fullPath == "com.apple.driver.usb.AppleUSBHub")
+    }
+
+    @Test("the sidebar lists the kernel first and a host's own image ahead of its plug-ins, not by name")
+    func rowOrder() throws {
+        let rootCell = SidebarRootCellViewModel(node: makeKernelCacheRootNode())
+
+        #expect(rootCell.children.map(\.node.name) == ["com.apple.kernel", "IOUSBHostFamily.kext", "com.apple.driver.AppleAVD"])
+        #expect(rootCell.children[1].children.map(\.node.name) == ["com.apple.iokit.IOUSBHostFamily", "com.apple.driver.usb.AppleUSBHub"])
+    }
+
+    @Test(
+        "filtering finds a plug-in by its bundle identifier under its host, and a host's name finds everything in it",
+        arguments: [
+            ("AppleUSBHub", ["com.apple.driver.usb.AppleUSBHub"]),
+            ("IOUSBHostFamily", ["com.apple.iokit.IOUSBHostFamily", "com.apple.driver.usb.AppleUSBHub"]),
+        ]
+    )
+    func filtering(typedText: String, expectedImageNames: [String]) throws {
+        let rootCells = [SidebarRootCellViewModel(node: makeKernelCacheRootNode())]
+        let verdict = SidebarRootFilterPipeline.verdicts(
+            for: SidebarRootFilterPipeline.snapshot(of: rootCells),
+            matcher: NavigatorTextFilter(typedText: typedText).makeMatcher()
+        )
+        let filteredCells = try #require(SidebarRootFilterPipeline.apply(verdict, to: rootCells))
+
+        let hostCells = try #require(filteredCells.first).children
+        #expect(hostCells.map(\.node.name) == ["IOUSBHostFamily.kext"])
+        #expect(hostCells.first?.children.map(\.node.name) == expectedImageNames)
+    }
+
     @Test("NamingWordCloudViewModel and NamingWordCountsExport preserve full kernelcache bundle identifiers")
     func namingWordCloudPreservesKernelBundleIdentifiers() throws {
         let environment = ViewModelTestEnvironment(runtimeEngine: nil)

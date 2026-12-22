@@ -74,12 +74,14 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     private var openedKernelCacheImagePaths: Set<String> = []
     #endif
 
-    /// Bundle identifiers exposed by ``kernelCache`` (`com.apple.kernel` first,
-    /// then remaining entries sorted alphabetically). Empty when no kernelcache
-    /// is attached.
-    private let kernelCacheImagePaths: [String]
+    /// The images of ``kernelCache``, by bundle identifier, and how the image list
+    /// arranges them. Empty when no kernelcache is attached.
+    private let kernelCacheImageTree: RuntimeKernelCacheImageTree
 
     private let kernelCacheImagePathSet: Set<String>
+
+    /// The engine's list of those images: flat, `com.apple.kernel` first.
+    private var kernelCacheImagePaths: [String] { kernelCacheImageTree.imagePaths }
 
     #if MachOExclaveKit
     /// The unpacked ExclaveCore bundle this catalog reads when
@@ -171,7 +173,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         var kernelCache: KernelCache?
         var ownsKernelCache = false
         #endif
-        var kernelCacheImagePaths: [String] = []
+        var kernelCacheImageTree = RuntimeKernelCacheImageTree(images: [])
         #if MachOExclaveKit
         var exclaveBundle: ExclaveBundle?
         var exclaveCompartmentGroups: [(kind: ExclaveCompartmentKind, compartments: [ExclaveCompartment])] = []
@@ -236,7 +238,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 }
             }
             kernelCache = openedKernelCache
-            kernelCacheImagePaths = Self.orderedBundleIdentifiers(of: openedKernelCache)
+            kernelCacheImageTree = Self.imageTree(of: openedKernelCache)
             #else
             throw RuntimeFileError.unsupportedContent(file.url)
             #endif
@@ -295,7 +297,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                     throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no readable kernelcache")
                 }
                 kernelCache = hostKernelCache
-                kernelCacheImagePaths = Self.orderedBundleIdentifiers(of: hostKernelCache)
+                kernelCacheImageTree = Self.imageTree(of: hostKernelCache)
                 pairedCacheName = RuntimeKernelCache.imageRootNodeName
                 #else
                 throw RuntimeFileError.dependencyCacheUnavailable("this Mac's kernelcache is unavailable in this build")
@@ -351,8 +353,8 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         self.kernelCache = kernelCache
         self.ownsKernelCache = ownsKernelCache
         #endif
-        self.kernelCacheImagePaths = kernelCacheImagePaths
-        self.kernelCacheImagePathSet = Set(kernelCacheImagePaths)
+        self.kernelCacheImageTree = kernelCacheImageTree
+        self.kernelCacheImagePathSet = Set(kernelCacheImageTree.imagePaths)
         #if MachOExclaveKit
         self.exclaveBundle = exclaveBundle
         self.exclaveCompartmentGroups = exclaveCompartmentGroups
@@ -393,7 +395,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         case .dyldSharedCache:
             return [RuntimeImageNode.rootNode(for: Array(cacheImages.keys), name: file.displayName)]
         case .kernelCache:
-            return [RuntimeImageNode.rootNode(for: kernelCacheImagePaths, name: file.displayName)]
+            return [kernelCacheImageTree.rootNode(named: file.displayName)]
         case .exclaveCoreBundle:
             #if MachOExclaveKit
             let rootNode = RuntimeImageNode(file.displayName, preservesChildOrder: true)
@@ -418,9 +420,10 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             }
             var rootNodes = [RuntimeImageNode.rootNode(for: fileImagePaths, name: file.displayName, startingAt: openedDirectoryPath)]
             if let pairedCacheName {
-                let pairedImagePaths = !cacheImages.isEmpty ? Array(cacheImages.keys) : kernelCacheImagePaths
-                if !pairedImagePaths.isEmpty {
-                    rootNodes.append(RuntimeImageNode.rootNode(for: pairedImagePaths, name: pairedCacheName))
+                if !cacheImages.isEmpty {
+                    rootNodes.append(RuntimeImageNode.rootNode(for: Array(cacheImages.keys), name: pairedCacheName))
+                } else if !kernelCacheImagePaths.isEmpty {
+                    rootNodes.append(kernelCacheImageTree.rootNode(named: pairedCacheName))
                 }
             }
             return rootNodes
@@ -701,30 +704,16 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     }
 
     #if MachOKernelCache
-    static func isKernelBundleIdentifierOrderedBefore(_ leftIdentifier: String, _ rightIdentifier: String) -> Bool {
-        if leftIdentifier == rightIdentifier { return false }
-        if leftIdentifier == "com.apple.kernel" { return true }
-        if rightIdentifier == "com.apple.kernel" { return false }
-        return leftIdentifier.localizedStandardCompare(rightIdentifier) == .orderedAscending
-    }
-
     private static func evictExploratoryCaches(for image: MachOFile) {
         IOKitClassIndexStore.shared.remove(for: image)
         CPlusPlusClassIndexStore.shared.remove(for: image)
         CPlusPlusSymbolIndexStore.shared.remove(for: image)
     }
 
-    /// Bundle identifiers of a kernelcache, with `com.apple.kernel` first and
-    /// all remaining entries sorted alphabetically.
-    private static func orderedBundleIdentifiers(of kernelCache: KernelCache) -> [String] {
-        var seen: Set<String> = []
-        var identifiers: [String] = []
-        identifiers.reserveCapacity(kernelCache.entries.count)
-        for entry in kernelCache.entries where seen.insert(entry.bundleIdentifier).inserted {
-            identifiers.append(entry.bundleIdentifier)
-        }
-        identifiers.sort(by: isKernelBundleIdentifierOrderedBefore)
-        return identifiers
+    private static func imageTree(of kernelCache: KernelCache) -> RuntimeKernelCacheImageTree {
+        RuntimeKernelCacheImageTree(images: kernelCache.entries.map { entry in
+            RuntimeKernelCacheImageTree.Image(bundleIdentifier: entry.bundleIdentifier, bundlePath: entry.bundlePath)
+        })
     }
 
     private static func machOFile(

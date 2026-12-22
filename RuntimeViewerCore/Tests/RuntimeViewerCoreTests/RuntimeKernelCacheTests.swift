@@ -203,14 +203,6 @@ struct RuntimeKernelCacheTests {
     #endif
 
     #if MachOKernelCache && os(macOS)
-    @Test("kernel bundle identifier comparator satisfies strict weak ordering irreflexivity")
-    func kernelBundleIdentifierComparatorIsIrreflexive() {
-        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.kernel", "com.apple.kernel"))
-        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.iokit.IOSurface", "com.apple.iokit.IOSurface"))
-        #expect(RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.kernel", "com.apple.driver.AppleSMC"))
-        #expect(!RuntimeFileImageCatalog.isKernelBundleIdentifierOrderedBefore("com.apple.driver.AppleSMC", "com.apple.kernel"))
-    }
-
     @Test("opening an encrypted IM4P kernelcache surfaces a localized RuntimeFileError describing the encryption failure")
     func openingEncryptedKernelCacheThrowsLocalizedRuntimeFileError() throws {
         let temporaryDirectory = FileManager.default.temporaryDirectory
@@ -327,6 +319,15 @@ struct RuntimeKernelCacheTests {
         let ioSurfaceNode = try #require(rootNode.children.first { $0.name == "com.apple.iokit.IOSurface" })
         #expect(ioSurfaceNode.path == "com.apple.iokit.IOSurface")
 
+        // The tree arranges the same images: each once, the plug-ins under their host.
+        let listedImagePaths = Self.leafPaths(of: rootNode)
+        #expect(listedImagePaths.sorted() == imagePaths.sorted())
+        #expect(rootNode.displayOrderedChildren.first?.path == "com.apple.kernel")
+        let usbHostNode = try #require(rootNode.children.first { $0.name == "IOUSBHostFamily.kext" })
+        #expect(usbHostNode.path == "/System/Library/Extensions/IOUSBHostFamily.kext")
+        #expect(usbHostNode.displayOrderedChildren.first?.path == "com.apple.iokit.IOUSBHostFamily")
+        #expect(usbHostNode.children.count > 1)
+
         let objects = try await engine.objects(in: "com.apple.iokit.IOSurface", includesCPlusPlusObjects: true)
         let flattened = Self.flattened(objects)
         let surfaceRoot = try #require(flattened.first { $0.name == "IOSurfaceRoot" })
@@ -388,6 +389,9 @@ struct RuntimeKernelCacheTests {
 
         #expect(engine.imageNodes.count == 2)
         #expect(engine.imageNodes.last?.name == RuntimeKernelCache.imageRootNodeName)
+        // The paired kernelcache is arranged as one opened by itself is.
+        #expect(engine.imageNodes.last?.displayOrderedChildren.first?.path == "com.apple.kernel")
+        #expect(engine.imageNodes.last?.children.contains { $0.name == "IOUSBHostFamily.kext" && !$0.isLeaf } == true)
         #expect(await engine.imageList.contains("com.apple.kernel"))
 
         if let kextImagePath = await engine.imageList.first(where: { $0 != "com.apple.kernel" && $0.hasPrefix("/") }),
@@ -434,6 +438,11 @@ struct RuntimeKernelCacheTests {
         #expect(flattened.contains { $0.name == "IOService" && $0.kind == .cPlusPlus(.class) })
     }
     #endif
+
+    /// The path of every image below `node`, one for each leaf.
+    private static func leafPaths(of node: RuntimeImageNode) -> [String] {
+        node.children.flatMap { $0.isLeaf ? [$0.path] : leafPaths(of: $0) }
+    }
 
     private static func flattened(_ objects: [RuntimeObject]) -> [RuntimeObject] {
         objects.flatMap { [$0] + flattened($0.children) }

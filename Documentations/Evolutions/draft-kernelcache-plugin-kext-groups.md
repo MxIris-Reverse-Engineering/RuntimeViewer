@@ -1,6 +1,6 @@
 # Draft - kernelcache 的插件扩展收进上级扩展
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-22
 - **最后更新**: 2026-12-22
@@ -233,7 +233,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
 
 ## 落地步骤
 
-1. **MachOKernelCache 的条目带上原路径** —— 改动地图里标 1 的行
+1. **MachOKernelCache 的条目带上原路径**（已完成）—— 改动地图里标 1 的行
    - 依赖：无
    - 行为：
      - 带 `__PRELINK_INFO,__info` 的 kernelcache，每个扩展的条目给出打包前的路径。
@@ -241,7 +241,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
      - 没有这一段、内容不是 plist、某项缺路径或缺 bundle ID 时，打开成功，对应路径为空。
      - 独立内核与独立 `.kext` 的条目路径为空。
    - 验收：`swift test` 中对本机 Preboot kernelcache 的测试 → 除 `com.apple.kernel` 外每个条目都有以 `.kext` 结尾的路径；另记录解析耗时，不超过 0.3 秒。
-   - 证据：（实现时填）
+   - 证据：`swift test`（MachOKernelCache，M1 Max 本机）退出码 0，29 条通过，含「this Mac's kernelcache records a .kext path for everything but the kernel」。345 个条目，解析 0.026 秒（Debug，三次一致）。
 2. **按路径建树** —— 改动地图里标 2 的行
    - 依赖：无
    - 行为：

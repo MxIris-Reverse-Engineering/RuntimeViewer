@@ -16,8 +16,10 @@ what works differently for a file.
 - *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
   come along.
 - *A kernelcache (official releases).* Compressed (`IMG4` / `IM4P` / `LZFSE` / `complzss`) or
-  uncompressed `MH_FILESET` kernelcaches, listing `com.apple.kernel` first followed by every
-  prelinked kext bundle identifier.
+  uncompressed `MH_FILESET` kernelcaches. `com.apple.kernel` comes first, then the kexts that
+  contain others — `IOUSBHostFamily.kext` holds its own image, `com.apple.iokit.IOUSBHostFamily`,
+  followed by its plug-ins — and then every other prelinked kext by bundle identifier. A
+  kernelcache that does not record where its kexts were on disk is one flat list.
 - *An ExclaveCore bundle (official releases).* Unencrypted `exclavecore_bundle.*.im4p` (`IMG4` /
   `IM4P`) or raw `BUND` bundles. Compartments are grouped in two levels under the bundle root —
   `SYSTEM` (such as `kernel`) followed by `APP` (`hib_server`, `pmm_exclave`, `roottask`,
