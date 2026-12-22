@@ -261,9 +261,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
         // builds; what the user collapses stays collapsed.
         output.nodesToExpand.driveOnNext { [weak self] nodes in
             guard let self else { return }
-            for node in nodes {
-                outlineView.expandItem(node)
-            }
+            outlineView.expandFirstShownItems(nodes)
         }
         .disposed(by: rx.disposeBag)
 

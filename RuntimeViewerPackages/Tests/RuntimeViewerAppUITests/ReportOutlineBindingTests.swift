@@ -62,6 +62,32 @@ struct ReportOutlineBindingTests {
         let selectedNode = fixture.outlineView.item(atRow: fixture.outlineView.selectedRow) as? ReportNode
         #expect(selectedNode?.identifier == .indexingBatch(selectedBatch))
     }
+
+    /// The work starts while Show Only Work in Progress is on, and all of it is in progress, so turning the switch off
+    /// leaves the tree as it is and the outline is not reloaded for it. The rows get their first sight then, and the
+    /// page opens them.
+    @Test("rows first shown as a filter ends stay open when nothing was open before the filter")
+    func rowsFirstShownAsAFilterEndsStayOpen() async throws {
+        let fixture = Fixture()
+        defer { fixture.tearDown() }
+        let runningBatch = RuntimeIndexingBatchID()
+        fixture.publish(batches: [])
+        fixture.outlineView.beginFiltering()
+        fixture.publish(batches: [(runningBatch, ["/A", "/B"])])
+
+        fixture.outlineView.endFiltering()
+        fixture.publish(batches: [(runningBatch, ["/A", "/B"])])
+        fixture.outlineView.expandFirstShownItems(fixture.nodes([.category(.backgroundIndexing), .indexingBatch(runningBatch)]))
+        // The outline gives the expansion from before the filter back on a later turn of the main queue.
+        for _ in 0 ..< 3 {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+
+        #expect(fixture.isExpanded(.category(.backgroundIndexing)))
+        #expect(fixture.isExpanded(.indexingBatch(runningBatch)))
+    }
 }
 
 extension ReportOutlineBindingTests {
@@ -121,6 +147,13 @@ extension ReportOutlineBindingTests {
         func row(of identifier: ReportNodeIdentifier) -> Int? {
             (0 ..< outlineView.numberOfRows).first { row in
                 (outlineView.item(atRow: row) as? ReportNode)?.identifier == identifier
+            }
+        }
+
+        /// The nodes with rows for `identifiers`, a parent before the rows under it.
+        func nodes(_ identifiers: [ReportNodeIdentifier]) -> [ReportNode] {
+            identifiers.compactMap { identifier in
+                row(of: identifier).flatMap { outlineView.item(atRow: $0) as? ReportNode }
             }
         }
 
