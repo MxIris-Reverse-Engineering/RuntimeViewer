@@ -306,11 +306,11 @@ for kind in sortedKinds(grouped.keys, preferring: orderedKinds) {
 
 ## 落地步骤
 
-1. **接入 `MachOExclaveKit` 独立 Trait、官方/开源隔离与构建脚本守卫** —— 改动地图第 1、2 行
+1. **[已完成] 接入 `MachOExclaveKit` 独立 Trait、官方/开源隔离与构建脚本守卫** —— 改动地图第 1、2 行
    - 依赖：`0138-kernelcache-support` 合入 `next`、`MachOKit`/`MachOKitExtensions` 通用修复发版、`MachOExclaveKit` 首版就绪
    - 行为：开源构建（无 trait）不解析 `MachOExclaveKit` 且 `RuntimeExclaveKit.isAvailable == false`；官方构建（带 `--traits MachOExclaveKit`）正常编译且 `isAvailable == true`；`TuistScript.sh check` 通过
-   - 验收：在 Ultra 上分别跑无 trait 与 `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` 的 `RuntimeViewerPackages` 构建及 `OfficialBuildWorkspaceTests` → 两者退出码均为 0，`Package.resolved` 无 `machoexclavekit` 残留
-   - 证据：
+   - 验收：在 Ultra 上分别跑无 trait 与 `--traits MachOKernelCache,MachOExclaveKit` 的四包构建及 `OfficialBuildWorkspaceTests` → 退出码均为 0，四个包级 `Package.resolved` 无 `machoexclavekit` 残留
+   - 证据：Ultra 无 trait 跑 `RuntimeViewerCore`（`RuntimeExclaveKitTests` 1/1）与 `RuntimeViewerPackages`（`OfficialBuildWorkspaceTests` 10/10）退出码均 0；带 `--traits MachOKernelCache,MachOExclaveKit` 跑四包（Core 1/1、Packages 10/10、CLI 3/3、MCP 3/3）退出码均 0；`TuistScript.sh check` 的工程/target/trait 对比段一致（锁文件待 C1 统一刷新），`bash -n` 退出码 0，包级 `Package.resolved` 零 `machoexclavekit` 残留。
 
 2. **补齐 `.exclaveKitCache` 来源身份、能力边界与 Exclave 平台/DerivedData 支持** —— 改动地图第 3、4、5 行
    - 依赖：步骤 1
@@ -371,3 +371,4 @@ C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 
 | 2026-12-21 | Accepted | 用户批准提案，待按依赖顺序实现。 |
 | 2026-12-21 | 提案入库待开工 | 用户批准提案；因前置 `feature/kernelcache-support` 仍在施工中，先将提案提交并推送至 `next`，待前置合入后再开工实现。 |
 | 2026-12-22 | 开始实现 | 前置 `0138-kernelcache-support` 已合入 `next`；经用户批准先发布上游三库（`MachOKit` `0.55.105`、`MachOKitExtensions` `3.10.0`、`MachOExclaveKit` `main`），从 `next` 切出 `feature/exclave-support` 开工；可选工序：用了每步交给 subagent、带验收。 |
+| 2026-12-22 | 步骤 1 细节 | `RuntimeExclaveKit.swift` 在步骤 1 先落最小 `isAvailable` 骨架供守卫测试校验；`OfficialBuildWorkspaceTests.unconditionalTraitUses` 放宽条件产品名为通配以覆盖 `MachOExclaveKitTestingSupport`；`ArchiveScript.sh` 新增 `--verify-exclave-kit`（校验 `15MachOExclaveKit` 符号）；因上游 `swift-disassembler` `main` 已先于 `RuntimeViewer` 新增枚举 case，包级 CLI 测试改以 `--traits MachOKernelCache,MachOExclaveKit` 验收（三 trait 联合验收留待工作区锁文件对齐后在 C1 验证）。 |
