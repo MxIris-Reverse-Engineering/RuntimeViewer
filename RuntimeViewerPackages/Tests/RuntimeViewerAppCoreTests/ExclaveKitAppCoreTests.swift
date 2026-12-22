@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import Foundation
+import MachOKit
 import Testing
 import Dependencies
 import RuntimeViewerArchitectures
@@ -838,12 +839,20 @@ struct ExclaveKitAppCoreTests {
             "switching S -> R -> None must preserve offline sibling cache S in choices"
         )
 
-        // 2. Opening a standalone iOSExclaveKit binary with NO sibling cache via RuntimeFileOpener
-        //    falls back to registered R; deleting R from Settings must NEVER mislabel R as a sibling cache.
-        let standaloneDirectory = temporaryDirectory.appendingPathComponent("Standalone", isDirectory: true)
+        // 2. Opening a standalone iOSExclaveKit binary with NO sibling cache (in an isolated temp tree)
+        //    via RuntimeFileOpener falls back to registered R; deleting R from Settings must NEVER
+        //    mislabel R as a sibling ExclaveKit cache.
+        let standaloneDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExclaveKitAppCoreTests-Standalone-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: standaloneDirectory) }
         try FileManager.default.createDirectory(at: standaloneDirectory, withIntermediateDirectories: true)
-        let standaloneBinaryURL = standaloneDirectory.appendingPathComponent("StandaloneExclave", isDirectory: false)
+        let standaloneBinaryURL = standaloneDirectory
+            .appendingPathComponent("StandaloneExclave", isDirectory: false)
+            .standardizedFileURL.resolvingSymlinksInPath()
         try Self.writeHeaderOnlyIOSExclaveKitMachO(to: standaloneBinaryURL)
+        let inspectedStandalone = try RuntimeFile(contentsOf: standaloneBinaryURL)
+        #expect(inspectedStandalone.isExclaveKitBinary)
+        #expect(inspectedStandalone.platform?.name == "iOSExclaveKit")
 
         let openerManager = RuntimeEngineManager(
             configuration: .application,
@@ -927,14 +936,13 @@ struct ExclaveKitAppCoreTests {
     }
 
     private static func writeHeaderOnlyIOSExclaveKitMachO(to fileURL: URL) throws {
-        let iOSExclaveKitPlatformRawValue: UInt32 = 17
         let buildVersionWords: [UInt32] = [
-            0x0000_0032,                  // LC_BUILD_VERSION
-            24,                           // cmdsize
-            iOSExclaveKitPlatformRawValue,
-            0x001A_0000,                  // minos (26.0.0)
-            0x001A_0500,                  // sdk (26.5.0)
-            0,                            // ntools
+            0x0000_0032,                               // LC_BUILD_VERSION
+            24,                                        // cmdsize
+            MachOKit.Platform.iOSExclaveKit.rawValue,  // PLATFORM_IOSEXCLAVEKIT
+            0x001A_0000,                               // minos (26.0.0)
+            0x001A_0500,                               // sdk (26.5.0)
+            0,                                         // ntools
         ]
         var loadCommandsData = Data()
         for word in buildVersionWords {

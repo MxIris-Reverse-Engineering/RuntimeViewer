@@ -64,7 +64,7 @@ struct FileSettingsView: View {
         }
     }
 
-    static var dependencyCachesFooterText: String {
+    private static var dependencyCachesFooterText: String {
         dependencyCachesFooterText(
             isKernelCacheAvailable: RuntimeKernelCache.isAvailable,
             isExclaveKitAvailable: RuntimeExclaveKit.isAvailable

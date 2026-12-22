@@ -16,11 +16,16 @@ enum RuntimeFileDependencyCaches {
     /// `None` without ever touching the filesystem on `@MainActor`.
     private static var rememberedSiblingExclaveKitCachesByFileURL: [URL: URL] = [:]
 
-    /// Records a background-discovered offline sibling ExclaveKit cache for
-    /// `fileURL` so the Dependency Cache menu can show it with zero main-actor
-    /// disk I/O.
-    static func rememberSiblingExclaveKitCache(_ cacheURL: URL, forFileAt fileURL: URL) {
-        rememberedSiblingExclaveKitCachesByFileURL[fileURL.standardizedFileURL] = cacheURL
+    /// Records or clears the background-discovered offline sibling ExclaveKit
+    /// cache for `fileURL` so the Dependency Cache menu can show it with zero
+    /// main-actor disk I/O without ever confusing it with a registered cache.
+    static func setRememberedSiblingExclaveKitCache(_ cacheURL: URL?, forFileAt fileURL: URL) {
+        let key = fileURL.standardizedFileURL
+        if let cacheURL {
+            rememberedSiblingExclaveKitCachesByFileURL[key] = cacheURL
+        } else {
+            rememberedSiblingExclaveKitCachesByFileURL.removeValue(forKey: key)
+        }
     }
 
     /// Clears remembered sibling ExclaveKit cache entries between tests.
@@ -104,7 +109,8 @@ enum RuntimeFileDependencyCaches {
         }
         if isExclaveKitAvailable, file.isExclaveKitBinary {
             let normalizedFileURL = file.url.standardizedFileURL
-            if let currentExternalCacheURL,
+            if rememberedSiblingExclaveKitCachesByFileURL[normalizedFileURL] == nil,
+               let currentExternalCacheURL,
                let normalizedCurrentExternalCacheURL,
                !listedExternalCacheURLs.contains(normalizedCurrentExternalCacheURL),
                !(offeredSystemExclaveKitCache && normalizedHostExclaveKitCacheURL == normalizedCurrentExternalCacheURL) {
@@ -149,9 +155,6 @@ enum RuntimeFileDependencyCaches {
         runtimeEngineManager: RuntimeEngineManager
     ) async throws {
         guard var file = runtimeEngineManager.file(of: engine), file.dependencyCache != dependencyCache else { return }
-        if file.isExclaveKitBinary, case .dyldSharedCache(let previousCacheURL) = file.dependencyCache {
-            rememberSiblingExclaveKitCache(previousCacheURL, forFileAt: file.url)
-        }
         file.dependencyCache = dependencyCache
         _ = try await runtimeEngineManager.runtimeEngine(reading: file)
         #log(.info, "Paired \(file.displayName, privacy: .public) with another dependency cache")

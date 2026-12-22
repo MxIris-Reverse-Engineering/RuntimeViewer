@@ -247,7 +247,7 @@ public enum RuntimeExclaveKit {
         return looksLikeExclaveCoreBundleHeader(headerBytes)
     }
 
-    static func looksLikeExclaveCoreBundleHeader(_ headerBytes: [UInt8]) -> Bool {
+    private static func looksLikeExclaveCoreBundleHeader(_ headerBytes: [UInt8]) -> Bool {
         // Raw BUND carries "DNUB" at byte offsets 8..<12 of its 16-byte common header.
         if headerBytes.count >= rawBundleCommonHeaderSize,
            headerBytes[rawBundleMagicOffset ..< (rawBundleMagicOffset + rawBundleReversedMagicBytes.count)]

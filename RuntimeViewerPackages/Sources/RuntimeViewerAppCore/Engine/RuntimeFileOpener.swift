@@ -113,13 +113,40 @@ public final class RuntimeFileOpener {
         if let listedFile = listedFile(withSource: inspectedFile.source) {
             return listedFile
         }
-        var resolvedFile = inspectedFile
-        let defaultDependencyCache = await Task.detached(priority: .userInitiated) {
-            fileSettings.defaultDependencyCache(for: inspectedFile)
+        let resolution = await Task.detached(priority: .userInitiated) { () -> (
+            dependencyCache: RuntimeFile.DependencyCache?,
+            offlineSiblingExclaveKitCacheURL: URL?
+        ) in
+            let hostExclaveKitCacheURL = RuntimeExclaveKit.hostCacheURL()
+            let discoveredSiblingCacheURL: URL? = if inspectedFile.isExclaveKitBinary, RuntimeExclaveKit.isAvailable {
+                RuntimeExclaveKit.locateSiblingCacheURL(for: inspectedFile.url)
+            } else {
+                nil
+            }
+            let dependencyCache = fileSettings.defaultDependencyCache(
+                for: inspectedFile,
+                hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil,
+                hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil,
+                isExclaveKitAvailable: RuntimeExclaveKit.isAvailable,
+                hasThisDevicesExclaveKitCache: hostExclaveKitCacheURL != nil,
+                hostExclaveKitCacheURL: hostExclaveKitCacheURL,
+                locateSiblingExclaveKitCacheURL: { _ in discoveredSiblingCacheURL }
+            )
+            let offlineSiblingCacheURL: URL? = if let discoveredSiblingCacheURL,
+               !RuntimeExclaveKit.isHostExclaveKitCacheFile(at: discoveredSiblingCacheURL, hostCacheURL: hostExclaveKitCacheURL) {
+                discoveredSiblingCacheURL
+            } else {
+                nil
+            }
+            return (dependencyCache, offlineSiblingCacheURL)
         }.value
-        resolvedFile.dependencyCache = defaultDependencyCache
-        if resolvedFile.isExclaveKitBinary, case .dyldSharedCache(let cacheURL) = defaultDependencyCache {
-            RuntimeFileDependencyCaches.rememberSiblingExclaveKitCache(cacheURL, forFileAt: resolvedFile.url)
+        var resolvedFile = inspectedFile
+        resolvedFile.dependencyCache = resolution.dependencyCache
+        if resolvedFile.isExclaveKitBinary {
+            RuntimeFileDependencyCaches.setRememberedSiblingExclaveKitCache(
+                resolution.offlineSiblingExclaveKitCacheURL,
+                forFileAt: resolvedFile.url
+            )
         }
         return resolvedFile
     }
