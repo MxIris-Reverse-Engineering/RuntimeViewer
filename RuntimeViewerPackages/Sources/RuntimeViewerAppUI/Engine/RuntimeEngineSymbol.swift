@@ -25,7 +25,7 @@ public enum RuntimeEngineSymbol {
         localDeviceSymbol: SystemSymbol
     ) -> SystemSymbol {
         switch source {
-        case .local, .driverKitCache, .kernelCache:
+        case .local, .driverKitCache, .kernelCache, .exclaveKitCache:
             return localDeviceSymbol
         case .file:
             return .doc

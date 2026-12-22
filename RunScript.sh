@@ -14,8 +14,8 @@
 #   ./RunScript.sh --dry-run                # print commands without running
 #   ./RunScript.sh --local-deps             # build against local dependency checkouts
 #   ./RunScript.sh --open-source            # build RuntimeViewer.xcworkspace (Debug),
-#                                           # the open-source configuration, which
-#                                           # has neither cross references nor kernelcache support
+#                                           # the open-source configuration, without
+#                                           # cross references, kernelcache, or Exclave support
 #   ./RunScript.sh --unoptimized-dependencies
 #                                           # build the third-party packages
 #                                           # unoptimized too, to step into them
@@ -43,13 +43,14 @@
 # still builds: the app then shows interfaces in the built-in text view.
 #
 # The default workspace, RuntimeViewer-Debug.xcworkspace, is an official
-# build: it resolves the private packages swift-disassembler (cross references)
-# and MachOKernelCache (kernelcache / IOKit C++ support). Unless a workspace is
-# chosen with --workspace, the script first checks with `git ls-remote` that it
-# can read those packages. When GitHub refuses the credentials (or their
-# absence), it builds RuntimeViewer.xcworkspace in the Debug configuration
-# instead, the build anyone can make from the public sources, which has neither
-# cross references nor kernelcache support; when the check fails any other way
+# build: it resolves the private packages swift-disassembler (cross references),
+# MachOKernelCache (kernelcache / IOKit C++ support), and MachOExclaveKit
+# (ExclaveCore / ExclaveKit support). Unless a workspace is chosen with
+# --workspace, the script first checks with `git ls-remote` that it can read
+# those packages. When GitHub refuses the credentials (or their absence), it
+# builds RuntimeViewer.xcworkspace in the Debug configuration instead, the
+# build anyone can make from the public sources, without cross references,
+# kernelcache, or Exclave support; when the check fails any other way
 # (offline, a proxy, a GitHub outage), it builds the official workspace anyway
 # and warns. --open-source builds the open-source workspace regardless.
 # RuntimeViewer.xcworkspace cannot build Debug-arm64e (it does not set
@@ -76,6 +77,7 @@ OPEN_SOURCE_CONFIGURATION="Debug"
 OFFICIAL_PRIVATE_PACKAGES=(
     "swift-disassembler|https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
     "MachOKernelCache|https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
+    "MachOExclaveKit|https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
 )
 
 # DerivedData prefers the dedicated /Volumes/DerivedData cache volume so the
@@ -158,7 +160,7 @@ while [[ $# -gt 0 ]]; do
         --incremental-dependencies)
             [[ $# -ge 2 ]] || fail "--incremental-dependencies needs a comma-separated list of libraries (\"\" for none)"
             INCREMENTAL_DEPENDENCIES_OVERRIDDEN=true; INCREMENTAL_DEPENDENCIES_OVERRIDE="$2"; shift 2;;
-        -h|--help) sed -n '2,59p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,60p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
@@ -197,12 +199,12 @@ check_official_private_packages_access() {
     done
 }
 
-# Official builds resolve the private packages (swift-disassembler and
-# MachOKernelCache); without read access the Debug workspace cannot resolve,
-# so build the open-source workspace. A check that could not reach GitHub
-# proves nothing either way, so it builds the official workspace, which may
-# still resolve from the local package mirrors. A workspace chosen with
-# --workspace is built as chosen.
+# Official builds resolve the private packages (swift-disassembler,
+# MachOKernelCache, and MachOExclaveKit); without read access the Debug
+# workspace cannot resolve, so build the open-source workspace. A check that
+# could not reach GitHub proves nothing either way, so it builds the official
+# workspace, which may still resolve from the local package mirrors. A workspace
+# chosen with --workspace is built as chosen.
 if $OPEN_SOURCE; then
     if $WORKSPACE_GIVEN && [[ "$(basename "$WORKSPACE")" != "$OPEN_SOURCE_WORKSPACE" ]]; then
         fail "--open-source builds $OPEN_SOURCE_WORKSPACE; drop --workspace $WORKSPACE"

@@ -137,6 +137,7 @@ struct RuntimeFileEngineParkingTests {
                 }
             ),
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -185,6 +186,7 @@ struct RuntimeFileEngineParkingTests {
                 }
             ),
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -237,6 +239,7 @@ struct RuntimeFileEngineParkingTests {
                 }
             ),
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -295,6 +298,7 @@ struct RuntimeFileEngineParkingTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         let (parking, registry) = withDependencies {
@@ -328,6 +332,61 @@ struct RuntimeFileEngineParkingTests {
         let suspended = await pollUntil { manager.isFileEngineSuspended(kernelEngine) }
         #expect(suspended, "Kernel cache was not suspended after the CLI demand ended")
         #expect(manager.systemRuntimeEngines.contains { $0 === kernelEngine })
+    }
+
+    @Test("ExclaveKit cache woken on demand with no document stays running while CLI demand is active, and parks after it ends")
+    func exclaveKitCacheDemandWakeupParksAfterDemandEnds() async throws {
+        let stubFile = try Self.file()
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        host.activate()
+        defer { Task { await host.stop() } }
+
+        let manager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { stubFile },
+                credential: { file in
+                    .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+                }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        let (parking, registry) = withDependencies {
+            $0.runtimeEngineManager = manager
+        } operation: {
+            let opener = RuntimeFileOpener()
+            return withDependencies {
+                $0.runtimeFileOpener = opener
+            } operation: {
+                @Dependency(\.runtimeEngineBackgroundWorkRegistry) var registry
+                let parking = RuntimeFileEngineParking()
+                parking.gracePeriod = .milliseconds(100)
+                parking.start()
+                return (parking, registry)
+            }
+        }
+
+        await manager.launchSystemRuntimeEngines()
+        let exclaveKitEngine = try #require(await manager.beginExclaveKitCacheDemand())
+        #expect(exclaveKitEngine.state == .connected)
+        #expect(!parking.isSuspensionPending(for: exclaveKitEngine))
+
+        registry.occupancyChanges.send(.vacated(exclaveKitEngine))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(!manager.isFileEngineSuspended(exclaveKitEngine))
+        #expect(!parking.isSuspensionPending(for: exclaveKitEngine))
+
+        manager.endExclaveKitCacheDemand(for: exclaveKitEngine)
+        #expect(parking.isSuspensionPending(for: exclaveKitEngine))
+
+        let suspended = await pollUntil { manager.isFileEngineSuspended(exclaveKitEngine) }
+        #expect(suspended, "ExclaveKit cache was not suspended after the CLI demand ended")
+        #expect(manager.systemRuntimeEngines.contains { $0 === exclaveKitEngine })
     }
 }
 

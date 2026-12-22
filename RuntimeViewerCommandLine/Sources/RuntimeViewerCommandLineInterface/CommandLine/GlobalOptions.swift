@@ -5,10 +5,25 @@ import RuntimeViewerCore
 /// Options every subcommand accepts.
 public struct GlobalOptions: ParsableArguments, Sendable {
     private static var sourceDiscussion: String {
-        if RuntimeKernelCache.isAvailable {
-            return "local (default), catalyst, driverkit, kernel, pid:<number>, process:<name>, engine:<identifier>. `sources` lists what the host can serve; `attach` adds a process."
+        sourceDiscussion(
+            isKernelCacheAvailable: RuntimeKernelCache.isAvailable,
+            isExclaveKitAvailable: RuntimeExclaveKit.isAvailable
+        )
+    }
+
+    static func sourceDiscussion(
+        isKernelCacheAvailable: Bool,
+        isExclaveKitAvailable: Bool
+    ) -> String {
+        var selectors = ["local (default)", "catalyst", "driverkit"]
+        if isKernelCacheAvailable {
+            selectors.append("kernel")
         }
-        return "local (default), catalyst, driverkit, pid:<number>, process:<name>, engine:<identifier>. `sources` lists what the host can serve; `attach` adds a process."
+        if isExclaveKitAvailable {
+            selectors.append("exclavekit")
+        }
+        selectors.append(contentsOf: ["pid:<number>", "process:<name>", "engine:<identifier>"])
+        return "\(selectors.joined(separator: ", ")). `sources` lists what the host can serve; `attach` adds a process."
     }
 
     @Option(name: .long, help: ArgumentHelp("Runtime source to inspect.", discussion: GlobalOptions.sourceDiscussion, valueName: "selector"))

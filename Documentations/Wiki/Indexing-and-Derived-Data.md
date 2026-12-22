@@ -159,8 +159,8 @@ Two limits in **Settings › Search** cap what stays in memory, each **Resident 
 default:
 
 - *Searchable interfaces* — the images searched most recently stay in memory up to the limit. For
-  images of a dyld shared cache — on **My Mac**, **My Mac (Mac Catalyst)** or
-  **My Mac (DriverKit)**, in a dyld shared cache
+  images of a dyld shared cache — on **My Mac**, **My Mac (Mac Catalyst)**, **My Mac (DriverKit)** or
+  (in official releases on M4 and later Macs) **My Mac (ExclaveKit)**, in a dyld shared cache
   opened as a file, or in the cache an opened file is paired with — the rest stay on disk as
   [derived data](#derived-data) and are read back one image at a time when a search needs them; other
   images are dropped and made searchable again when next needed.
@@ -179,7 +179,8 @@ all their interfaces.
 
 The searchable interfaces of the images in a dyld shared cache are saved on disk once printed, so that
 the next launch reads them instead of printing them again. That covers the cache on **My Mac**,
-**My Mac (Mac Catalyst)** and **My Mac (DriverKit)**, a dyld shared cache you open as a file, and
+**My Mac (Mac Catalyst)**, **My Mac (DriverKit)** and (in official releases on M4 and later Macs)
+**My Mac (ExclaveKit)**, a dyld shared cache you open as a file, and
 the cache a file you open is paired with (see
 [Where Dependencies Come From](Opening-Files#where-dependencies-come-from)); images
 outside a cache, and a file read alone, keep nothing. The Always Index images are read back at launch,
@@ -193,9 +194,10 @@ loaded and indexed, and one it has to index is let go of once its interfaces are
 
 What is saved belongs to the system version and to the build of Runtime Viewer that saved it: a system
 update or another build of the app starts over, and what nothing has used for 14 days is removed. A file
-paired with this Mac's cache shares this Mac's saved interfaces, and a DriverKit file paired with this
-Mac's DriverKit cache shares **My Mac (DriverKit)**'s saved interfaces (cleaned up automatically after
-a system update). Another dyld shared cache you open as a file, or another cache a file is paired with,
+paired with this Mac's cache shares this Mac's saved interfaces, a DriverKit file paired with this
+Mac's DriverKit cache shares **My Mac (DriverKit)**'s saved interfaces, and an ExclaveKit file paired
+with this Mac's ExclaveKit cache shares **My Mac (ExclaveKit)**'s saved interfaces (all cleaned up
+automatically after a system update). Another dyld shared cache you open as a file, or another cache a file is paired with,
 keeps its searchable interfaces apart from this Mac's, and they are removed only when you delete the
 derived data.
 

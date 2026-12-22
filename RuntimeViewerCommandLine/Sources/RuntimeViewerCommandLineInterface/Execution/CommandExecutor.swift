@@ -41,8 +41,9 @@ public actor CommandExecutor {
     }
 
     /// Runs `operation` with a resolved engine, holding any on-demand lease
-    /// (such as the app host's DriverKit file-service idle timer) until the
-    /// command finishes — whether it returns, throws, or is cancelled.
+    /// (such as the app host's DriverKit, Kernel, or ExclaveKit file-service
+    /// idle timer) until the command finishes — whether it returns, throws, or
+    /// is cancelled.
     private func withEngine<Result>(
         for selector: SourceSelector,
         perform operation: (RuntimeEngine) async throws -> Result

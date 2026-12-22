@@ -65,11 +65,12 @@ public final class RuntimeCommunicator {
             #log(.error, "Local connection is not supported")
             throw RuntimeCommunicatorError.localConnectionNotSupported
 
-        case .file, .frameworkInstance, .driverKitCache, .kernelCache:
+        case .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache:
             #if os(macOS)
-            // Like `.local`, an identity: the file, DriverKit shared cache or
-            // kernelcache is read, or the frameworks are loaded, in-process, or
-            // by the process of its own the credential names.
+            // Like `.local`, an identity: the file, DriverKit shared cache,
+            // kernelcache or ExclaveKit shared cache is read, or the frameworks
+            // are loaded, in-process, or by the process of its own the
+            // credential names.
             if case .xpcService(let target) = credential {
                 #log(.debug, "Creating XPC service client connection for a file: \(String(describing: target), privacy: .public)")
                 let connection = try await RuntimeXPCServiceClientConnection(target: target, modifier: modifier)

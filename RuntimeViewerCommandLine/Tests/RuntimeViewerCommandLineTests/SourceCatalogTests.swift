@@ -13,6 +13,8 @@ struct SourceCatalogTests {
         #expect(SourceKind(source: TestEngines.local().source) == .local)
         #expect(SourceKind(source: TestEngines.catalyst().source) == .macCatalyst)
         #expect(SourceKind(source: TestEngines.driverKit().source) == .driverKit)
+        #expect(SourceKind(source: TestEngines.kernel().source) == .kernel)
+        #expect(SourceKind(source: TestEngines.exclaveKit().source) == .exclaveKit)
         #expect(SourceKind(source: TestEngines.attached(name: "Finder", processIdentifier: 550).source) == .attachedXPC)
         #expect(SourceKind(source: TestEngines.attached(name: "Mail", processIdentifier: 551, isSandbox: true).source) == .attachedSocket)
         #expect(SourceKind(source: TestEngines.bonjour(name: "SpringBoard", endpointKey: "device-1-77").source) == .bonjour)
@@ -35,6 +37,8 @@ struct SourceCatalogTests {
         let local = TestEngines.local()
         let catalyst = TestEngines.catalyst()
         let driverKit = TestEngines.driverKit()
+        let kernel = TestEngines.kernel()
+        let exclaveKit = TestEngines.exclaveKit()
         let finder = TestEngines.attached(name: "Finder", processIdentifier: 550)
         let mail = TestEngines.attached(name: "Mail", processIdentifier: 551, isSandbox: true)
         let springBoard = TestEngines.bonjour(name: "SpringBoard", endpointKey: "device-1-77")
@@ -43,6 +47,8 @@ struct SourceCatalogTests {
         #expect(SourceSelector.selector(for: local) == .local)
         #expect(SourceSelector.selector(for: catalyst) == .macCatalyst)
         #expect(SourceSelector.selector(for: driverKit) == .driverKit)
+        #expect(SourceSelector.selector(for: kernel) == .kernel)
+        #expect(SourceSelector.selector(for: exclaveKit) == .exclaveKit)
         #expect(SourceSelector.selector(for: finder) == .attachedProcess(processIdentifier: 550))
         #expect(SourceSelector.selector(for: mail) == .attachedProcess(processIdentifier: 551))
         #expect(SourceSelector.selector(for: springBoard) == .engine(identifier: springBoard.engineID))
@@ -55,7 +61,7 @@ struct SourceCatalogTests {
         #expect(SourceSelector.selector(for: injectedDevice) == .engine(identifier: injectedDevice.engineID))
 
         let snapshot = SourceCatalogSnapshot.grouping(
-            systemEngines: [local, catalyst, driverKit],
+            systemEngines: [local, catalyst, driverKit, kernel, exclaveKit],
             attachedEngines: [finder, mail],
             bonjourEngines: [springBoard],
             mirroredEngines: [mirrored]

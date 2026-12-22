@@ -171,7 +171,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             switch documentState.runtimeEngine.source {
             case .local:
                 router.trigger(.openIsolatedFrameworks(urls))
-            case .file, .driverKitCache, .kernelCache:
+            case .file, .driverKitCache, .kernelCache, .exclaveKitCache:
                 break
             default:
                 let frameworkLoader = documentState.frameworkLoader
@@ -359,7 +359,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
         let runtimeEngineOfDocument = documentState.$runtimeEngineSession.asDriver().map(\.engine)
         let isLoadFrameworksEnabled = runtimeEngineOfDocument.map { engine -> Bool in
             switch engine.source {
-            case .file, .driverKitCache, .kernelCache: return false
+            case .file, .driverKitCache, .kernelCache, .exclaveKitCache: return false
             default: return true
             }
         }

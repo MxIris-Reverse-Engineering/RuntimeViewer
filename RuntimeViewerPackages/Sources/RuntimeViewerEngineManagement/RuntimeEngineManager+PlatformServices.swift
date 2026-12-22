@@ -113,6 +113,26 @@ extension RuntimeEngineManager.KernelCacheLaunching {
     }()
 }
 
+extension RuntimeEngineManager.ExclaveKitCacheLaunching {
+    /// On the Mac in official builds (where `RuntimeExclaveKit.isAvailable` is
+    /// `true`), locates this Mac's ExclaveKit dyld shared cache and reads it in
+    /// an instance of the app's file service (or in-process when running
+    /// outside the app bundle, where `credential` returns `nil`). Off the Mac,
+    /// in open-source builds, or on Macs without an ExclaveOS Cryptex volume,
+    /// no built-in ExclaveKit cache engine is registered.
+    static let live: Self = {
+        #if os(macOS)
+        guard RuntimeExclaveKit.isAvailable else { return .unavailable }
+        return Self(
+            locateCache: { try? RuntimeExclaveKit.hostRuntimeFile() },
+            credential: { file in try RuntimeFileService.credential(for: file) }
+        )
+        #else
+        return .unavailable
+        #endif
+    }()
+}
+
 extension RuntimeEngineManager.FrameworkInstanceLaunching {
     /// In an instance of the app's framework service on the Mac — `nil`, and
     /// so unavailable, in a process that embeds none — and unavailable

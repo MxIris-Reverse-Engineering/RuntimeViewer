@@ -527,10 +527,25 @@ extension RuntimeViewerCommandLineTool {
 extension RuntimeViewerCommandLineTool {
     public struct Sources: AsyncParsableCommand {
         private static var sourcesDiscussion: String {
-            if RuntimeKernelCache.isAvailable {
-                return "Sources are grouped by host: this Mac (local, catalyst, driverkit, kernel, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            sourcesDiscussion(
+                isKernelCacheAvailable: RuntimeKernelCache.isAvailable,
+                isExclaveKitAvailable: RuntimeExclaveKit.isAvailable
+            )
+        }
+
+        static func sourcesDiscussion(
+            isKernelCacheAvailable: Bool,
+            isExclaveKitAvailable: Bool
+        ) -> String {
+            var localSources = ["local", "catalyst", "driverkit"]
+            if isKernelCacheAvailable {
+                localSources.append("kernel")
             }
-            return "Sources are grouped by host: this Mac (local, catalyst, driverkit, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            if isExclaveKitAvailable {
+                localSources.append("exclavekit")
+            }
+            localSources.append("attached processes")
+            return "Sources are grouped by host: this Mac (\(localSources.joined(separator: ", "))), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
         }
 
         public static let configuration = CommandConfiguration(

@@ -46,8 +46,8 @@ public final class RuntimeFileEngineParking {
     init() {}
 
     /// Starts watching documents come and go, as well as on-demand CLI usage
-    /// of built-in system cache engines (DriverKit and Kernel). Calling it
-    /// again does nothing.
+    /// of built-in system cache engines (DriverKit, Kernel, and ExclaveKit).
+    /// Calling it again does nothing.
     public func start() {
         guard occupancySubscription == nil else { return }
         occupancySubscription = runtimeEngineBackgroundWorkRegistry.occupancyChanges.sink { [weak self] change in

@@ -5,15 +5,16 @@ import PackageDescription
 // The official workspaces (Debug, Distribution, Local) contain this package and
 // RuntimeViewer.xcworkspace does not. Its one job is to turn the official build
 // traits on: RuntimeViewerCore's SwiftDisassembler (cross references on the
-// private swift-disassembler package) and MachOKernelCache (Apple kernelcache
-// and non-RTTI IOKit C++ support on the private MachOKernelCache package), and
-// the matching traits the other three local packages forward to it, which their
-// tests check against RuntimeViewerCore's. Traits merge across the graph, so
-// every target in the workspace then builds with both official features. In a
-// workspace the three packages are roots, whose own traits stay off unless a
-// package depending on them turns them on, as this one does. Nothing links its
-// product, and the platforms only have to be no lower than the packages it
-// depends on.
+// private swift-disassembler package), MachOKernelCache (Apple kernelcache and
+// non-RTTI IOKit C++ support on the private MachOKernelCache package), and
+// MachOExclaveKit (Apple ExclaveCore bundle unpacking and ExclaveKit shared
+// cache support on the private MachOExclaveKit package), and the matching
+// traits the other three local packages forward to it, which their tests check
+// against RuntimeViewerCore's. Traits merge across the graph, so every target
+// in the workspace then builds with all official features. In a workspace the
+// three packages are roots, whose own traits stay off unless a package
+// depending on them turns them on, as this one does. Nothing links its product,
+// and the platforms only have to be no lower than the packages it depends on.
 let package = Package(
     name: "RuntimeViewerOfficialBuild",
     platforms: [
@@ -26,10 +27,10 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
-        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
-        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
-        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache"]),
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
     ],
     targets: [
         .target(

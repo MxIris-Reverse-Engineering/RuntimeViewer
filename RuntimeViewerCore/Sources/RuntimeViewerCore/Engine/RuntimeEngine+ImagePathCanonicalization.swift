@@ -77,7 +77,8 @@ extension RuntimeEngine {
              .file,
              .frameworkInstance,
              .driverKitCache,
-             .kernelCache:
+             .kernelCache,
+             .exclaveKitCache:
             false
         }
     }

@@ -25,7 +25,11 @@ public enum CommandLineProtocol {
     ///   `ExportResult.cPlusPlusCount`); a version 6 client cannot decode
     ///   `sources` listing `kernel` and a version 6 host cannot decode
     ///   `--source kernel` or the C++ flags.
-    public static let version = 7
+    /// - 8: the ExclaveKit shared cache source (`exclavekit` /
+    ///   `SourceKind.exclaveKit`); a version 7 client cannot decode `sources`
+    ///   listing `exclaveKit` and a version 7 host cannot decode
+    ///   `--source exclavekit`.
+    public static let version = 8
 }
 
 /// Version of the tool and of the host it starts.

@@ -2,11 +2,11 @@
 
 - **面向**: 在终端或脚本里查本机运行时的人；把 RuntimeViewer 接进 agent 工作流的人
 - **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的六个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
-- **最后更新**: 2026-12-21
+- **最后更新**: 2026-12-22
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像
 的接口导出到目录。来源覆盖 GUI 支持的系统与远端来源：本机进程内引擎（`--source local`，默认值）、Mac
-Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、本机 KernelCache（`--source kernel`，仅官方构建）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
+Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、本机 KernelCache（`--source kernel`，仅官方构建）、本机 ExclaveKit dyld shared cache（`--source exclavekit`，仅官方构建且需 M4 及更新芯片 Mac）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
 列出此刻能用的来源和回填 `--source` 的 selector。App 在跑时由 App 充当 host（见「App 优先与
 接管」），否则第一条命令在后台拉起独立 host。
 
@@ -21,12 +21,12 @@ swift build -c release --product runtime-viewer-cli
 第一条命令会在后台拉起一个 **CLI host**（见下文），之后的命令都复用它。要看它在做什么，
 可以在前台跑一个：`runtime-viewer-cli host run --idle-timeout 0`。
 
-上面这样不带 trait 编出的是开源构建，没有交叉引用与本机 KernelCache 来源。能读私有包
-swift-disassembler 与 MachOKernelCache 的机器上，加 `--traits SwiftDisassembler,MachOKernelCache` 编出官方构建；随 App 发布的那份（`Contents/Applications/runtime-viewer-cli`）
+上面这样不带 trait 编出的是开源构建，没有交叉引用、本机 KernelCache 与本机 ExclaveKit 来源。能读私有包
+swift-disassembler、MachOKernelCache 与 MachOExclaveKit 的机器上，加 `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` 编出官方构建；随 App 发布的那份（`Contents/Applications/runtime-viewer-cli`）
 是官方构建。带 trait 构建会把私有包的 pin 写进包级 `Package.resolved`，跑完 `git checkout -- Package.resolved` 还原：
 
 ```bash
-swift build -c release --product runtime-viewer-cli --traits SwiftDisassembler,MachOKernelCache
+swift build -c release --product runtime-viewer-cli --traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit
 git checkout -- Package.resolved
 ```
 
@@ -83,6 +83,7 @@ git checkout -- Package.resolved
 | `catalyst` | 系统引擎组里 `source == .macCatalystClient` 的引擎 | 报 `sourceUnavailable`，附上管理器记录的失败原因。App 充当 host 时它是 App 内嵌的 Catalyst service，不需要 helper daemon；独立 host 需要 helper daemon 与 App 包里的 Catalyst helper |
 | `driverkit`（别名 `driverkitcache`） | 系统引擎组里 `source == .driverKitCache` 的引擎（本机 DriverKit dyld shared cache） | 报 `sourceUnavailable`（仅在装有可读 DriverKit cache 的 macOS 上出现）。首次请求自动按需拉起：App 充当 host 时唤醒 File Service 实例并在无窗口占用 30 s 后自动停放释放；独立 host 时在进程内加载并复用至 host 退出 |
 | `kernel`（别名 `kernelcache`，仅官方构建） | 系统引擎组里 `source == .kernelCache` 的引擎（本机 Preboot kernelcache） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 Preboot kernelcache 的 macOS 上出现，按需唤醒与停放策略同 `driverkit` |
+| `exclavekit`（别名 `exclave`、`exclavekitcache`，仅官方构建） | 系统引擎组里 `source == .exclaveKitCache` 的引擎（本机 ExclaveKit dyld shared cache，M4 及更新芯片 Mac） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 ExclaveOS ExclaveKit 共享缓存的 Mac 上出现，旧芯片自动隐藏；按需租约、唤醒与停放策略同 `driverkit`（不默认开启 C++，不可 `detach`） |
 | `pid:<n>` | attach 组里 identifier 等于该 pid 的引擎（XPC 或 local socket 都算） | 提示先 `attach <n>` |
 | `process:<名>` | attach 组里显示名等于该名字（不分大小写）的引擎；多个同名报 `sourceUnavailable` 并列出各自的 `pid:` | 提示 `attach <名>` |
 | `engine:<id>` | 四组里 `engineID` 相等的引擎——Bonjour 直连、镜像引擎，以及 sections 里隐藏的管理连接都靠它 | 提示 `sources --wait 5` 重新发现；对端重连后 id 会变 |
@@ -155,7 +156,7 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 
 `disassemble --compact` 印紧凑写法（swift-disassembler 的 `FunctionDisassembly.AnnotatedTextStyle.compact`），除了重复的 selector 桩名，名字一个不少，篇幅约少三成：每行以指令在函数内的偏移开头（`+0x1c`），各字段之间只隔一个空格、不补齐列；跳转目标落在本函数内的写成偏移，落在函数外的照旧是 Capstone 印的完整地址，名字照旧在注释里；消息发送的注释只写方法（`-[NSOperation isReady]`），不再重复 selector 桩的名字 `_objc_msgSend$isReady`。表头与其余注释与默认写法一字不差。函数长、或文本要交给 agent 读时用它。`--json` 的 `text` 跟着样式走：加了 `--compact` 就是紧凑文本。样式在引擎命令里是可选字段（`RuntimeDisassemblyTextStyle`）：跑着旧版 RuntimeViewer 的来源（更新前注入的进程、旧版的 Bonjour 对端）不认识它，会回默认写法的文本，不报错。
 
-只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源、`driverkit` 与 `kernel` 均报 `crossReferencesUnavailable`。
+只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源、`driverkit`、`kernel` 与 `exclavekit` 均报 `crossReferencesUnavailable`。
 
 ## 必须遵守的契约
 
@@ -182,8 +183,8 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 6. **退出码**：`0` 成功；`1` 命令失败（错误码见 stderr 或 JSON 的 `error.code`）；`64` 参数错误；
    `69` 没有 host 且拉不起来（或 `--no-spawn` 时没有 host）。
 7. **协议版本不匹配时**：host 是独立进程就会被自动换掉（客户端先请它退出、等它真正退出，必要时
-   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 7
-   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` / `disassemble` 是 4 新增的，`disassemble --compact` 是 5 新增的，本机 DriverKit cache 来源 `driverkit` / `SourceKind.driverKit` 是 6 新增的，本机 KernelCache 来源 `kernel` / `SourceKind.kernel` 与 C++ 查询/导出选项是 7 新增的——6 版客户端解不出含它的 `sources`，6 版 host 解不出 `--source kernel` 或 C++ 参数，所以升了版本）。
+   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 8
+   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` / `disassemble` 是 4 新增的，`disassemble --compact` 是 5 新增的，本机 DriverKit cache 来源 `driverkit` / `SourceKind.driverKit` 是 6 新增的，本机 KernelCache 来源 `kernel` / `SourceKind.kernel` 与 C++ 查询/导出选项是 7 新增的，本机 ExclaveKit 共享缓存来源 `exclavekit` / `SourceKind.exclaveKit` 是 8 新增的——7 版客户端解不出含它的 `sources`，7 版 host 解不出 `--source exclavekit`，所以升了版本）。
    落到 `SIGTERM` 这一步时，只会发给**与 `host.json` 记录相符**的 pid——握手里报的那个 pid 只是
    一面之词，不足以据此对任何进程发信号。
 8. **`--timeout` 覆盖整条调用**，包括等 `host.lock`、拉起 host、等它应答（含它 accept 了却迟迟

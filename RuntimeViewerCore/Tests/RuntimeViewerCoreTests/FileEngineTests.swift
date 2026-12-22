@@ -156,6 +156,20 @@ struct FileEngineTests {
         }
     }
 
+    @Test("an engine made for the ExclaveKit shared cache forwards from the start and supports search preparation")
+    func engineForExclaveKitCacheForwardsFromTheStart() async throws {
+        let engine = RuntimeEngine(source: .exclaveKitCache, engineID: "FileEngineTests.exclaveKitHandle")
+
+        #expect(await engine.forwardsRequests)
+        #expect(engine.preparesImagesForSearch)
+        #expect(!engine.diagnosesImageLoadsOnRequest)
+        #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .exclaveKitCache))
+        #expect(engine.bookmarkScope == .identified(.exclaveKitCache))
+        await #expect(throws: (any Error).self) {
+            _ = try await engine.objects(in: Self.testBundleBinaryPath)
+        }
+    }
+
     // MARK: - Reading the same image both ways
 
     @Test("the file engine lists what the in-process engine lists for the same image")

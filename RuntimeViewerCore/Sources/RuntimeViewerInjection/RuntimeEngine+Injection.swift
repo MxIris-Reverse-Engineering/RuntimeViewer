@@ -78,10 +78,10 @@ extension RuntimeEngine {
             return hostInfo.metadata.isSimulator
         case .directTCP, .injectedTCP:
             return false
-        // A file on disk, DriverKit shared cache, or kernelcache has no
-        // processes; `injectionAvailability()` answers that it cannot inject
-        // without asking.
-        case .file, .driverKitCache, .kernelCache:
+        // A file on disk, DriverKit shared cache, kernelcache, or ExclaveKit
+        // shared cache has no processes; `injectionAvailability()` answers that
+        // it cannot inject without asking.
+        case .file, .driverKitCache, .kernelCache, .exclaveKitCache:
             return false
         }
     }
@@ -109,6 +109,8 @@ extension RuntimeEngine {
             return .unsupported(reason: "The DriverKit shared cache has no processes to inject into.")
         case .kernelCache:
             return .unsupported(reason: "The kernelcache has no processes to inject into.")
+        case .exclaveKitCache:
+            return .unsupported(reason: "The ExclaveKit shared cache has no processes to inject into.")
         default:
             break
         }

@@ -52,9 +52,10 @@ extension RuntimeSource.Identifier {
 /// daemon, same machine), `bonjour` (network discovery, a device to a Mac),
 /// `localSocket` (TCP localhost, injected into a sandboxed app), `injectedTCP`
 /// (a device payload dialing the address the host gave it) and `directTCP`
-/// (a known host:port). Five name an identity and carry none — `local` (this
-/// Mac), `file`, `frameworkInstance`, `driverKitCache` and `kernelCache` — and
-/// a credential decides whether and where another process does their work.
+/// (a known host:port). Six name an identity and carry none — `local` (this
+/// Mac), `file`, `frameworkInstance`, `driverKitCache`, `kernelCache` and
+/// `exclaveKitCache` — and a credential decides whether and where another
+/// process does their work.
 ///
 /// ## Local Socket: Business Role vs Socket Role
 ///
@@ -190,6 +191,16 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
     /// cache in-process.
     case kernelCache
 
+    /// This Mac's ExclaveKit dyld shared cache, read from disk without running
+    /// any ExclaveKit process. Available only in official builds carrying
+    /// MachOExclaveKit on Macs with a host ExclaveOS Cryptex volume.
+    ///
+    /// No transport and no role: in the app an engine on this source forwards
+    /// to a dedicated instance of the file service (woken on demand and
+    /// suspended when idle), while a standalone command-line host reads the
+    /// cache in-process.
+    case exclaveKitCache
+
     public var description: String {
         switch self {
         case .local: return "My Mac"
@@ -202,6 +213,7 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
         case .frameworkInstance(let name, _, _): return name
         case .driverKitCache: return "My Mac (DriverKit)"
         case .kernelCache: return "My Mac (Kernel)"
+        case .exclaveKitCache: return "My Mac (ExclaveKit)"
         }
     }
 
@@ -214,7 +226,7 @@ public enum RuntimeSource: Sendable, CustomStringConvertible, Codable {
 
     public var remoteRole: Role? {
         switch self {
-        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache: return nil
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache: return nil
         case .remote(_, _, let role),
              .bonjour(_, _, let role),
              .localSocket(_, _, let role),
@@ -257,6 +269,8 @@ extension RuntimeSource: Equatable {
         case (.driverKitCache, .driverKitCache):
             return true
         case (.kernelCache, .kernelCache):
+            return true
+        case (.exclaveKitCache, .exclaveKitCache):
             return true
         default:
             return false
@@ -302,6 +316,8 @@ extension RuntimeSource: Hashable {
             hasher.combine(8)
         case .kernelCache:
             hasher.combine(9)
+        case .exclaveKitCache:
+            hasher.combine(10)
         }
     }
 }
@@ -333,9 +349,9 @@ extension RuntimeSource {
         // file there would need the file.
         // `frameworkInstance` too: the frameworks run in an instance this app
         // started for one of its windows, and end with it.
-        // `driverKitCache` and `kernelCache` too: new cases, unreadable by
-        // already-shipped peers.
-        case .injectedTCP, .file, .frameworkInstance, .driverKitCache, .kernelCache:
+        // `driverKitCache`, `kernelCache` and `exclaveKitCache` too: new cases,
+        // unreadable by already-shipped peers.
+        case .injectedTCP, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache:
             return false
         }
     }
@@ -369,6 +385,8 @@ extension RuntimeSource {
             return "driverKitCache"
         case .kernelCache:
             return "kernelCache"
+        case .exclaveKitCache:
+            return "exclaveKitCache"
         }
     }
 }

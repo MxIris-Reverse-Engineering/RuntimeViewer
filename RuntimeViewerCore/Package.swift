@@ -121,6 +121,14 @@ let package = Package(
             name: "MachOKernelCache",
             description: "Builds kernelcache unpacking and IOKit C++ analysis on the private MachOKernelCache package. Only official builds enable it."
         ),
+        // Off by default, so that the public sources resolve and build without
+        // the private MachOExclaveKit package. The official workspaces turn
+        // it on through the RuntimeViewerOfficialBuild package; package tests
+        // take it with `--traits MachOExclaveKit`.
+        .trait(
+            name: "MachOExclaveKit",
+            description: "Builds ExclaveCore bundle unpacking and ExclaveKit shared cache support on the private MachOExclaveKit package. Only official builds enable it."
+        ),
     ],
     dependencies: [
         .package(
@@ -135,7 +143,10 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.9.0 adds high-half kernel address handling,
+        // taken by version. 3.10.0 adds section-based `__chain_fixups` and
+        // cross-BSS relative offset resolution for ExclaveCore compartments
+        // (MachOKitExtensions proposal 0010, RuntimeViewer proposal exclave-support).
+        // 3.9.0 adds high-half kernel address handling,
         // `FilesetImageLocator`, `.filesetImage` cache keys, and the
         // `CPlusPlusClassProviderRegistry` extension point for non-RTTI kernel
         // C++ recovery (proposal 0138). 3.8.0 is the release MachOSwiftSection's next
@@ -171,7 +182,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.9.0"
+                from: "3.10.0"
             ),
         ),
         .package(
@@ -259,6 +270,20 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache",
+                branch: "main"
+            ),
+        ),
+        // Apple ExclaveCore bundle unpacking and ExclaveKit shared cache
+        // support; private, so only the `MachOExclaveKit` trait reaches it, and
+        // SwiftPM resolves it for no other build. Follows `main` until its first
+        // tag.
+        .package(
+            local: .package(
+                path: "../../MachOExclaveKit",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit",
                 branch: "main"
             ),
         ),
@@ -368,6 +393,7 @@ let package = Package(
                 .product(name: "MachODependencies", package: "MachOKitExtensions"),
                 .product(name: "CPlusPlusSymbols", package: "MachOKitExtensions"),
                 .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "SwiftPrinting", package: "MachOSwiftSection"),
                 .product(name: "SwiftSpecialization", package: "MachOSwiftSection"),
                 .product(name: "SwiftInterface", package: "MachOSwiftSection"),
@@ -462,6 +488,8 @@ let package = Package(
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
                 .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
+                .product(name: "MachOExclaveKitTestingSupport", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "OutputTransformer", package: "swift-semantic-string"),
                 .product(name: "ObjCOutputTransformer", package: "MachOObjCSection"),
                 .product(name: "SwiftOutputTransformer", package: "MachOSwiftSection"),

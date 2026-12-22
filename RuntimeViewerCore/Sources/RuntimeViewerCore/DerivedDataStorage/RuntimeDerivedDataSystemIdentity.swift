@@ -19,12 +19,24 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
         case visionOS
         case visionOSSimulator
         case driverKit
+        case macOSExclaveKit
+        case iOSExclaveKit
+        case tvOSExclaveKit
+        case watchOSExclaveKit
+        case visionOSExclaveKit
+
+        /// Maps a Mach-O build platform to its derived-data shared cache
+        /// platform, or `nil` for platforms without dyld shared cache derived
+        /// data (such as ExclaveCore).
+        init?(_ machOPlatform: MachOKit.Platform) {
+            self.init(rawValue: RuntimeFile.Platform.name(of: machOPlatform))
+        }
 
         /// Whether this Mac's own processes or built-in caches belong to this
         /// system's OS build: the platforms of a system directory, as opposed
         /// to an external file cache's.
         var isThisMacsOwn: Bool {
-            self == .macOS || self == .macCatalyst || self == .driverKit
+            self == .macOS || self == .macCatalyst || self == .driverKit || self == .macOSExclaveKit
         }
     }
 
@@ -136,6 +148,35 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
         }
         return RuntimeDerivedDataSystemIdentity(
             platform: .driverKit,
+            operatingSystemVersion: versionString,
+            operatingSystemBuild: operatingSystemBuild,
+            sharedCacheUUID: summary.uuid
+        )
+        #else
+        return nil
+        #endif
+    }
+
+    /// This Mac's ExclaveKit shared cache identity under the running OS build;
+    /// `nil` when no ExclaveKit shared cache is installed or readable (including
+    /// all open-source builds and pre-M4 Macs), or when the build cannot be read.
+    public static func currentExclaveKit(cacheURL: URL? = RuntimeExclaveKit.hostCacheURL()) -> RuntimeDerivedDataSystemIdentity? {
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        guard let cacheURL,
+              let summary = try? RuntimeDyldSharedCacheSummary(contentsOf: cacheURL),
+              let operatingSystemBuild = Self.kernelString(named: "kern.osversion"), !operatingSystemBuild.isEmpty
+        else { return nil }
+        let versionString: String
+        if let summaryVersion = summary.platform?.version, !summaryVersion.isEmpty {
+            versionString = summaryVersion
+        } else {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            versionString = version.patchVersion == 0
+                ? "\(version.majorVersion).\(version.minorVersion)"
+                : "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        }
+        return RuntimeDerivedDataSystemIdentity(
+            platform: .macOSExclaveKit,
             operatingSystemVersion: versionString,
             operatingSystemBuild: operatingSystemBuild,
             sharedCacheUUID: summary.uuid

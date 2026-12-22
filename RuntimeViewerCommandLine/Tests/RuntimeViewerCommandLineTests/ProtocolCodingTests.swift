@@ -11,6 +11,7 @@ struct ProtocolCodingTests {
 
     static let sampleCommands: [Command] = [
         .listImages(ListImagesCommand(source: .local, loadedOnly: true, query: "objc")),
+        .listImages(ListImagesCommand(source: .exclaveKit, loadedOnly: false, query: "Exclave")),
         .loadImage(LoadImageCommand(imagePath: "/usr/lib/libobjc.A.dylib")),
         .listTypes(ListTypesCommand(image: "libobjc.A", kinds: [.objcClass, .swiftStruct, .cPlusPlusClass], includesCPlusPlusObjects: true)),
         .searchTypes(SearchTypesCommand(image: nil, query: "^NS", isRegularExpression: true, kinds: [.cPlusPlusNamespace], includesCPlusPlusObjects: true)),
@@ -79,6 +80,7 @@ struct ProtocolCodingTests {
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),
                 SourceInfo(engineIdentifier: "engine.driverkit", displayName: "My Mac (DriverKit)", kind: .driverKit, selector: .driverKit, stableIdentity: "v1:driverKitCache::", isConnected: false),
                 SourceInfo(engineIdentifier: "engine.kernel", displayName: "My Mac (Kernel)", kind: .kernel, selector: .kernel, stableIdentity: "v1:kernelCache::", isConnected: false),
+                SourceInfo(engineIdentifier: "engine.exclavekit", displayName: "My Mac (ExclaveKit)", kind: .exclaveKit, selector: .exclaveKit, stableIdentity: "v1:exclaveKitCache::", isConnected: false),
                 SourceInfo(engineIdentifier: "engine.finder", displayName: "Finder", kind: .attachedXPC, selector: .attachedProcess(processIdentifier: 550), stableIdentity: nil, isConnected: false),
             ]),
             SourceHost(hostIdentifier: "host.phone", hostName: "iPhone", sources: [
@@ -153,9 +155,9 @@ struct ProtocolCodingTests {
         #expect(decoded == .welcome(welcome))
     }
 
-    @Test("Kernel source and C++ support bumped the CLI protocol version to 7")
-    func protocolVersionIsSeven() {
-        #expect(CommandLineProtocol.version == 7)
+    @Test("ExclaveKit source bumped the CLI protocol version to 8")
+    func protocolVersionIsEight() {
+        #expect(CommandLineProtocol.version == 8)
     }
 
     @Test("Source selectors parse from and print to their textual form", arguments: [
@@ -163,6 +165,7 @@ struct ProtocolCodingTests {
         ("catalyst", .macCatalyst),
         ("driverkit", .driverKit),
         ("kernel", .kernel),
+        ("exclavekit", .exclaveKit),
         ("pid:1234", .attachedProcess(processIdentifier: 1234)),
         ("process:Finder", .attachedProcessNamed("Finder")),
         ("engine:ABC-123", .engine(identifier: "ABC-123")),
@@ -183,6 +186,12 @@ struct ProtocolCodingTests {
     @Test("Kernel selector aliases parse to .kernel", arguments: ["kernel", "Kernel", "kernelcache", "KernelCache"])
     func kernelSelectorAliases(text: String) {
         #expect(SourceSelector(text) == .kernel)
+    }
+
+    @Test("ExclaveKit selector aliases parse to .exclaveKit", arguments: ["exclavekit", "ExclaveKit", "exclave", "Exclave", "exclavekitcache", "ExclaveKitCache"])
+    func exclaveKitSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .exclaveKit)
+        #expect(SourceSelector(text)?.description == "exclavekit")
     }
 
     @Test("Malformed selectors are rejected", arguments: ["", "pid:", "pid:abc", "bogus", "process:", "engine:"])

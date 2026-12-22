@@ -823,7 +823,7 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
         switch engine.source {
         case .file(let fileName, _):
             name = fileName
-        case .driverKitCache, .kernelCache:
+        case .driverKitCache, .kernelCache, .exclaveKitCache:
             name = engine.source.description
         default:
             return .just(.noSelection)

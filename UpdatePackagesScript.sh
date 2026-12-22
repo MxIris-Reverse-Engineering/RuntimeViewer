@@ -13,11 +13,12 @@
 # it resolves to the new Package.resolved from the mirrors fetched here.
 #
 # The Debug and Distribution workspaces are official builds and resolve the
-# private packages swift-disassembler and MachOKernelCache. Before anything
-# else the script checks with `git ls-remote` that it can read those packages
-# when either is selected, and stops when it cannot — saying whether GitHub
-# refused access or could not be reached; --workspace RuntimeViewer updates the
-# open-source workspace alone, which never resolves them.
+# private packages swift-disassembler, MachOKernelCache, and MachOExclaveKit.
+# Before anything else the script checks with `git ls-remote` that it can read
+# those packages when either is selected, and stops when it cannot — saying
+# whether GitHub refused access or could not be reached; --workspace
+# RuntimeViewer updates the open-source workspace alone, which never resolves
+# them.
 #
 # After the Debug workspace, it runs `./TuistScript.sh install`, which resolves
 # the dependencies of the development-only Tuist workspace from the Debug
@@ -63,6 +64,7 @@ OFFICIAL_WORKSPACES=("RuntimeViewer-Debug" "RuntimeViewer-Distribution")
 OFFICIAL_PRIVATE_PACKAGES=(
     "swift-disassembler|https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
     "MachOKernelCache|https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
+    "MachOExclaveKit|https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
 )
 
 SWIFTPM_REPOSITORY_CACHE="$HOME/Library/Caches/org.swift.swiftpm/repositories"

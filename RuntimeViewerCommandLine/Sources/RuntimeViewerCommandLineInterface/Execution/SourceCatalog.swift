@@ -66,8 +66,8 @@ public protocol SourceCatalog: Sendable {
     /// Drops an engine the catalog holds: an attached process or a Bonjour peer.
     @MainActor func terminate(_ engine: RuntimeEngine)
 
-    /// Prepares an on-demand engine (such as the DriverKit shared cache) for a
-    /// one-shot call without holding an active lease.
+    /// Prepares an on-demand engine (such as the DriverKit, Kernel, or
+    /// ExclaveKit cache) for a one-shot call without holding an active lease.
     @MainActor func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine
 
     /// Prepares an on-demand engine and holds an active lease so idle parking
@@ -95,6 +95,20 @@ extension SourceCatalog {
 
 // MARK: - Deriving source descriptions from engines
 
+extension RuntimeSource {
+    /// Whether this source is a built-in on-demand system cache whose
+    /// lifecycle is managed through ``SourceCatalog/prepare(_:)``,
+    /// ``SourceCatalog/beginUsing(_:)``, and ``SourceCatalog/endUsing(_:)``.
+    var isOnDemandSystemCacheSource: Bool {
+        switch self {
+        case .driverKitCache, .kernelCache, .exclaveKitCache:
+            return true
+        case .local, .remote, .localSocket, .injectedTCP, .bonjour, .directTCP, .file, .frameworkInstance:
+            return false
+        }
+    }
+}
+
 extension SourceKind {
     /// The kind `source` is listed as, or `nil` for a source the command-line
     /// tool does not serve: a file, which only the app opens and
@@ -117,6 +131,8 @@ extension SourceKind {
             self = .driverKit
         case .kernelCache:
             self = .kernel
+        case .exclaveKitCache:
+            self = .exclaveKit
         // A framework instance belongs to the app window that started it.
         case .file, .frameworkInstance:
             return nil
@@ -126,8 +142,8 @@ extension SourceKind {
 
 extension SourceSelector {
     /// The selector that reaches `engine` again: `local`, `catalyst`,
-    /// `pid:<n>` for an injected Mac process, `engine:<id>` for everything
-    /// discovered over the network.
+    /// `driverkit`, `kernel`, `exclavekit`, `pid:<n>` for an injected Mac
+    /// process, `engine:<id>` for everything discovered over the network.
     public static func selector(for engine: RuntimeEngine) -> SourceSelector {
         switch SourceKind(source: engine.source) {
         case .local:
@@ -138,6 +154,8 @@ extension SourceSelector {
             return .driverKit
         case .kernel:
             return .kernel
+        case .exclaveKit:
+            return .exclaveKit
         case .attachedXPC, .attachedSocket:
             if let processIdentifier = Int32(engine.source.identifier) {
                 return .attachedProcess(processIdentifier: processIdentifier)
@@ -222,7 +240,7 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
     }
 
     public func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
-        guard Self.isOnDemandSystemCacheSource(engine.source) else { return engine }
+        guard engine.source.isOnDemandSystemCacheSource else { return engine }
         guard let preparedEngine = try await engineManager.prepareOnDemandCacheEngine(for: engine.source) else {
             throw CommandFailure(
                 code: .sourceUnavailable,
@@ -233,7 +251,7 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
     }
 
     public func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
-        guard Self.isOnDemandSystemCacheSource(engine.source) else { return engine }
+        guard engine.source.isOnDemandSystemCacheSource else { return engine }
         guard let preparedEngine = try await engineManager.beginOnDemandCacheDemand(for: engine.source) else {
             throw CommandFailure(
                 code: .sourceUnavailable,
@@ -244,12 +262,8 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
     }
 
     public func endUsing(_ engine: RuntimeEngine) {
-        guard Self.isOnDemandSystemCacheSource(engine.source) else { return }
+        guard engine.source.isOnDemandSystemCacheSource else { return }
         engineManager.endOnDemandCacheDemand(for: engine)
-    }
-
-    private static func isOnDemandSystemCacheSource(_ source: RuntimeSource) -> Bool {
-        source == .driverKitCache || source == .kernelCache
     }
 
     private static func unavailableMessage(for source: RuntimeSource) -> String {
@@ -258,7 +272,9 @@ public final class RuntimeEngineManagerCatalog: SourceCatalog {
             return "This Mac's DriverKit dyld shared cache is not available."
         case .kernelCache:
             return "This Mac's kernelcache is not available."
-        default:
+        case .exclaveKitCache:
+            return "This Mac's ExclaveKit dyld shared cache is not available."
+        case .local, .remote, .localSocket, .injectedTCP, .bonjour, .directTCP, .file, .frameworkInstance:
             return "Source '\(source.description)' is not available."
         }
     }
