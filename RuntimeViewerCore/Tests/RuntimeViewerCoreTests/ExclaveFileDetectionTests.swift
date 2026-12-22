@@ -315,6 +315,39 @@ struct ExclaveFileDetectionTests {
         }
     }
 
+    @Test("official build rejects truncated or malformed IM4P(excl) payloads with unreadableContent instead of unsupportedContent")
+    func officialBuildRejectsMalformedExclaveIM4PWithUnreadableContent() throws {
+        let temporaryDirectory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let fixtures: [(fileName: String, payload: Data)] = [
+            ("exclavecore_bundle.truncated.im4p", Data([0x01, 0x02, 0x03, 0x04])),
+            ("exclavecore_bundle.bad_magic.im4p", Data(repeating: 0xAA, count: 64)),
+        ]
+
+        for fixture in fixtures {
+            let malformedURL = temporaryDirectory.appendingPathComponent(fixture.fileName, isDirectory: false)
+            let malformedData = SyntheticExclaveBundleBuilder.makeIM4P(
+                payloadType: "excl",
+                payload: fixture.payload
+            )
+            try malformedData.write(to: malformedURL)
+            let standardizedURL = malformedURL.standardizedFileURL.resolvingSymlinksInPath()
+
+            do {
+                _ = try RuntimeFile(contentsOf: malformedURL)
+                Issue.record("expected malformed IM4P(excl) \(fixture.fileName) to throw RuntimeFileError.unreadableContent")
+            } catch let error as RuntimeFileError {
+                guard case .unreadableContent(let errorURL, let reason) = error else {
+                    Issue.record("expected .unreadableContent for \(fixture.fileName), got \(error)")
+                    continue
+                }
+                #expect(errorURL == standardizedURL)
+                #expect(!reason.isEmpty)
+            }
+        }
+    }
+
     @Test("official build rejects unsupported BUND format versions with unreadableContent")
     func officialBuildRejectsUnsupportedBundleVersion() throws {
         let temporaryDirectory = try Self.makeTemporaryDirectory()

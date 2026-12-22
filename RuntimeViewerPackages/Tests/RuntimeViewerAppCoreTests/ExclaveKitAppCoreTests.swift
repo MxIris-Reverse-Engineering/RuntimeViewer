@@ -647,6 +647,69 @@ struct ExclaveKitAppCoreTests {
         #expect(hostChoices.contains { $0.dependencyCache == .systemExclaveKitDyldSharedCache && $0.isCurrent })
         #expect(!hostChoices.contains { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) })
     }
+
+    @Test("Dependency Cache choices never scan the filesystem synchronously on MainActor for unremembered ExclaveKit binaries")
+    func choicesDoesNotScanFilesystemSynchronouslyOnMainActor() async throws {
+        guard RuntimeExclaveKit.isAvailable else { return }
+
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExclaveKitAppCoreTests-NoMainActorIO-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let dyldDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/dyld", isDirectory: true)
+        let frameworkDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/PrivateFrameworks/UnopenedExclave.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: dyldDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworkDirectory, withIntermediateDirectories: true)
+
+        let siblingCacheURL = dyldDirectory.appendingPathComponent("dyld_shared_cache_arm64e", isDirectory: false)
+        try Data("dyld_v1  arm64e\0".utf8).write(to: siblingCacheURL)
+        let frameworkBinaryURL = frameworkDirectory.appendingPathComponent("UnopenedExclave", isDirectory: false)
+        try Data(repeating: 0, count: 16).write(to: frameworkBinaryURL)
+
+        let unpairedFile = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: nil,
+            platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+            displayName: "UnopenedExclave",
+            isExclaveKitBinary: true
+        )
+        let manager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { unpairedFile },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        await manager.launchSystemRuntimeEngines()
+        let engine = try #require(manager.currentExclaveKitCacheRuntimeEngine)
+
+        // Calling choices(for:) with default arguments must NOT synchronously traverse
+        // parent directories on MainActor to discover siblingCacheURL on disk.
+        let choices = RuntimeFileDependencyCaches.choices(
+            for: engine,
+            runtimeEngineManager: manager,
+            settings: .preview,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false
+        )
+        #expect(
+            !choices.contains { choice in
+                if case .dyldSharedCache(let url) = choice.dependencyCache {
+                    return url.standardizedFileURL.resolvingSymlinksInPath() == siblingCacheURL.standardizedFileURL.resolvingSymlinksInPath()
+                }
+                return false
+            },
+            "choices(for:) must not synchronously scan disk on MainActor"
+        )
+    }
 }
 
 private final class ExclavePlaceholderRecorder: @unchecked Sendable {

@@ -20,6 +20,7 @@ struct ExclaveFileModeTests {
             ("APP/hib_server", "hib_server"),
             ("APP/pmm_exclave", "pmm_exclave"),
             ("APP/sharedcache", "sharedcache"),
+            ("APP/com.apple.exclave.service", "com.apple.exclave.service"),
         ]
 
         for expectation in expectations {
