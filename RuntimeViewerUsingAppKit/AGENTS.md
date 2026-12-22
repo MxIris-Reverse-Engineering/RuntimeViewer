@@ -232,7 +232,7 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
 - An item with a menu pops the menu up as a pull-down `NSPopUpButton` does: below the item, or above it
   when the window is at the bottom of the screen. **Item 0 of the menu is the pull-down's face and is
   never listed**, so a menu starts with an empty item, or its first entry goes missing; the item shows its
-  own `image`, not item 0's. `ChoiceFilterControlBarItem` (RuntimeViewerUI) is the one for a choice of one
+  own `image`, not item 0's. `ChoiceFilterControlBarItem` (UIFoundation) is the one for a choice of one
   case or none, such as the filter mode, and puts the face in itself. An item without a menu sends its
   action from its button on the bar, and that button is the view to show a popover from. An item has no
   tint: to show it as active, swap in a symbol coloured with the accent colour, which the bar keeps from
@@ -326,7 +326,7 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `SingleColumnTableView` already installs the default column.
 2. **Navigation lists** — when a list's only interaction is "click a row to go somewhere" (the Inspector's
    Relationships and Specializations panes), build it with `SelfSizingTableView.scrollableNavigationListTableView()`
-   (RuntimeViewerUI) instead. It applies two settings that fix **different** flickers, and both are
+   (UIFoundation) instead. It applies two settings that fix **different** flickers, and both are
    load-bearing:
    - `refusesFirstResponder = true` leaves keyboard focus where it was. `NSTableRowView.isEmphasized` is
      false whenever the owning table view is not first responder, so a click that takes focus — only for
@@ -487,7 +487,7 @@ not presentation-only data, or the diff spuriously triggers updates. `Differenti
 
 `RuntimeObjectCellView` puts its icons first and any tags last: `RuntimeObjectCellAppearance.tags`
 (`RuntimeObjectCellTag`) is published with the rest of the row, and each tag is a `TagButton`
-(RuntimeViewerUI) at the row's trailing edge; the title truncates before a tag does. `RuntimeObjectCellLayout`
+(UIFoundation) at the row's trailing edge; the title truncates before a tag does. `RuntimeObjectCellLayout`
 places the tags from the trailing edge and gives the title the width left between them and the icons
 (`RuntimeObjectCellLayoutTests`). A tag that is not clickable (`Local`) takes no part in
 hit-testing, so the click goes to the row. A clickable tag reports through the

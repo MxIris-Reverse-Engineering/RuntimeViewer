@@ -9,18 +9,18 @@ import RuntimeViewerUI
 struct ListKeyPressTests {
     @Test("Return and the keypad's Enter are Return presses, but not with a modifier")
     func returnKeyPresses() throws {
-        #expect(try Self.keyPress(keyCode: 36, characters: "\r").isReturnKeyPress)
-        #expect(try Self.keyPress(keyCode: 76, characters: "\u{3}", modifierFlags: .numericPad).isReturnKeyPress)
-        #expect(try !Self.keyPress(keyCode: 36, characters: "\r", modifierFlags: .option).isReturnKeyPress)
-        #expect(try !Self.keyPress(keyCode: 51, characters: "\u{7F}").isReturnKeyPress)
+        #expect(try Self.keyPress(keyCode: 36, characters: "\r").box.isReturnKeyPress)
+        #expect(try Self.keyPress(keyCode: 76, characters: "\u{3}", modifierFlags: .numericPad).box.isReturnKeyPress)
+        #expect(try !Self.keyPress(keyCode: 36, characters: "\r", modifierFlags: .option).box.isReturnKeyPress)
+        #expect(try !Self.keyPress(keyCode: 51, characters: "\u{7F}").box.isReturnKeyPress)
     }
 
     @Test("Delete and Forward Delete are Delete presses, but not with a modifier")
     func deleteKeyPresses() throws {
-        #expect(try Self.keyPress(keyCode: 51, characters: "\u{7F}").isDeleteKeyPress)
-        #expect(try Self.keyPress(keyCode: 117, characters: String(Character(UnicodeScalar(NSDeleteFunctionKey)!)), modifierFlags: .function).isDeleteKeyPress)
-        #expect(try !Self.keyPress(keyCode: 51, characters: "\u{7F}", modifierFlags: .command).isDeleteKeyPress)
-        #expect(try !Self.keyPress(keyCode: 36, characters: "\r").isDeleteKeyPress)
+        #expect(try Self.keyPress(keyCode: 51, characters: "\u{7F}").box.isDeleteKeyPress)
+        #expect(try Self.keyPress(keyCode: 117, characters: String(Character(UnicodeScalar(NSDeleteFunctionKey)!)), modifierFlags: .function).box.isDeleteKeyPress)
+        #expect(try !Self.keyPress(keyCode: 51, characters: "\u{7F}", modifierFlags: .command).box.isDeleteKeyPress)
+        #expect(try !Self.keyPress(keyCode: 36, characters: "\r").box.isDeleteKeyPress)
     }
 
     @Test("the outline offers each key press to its handler first")
@@ -29,7 +29,7 @@ struct ListKeyPressTests {
         var offeredKeyCodes: [UInt16] = []
         outlineView.keyDownHandler = { event in
             offeredKeyCodes.append(event.keyCode)
-            return event.isReturnKeyPress
+            return event.box.isReturnKeyPress
         }
 
         outlineView.keyDown(with: try Self.keyPress(keyCode: 36, characters: "\r"))

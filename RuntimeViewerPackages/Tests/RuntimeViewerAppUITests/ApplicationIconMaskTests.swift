@@ -15,7 +15,7 @@ import AppKit
 struct ApplicationIconMaskTests {
     @Test("A square icon comes back with its corners cut and its middle intact")
     func cutsTheCornersAndKeepsTheMiddle() throws {
-        let masked = ApplicationIconMask.applied(to: opaqueImage(width: 120, height: 120))
+        let masked = opaqueImage(width: 120, height: 120).box.applyingApplicationIconMask()
         let alpha = try alphaChannel(of: masked)
 
         // The corner pixel is the whole point.
@@ -39,7 +39,7 @@ struct ApplicationIconMaskTests {
     /// being a valid image.
     @Test("The mask removes a meaningful amount, rather than silently doing nothing")
     func removesAMeaningfulAmount() throws {
-        let alpha = try alphaChannel(of: ApplicationIconMask.applied(to: opaqueImage(width: 120, height: 120)))
+        let alpha = try alphaChannel(of: opaqueImage(width: 120, height: 120).box.applyingApplicationIconMask())
         let transparent = alpha.values.count { $0 == 0 }
         let opaque = alpha.values.count { $0 == 255 }
 
@@ -56,7 +56,7 @@ struct ApplicationIconMaskTests {
     @Test("A non-square image is returned untouched")
     func nonSquareImageIsUntouched() throws {
         let original = opaqueImage(width: 120, height: 60)
-        let result = ApplicationIconMask.applied(to: original)
+        let result = original.box.applyingApplicationIconMask()
         let alpha = try alphaChannel(of: result)
         #expect(alpha.values.allSatisfy { $0 == 255 })
     }
@@ -69,7 +69,7 @@ struct ApplicationIconMaskTests {
     func pointSizeIsPreserved() {
         let original = opaqueImage(width: 120, height: 120)
         original.size = NSSize(width: 60, height: 60)
-        let masked = ApplicationIconMask.applied(to: original)
+        let masked = original.box.applyingApplicationIconMask()
         #expect(masked.size == NSSize(width: 60, height: 60))
     }
 }

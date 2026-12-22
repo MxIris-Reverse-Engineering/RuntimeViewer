@@ -1,6 +1,8 @@
 #if os(macOS)
 
 import AppKit
+import UIFoundation
+import UIFoundationToolbox
 
 /// A toolbar item showing a title, an optional subtitle below it and an optional image beside
 /// them, for a window that hides its own title.
@@ -338,7 +340,7 @@ public final class TitleToolbarItem: NSToolbarItem {
         let isKey = containerStackView.window?.isKeyWindow ?? true
         titleLabel.textColor = isKey ? .labelColor : .tertiaryLabelColor
         subtitleLabel.textColor = isKey ? .secondaryLabelColor : .tertiaryLabelColor
-        textStackView.layer?.compositingFilter = containerStackView.effectiveAppearance.vibrancyCompositingFilter
+        textStackView.layer?.compositingFilter = containerStackView.effectiveAppearance.box.vibrancyCompositingFilter
     }
 
     private func updateWidthLimits() {

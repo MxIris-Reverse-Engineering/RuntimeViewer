@@ -66,7 +66,7 @@ final class SidebarRootBookmarkViewController: SidebarRootViewController<Sidebar
     /// Delete removes the selected bookmark, as its context menu's Remove Bookmark does — only on a
     /// bookmark row, not on the folders and files below it.
     override func handleKeyDown(_ event: NSEvent) -> Bool {
-        if event.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil {
+        if event.box.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil {
             removeBookmarkRelay.accept(selectedCellViewModel)
             return true
         }

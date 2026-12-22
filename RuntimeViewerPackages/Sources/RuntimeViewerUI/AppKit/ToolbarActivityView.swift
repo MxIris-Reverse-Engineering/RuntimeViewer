@@ -2,6 +2,7 @@
 
 import AppKit
 import UIFoundation
+import UIFoundationToolbox
 
 /// Xcode 26's toolbar Activity View (IDEKit 26.6 `ActivityView`, without its run destination and
 /// issue counts): the activity's text, and at the trailing edge the indicator — a progress ring while
@@ -685,7 +686,7 @@ extension ToolbarActivityView {
 
         override func updateLayer() {
             super.updateLayer()
-            effectiveAppearance.nonVibrantVariant.performAsCurrentDrawingAppearance {
+            effectiveAppearance.box.nonVibrantVariant.performAsCurrentDrawingAppearance {
                 layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
             }
         }

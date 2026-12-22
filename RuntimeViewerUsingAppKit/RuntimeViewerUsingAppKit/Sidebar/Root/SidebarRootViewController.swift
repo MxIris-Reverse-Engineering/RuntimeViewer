@@ -226,7 +226,7 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// A key press on the list, offered before the outline handles it; `true` takes it. Override
     /// point: this base class takes Return on a selected row; the bookmark page adds Delete.
     func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard event.isReturnKeyPress, let selectedCellViewModel else { return false }
+        guard event.box.isReturnKeyPress, let selectedCellViewModel else { return false }
         returnPressedRelay.accept(selectedCellViewModel)
         return true
     }
