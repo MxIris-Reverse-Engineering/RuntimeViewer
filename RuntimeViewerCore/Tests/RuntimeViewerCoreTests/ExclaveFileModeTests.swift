@@ -617,7 +617,7 @@ struct ExclaveRealFirmwareIntegrationTests {
         let file = try RuntimeFile(contentsOf: cacheURL)
         #expect(file.content == .dyldSharedCache)
         #expect(file.isExclaveKitBinary)
-        #expect(file.platform == RuntimeFile.Platform.name(of: .macOSExclaveKit))
+        #expect(file.platform?.name == RuntimeFile.Platform.name(of: .macOSExclaveKit))
 
         let derivedDataSystemIdentity = try #require(RuntimeDerivedData.systemIdentity(forCacheImagesOf: file))
         #expect(derivedDataSystemIdentity.platform == .macOSExclaveKit)
@@ -642,7 +642,7 @@ struct ExclaveRealFirmwareIntegrationTests {
 
         try await firstEngine.loadImage(at: targetImagePath)
         let summary = try await firstEngine.buildInterfaceCorpus(for: targetImagePath, transformer: .default)
-        #expect(summary.entryCount > 0)
+        #expect(summary.objectCount > 0)
 
         let secondEngine = try RuntimeEngine(reading: file)
         try await secondEngine.connect()
