@@ -12,6 +12,7 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case wrenchAndScrewdriverFill = "wrench.and.screwdriver.fill"
     case switch2 = "switch.2"
     case sparkles
+    case atom
 
     // Find results
     case textAlignleft = "text.alignleft"
