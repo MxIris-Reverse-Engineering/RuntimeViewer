@@ -1,6 +1,7 @@
 public import Foundation
 import FoundationToolbox
 public import MachOKit
+import MachOKitExtensions
 #if MachOExclaveKit
 import MachOExclaveKit
 #endif
@@ -67,7 +68,7 @@ public enum RuntimeExclaveKit {
             let cache = try FullDyldCache(url: url)
             _ = cache.mappingInfos
             _ = cache.mappingAndSlideInfos
-            _ = try? cache.symbolCache
+            _ = cache.hasUnmappedLocalSymbols
             return cache
         } catch {
             #log(.error, "Could not open host ExclaveKit shared cache at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")

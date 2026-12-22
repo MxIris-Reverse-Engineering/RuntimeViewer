@@ -1,6 +1,7 @@
 public import Foundation
 import FoundationToolbox
 public import MachOKit
+import MachOKitExtensions
 #if canImport(Darwin)
 import Darwin
 #endif
@@ -148,7 +149,7 @@ public enum RuntimeDriverKitSharedCache {
             let cache = try FullDyldCache(url: url)
             _ = cache.mappingInfos
             _ = cache.mappingAndSlideInfos
-            _ = try? cache.symbolCache
+            _ = cache.hasUnmappedLocalSymbols
             return cache
         } catch {
             #log(.error, "Could not open host DriverKit shared cache at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
