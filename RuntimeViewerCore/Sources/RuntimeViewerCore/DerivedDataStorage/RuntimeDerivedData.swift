@@ -68,11 +68,18 @@ public enum RuntimeDerivedData {
 
     /// Whose cache images an engine reading `file` reads; `nil` for a file
     /// read alone, or a cache that cannot be read.
-    static func systemIdentity(forCacheImagesOf file: RuntimeFile) -> RuntimeDerivedDataSystemIdentity? {
+    static func systemIdentity(
+        forCacheImagesOf file: RuntimeFile,
+        hostExclaveKitCacheURLProvider: () -> URL? = { RuntimeExclaveKit.hostCacheURL() }
+    ) -> RuntimeDerivedDataSystemIdentity? {
         if case .dyldSharedCache = file.content {
             if RuntimeDriverKitSharedCache.isHostDriverKitCacheFile(at: file.url),
                let hostDriverKitIdentity = RuntimeDerivedDataSystemIdentity.currentDriverKit(cacheURL: file.url) {
                 return hostDriverKitIdentity
+            }
+            if RuntimeExclaveKit.isHostExclaveKitCacheFile(at: file.url, hostCacheURL: hostExclaveKitCacheURLProvider()),
+               let hostExclaveKitIdentity = RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL: file.url) {
+                return hostExclaveKitIdentity
             }
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: file.url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }
@@ -90,9 +97,7 @@ public enum RuntimeDerivedData {
         case .systemDriverKitDyldSharedCache:
             return RuntimeDerivedDataSystemIdentity.currentDriverKit()
         case .systemExclaveKitDyldSharedCache:
-            return RuntimeExclaveKit.hostCacheURL()
-                .flatMap { try? RuntimeDyldSharedCacheSummary(contentsOf: $0) }
-                .flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
+            return RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL: hostExclaveKitCacheURLProvider())
         case .dyldSharedCache(let url):
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }

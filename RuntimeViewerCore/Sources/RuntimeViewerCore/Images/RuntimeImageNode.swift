@@ -42,11 +42,15 @@ public final class RuntimeImageNode: Codable {
 
     public var isLeaf: Bool { children.isEmpty }
 
-    public func child(named name: String) -> RuntimeImageNode {
+    @discardableResult
+    public func child(named name: String, explicitPath: String? = nil) -> RuntimeImageNode {
         if let existing = children.first(where: { $0.name == name }) {
+            if let explicitPath {
+                existing.explicitPath = explicitPath
+            }
             return existing
         }
-        let child = RuntimeImageNode(name, parent: self)
+        let child = RuntimeImageNode(name, parent: self, explicitPath: explicitPath)
         children.append(child)
         return child
     }
@@ -74,8 +78,7 @@ public final class RuntimeImageNode: Codable {
         }
         for path in imagePaths {
             if !path.isEmpty, !path.hasPrefix("/"), !path.contains("/") {
-                let leaf = root.child(named: path)
-                leaf.explicitPath = path
+                root.child(named: path, explicitPath: path)
                 continue
             }
             var current = root

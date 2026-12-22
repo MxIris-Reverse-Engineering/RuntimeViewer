@@ -1,4 +1,6 @@
 public import Foundation
+import FoundationToolbox
+public import MachOKit
 #if MachOExclaveKit
 import MachOExclaveKit
 #endif
@@ -8,6 +10,7 @@ import MachOExclaveKit
 /// Open-source builds compile without the `MachOExclaveKit` trait:
 /// ``isAvailable`` is `false`, host and sibling ExclaveKit shared cache
 /// discovery returns `nil`, and no ExclaveCore bundle unpacking runs.
+@Loggable(.private)
 public enum RuntimeExclaveKit {
     /// Whether this build carries the private `MachOExclaveKit` capability.
     public static var isAvailable: Bool {
@@ -38,6 +41,49 @@ public enum RuntimeExclaveKit {
         #else
         nil
         #endif
+    }
+
+    /// This machine's ExclaveKit dyld shared cache opened once per process on
+    /// first demand; `nil` when unavailable (including all open-source builds
+    /// and pre-M4 Macs), off macOS, or unreadable. Never accessed at launch.
+    ///
+    /// Mirrors ``RuntimeDriverKitSharedCache/cachedHost``: pre-warms mapping
+    /// tables and the symbol cache before sharing so concurrent readers only
+    /// read immutable state.
+    public static var cachedHostFullCache: FullDyldCache? {
+        #if MachOExclaveKit && (os(macOS) || targetEnvironment(macCatalyst))
+        _cachedHostFullCache
+        #else
+        nil
+        #endif
+    }
+
+    #if MachOExclaveKit && (os(macOS) || targetEnvironment(macCatalyst))
+    nonisolated(unsafe) private static let _cachedHostFullCache: FullDyldCache? = loadHostFullCache()
+
+    private static func loadHostFullCache() -> FullDyldCache? {
+        guard let url = hostCacheURL() else { return nil }
+        do {
+            let cache = try FullDyldCache(url: url)
+            _ = cache.mappingInfos
+            _ = cache.mappingAndSlideInfos
+            _ = try? cache.symbolCache
+            return cache
+        } catch {
+            #log(.error, "Could not open host ExclaveKit shared cache at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+    #endif
+
+    /// Whether `url` points to the same file as this Mac's installed
+    /// ExclaveKit dyld shared cache.
+    static func isHostExclaveKitCacheFile(
+        at url: URL,
+        hostCacheURL: URL? = RuntimeExclaveKit.hostCacheURL()
+    ) -> Bool {
+        guard let hostCacheURL else { return false }
+        return url.standardizedFileURL.resolvingSymlinksInPath() == hostCacheURL.standardizedFileURL.resolvingSymlinksInPath()
     }
 
     /// Pure, testable overload for locating an ExclaveKit dyld shared cache

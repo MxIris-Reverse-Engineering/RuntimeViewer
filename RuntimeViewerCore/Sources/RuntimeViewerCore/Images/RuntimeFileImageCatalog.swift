@@ -10,6 +10,9 @@ import OrderedCollections
 import MachOKernelCache
 import CPlusPlusSymbols
 #endif
+#if MachOExclaveKit
+import MachOExclaveKit
+#endif
 
 /// The images of a file on disk — a Mach-O file, a bundle, a folder or a dyld
 /// shared cache — and of the dyld shared cache it is paired with, read as
@@ -78,6 +81,22 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
 
     private let kernelCacheImagePathSet: Set<String>
 
+    #if MachOExclaveKit
+    /// The unpacked ExclaveCore bundle this catalog reads when
+    /// `file.content == .exclaveCoreBundle`.
+    private let exclaveBundle: ExclaveBundle?
+
+    /// Ordered compartment groups for the two-level sidebar tree (`SYSTEM`
+    /// first, then `APP`, then any future kinds alphabetically).
+    private let exclaveCompartmentGroups: [(kind: ExclaveCompartmentKind, compartments: [ExclaveCompartment])]
+    #endif
+
+    /// Logical compartment paths exposed by ``exclaveBundle`` in sidebar tree
+    /// order. Empty when no ExclaveCore bundle is attached.
+    private let exclaveBundleImagePaths: [String]
+
+    private let exclaveBundleImagePathSet: Set<String>
+
     /// The UUID of that cache's main file; `nil` for a file paired with no
     /// cache.
     private let cacheUUID: UUID?
@@ -136,7 +155,11 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
 
     /// Lists the file's images and opens its paired cache. Throws
     /// `RuntimeFileError`.
-    init(file: RuntimeFile) throws {
+    init(
+        file: RuntimeFile,
+        exclaveBundleCacheDirectory: URL? = nil,
+        hostExclaveKitCacheURLProvider: () -> URL? = { RuntimeExclaveKit.hostCacheURL() }
+    ) throws {
         RuntimeKernelCache.registerClassProviderIfAvailable()
         self.file = file
         var fileImagePaths: [String] = []
@@ -149,6 +172,11 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         var ownsKernelCache = false
         #endif
         var kernelCacheImagePaths: [String] = []
+        #if MachOExclaveKit
+        var exclaveBundle: ExclaveBundle?
+        var exclaveCompartmentGroups: [(kind: ExclaveCompartmentKind, compartments: [ExclaveCompartment])] = []
+        #endif
+        var exclaveBundleImagePaths: [String] = []
         var cacheUUID: UUID?
         var pairedCacheName: String?
         var dependencySearchPaths: [DependencySearchPath] = []
@@ -175,6 +203,9 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             if RuntimeDriverKitSharedCache.isHostDriverKitCacheFile(at: file.url),
                let sharedDriverKitCache = RuntimeDriverKitSharedCache.cachedHost {
                 cache = sharedDriverKitCache
+            } else if RuntimeExclaveKit.isHostExclaveKitCacheFile(at: file.url),
+                      let sharedExclaveKitCache = RuntimeExclaveKit.cachedHostFullCache {
+                cache = sharedExclaveKitCache
             } else {
                 do {
                     cache = try FullDyldCache(url: file.url)
@@ -211,7 +242,27 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             #endif
         case .exclaveCoreBundle:
             #if MachOExclaveKit
-            throw RuntimeFileError.unreadableContent(file.url, "ExclaveCore bundle catalog loading is not implemented yet")
+            let openedExclaveBundle: ExclaveBundle
+            do {
+                openedExclaveBundle = try ExclaveBundle(
+                    url: file.url,
+                    cacheDirectory: exclaveBundleCacheDirectory ?? RuntimeExclaveKit.unpackedBundleCacheDirectoryURL()
+                )
+            } catch let error as ExclaveError {
+                throw RuntimeFileError.unreadableContent(file.url, error.localizedDescription)
+            } catch {
+                throw RuntimeFileError.unreadableContent(file.url, error.localizedDescription)
+            }
+            let groupedCompartments = Self.orderedCompartmentGroups(of: openedExclaveBundle.compartments)
+            let orderedCompartmentPaths = groupedCompartments.flatMap { group in
+                group.compartments.map(\.logicalPath)
+            }
+            guard !orderedCompartmentPaths.isEmpty else {
+                throw RuntimeFileError.unreadableContent(file.url, "ExclaveCore bundle contains no compartments")
+            }
+            exclaveBundle = openedExclaveBundle
+            exclaveCompartmentGroups = groupedCompartments
+            exclaveBundleImagePaths = orderedCompartmentPaths
             #else
             throw RuntimeFileError.exclaveSupportUnavailableInThisBuild(file.url)
             #endif
@@ -251,19 +302,24 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 #endif
             case .systemExclaveKitDyldSharedCache:
                 #if MachOExclaveKit
-                guard let cacheURL = RuntimeExclaveKit.hostCacheURL() else {
+                guard let cacheURL = hostExclaveKitCacheURLProvider() else {
                     throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no readable ExclaveKit dyld shared cache")
                 }
                 let cache: FullDyldCache
-                do {
-                    cache = try FullDyldCache(url: cacheURL)
-                } catch {
-                    throw RuntimeFileError.dependencyCacheUnavailable("\(cacheURL.path) is not a dyld shared cache")
+                if RuntimeExclaveKit.isHostExclaveKitCacheFile(at: cacheURL),
+                   let sharedExclaveKitCache = RuntimeExclaveKit.cachedHostFullCache {
+                    cache = sharedExclaveKitCache
+                } else {
+                    do {
+                        cache = try FullDyldCache(url: cacheURL)
+                    } catch {
+                        throw RuntimeFileError.dependencyCacheUnavailable("\(cacheURL.path) is not a dyld shared cache")
+                    }
                 }
                 cacheImages = Self.images(of: cache)
                 cacheUUID = cache.mainCacheHeader.uuid
                 pairedCacheName = RuntimeExclaveKit.imageRootNodeName
-                dependencySearchPaths.append(.dyldSharedCache(path: cacheURL.path))
+                dependencySearchPaths.append(.dyldSharedCache(path: cache.url.path))
                 #else
                 throw RuntimeFileError.dependencyCacheUnavailable("this Mac's ExclaveKit shared cache is unavailable in this build")
                 #endif
@@ -297,6 +353,12 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         #endif
         self.kernelCacheImagePaths = kernelCacheImagePaths
         self.kernelCacheImagePathSet = Set(kernelCacheImagePaths)
+        #if MachOExclaveKit
+        self.exclaveBundle = exclaveBundle
+        self.exclaveCompartmentGroups = exclaveCompartmentGroups
+        #endif
+        self.exclaveBundleImagePaths = exclaveBundleImagePaths
+        self.exclaveBundleImagePathSet = Set(exclaveBundleImagePaths)
         self.cacheUUID = cacheUUID
         self.pairedCacheName = pairedCacheName
         self.fileImageTypes = fileImageTypes
@@ -309,7 +371,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             directoryPath: file.content == .folder || file.content == .bundle ? file.url.path : file.url.deletingLastPathComponent().path
         )
         self.openedFileImages = openedFileImages
-        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImagePaths.count, privacy: .public) of a kernelcache")
+        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImagePaths.count, privacy: .public) of a kernelcache, \(exclaveBundleImagePaths.count, privacy: .public) of an ExclaveCore bundle")
     }
 
     #if MachOKernelCache
@@ -323,7 +385,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     // MARK: - RuntimeImageCatalog
 
     func imagePaths() -> [String] {
-        fileImagePaths + Array(cacheImages.keys) + kernelCacheImagePaths
+        fileImagePaths + Array(cacheImages.keys) + kernelCacheImagePaths + exclaveBundleImagePaths
     }
 
     func rootNodes() -> [RuntimeImageNode] {
@@ -333,7 +395,18 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         case .kernelCache:
             return [RuntimeImageNode.rootNode(for: kernelCacheImagePaths, name: file.displayName)]
         case .exclaveCoreBundle:
+            #if MachOExclaveKit
+            let rootNode = RuntimeImageNode(file.displayName)
+            for group in exclaveCompartmentGroups {
+                let kindNode = rootNode.child(named: group.kind.rawValue)
+                for compartment in group.compartments {
+                    kindNode.child(named: compartment.name, explicitPath: compartment.logicalPath)
+                }
+            }
+            return [rootNode]
+            #else
             return [RuntimeImageNode(file.displayName)]
+            #endif
         case .machO, .bundle, .folder:
             // The file's group starts where the file was opened — at the bundle or the folder
             // itself, at the directory a Mach-O file is in. The directories above it lead to
@@ -368,6 +441,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         guard !fileImagePathSet.contains(resolvedPath),
               cacheImages[resolvedPath] == nil,
               !kernelCacheImagePathSet.contains(resolvedPath),
+              !exclaveBundleImagePathSet.contains(resolvedPath),
               let realPathPointer = realpath(resolvedPath, nil)
         else { return resolvedPath }
         let listedPath = pathRebasing.rebased(String(cString: realPathPointer))
@@ -391,6 +465,16 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                     return image
                 } catch {
                     #log(.error, "Could not open kernelcache image \(imagePath, privacy: .public): \(error, privacy: .public)")
+                    return nil
+                }
+            }
+            #endif
+            #if MachOExclaveKit
+            if let exclaveBundle, exclaveBundleImagePathSet.contains(imagePath) {
+                do {
+                    return try exclaveBundle.machOFile(forCompartmentPath: imagePath)
+                } catch {
+                    #log(.error, "Could not open ExclaveCore compartment \(imagePath, privacy: .public): \(error, privacy: .public)")
                     return nil
                 }
             }
@@ -660,6 +744,50 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             return true
         }
         return checksFullClassStore && CPlusPlusClassIndexStore.shared.class(named: qualifiedName, in: machOFile) != nil
+    }
+    #endif
+
+    #if MachOExclaveKit
+    /// Strict weak ordering for ExclaveCore compartment kinds: `SYSTEM` first,
+    /// then `APP`, then any future kinds alphabetically by `rawValue`.
+    static func isExclaveCompartmentKindOrderedBefore(
+        _ leftKind: ExclaveCompartmentKind,
+        _ rightKind: ExclaveCompartmentKind
+    ) -> Bool {
+        if leftKind == rightKind { return false }
+        let preferredKinds: [ExclaveCompartmentKind] = [.system, .application]
+        let leftRank = preferredKinds.firstIndex(of: leftKind)
+        let rightRank = preferredKinds.firstIndex(of: rightKind)
+        switch (leftRank, rightRank) {
+        case (let leftIndex?, let rightIndex?):
+            return leftIndex < rightIndex
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        case (nil, nil):
+            return leftKind.rawValue < rightKind.rawValue
+        }
+    }
+
+    /// Groups ExclaveCore compartments by kind (ordered `SYSTEM`, `APP`, then
+    /// remaining kinds alphabetically) with each group's compartments sorted
+    /// alphabetically by name and deduplicated by logical path.
+    static func orderedCompartmentGroups(
+        of compartments: [ExclaveCompartment]
+    ) -> [(kind: ExclaveCompartmentKind, compartments: [ExclaveCompartment])] {
+        var seenLogicalPaths: Set<String> = []
+        var compartmentsByKind: [ExclaveCompartmentKind: [ExclaveCompartment]] = [:]
+        for compartment in compartments where seenLogicalPaths.insert(compartment.logicalPath).inserted {
+            compartmentsByKind[compartment.kind, default: []].append(compartment)
+        }
+        let orderedKinds = compartmentsByKind.keys.sorted(by: isExclaveCompartmentKindOrderedBefore)
+        return orderedKinds.map { kind in
+            let sortedCompartments = (compartmentsByKind[kind] ?? []).sorted { leftCompartment, rightCompartment in
+                leftCompartment.name < rightCompartment.name
+            }
+            return (kind: kind, compartments: sortedCompartments)
+        }
     }
     #endif
 

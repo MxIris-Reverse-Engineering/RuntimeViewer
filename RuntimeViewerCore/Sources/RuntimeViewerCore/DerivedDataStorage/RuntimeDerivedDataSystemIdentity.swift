@@ -157,6 +157,35 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
         #endif
     }
 
+    /// This Mac's ExclaveKit shared cache identity under the running OS build;
+    /// `nil` when no ExclaveKit shared cache is installed or readable (including
+    /// all open-source builds and pre-M4 Macs), or when the build cannot be read.
+    public static func currentExclaveKit(cacheURL: URL? = RuntimeExclaveKit.hostCacheURL()) -> RuntimeDerivedDataSystemIdentity? {
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        guard let cacheURL,
+              let summary = try? RuntimeDyldSharedCacheSummary(contentsOf: cacheURL),
+              let operatingSystemBuild = Self.kernelString(named: "kern.osversion"), !operatingSystemBuild.isEmpty
+        else { return nil }
+        let versionString: String
+        if let summaryVersion = summary.platform?.version, !summaryVersion.isEmpty {
+            versionString = summaryVersion
+        } else {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            versionString = version.patchVersion == 0
+                ? "\(version.majorVersion).\(version.minorVersion)"
+                : "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        }
+        return RuntimeDerivedDataSystemIdentity(
+            platform: .macOSExclaveKit,
+            operatingSystemVersion: versionString,
+            operatingSystemBuild: operatingSystemBuild,
+            sharedCacheUUID: summary.uuid
+        )
+        #else
+        return nil
+        #endif
+    }
+
     /// The build in a name `directoryName` made, `nil` for any other name —
     /// what the cleanup decides a system directory by.
     static func operatingSystemBuild(ofDirectoryNamed directoryName: String) -> String? {

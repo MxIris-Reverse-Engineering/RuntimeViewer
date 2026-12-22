@@ -64,11 +64,24 @@ struct FileSettingsView: View {
         }
     }
 
-    private static var dependencyCachesFooterText: String {
-        let kernelSuffix = RuntimeKernelCache.isAvailable
+    static var dependencyCachesFooterText: String {
+        dependencyCachesFooterText(
+            isKernelCacheAvailable: RuntimeKernelCache.isAvailable,
+            isExclaveKitAvailable: RuntimeExclaveKit.isAvailable
+        )
+    }
+
+    static func dependencyCachesFooterText(
+        isKernelCacheAvailable: Bool,
+        isExclaveKitAvailable: Bool
+    ) -> String {
+        let kernelSuffix = isKernelCacheAvailable
             ? " A standalone kernel extension (.kext) reads from this Mac's kernelcache when available."
             : ""
-        return "A file built for macOS or Mac Catalyst reads what it links from this Mac's dyld shared cache, and a DriverKit binary reads from this Mac's DriverKit dyld shared cache when installed.\(kernelSuffix) A file built for another platform reads it from a cache registered here: of its platform's caches — a simulator's file pairs only with that simulator's — the oldest one no older than the SDK the file was built with, or the newest when all are older. With none registered for its platform, the file is read alone. Dependency Cache at the bottom of the toolbar's runtime source list picks another for an open file."
+        let exclaveSuffix = isExclaveKitAvailable
+            ? " An ExclaveKit binary reads from a sibling ExclaveKit shared cache on the same volume, or from this Mac's ExclaveKit shared cache when available; ExclaveCore bundles are self-contained and read alone."
+            : ""
+        return "A file built for macOS or Mac Catalyst reads what it links from this Mac's dyld shared cache, and a DriverKit binary reads from this Mac's DriverKit dyld shared cache when installed.\(kernelSuffix)\(exclaveSuffix) A file built for another platform reads it from a cache registered here: of its platform's caches — a simulator's file pairs only with that simulator's — the oldest one no older than the SDK the file was built with, or the newest when all are older. With none registered for its platform, the file is read alone. Dependency Cache at the bottom of the toolbar's runtime source list picks another for an open file."
     }
 
     private func registerCache() {

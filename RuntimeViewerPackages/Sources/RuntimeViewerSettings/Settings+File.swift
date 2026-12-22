@@ -3,15 +3,17 @@ import MetaCodable
 public import RuntimeViewerCore
 
 extension Settings {
-    /// Reading Mach-O files, bundles, dyld shared caches and kernelcaches from
-    /// disk.
+    /// Reading Mach-O files, bundles, dyld shared caches, kernelcaches and
+    /// ExclaveCore bundles from disk.
     ///
     /// A file built for macOS or Mac Catalyst reads what it links from this
     /// Mac's dyld shared cache, a DriverKit file reads from this Mac's
-    /// DriverKit dyld shared cache when installed, and a standalone kernel
-    /// extension reads from this Mac's kernelcache when available. A file built
-    /// for another platform reads it from a cache registered here, picked by
-    /// ``defaultDependencyCache(for:)``.
+    /// DriverKit dyld shared cache when installed, a standalone kernel
+    /// extension reads from this Mac's kernelcache when available, and an
+    /// ExclaveKit binary reads from a sibling ExclaveKit shared cache on the
+    /// same volume or this Mac's ExclaveKit shared cache when available. A file
+    /// built for another platform reads it from a cache registered here, picked
+    /// by ``defaultDependencyCache(for:)``.
     @Codable
     @MemberInit
     public struct File: Sendable {
@@ -76,17 +78,25 @@ extension Settings.File {
         defaultDependencyCache(
             for: file,
             hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil,
-            hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil
+            hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil,
+            isExclaveKitAvailable: RuntimeExclaveKit.isAvailable,
+            hasThisDevicesExclaveKitCache: RuntimeExclaveKit.hostCacheURL() != nil,
+            locateSiblingExclaveKitCacheURL: { fileURL in
+                RuntimeExclaveKit.locateSiblingCacheURL(for: fileURL)
+            }
         )
     }
 
     package func defaultDependencyCache(
         for file: RuntimeFile,
         hasThisDevicesDriverKitCache: Bool,
-        hasThisDevicesKernelCache: Bool = false
+        hasThisDevicesKernelCache: Bool = false,
+        isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
+        hasThisDevicesExclaveKitCache: Bool = false,
+        locateSiblingExclaveKitCacheURL: (URL) -> URL? = { RuntimeExclaveKit.locateSiblingCacheURL(for: $0) }
     ) -> RuntimeFile.DependencyCache? {
         switch file.content {
-        case .dyldSharedCache, .kernelCache:
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
             return nil
         case .machO, .bundle, .folder:
             break
@@ -96,6 +106,20 @@ extension Settings.File {
             return .systemKernelCache
         }
         #endif
+        if file.isExclaveKitBinary {
+            if isExclaveKitAvailable, let siblingCacheURL = locateSiblingExclaveKitCacheURL(file.url) {
+                return .dyldSharedCache(siblingCacheURL)
+            }
+            guard let platform = file.platform, platform.isExclaveKit else { return nil }
+            #if os(macOS)
+            if isExclaveKitAvailable,
+               hasThisDevicesExclaveKitCache,
+               Self.platformNamesPairedWithThisDevicesExclaveKitCache.contains(platform.name) {
+                return .systemExclaveKitDyldSharedCache
+            }
+            #endif
+            return Self.bestRegisteredDependencyCache(in: dependencyCaches, for: platform)
+        }
         guard let platform = file.platform else { return nil }
         if Self.platformNamesPairedWithThisDevice.contains(platform.name) {
             return .systemDyldSharedCache
@@ -103,12 +127,7 @@ extension Settings.File {
         if hasThisDevicesDriverKitCache, Self.platformNamesPairedWithThisDevicesDriverKitCache.contains(platform.name) {
             return .systemDriverKitDyldSharedCache
         }
-        let candidates = dependencyCaches
-            .filter { $0.platformName == platform.name }
-            .sorted { Self.versionComponents($0.version).lexicographicallyPrecedes(Self.versionComponents($1.version)) }
-        let fileVersion = Self.versionComponents(platform.version)
-        let chosen = candidates.first { !Self.versionComponents($0.version).lexicographicallyPrecedes(fileVersion) } ?? candidates.last
-        return chosen.map { .dyldSharedCache(URL(fileURLWithPath: $0.path)) }
+        return Self.bestRegisteredDependencyCache(in: dependencyCaches, for: platform)
     }
 
     /// The registered caches a file of `platformName` can be paired with.
@@ -121,8 +140,14 @@ extension Settings.File {
     /// several platforms — an `.xcframework` does — and the platform it was
     /// paired by is only its first binary's.
     public func dependencyCaches(for file: RuntimeFile) -> [DependencyCache] {
-        if case .folder = file.content { return dependencyCaches }
-        return dependencyCaches(forPlatformNamed: file.platform?.name ?? "")
+        switch file.content {
+        case .folder:
+            return dependencyCaches
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
+            return []
+        case .machO, .bundle:
+            return dependencyCaches(forPlatformNamed: file.platform?.name ?? "")
+        }
     }
 
     /// Whether `file` can be paired with this device's own dyld shared cache:
@@ -132,7 +157,7 @@ extension Settings.File {
         switch file.content {
         case .folder:
             true
-        case .dyldSharedCache, .kernelCache:
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
             false
         case .machO, .bundle:
             file.platform.map { platformNamesPairedWithThisDevice.contains($0.name) } ?? false
@@ -159,7 +184,7 @@ extension Settings.File {
         switch file.content {
         case .folder:
             return true
-        case .dyldSharedCache, .kernelCache:
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
             return false
         case .machO, .bundle:
             return file.platform.map { platformNamesPairedWithThisDevicesDriverKitCache.contains($0.name) } ?? false
@@ -186,10 +211,41 @@ extension Settings.File {
         switch file.content {
         case .folder:
             return true
-        case .dyldSharedCache, .kernelCache:
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
             return false
         case .machO, .bundle:
             return file.isKernelExtension
+        }
+        #else
+        return false
+        #endif
+    }
+
+    /// Whether `file` can be paired with this Mac's ExclaveKit dyld shared
+    /// cache: an ExclaveKit binary or bundle, or a folder, when Exclave support
+    /// is available in this build and this Mac has a readable ExclaveKit cache.
+    public static func canPairWithThisDevicesExclaveKitCache(_ file: RuntimeFile) -> Bool {
+        canPairWithThisDevicesExclaveKitCache(
+            file,
+            isExclaveKitAvailable: RuntimeExclaveKit.isAvailable,
+            hasThisDevicesExclaveKitCache: RuntimeExclaveKit.hostCacheURL() != nil
+        )
+    }
+
+    package static func canPairWithThisDevicesExclaveKitCache(
+        _ file: RuntimeFile,
+        isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
+        hasThisDevicesExclaveKitCache: Bool
+    ) -> Bool {
+        #if os(macOS)
+        guard isExclaveKitAvailable, hasThisDevicesExclaveKitCache else { return false }
+        switch file.content {
+        case .folder:
+            return true
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
+            return false
+        case .machO, .bundle:
+            return file.isExclaveKitBinary
         }
         #else
         return false
@@ -219,6 +275,28 @@ extension Settings.File {
         []
         #endif
     }()
+
+    /// Platforms whose files default to this Mac's ExclaveKit dyld shared cache
+    /// when no sibling cache is found alongside the file.
+    public static let platformNamesPairedWithThisDevicesExclaveKitCache: Set<String> = {
+        #if os(macOS)
+        ["macOSExclaveKit"]
+        #else
+        []
+        #endif
+    }()
+
+    private static func bestRegisteredDependencyCache(
+        in dependencyCaches: [DependencyCache],
+        for platform: RuntimeFile.Platform
+    ) -> RuntimeFile.DependencyCache? {
+        let candidates = dependencyCaches
+            .filter { $0.platformName == platform.name }
+            .sorted { Self.versionComponents($0.version).lexicographicallyPrecedes(Self.versionComponents($1.version)) }
+        let fileVersion = Self.versionComponents(platform.version)
+        let chosen = candidates.first { !Self.versionComponents($0.version).lexicographicallyPrecedes(fileVersion) } ?? candidates.last
+        return chosen.map { .dyldSharedCache(URL(fileURLWithPath: $0.path)) }
+    }
 
     /// `27.0.1` as `[27, 0, 1]`, padded so `27` and `27.0` compare equal.
     private static func versionComponents(_ version: String) -> [Int] {

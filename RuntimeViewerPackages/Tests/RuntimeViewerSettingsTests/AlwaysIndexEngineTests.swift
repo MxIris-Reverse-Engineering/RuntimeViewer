@@ -46,6 +46,12 @@ struct AlwaysIndexEngineTests {
             expectedKey: "scope:v1:kernelCache::"
         ),
         EngineKeyCase(
+            label: "ExclaveKit",
+            source: .exclaveKitCache,
+            bookmarkScope: nil,
+            expectedKey: "scope:v1:exclaveKitCache::"
+        ),
+        EngineKeyCase(
             label: "process attached over XPC",
             source: .remote(name: "Safari", identifier: "4242", role: .client),
             bookmarkScope: nil,
@@ -189,6 +195,36 @@ struct AlwaysIndexEngineTests {
         entry.setEngine(Self.safari, isSelected: true)
         entry.setEngine(Self.safari, isSelected: true)
         #expect(entry.engines == [Self.myMac, Self.safari])
+    }
+
+    @Test("My Mac (ExclaveKit) reference carries its display name and round-trips in an Always Index row")
+    func exclaveKitReferenceRoundTripsAndMatchesOnlyExclaveKitEngine() throws {
+        let engine = RuntimeEngine(
+            source: .exclaveKitCache,
+            hostInfo: RuntimeHostInfo(hostID: "host-1", hostName: "Studio")
+        )
+        let reference = Settings.Indexing.EngineReference(engine: engine)
+        #expect(
+            reference == Settings.Indexing.EngineReference(
+                key: "scope:v1:exclaveKitCache::",
+                name: "My Mac (ExclaveKit)",
+                hostName: "Studio"
+            )
+        )
+
+        var entry = Settings.Indexing.AlwaysIndexEntry(identifier: "DeviceProximityDetection")
+        entry.setEngine(reference, isSelected: true)
+
+        let decoded = try JSONDecoder().decode(
+            Settings.Indexing.AlwaysIndexEntry.self,
+            from: JSONEncoder().encode(entry)
+        )
+        #expect(decoded == entry)
+        #expect(!decoded.appliesToAllEngines)
+        #expect(decoded.engines == [reference])
+        #expect(decoded.applies(toEngineWithKey: "scope:v1:exclaveKitCache::"))
+        #expect(!decoded.applies(toEngineWithKey: "scope:v1:local::"))
+        #expect(!decoded.applies(toEngineWithKey: "scope:v1:kernelCache::"))
     }
 
     private static let myMac = Settings.Indexing.EngineReference(key: "scope:v1:local::", name: "My Mac", hostName: "Studio")
