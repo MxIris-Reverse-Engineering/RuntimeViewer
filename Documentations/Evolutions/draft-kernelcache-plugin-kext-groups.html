@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - kernelcache 的插件扩展收进上级扩展</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> kernelcache 的插件扩展收进上级扩展</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-22</dd></div>
+    <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
+    <div><dt>原文</dt><dd><code>draft-kernelcache-plugin-kext-groups.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#research">前期调研</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>浏览 kernelcache（内核与内核扩展的合并文件）时，插件扩展收进它所属的上级扩展：<code>IOUSBHostFamily.kext</code> 展开后是它自己和它的 20 个插件，不再与三百多行混排。没有插件的扩展照旧以 bundle ID 平铺，不多一层。内核固定在最上面。读不到路径的 kernelcache 照旧平铺。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">批准后开始实现</p>
+    <ol>
+      <li>是否按本提案实现？层级样式（只把插件收进上级）已经选定。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <p>只变侧栏镜像树的层级，没有新视图。路径栏、批量导出的镜像列表读同一棵树，跟着变。</p>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>位置改变</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Sidebar wireframe">
+    <rect class="group" x="10" y="10" width="980" height="450" rx="10"/>
+    <text class="group-label" x="24" y="32">SidebarRootDirectoryViewController : SidebarRootViewController</text>
+    <rect class="group" x="26" y="44" width="948" height="356" rx="8"/>
+    <text class="group-label" x="40" y="64">StatefulOutlineView : NSOutlineView</text>
+    <rect class="box-kept" x="40" y="74" width="920" height="28" rx="6"/><text x="52" y="93">Kernel Cache</text>
+    <rect class="box-changed" x="72" y="108" width="888" height="28" rx="6"/><text x="84" y="127">com.apple.kernel</text><text class="caption" x="560" y="127">pinned on top</text>
+    <rect class="box-added" x="72" y="142" width="888" height="28" rx="6"/><text x="84" y="161">AppleHIDMouse.kext</text><text class="caption" x="560" y="161">collapsed group</text>
+    <rect class="box-added" x="72" y="176" width="888" height="28" rx="6"/><text x="84" y="195">IOUSBHostFamily.kext</text><text class="caption" x="560" y="195">expanded group</text>
+    <rect class="box-changed" x="104" y="210" width="856" height="28" rx="6"/><text x="116" y="229">com.apple.iokit.IOUSBHostFamily</text><text class="caption" x="560" y="229">the host's own image, first</text>
+    <rect class="box-changed" x="104" y="244" width="856" height="28" rx="6"/><text x="116" y="263">com.apple.driver.usb.AppleUSBRecoveryHost</text><text class="caption" x="560" y="263">a plug-in</text>
+    <rect class="box-changed" x="104" y="278" width="856" height="28" rx="6"/><text x="116" y="297">…</text><text class="caption" x="560" y="297">19 more plug-ins</text>
+    <rect class="box-kept" x="72" y="312" width="888" height="28" rx="6"/><text x="84" y="331">com.apple.driver.AppleAVD</text><text class="caption" x="560" y="331">no plug-ins, still at the top level</text>
+    <rect class="box-kept" x="72" y="346" width="888" height="28" rx="6"/><text x="84" y="365">com.apple.driver.AppleSMC</text>
+    <rect class="box-kept" x="26" y="410" width="948" height="36" rx="6"/><text x="40" y="433">NavigatorFilterControlBar</text><text class="caption" x="560" y="433">NSFilterTokenField</text>
+  </svg>
+  </div>
+  <div class="tree">
+  <ul>
+    <li><span class="node">SidebarRootDirectoryViewController <span class="type">: SidebarRootViewController</span></span>
+      <ul>
+        <li><span class="node">StatefulOutlineView <span class="type">: NSOutlineView</span></span><span class="note">nodes: SidebarRootDirectoryViewModel</span>
+          <ul>
+            <li><span class="node node-changed">SidebarRootTableCellView</span><span class="note">com.apple.kernel, now first</span></li>
+            <li><span class="node node-added">SidebarRootTableCellView</span><span class="note">X.kext, icon: RuntimeImageKind.kernelExtension</span>
+              <ul>
+                <li><span class="node node-changed">SidebarRootTableCellView</span><span class="note">host image, then plug-ins by name</span></li>
+              </ul>
+            </li>
+            <li><span class="node">SidebarRootTableCellView</span><span class="note">other images, by bundle identifier</span></li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  </div>
+  <p class="figure-caption">层级树：按包含关系逐级排，颜色同图例。</p>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 440" role="img" aria-label="Modules and data flow">
+    <rect class="group" x="10" y="10" width="980" height="120" rx="10"/>
+    <text class="group-label" x="24" y="32">MachOKernelCache (private package)</text>
+    <rect class="box-added" x="26" y="50" width="330" height="62" rx="6"/><text x="38" y="74">KernelCachePrelinkInformation</text><text class="caption" x="38" y="96">reads __PRELINK_INFO,__info</text>
+    <rect class="box-changed" x="396" y="50" width="250" height="62" rx="6"/><text x="408" y="74">KernelCacheEntry</text><text class="caption" x="408" y="96">+ bundlePath : String?</text>
+    <rect class="box-changed" x="686" y="50" width="288" height="62" rx="6"/><text x="698" y="74">KernelCache</text><text class="caption" x="698" y="96">fills bundlePath into entries</text>
+    <path class="arrow" d="M 356 81 L 396 81"/>
+    <path class="arrow" d="M 646 81 L 686 81"/>
+
+    <rect class="group" x="10" y="160" width="980" height="170" rx="10"/>
+    <text class="group-label" x="24" y="182">RuntimeViewerCore</text>
+    <rect class="box-changed" x="686" y="200" width="288" height="112" rx="6"/><text x="698" y="224">RuntimeFileImageCatalog</text><text class="caption" x="698" y="248">rootNodes() : from the new tree</text><text class="caption" x="698" y="268">imagePaths() : unchanged, flat</text>
+    <rect class="box-added" x="326" y="200" width="320" height="62" rx="6"/><text x="338" y="224">RuntimeKernelCacheImageTree</text><text class="caption" x="338" y="246">pure, compiled in every build</text>
+    <rect class="box-changed" x="26" y="200" width="260" height="62" rx="6"/><text x="38" y="224">RuntimeImageNode</text><text class="caption" x="38" y="246">child(…preservesChildOrder:)</text>
+    <path class="arrow" d="M 830 112 L 830 200"/>
+    <text class="caption" x="842" y="150">#if MachOKernelCache</text>
+    <path class="arrow" d="M 686 231 L 646 231"/>
+    <path class="arrow" d="M 326 231 L 286 231"/>
+
+    <rect class="box-kept" x="10" y="368" width="980" height="54" rx="8"/><text x="24" y="390">RuntimeViewerPackages · macOS and iOS apps · command line</text><text class="caption" x="24" y="410">no code change</text>
+    <path class="arrow" d="M 830 312 L 830 368"/>
+    <text class="caption" x="842" y="352">imageNodes, same wire format</text>
+  </svg>
+  </div>
+  <p class="figure-caption">路径在私有库里读出，树在 RuntimeViewerCore 里建，应用层只换数据。</p>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <ol>
+    <li><strong>MachOKernelCache 读出路径</strong>：打开 kernelcache 时解析 <code>__PRELINK_INFO,__info</code>，给每个条目填上原来的包路径。没有这一段、解析失败、或某个扩展没有路径字段时，对应条目的路径为空，打开照常成功。</li>
+    <li><strong>按路径分组</strong>，规则只有四条：
+      <ul>
+        <li>一个镜像的路径里，除了它自己还有别的 <code>.kext</code>，它就是插件，归最外层那个 <code>.kext</code>。</li>
+        <li>组以上级扩展的文件名命名（<code>IOUSBHostFamily.kext</code>）。上级自己也是镜像时，排在组内第一行，插件跟在后面。</li>
+        <li>上级没有代码、或不在这份文件里，照样成组，组里只有插件。</li>
+        <li>其余镜像不成组，留在顶层，仍以 bundle ID 显示。</li>
+      </ul>
+    </li>
+    <li><strong>顺序</strong>：<code>com.apple.kernel</code>，然后是各组，再是平铺的镜像；组与组之间、平铺部分、组内插件各自按名字排。根节点与组都要求保留这个顺序，内核由此真正排在最前。</li>
+    <li><strong>两处用同一棵树</strong>：直接打开 kernelcache（含 <strong>My Mac (Kernel)</strong>），以及独立 <code>.kext</code> 或文件夹配对本机 kernelcache 时附加的 <code>Kernel Cache</code> 分组。</li>
+    <li><strong>镜像清单不变</strong>：引擎的 <code>imageList</code> 仍是原来那张平铺的 bundle ID 列表，只有树变了。</li>
+  </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">没问就定的</p>
+    <ul>
+      <li>组放在平铺镜像之前。组名是文件名、平铺行是 bundle ID，混在一起按字母排会让几个组散在两头。</li>
+      <li>组默认收起，展开状态与其他目录一样由侧栏记住。</li>
+      <li>组的完整路径写真实位置（<code>/System/Library/Extensions/IOUSBHostFamily.kext</code>），Copy Full Path 拷出来就能用。</li>
+      <li>两个上级同名、路径不同时，只有路径靠前的那个成组，另一个的插件留在顶层。本机没有这种情况。</li>
+    </ul>
+  </div>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>完整的真实路径树</strong>（<code>X.kext &gt; Contents &gt; MacOS &gt; X</code>）：344 个扩展都要多展开几层才到镜像，也看不到 bundle ID。</li>
+    <li><strong>按 bundle ID 前缀分组</strong>：那是名字，不是文件里的目录；<code>com.apple.driver</code> 一组仍有 238 行。</li>
+    <li><strong>列出没有代码的扩展</strong>：它们没有镜像可看。</li>
+    <li><strong>独立打开的 <code>.kext</code> 包</strong>：它走文件模式，本来就按磁盘目录显示。</li>
+  </ul>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <p><code>MachOKernelCache</code> 在它自己的仓库，其余在本仓库。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td>MachOKernelCache <code>Model/KernelCacheEntry.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>bundlePath: String?</code>，构造器加同名参数、默认 <code>nil</code></td><td>把路径交给调用方</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Model/KernelCachePrelinkInformation.swift</code></td><td><span class="tag tag-added">新增</span></td><td>从外层 Mach-O 读 <code>__PRELINK_INFO,__info</code>，给出 bundle ID 到路径的表</td><td>解析只在一处，失败返回空表</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Model/KernelCache.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>建 <code>entries</code> 时填 <code>bundlePath</code>（仅 <code>MH_FILESET</code>）</td><td>同上</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Tests/TestingSupport/SyntheticKernelCacheBuilder.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>合成 kernelcache 可带一段 <code>__PRELINK_INFO,__info</code></td><td>不依赖本机文件就能测</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>Tests/MachOKernelCacheTests/PrelinkInformationTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>路径读取与各种缺失的测试</td><td>—</td><td class="numeric">1</td></tr>
+      <tr><td>MachOKernelCache <code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明条目带原路径</td><td>文档同步</td><td class="numeric">1</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeKernelCacheImageTree.swift</code></td><td><span class="tag tag-added">新增</span></td><td>由 bundle ID 与路径建出分组后的树；不依赖私有库</td><td>规则集中一处，开源配置也能测</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeImageNode.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>child(named:explicitPath:)</code> 加参数 <code>preservesChildOrder</code>，默认 <code>false</code></td><td>组也要保留顺序，现在只有根能设</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCoreTests/RuntimeKernelCacheImageTreeTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>分组、顺序、回退的测试</td><td>—</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerCore/…/Images/RuntimeFileImageCatalog.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>打开时存下 <code>RuntimeKernelCacheImageTree</code>；<code>rootNodes()</code> 的两处改用它</td><td>接上显示</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerCoreTests/RuntimeKernelCacheTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>本机 kernelcache 的测试核对树与镜像清单一致、内核在最前、USB 一组的形状</td><td>真实输入</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerAppCoreTests/KernelCacheAppCoreTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>组行的图标种类、右键命令、过滤结果</td><td>应用层没有代码改动，用测试锁住</td><td class="numeric">3</td></tr>
+      <tr><td>Debug 与 Distribution 工作区的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKernelCache 的修订号</td><td>取到第 1 步的改动</td><td class="numeric">3</td></tr>
+      <tr><td><code>Wiki/Opening-Files.md</code>、<code>Wiki/Runtime-Sources.md</code>、<code>Guides/FileMode.md</code></td><td><span class="tag tag-changed">修改</span></td><td>说明插件收在上级扩展下</td><td>用户手册与代码同批</td><td class="numeric">3</td></tr>
+      <tr><td><code>Evolutions/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>索引行</td><td>—</td><td class="numeric">3</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <ul>
+    <li><strong>列表太长且没有结构</strong>：本机的 kernelcache 有 345 个镜像，全在 <code>Kernel Cache</code> 下排成一层。<code>IOUSBHostFamily</code> 的 20 个插件大多叫 <code>com.apple.driver.usb.…</code>，它自己叫 <code>com.apple.iokit.IOUSBHostFamily</code>，按字母排相隔很远，看不出是一家。</li>
+    <li><strong>归属信息其实在文件里</strong>：每个扩展打包前的路径都记着，插件的路径就在上级的 <code>Contents/PlugIns/</code> 下面，只是没有读。</li>
+    <li><strong>内核没有如文档所说排在最前</strong>：用户手册写着先列 <code>com.apple.kernel</code>，镜像目录给出的顺序也是这样；但侧栏取 <code>RuntimeImageNode.displayOrderedChildren</code>，根节点没有要求保留顺序，于是按名字重排，内核落在 <code>com.apple.kec.pthread</code> 与 <code>com.apple.kext.AppleMatch</code> 之间。</li>
+  </ul>
+</section>
+
+<section id="research">
+  <h2>前期调研</h2>
+  <details>
+    <summary>路径在哪、覆盖多少、哪些地方依赖层级</summary>
+    <div class="details-body">
+      <ul>
+        <li><strong>路径在哪</strong>：外层 Mach-O 的 <code>__PRELINK_INFO,__info</code> 是一份 XML plist，<code>_PrelinkInfoDictionary</code> 数组里每个扩展一项，<code>CFBundleIdentifier</code> 旁边有 <code>_PrelinkBundlePath</code>。<code>LC_FILESET_ENTRY</code> 表本身只有 bundle ID、地址和文件偏移，没有路径。</li>
+        <li><strong>是标准 plist</strong>：本机 macOS 27.2（26B123，M1 Max）的这一段 3,758,315 字节，没有 <code>ID</code> / <code>IDREF</code> 属性，<code>plutil</code> 直接能转，全程 0.05 秒；Python 的 <code>plistlib</code> 解析 0.13 秒。</li>
+        <li><strong>镜像必须是叶子</strong>：侧栏、路径栏、批量导出、Open Quickly、命令行都用 <code>RuntimeImageNode.isLeaf</code> 判断一行是不是镜像（十余处）。所以上级扩展不能「既是镜像又有下级」，要另设一个组。</li>
+        <li><strong>镜像的身份不看层级</strong>：叶子的 <code>path</code> 是 bundle ID，打开、加载、常驻索引、Find 范围都用它。书签存的是脱离树的单个节点，旧书签照常能开。命令行先排序再匹配，树的顺序不影响结果。</li>
+        <li><strong>已有的先例</strong>：ExclaveCore 包的两层列表就是用 <code>preservesChildOrder</code> 与 <code>explicitPath</code> 建的。</li>
+        <li><strong>图标不用改</strong>：名字以 <code>.kext</code> 结尾的非叶子节点，<code>RuntimeImageKind(node:)</code> 已经判成 <code>.kernelExtension</code>。</li>
+        <li><strong>推测，未验证</strong>：iOS 的 kernelcache 也有同样的字段。手头没有样本；读不到时走平铺，不会出错。</li>
+      </ul>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>本机 kernelcache</th><th>数量</th></tr></thead>
+        <tbody>
+          <tr><td>镜像（<code>LC_FILESET_ENTRY</code>）</td><td class="numeric">345</td></tr>
+          <tr><td>带路径的镜像（只有 <code>com.apple.kernel</code> 没有）</td><td class="numeric">344</td></tr>
+          <tr><td>有路径、没有镜像的项（只有 <code>Info.plist</code> 的扩展，以及 7 个 KPI）</td><td class="numeric">22</td></tr>
+          <tr><td>路径在另一个 <code>.kext</code> 里的镜像</td><td class="numeric">74</td></tr>
+          <tr><td>它们的上级：15 个自己也是镜像，2 个没有代码，5 个不在文件里</td><td class="numeric">22</td></tr>
+          <tr><td>最深嵌套（都是 <code>PlugIns/</code>）</td><td class="numeric">2 层</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>MachOKernelCache 的 API</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public struct</span> <span class="token-type">KernelCacheEntry</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span>, <span class="token-type">CustomStringConvertible</span> {
+    <span class="token-comment">/// The path the kernel extension's bundle had when the kernelcache was
+    /// built, or `nil` when the kernelcache records none, as for the kernel.</span>
+    <span class="token-keyword">public let</span> bundlePath: <span class="token-type">String</span>?
+
+    <span class="token-keyword">public init</span>(
+        bundleIdentifier: <span class="token-type">String</span>,
+        virtualMemoryAddress: <span class="token-type">UInt64</span>,
+        fileOffset: <span class="token-type">UInt64</span>,
+        bundlePath: <span class="token-type">String</span>? = <span class="token-keyword">nil</span>
+    )
+}
+
+<span class="token-comment">/// What a kernelcache records about the kernel extensions it was built from
+/// (`__PRELINK_INFO,__info`).</span>
+<span class="token-keyword">struct</span> <span class="token-type">KernelCachePrelinkInformation</span> {
+    <span class="token-comment">/// Bundle paths by bundle identifier. Empty when the section is missing
+    /// or is not a property list.</span>
+    <span class="token-keyword">let</span> bundlePathsByBundleIdentifier: [<span class="token-type">String</span>: <span class="token-type">String</span>]
+
+    <span class="token-keyword">init</span>(of machOFile: <span class="token-type">MachOFile</span>)
+}</code></pre>
+      <p>名字取自 <code>Bundle.bundlePath</code>，也与字段 <code>_PrelinkBundlePath</code> 对应。<code>nil</code> 只有一个意思：文件里没记。解析在打开时做一次，不做成惰性：条目是值类型，而且打开本来就只在读文件的服务进程里、按需发生。</p>
+    </div>
+  </details>
+  <details>
+    <summary>RuntimeViewerCore 的建树类型</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">/// The image tree of a kernelcache: the kernel, then the kernel extensions
+/// that contain others, each with its plug-ins, then every other image.</span>
+<span class="token-keyword">struct</span> <span class="token-type">RuntimeKernelCacheImageTree</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">struct</span> <span class="token-type">Image</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+        <span class="token-keyword">let</span> bundleIdentifier: <span class="token-type">String</span>
+        <span class="token-comment">/// `nil` when the kernelcache records no path; the image is then listed at the top level.</span>
+        <span class="token-keyword">let</span> bundlePath: <span class="token-type">String</span>?
+    }
+
+    <span class="token-keyword">init</span>(images: [<span class="token-type">Image</span>])
+
+    <span class="token-keyword">func</span> rootNode(named name: <span class="token-type">String</span>) -&gt; <span class="token-type">RuntimeImageNode</span>
+
+    <span class="token-comment">/// The outermost `.kext` that contains the bundle at `bundlePath`, or `nil` when none does.</span>
+    <span class="token-keyword">static func</span> hostBundlePath(ofBundleAt bundlePath: <span class="token-type">String</span>) -&gt; <span class="token-type">String</span>?
+}</code></pre>
+      <ul>
+        <li><code>hostBundlePath(ofBundleAt:)</code> 找路径里第一个扩展名为 <code>kext</code>（不分大小写）的部分；它就是最后一个部分时返回 <code>nil</code>。<code>Contents/PlugIns/</code> 与 <code>System.kext/PlugIns/</code> 两种写法都不用特判。</li>
+        <li>组节点：<code>name</code> 是上级的文件名，<code>explicitPath</code> 是上级的完整路径，<code>preservesChildOrder</code> 为 <code>true</code>。镜像节点：<code>name</code> 与 <code>explicitPath</code> 都是 bundle ID，与现在相同。</li>
+        <li><code>isKernelBundleIdentifierOrderedBefore(_:_:)</code> 从 <code>RuntimeFileImageCatalog</code> 的 <code>#if</code> 里移到这个类型，<code>imageList</code> 与树共用。</li>
+        <li><code>RuntimeImageNode</code> 的编码不变：<code>preservesChildOrder</code> 与 <code>imagePath</code> 两个键已经存在。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>侧栏、路径栏、批量导出里，插件扩展要先展开上级才看得到。用过滤框找不受影响：过滤会自动展开。</li>
+    <li>过滤按路径上每一级的名字匹配，这是现有规则。因此输入 <code>IOUSBHostFamily</code> 会列出整组，<strong>Does Not Contain</strong> 命中组名会隐藏整组。</li>
+    <li>组内镜像的 Copy Path 带上组名（<code>IOUSBHostFamily.kext/com.apple.…</code>）；Copy Name 与 Copy Full Path 仍是 bundle ID。</li>
+    <li>命令行输出不变。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>打开 <strong>My Mac (Kernel)</strong> 或任意 kernelcache 就能看到，没有开关。</p>
+  <h3>数据与配置兼容</h3>
+  <p>旧书签照常能开。镜像树的展开状态按节点路径记，组是新节点，默认收起；没有要迁移的数据。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>MachOKernelCache 的条目带上原路径</strong>
+      <ul>
+        <li>依赖：无</li>
+        <li>行为：
+          <ul>
+            <li>带 <code>__PRELINK_INFO,__info</code> 的 kernelcache，每个扩展的条目给出打包前的路径。</li>
+            <li>内核条目的路径为空。</li>
+            <li>没有这一段、内容不是 plist、某项缺路径或缺 bundle ID 时，打开成功，对应路径为空。</li>
+            <li>独立内核与独立 <code>.kext</code> 的条目路径为空。</li>
+          </ul>
+        </li>
+        <li>验收：<code>swift test</code> 中对本机 Preboot kernelcache 的测试 → 除 <code>com.apple.kernel</code> 外每个条目都有以 <code>.kext</code> 结尾的路径；另记录解析耗时，不超过 0.3 秒。</li>
+        <li>证据：（实现时填）</li>
+      </ul>
+    </li>
+    <li><strong>按路径建树</strong>
+      <ul>
+        <li>依赖：无</li>
+        <li>行为：
+          <ul>
+            <li>插件归最外层的上级扩展。</li>
+            <li>上级自己是镜像时排在组内第一行。</li>
+            <li>上级不是镜像时，组里只有插件。</li>
+            <li>没有插件的扩展留在顶层，以 bundle ID 显示。</li>
+            <li>顺序是内核、各组、其余镜像，各段按名字排。</li>
+            <li>全部没有路径时，结果是内核在最前的单层列表。</li>
+            <li>同名不同路径的两个上级只有一个成组，没有镜像丢失或重复。</li>
+            <li>树编码再解码后，顺序与每个镜像的 bundle ID 不变。</li>
+          </ul>
+        </li>
+        <li>验收：开源配置下 <code>swift test --filter RuntimeKernelCacheImageTreeTests</code> → 退出码 0（只有单元测试，真实输入在步骤 3）。</li>
+        <li>证据：（实现时填）</li>
+      </ul>
+    </li>
+    <li><strong>接进镜像目录，更新锁文件与文档</strong>
+      <ul>
+        <li>依赖：步骤 1（已推到 MachOKernelCache 的 <code>main</code>，锁文件才取得到）、步骤 2</li>
+        <li>行为：
+          <ul>
+            <li>打开 kernelcache 时侧栏显示分组后的树。</li>
+            <li>独立 <code>.kext</code> 配对本机 kernelcache 时，附加的 <code>Kernel Cache</code> 分组用同样的结构。</li>
+            <li>引擎的镜像清单与原来逐项相同。</li>
+            <li>组行显示内核扩展图标，右键只有 Copy Path 与 Copy Full Path。</li>
+            <li>过滤一个插件的 bundle ID 时，显示它和它的上级。</li>
+          </ul>
+        </li>
+        <li>验收：官方配置（<code>--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit</code>）下跑 <code>RuntimeKernelCacheTests</code> 与 <code>KernelCacheAppCoreTests</code> → 退出码 0，其中本机 kernelcache 的测试确认：树的叶子集合等于镜像清单、每个镜像只出现一次、第一行是内核、<code>IOUSBHostFamily.kext</code> 组的第一行是 <code>com.apple.iokit.IOUSBHostFamily</code>。</li>
+        <li>证据：（实现时填）</li>
+      </ul>
+    </li>
+  </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">检查点 C1：在 App 里浏览分组后的本机内核</p>
+    <ul>
+      <li>依赖：步骤 3</li>
+      <li>验收：要你看：切到 <strong>My Mac (Kernel)</strong>，内核在最前；展开 <code>IOUSBHostFamily.kext</code> 打开一个插件，路径栏显示 Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件；以前加的书签仍能打开。</li>
+      <li>证据：（实现时填）</li>
+    </ul>
+  </div>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>6 条，最近一条：可选工序选定</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-22</td><td>Created as Draft</td><td>用户问 kernelcache 有没有目录；查明每个扩展都记有原路径，决定据此做出层级</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>只把插件收进上级，其余平铺</td><td>用户选定。归属是真实的，没有插件的扩展不多点一层</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>否决按完整路径展开</td><td>每个扩展都要多展开几层，且看不到 bundle ID</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>否决按 bundle ID 前缀分组</td><td>顶层最短（约 22 行），但不是文件里的目录，最大的一组仍有 238 行</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>内核来源不并进 My Mac</td><td>用户决定保持 <strong>My Mac (Kernel)</strong> 单独一项，本提案只改它的列表</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>可选工序：用了带验收，没用独立方案对比、做小实验</td><td>用户选定</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>
