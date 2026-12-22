@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [0138](0138-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `0001-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `0010-section-chained-fixups-and-cross-segment-relative-offsets`
 - **实现分支 / PR**: `feature/exclave-support`
-- **配套文档**: 待定 —— 落地时同步 Wiki（`Runtime-Sources.md`、`Opening-Files.md`、`Command-Line-Interface.md`）、使用指南（`FileMode.md`、`CommandLineInterface.md`）与 `AgentPlugins/runtime-viewer`
+- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Settings-Reference.md](../Wiki/Settings-Reference.md)、[Indexing-and-Derived-Data.md](../Wiki/Indexing-and-Derived-Data.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
 - **网页版**: `draft-exclave-support.html`
 
 ## 摘要
@@ -348,13 +348,21 @@ for kind in sortedKinds(grouped.keys, preferring: orderedKinds) {
    - 验收：`claude-isolated plugin validate AgentPlugins/runtime-viewer` → 退出码 0（仅允许无 LICENSE 预期警告）
    - 证据：`claude-isolated plugin validate AgentPlugins/runtime-viewer` → 退出码 0（`Validation passed`，版本号 `1.11.0` 一致）；249 条 Wiki 内部链接校验退出码 0（`md_suffix=0, missing=0`）；已同步 5 份 Wiki、4 份指南、`Documentations/README.md` 与 `AGENTS.md`。
 
-C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 依赖：步骤 1–7
-   - 验收：在 Ultra 上跑通 ① 开源工作区构建（`RuntimeViewer.xcworkspace`）通过且不含 `MachOExclaveKit`；② 官方构建（`RuntimeViewer-Tuist.xcworkspace` + `TuistScript.sh check`）通过；③ 文件引擎集成测试直接打开真实 iOS 26.5.2 `exclavecore_bundle.t8150.RELEASE.im4p`（`SYSTEM`/`APP` 两层树、`APP/roottask` 与 `APP/sharedcache` 正常列出并打印 Swift 类型）及真实解密 ExclaveKit 共享缓存（DerivedData 落盘命中）
-   - 证据：
+C1. **[已完成] 检查点：真实固件端到端与官方/开源双构建验证** —— 依赖：步骤 1–7
+   - 验收：在 Ultra 上跑通 ① 开源工作区构建（`RuntimeViewer.xcworkspace`）通过且不含 `MachOExclaveKit`；② 官方构建（`RuntimeViewer-Tuist.xcworkspace` + `TuistScript.sh check`）通过；③ 文件引擎集成测试直接打开真实 iOS 26.6.2 / macOS 27.2 `exclavecore_bundle.t8140.RELEASE.im4p`（`SYSTEM`/`APP` 两层树、`APP/roottask` 与 `APP/sharedcache` 正常列出并打印 Swift 类型）、拒绝真实 `.dmg.aea` 及打开解密后的 ExclaveKit 共享缓存（DerivedData 落盘命中）
+   - 证据：① Ultra `xcodebuild -workspace RuntimeViewer.xcworkspace -scheme "RuntimeViewer macOS" -configuration Debug CODE_SIGNING_ALLOWED=NO build` 退出码 0，`RuntimeViewerServicePlugin` 含 `15MachOExclaveKit = 0`；② Ultra `TuistScript.sh check` 退出码 0，官方 `RuntimeViewer-Tuist.xcworkspace` 构建退出码 0，日志含 `-DMachOExclaveKit`，App 内插件含 `15MachOExclaveKit = 718` / `16MachOKernelCache = 257` / `CrossReferenceAnalysis = 338`；③ `ExclaveRealFirmwareIntegrationTests` 3/3 通过（18.59s），iOS 26.6.2 Type 3 与 macOS 27.2 Type 4 两层树及 Swift 接口打印、真实 `.dmg.aea` 拒绝、macOS 27.2 解密 ExclaveKit 共享缓存 DerivedData 持久化与复用命中均绿。
 
 ## 实测结果
 
-实现后填写。
+- **双配置 SwiftPM 单测（`JH's Mac Studio Ultra`）**：
+  - `RuntimeViewerCore`：`--traits MachOKernelCache,MachOExclaveKit`（`RuntimeExclaveKitTests`、`ExclaveFileDetectionTests`、`ExclaveFileModeTests`、`RuntimeDerivedDataSystemIdentityTests`、`RuntimeBookmarkScopeTests`、`RuntimeSourceTests`、`FileEngineTests`、`FileEngineCrossReferencesTests`、`InjectionTargetLocationTests`、`RuntimeKernelCacheTests`）及无 trait 开源配置全部通过，退出码 0；opt-in 真实固件集成测试 `ExclaveRealFirmwareIntegrationTests` 3/3 通过（18.59s）。
+  - `RuntimeViewerPackages`：`--traits MachOKernelCache,MachOExclaveKit` 与无 trait 开源配置下四测试目标（`RuntimeViewerSettingsTests` 26/26、`RuntimeViewerEngineManagementTests` 38/38、`RuntimeViewerAppUITests` 10/10、`RuntimeViewerAppCoreTests` 64/64，含 `AppCoreBoundaryTests`、`CrossPlatformSourceGuardTests`、`OfficialBuildWorkspaceTests`）共 138/138 全通过，退出码 0。
+  - `RuntimeViewerCommandLine` 与 `RuntimeViewerMCP`：`--traits MachOKernelCache,MachOExclaveKit` 与无 trait 开源配置下 CLI 核心/Exclave/协议套件 60/60、MCP 3/3 全通过，退出码 0。
+- **双工作区 macOS App 构建（`JH's Mac Studio Ultra`）**：
+  - 开源 `RuntimeViewer.xcworkspace`（临时剔除私有包的锁文件快照以避开上游未锁定的 `CocoaCoordinator 0.6.0`）：退出码 0，零私有包，`RuntimeViewerServicePlugin` 含 `15MachOExclaveKit = 0`。
+  - 官方 `RuntimeViewer-Tuist.xcworkspace` + `TuistScript.sh check`：双双退出码 0，日志含 `-DMachOExclaveKit`，内嵌 `RuntimeViewerServicePlugin` 含 718 个 `MachOExclaveKit` 符号、257 个 `MachOKernelCache` 符号与 338 个 `CrossReferenceAnalysis` 符号。
+- **文档与插件校验**：`claude-isolated plugin validate AgentPlugins/runtime-viewer` 退出码 0（`v1.11.0`）；249 条 Wiki 内部链接校验退出码 0。
+- **未做项**：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 **My Mac (ExclaveKit)** 经路径注入与真实解密 ExclaveKit 卷验收，M4+ 真机 Preboot Cryptex 权限留待后续项；未在模拟器或交互式界面中运行。
 
 ## 后续项
 
@@ -378,3 +386,4 @@ C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 
 | 2026-12-22 | 步骤 5 细节 | `RuntimeEngineManager` 对齐既有命名提供 `ExclaveKitCacheLaunching`、`currentExclaveKitCacheRuntimeEngine` 与 `beginExclaveKitCacheDemand()`/`prepareExclaveKitCacheEngine()`；`RuntimeFileDependencyCaches.choices` 增加惰性测试注入参数覆盖 M4+ 菜单与开源隐藏；`DocumentController.openPanelMessage(isKernelCacheAvailable:isExclaveKitAvailable:)` 按双 trait 四象限拼接保持开源文案不变；`RuntimeImageKind` 经测试锁定 ExclaveCore 组节点 `.folder` 与隔室路径 `.image`。 |
 | 2026-12-22 | 步骤 6 细节 | `SourceKind` 与 `SourceSelector` 采用小驼峰 `.exclaveKit`（规范输出 `"exclavekit"`，同时解析 `"exclavekit"` / `"exclave"` / `"exclavekitcache"`）；新增 `RuntimeSource.isOnDemandSystemCacheSource` 穷举单一真源；帮助文案按 `(isKernelCacheAvailable, isExclaveKitAvailable)` 四象限拼接；`.exclaveKitCache` 沿用 `.driverKitCache` 语义不强制默认开启 C++。 |
 | 2026-12-22 | 步骤 7 细节 | 同步更新 5 份 Wiki（另补齐 `Indexing-and-Derived-Data.md` 保持跨页一致）、4 份使用指南、`Documentations/README.md`、`AGENTS.md` 与 `AgentPlugins/runtime-viewer`（`SKILL.md` 及两份 `plugin.json` 升至 `1.11.0`）；249 条 Wiki 内部链接与 `claude-isolated plugin validate` 均通过。 |
+| 2026-12-22 | 检查点 C1 验收 | 真实固件集成测试 `ExclaveRealFirmwareIntegrationTests` 改用 Ultra 现存 IPSW 提取的 iOS 26.6.2（Type 3 `t8140`）、macOS 27.2（Type 4 `t8140`）、真实 `.dmg.aea` 与解密后的 macOS 27.2 ExclaveKit 共享缓存（3/3 通过）；开源工作区因未提交 `Package.resolved` 会拉到上游破坏性 `CocoaCoordinator 0.6.0`，验收时临时写入剔除私有包的锁文件快照构建并通过（0 个私有符号）；官方 Tuist 工作区构建并通过三类符号校验。 |
