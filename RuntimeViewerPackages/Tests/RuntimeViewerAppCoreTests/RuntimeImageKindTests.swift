@@ -119,7 +119,7 @@ struct RuntimeImageKindTests {
         #expect(RuntimeImageKind(ofImageAt: "/tmp/Strange.framework") == .image)
     }
 
-    @Test("kernelcache fileset bundle identifiers classify kexts as kernelExtension and com.apple.kernel as image")
+    @Test("kernelcache fileset bundle identifiers classify kexts as kernelExtension and com.apple.kernel as kernel")
     func kernelCacheFilesetIdentifiers() throws {
         let rootNode = RuntimeImageNode.rootNode(
             for: ["com.apple.kernel", "com.apple.iokit.IOSurface", "com.apple.driver.AppleSMC"],
@@ -129,11 +129,24 @@ struct RuntimeImageKindTests {
         let surfaceNode = try #require(rootNode.first { $0.name == "com.apple.iokit.IOSurface" })
         let smcNode = try #require(rootNode.first { $0.name == "com.apple.driver.AppleSMC" })
 
-        #expect(kernelNode.kind == .image)
+        #expect(kernelNode.kind == .kernel)
         #expect(surfaceNode.kind == .kernelExtension)
         #expect(smcNode.kind == .kernelExtension)
-        #expect(RuntimeImageKind(ofImageAt: "com.apple.kernel") == .image)
+        #expect(RuntimeImageKind(ofImageAt: "com.apple.kernel") == .kernel)
         #expect(RuntimeImageKind(ofImageAt: "com.apple.iokit.IOSurface") == .kernelExtension)
+    }
+
+    @Test(
+        "only the kernelcache's own com.apple.kernel is the kernel, not a file named like it",
+        arguments: [
+            "/tmp/com.apple.kernel",
+            "/System/Library/Kernels/kernel.release.t8132",
+            "SYSTEM/kernel",
+        ]
+    )
+    func filesNamedLikeTheKernel(imagePath: String) {
+        #expect(RuntimeImageKind(ofImageAt: imagePath) == .image)
+        #expect(RuntimeImageKind(imageFileAt: imagePath) == .image)
     }
 
     @Test("ExclaveCore compartment group nodes classify as folder and logical paths classify as image, never kernelExtension")

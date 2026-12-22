@@ -32,8 +32,11 @@ public enum RuntimeImageKind: Hashable, Sendable, CaseIterable {
     /// A `.systemextension`.
     case systemExtension
 
-    /// A `.kext`.
+    /// A `.kext`, or a kernel extension of a kernelcache.
     case kernelExtension
+
+    /// The kernel of a kernelcache, `com.apple.kernel`.
+    case kernel
 
     /// A `.prefPane`.
     case preferencePane
@@ -50,14 +53,15 @@ public enum RuntimeImageKind: Hashable, Sendable, CaseIterable {
     case image
 
     /// What the Mach-O file at `imagePath` is by its own name, whatever it is part of: a dynamic
-    /// library by the `.dylib` extension, a kernel extension for a kernelcache fileset bundle
-    /// identifier (reverse-DNS name without `/`, other than `com.apple.kernel`), and an image
+    /// library by the `.dylib` extension, the kernel or a kernel extension for a kernelcache fileset
+    /// bundle identifier (`com.apple.kernel`, or any other reverse-DNS name without `/`), and an image
     /// otherwise. What a tree of paths shows for an image, where its bundle is a node of its own.
     public init(imageFileAt imagePath: String) {
         if (imagePath as NSString).pathExtension.lowercased() == "dylib" {
             self = .dynamicLibrary
+        } else if imagePath == "com.apple.kernel" {
+            self = .kernel
         } else if !imagePath.contains("/"),
-                  imagePath != "com.apple.kernel",
                   imagePath.split(separator: ".").count >= 3 {
             self = .kernelExtension
         } else {
@@ -114,10 +118,11 @@ public enum RuntimeImageKind: Hashable, Sendable, CaseIterable {
         "xrcliplugin", "xrplugin", "xruiplugin",
     ]
 
-    /// What `node` is, by its own name: a leaf is a file, a dynamic library, a kernel extension
-    /// fileset entry, or an image (`init(imageFileAt:)`); any other node is a directory, the bundle
-    /// its extension names or a folder. `AppKit.framework` is a framework; the `AppKit` inside it,
-    /// an image; `libobjc.A.dylib`, a dynamic library; `com.apple.iokit.IOSurface`, a kernel extension.
+    /// What `node` is, by its own name: a leaf is a file, a dynamic library, the kernel or a kernel
+    /// extension of a kernelcache, or an image (`init(imageFileAt:)`); any other node is a directory,
+    /// the bundle its extension names or a folder. `AppKit.framework` is a framework; the `AppKit`
+    /// inside it, an image; `libobjc.A.dylib`, a dynamic library; `com.apple.kernel`, the kernel;
+    /// `com.apple.iokit.IOSurface`, a kernel extension.
     public init(node: RuntimeImageNode) {
         if node.isLeaf {
             // A standalone leaf node without a parent or explicitPath has `path == "/"`

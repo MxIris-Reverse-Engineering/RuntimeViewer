@@ -15,6 +15,15 @@ struct RuntimeImageKindIconTests {
         #expect(kind.icon.isTemplate)
     }
 
+    @Test("the kernel has a symbol of its own, unlike a kernel extension's and any other image's")
+    func kernelIcon() throws {
+        let atomSymbol = try #require(NSImage(systemSymbolName: "atom", accessibilityDescription: nil))
+
+        #expect(RuntimeImageKind.kernel.icon.tiffRepresentation == atomSymbol.tiffRepresentation)
+        #expect(RuntimeImageKind.kernel.icon.tiffRepresentation != RuntimeImageKind.kernelExtension.icon.tiffRepresentation)
+        #expect(RuntimeImageKind.kernel.icon.tiffRepresentation != RuntimeImageKind.image.icon.tiffRepresentation)
+    }
+
     // MARK: - Icon slots
 
     /// What `+[DVTIconView defaultStandaloneSymbolConfigurationForSize:]` (DVTUserInterfaceKit, Xcode
@@ -58,6 +67,8 @@ struct RuntimeImageKindIconTests {
             (.applicationExtension, RuntimeImageKindIconTests.xcodeLightBlue),
             (.systemExtension, RuntimeImageKindIconTests.xcodeLightBlue),
             (.kernelExtension, RuntimeImageKindIconTests.xcodeLightBlue),
+            // Xcode has no icon for a kernel; it takes the colour of the kernel extensions beside it.
+            (.kernel, RuntimeImageKindIconTests.xcodeLightBlue),
             (.preferencePane, RuntimeImageKindIconTests.xcodeLightBlue),
             (.screenSaver, RuntimeImageKindIconTests.xcodeLightBlue),
             // DVTUserInterfaceKit's `doc-yellow` names the system colour.
