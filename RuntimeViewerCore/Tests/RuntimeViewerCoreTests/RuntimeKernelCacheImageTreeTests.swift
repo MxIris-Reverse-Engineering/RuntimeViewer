@@ -117,6 +117,17 @@ struct RuntimeKernelCacheImageTreeTests {
         #expect(leafPaths(of: rootNode).sorted() == images.map(\.bundleIdentifier).sorted())
     }
 
+    @Test("a host named like an image has no group, so neither the image nor what is in the host is lost")
+    func hostNamedLikeAnImage() {
+        let image = Image(bundleIdentifier: "com.example.driver.kext", bundlePath: "/Library/Extensions/Example.kext")
+        let host = Image(bundleIdentifier: "com.example.Host", bundlePath: "/Library/Extensions/com.example.driver.kext")
+        let plugIn = Image(bundleIdentifier: "com.example.PlugIn", bundlePath: "/Library/Extensions/com.example.driver.kext/Contents/PlugIns/PlugIn.kext")
+        let rootNode = RuntimeKernelCacheImageTree(images: [Self.kernel, image, host, plugIn]).rootNode(named: "Kernel Cache")
+
+        #expect(outline(of: rootNode) == ["com.apple.kernel", "com.example.driver.kext", "com.example.Host", "com.example.PlugIn"])
+        #expect(leafPaths(of: rootNode) == outline(of: rootNode))
+    }
+
     @Test("the arrangement survives encoding, as the file service sends it to the app")
     func encoding() throws {
         let rootNode = RuntimeKernelCacheImageTree(images: Self.images).rootNode(named: "Kernel Cache")
