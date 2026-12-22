@@ -1,5 +1,5 @@
 {
-  "originHash" : "ea61e2247cb9baee8be6c3335144d916bb4b5254fb35cf5df902f7237660f721",
+  "originHash" : "90a7e8ab6c7d3023312744ec33ce307e65297d7ea9cc7f8dab3e3858087b15b6",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/CocoaCoordinator",
       "state" : {
-        "revision" : "7bfb995aafa0c802bb8296add707421e6950d1b0",
-        "version" : "0.5.0"
+        "revision" : "f3b934c914439aea805a2824070ece694fcd8060",
+        "version" : "0.6.0"
       }
     },
     {

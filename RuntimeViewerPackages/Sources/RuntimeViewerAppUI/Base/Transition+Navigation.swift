@@ -17,15 +17,15 @@ import CocoaCoordinator
 /// transition through that would mean queueing completions on the controller and contending with
 /// the delegate a subclass may want for itself (`SidebarNavigationController` does). The
 /// `UXKitCoordinator` layer this replaces called completion synchronously too, so the behaviour is
-/// unchanged. What the completion actually reaches is `Presentable.presented(from:)`, whose default
-/// implementation is empty and which nothing in CocoaCoordinator or this app overrides — so nobody
-/// can observe the difference today. Anything that starts overriding `presented(from:)` and depends
-/// on the animation having ended has to revisit this.
+/// unchanged. The presentation callback goes out just as early: `notifyPresented(from:)` reaches a
+/// page that adopts `PresentationObserving`, and nothing in this app does — so nobody can observe the
+/// difference today. A page that starts adopting it and depends on the animation having ended has to
+/// revisit this.
 extension Transition where ViewController: NSNavigationController {
     public static func push(_ presentable: ViewPresentable, animated: Bool) -> Self {
         Self(presentables: [presentable]) { _, navigationController, _, completion in
             navigationController?.pushViewController(presentable.viewController, animated: animated)
-            presentable.presented(from: navigationController)
+            presentable.notifyPresented(from: navigationController)
             completion?()
         }
     }
@@ -41,7 +41,7 @@ extension Transition where ViewController: NSNavigationController {
             } else {
                 navigationController?.pushViewController(presentable.viewController, animated: animated)
             }
-            presentable.presented(from: navigationController)
+            presentable.notifyPresented(from: navigationController)
             completion?()
         }
     }
@@ -70,7 +70,7 @@ extension Transition where ViewController: NSNavigationController {
     public static func set(_ presentables: [ViewPresentable], animated: Bool) -> Self {
         Self(presentables: presentables) { _, navigationController, _, completion in
             navigationController?.setViewControllers(presentables.map(\.viewController), animated: animated)
-            presentables.forEach { $0.presented(from: navigationController) }
+            presentables.forEach { $0.notifyPresented(from: navigationController) }
             completion?()
         }
     }
