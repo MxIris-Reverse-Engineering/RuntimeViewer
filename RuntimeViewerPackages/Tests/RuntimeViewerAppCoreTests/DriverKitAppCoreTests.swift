@@ -38,6 +38,7 @@ struct DriverKitAppCoreTests {
                 }
             ),
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         await manager.launchSystemRuntimeEngines()
@@ -98,6 +99,7 @@ struct DriverKitAppCoreTests {
             macCatalystLaunching: nil,
             driverKitCacheLaunching: .live,
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess
@@ -170,6 +172,7 @@ struct DriverKitAppCoreTests {
                 credential: { _ in nil }
             ),
             kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess

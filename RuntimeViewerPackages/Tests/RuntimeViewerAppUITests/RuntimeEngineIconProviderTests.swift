@@ -77,6 +77,26 @@ struct RuntimeEngineIconProviderTests {
             Issue.record("Kernel source picker icon kind did not match My Mac's")
         }
     }
+
+    @Test("ExclaveKit cache draws the same local machine icon as My Mac")
+    func exclaveKitCacheUsesMachineIcon() {
+        let localEngine = RuntimeEngine(source: .local, engineID: "RuntimeEngineIconProviderTests.local-exclavekit")
+        let exclaveKitEngine = RuntimeEngine(source: .exclaveKitCache, engineID: "RuntimeEngineIconProviderTests.exclavekit")
+
+        let localIcon = runtimeEngineIconProvider.icon(for: localEngine)
+        let exclaveKitIcon = runtimeEngineIconProvider.icon(for: exclaveKitEngine)
+        #expect(exclaveKitIcon.tiffRepresentation == localIcon.tiffRepresentation)
+
+        let localPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: localEngine)
+        let exclaveKitPickerIcon = runtimeEngineIconProvider.sourcePickerIcon(for: exclaveKitEngine)
+        switch (localPickerIcon, exclaveKitPickerIcon) {
+        case (.symbol(let localImage), .symbol(let exclaveKitImage)),
+             (.image(let localImage), .image(let exclaveKitImage)):
+            #expect(exclaveKitImage.tiffRepresentation == localImage.tiffRepresentation)
+        default:
+            Issue.record("ExclaveKit source picker icon kind did not match My Mac's")
+        }
+    }
 }
 
 #endif

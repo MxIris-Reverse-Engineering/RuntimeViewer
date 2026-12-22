@@ -49,6 +49,7 @@ extension LocalEngineManagerSuites {
                         return nil
                     }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -92,6 +93,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { _ in nil }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -110,6 +112,7 @@ extension LocalEngineManagerSuites {
                 macCatalystLaunching: nil,
                 driverKitCacheLaunching: .unavailable,
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -135,6 +138,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -177,6 +181,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { file in try instances.credential(for: file) }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -229,6 +234,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { _ in nil }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -270,6 +276,7 @@ extension LocalEngineManagerSuites {
                     locateCache: { stubFile },
                     credential: { _ in nil }
                 ),
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .live
             )
 
@@ -298,6 +305,7 @@ extension LocalEngineManagerSuites {
                 macCatalystLaunching: nil,
                 driverKitCacheLaunching: .unavailable,
                 kernelCacheLaunching: .live,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
             await manager.launchSystemRuntimeEngines()

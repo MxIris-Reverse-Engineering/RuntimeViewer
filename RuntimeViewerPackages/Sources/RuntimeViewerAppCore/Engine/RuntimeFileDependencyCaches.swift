@@ -10,19 +10,23 @@ import RuntimeViewerEngineManagement
 @MainActor
 enum RuntimeFileDependencyCaches {
     /// What `engine`'s file can read its dependencies from: this Mac's cache
-    /// for a macOS or Mac Catalyst file, the registered caches of its
-    /// platform, and nothing — the file alone. A folder, which can hold
-    /// binaries of several platforms, is offered this Mac's cache and every
-    /// registered one, each named with its platform. Empty for a dyld shared
-    /// cache, which is its own, and for an engine that reads no file.
+    /// for a macOS or Mac Catalyst file, this Mac's DriverKit, Kernel, or
+    /// ExclaveKit cache when pairable and available, the registered caches of
+    /// its platform, and nothing — the file alone. A folder, which can hold
+    /// binaries of several platforms, is offered this Mac's applicable caches
+    /// and every registered one, each named with its platform. Empty for a
+    /// dyld shared cache, kernelcache, or ExclaveCore bundle (each is
+    /// self-contained), and for an engine that reads no file.
     static func choices(
         for engine: RuntimeEngine,
         runtimeEngineManager: RuntimeEngineManager,
-        settings: SettingsAccess
+        settings: SettingsAccess,
+        isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
+        hasThisDevicesExclaveKitCache: Bool? = nil
     ) -> [RuntimeSourcePickerContent.DependencyCacheChoice] {
         guard let file = runtimeEngineManager.file(of: engine) else { return [] }
         switch file.content {
-        case .dyldSharedCache, .kernelCache:
+        case .dyldSharedCache, .kernelCache, .exclaveCoreBundle:
             return []
         case .machO, .bundle, .folder:
             break
@@ -36,6 +40,14 @@ enum RuntimeFileDependencyCaches {
         }
         if RuntimeKernelCache.isAvailable, Settings.File.canPairWithThisDevicesKernelCache(file) {
             choices.append(.init(title: "This Mac's Kernel Cache", dependencyCache: .systemKernelCache, isCurrent: file.dependencyCache == .systemKernelCache))
+        }
+        if isExclaveKitAvailable,
+           Settings.File.canPairWithThisDevicesExclaveKitCache(
+               file,
+               isExclaveKitAvailable: isExclaveKitAvailable,
+               hasThisDevicesExclaveKitCache: hasThisDevicesExclaveKitCache ?? (RuntimeExclaveKit.hostCacheURL() != nil)
+           ) {
+            choices.append(.init(title: "This Mac's ExclaveKit Cache", dependencyCache: .systemExclaveKitDyldSharedCache, isCurrent: file.dependencyCache == .systemExclaveKitDyldSharedCache))
         }
         let namesPlatforms = file.content == .folder
         for cache in settings.file.dependencyCaches(for: file) {

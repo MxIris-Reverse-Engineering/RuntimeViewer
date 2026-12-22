@@ -136,6 +136,29 @@ struct RuntimeImageKindTests {
         #expect(RuntimeImageKind(ofImageAt: "com.apple.iokit.IOSurface") == .kernelExtension)
     }
 
+    @Test("ExclaveCore compartment group nodes classify as folder and logical paths classify as image, never kernelExtension")
+    func exclaveCoreCompartmentPathsAndGroupNodes() {
+        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p")
+        let systemGroup = rootNode.child(named: "SYSTEM")
+        let kernelLeaf = systemGroup.child(named: "kernel", explicitPath: "SYSTEM/kernel")
+        let applicationGroup = rootNode.child(named: "APP")
+        let hibServerLeaf = applicationGroup.child(named: "hib_server", explicitPath: "APP/hib_server")
+        let pmmExclaveLeaf = applicationGroup.child(named: "pmm_exclave", explicitPath: "APP/pmm_exclave")
+        let roottaskLeaf = applicationGroup.child(named: "roottask", explicitPath: "APP/roottask")
+        let sharedCacheLeaf = applicationGroup.child(named: "sharedcache", explicitPath: "APP/sharedcache")
+        let dottedLeaf = applicationGroup.child(named: "com.apple.exclave.service", explicitPath: "APP/com.apple.exclave.service")
+
+        #expect(rootNode.kind == .folder)
+        #expect(systemGroup.kind == .folder)
+        #expect(applicationGroup.kind == .folder)
+
+        for leafNode in [kernelLeaf, hibServerLeaf, pmmExclaveLeaf, roottaskLeaf, sharedCacheLeaf, dottedLeaf] {
+            #expect(leafNode.kind == .image)
+            #expect(RuntimeImageKind(ofImageAt: leafNode.path) == .image)
+            #expect(RuntimeImageKind(imageFileAt: leafNode.path) == .image)
+        }
+    }
+
     @Test("a standalone leaf node without a parent or explicitPath classifies by its name")
     func standaloneLeafNodeWithoutParentClassifiesByName() {
         #expect(RuntimeImageKind(node: RuntimeImageNode("libobjc.A.dylib")) == .dynamicLibrary)

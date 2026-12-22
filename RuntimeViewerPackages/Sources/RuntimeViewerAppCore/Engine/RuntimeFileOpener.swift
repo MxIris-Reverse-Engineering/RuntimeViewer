@@ -71,7 +71,10 @@ public final class RuntimeFileOpener {
         if runtimeEngineManager.readsFilesInThisProcess {
             // Built-in on-demand system cache engines belong to `systemRuntimeEngines`
             // and are never removed from the source list.
-            guard engine.source != .driverKitCache, engine.source != .kernelCache else { return }
+            guard engine.source != .driverKitCache,
+                  engine.source != .kernelCache,
+                  engine.source != .exclaveKitCache
+            else { return }
             runtimeEngineManager.terminateRuntimeEngine(for: engine.source)
             accessedURLsBySource.removeValue(forKey: engine.source)?.stopAccessingSecurityScopedResource()
             #log(.info, "Let go of \(engine.source.description, privacy: .public), read in this process")
@@ -84,7 +87,10 @@ public final class RuntimeFileOpener {
         do {
             return try await runtimeEngineManager.startReading(file)
         } catch RuntimeFileError.dependencyCacheUnavailable(let reason)
-            where (file.dependencyCache == .systemDyldSharedCache || file.dependencyCache == .systemDriverKitDyldSharedCache || file.dependencyCache == .systemKernelCache)
+            where (file.dependencyCache == .systemDyldSharedCache
+                || file.dependencyCache == .systemDriverKitDyldSharedCache
+                || file.dependencyCache == .systemKernelCache
+                || file.dependencyCache == .systemExclaveKitDyldSharedCache)
                 && runtimeEngineManager.readsFilesInThisProcess {
             // A sandboxed app may not be able to open the device's cache. The
             // file alone still shows its own types.
