@@ -50,8 +50,15 @@ public final class BatchExportingImageTree {
         rootNodes = imageRootNodes.map { BatchExportingImageTreeNode(rootImageNode: $0, imageNodes: &imageNodes) }
         self.imageNodes = imageNodes
         // One candidate per image, at the image's own index.
-        matchCandidates = imageNodes.map { BatchExportingImageMatchCandidate(name: $0.name, path: $0.imagePath ?? "") }
+        matchCandidates = imageNodes.map { BatchExportingImageMatchCandidate(name: $0.name, path: Self.matchedPath(of: $0.imageNode)) }
         installMatches { _ in true }
+    }
+
+    /// What a query by full path is matched against: the image's path, or, for one named by something
+    /// else — a kernelcache's images go by bundle identifier — its place in the tree, so that a
+    /// folder's name finds everything beneath it there too.
+    private static func matchedPath(of imageNode: RuntimeImageNode) -> String {
+        imageNode.path.hasPrefix("/") ? imageNode.path : imageNode.displayedPath
     }
 
     /// Matches `query` against every image and installs the result. The matching runs off the

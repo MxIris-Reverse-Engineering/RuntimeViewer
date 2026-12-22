@@ -57,13 +57,13 @@ struct RuntimeKernelCacheImageTree: Sendable {
             }
         }
 
-        // A tree has one node of a name, so of two hosts called the same only the first has a group;
-        // the other's images stay ungrouped.
-        var hostNames: Set<String> = []
+        // A node has one child of a name, so of two hosts called the same only the first has a group,
+        // and a host called like an image has none; the images left over stay ungrouped.
+        var takenNames = listedBundleIdentifiers
         self.hostGroups = plugInImagePathsByHostBundlePath.keys.sorted()
             .compactMap { hostBundlePath in
                 let hostName = (hostBundlePath as NSString).lastPathComponent
-                guard hostNames.insert(hostName).inserted else { return nil }
+                guard takenNames.insert(hostName).inserted else { return nil }
                 return HostGroup(
                     bundlePath: hostBundlePath,
                     name: hostName,

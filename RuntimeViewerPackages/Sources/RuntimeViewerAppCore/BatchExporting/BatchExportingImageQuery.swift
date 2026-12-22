@@ -28,7 +28,9 @@ public struct BatchExportingImageQuery: Equatable, Sendable {
         /// The image's file name, such as `UIKitCore`.
         case name
         /// The image's full path, such as
-        /// `/System/Library/PrivateFrameworks/UIKitCore.framework/Versions/A/UIKitCore`.
+        /// `/System/Library/PrivateFrameworks/UIKitCore.framework/Versions/A/UIKitCore`; an image that
+        /// goes by an identifier instead of a path is matched by where the list shows it, such as
+        /// `IOUSBHostFamily.kext/com.apple.driver.usb.AppleUSBHub`.
         case fullPath
 
         public var description: String {
