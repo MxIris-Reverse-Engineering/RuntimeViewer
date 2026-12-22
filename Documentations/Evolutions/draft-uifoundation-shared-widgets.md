@@ -1,0 +1,311 @@
+# Draft - 换用 UIFoundation 0.56.0 里的共享控件，删掉本仓库的重复实现
+
+- **状态**: Accepted
+- **作者**: JH
+- **创建日期**: 2026-12-22
+- **最后更新**: 2026-12-22
+- **所属愿景**: 无
+- **关联提案**: [`0024`](0024-layer-backed-view-controller-adoption.md)；UIFoundation [`0054`](https://github.com/Mx-Iris/UIFoundation/blob/main/Documentations/Evolutions/0054-reusable-appkit-widgets-and-scroll-pocket-layout.md)（这些控件上移的那一侧）
+- **实现分支 / PR**: `feature/uifoundation-shared-widgets`
+- **配套文档**: 待定 —— 契约写在三份 `AGENTS.md` 里，预计不另写指南
+- **网页版**: 同目录同名的 `.html`
+
+## 摘要
+
+本仓库有 24 个文件、约 2600 行通用 AppKit 控件与工具，已经整理进公开库 UIFoundation 并随 `0.56.0` 发布，两边现在各有一份。
+这次把依赖升到 `0.56.0`，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。
+界面布局不变；用户能感到的只有侧栏过滤的两处修正。iOS 与 visionOS 只跟着依赖改名，不换控件。
+
+## 动机
+
+- **同一处修复要改两遍。** 上移之后库里的版本已经往前走：过滤状态恢复、滚动位置收进合法范围、加载按钮恢复原先的可用状态都只改在库里。本仓库的副本还是旧行为，而且没有任何机制提醒两边不一致。
+- **全新检出的 iOS 版很可能已经编不过**（按头文件推断，第 1 步编译时确认）。开源工作区的锁文件不受版本管理，每次取最新版本；AppKitPlus `0.29.0` 把 UIKitPlus 的类型从 `NS` 前缀改成了 `UI` 前缀，而 `NSIconRuntimeObjectIconRenderer.swift` 仍写 `NSIcon`。清单只写了下限 `0.26.0`，挡不住。
+- **下一批迁移以它为前提。** 窗口外壳库 IDEKit 要求 UIFoundation `0.56.0` 与 AppKitPlus `0.28.0` 以上，依赖不升就接不进来。
+
+## 前期调研
+
+### 现状
+
+- 重复文件在 `RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/`（22 个）与 `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/`（2 个），逐个见改动地图。
+- `RuntimeViewerUI.swift` 已经 `@_exported import UIFoundation` 与 `UIFoundationToolbox`，所以调用点换名字就行，不用加 `import`。
+- 官方工作区锁在 UIFoundation `0.53.1`、AppKitPlus `0.26.0`、FrameworkToolbox `0.21.0`。UIFoundation `0.56.0` 自己要求 AppKitPlus `0.24.0` 以上，本仓库的锁定版本都满足，不会连带抬别的依赖。
+- 本仓库开着 UIFoundation 的 `AppleInternal` 与 `AppKitPlus` 两个 trait，要换的类型都在这两个 trait 之内。
+
+### 新旧两份的差别
+
+去掉注释后逐个对比。没列出的只有平台守卫、换行和尾逗号的差别。
+
+| 类型 | 库里的不同之处 | 对本仓库的影响 |
+|---|---|---|
+| `StatefulOutlineView` | 过滤前什么都没展开时，结束过滤也会收起；恢复还没跑完又开始过滤时，保留最初的展开状态；关闭行高估算改成运行时查找私有方法，且只在 `AppleInternal` 下编译 | 前两条是用户可见的修正；第三条见「风险」 |
+| `NavigatorScrollViewLayout` | 新增 `invalidate()` 与析构时解除注册；滚动补偿后把位置收进合法范围；把滚动视图的 `automaticallyAdjustsContentInsets` 显式设为 `true` | 内容不满一屏时不会停在越界位置 |
+| `LineNumberRulerView`（原 `ContentLineNumberRulerView`） | 认 CR、CRLF 与段落分隔符；换滚动视图时重新监听；跳过可见区以上的行 | 接口文本只用 LF，行号不变 |
+| `LoadingButton` | 去掉 SnapKit；加载结束恢复加载前的 `isEnabled`，不再一律设成可用 | 唯一的使用处（特化面板的 Choose Type…）从不单独设 `isEnabled`，行为不变 |
+| `ToolbarScrollPocketContainerView` | 去掉 SnapKit，约束等价 | 无 |
+| `ScrollPocketBarView`、`ScrollPocketFilterControlBar`（原 `NavigatorFilterControlBar`） | 改成 `open` | 无 |
+| `EventMonitor` | 新增 `invalidate()` | 无 |
+| `ChoiceFilterControlBarItem` | 菜单项下标越界时忽略 | 无 |
+| `NSToolbarItemViewerOverflowFix` | 重复安装时跳过 | 无 |
+| `Divider`（替代 `HorizontalSeparatorView`） | 多一个默认为横向的 `orientation`；同样不报固有宽度 | 无 |
+| `scrollableNavigationListTableView` | 多一个默认 80 的 `minimumHeight` 参数 | 无 |
+
+### 验证过什么
+
+- **展开状态不会丢。** 两边都用 `NSOutlineView Items <name>` 这个 `UserDefaults` 键，值都是 `[String]`。
+- **新旧同名类型能共存。** 用开源工作区编译过一次：解析到 UIFoundation `0.56.0` 与 AppKitPlus `0.30.0`，本仓库的副本原样保留，macOS 版编译通过、没有歧义报错。所以升级依赖可以单独成一步，不必与替换绑在同一个提交里。
+- **AppKitPlus `0.27.0`–`0.30.0` 的破坏性变更**：删掉两个版本号常量、`imageDynamicRange` 的取值规则，本仓库都没用到；`NS` → `UI` 改名只影响 UIKitPlus，即上面那一个文件。改名后的 `UIIcon`、`UIIconColor`、`UIGeneratedIconSpecification` 在 `0.30.0` 的 iOS 头文件里核对过。
+- **库里已有对应测试。** 本仓库这批类型的测试，在库里都有对应的套件；例外是一个测骨架占位视图的用例，它只是碰巧写在 `StackedHeightSharingTests.swift` 里，测的不是要删的类型。
+
+## 提议方案
+
+分五步，每一步都能单独编译、单独验收：
+
+1. **先只升依赖。** UIFoundation 下限改为 `0.56.0`、AppKitPlus 改为 `0.30.0`，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。
+2. **换掉工具与小控件。**
+3. **换掉大纲视图与滚动布局。** 侧栏、Find、Report 与编辑区都压在这一步上，所以单独做。
+4. **清理测试。** 第 2、3 步先让本仓库现有的测试原样跑在库的实现上，证明替换没有改变行为；全部通过之后，这一步才删掉与库重复的套件。
+5. **Tuist 与收尾。**
+
+规则：
+
+- **改名跟着库走**，不在本仓库留 `typealias`。留了别名，两套名字会一直并存。
+- **扩展方法改经 `.box`**：`event.isReturnKeyPress` 写成 `event.box.isReturnKeyPress`，外观的三个属性同理。
+- **只属于本仓库的那一点留下**：`makeForStackedNavigatorLayout()`（macOS 26 以前才画的那条线）改成 `Divider` 的扩展，五个使用处写法不变，只换类型名。
+- **注释里的契约不能跟着文件一起丢。** 删文件之前，确认 `AGENTS.md` 引用的每条「看着能删其实不能删」的说明，在库里的文档注释或 `StatefulOutlineView.md`、`ScrollPockets.md` 里仍有；缺的补到库里，不留在本仓库。
+- **行高估算的测试留在本仓库。** 库里那段代码只在 `AppleInternal` trait 打开时编译，trait 在哪份清单里漏掉都不会报错，只会让侧栏的行重新叠在一起。`StatefulOutlineViewRowGeometryTests` 能抓住这种漏配，库自己的测试抓不住。
+
+### 风险
+
+- **trait 在某种构建里丢失。** 官方工作区、开源工作区、Tuist 各有自己的清单。前两种由保留的行高测试看住；Tuist 由第 5 步的编译加检查确认编译参数里有 `-DAppleInternal`。
+- **控件从源码变成第三方依赖。** 调试时这些类按优化编译，断点与变量查看不如以前；需要时用 `./RunScript.sh --unoptimized-dependencies`。
+
+### 没问就定的假设
+
+- AppKitPlus 直接升到当前最新的 `0.30.0`，不停在刚好够用的 `0.29.0`：开源构建已经在用它，两种工作区保持同一版本更好查问题。
+
+### 非目标
+
+- **`HUDView`**：`UIFoundation.SystemHUD` 与它外观不同，换了用户会看出来；要换应单独定外观。
+- **`FloatingPlatterView`、`CenteringClipView`**：`NSEffectView`、`NSCanvasClipView` 能做到类似效果，但不是同一份实现，画布的缩放与居中要重新调。
+- **`NSView+BackgroundColor`、`BaseNavigationController`、`Then`**：前两个是本仓库自己的几行配置；`Then` 在库里不对外公开。
+- **标题栏、活动胶囊、标签栏、跳转栏等窗口外壳**：属于 IDEKit，另写提案。
+- **源码编辑器桥接**：SourceEditorExtensions 目前只支持 Apple 芯片的 Mac，等它支持 iOS 后另写提案。
+- **`WordCloudLayout` / `WordCloudView`、`TabStripView`**：库里没有收。
+
+## 改动地图
+
+`UI/` 指 `RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/`，`App/` 指 `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/`，`Tests/` 指 `RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/`。
+
+| 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
+|---|---|---|---|---|
+| `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.0"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从这一版起才有；UIKitPlus 改名从 `0.29.0` 起 | 1 |
+| Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只改这两个依赖的版本，后两份同时更新 `originHash` | 发版按锁文件解析；不顺带抬别的依赖 | 1 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/RuntimeObject/NSIconRuntimeObjectIconRenderer.swift` | 修改 | 非 macOS 分支加三个 `private typealias`，指向 `UI` 前缀的类型 | UIKitPlus 改名；绘制代码两边共用，不拆两份 | 1 |
+| `AGENTS.md`「Dependency floors」 | 修改 | 两个下限及理由 | 下限的原因写在那里 | 1 |
+| `UI/EventMonitor.swift` | 删除 | 由 `EventMonitor` 替代，`App/Content/ContentTextViewController.swift` 不用改 | 同名同用法 | 2 |
+| `UI/DeviceGlyph.swift` | 删除 | `RuntimeEngineIconProvider.swift` 不用改 | 同名同用法 | 2 |
+| `UI/StackedHeightSharing.swift` | 删除 | `App/Inspector/InspectorReferencesViewController.swift` 不用改 | 同名同用法 | 2 |
+| `UI/SelfSizingScrollView.swift` · `SelfSizingScrollView`、`SelfSizingTableView` | 删除 | 使用处不用改 | 库里一直有同名类型，这份是旧副本 | 2 |
+| `UI/NavigationListTableView.swift` · `scrollableNavigationListTableView()` | 删除 | 5 个 `App/Inspector/Inspector*ViewController.swift` 不用改 | 参数有默认值 | 2 |
+| `UI/TagButton.swift`、`UI/LoadingButton.swift`、`UI/ChoiceFilterControlBarItem.swift` | 删除 | `RuntimeObjectCellView`、`SpecializationViewController`、`SidebarRuntimeObjectViewController` 不用改 | 同名同用法 | 2 |
+| `UI/CheckboxButton+Title.swift` | 删除 | `ImageGenerationOptionsViewController`、`BatchExportingImageSelectionViewController` 不用改 | 库里 `CheckboxButton` 就是 `SwitchButton`，构造器同签名 | 2 |
+| `UI/FrameTimingSummary.swift`、`UI/ScrollViewScrollingBenchmark.swift` | 删除 | `App/App/SidebarScrollingBenchmarkController.swift` 不用改 | 同名同用法 | 2 |
+| `UI/ContentLineNumberRulerView.swift` → `LineNumberRulerView` | 删除 | `App/Content/ContentTextViewController.swift` 换名字 | 库里去掉了业务前缀 | 2 |
+| `UI/ApplicationIconMask.swift` → `NSImage.box.applyingApplicationIconMask()` | 删除 | `App/Attach Process/RemoteProcessItemSource.swift` 换写法 | 库里是扩展方法 | 2 |
+| `UI/NSEvent+ListKeys.swift` → `NSEvent.box` | 删除 | `SidebarRootViewController`、`SidebarRootBookmarkViewController`、`SidebarRuntimeObjectBookmarkViewController` 加 `.box` | 库里的扩展都在 `.box` 下 | 2 |
+| `UI/NSAppearance+Vibrancy.swift` → `NSAppearance.box` | 删除 | `ActivityProgressRing`、`TitleActivityIndicatorView`、`TitleToolbarItem`、`ToolbarActivityView` 加 `.box` | 同上 | 2 |
+| `App/App/NSToolbarItemViewerOverflowFix.swift`、`App/App/SystemAutoFillMenuSuppression.swift` | 删除 | `AppDelegate.swift` 不用改 | 同名同用法 | 2 |
+| `UI/StatefulOutlineView.swift` | 删除 | `SidebarRootViewController`、`SidebarRuntimeObjectViewController`、`FindViewController`、`ReportViewController`、`BatchExportingImageSelectionViewController`、`SidebarScrollingBenchmarkController` 不用改 | 同名同用法 | 3 |
+| `UI/NavigatorScrollViewLayout.swift`、`UI/ScrollPocketBarView.swift`、`UI/FloatingBarSafeAreaLayout.swift`、`UI/ToolbarScrollPocketContainerView.swift` | 删除 | `TabViewController`、`FindViewController`、`ReportViewController`、两个侧栏控制器、`EditorAreaViewController` 不用改 | 同名同用法 | 3 |
+| `UI/NavigatorFilterControlBar.swift` → `ScrollPocketFilterControlBar` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController` 换名字 | 库里改了名 | 3 |
+| `UI/HorizontalSeparatorView.swift` → `Divider` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController`、`SidebarRuntimeObjectScopeViewController` 换名字 | 库里的 `Divider` 带上了同一处修复 | 3 |
+| `UI/Divider+StackedNavigatorLayout.swift` · `Divider.makeForStackedNavigatorLayout()` | 新增 | 原来那个工厂方法，注释一并搬过来 | 只有本仓库的页面用，库里没收 | 3 |
+| `RuntimeViewerUsingAppKit/AGENTS.md`、`RuntimeViewerPackages/Sources/AGENTS.md`、根 `AGENTS.md`、`Documentations/Glossary.md` | 修改 | 换类型名与所在库；「看着能删其实不能删」一段改为指向库里的文档 | 规则引用了这些类型 | 2、3 |
+| `Tests/` 下 14 个套件：`StatefulOutlineView` 的 `ExpandItems`、`Reveal`、`Filtering`、`Autosave`、`CellReuse`，以及 `NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TagButtonHitTesting`、`ChoiceFilterControlBarItem`、`ListKeyPress`、`ApplicationIconMask`、`DeviceGlyph`、`StackedHeightSharing`、`FrameTimingSummary` | 删除 | 先在库的实现上跑通，再删 | 库里已有对应测试 | 4 |
+| `Tests/SkeletonPlaceholderHeightTests.swift` | 新增 | 从 `StackedHeightSharingTests.swift` 里搬出来，内容不变 | 它测的是本仓库的骨架占位视图 | 4 |
+| `Tests/HorizontalSeparatorViewTests.swift` → `Tests/StackedNavigatorDividerTests.swift` | 修改 | 改用 `Divider`，补一条「macOS 26 起不画这条线」 | 看住侧栏被分隔线锁死的老问题 | 3 |
+| `Tests/StatefulOutlineViewRowGeometryTests.swift`、`TabSwitcherBarSafeAreaTests.swift` 与其余用到这些类型的套件 | 不变 | 只在编译需要时换名字 | 测的是本仓库的配置与装配 | 2、3 |
+| `Tuist/Package.swift`、`Tuist.swift` | 视检查结果 | 只在 `./TuistScript.sh check` 报差异时改 | 两边描述要一致 | 5 |
+| `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | 5 |
+
+## 架构图
+
+### 类型从哪里来
+
+```text
+RuntimeViewerUsingAppKit (app)
+└── RuntimeViewerApplication ──▶ RuntimeViewerUI ──@_exported──▶ UIFoundation 0.53.1 -> 0.56.0
+
+RuntimeViewerUI/AppKit/                          UIFoundation 0.56.0
+- StatefulOutlineView                       ──▶  UIFoundationAppKit        StatefulOutlineView
+- ContentLineNumberRulerView                ──▶    "                       LineNumberRulerView
+- HorizontalSeparatorView                   ──▶    "                       Divider
+- FloatingBarSafeAreaLayout, LoadingButton,
+  TagButton, ChoiceFilterControlBarItem,
+  EventMonitor, DeviceGlyph, SelfSizing*,
+  FrameTimingSummary,
+  ScrollViewScrollingBenchmark              ──▶    "                       (same names)
+- StackedHeightSharing                      ──▶  UIFoundationUtilities     StackedHeightSharing
+- NSEvent+ListKeys, NSAppearance+Vibrancy,
+  ApplicationIconMask                       ──▶  UIFoundationToolbox       .box extensions
+- NavigatorScrollViewLayout,
+  ScrollPocketBarView,
+  ToolbarScrollPocketContainerView          ──▶  UIFoundationAppleInternal (same names)
+- NavigatorFilterControlBar                 ──▶    "                       ScrollPocketFilterControlBar
++ Divider+StackedNavigatorLayout                 (stays here: pages before macOS 26 only)
+  HUDView, FloatingPlatterView, CenteringClipView, WordCloud*, title and toolbar views: unchanged
+
+App/App/
+- NSToolbarItemViewerOverflowFix,
+  SystemAutoFillMenuSuppression             ──▶  UIFoundationAppleInternal (same names)
+```
+
+### 第 2、3 步怎样证明行为没变
+
+```text
+step 1   existing suites ──▶ RuntimeViewerUI copies      (baseline on the new dependencies)
+step 2-3 existing suites ──▶ UIFoundation types          (same assertions, new implementation)
+step 4   existing suites ──▶ deleted where UIFoundation has its own
+         kept: RowGeometry (trait guard), StackedNavigatorDivider, TabSwitcherBarSafeArea, outline bindings
+```
+
+## 界面原型图
+
+无。控件的位置、尺寸与层级都不变，只换实现的来源。
+
+## 详细设计
+
+### 留在本仓库的工厂方法
+
+```swift
+// RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/Divider+StackedNavigatorLayout.swift
+#if os(macOS)
+
+import AppKit
+import UIFoundation
+
+extension Divider {
+    /// A line between a navigator page's list and the bars above or below it, which the page draws in its
+    /// stacked layout, before macOS 26 only. `nil` from macOS 26, where the list runs under the bars.
+    public static func makeForStackedNavigatorLayout() -> Divider? {
+        if #available(macOS 26.0, *) {
+            nil
+        } else {
+            Divider()
+        }
+    }
+}
+
+#endif
+```
+
+### iOS 图标代码的改名
+
+```swift
+// NSIconRuntimeObjectIconRenderer.swift
+#if os(macOS)
+import AppKit
+import AppKitPlus
+#else
+import UIKit
+import UIKitPlus
+
+private typealias NSIcon = UIIcon
+private typealias NSIconColor = UIIconColor
+private typealias NSGeneratedIconSpecification = UIGeneratedIconSpecification
+#endif
+```
+
+绘制代码两个平台共用，用文件内的别名比把每处调用拆成两个分支更不容易写岔。别名是 `private`，但它指向的类型是公开的，所以 `extension NSIconColor` 与其中的构造器不用改访问级别（用最小例子编译核对过）。
+
+### 换写法的调用点
+
+```swift
+// before                                             // after
+event.isReturnKeyPress                                event.box.isReturnKeyPress
+appearance.nonVibrantVariant                          appearance.box.nonVibrantVariant
+appearance.vibrancyCompositingFilter                  appearance.box.vibrancyCompositingFilter
+ApplicationIconMask.applied(to: icon)                 icon.box.applyingApplicationIconMask()
+ContentLineNumberRulerView(...)                       LineNumberRulerView(...)
+NavigatorFilterControlBar()                           ScrollPocketFilterControlBar()
+HorizontalSeparatorView()                             Divider()
+HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStackedNavigatorLayout()
+```
+
+## 影响
+
+### 用户可见变化
+
+- 侧栏过滤前没有展开任何行时，清空过滤词后列表恢复成全部收起，不再停在全部展开。
+- 刚清空过滤词又马上输入时，最后恢复的是最初的展开状态，不是中间那一次的。
+- 其余界面、快捷键与菜单不变。
+
+前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
+
+### 可发现性
+
+没有新功能，不需要引导。
+
+### 数据与配置兼容
+
+侧栏展开状态的存储键与格式不变，已有记录照常读取。
+
+### 平台与最低版本
+
+最低系统版本不变。macOS 换控件；iOS 与 visionOS 只改图标类型的名字，画出来的图标不变。
+
+## 落地步骤
+
+前提：开源构建对 CocoaCoordinator `0.6.0` 的适配先合进 `next`，否则第 1 步的开源工作区编不过。
+
+1. **升级 UIFoundation 与 AppKitPlus，iOS 跟上改名** —— 改动地图里步骤 1 的四行
+   - 依赖：无
+   - 行为：macOS 版在两个新版本上编译通过；iOS 版用新名字画出与原来相同的图标；锁文件里只有这两个依赖变了版本
+   - 验收：远端编译 Debug 工作区的 `RuntimeViewer macOS` 与 `RuntimeViewer iOS`、开源工作区的 `RuntimeViewer macOS`，再跑 `RuntimeViewerAppUITests` → 三次编译与测试的退出码都是 0；`git diff` 里锁文件只动两个 pin
+   - 证据：
+2. **换掉工具与小控件** —— 步骤 2 的各行
+   - 依赖：步骤 1
+   - 行为：列表里按回车与删除照常触发；标签按钮不可点时点击落到所在的行；按钮加载结束后恢复原来的可用状态；设备图标、应用图标遮罩、行号与原来一致
+   - 验收：远端跑 `RuntimeViewerAppUITests`，其中 `TagButtonHitTesting`、`ChoiceFilterControlBarItem`、`ListKeyPress`、`ApplicationIconMask`、`DeviceGlyph`、`StackedHeightSharing`、`FrameTimingSummary` 除换名字外不改断言 → 退出码 0；`grep` 本仓库源码找不到被删类型的声明
+   - 证据：
+3. **换掉大纲视图与滚动布局** —— 步骤 3 的各行
+   - 依赖：步骤 1
+   - 行为：过滤前全部收起时，结束过滤后仍全部收起；连续两次过滤后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
+   - 验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；其余 `StatefulOutlineView*`、`NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TabSwitcherBarSafeArea` 不改断言 → 退出码 0
+   - 证据：
+
+C1. **检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —— 依赖：步骤 2、3
+   - 验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号
+   - 证据：
+
+4. **清理与库重复的测试** —— 步骤 4 的两行
+   - 依赖：检查点 C1
+   - 行为：骨架占位视图的高度用例仍在本仓库运行；行高估算与分隔线的用例仍在本仓库运行
+   - 验收：删除前逐个套件列出库里对应的用例，没有对应的先补进库或留下；删除后远端跑 `RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` → 退出码 0
+   - 证据：
+5. **Tuist 与收尾** —— 步骤 5 的两行
+   - 依赖：步骤 4
+   - 行为：Tuist 工作区与原生工作区描述一致；Tuist 编出的控件同样关闭了行高估算
+   - 验收：`./TuistScript.sh check` 与 `./TuistScript.sh build --configuration Debug` → 退出码 0，编译参数里有 `-DAppleInternal`；远端编译 Distribution 工作区的 Release 配置 → 退出码 0
+   - 证据：
+
+## 实测结果
+
+实现后填写。
+
+## 后续项
+
+- **接入 IDEKit**：窗口外壳的替换，另写提案；它依赖这次升上去的两个版本。
+- **`HUDView` 是否换成系统样式的提示**：要先定外观，不和等价替换混在一起。
+
+## 决策日志
+
+| 日期 | 变更 | 说明 |
+|------|------|------|
+| 2026-12-22 | Created as Draft | 通用控件已随 UIFoundation `0.56.0` 发布，本仓库改用库里的版本并删除副本 |
+| 2026-12-22 | 可选工序：用了带验收，没用独立方案对比与做小实验 | 改动会碰到侧栏与滚动等看得见的界面，逐步验收；做法以一对一替换为主，最大的技术疑问（同名类型能否共存）已由开源构建回答 |
+| 2026-12-22 | 三个共享库分开接入 | 先做 UIFoundation；IDEKit 另写提案；SourceEditorExtensions 等支持 iOS 后再说 |
+| 2026-12-22 | 否决「升级与删除放在同一个提交」 | 原以为新旧同名类型会报歧义，实际编译证明可以共存；分开做更容易定位问题 |
+| 2026-12-22 | 否决为改名的类型留 `typealias` | 会让两套名字长期并存 |
+| 2026-12-22 | 用户批准，开始实现 | 按五步实施；开源构建对 CocoaCoordinator `0.6.0` 的适配合进 `next` 之后再动代码 |
+| 2026-12-22 | `HUDView`、`FloatingPlatterView`、`CenteringClipView` 保留不动 | 用户确认这次只做等价替换，外观不同的以后单独定 |
