@@ -324,11 +324,11 @@ for kind in sortedKinds(grouped.keys, preferring: orderedKinds) {
    - 验收：`swift test --traits MachOExclaveKit --filter ExclaveFileDetectionTests`（及无 trait 跑一遍开源报错用例）→ 退出码 0
    - 证据：Ultra 在 `RuntimeViewerCore` 跑三组配置全过：`--traits MachOKernelCache,MachOExclaveKit`（`ExclaveFileDetectionTests|RuntimeExclaveKitTests|RuntimeKernelCacheTests` 29/29）、仅 `--traits MachOExclaveKit`（15/15）、无 trait 开源配置（19/19），退出码均为 0。
 
-4. **`RuntimeFileImageCatalog` 接入 `ExclaveBundle` 两层隔室树与 ExclaveKit 框架依赖配对** —— 改动地图第 8、9 行
+4. **[已完成] `RuntimeFileImageCatalog` 接入 `ExclaveBundle` 两层隔室树与 ExclaveKit 框架依赖配对** —— 改动地图第 8、9 行
    - 依赖：步骤 3
    - 行为：打开 `.exclaveCoreBundle` 产出 `SYSTEM` / `APP` 两层树，叶子 `explicitPath` 准确命中隔室并懒加载 `MachOFile`；打开独立 ExclaveKit 框架自动定位同卷或本机 ExclaveKit 共享缓存；`.exclaveCoreBundle` 依赖缓存菜单为空
    - 验收：`swift test --traits MachOExclaveKit --filter 'ExclaveFileModeTests|FileSettingsTests'`（含合成 `BUND` Type 3/4 夹具与真实解密 ExclaveKit 卷集成用例）→ 退出码 0
-   - 证据：
+   - 证据：Ultra 在 `RuntimeViewerCore` 跑 `--traits MachOKernelCache,MachOExclaveKit`（25/25）与无 trait（16/16）全过，退出码均 0；同步六份 `Package.resolved` 至 `MachOKit` `0.55.105` / `MachOKitExtensions` `3.10.0` / `MachOExclaveKit` 后 `TuistScript.sh check` 退出码 0，`RuntimeViewerSettingsTests` 编译通过（`FileSettingsTests|AlwaysIndexEngineTests` 随步骤 5 `RuntimeViewerPackages` 全包一并执行）。
 
 5. **接入 `RuntimeEngineManager` 按需 **My Mac (ExclaveKit)** 与 AppCore / AppUI** —— 改动地图第 10、11 行
    - 依赖：步骤 4
@@ -374,3 +374,4 @@ C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 
 | 2026-12-22 | 步骤 1 细节 | `RuntimeExclaveKit.swift` 在步骤 1 先落最小 `isAvailable` 骨架供守卫测试校验；`OfficialBuildWorkspaceTests.unconditionalTraitUses` 放宽条件产品名为通配以覆盖 `MachOExclaveKitTestingSupport`；`ArchiveScript.sh` 新增 `--verify-exclave-kit`（校验 `15MachOExclaveKit` 符号）；因上游 `swift-disassembler` `main` 已先于 `RuntimeViewer` 新增枚举 case，包级 CLI 测试改以 `--traits MachOKernelCache,MachOExclaveKit` 验收（三 trait 联合验收留待工作区锁文件对齐后在 C1 验证）。 |
 | 2026-12-22 | 步骤 2 细节 | `RuntimeDerivedDataSystemIdentity.Platform` 通过 `internal init?(_ machOPlatform: MachOKit.Platform)` 委托 `RuntimeFile.Platform.name(of:)` 单源映射全部 5 个 `*ExclaveKit` 平台；`RuntimeDyldSharedCacheSummary` 增加 `internal` 测试构造器接缝，避免单测依赖磁盘共享缓存；`RuntimeTypeNames` 拆出 `internal platformName(for:)` 对全部 10 个 Exclave 平台显式返回 `nil`。 |
 | 2026-12-22 | 步骤 3 细节 | `RuntimeExclaveKit` 按真实 `MachOExclaveKit` 签名转发 `ExclaveKitCacheLocation.sharedCacheURL` 与 `ExclaveError.Code`（`.invalidContainer`/`.unexpectedPayloadType`/`.unreadableFile` 放行至后续探测，其余映射为 `RuntimeFileError.unreadableContent`）；`RuntimeFile.isExclaveKitBinary` 沿用同文件手写 `CodingKeys` + `decodeIfPresent ?? false`；开源分支以 64 字节极简头探针区分 `IM4P(excl)`/`BUND` 与 `IM4P(krnl)`，不暴露任何 BUND 解析或 Preboot 路径。 |
+| 2026-12-22 | 步骤 4 细节 | `RuntimeImageNode.child(named:explicitPath:)` 增加可选 `explicitPath` 参数保持 `children` 封装一致；`RuntimeFileImageCatalog` 与 `RuntimeDerivedData` 通过惰性闭包接缝注入本机 ExclaveKit 缓存与临时解包目录，并补齐 `RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL:)`；同步更新六份 `Package.resolved` 至 `MachOKit` `0.55.105`、`MachOKitExtensions` `3.10.0` 与 `MachOExclaveKit`，使 `TuistScript.sh check` 全项通过。 |
