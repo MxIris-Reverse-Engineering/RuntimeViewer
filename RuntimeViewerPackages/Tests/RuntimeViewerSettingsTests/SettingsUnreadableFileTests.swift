@@ -8,7 +8,8 @@ import UIFoundationSettings
 /// codebase audit). The store goes on with the default settings when its file does not decode, and
 /// the app saves them as it quits (`flushSynchronously()`): over the file, which held the only copy
 /// of the user's settings. The store's own promise for a failed load is that the stored data is left
-/// untouched.
+/// untouched, and from UIFoundation 0.54.0 on it saves nothing until it is told to go on, which moving
+/// the file aside has to do.
 @Suite("Unreadable settings file")
 @MainActor
 struct SettingsUnreadableFileTests {

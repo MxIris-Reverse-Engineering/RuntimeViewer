@@ -305,7 +305,7 @@ which sizes the toolbar's activity capsule at 40 % of the toolbar's width as Xco
 brought the scroll pocket calls (`NSScrollView.box.registerScrollPocketContainer(_:on:)`,
 `setScrollPocketStyle(_:on:)`, `NSView.barScrollPocketElementStyle` and the `_scrollPocketElementStyle`
 declaration, `AppleInternal` trait) that `NavigatorScrollViewLayout` and the navigator bars use; the older features the app relies
-on — `NSTableView.box.estimatesRowHeights`, `Label` mirroring `attributedStringValue` into its tooltip,
+on — `Label` mirroring `attributedStringValue` into its tooltip,
 the synchronous `SettingsStore.save()`, `SettingsConfiguration`, `MainMenu` — all arrived before it.
 `0.39.0` needs FrameworkToolbox `0.15.0` or later, which is why `RuntimeViewerCore` takes a FrameworkToolbox
 floor instead of the exact pin it had; the comment there says what to check when FrameworkToolbox moves.
@@ -718,6 +718,12 @@ LLM Client
   `.terminateLater` with the flush in a main-actor task**: when `terminate(_:)` is invoked from a
   main-queue block, as the helper-reinstall relaunch does, the app deadlocks — the controller's doc
   comment says why.
+- **After a failed load the store saves nothing until `resumeSaving()`** (UIFoundation `0.54.0` on):
+  `SettingsAccess` calls it once it has moved the unreadable file aside, and any other code that handles a
+  failed load has to decide the same. From `0.56.0` on the store also follows changes others make to the
+  file, taking the whole file as it finds it: `Settings` declares no property table to merge by, so with two
+  instances on one file — a Debug and a Debug-arm64e build — a change this one has not written yet gives way
+  to what the other saved.
 - The iOS-family apps load and flush through a controller of their own: `RuntimeViewerUsingUIKit/AGENTS.md`.
 - SwiftUI pages use the local `AppSettings` typealias, which specializes
   `UIFoundationSettings.AppSettings` for RuntimeViewer's schema. The settings window passes

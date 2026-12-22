@@ -180,8 +180,11 @@ public final class SettingsAccess {
 
     /// Renames a settings file that did not decode aside, `settings.corrupted-<time>.json` beside
     /// it, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The store goes
-    /// on with the defaults and leaves the file alone, but the app saves the defaults as it quits —
-    /// over the only copy of the user's settings, which a later build or a person could still read.
+    /// on with the defaults and saves nothing while it holds a file it cannot read, the only copy of
+    /// the user's settings, which a later build or a person could still read. Once the file is aside
+    /// there is nothing left to protect, and saving has to go on at once: left to the store, it
+    /// resumes when its file watching reports the file gone, and what is changed before that, or the
+    /// app quitting, saves nothing. A file that cannot be moved keeps saving off for the session.
     /// Named as `ResilientFileStorage` names the files of `AppDefaults` it cannot read, and never
     /// over an earlier one.
     private func keepUnreadableSettingsFile() {
@@ -196,6 +199,7 @@ public final class SettingsAccess {
         }
         do {
             try FileManager.default.moveItem(at: settingsFileURL, to: keptFileURL)
+            store.resumeSaving()
             #log(.error, "Kept the unreadable settings as \(keptFileURL.path, privacy: .public)")
         } catch {
             #log(.error, "Could not keep the unreadable settings aside: \(error, privacy: .public)")
