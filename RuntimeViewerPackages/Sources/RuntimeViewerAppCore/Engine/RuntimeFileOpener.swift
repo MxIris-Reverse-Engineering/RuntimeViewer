@@ -71,7 +71,10 @@ public final class RuntimeFileOpener {
         if runtimeEngineManager.readsFilesInThisProcess {
             // Built-in on-demand system cache engines belong to `systemRuntimeEngines`
             // and are never removed from the source list.
-            guard engine.source != .driverKitCache, engine.source != .kernelCache else { return }
+            guard engine.source != .driverKitCache,
+                  engine.source != .kernelCache,
+                  engine.source != .exclaveKitCache
+            else { return }
             runtimeEngineManager.terminateRuntimeEngine(for: engine.source)
             accessedURLsBySource.removeValue(forKey: engine.source)?.stopAccessingSecurityScopedResource()
             #log(.info, "Let go of \(engine.source.description, privacy: .public), read in this process")
@@ -84,7 +87,10 @@ public final class RuntimeFileOpener {
         do {
             return try await runtimeEngineManager.startReading(file)
         } catch RuntimeFileError.dependencyCacheUnavailable(let reason)
-            where (file.dependencyCache == .systemDyldSharedCache || file.dependencyCache == .systemDriverKitDyldSharedCache || file.dependencyCache == .systemKernelCache)
+            where (file.dependencyCache == .systemDyldSharedCache
+                || file.dependencyCache == .systemDriverKitDyldSharedCache
+                || file.dependencyCache == .systemKernelCache
+                || file.dependencyCache == .systemExclaveKitDyldSharedCache)
                 && runtimeEngineManager.readsFilesInThisProcess {
             // A sandboxed app may not be able to open the device's cache. The
             // file alone still shows its own types.
@@ -97,17 +103,52 @@ public final class RuntimeFileOpener {
 
     /// The file at `url` as file mode reads it: the listed one, with the
     /// cache the user paired it with, or a new one paired with the default
-    /// cache.
+    /// cache. Both header inspection and sibling dependency cache discovery
+    /// run off the main actor so slow volumes never block the UI.
     private func fileToRead(at url: URL) async throws -> RuntimeFile {
-        var file = try await Task.detached(priority: .userInitiated) {
+        let fileSettings = settings.file
+        let inspectedFile = try await Task.detached(priority: .userInitiated) {
             try RuntimeFile(contentsOf: url)
         }.value
-        if let listedFile = listedFile(withSource: file.source) {
-            file = listedFile
-        } else {
-            file.dependencyCache = settings.file.defaultDependencyCache(for: file)
+        if let listedFile = listedFile(withSource: inspectedFile.source) {
+            return listedFile
         }
-        return file
+        let resolution = await Task.detached(priority: .userInitiated) { () -> (
+            dependencyCache: RuntimeFile.DependencyCache?,
+            offlineSiblingExclaveKitCacheURL: URL?
+        ) in
+            let hostExclaveKitCacheURL = RuntimeExclaveKit.hostCacheURL()
+            let discoveredSiblingCacheURL: URL? = if inspectedFile.isExclaveKitBinary, RuntimeExclaveKit.isAvailable {
+                RuntimeExclaveKit.locateSiblingCacheURL(for: inspectedFile.url)
+            } else {
+                nil
+            }
+            let dependencyCache = fileSettings.defaultDependencyCache(
+                for: inspectedFile,
+                hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil,
+                hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil,
+                isExclaveKitAvailable: RuntimeExclaveKit.isAvailable,
+                hasThisDevicesExclaveKitCache: hostExclaveKitCacheURL != nil,
+                hostExclaveKitCacheURL: hostExclaveKitCacheURL,
+                locateSiblingExclaveKitCacheURL: { _ in discoveredSiblingCacheURL }
+            )
+            let offlineSiblingCacheURL: URL? = if let discoveredSiblingCacheURL,
+               !RuntimeExclaveKit.isHostExclaveKitCacheFile(at: discoveredSiblingCacheURL, hostCacheURL: hostExclaveKitCacheURL) {
+                discoveredSiblingCacheURL
+            } else {
+                nil
+            }
+            return (dependencyCache, offlineSiblingCacheURL)
+        }.value
+        var resolvedFile = inspectedFile
+        resolvedFile.dependencyCache = resolution.dependencyCache
+        if resolvedFile.isExclaveKitBinary {
+            RuntimeFileDependencyCaches.setRememberedSiblingExclaveKitCache(
+                resolution.offlineSiblingExclaveKitCacheURL,
+                forFileAt: resolvedFile.url
+            )
+        }
+        return resolvedFile
     }
 
     private func listedFile(withSource source: RuntimeSource) -> RuntimeFile? {

@@ -21,8 +21,7 @@ public final class SidebarRootCellViewModel: NSObject, OutlineNodeType, @uncheck
     private lazy var _filteredChildren: [SidebarRootCellViewModel] = _children
 
     private lazy var _children: [SidebarRootCellViewModel] = {
-        let children = node.children.map { SidebarRootCellViewModel(node: $0) }
-        return children.sorted { $0.node.name < $1.node.name }
+        node.displayOrderedChildren.map { SidebarRootCellViewModel(node: $0) }
     }()
 
     /// The unfiltered child list. The root filter pipeline

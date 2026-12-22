@@ -11,6 +11,9 @@
       location = "group:../MachOKernelCache">
    </FileRef>
    <FileRef
+      location = "group:../MachOExclaveKit">
+   </FileRef>
+   <FileRef
       location = "group:../MachOObjCSection">
    </FileRef>
    <FileRef

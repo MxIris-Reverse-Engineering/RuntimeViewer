@@ -324,12 +324,12 @@ public actor RuntimeEngine {
     private var forwardsToServiceProcess: Bool
 
     /// Whether a credential moves `source`'s work into another process. Only
-    /// `.local`, `.file`, `.frameworkInstance` and `.driverKitCache` are
-    /// identities rather than transports; every other source names its
-    /// transport through `remoteRole`.
+    /// `.local`, `.file`, `.frameworkInstance`, `.driverKitCache`,
+    /// `.kernelCache` and `.exclaveKitCache` are identities rather than
+    /// transports; every other source names its transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache:
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache:
             return true
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             return false
@@ -379,11 +379,11 @@ public actor RuntimeEngine {
         pushesRuntimeData: Bool = true,
         bookmarkScope: RuntimeBookmarkScope? = nil,
     ) {
-        // A file, frameworks loaded into an instance, or this Mac's DriverKit
-        // shared cache: the work happens in a process of its own from the
-        // moment the engine exists.
+        // A file, frameworks loaded into an instance, or one of this Mac's
+        // on-demand system caches: the work happens in a process of its own
+        // from the moment the engine exists.
         let worksInAnotherProcess = switch source {
-        case .file, .frameworkInstance, .driverKitCache, .kernelCache: true
+        case .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache: true
         default: false
         }
         self.init(

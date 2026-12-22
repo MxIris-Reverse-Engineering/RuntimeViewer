@@ -1,7 +1,7 @@
 {
   "name": "runtime-viewer",
-  "version": "1.10.0",
-  "description": "Teaches coding agents to drive runtime-viewer-cli: Objective-C, Swift and C++ interfaces, class hierarchies and member addresses read from a live runtime or this Mac's DriverKit / Kernel cache — this Mac, Mac Catalyst, DriverKit, Kernel (official builds), attached processes and Bonjour peers.",
+  "version": "1.11.0",
+  "description": "Teaches coding agents to drive runtime-viewer-cli: Objective-C, Swift and C++ interfaces, class hierarchies and member addresses read from a live runtime or this Mac's DriverKit / Kernel / ExclaveKit cache — this Mac, Mac Catalyst, DriverKit, Kernel, ExclaveKit (official builds), attached processes and Bonjour peers.",
   "author": {
     "name": "MxIris-Reverse-Engineering",
     "url": "https://github.com/MxIris-Reverse-Engineering"

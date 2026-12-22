@@ -267,7 +267,7 @@ public class SidebarRootViewModel: ViewModel<SidebarRootRoute> {
     /// paths, so "Show in Finder" does not apply to them.
     package static func isOnThisMac(_ source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .remote, .localSocket, .file, .frameworkInstance, .driverKitCache:
+        case .local, .remote, .localSocket, .file, .frameworkInstance, .driverKitCache, .exclaveKitCache:
             return true
         case .injectedTCP, .directTCP, .bonjour, .kernelCache:
             return false

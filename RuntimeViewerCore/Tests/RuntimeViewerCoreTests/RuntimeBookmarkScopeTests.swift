@@ -23,6 +23,7 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             .frameworkInstance(path: "/tmp/Example.framework"),
             .driverKitCache,
             .kernelCache,
+            .exclaveKitCache,
         ]
 
         for identity in identities {
@@ -38,6 +39,9 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
         #expect(RuntimeBookmarkScope.recovered(from: .driverKitCache) == .identified(.driverKitCache))
         #expect(RuntimeBookmarkScope.Identity.kernelCache.rawValue == "v1:kernelCache::")
         #expect(RuntimeBookmarkScope.recovered(from: .kernelCache) == .identified(.kernelCache))
+        #expect(RuntimeBookmarkScope.Identity.exclaveKitCache.rawValue == "v1:exclaveKitCache::")
+        #expect(RuntimeBookmarkScope.Identity(rawValue: "v1:exclaveKitCache::") == .exclaveKitCache)
+        #expect(RuntimeBookmarkScope.recovered(from: .exclaveKitCache) == .identified(.exclaveKitCache))
         #expect(
             RuntimeBookmarkScope.Identity
                 .remote(identifier: "com.RuntimeViewer.RuntimeSource.MacCatalyst", role: .client)
@@ -137,6 +141,8 @@ struct RuntimeBookmarkScopeIdentityRawValueTests {
             "v1:driverKitCache::something",            // driverKitCache carries no remainder
             "v1:kernelCache:client:",                  // kernelCache carries no role
             "v1:kernelCache::something",               // kernelCache carries no remainder
+            "v1:exclaveKitCache:client:",              // exclaveKitCache carries no role
+            "v1:exclaveKitCache::something",           // exclaveKitCache carries no remainder
             "v1:remote:client:",                       // empty identifier
             "v1:directTCP:client:notaport:host",       // non-numeric port
             "v1:directTCP:client:99999:host",          // port out of UInt16 range
@@ -195,6 +201,9 @@ struct RuntimeBookmarkScopeRecoveryTests {
                 from: .injectedTCP(name: "sharingd", host: "192.168.64.1", port: 51234, identifier: "TOKEN", role: .client)
             ) == .identified(.injectedTCP(identifier: "TOKEN", role: .client))
         )
+        #expect(RuntimeBookmarkScope.recovered(from: .driverKitCache) == .identified(.driverKitCache))
+        #expect(RuntimeBookmarkScope.recovered(from: .kernelCache) == .identified(.kernelCache))
+        #expect(RuntimeBookmarkScope.recovered(from: .exclaveKitCache) == .identified(.exclaveKitCache))
     }
 
     @Test("The display name never reaches a recovered non-Bonjour scope")

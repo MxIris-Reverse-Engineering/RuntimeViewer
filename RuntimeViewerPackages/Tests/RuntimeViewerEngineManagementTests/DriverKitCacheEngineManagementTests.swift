@@ -48,6 +48,7 @@ extension LocalEngineManagerSuites {
                     }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -77,6 +78,7 @@ extension LocalEngineManagerSuites {
                 macCatalystLaunching: nil,
                 driverKitCacheLaunching: .unavailable,
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -102,6 +104,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -150,6 +153,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -180,6 +184,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -232,6 +237,7 @@ extension LocalEngineManagerSuites {
                     credential: { _ in nil }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -277,6 +283,7 @@ extension LocalEngineManagerSuites {
                     credential: { _ in nil }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .live
             )
 
@@ -312,6 +319,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -344,6 +352,7 @@ extension LocalEngineManagerSuites {
                     credential: { _ in nil }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -376,6 +385,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -433,6 +443,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -460,6 +471,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -498,6 +510,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -540,6 +553,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 
@@ -580,6 +594,7 @@ extension LocalEngineManagerSuites {
                     credential: { file in try instances.credential(for: file) }
                 ),
                 kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 

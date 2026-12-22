@@ -139,10 +139,10 @@ public final class RuntimeEngineManager {
     /// reading it again. Only for ``FileReading/inThisProcess``.
     private var inProcessFileReadsBySource: [RuntimeSource: Task<RuntimeEngine, any Error>] = [:]
 
-    /// The built-in on-demand system cache engines (`.driverKitCache` and
-    /// `.kernelCache`) registered in `systemRuntimeEngines`. Each starts
-    /// suspended with no process running and is woken on demand when a window
-    /// switches to it or the CLI requests it.
+    /// The built-in on-demand system cache engines (`.driverKitCache`,
+    /// `.kernelCache`, and `.exclaveKitCache`) registered in
+    /// `systemRuntimeEngines`. Each starts suspended with no process running
+    /// and is woken on demand when a window switches to it or the CLI requests it.
     private var onDemandSystemCacheEnginesBySource: [RuntimeSource: RuntimeEngine] = [:]
 
     /// How the built-in DriverKit cache is located and served. Test seam.
@@ -150,6 +150,9 @@ public final class RuntimeEngineManager {
 
     /// How the built-in Kernel cache is located and served. Test seam.
     var kernelCacheLaunching: KernelCacheLaunching
+
+    /// How the built-in ExclaveKit shared cache is located and served. Test seam.
+    var exclaveKitCacheLaunching: ExclaveKitCacheLaunching
 
     /// Serializes on-demand in-process loading of each built-in system cache
     /// engine in a standalone CLI host that embeds no file service.
@@ -192,12 +195,18 @@ public final class RuntimeEngineManager {
         (activeOnDemandCacheDemandCountBySource[.kernelCache] ?? 0) > 0
     }
 
+    /// Whether any on-demand consumer (such as an in-flight CLI command) is
+    /// currently holding the built-in ExclaveKit cache engine.
+    public var hasActiveExclaveKitCacheDemand: Bool {
+        (activeOnDemandCacheDemandCountBySource[.exclaveKitCache] ?? 0) > 0
+    }
+
     private let onDemandSystemCacheDemandActivitySubject = PassthroughSubject<OnDemandSystemCacheDemandActivity, Never>()
 
     /// Fires when on-demand CLI usage of a built-in system cache engine
-    /// (DriverKit or Kernel) begins or finishes, so `RuntimeFileEngineParking`
-    /// never suspends an in-flight command and starts the grace period only
-    /// after the last command ends.
+    /// (DriverKit, Kernel, or ExclaveKit) begins or finishes, so
+    /// `RuntimeFileEngineParking` never suspends an in-flight command and
+    /// starts the grace period only after the last command ends.
     public var onDemandSystemCacheDemandActivity: AnyPublisher<OnDemandSystemCacheDemandActivity, Never> {
         onDemandSystemCacheDemandActivitySubject.eraseToAnyPublisher()
     }
@@ -450,12 +459,14 @@ public final class RuntimeEngineManager {
         macCatalystLaunching: MacCatalystLaunching? = .live,
         driverKitCacheLaunching: DriverKitCacheLaunching = .live,
         kernelCacheLaunching: KernelCacheLaunching = .live,
+        exclaveKitCacheLaunching: ExclaveKitCacheLaunching = .live,
         sharedCacheEligibility: RuntimeSharedCacheEligibility = .live
     ) {
         self.configuration = configuration
         self.macCatalystLaunching = macCatalystLaunching
         self.driverKitCacheLaunching = driverKitCacheLaunching
         self.kernelCacheLaunching = kernelCacheLaunching
+        self.exclaveKitCacheLaunching = exclaveKitCacheLaunching
         self.sharedCacheEligibility = sharedCacheEligibility
         self.sharedCachePartition = sharedCacheEligibility.sharesThisProcessSharedCache() ? RuntimeSharedCachePartition.current() : nil
         #log(.info,"RuntimeEngineManager initializing, local instance ID: \(RuntimeNetworkBonjour.localInstanceID, privacy: .public), configuration: \(String(describing: configuration), privacy: .public)")
@@ -782,6 +793,9 @@ public final class RuntimeEngineManager {
         if let kernelCacheFile = kernelCacheLaunching.locateCache() {
             registerOnDemandSystemCacheEngine(source: .kernelCache, file: kernelCacheFile)
         }
+        if let exclaveKitCacheFile = exclaveKitCacheLaunching.locateCache() {
+            registerOnDemandSystemCacheEngine(source: .exclaveKitCache, file: exclaveKitCacheFile)
+        }
         rebuildSections()
         guard macCatalystLaunching != nil else { return }
         // Not awaited: the handshake wait can run to its timeout when the
@@ -811,6 +825,8 @@ public final class RuntimeEngineManager {
             return try driverKitCacheLaunching.credential(file)
         case .kernelCache:
             return try kernelCacheLaunching.credential(file)
+        case .exclaveKitCache:
+            return try exclaveKitCacheLaunching.credential(file)
         default:
             return nil
         }
@@ -824,6 +840,11 @@ public final class RuntimeEngineManager {
     /// The built-in Kernel cache engine currently registered, if any. Test seam.
     var currentKernelCacheRuntimeEngine: RuntimeEngine? {
         onDemandSystemCacheEnginesBySource[.kernelCache]
+    }
+
+    /// The built-in ExclaveKit cache engine currently registered, if any. Test seam.
+    var currentExclaveKitCacheRuntimeEngine: RuntimeEngine? {
+        onDemandSystemCacheEnginesBySource[.exclaveKitCache]
     }
 
     /// Tears the Mac Catalyst engine down, if one is up, and brings it up
@@ -909,7 +930,8 @@ public final class RuntimeEngineManager {
         }
         macCatalystRuntimeEngine = macCatalystClientEngine
         // Keep the local Mac section order stable: My Mac, My Mac (Mac Catalyst),
-        // My Mac (DriverKit), then My Mac (Kernel), even though Catalyst connects asynchronously.
+        // My Mac (DriverKit), My Mac (Kernel), then My Mac (ExclaveKit), even
+        // though Catalyst connects asynchronously.
         if let firstOnDemandCacheIndex = systemRuntimeEngines.firstIndex(where: { isOnDemandSystemCacheEngine($0) }) {
             systemRuntimeEngines.insert(macCatalystClientEngine, at: firstOnDemandCacheIndex)
         } else {
@@ -2188,12 +2210,16 @@ public final class RuntimeEngineManager {
         if engine.source == .local || engine === macCatalystRuntimeEngine {
             return true
         }
-        // The DriverKit dyld shared cache and the kernelcache are completely
-        // disjoint from macOS / Mac Catalyst's dyld shared cache.
+        // The DriverKit dyld shared cache, kernelcache, and ExclaveKit dyld
+        // shared cache are completely disjoint from macOS / Mac Catalyst's
+        // dyld shared cache.
         if case .driverKitCache = engine.source {
             return false
         }
         if case .kernelCache = engine.source {
+            return false
+        }
+        if case .exclaveKitCache = engine.source {
             return false
         }
         // A framework instance is a native process of this app on this Mac,
@@ -2341,6 +2367,25 @@ extension RuntimeEngineManager {
 
         /// No built-in Kernel cache engine (off macOS, in open-source builds,
         /// or in tests that do not want one).
+        static let unavailable = Self(locateCache: { nil }, credential: { _ in nil })
+
+        // `live` is in RuntimeEngineManager+PlatformServices.swift.
+    }
+
+    /// How the built-in ExclaveKit dyld shared cache engine is located and read.
+    struct ExclaveKitCacheLaunching {
+        /// Returns the `RuntimeFile` for this machine's ExclaveKit dyld shared
+        /// cache, or `nil` when unavailable (including all open-source builds
+        /// and Macs without an ExclaveOS Cryptex volume) or unreadable.
+        var locateCache: @Sendable () -> RuntimeFile?
+
+        /// Credential for reading the cache in an instance of the app's file
+        /// service; `nil` in a process without a file service (such as the
+        /// standalone CLI host), where demand wakeup reads the cache in-process.
+        var credential: @MainActor (RuntimeFile) throws -> RuntimeConnectionCredential?
+
+        /// No built-in ExclaveKit cache engine (off macOS, in open-source
+        /// builds, on Macs without ExclaveOS, or in tests that do not want one).
         static let unavailable = Self(locateCache: { nil }, credential: { _ in nil })
 
         // `live` is in RuntimeEngineManager+PlatformServices.swift.
@@ -2555,10 +2600,10 @@ extension RuntimeEngineManager {
     }
 
     /// Acquires an on-demand lease on the built-in system cache engine for
-    /// `source` (`.driverKitCache` or `.kernelCache`), waking its file service
-    /// instance in the app (or reading the cache in-process in a standalone CLI
-    /// host) and holding off idle suspension until the caller invokes
-    /// ``endOnDemandCacheDemand(for:)``.
+    /// `source` (`.driverKitCache`, `.kernelCache`, or `.exclaveKitCache`),
+    /// waking its file service instance in the app (or reading the cache
+    /// in-process in a standalone CLI host) and holding off idle suspension
+    /// until the caller invokes ``endOnDemandCacheDemand(for:)``.
     ///
     /// Returns `nil` when this machine has no registered engine for `source`
     /// (in which case no lease is held). On error, the lease is rolled back
@@ -2627,6 +2672,21 @@ extension RuntimeEngineManager {
     /// Kernel-cache convenience for ``prepareOnDemandCacheEngine(for:)``.
     public func prepareKernelCacheEngine() async throws -> RuntimeEngine? {
         try await prepareOnDemandCacheEngine(for: .kernelCache)
+    }
+
+    /// ExclaveKit-cache convenience for ``beginOnDemandCacheDemand(for:)``.
+    public func beginExclaveKitCacheDemand() async throws -> RuntimeEngine? {
+        try await beginOnDemandCacheDemand(for: .exclaveKitCache)
+    }
+
+    /// ExclaveKit-cache convenience for ``endOnDemandCacheDemand(for:)``.
+    public func endExclaveKitCacheDemand(for engine: RuntimeEngine) {
+        endOnDemandCacheDemand(for: engine)
+    }
+
+    /// ExclaveKit-cache convenience for ``prepareOnDemandCacheEngine(for:)``.
+    public func prepareExclaveKitCacheEngine() async throws -> RuntimeEngine? {
+        try await prepareOnDemandCacheEngine(for: .exclaveKitCache)
     }
 
     private func releaseOnDemandCacheDemandCount(for engine: RuntimeEngine) {

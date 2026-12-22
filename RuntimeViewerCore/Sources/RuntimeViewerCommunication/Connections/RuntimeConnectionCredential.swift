@@ -21,7 +21,7 @@ public import HelperCommunication
 /// | `.bonjour` + `.client`          | `.bonjour(endpoint)`      | Required  |
 /// | `.remote` + `.client` (reconnect) | `.xpcServer(endpoint)` | Optional, enables direct reconnect |
 /// | `.remote` + `.client` run in an XPC service | `.xpcService(target)` | Optional; the embedded service replaces the helper daemon (the app's Mac Catalyst runtime) |
-/// | `.local`, `.file`, `.frameworkInstance`, `.driverKitCache` run in an XPC service | `.xpcService(target)` | Required to get a connection at all; the last three take a `.dedicatedInstance` |
+/// | `.local`, `.file`, `.frameworkInstance`, `.driverKitCache`, `.kernelCache`, `.exclaveKitCache` run in an XPC service | `.xpcService(target)` | Required to get a connection at all; all but `.local` take a `.dedicatedInstance` |
 /// | All other cases                 | `nil`                     | —         |
 public enum RuntimeConnectionCredential: Sendable {
     /// Bonjour endpoint resolved by service discovery.

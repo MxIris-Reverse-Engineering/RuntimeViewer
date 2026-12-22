@@ -107,6 +107,32 @@ struct ContentPlaceholderViewModelTests {
         #expect(await pollUntil { recorder.placeholders.last == .noSelection })
         #expect(recorder.placeholders.contains(.readingFile(named: RuntimeSource.kernelCache.description)))
     }
+
+    @Test("The ExclaveKit cache engine shows Reading My Mac (ExclaveKit) while connecting, then asks for a selection")
+    func exclaveKitCacheBeingReadSaysSo() async throws {
+        let (listener, endpoint) = try RuntimeXPCServiceListenerConnection.anonymous()
+        let host = RuntimeFileServiceHost(connection: listener)
+        let file = try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true"))
+        let engine = RuntimeEngine(source: .exclaveKitCache, engineID: "content-placeholder-test.exclavekit")
+        let recorder = PlaceholderRecorder()
+        let subscription = ContentPlaceholderViewModel.placeholders(for: engine).subscribeOnNext { placeholder in
+            recorder.record(placeholder)
+        }
+        defer {
+            subscription.dispose()
+            Task { await host.stop() }
+        }
+        let credential = RuntimeConnectionCredential.xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
+        let connecting = Task { try await engine.connect(credential: credential) }
+
+        #expect(await pollUntil { recorder.placeholders.last == .readingFile(named: RuntimeSource.exclaveKitCache.description) })
+
+        host.activate()
+        try await connecting.value
+
+        #expect(await pollUntil { recorder.placeholders.last == .noSelection })
+        #expect(recorder.placeholders.contains(.readingFile(named: RuntimeSource.exclaveKitCache.description)))
+    }
 }
 
 private final class PlaceholderRecorder: @unchecked Sendable {

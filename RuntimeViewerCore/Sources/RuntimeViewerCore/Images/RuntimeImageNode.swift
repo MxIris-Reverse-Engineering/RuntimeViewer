@@ -6,6 +6,7 @@ public final class RuntimeImageNode: Codable {
         case children
         case absolutePath
         case explicitPath = "imagePath"
+        case preservesChildOrder
     }
 
     public let name: String
@@ -13,6 +14,11 @@ public final class RuntimeImageNode: Codable {
     public private(set) weak var parent: RuntimeImageNode?
 
     public private(set) var children: [RuntimeImageNode] = []
+
+    /// Whether UI tree presentations should keep `children` in insertion order
+    /// (for example ExclaveCore `SYSTEM` before `APP` groups) instead of
+    /// sorting them alphabetically by `name`.
+    public let preservesChildOrder: Bool
 
     /// Explicit image identifier for non-filesystem entries (such as
     /// kernelcache bundle identifiers like `"com.apple.iokit.IOSurface"`).
@@ -32,21 +38,32 @@ public final class RuntimeImageNode: Codable {
         return directory + "/" + name
     }()
 
-    public init(_ name: String, parent: RuntimeImageNode? = nil, explicitPath: String? = nil) {
+    public init(_ name: String, parent: RuntimeImageNode? = nil, explicitPath: String? = nil, preservesChildOrder: Bool = false) {
         self.parent = parent
         self.name = name
         self.explicitPath = explicitPath
+        self.preservesChildOrder = preservesChildOrder
     }
 
     public var path: String { explicitPath ?? absolutePath.removeFirstPathComponent() }
 
     public var isLeaf: Bool { children.isEmpty }
 
-    public func child(named name: String) -> RuntimeImageNode {
+    /// Children in display order: insertion order when ``preservesChildOrder``
+    /// is `true`, otherwise sorted alphabetically by `name`.
+    public var displayOrderedChildren: [RuntimeImageNode] {
+        preservesChildOrder ? children : children.sorted { $0.name < $1.name }
+    }
+
+    @discardableResult
+    public func child(named name: String, explicitPath: String? = nil) -> RuntimeImageNode {
         if let existing = children.first(where: { $0.name == name }) {
+            if let explicitPath {
+                existing.explicitPath = explicitPath
+            }
             return existing
         }
-        let child = RuntimeImageNode(name, parent: self)
+        let child = RuntimeImageNode(name, parent: self, explicitPath: explicitPath)
         children.append(child)
         return child
     }
@@ -74,8 +91,7 @@ public final class RuntimeImageNode: Codable {
         }
         for path in imagePaths {
             if !path.isEmpty, !path.hasPrefix("/"), !path.contains("/") {
-                let leaf = root.child(named: path)
-                leaf.explicitPath = path
+                root.child(named: path, explicitPath: path)
                 continue
             }
             var current = root
@@ -101,6 +117,9 @@ public final class RuntimeImageNode: Codable {
         try container.encode(children, forKey: .children)
         try container.encode(absolutePath, forKey: .absolutePath)
         try container.encodeIfPresent(explicitPath, forKey: .explicitPath)
+        if preservesChildOrder {
+            try container.encode(true, forKey: .preservesChildOrder)
+        }
     }
 
     public required init(from decoder: Decoder) throws {
@@ -108,6 +127,7 @@ public final class RuntimeImageNode: Codable {
         self.name = try container.decode(String.self, forKey: .name)
         self.children = try container.decode([RuntimeImageNode].self, forKey: .children)
         self.explicitPath = try container.decodeIfPresent(String.self, forKey: .explicitPath)
+        self.preservesChildOrder = try container.decodeIfPresent(Bool.self, forKey: .preservesChildOrder) ?? false
 
         // Only assign when the payload actually carries a path. Leaving the lazy var
         // unmaterialized on the nil branch lets descendants of a node written without
@@ -129,6 +149,7 @@ extension RuntimeImageNode: Hashable {
             && leftNode.children == rightNode.children
             && leftNode.absolutePath == rightNode.absolutePath
             && leftNode.explicitPath == rightNode.explicitPath
+            && leftNode.preservesChildOrder == rightNode.preservesChildOrder
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -136,5 +157,6 @@ extension RuntimeImageNode: Hashable {
         hasher.combine(children)
         hasher.combine(absolutePath)
         hasher.combine(explicitPath)
+        hasher.combine(preservesChildOrder)
     }
 }

@@ -46,8 +46,8 @@ commit. A file's name is its page's (`Runtime-Sources.md`), links omit `.md`
 `RuntimeViewer-Distribution.xcworkspace` (release archives) hold this repository's four packages, its
 projects and the precompiled swift-syntax, and take every other package at the version their committed
 `Package.resolved` pins. **`RuntimeViewer-Local.xcworkspace` adds the local checkouts of MachOKit,
-MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache, swift-demangling,
-swift-disassembler, swift-semantic-string and swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those nine packages
+MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache, MachOExclaveKit, swift-demangling,
+swift-disassembler, swift-semantic-string and swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those ten packages
 everywhere in the graph: open it to build changes in them before they are pushed, and the Debug workspace
 to build against the pins; a project is open in one workspace at a time. Do not switch some manifests'
 local candidates on instead — the libraries' manifests still name the same packages by URL, and SwiftPM
@@ -55,23 +55,26 @@ rejects a package reached through both. Setup, its uncommitted lock file and `Ru
 `Documentations/Guides/LocalDependencies.md`.
 
 **Official and open-source builds**: cross references are built on the private package swift-disassembler
-behind RuntimeViewerCore's `SwiftDisassembler` trait (off by default), and Apple kernelcache / non-RTTI
+behind RuntimeViewerCore's `SwiftDisassembler` trait (off by default), Apple kernelcache / non-RTTI
 IOKit C++ support is built on the private package MachOKernelCache behind RuntimeViewerCore's independent
-`MachOKernelCache` trait (also off by default). The Debug, Distribution and Local workspaces are **official**:
-they contain `RuntimeViewerOfficialBuild`, a package that turns both traits on for the four local packages,
-so they resolve both private packages and build cross references and kernelcache support (the Tuist one too,
+`MachOKernelCache` trait (off by default), and Apple ExclaveCore bundle / ExclaveKit shared cache support
+is built on the private package MachOExclaveKit behind RuntimeViewerCore's independent `MachOExclaveKit`
+trait (also off by default). The Debug, Distribution and Local workspaces are **official**:
+they contain `RuntimeViewerOfficialBuild`, a package that turns all three traits on for the four local packages,
+so they resolve all three private packages and build cross references, kernelcache and Exclave support (the Tuist one too,
 below).
-**`RuntimeViewer.xcworkspace` is the open-source workspace**: both traits stay off, neither private package is
-ever resolved, and every cross-reference (`RuntimeCrossReferences.isAvailable`) and kernelcache
-(`RuntimeKernelCache.isAvailable`) entry is hidden; never add `RuntimeViewerOfficialBuild`,
-`swift-disassembler` or `MachOKernelCache` to it. Without read access `RunScript.sh` falls back to it (Debug)
+**`RuntimeViewer.xcworkspace` is the open-source workspace**: all three traits stay off, none of the private packages is
+ever resolved, and every cross-reference (`RuntimeCrossReferences.isAvailable`), kernelcache
+(`RuntimeKernelCache.isAvailable`) and Exclave (`RuntimeExclaveKit.isAvailable`) entry is hidden; never add `RuntimeViewerOfficialBuild`,
+`swift-disassembler`, `MachOKernelCache` or `MachOExclaveKit` to it. Without read access `RunScript.sh` falls back to it (Debug)
 and `UpdatePackagesScript.sh` stops before updating an official workspace; a check that only fails to reach
 GitHub is no proof of either, so `RunScript.sh` then builds the official workspace with a warning and
 `UpdatePackagesScript.sh` stops saying it could not connect (one shared check, kept alike in both);
 `ArchiveScript.sh` resolves with the system's git, as CI does, and fails an archive whose service plugin lacks
-either cross-reference analysis (`--verify-cross-references`) or kernelcache support (`--verify-kernel-cache`).
+cross-reference analysis (`--verify-cross-references`), kernelcache support (`--verify-kernel-cache`) or
+Exclave support (`--verify-exclave-kit`).
 CI builds the open-source configuration on every push to `next`. Background: proposals
-`cross-references-official-builds-only` and `kernelcache-support`.
+`cross-references-official-builds-only`, `kernelcache-support` and `exclave-support`.
 
 **Embedded non-macOS products**: the app embeds three products that are not macOS — the Mac Catalyst
 service (`RuntimeViewerCatalystService`), the Mac Catalyst helper (`RuntimeViewerCatalystHelper`) and the
@@ -102,7 +105,7 @@ with the decompiled evidence: `Documentations/ResolvedIssues/2026-10-14-xcode-vi
 ./RunScript.sh --update-packages   # refresh SPM pins before building
 ./RunScript.sh --dry-run           # print commands without running
 ./RunScript.sh --unoptimized-dependencies  # third-party packages -Onone too (default -O whole-module; Configurations/AGENTS.md)
-./RunScript.sh --open-source       # RuntimeViewer.xcworkspace (Debug), without cross references; own DerivedData
+./RunScript.sh --open-source       # RuntimeViewer.xcworkspace (Debug), without cross references, kernelcache or Exclave support; own DerivedData
 
 # Start another instance of the Debug build on Xcode 26.6's own SourceEditor frameworks, to compare
 # them with the reconstruction (needs System Integrity Protection off; RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md).
@@ -116,8 +119,10 @@ with the decompiled evidence: `Documentations/ResolvedIssues/2026-10-14-xcode-vi
 ./ArchiveScript.sh
 # Cut a full release (appcast + GitHub Release + commit docs/appcast.xml):
 ./ArchiveScript.sh --update-appcast --upload-to-github --commit-push --version-tag vX.Y.Z
-# Only the check every archive ends with: the app's service plugin carries cross references
+# Only the checks every archive ends with: the app's service plugin carries official-build capabilities
 ./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
+./ArchiveScript.sh --verify-kernel-cache <RuntimeViewer.app>
+./ArchiveScript.sh --verify-exclave-kit <RuntimeViewer.app>
 
 # Build RuntimeViewerServer XCFramework (all platforms)
 ./BuildRuntimeViewerServerXCFramework.sh
@@ -204,10 +209,10 @@ views). Which test goes where, how the suites stay off the user's real settings 
 they get an engine: `RuntimeViewerPackages/Tests/AGENTS.md`.
 
 **Run package tests in both configurations.** Without a trait a package builds the open-source
-configuration, and the tests that need cross-reference analysis or kernelcache support skip themselves; on a
-machine that can read the private packages, also pass `--traits SwiftDisassembler,MachOKernelCache` (or the
+configuration, and the tests that need cross-reference analysis, kernelcache or Exclave support skip themselves; on a
+machine that can read the private packages, also pass `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` (or the
 individual trait being changed) to both `swift build` and `swift test` (each of the four packages declares
-both traits, the other three only forward them to RuntimeViewerCore). That run writes the private packages'
+all three traits, the other three only forward them to RuntimeViewerCore). That run writes the private packages'
 pins into the package's `Package.resolved`, which must never pin them — SwiftPM fetches a pinned package even
 with the trait off, and the open-source build then fails to resolve — so `git checkout -- Package.resolved`
 afterwards.
@@ -237,8 +242,8 @@ Tuist generates it from `Tuist.swift`, `Workspace.swift`, `Tuist/Package.swift` 
 `RuntimeViewerUsingAppKit/Project.swift`; it builds the same targets from the same sources and the
 same xcconfig files, with the four local packages as source and the third-party dependencies taken
 from Tuist's local binary cache — all but MachOKitExtensions, MachOObjCSection, MachOSwiftSection,
-MachOKernelCache, swift-disassembler, swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
-too. It is an official build: `Tuist/Package.swift` turns both `SwiftDisassembler` and `MachOKernelCache` traits on for the four local
+MachOKernelCache, MachOExclaveKit, swift-disassembler, swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
+too. It is an official build: `Tuist/Package.swift` turns all three traits (`SwiftDisassembler`, `MachOKernelCache` and `MachOExclaveKit`) on for the four local
 packages, and Tuist (4.210.0) makes an enabled trait a compilation condition of the package's targets. **Releases, CI, `RunScript.sh`, `ArchiveScript.sh` and every
 other script use the native projects only**, and the generated files are gitignored.
 
@@ -255,7 +260,7 @@ open RuntimeViewer-Tuist.xcworkspace
   included, which `Tuist.swift` and `Tuist/ProjectDescriptionHelpers/LocalPackages.swift` repeat — and
   `./TuistScript.sh check` passes before it is committed; `check --build` also builds both workspaces
   and compares the two apps.
-- **`Tuist.swift` also lists every target of those seven third-party packages**
+- **`Tuist.swift` also lists every target of those eight third-party packages**
   (`sourceDependencyTargetNames`; the packages are `SOURCE_DEPENDENCIES` in `TuistScript.sh`). A pin
   move that adds or renames a target of theirs fails `check` until the list follows; a target left
   out goes into the binary cache.
@@ -336,8 +341,10 @@ the whole `TypeIndexing` product and finds the module a Swift type the SDK moved
 each module interface it generates once it has read it and generates two at a time: with `0.1.0` each service's
 SourceKitService grew to tens of GB, keeping every interface open. `0.1.0` was the first release; it needs
 swift-apinotes `0.3.0`, the first release whose Objective-C members are public.
-MachOKitExtensions is declared `from: "3.8.0"` in `RuntimeViewerCore`, the release MachOSwiftSection's `next`
-requires: `3.8.0` freezes a swept symbol table's offset index into the flat `SymbolRowOffsetTable` and keeps a
+MachOKitExtensions is declared `from: "3.10.0"` in `RuntimeViewerCore`: `3.10.0` adds section-based
+`__chain_fixups` and cross-BSS relative offset resolution for ExclaveCore compartments, `3.9.0` adds
+high-half kernel addresses, `FilesetImageLocator` and `CPlusPlusClassProviderRegistry` for kernelcache
+support, and `3.8.0` freezes a swept symbol table's offset index into the flat `SymbolRowOffsetTable` and keeps a
 single-row symbol table in one allocation, which MachOSwiftSection's compact symbol index reads (proposal 0127,
 `Documentations/Evolutions/0127-index-memory-slimming.md`). `3.7.2` answers the slots an `LC_DYLD_INFO` rebase
 stream rebases. `3.7.0` added `DependencyTraversal.directAndReexported`, which its accessor-thunk reader looks bound
@@ -361,7 +368,10 @@ removed modules had, so it needs a MachOSwiftSection `next` from after their rem
 (`MxIris-Reverse-Engineering`, private) likewise follows `branch: "main"` in `RuntimeViewerCore` until its
 first tag, behind the independent `MachOKernelCache` trait: it unpacks Apple kernelcaches (`IMG4` / `IM4P` /
 `LZFSE` / `complzss` / `MH_FILESET`), locates this Mac's active Preboot kernelcache and recovers non-RTTI
-IOKit `OSMetaClass` hierarchies and virtual tables. The official workspaces' lock files pin the private
+IOKit `OSMetaClass` hierarchies and virtual tables. MachOExclaveKit (`MxIris-Reverse-Engineering`, private)
+likewise follows `branch: "main"` in `RuntimeViewerCore` until its first tag, behind the independent
+`MachOExclaveKit` trait: it unpacks ExclaveCore bundles (`IMG4` / `IM4P(excl)` / `BUND`), locates host or
+offline ExclaveKit shared caches and detects encrypted `AEA1` archives. The official workspaces' lock files pin the private
 packages; **the package-level `Package.resolved` files must not** (see *Testing*).
 SwiftyXPC (the `MxIris-macOS-Library-Forks` fork) is declared `from: "0.5.106"`, the first release with
 connections to an instance of an embedded service of their own (`ConnectionType.remoteServiceInstance`, which

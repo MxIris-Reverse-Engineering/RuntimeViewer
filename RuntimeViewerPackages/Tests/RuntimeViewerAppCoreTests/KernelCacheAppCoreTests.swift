@@ -39,6 +39,7 @@ struct KernelCacheAppCoreTests {
                     .xpcService(.anonymousListener(endpoint.carryingLaunchPayload(try RuntimeFileService.launchPayload(for: file))))
                 }
             ),
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         await manager.launchSystemRuntimeEngines()
@@ -108,6 +109,7 @@ struct KernelCacheAppCoreTests {
                 locateCache: { kernelCacheFile },
                 credential: { _ in nil }
             ),
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess
@@ -159,6 +161,7 @@ struct KernelCacheAppCoreTests {
                 locateCache: { stubFile },
                 credential: { _ in nil }
             ),
+            exclaveKitCacheLaunching: .unavailable,
             sharedCacheEligibility: .unavailable
         )
         manager.fileReading = .inThisProcess

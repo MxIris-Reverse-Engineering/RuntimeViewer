@@ -173,6 +173,22 @@ jobs:
             url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/MachOKernelCache".insteadOf \
             "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
 
+      - name: Allow reading MachOExclaveKit
+        # Official builds also resolve the private package MachOExclaveKit, which carries
+        # ExclaveCore bundle unpacking and ExclaveKit shared cache support. Uses
+        # MACHOEXCLAVEKIT_READ_TOKEN when set and falls back to SWIFT_DISASSEMBLER_READ_TOKEN
+        # when one org-scoped token covers all private packages.
+        env:
+          TOKEN: ${{ secrets.MACHOEXCLAVEKIT_READ_TOKEN || secrets.SWIFT_DISASSEMBLER_READ_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::The secret MACHOEXCLAVEKIT_READ_TOKEN (or SWIFT_DISASSEMBLER_READ_TOKEN) is missing or empty. Official builds resolve the private repository MxIris-Reverse-Engineering/MachOExclaveKit; give this repository a fine-grained token with read access to its contents."
+            exit 1
+          fi
+          git config --global \
+            url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/MachOExclaveKit".insteadOf \
+            "https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
@@ -238,7 +254,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/notary_keys"
           # Drop the git rules that carry private-package read tokens. Each rule's name holds the
           # token, so find it by what it rewrites instead of rebuilding it from the secret.
-          for private_repo in swift-disassembler MachOKernelCache; do
+          for private_repo in swift-disassembler MachOKernelCache MachOExclaveKit; do
             git config --global --name-only --get-regexp \
               "^url\..*@github\.com/MxIris-Reverse-Engineering/${private_repo}\.insteadof$" \
               | sed 's/\.insteadof$//' \

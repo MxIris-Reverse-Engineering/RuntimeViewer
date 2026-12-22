@@ -184,11 +184,13 @@ struct SourceCommandTests {
         SourceSelector.local,
         .macCatalyst,
         .driverKit,
+        .kernel,
+        .exclaveKit,
         .engine(identifier: "engine.mirrored"),
     ])
     func detachRefusesOtherKinds(selector: SourceSelector) async {
         let catalog = StaticSourceCatalog(snapshot: .grouping(
-            systemEngines: [TestEngines.local(), TestEngines.catalyst(), TestEngines.driverKit()],
+            systemEngines: [TestEngines.local(), TestEngines.catalyst(), TestEngines.driverKit(), TestEngines.kernel(), TestEngines.exclaveKit()],
             mirroredEngines: [TestEngines.mirrored(name: "Finder")]
         ))
         let resolver = makeResolver(catalog: catalog, attacher: nil)

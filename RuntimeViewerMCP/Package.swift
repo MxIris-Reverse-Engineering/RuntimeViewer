@@ -78,6 +78,12 @@ let package = Package(
             name: "MachOKernelCache",
             description: "Forwards RuntimeViewerCore's MachOKernelCache trait, for `swift test --traits MachOKernelCache`."
         ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOExclaveKit` here builds Exclave support.
+        .trait(
+            name: "MachOExclaveKit",
+            description: "Forwards RuntimeViewerCore's MachOExclaveKit trait, for `swift test --traits MachOExclaveKit`."
+        ),
     ],
     dependencies: [
         .package(
@@ -86,6 +92,7 @@ let package = Package(
                 .defaults,
                 .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"])),
                 .trait(name: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .trait(name: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
             ]
         ),
         .package(path: "../RuntimeViewerPackages"),

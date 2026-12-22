@@ -19,7 +19,32 @@ extension RuntimeEngine {
             hostName: RuntimeNetworkBonjour.localHostName,
         )
     ) throws {
-        let catalog = try RuntimeFileImageCatalog(file: file)
+        try self.init(
+            reading: file,
+            source: source,
+            engineID: engineID,
+            hostInfo: hostInfo,
+            exclaveBundleCacheDirectory: nil,
+            hostExclaveKitCacheURLProvider: { RuntimeExclaveKit.hostCacheURL() }
+        )
+    }
+
+    init(
+        reading file: RuntimeFile,
+        source: RuntimeSource? = nil,
+        engineID: String = UUID().uuidString,
+        hostInfo: RuntimeHostInfo = RuntimeHostInfo(
+            hostID: RuntimeNetworkBonjour.localInstanceID,
+            hostName: RuntimeNetworkBonjour.localHostName,
+        ),
+        exclaveBundleCacheDirectory: URL?,
+        hostExclaveKitCacheURLProvider: () -> URL? = { RuntimeExclaveKit.hostCacheURL() }
+    ) throws {
+        let catalog = try RuntimeFileImageCatalog(
+            file: file,
+            exclaveBundleCacheDirectory: exclaveBundleCacheDirectory,
+            hostExclaveKitCacheURLProvider: hostExclaveKitCacheURLProvider
+        )
         guard let placeholderPath = catalog.imagePaths().first,
               let placeholderImage = catalog.machO(forImagePath: placeholderPath)
         else {

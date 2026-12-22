@@ -172,7 +172,7 @@ extension RuntimeEngine {
             throw RuntimeCrossReferenceError.unavailableInThisBuild
         }
         switch source {
-        case .file, .driverKitCache, .kernelCache:
+        case .file, .driverKitCache, .kernelCache, .exclaveKitCache:
             throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
         default:
             return

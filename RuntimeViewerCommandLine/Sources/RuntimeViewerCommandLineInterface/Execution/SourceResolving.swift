@@ -13,8 +13,8 @@ public protocol SourceResolving: Sendable {
     func resolve(_ selector: SourceSelector) async throws -> RuntimeEngine
 
     /// Resolves `selector` and retains any on-demand lease (such as holding off
-    /// the app host's DriverKit idle-suspension timer while a command runs)
-    /// until ``release(_:)`` is called.
+    /// the app host's DriverKit, Kernel, or ExclaveKit idle-suspension timer
+    /// while a command runs) until ``release(_:)`` is called.
     func acquire(_ selector: SourceSelector) async throws -> RuntimeEngine
 
     /// Releases a lease previously obtained from ``acquire(_:)``. Must be

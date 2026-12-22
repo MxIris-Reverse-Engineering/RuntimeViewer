@@ -118,4 +118,15 @@ struct InjectionTargetLocationTests {
             return
         }
     }
+
+    @Test("The ExclaveKit shared cache has no processes to inject into")
+    func exclaveKitCacheCannotInject() async {
+        let exclaveKitEngine = engine(for: .exclaveKitCache)
+        #expect(!exclaveKitEngine.injectionTargetsRunOnThisMachine)
+        let availability = await exclaveKitEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .exclaveKitCache, got \(availability)")
+            return
+        }
+    }
 }
