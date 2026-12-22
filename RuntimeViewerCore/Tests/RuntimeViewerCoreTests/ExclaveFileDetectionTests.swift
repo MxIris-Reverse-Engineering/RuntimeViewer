@@ -35,6 +35,17 @@ struct ExclaveFileDetectionTests {
         try Data([0x41, 0x45, 0x41]).write(to: shortFileURL)
         #expect(!RuntimeExclaveKit.isEncryptedAppleArchive(at: shortFileURL))
         #expect(!RuntimeExclaveKit.isEncryptedAppleArchive(at: temporaryDirectory))
+
+        // Named pipes (FIFO) are rejected without blocking in both official and open-source probes.
+        let namedPipeURL = temporaryDirectory.appendingPathComponent("exclave-probe.fifo", isDirectory: false)
+        #expect(mkfifo(namedPipeURL.path, 0o600) == 0)
+        #expect(!RuntimeExclaveKit.isEncryptedAppleArchive(at: namedPipeURL))
+        do {
+            _ = try RuntimeFile(contentsOf: namedPipeURL)
+            Issue.record("expected FIFO named pipe to be rejected without blocking")
+        } catch is RuntimeFileError {
+            // Expected non-blocking rejection.
+        }
     }
 
     @Test("Mach-O files, bundles, and folders built for ExclaveKit platforms set isExclaveKitBinary while other platforms do not")

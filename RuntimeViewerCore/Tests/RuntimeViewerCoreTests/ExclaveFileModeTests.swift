@@ -254,6 +254,8 @@ struct ExclaveFileModeTests {
             let systemGroup = rootNode.children[0]
             #expect(systemGroup.parent === rootNode)
             #expect(!systemGroup.isLeaf)
+            #expect(systemGroup.path == "SYSTEM")
+            #expect(!systemGroup.path.hasPrefix("/"))
             #expect(systemGroup.children.map(\.name) == ["kernel"])
             #expect(systemGroup.children.map(\.path) == ["SYSTEM/kernel"])
             #expect(systemGroup.children[0].parent === systemGroup)
@@ -262,6 +264,8 @@ struct ExclaveFileModeTests {
             let applicationGroup = rootNode.children[1]
             #expect(applicationGroup.parent === rootNode)
             #expect(!applicationGroup.isLeaf)
+            #expect(applicationGroup.path == "APP")
+            #expect(!applicationGroup.path.hasPrefix("/"))
             #expect(applicationGroup.children.map(\.name) == entry.expectedApplicationNames)
             #expect(applicationGroup.children.map(\.path) == entry.expectedApplicationNames.map { "APP/\($0)" })
             for leafNode in applicationGroup.children {

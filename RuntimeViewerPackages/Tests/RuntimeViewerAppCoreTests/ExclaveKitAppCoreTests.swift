@@ -471,6 +471,78 @@ struct ExclaveKitAppCoreTests {
         #expect(wordCloudViewModel.imageName == "roottask")
         #expect(wordCloudViewModel.windowSubtitle == "roottask")
     }
+
+    @Test("ExclaveCore two-level tree keeps SYSTEM before APP in sidebar cells and batch export tree")
+    func exclaveCoreTreePreservesSystemBeforeAppInSidebarAndBatchExport() {
+        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p")
+        let systemGroup = rootNode.child(named: "SYSTEM", explicitPath: "SYSTEM")
+        systemGroup.child(named: "kernel", explicitPath: "SYSTEM/kernel")
+        let applicationGroup = rootNode.child(named: "APP", explicitPath: "APP")
+        applicationGroup.child(named: "pmm_exclave", explicitPath: "APP/pmm_exclave")
+        applicationGroup.child(named: "roottask", explicitPath: "APP/roottask")
+        applicationGroup.child(named: "sharedcache", explicitPath: "APP/sharedcache")
+
+        let sidebarRootCell = SidebarRootCellViewModel(node: rootNode)
+        #expect(sidebarRootCell.children.map(\.node.name) == ["SYSTEM", "APP"])
+
+        var exportedImageNodes: [BatchExportingImageTreeNode] = []
+        let batchExportRoot = BatchExportingImageTreeNode(rootImageNode: rootNode, imageNodes: &exportedImageNodes)
+        #expect(batchExportRoot.allChildren.map(\.name) == ["SYSTEM", "APP"])
+        #expect(exportedImageNodes.map(\.imagePath) == ["SYSTEM/kernel", "APP/pmm_exclave", "APP/roottask", "APP/sharedcache"])
+    }
+
+    @Test("Offline unregistered sibling ExclaveKit cache appears checked in Dependency Cache choices and stays selectable after switching to None")
+    func offlineUnregisteredSiblingExclaveKitCacheAppearsCheckedAndReselectable() async throws {
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExclaveKitAppCoreTests-Sibling-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let dyldDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/dyld", isDirectory: true)
+        let frameworkDirectory = temporaryDirectory
+            .appendingPathComponent("System/ExclaveKit/System/Library/PrivateFrameworks/SampleExclave.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: dyldDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworkDirectory, withIntermediateDirectories: true)
+
+        let siblingCacheURL = dyldDirectory.appendingPathComponent("dyld_shared_cache_arm64e", isDirectory: false)
+        try Data("dyld_v1  arm64e\0".utf8).write(to: siblingCacheURL)
+        let frameworkBinaryURL = frameworkDirectory.appendingPathComponent("SampleExclave", isDirectory: false)
+        try Data(repeating: 0, count: 16).write(to: frameworkBinaryURL)
+
+        let pairedFile = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: .dyldSharedCache(siblingCacheURL),
+            platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+            displayName: "SampleExclave",
+            isExclaveKitBinary: true
+        )
+        let manager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { pairedFile },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        await manager.launchSystemRuntimeEngines()
+        let engine = try #require(manager.currentExclaveKitCacheRuntimeEngine)
+
+        let choices = RuntimeFileDependencyCaches.choices(
+            for: engine,
+            runtimeEngineManager: manager,
+            settings: .preview,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false
+        )
+        let siblingChoice = choices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
+        #expect(siblingChoice != nil, "unregistered offline sibling ExclaveKit cache must appear in choices")
+        #expect(siblingChoice?.isCurrent == true)
+    }
 }
 
 private final class ExclavePlaceholderRecorder: @unchecked Sendable {
