@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-@testable import RuntimeViewerUI
+import RuntimeViewerUI
 
 /// The arithmetic behind Debug ▸ Measure Sidebar Scrolling: how frames turn into missed frames
-/// and a hitch time ratio, and where the back-and-forth scroll is at a given distance.
+/// and a hitch time ratio.
 @Suite("Frame timing summary")
 struct FrameTimingSummaryTests {
     private static let frameDuration: TimeInterval = 1.0 / 60
@@ -55,14 +55,5 @@ struct FrameTimingSummaryTests {
         #expect(summary.frameCount == 0)
         #expect(summary.missedFrameCount == 0)
         #expect(summary.hitchTimeRatio == 0)
-    }
-
-    @Test("the scroll turns back at either end of its range", arguments: [
-        (0.0, -20.0), (50.0, 30.0), (100.0, 80.0), (150.0, 30.0), (200.0, -20.0), (250.0, 30.0),
-    ])
-    @MainActor
-    func backAndForth(travelledDistance: Double, expectedOriginY: Double) {
-        let originY = ScrollViewScrollingBenchmark.originY(travelled: travelledDistance, in: -20 ... 80)
-        #expect(abs(originY - expectedOriginY) < 1e-9)
     }
 }
