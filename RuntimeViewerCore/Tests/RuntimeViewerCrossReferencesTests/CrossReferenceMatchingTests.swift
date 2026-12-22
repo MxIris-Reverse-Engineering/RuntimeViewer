@@ -81,6 +81,23 @@ struct CrossReferenceMatchingTests {
         #expect(ObjectiveCSendMatching.precision(ofSendWith: .classLiteral("NSWindow"), isSuperSend: false, from: [], to: instanceMethod) == nil)
     }
 
+    @Test("An inferred instance receiver matches instance methods and never class methods")
+    func inferredInstanceReceivers() {
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .instance(kindOf: "NSWindow"), isSuperSend: false, from: [], to: instanceMethod) == .exact)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .instance(kindOf: "NSPanel"), isSuperSend: false, from: [], to: instanceMethod) == .matchedBySelector)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .instance(kindOf: "NSWindow"), isSuperSend: false, from: [], to: classMethod) == nil)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .instance(kindOf: "NSObject"), isSuperSend: false, from: [], to: rootInstanceMethod) == .exact)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .instance(kindOf: "NSWindow"), isSuperSend: false, from: [], to: rootInstanceMethod) == .matchedBySelector)
+    }
+
+    @Test("An inferred class object receiver matches class methods and root instance methods")
+    func inferredClassObjectReceivers() {
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .classObject(kindOf: "NSWindow"), isSuperSend: false, from: [], to: classMethod) == .exact)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .classObject(kindOf: "NSPanel"), isSuperSend: false, from: [], to: classMethod) == .matchedBySelector)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .classObject(kindOf: "NSWindow"), isSuperSend: false, from: [], to: instanceMethod) == nil)
+        #expect(ObjectiveCSendMatching.precision(ofSendWith: .classObject(kindOf: "NSWindow"), isSuperSend: false, from: [], to: rootInstanceMethod) == .matchedBySelector)
+    }
+
     @Test("An unknown receiver matches by selector")
     func unknownReceiver() {
         #expect(ObjectiveCSendMatching.precision(ofSendWith: .unknown, isSuperSend: false, from: [], to: instanceMethod) == .matchedBySelector)
@@ -93,9 +110,13 @@ struct CrossReferenceMatchingTests {
         #expect(ObjectiveCSendMatching.precision(ofSendWith: .unknown, isSuperSend: true, from: sender("+[NSPanel initialize]"), to: instanceMethod) == nil)
     }
 
-    @Test("The receiver's class is the literal's, or the sending method's for self")
+    @Test("The receiver's class is the literal's, the inferred receiver's, or the sending method's for self")
     func receiverClassNames() {
         #expect(ObjectiveCSendMatching.receiverClassName(of: .classLiteral("NSWindow"), isSuperSend: false, from: []) == "NSWindow")
+        #expect(ObjectiveCSendMatching.receiverClassName(of: .instance(kindOf: "NSView"), isSuperSend: false, from: []) == "NSView")
+        #expect(ObjectiveCSendMatching.receiverClassName(of: .classObject(kindOf: "NSView"), isSuperSend: false, from: []) == "NSView")
+        #expect(ObjectiveCSendMatching.receiverClassName(of: .instance(kindOf: "NSView"), isSuperSend: true, from: []) == nil)
+        #expect(ObjectiveCSendMatching.receiverClassName(of: .classObject(kindOf: "NSView"), isSuperSend: true, from: []) == nil)
         #expect(ObjectiveCSendMatching.receiverClassName(of: .methodReceiver, isSuperSend: false, from: sender("-[NSPanel becomeKeyWindow]")) == "NSPanel")
         #expect(ObjectiveCSendMatching.receiverClassName(of: .methodReceiver, isSuperSend: true, from: sender("-[NSPanel becomeKeyWindow]")) == nil)
     }

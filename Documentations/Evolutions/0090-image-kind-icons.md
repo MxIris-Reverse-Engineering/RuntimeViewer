@@ -2,7 +2,7 @@
 
 - **状态**: Implemented
 - **创建日期**: 2026-11-14
-- **最后更新**: 2026-11-14
+- **最后更新**: 2026-12-22
 
 ## 摘要
 
@@ -63,6 +63,7 @@ macOS 15 那一代的模板、App 里已有的 `inject` 符号就是 v6；按 ma
 | XPC service | 产品类型 `com.apple.product-type.xpc-service` | `wrench.and.screwdriver.fill` | `doc-steel`：Display P3 98, 127, 147，深色 sRGB 183, 213, 235，不是系统色 |
 | 系统扩展 | 产品类型 `com.apple.product-type.system-extension` | `doc-system.extension` | `doc-lightBlue` |
 | 内核扩展 | `com.apple.kernel-extension` | `doc-kext` | `doc-lightBlue` |
+| 内核（kernelcache 里的 `com.apple.kernel`，2026-12-22 加） | 没有 | 系统的 `atom` | `doc-lightBlue`，与内核扩展一样 |
 | 偏好设置面板 | `com.apple.systempreference.prefpane` | `switch.2` | `doc-lightBlue` |
 | 屏保 | `com.apple.systempreference.screen-saver` | `sparkles` | `doc-lightBlue` |
 | dylib | `com.apple.mach-o-dylib` | `building.columns.fill` | `doc-steel` |
@@ -119,3 +120,4 @@ target 共用。
 | 2026-11-14 | 实现完成，落地为 0090 | 用户在 App 里看过。不另写使用指南或实现说明：种类、符号与颜色都在 `RuntimeImageKind` 一处，各处该用 `icon` 还是 `coloredIcon` 已写在它的文档注释和 `RuntimeViewerPackages/Sources/AGENTS.md` 里。没有新术语。没做的验证：v6 符号没在 macOS 15 上实测（依据见上）；iOS 侧栏只加了一行着色，没编 iOS |
 | 2026-11-14 | framework 自己的二进制算 dylib；其他二进制换成 Xcode 给可执行文件的 `terminal.fill` 与 `labelColor`，不再是 `doc.fill` 与强调色 | 用户问树里 framework 下面的二进制该用什么图标、Xcode 的 module 合不合适。查 DVTUserInterfaceKit 的图标表发现前面「其他二进制 Xcode 没有专门的图标」不对：`public.executable` 配的是 `terminal.fill` 与 `doc-text`。但 framework 的二进制画成命令行工具不对味，它实际是动态库；module 在 Xcode 里表示模块、不表示文件。用户选择按所在的包区分：与所在 framework 同名的算 dylib，其余照 Xcode 用 `terminal.fill` |
 | 2026-11-14 | 推翻上一行：只有 `.dylib` 画 dylib，其余文件（有没有扩展名）都画 Xcode 给普通文件的 `doc` 与钢灰；`.appex`、`.xpc`、`.systemextension`、`.prefPane`、`.saver` 各自成一种，用 Xcode 给它们的图标；bundle 后缀改成从四处镜像路径统计出的明确清单（约九十种），不在清单里的是文件夹；叶子先按文件判断，名字像 bundle 也是文件 | 用户在 App 里看过上一版后要求：dylib 图标只给 `.dylib`，没后缀的用普通文件的图标；`.xpc` 原先归进 bundle、没有自己的图标；要把镜像路径上出现的后缀全部列出来补齐。选明确清单而不按目录形状自动判断，是因为统计里反向域名的目录（`fr.whitebox.packages`）也直接装着二进制，按形状会误判 |
+| 2026-12-22 | 新增 `kernel` 一种：kernelcache 里的 `com.apple.kernel` 画系统的 `atom`，浅蓝 | 用户要求内核有自己的图标，原来它和普通文件一样画 `doc`。Xcode 没有给内核的图标，只能自己选：`atom` 取「核」的意思，与旁边的内核扩展同色、形状一眼能分开；没有采用的两种是橙色的内核扩展芯片（只靠颜色区分）和 `gearshape.fill`（容易看成设置）。只认 kernelcache 里的这一项，ExclaveCore 包的 `SYSTEM/kernel` 与单独打开的内核文件照旧画 `doc` |

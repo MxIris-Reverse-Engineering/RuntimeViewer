@@ -16,7 +16,8 @@ extension RuntimeImageKind {
     /// `folder.fill` for a folder, `e.circle.fill` for an app extension, `wrench.and.screwdriver.fill`
     /// for an XPC service, `switch.2` for a preference pane, `sparkles` for a screen saver,
     /// `building.columns.fill` for a dynamic library, and `doc` — Xcode's for any file it has no other
-    /// icon for (`public.item`) — for any other image. A view that can tint a template draws it in
+    /// icon for (`public.item`) — for any other image. The kernel alone is not Xcode's, which has no
+    /// icon for one: it is the system's `atom`. A view that can tint a template draws it in
     /// `iconColor`, which a selected row turns white as Xcode's does; a view that draws an image as it
     /// is takes `coloredIcon`.
     public var icon: NSUIImage {
@@ -29,6 +30,7 @@ extension RuntimeImageKind {
         case .xpcService: Self.xpcServiceIcon
         case .systemExtension: Self.systemExtensionIcon
         case .kernelExtension: Self.kernelExtensionIcon
+        case .kernel: Self.kernelIcon
         case .preferencePane: Self.preferencePaneIcon
         case .screenSaver: Self.screenSaverIcon
         case .dynamicLibrary: Self.dynamicLibraryIcon
@@ -41,10 +43,10 @@ extension RuntimeImageKind {
     /// framework, Xcode's steel for an XPC service (the product type `com.apple.product-type.xpc-service`),
     /// a dynamic library (`com.apple.mach-o-dylib`) and any other image (`public.item`), and the
     /// secondary label colour for an app — Xcode gives an app's icon no colour of its own and draws it
-    /// in that one.
+    /// in that one. The kernel, which Xcode has no icon for, takes the kernel extensions' colour.
     public var iconColor: NSUIColor {
         switch self {
-        case .folder, .bundle, .applicationExtension, .systemExtension, .kernelExtension, .preferencePane, .screenSaver:
+        case .folder, .bundle, .applicationExtension, .systemExtension, .kernelExtension, .kernel, .preferencePane, .screenSaver:
             Self.xcodeLightBlue
         case .framework:
             .systemYellow
@@ -83,6 +85,7 @@ extension RuntimeImageKind {
     private static let xpcServiceIcon = SystemSymbol.wrenchAndScrewdriverFill.image
     private static let systemExtensionIcon = CustomSymbol.systemExtension.image
     private static let kernelExtensionIcon = CustomSymbol.kernelExtension.image
+    private static let kernelIcon = SystemSymbol.atom.image
     private static let preferencePaneIcon = SystemSymbol.switch2.image
     private static let screenSaverIcon = SystemSymbol.sparkles.image
     private static let dynamicLibraryIcon = SystemSymbol.buildingColumnsFill.image

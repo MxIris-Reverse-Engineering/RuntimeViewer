@@ -2,13 +2,13 @@
 
 RuntimeViewer 可以不运行任何东西，直接从磁盘读一个 Mach-O 文件、一个 `.app` / `.framework` / `.kext` 包、一个文件夹、一份
 dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 ExclaveCore 固件包，像看「My Mac」一样浏览它的 ObjC、Swift 与 C++ 接口。设计与取舍见提案
-[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)、[KernelCache 支持](../Evolutions/0138-kernelcache-support.md)与[Exclave 支持](../Evolutions/0139-exclave-support.md)。
+[文件模式](../Evolutions/0069-file-mode.md)、[文件模式打开文件夹](../Evolutions/0077-file-folders.md)、[KernelCache 支持](../Evolutions/0138-kernelcache-support.md)、[kernelcache 的插件分组](../Evolutions/draft-kernelcache-plugin-kext-groups.md)与[Exclave 支持](../Evolutions/0139-exclave-support.md)。
 
 ## 能打开什么、从哪打开
 
 - **能打开**：薄或胖的 Mach-O 文件（胖文件按 arm64e、arm64、x86_64 的顺序取本机优先的切片）；`.app`、
   `.framework`、`.kext` 等包（主程序排第一）；文件夹，即不是包的目录，`.xcframework`、`.xcarchive` 与没有主程序的包也按文件夹
-  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，其余按 kext bundle ID 列出），以及未加密的 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `IMG4` / `IM4P` 或裸 `BUND`，侧栏按 `SYSTEM`（如 `kernel`）与 `APP`（`hib_server`、`pmm_exclave`、`roottask`、`sharedcache` 等）两层展示各隔室并按需懒加载）。
+  打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，然后是带插件的扩展，如 `IOUSBHostFamily.kext` 下是它自己的镜像与插件，其余按 kext bundle ID 平铺；文件没记扩展原路径时全部平铺），以及未加密的 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `IMG4` / `IM4P` 或裸 `BUND`，侧栏按 `SYSTEM`（如 `kernel`）与 `APP`（`hib_server`、`pmm_exclave`、`roottask`、`sharedcache` 等）两层展示各隔室并按需懒加载）。
 - **包和文件夹列出什么**：它和所有子目录里——包括其中的 App 与框架——的可执行文件、动态库与插件，按路径排序。不列
   `.o` 目标文件和 dSYM 里的调试符号文件（读不出类），也不列小于 4 KB 的文件和符号链接（框架的 `Versions/Current`
   因此不会重复）。隐藏目录照样进去，SwiftPM 的 `.build` 里就是产物。

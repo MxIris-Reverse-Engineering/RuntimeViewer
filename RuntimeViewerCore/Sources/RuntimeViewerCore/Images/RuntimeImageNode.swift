@@ -55,15 +55,17 @@ public final class RuntimeImageNode: Codable {
         preservesChildOrder ? children : children.sorted { $0.name < $1.name }
     }
 
+    /// The child named `name`, made when there is none. `preservesChildOrder` only applies to a
+    /// child made here.
     @discardableResult
-    public func child(named name: String, explicitPath: String? = nil) -> RuntimeImageNode {
+    public func child(named name: String, explicitPath: String? = nil, preservesChildOrder: Bool = false) -> RuntimeImageNode {
         if let existing = children.first(where: { $0.name == name }) {
             if let explicitPath {
                 existing.explicitPath = explicitPath
             }
             return existing
         }
-        let child = RuntimeImageNode(name, parent: self, explicitPath: explicitPath)
+        let child = RuntimeImageNode(name, parent: self, explicitPath: explicitPath, preservesChildOrder: preservesChildOrder)
         children.append(child)
         return child
     }

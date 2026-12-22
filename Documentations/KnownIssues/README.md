@@ -574,3 +574,14 @@ when picking up follow-up work.
   `S -> R -> None` switches and reopens, `FileSettingsView.dependencyCachesFooterText` and
   `RuntimeExclaveKit.looksLikeExclaveCoreBundleHeader(_:)` narrowed to `private`, and proposal
   `RuntimeBookmarkScope` filter + test count sync).
+- [2026-12-22-kernelcache-plugin-kext-groups-review-findings.md](2026-12-22-kernelcache-plugin-kext-groups-review-findings.md) —
+  the self-review of grouping a kernelcache's plug-in kexts under their host (proposal
+  `kernelcache-plugin-kext-groups`), RuntimeViewer and MachOKernelCache together. `KPG.1`–`KPG.5` in
+  the first round, all fixed: a damaged `__PRELINK_INFO,__info` size that trapped before its bounds
+  were checked, a test count in the proposal's evidence, a host kext named like an image, batch
+  export's full path search missing the kexts in a host, and a settled entry (`KC.14`) naming a test
+  that moved. `KPG.6`–`KPG.9` in the second, all fixed: a lone unpacked kernel listed by its whole
+  path, the manual's page on batch export, anchored expressions the fix of `KPG.4` had stopped
+  matching, and a method's name in the proposal. `KPG.10` in the third corrected the proposal, and
+  `KPG.11` — two images that go by paths with one last component — is not fixed: a kernelcache names
+  its images by bundle identifier.

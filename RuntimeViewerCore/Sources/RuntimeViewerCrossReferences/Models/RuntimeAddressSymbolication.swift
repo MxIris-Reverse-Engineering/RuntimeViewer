@@ -16,11 +16,13 @@ public struct RuntimeAddressSymbolication: Hashable, Codable, Sendable {
         case cString
         /// A constant `CFString` / `NSString`.
         case constantString
-        /// None of the above: the nearest symbol at or below it, ``offset``
-        /// bytes on.
+        /// None of the above: the symbol whose bytes it lies in, ``offset``
+        /// bytes on (with a structure summary appended when a recognized
+        /// record such as a global block starts at the symbol).
         case symbol
-        /// Mapped by an image, but none of the above, and no symbol at or
-        /// below it.
+        /// Mapped by an image, but none of the above: a recognized data
+        /// structure's summary, or unnamed data with the nearest preceding
+        /// symbol as a hint when one exists.
         case data
         /// No image maps it.
         case unmapped

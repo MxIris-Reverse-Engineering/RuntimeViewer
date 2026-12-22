@@ -67,7 +67,8 @@ In official releases on macOS, this Mac's active boot kernelcache (`com.apple.ke
 prelinked kernel extensions, such as `com.apple.iokit.IOSurface`), listed when a readable Preboot
 kernelcache is present. Nothing is loaded at launch; switching a window to it reads the cache in a
 dedicated file service process on demand, and thirty seconds after the last window leaves it,
-Runtime Viewer stops that process to free the memory while keeping the source in the list.
+Runtime Viewer stops that process to free the memory while keeping the source in the list. A kext
+that contains others, such as `IOUSBHostFamily.kext`, expands to its own image and its plug-ins.
 
 Kernel C++ classes (recovered from IOKit `OSMetaClass` metadata and virtual tables) support cross-kext
 base-class jumps, full superclass hierarchies, loaded-kext subclasses, member addresses, and `.hpp`

@@ -159,7 +159,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache",
       "state" : {
         "branch" : "main",
-        "revision" : "c220845021564067b12421e410dd4fe6f6b0c333"
+        "revision" : "59b486a94d6cd5052319b9102bfca1ae24ad0417"
       }
     },
     {
@@ -501,7 +501,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
       "state" : {
         "branch" : "main",
-        "revision" : "2a0e561635a3d5b062f7205b8174f4495eabf48d"
+        "revision" : "28ebf04135971558d4840826d40525407d4268e2"
       }
     },
     {
