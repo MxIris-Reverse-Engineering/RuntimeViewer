@@ -60,7 +60,7 @@
 
 分五步，每一步都能单独编译、单独验收：
 
-1. **先只升依赖。** UIFoundation 下限改为 `0.56.0`、AppKitPlus 改为 `0.30.0`，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。
+1. **先只升依赖。** UIFoundation 下限改为 `0.56.1`、AppKitPlus 改为 `0.30.0`，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。
 2. **换掉工具与小控件。**
 3. **换掉大纲视图与滚动布局。** 侧栏、Find、Report 与编辑区都压在这一步上，所以单独做。
 4. **清理测试。** 第 2、3 步先让本仓库现有的测试原样跑在库的实现上，证明替换没有改变行为；全部通过之后，这一步才删掉与库重复的套件。
@@ -98,7 +98,7 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.0"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从这一版起才有；UIKitPlus 改名从 `0.29.0` 起 | 1 |
+| `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.1"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从 `0.56.0` 起才有，iOS 从 `0.56.1` 起才编得过；UIKitPlus 改名从 `0.29.0` 起 | 1 |
 | Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只改这两个依赖的版本，后两份同时更新 `originHash` | 发版按锁文件解析；不顺带抬别的依赖 | 1 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/RuntimeObject/NSIconRuntimeObjectIconRenderer.swift` | 修改 | 非 macOS 分支加三个 `private typealias`，指向 `UI` 前缀的类型 | UIKitPlus 改名；绘制代码两边共用，不拆两份 | 1 |
 | `AGENTS.md`「Dependency floors」 | 修改 | 两个下限及理由 | 下限的原因写在那里 | 1 |
@@ -312,4 +312,5 @@ C1. **检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —
 | 2026-12-22 | 可选工序：每步在当前会话里做，不交给 subagent | 以一对一替换为主，比对结论都已写在提案里 |
 | 2026-12-22 | 改准「清空后马上再过滤」的现象 | 写测试时发现旧实现在这种情况下连第二次过滤的结果都不展开，不只是最后恢复得不对 |
 | 2026-12-22 | 三个展开状态自动保存用例去掉「遍历了几次」的断言 | 计数器在库里只对包内开放；库自己的三个对应用例仍断言次数，这里保留对存下内容的断言 |
+| 2026-12-22 | 下限从 `0.56.0` 改为 `0.56.1` | 第 1 步编译 iOS 时发现 `0.56.0` 的设置搜索代码漏标可用性，编不过；用户批准在 UIFoundation 修好并发布 `0.56.1` |
 | 2026-12-22 | 命令行包锁文件的 `originHash` 一并改对 | 加内核缓存与 Exclave 的 trait 时清单变了、哈希没跟上；不改的话下次解析会整体重算，顺带抬别的依赖 |

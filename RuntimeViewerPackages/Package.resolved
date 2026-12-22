@@ -1,5 +1,5 @@
 {
-  "originHash" : "ed5ffc6bba5b34533c1d83ce1c414a4052b4bb112e18742aded2fc342f878e3e",
+  "originHash" : "f408ed5a355a430eb883dfa46ab8bc51e5b98c2587bbbe8e4cc72f841caf247e",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -582,8 +582,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/UIFoundation",
       "state" : {
-        "revision" : "6128a8ad3f96a946c7111f7b69fd91958e4033d4",
-        "version" : "0.56.0"
+        "revision" : "bad3ee1a7ef9eff25e2edc2dde6d21c4f8686bab",
+        "version" : "0.56.1"
       }
     },
     {
