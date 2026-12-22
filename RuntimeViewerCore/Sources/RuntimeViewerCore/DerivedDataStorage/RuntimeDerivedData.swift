@@ -79,6 +79,9 @@ public enum RuntimeDerivedData {
         if case .kernelCache = file.content {
             return nil
         }
+        if case .exclaveCoreBundle = file.content {
+            return nil
+        }
         switch file.dependencyCache {
         case nil, .systemKernelCache:
             return nil
@@ -86,6 +89,10 @@ public enum RuntimeDerivedData {
             return RuntimeDerivedDataSystemIdentity.current()
         case .systemDriverKitDyldSharedCache:
             return RuntimeDerivedDataSystemIdentity.currentDriverKit()
+        case .systemExclaveKitDyldSharedCache:
+            return RuntimeExclaveKit.hostCacheURL()
+                .flatMap { try? RuntimeDyldSharedCacheSummary(contentsOf: $0) }
+                .flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         case .dyldSharedCache(let url):
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }

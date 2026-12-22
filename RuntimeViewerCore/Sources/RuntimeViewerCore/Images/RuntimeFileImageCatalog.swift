@@ -209,9 +209,15 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             #else
             throw RuntimeFileError.unsupportedContent(file.url)
             #endif
+        case .exclaveCoreBundle:
+            #if MachOExclaveKit
+            throw RuntimeFileError.unreadableContent(file.url, "ExclaveCore bundle catalog loading is not implemented yet")
+            #else
+            throw RuntimeFileError.exclaveSupportUnavailableInThisBuild(file.url)
+            #endif
         }
 
-        if file.content != .dyldSharedCache && file.content != .kernelCache {
+        if file.content != .dyldSharedCache && file.content != .kernelCache && file.content != .exclaveCoreBundle {
             switch file.dependencyCache {
             case .systemDyldSharedCache:
                 // The process's one opening of this Mac's cache, which the
@@ -242,6 +248,24 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
                 pairedCacheName = RuntimeKernelCache.imageRootNodeName
                 #else
                 throw RuntimeFileError.dependencyCacheUnavailable("this Mac's kernelcache is unavailable in this build")
+                #endif
+            case .systemExclaveKitDyldSharedCache:
+                #if MachOExclaveKit
+                guard let cacheURL = RuntimeExclaveKit.hostCacheURL() else {
+                    throw RuntimeFileError.dependencyCacheUnavailable("this Mac has no readable ExclaveKit dyld shared cache")
+                }
+                let cache: FullDyldCache
+                do {
+                    cache = try FullDyldCache(url: cacheURL)
+                } catch {
+                    throw RuntimeFileError.dependencyCacheUnavailable("\(cacheURL.path) is not a dyld shared cache")
+                }
+                cacheImages = Self.images(of: cache)
+                cacheUUID = cache.mainCacheHeader.uuid
+                pairedCacheName = RuntimeExclaveKit.imageRootNodeName
+                dependencySearchPaths.append(.dyldSharedCache(path: cacheURL.path))
+                #else
+                throw RuntimeFileError.dependencyCacheUnavailable("this Mac's ExclaveKit shared cache is unavailable in this build")
                 #endif
             case .dyldSharedCache(let cacheURL):
                 let cache: FullDyldCache
@@ -308,6 +332,8 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             return [RuntimeImageNode.rootNode(for: Array(cacheImages.keys), name: file.displayName)]
         case .kernelCache:
             return [RuntimeImageNode.rootNode(for: kernelCacheImagePaths, name: file.displayName)]
+        case .exclaveCoreBundle:
+            return [RuntimeImageNode(file.displayName)]
         case .machO, .bundle, .folder:
             // The file's group starts where the file was opened — at the bundle or the folder
             // itself, at the directory a Mach-O file is in. The directories above it lead to
@@ -485,6 +511,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
     func mainExecutablePath() -> String {
         if case .folder = file.content { return "" }
         if case .kernelCache = file.content { return kernelCacheImagePaths.first ?? "" }
+        if case .exclaveCoreBundle = file.content { return "" }
         return fileImagePaths.first ?? ""
     }
 
@@ -519,7 +546,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
         switch file.content {
         case .dyldSharedCache:
             return cacheDependencySearchPaths
-        case .kernelCache:
+        case .kernelCache, .exclaveCoreBundle:
             return []
         case .machO:
             return fileImagePaths.map { DependencySearchPath.machOFile(path: $0) } + cacheDependencySearchPaths
