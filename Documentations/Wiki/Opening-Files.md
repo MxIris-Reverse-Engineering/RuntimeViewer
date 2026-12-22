@@ -14,7 +14,9 @@ what works differently for a file.
 - *A folder.* A directory that is not a bundle — and an `.xcframework`, an `.xcarchive` or a bundle
   without a main executable — opens as a folder.
 - *A dyld shared cache.* Choose its main file, such as `dyld_shared_cache_arm64e`; its other parts
-  come along.
+  come along. For an iOS, watchOS, tvOS or visionOS device's cache, keep its `.symbols` file
+  (`dyld_shared_cache_arm64e.symbols`) in the same folder: the names of the C++ and Swift functions
+  its frameworks do not export are only in there, and without it they are left out.
 - *A kernelcache (official releases).* Compressed (`IMG4` / `IM4P` / `LZFSE` / `complzss`) or
   uncompressed `MH_FILESET` kernelcaches. `com.apple.kernel` comes first, then the kexts that
   contain others — `IOUSBHostFamily.kext` holds its own image, `com.apple.iokit.IOUSBHostFamily`,

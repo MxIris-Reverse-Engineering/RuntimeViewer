@@ -63,16 +63,23 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
     /// update's to clean up.
     public let isFileCache: Bool
 
+    /// Whether a file cache's images were read with the names its `.symbols`
+    /// file gives their local symbols. The interfaces printed without them
+    /// say less, and the file can be put beside the cache later, so the two
+    /// are kept apart.
+    public let hasUnmappedLocalSymbols: Bool
+
     public init(platform: Platform, operatingSystemVersion: String, operatingSystemBuild: String, sharedCacheUUID: UUID) {
-        self.init(platform: platform, operatingSystemVersion: operatingSystemVersion, operatingSystemBuild: operatingSystemBuild, sharedCacheUUID: sharedCacheUUID, isFileCache: false)
+        self.init(platform: platform, operatingSystemVersion: operatingSystemVersion, operatingSystemBuild: operatingSystemBuild, sharedCacheUUID: sharedCacheUUID, isFileCache: false, hasUnmappedLocalSymbols: false)
     }
 
-    private init(platform: Platform, operatingSystemVersion: String, operatingSystemBuild: String, sharedCacheUUID: UUID, isFileCache: Bool) {
+    private init(platform: Platform, operatingSystemVersion: String, operatingSystemBuild: String, sharedCacheUUID: UUID, isFileCache: Bool, hasUnmappedLocalSymbols: Bool) {
         self.platform = platform
         self.operatingSystemVersion = Self.directoryNameComponent(operatingSystemVersion)
         self.operatingSystemBuild = Self.directoryNameComponent(operatingSystemBuild)
         self.sharedCacheUUID = sharedCacheUUID
         self.isFileCache = isFileCache
+        self.hasUnmappedLocalSymbols = hasUnmappedLocalSymbols
     }
 
     /// The identity of a dyld shared cache read from disk, from its header;
@@ -84,15 +91,18 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
             operatingSystemVersion: summary.platform?.version ?? "",
             operatingSystemBuild: "",
             sharedCacheUUID: summary.uuid,
-            isFileCache: true
+            isFileCache: true,
+            hasUnmappedLocalSymbols: summary.hasUnmappedLocalSymbols
         )
     }
 
     /// "<platform>-<version>-<build>-<shared cache UUID>", or for a file
-    /// cache "File-<platform>-<version>-<shared cache UUID>".
+    /// cache "File-<platform>-<version>-<shared cache UUID>", followed by
+    /// "-Symbols" when its local symbols' names were read.
     public var directoryName: String {
         if isFileCache {
-            return "\(Self.fileDirectoryNamePrefix)\(platform.rawValue)-\(operatingSystemVersion)-\(sharedCacheUUID.uuidString)"
+            let symbolsSuffix = hasUnmappedLocalSymbols ? "-Symbols" : ""
+            return "\(Self.fileDirectoryNamePrefix)\(platform.rawValue)-\(operatingSystemVersion)-\(sharedCacheUUID.uuidString)\(symbolsSuffix)"
         }
         return "\(platform.rawValue)-\(operatingSystemVersion)-\(operatingSystemBuild)-\(sharedCacheUUID.uuidString)"
     }

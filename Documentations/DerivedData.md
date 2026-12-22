@@ -69,7 +69,7 @@ Debug、Debug-arm64e、Release 的 bundle id 不同，各有一处。
 - **残留**：`DerivedData.deleting-*` 删掉；临时文件，以及进程已经不在的读取标记（连同它旁边的容器），超过一天
   的删掉。
 
-- **文件 cache 的目录**（`File-<平台>-<版本>-<UUID>`）：整个跳过。cache 头里没有 build，系统更新也不会让它失效；
+- **文件 cache 的目录**（`File-<平台>-<版本>-<UUID>`，读到了 cache 另外存着的本地符号名时再加 `-Symbols`）：整个跳过。同一份 iOS cache 有没有 `.symbols` 文件，打印出来的接口不同，而这个文件可以后来才补上，所以两种情况分开存。cache 头里没有 build，系统更新也不会让它失效；
   只有「删除派生数据」删它们（按最近使用时间清理留作后续）。文件 service 自己的存储从不清理：它的目录要么是本机
   的（由本机两个 service 照上面的规则清理，文件 service 的生产者与别的生产者一样按 14 天算），要么是它读的那份 cache 的。
   解析系统目录名时只认这台 Mac 自己跑的平台（macOS、Mac Catalyst），`iOS-…` 这种名字照旧当作认不出、删掉。

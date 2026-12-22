@@ -24,6 +24,27 @@ struct FileDerivedDataIdentityTests {
         #expect(RuntimeDerivedDataSystemIdentity.operatingSystemBuild(ofDirectoryNamed: identity.directoryName) == nil)
     }
 
+    @Test("A cache read with its local symbols' names is kept apart from the same cache read without them")
+    func fileCacheIdentityWithLocalSymbols() throws {
+        func identity(hasUnmappedLocalSymbols: Bool) throws -> RuntimeDerivedDataSystemIdentity {
+            let summary = RuntimeDyldSharedCacheSummary(
+                mainFileURL: URL(fileURLWithPath: "/caches/dyld_shared_cache_arm64e"),
+                platform: RuntimeFile.Platform(name: "iOS", version: "26.0"),
+                architecture: "arm64e",
+                uuid: try #require(UUID(uuidString: "11111111-2222-3333-4444-555555555555")),
+                hasUnmappedLocalSymbols: hasUnmappedLocalSymbols
+            )
+            return try #require(RuntimeDerivedDataSystemIdentity.fileCache(summary))
+        }
+        let withoutSymbols = try identity(hasUnmappedLocalSymbols: false)
+        let withSymbols = try identity(hasUnmappedLocalSymbols: true)
+
+        #expect(withoutSymbols.directoryName == "File-iOS-26.0-11111111-2222-3333-4444-555555555555")
+        #expect(withSymbols.directoryName == "File-iOS-26.0-11111111-2222-3333-4444-555555555555-Symbols")
+        #expect(RuntimeDerivedDataSystemIdentity.isFileCacheDirectory(named: withSymbols.directoryName))
+        #expect(RuntimeDerivedDataSystemIdentity.operatingSystemBuild(ofDirectoryNamed: withSymbols.directoryName) == nil)
+    }
+
     @Test("A file's cache images are a cache's own, this Mac's when paired with it, and nobody's when read alone")
     func cacheImagesOfAFile() throws {
         let cacheURL = try #require(Self.hostCacheURL)

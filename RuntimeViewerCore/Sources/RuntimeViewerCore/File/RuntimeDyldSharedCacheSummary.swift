@@ -1,5 +1,6 @@
 public import Foundation
 import MachOKit
+import MachOKitExtensions
 
 /// What a dyld shared cache's header says about it: enough to show the cache
 /// and to pair files with it, without opening it again.
@@ -15,16 +16,24 @@ public struct RuntimeDyldSharedCacheSummary: Sendable, Hashable {
 
     public let uuid: UUID
 
+    /// Whether the names of the local symbols the cache keeps out of its
+    /// images can be read, as an iOS cache's can from the `.symbols` file
+    /// beside it. `false` for a cache that keeps them in its images, as this
+    /// Mac's does.
+    public let hasUnmappedLocalSymbols: Bool
+
     init(
         mainFileURL: URL,
         platform: RuntimeFile.Platform?,
         architecture: String,
-        uuid: UUID
+        uuid: UUID,
+        hasUnmappedLocalSymbols: Bool = false
     ) {
         self.mainFileURL = mainFileURL
         self.platform = platform
         self.architecture = architecture
         self.uuid = uuid
+        self.hasUnmappedLocalSymbols = hasUnmappedLocalSymbols
     }
 
     /// Reads the header of the cache at `url`, which may name the main file,
@@ -47,5 +56,6 @@ public struct RuntimeDyldSharedCacheSummary: Sendable, Hashable {
             .replacingOccurrences(of: "dyld_v1", with: "")
             .trimmingCharacters(in: .whitespaces)
         self.uuid = cache.header.uuid
+        self.hasUnmappedLocalSymbols = cache.hasUnmappedLocalSymbols
     }
 }
