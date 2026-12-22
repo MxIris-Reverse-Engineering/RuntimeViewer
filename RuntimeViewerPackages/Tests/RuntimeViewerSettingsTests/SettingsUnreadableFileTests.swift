@@ -31,6 +31,28 @@ struct SettingsUnreadableFileTests {
         }
     }
 
+    /// Someone edits the file by hand and leaves it broken. The store reads the change back, cannot, and stops saving, so
+    /// quitting would lose every change of the session and the next launch would start from the defaults.
+    @Test("a settings file broken while the app runs is kept beside the settings saved over it")
+    func settingsFileBrokenWhileRunningIsKept() throws {
+        let fixture = try Fixture()
+        try JSONEncoder().encode(Settings()).write(to: fixture.settingsFileURL)
+        let settingsAccess = fixture.settingsAccess()
+        settingsAccess.loadSynchronously()
+        settingsAccess.general.showsWelcomeWindowAtLaunch.toggle()
+        let changedValue = settingsAccess.general.showsWelcomeWindowAtLaunch
+        let brokenContents = Data(#"{"general": {"showsWelcomeWindowAtLaunch": tru"#.utf8)
+        try brokenContents.write(to: fixture.settingsFileURL)
+
+        settingsAccess.flushSynchronously()
+
+        let keptFileURLs = try fixture.filesBesideTheSettingsFile()
+        #expect(keptFileURLs.count == 1, "the broken file was not kept: \(keptFileURLs.map(\.lastPathComponent))")
+        #expect(try keptFileURLs.first.map { try Data(contentsOf: $0) } == brokenContents)
+        let savedSettings = try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: fixture.settingsFileURL))
+        #expect(savedSettings?.general.showsWelcomeWindowAtLaunch == changedValue, "the change of the session was not saved")
+    }
+
     @Test("a readable settings file is not kept aside")
     func readableSettingsFileIsNotKeptAside() throws {
         let fixture = try Fixture()
