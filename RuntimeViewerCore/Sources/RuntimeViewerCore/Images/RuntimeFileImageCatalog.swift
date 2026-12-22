@@ -373,7 +373,7 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             directoryPath: file.content == .folder || file.content == .bundle ? file.url.path : file.url.deletingLastPathComponent().path
         )
         self.openedFileImages = openedFileImages
-        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImagePaths.count, privacy: .public) of a kernelcache, \(exclaveBundleImagePaths.count, privacy: .public) of an ExclaveCore bundle")
+        #log(.info, "Listed \(file.url.path, privacy: .public): \(fileImagePaths.count, privacy: .public) images of its own, \(cacheImages.count, privacy: .public) of a dyld shared cache, \(kernelCacheImageTree.imagePaths.count, privacy: .public) of a kernelcache, \(exclaveBundleImagePaths.count, privacy: .public) of an ExclaveCore bundle")
     }
 
     #if MachOKernelCache
