@@ -122,6 +122,7 @@ let sourceDependencyTargetNames = [
     "CrossReferenceCore",
     "DisassemblyCore",
     "UnwindTables",
+    "SDKDeclarationArchive",
     "CrossReferenceObjC",
     "CrossReferenceSwift",
     "CrossReferenceAnalysis",

@@ -23,6 +23,7 @@ struct CrossReferenceFunctionCatalogTests {
     private static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
     private static let libobjcPath = "/usr/lib/libobjc.A.dylib"
     private static let concurrencyPath = "/usr/lib/swift/libswift_Concurrency.dylib"
+    private static let attributeGraphPath = "/System/Library/PrivateFrameworks/AttributeGraph.framework/Versions/A/AttributeGraph"
 
     /// Built once: an analyzer is a snapshot, and these tests only read it.
     private static let analyzer = CrossReferenceAnalyzer()!
@@ -236,9 +237,145 @@ struct CrossReferenceFunctionCatalogTests {
 
         let disassembly = try await Self.makeEngine("disassemble-unnamed").disassembly(of: .address(function.location.address), inImageAt: Self.concurrencyPath)
 
-        #expect(disassembly.text == (try Self.analyzer.disassembly(of: function).annotatedText(context: context)))
+        #expect(disassembly.text == (try Self.analyzer.disassembly(of: function, context: context).annotatedText(context: context)))
         #expect(disassembly.text.contains("(no name; \(context.summary()))"))
         #expect(disassembly.function.context?.summary == context.summary())
+    }
+
+    @Test("A Swift runtime helper recognized by code shape reports nameSource shape and Swift language")
+    func swiftRuntimeHelperFunctionsUseShapeSource() throws {
+        let imageIndex = try Self.imageIndex(ofImageAt: Self.attributeGraphPath)
+        let function = try #require(Self.analyzer.functions(inImageAt: imageIndex).first(where: {
+            if case .swiftRuntimeHelper? = $0.name { return true }
+            return false
+        }), "expected at least one shape-named Swift runtime helper in \(Self.attributeGraphPath)")
+        guard case .swiftRuntimeHelper(let helper)? = function.name else {
+            Issue.record("expected .swiftRuntimeHelper name")
+            return
+        }
+
+        let row = RuntimeFunctionRow(function, imagePath: Self.attributeGraphPath, context: nil)
+        #expect(row.name == helper.roleName)
+        #expect(row.nameSource == "shape")
+        #expect(row.displayName == helper.roleName)
+
+        var builder = FunctionReferenceBuilder(analyzer: Self.analyzer)
+        let reference = builder.reference(for: function)
+        #expect(reference.symbolName == nil)
+        #expect(reference.displayName == helper.roleName)
+        #expect(reference.member == nil)
+        #expect(reference.language == .swift)
+        #expect(ObjectiveCMethodName.all(of: function).isEmpty)
+    }
+
+    @Test("A start that is a jump table disassembles with its context as table entries")
+    func jumpTableDisassemblyUsesItsContext() async throws {
+        let imageIndex = try Self.imageIndex(ofImageAt: Self.attributeGraphPath)
+        let contexts = Self.analyzer.unnamedFunctionContexts(inImageAt: imageIndex)
+        let jumpTableFunction = try #require(Self.analyzer.functions(inImageAt: imageIndex).first { function in
+            function.name == nil && contexts[function.location]?.jumpTable != nil
+        })
+        let context = try #require(contexts[jumpTableFunction.location])
+        let expectedText = try Self.analyzer.disassembly(of: jumpTableFunction, context: context).annotatedText(context: context)
+        let withoutContextText = try Self.analyzer.disassembly(of: jumpTableFunction).annotatedText(context: context)
+        try #require(expectedText != withoutContextText)
+
+        let disassembly = try await Self.makeEngine("disassemble-jump-table").disassembly(of: .address(jumpTableFunction.location.address), inImageAt: Self.attributeGraphPath)
+
+        #expect(disassembly.text == expectedText)
+    }
+
+    @Test("Symbolication preserves data structure summaries, nearby symbol hints and inferred send receivers")
+    func symbolicationPreservesStructuresAndNearbySymbolHints() {
+        var builder = FunctionReferenceBuilder(analyzer: Self.analyzer)
+
+        let keyPathAtStart = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x1000,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA_CONST",
+                sectionName: "__const",
+                meaning: .data,
+                structure: DataStructure(kind: .keyPath, address: 0x1000, summary: #"keypath \Root.value"#)
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(keyPathAtStart.kind == .data)
+        #expect(keyPathAtStart.summary == #"keypath \Root.value"#)
+
+        let keyPathInterior = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x1008,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA_CONST",
+                sectionName: "__const",
+                meaning: .data,
+                structure: DataStructure(kind: .keyPath, address: 0x1000, summary: #"keypath \Root.value"#)
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(keyPathInterior.kind == .data)
+        #expect(keyPathInterior.summary == #"+0x8 into keypath \Root.value"#)
+
+        let globalBlock = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x2000,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA_CONST",
+                sectionName: "__const",
+                meaning: .symbol(name: "___block_literal_global.1", offset: 0),
+                structure: DataStructure(kind: .blockLiteral, address: 0x2000, summary: "global block -> ___invoke")
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(globalBlock.kind == .symbol)
+        #expect(globalBlock.summary == "___block_literal_global.1, global block -> ___invoke")
+
+        let unnamedDataWithHint = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x3010,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA",
+                sectionName: "__data",
+                meaning: .data,
+                nearestSymbolBefore: NearbySymbol(name: "_gTable", offset: 0x10)
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(unnamedDataWithHint.kind == .data)
+        #expect(unnamedDataWithHint.summary == "data (nearest symbol before it: _gTable+0x10)")
+
+        let bareData = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x4000,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA",
+                sectionName: "__data",
+                meaning: .data
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(bareData.kind == .data)
+        #expect(bareData.summary == "data")
+
+        let inferredSendSlot = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x5000,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA_CONST",
+                sectionName: "__got",
+                meaning: .pointerSlot(.globalOffsetTable, target: .messageSend(selector: "isFlipped", receiver: .instance(kindOf: "NSView")))
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(inferredSendSlot.target == .selector(name: "isFlipped", receiverClassName: "NSView"))
+        #expect(inferredSendSlot.summary == "globalOffsetTable slot -> send isFlipped to NSView instance")
     }
 
     @Test("A name no function has, an address in no function, a name several functions share, and an image nothing maps are errors")

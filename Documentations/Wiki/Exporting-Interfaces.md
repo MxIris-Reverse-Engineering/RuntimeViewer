@@ -54,7 +54,9 @@ sheet has four steps:
 1. **Select Images:** — the source's images as a tree, like the image list. Check images, or check a
    folder to select every image under it. The search field narrows the tree: the pop-ups beside it
    choose **Contains** or **Regular Expression**, and whether the text is matched against the image's
-   **Name** or its **Full Path**; the `Aa` button (**Match Case**) tells upper from lower case.
+   **Name** or its **Full Path**; the `Aa` button (**Match Case**) tells upper from lower case. A
+   kernelcache's images go by bundle identifier, so there **Full Path** also looks at where the list
+   shows them: `IOUSBHostFamily.kext` finds that kext and all its plug-ins.
    **Select All** and **Deselect All** act on the images that match. The count shows how many are
    selected.
 2. **Export Configuration:** — the same formats and README option as for one image, applied to each

@@ -12,7 +12,7 @@ extension ObjectiveCMethodName {
             if let name = ObjectiveCMethodName(symbol: symbol) { names.append(name) }
         case .objectiveCMethod(let className, let selector, let isClassMethod)?:
             names.append(ObjectiveCMethodName(className: className, selector: selector, isClassMethod: isClassMethod))
-        case .swiftMetadata?, nil:
+        case .swiftMetadata?, .swiftRuntimeHelper?, nil:
             break
         }
         names.append(contentsOf: function.foldedSymbolNames.compactMap(ObjectiveCMethodName.init(symbol:)))

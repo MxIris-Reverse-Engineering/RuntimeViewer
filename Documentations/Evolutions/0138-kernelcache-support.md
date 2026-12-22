@@ -72,7 +72,7 @@
 - **修复非文件系统 `imagePath` 的三处假设**：
   - `RuntimeImageNode` 新增可选编码字段 `explicitPath`（JSON 键 `imagePath`，仅对非 `/` 路径写出，现有文件系统节点编码 100% 不变），`node.path` 优先返回 `explicitPath`，使 `com.apple.kernel`、`com.apple.iokit.IOSurface` 的 `node.path`、`node.name`、`node.displayedPath` 与 `KernelCache` 的 `bundleIdentifier` 完全一致，不再多出前导 `/`。
   - 新增 `String.runtimeImageDisplayName`（含 `/` 路径照旧 `lastPathComponent.deletingPathExtension`；无 `/` 路径仅裁已知二进制后缀 `.dylib`/`.so`/`.a`/`.o`，保留完整 bundle ID），统一替换 `RuntimeObject.imageName`、`RuntimeCPlusPlusSection.imageName` 与 CLI `ImageResolver.baseName(of:)`。
-  - `RuntimeImageKind` 对无 `/` 的 kernel bundle ID（如含多个 `.` 的反向 DNS 名称，排除 `com.apple.kernel`）返回 `.kernelExtension`，让侧栏 kext 行呈现 Xcode kext 图标，`com.apple.kernel` 保持 `.image` 图标。
+  - `RuntimeImageKind` 对无 `/` 的 kernel bundle ID（如含多个 `.` 的反向 DNS 名称，排除 `com.apple.kernel`）返回 `.kernelExtension`，让侧栏 kext 行呈现 Xcode kext 图标；`com.apple.kernel` 当时保持 `.image` 图标，2026-12-22 起是单独的 `.kernel`，画系统的 `atom`（见 `0090-image-kind-icons` 的决策日志）。
 - **`RuntimeFileImageCatalog` 接入 `KernelCache`**：
   - 当 `file.content == .kernelCache`：确保注册 IOKit C++ provider；打开 `KernelCache`（本机 host 文件复用 `RuntimeKernelCache.cachedHost()`）；以 `com.apple.kernel` 置顶、其余 bundle ID 按字母序构建单层镜像列表与 `RuntimeImageNode` 树；`machO(forImagePath:)` 经 `KernelCache.image(forBundleIdentifier:)` 懒加载。
   - 当 `file.content != .kernelCache` 且 `file.dependencyCache == .systemKernelCache`（如独立 `.kext` 自动配对或文件夹手动选择）：同样打开本机 `KernelCache`，在侧栏追加 `"Kernel Cache"` 分组供跨镜像跳转与基类查阅；同时在加载普通 `.machO` / `.bundle` / `.folder` 时若存在 `MachOKernelCache` 也确保注册 provider，让独立内核 `/System/Library/Kernels/kernel.release.*` 与独立 `.kext` 自动恢复 IOKit 类与虚表。
