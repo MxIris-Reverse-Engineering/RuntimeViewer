@@ -661,7 +661,7 @@ struct ExclaveRealFirmwareIntegrationTests {
         let firstEngine = try RuntimeEngine(reading: file)
         try await firstEngine.connect()
         let targetImagePath: String
-        let summary: RuntimeInterfaceCorpusImageSummary
+        let summary: RuntimeInterfaceCorpusBuildSummary
         do {
             await firstEngine.useDerivedDataStore(derivedDataStore)
 
