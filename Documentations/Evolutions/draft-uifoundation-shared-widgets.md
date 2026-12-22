@@ -293,11 +293,11 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
    - 行为：骨架占位视图的高度用例仍在本仓库运行；行高估算与分隔线的用例仍在本仓库运行
    - 验收：删除前逐个套件列出库里对应的用例，没有对应的先补进库或留下；删除后远端跑 `RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` → 退出码 0
    - 证据：14 个套件逐条对过，库里都有对应用例，有三处不在同名文件里：`TagButton` 的命中测试在 `BasicAppKitWidgetsTests`，分隔线停在滚动条前的行为在 `ScrollPocketTests`，大纲视图先把按键交给处理函数的用例在 `StatefulOutlineViewFilteringTests`。删除后（`ac6197c2`）`RuntimeViewerAppUITests` 332 个全部跑到、331 个通过，失败的仍是步骤 3 那一条；`RuntimeViewerAppCoreTests` 1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。
-5. **Tuist 与收尾** —— 步骤 5 的两行
+5. （已完成）**Tuist 与收尾** —— 步骤 5 的两行
    - 依赖：步骤 4
    - 行为：Tuist 工作区与原生工作区描述一致；Tuist 编出的控件同样关闭了行高估算
    - 验收：`./TuistScript.sh check` 与 `./TuistScript.sh build --configuration Debug` → 退出码 0，编译参数里有 `-DAppleInternal`；远端编译 Distribution 工作区的 Release 配置 → 退出码 0
-   - 证据：
+   - 证据：在 `13a90a38` 上 `TuistScript.sh` 的 `warm`、`check`、`build --configuration Debug` 退出码都是 0，`check` 报告目标、trait 与锁文件和原生工程一致，不用改 Tuist 描述。Distribution 工作区的 Release（x86_64 与 arm64）编译退出码 0。两份产物里都有 `StatefulOutlineView` 关闭行高估算的函数，它只在 `AppleInternal` 下编译。
 
 ## 实测结果
 
