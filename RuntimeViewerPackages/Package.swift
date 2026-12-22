@@ -220,10 +220,13 @@ let package = Package(
             ),
         ),
 
+        // 0.6.0 is the first release whose transitions tell a presentable it is shown through
+        // `notifyPresented(from:)`, which `Transition+Navigation.swift` calls; it took
+        // `presented(from:)` off `Presentable`, so neither release builds with the other's call.
         .package(
             remote: .package(
                 url: "https://github.com/Mx-Iris/CocoaCoordinator",
-                from: "0.5.0",
+                from: "0.6.0",
             ),
         ),
         
