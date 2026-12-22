@@ -538,3 +538,118 @@ struct ExclaveFileModeTests {
         try machOData.write(to: fileURL)
     }
 }
+
+#if MachOExclaveKit
+@Suite("Exclave real-firmware end-to-end integration", .serialized)
+struct ExclaveRealFirmwareIntegrationTests {
+    @Test("Opens real ExclaveCore Type 3 and Type 4 bundles through RuntimeEngine, builds two-level trees, and prints Swift interfaces")
+    func opensRealExclaveCoreBundlesAndPrintsSwiftInterfaces() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let candidateSpecs: [(label: String, path: String?, expectsHibServer: Bool)] = [
+            ("iOS Type 3", environment["RUNTIME_VIEWER_REAL_EXCLAVE_IOS_BUNDLE_PATH"], false),
+            ("macOS Type 4", environment["RUNTIME_VIEWER_REAL_EXCLAVE_MACOS_BUNDLE_PATH"], true),
+        ]
+        let availableSpecs = candidateSpecs.compactMap { spec -> (label: String, url: URL, expectsHibServer: Bool)? in
+            guard let path = spec.path, !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
+            return (spec.label, URL(fileURLWithPath: path), spec.expectsHibServer)
+        }
+        guard !availableSpecs.isEmpty else { return }
+
+        for spec in availableSpecs {
+            let temporaryCacheDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ExclaveRealFirmware-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: temporaryCacheDirectory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: temporaryCacheDirectory) }
+
+            let file = try RuntimeFile(contentsOf: spec.url)
+            #expect(file.content == .exclaveCoreBundle)
+
+            let engine = try RuntimeEngine(
+                reading: file,
+                exclaveBundleCacheDirectory: temporaryCacheDirectory
+            )
+            try await engine.connect()
+
+            let imageNodes = try await engine.imageNodes
+            let rootNode = try #require(imageNodes.first)
+            #expect(rootNode.children.map(\.name) == ["SYSTEM", "APP"])
+
+            let systemLeaves = rootNode.children[0].children
+            let applicationLeaves = rootNode.children[1].children
+            #expect(systemLeaves.map(\.path) == ["SYSTEM/kernel"])
+            #expect(applicationLeaves.map(\.path).contains("APP/roottask"))
+            #expect(applicationLeaves.map(\.path).contains("APP/sharedcache"))
+            #expect(applicationLeaves.map(\.path).contains("APP/hib_server") == spec.expectsHibServer)
+
+            for (compartmentPath, minimumSwiftCount) in [("APP/roottask", 500), ("APP/sharedcache", 2000)] {
+                try await engine.loadImage(at: compartmentPath)
+                let objects = try await engine.objects(in: compartmentPath)
+                let swiftObjects = objects.filter(\.kind.isSwift)
+                #expect(swiftObjects.count >= minimumSwiftCount, "\(spec.label) \(compartmentPath) swift count \(swiftObjects.count) < \(minimumSwiftCount)")
+                let sampleSwiftObject = try #require(swiftObjects.first)
+                let interface = try #require(try await engine.interface(for: sampleSwiftObject, options: RuntimeObjectInterface.GenerationOptions()))
+                #expect(!interface.interfaceString.string.isEmpty)
+            }
+        }
+    }
+
+    @Test("Rejects real encrypted ExclaveOS AEA archive with encryptedExclaveArchive error")
+    func rejectsRealEncryptedExclaveArchive() throws {
+        guard let aeaPath = ProcessInfo.processInfo.environment["RUNTIME_VIEWER_REAL_EXCLAVE_AEA_PATH"],
+              !aeaPath.isEmpty,
+              FileManager.default.fileExists(atPath: aeaPath) else {
+            return
+        }
+        let archiveURL = URL(fileURLWithPath: aeaPath)
+        #expect(throws: RuntimeFileError.encryptedExclaveArchive(archiveURL)) {
+            _ = try RuntimeFile(contentsOf: archiveURL)
+        }
+    }
+
+    @Test("Opens real decrypted ExclaveKit dyld shared cache, persists Find corpus to DerivedData, and hits cache on reopen")
+    func opensRealExclaveKitSharedCacheAndPersistsDerivedData() async throws {
+        guard let cachePath = ProcessInfo.processInfo.environment["RUNTIME_VIEWER_REAL_EXCLAVEKIT_CACHE_PATH"],
+              !cachePath.isEmpty,
+              FileManager.default.fileExists(atPath: cachePath) else {
+            return
+        }
+        let cacheURL = URL(fileURLWithPath: cachePath)
+        let file = try RuntimeFile(contentsOf: cacheURL)
+        #expect(file.content == .dyldSharedCache)
+        #expect(file.isExclaveKitBinary)
+        #expect(file.platform == RuntimeFile.Platform.name(of: .macOSExclaveKit))
+
+        let derivedDataSystemIdentity = try #require(RuntimeDerivedData.systemIdentity(forCacheImagesOf: file))
+        #expect(derivedDataSystemIdentity.platform == .macOSExclaveKit)
+
+        let derivedDataDirectory = try DerivedDataTestDirectory()
+        let derivedDataStore = DerivedDataTestIdentities.store(
+            in: derivedDataDirectory,
+            system: derivedDataSystemIdentity
+        )
+
+        let firstEngine = try RuntimeEngine(reading: file)
+        try await firstEngine.connect()
+        await firstEngine.useDerivedDataStore(derivedDataStore)
+
+        let imageList = try await firstEngine.imageList
+        #expect(imageList.count > 50)
+        let targetImagePath = try #require(
+            imageList.first(where: { $0.hasSuffix("/libobjc.A.dylib") })
+                ?? imageList.first(where: { $0.contains("/Foundation.framework/") })
+                ?? imageList.first
+        )
+
+        try await firstEngine.loadImage(at: targetImagePath)
+        let summary = try await firstEngine.buildInterfaceCorpus(for: targetImagePath, transformer: .default)
+        #expect(summary.entryCount > 0)
+
+        let secondEngine = try RuntimeEngine(reading: file)
+        try await secondEngine.connect()
+        await secondEngine.useDerivedDataStore(derivedDataStore)
+        #expect(try await !secondEngine.isImageIndexed(path: targetImagePath))
+        let restoreResult = try await secondEngine.restoreInterfaceCorpora(for: [targetImagePath], transformer: .default)
+        #expect(restoreResult.restoredImagesByImagePath[targetImagePath]?.summary == summary)
+    }
+}
+#endif
