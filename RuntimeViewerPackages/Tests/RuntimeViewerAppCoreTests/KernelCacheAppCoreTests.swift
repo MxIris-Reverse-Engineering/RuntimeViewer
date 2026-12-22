@@ -226,7 +226,10 @@ struct KernelCacheAppCoreTests {
         let viewModel = environment.make {
             SidebarRootViewModel(documentState: environment.documentState, router: MockRouter<SidebarRootRoute>(), nodesSource: .empty())
         }
-        let hostNode = try #require(makeKernelCacheRootNode().children.first { !$0.isLeaf })
+        // A node holds its parent weakly, and its displayed path is made from its parents.
+        let rootNode = makeKernelCacheRootNode()
+        defer { withExtendedLifetime(rootNode) {} }
+        let hostNode = try #require(rootNode.children.first { !$0.isLeaf })
 
         #expect(hostNode.kind == .kernelExtension)
         #expect(viewModel.imageActions(for: hostNode) == [.copyPath, .copyFullPath])
