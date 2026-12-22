@@ -1,18 +1,18 @@
-# Draft - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持
+# 0139 - 官方构建接入 Apple Exclaves（ExclaveKit 与 ExclaveCore）浏览支持
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-21
 - **最后更新**: 2026-12-22
 - **所属愿景**: 无
 - **关联提案**: [0138](0138-kernelcache-support.md)（前置：泛化的按需系统缓存停放状态机、`RuntimeImageNode.explicitPath` 与 `IM4P` 识别分流）、[0137](0137-driverkit-cache-support.md)（本机按需系统缓存范式）、[0134](0134-cross-references-official-builds-only.md)（私有依赖经默认关闭 SwiftPM trait 隔离在官方构建）、`MachOExclaveKit` 提案 `0001-exclave-container-and-cache-support`、`MachOKitExtensions` 提案 `0010-section-chained-fixups-and-cross-segment-relative-offsets`
-- **实现分支 / PR**: `feature/exclave-support`
-- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Settings-Reference.md](../Wiki/Settings-Reference.md)、[Indexing-and-Derived-Data.md](../Wiki/Indexing-and-Derived-Data.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
-- **网页版**: `draft-exclave-support.html`
+- **实现分支 / PR**: `feature/exclave-support`（已合入 `next`）
+- **配套文档**: [Runtime-Sources.md](../Wiki/Runtime-Sources.md)、[Opening-Files.md](../Wiki/Opening-Files.md)、[Command-Line-Interface.md](../Wiki/Command-Line-Interface.md)、[Settings-Reference.md](../Wiki/Settings-Reference.md)、[Indexing-and-Derived-Data.md](../Wiki/Indexing-and-Derived-Data.md)、[FileMode.md](../Guides/FileMode.md)、[CommandLineInterface.md](../Guides/CommandLineInterface.md)、[LocalDependencies.md](../Guides/LocalDependencies.md)、[TuistDevelopment.md](../Guides/TuistDevelopment.md)、[Glossary.md](../Glossary.md)、[runtime-viewer-cli SKILL](../../AgentPlugins/runtime-viewer/skills/runtime-viewer-cli/SKILL.md)
+- **网页版**: `0139-exclave-support.html`
 
 ## 摘要
 
-在 RuntimeViewer 官方构建中通过独立默认关闭的 `MachOExclaveKit` trait 接入私有库 `MachOExclaveKit`：文件模式原生支持直开未加密 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `BUND`）并以 `SYSTEM` / `APP` 两层展示隔室，完善离线 ExclaveKit 共享缓存的派生数据落盘与独立框架依赖配对，同时在 M4 及更新芯片 Mac 上新增按需拉起、闲置 30 秒自动停放的本机来源 **My Mac (ExclaveKit)** 及 CLI `--source exclavekit`。开源构建完全不解析私有依赖且隐藏全部 Exclave 入口。
+在 RuntimeViewer 官方构建中通过独立默认关闭的 `MachOExclaveKit` trait 接入私有库 `MachOExclaveKit`：文件模式原生支持直开未加密 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `BUND`）并以 `SYSTEM` / `APP` 两层展示隔室，完善离线 ExclaveKit 共享缓存的派生数据落盘与独立框架依赖配对，同时在带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）上新增按需拉起、闲置 30 秒自动停放的本机来源 **My Mac (ExclaveKit)** 及 CLI `--source exclavekit`。开源构建完全不解析私有依赖且隐藏全部 Exclave 入口。
 
 ## 动机
 
@@ -20,7 +20,7 @@
 2. **离线打开 ExclaveKit 共享缓存存在平台与持久化缺口**：
    - `RuntimeDerivedDataSystemIdentity.Platform`（`RuntimeViewerCore/Sources/RuntimeViewerCore/DerivedDataStorage/RuntimeDerivedDataSystemIdentity.swift:10-22`）未收录 `*ExclaveKit` 平台，导致 `fileCache(_:)` 返回 `nil`，打开解密后的 ExclaveKit 共享缓存时 Find 语料派生数据无法落盘，每次打开必须重算。
    - `RuntimeFile.Platform.name(of:)` 与 `displayName(for:)`（`RuntimeViewerCore/Sources/RuntimeViewerCore/File/RuntimeFile.swift:72-86, 246-261`）无 Exclave 平台友好展示名；打开磁盘上独立 ExclaveKit 框架（如 `DeviceProximityDetection.framework`）无法自动配对同卷或本机 ExclaveKit 共享缓存。
-3. **M4 及更新芯片 Mac 本机已挂载明文 ExclaveKit，但缺少免提取入口**：支持 Exclaves 的 Mac 将 ExclaveKit 共享缓存直接挂载在 `/System/Volumes/Preboot/Cryptexes/ExclaveOS/System/ExclaveKit/System/Library/dyld/dyld_shared_cache_arm64e`，与 DriverKit 共享缓存同属本机可读的次级系统缓存；借 `0138-kernelcache-support` 泛化好的按需系统缓存状态机即可零启动成本接入。
+3. **带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）本机已挂载明文 ExclaveKit，但缺少免提取入口**：支持 Exclaves 的 Mac 将 ExclaveKit 共享缓存直接挂载在 `/System/Volumes/Preboot/Cryptexes/ExclaveOS/System/ExclaveKit/System/Library/dyld/dyld_shared_cache_arm64e`，与 DriverKit 共享缓存同属本机可读的次级系统缓存；借 `0138-kernelcache-support` 泛化好的按需系统缓存状态机即可零启动成本接入。
 4. **严格官方/开源边界**：全部 Exclave 容器与入口暂不开源，必须独立于 `SwiftDisassembler` 与 `MachOKernelCache` 两个开关，保证开源工作区 `RuntimeViewer.xcworkspace` 零依赖、零界面暴露。
 
 ## 前期调研
@@ -66,7 +66,7 @@
 - **`RuntimeFileImageCatalog` 接入 `ExclaveBundle` 与两层隔室树**：
   - 当 `file.content == .exclaveCoreBundle`：通过 `ExclaveBundle(url:cacheDirectory:)` 原子重建或复用磁盘缓存隔室；根节点设置 `RuntimeImageNode.preservesChildOrder = true`，按隔室种类分两层构建 `RuntimeImageNode` 树（**`SYSTEM`** 组在前含 `kernel`；**`APP`** 组在后按字母序排列 `hib_server`、`pmm_exclave`、`roottask`、`sharedcache` 等），组节点与叶子节点均写入无前导 `/` 的 `explicitPath`（`"SYSTEM"` / `"APP"` 与 `"SYSTEM/kernel"` / `"APP/sharedcache"`），避免大小写不敏感 APFS 上撞上本机 `/System`；侧栏、Jump Bar 与批量导出统一通过 `RuntimeImageNode.displayOrderedChildren` 保留插入顺序，`machO(forImagePath:)` 按需懒加载对应 `MachOFile`。
   - 当打开 ExclaveKit 独立框架或包含它们的文件夹时：
-    - `Settings.File.defaultDependencyCache(for:)` 对 `file.isExclaveKitBinary == true` 优先沿所在卷向上调用 `ExclaveKitSharedCache.locateCache(inRoot:)` 查找同卷共享缓存：若命中的正是本机 M4+ ExclaveKit 共享缓存则自动提升为 `.systemExclaveKitDyldSharedCache`（复用 `cachedHostFullCache` 与系统 DerivedData 目录），离线卷则配对 `.dyldSharedCache(url)`；未找到同卷缓存时，对 `macOSExclaveKit` 在 M4+ 上回退 `.systemExclaveKitDyldSharedCache`，其余回退已注册缓存。`RuntimeFileOpener.fileToRead(at:)` 将该查找放在后台任务中执行，并把发现的离线同卷缓存记入 `RuntimeFileDependencyCaches` 内存表，避免阻塞主线程。
+    - `Settings.File.defaultDependencyCache(for:)` 对 `file.isExclaveKitBinary == true` 优先沿所在卷向上调用 `ExclaveKitSharedCache.locateCache(inRoot:)` 查找同卷共享缓存：若命中的正是本机 ExclaveOS 卷上的 ExclaveKit 共享缓存则自动提升为 `.systemExclaveKitDyldSharedCache`（复用 `cachedHostFullCache` 与系统 DerivedData 目录），离线卷则配对 `.dyldSharedCache(url)`；未找到同卷缓存时，对 `macOSExclaveKit` 在带 Exclaves 的 Mac 上回退 `.systemExclaveKitDyldSharedCache`，其余回退已注册缓存。`RuntimeFileOpener.fileToRead(at:)` 将该查找放在后台任务中执行，并把发现的离线同卷缓存记入 `RuntimeFileDependencyCaches` 内存表，避免阻塞主线程。
     - `RuntimeFileDependencyCaches.choices(for:)` 全程零主线程文件系统访问：在 `RuntimeExclaveKit.isAvailable` 且本机存在 ExclaveKit 缓存时提供 `"This Mac's ExclaveKit Cache"`；对离线卷未在设置里注册的同卷缓存从内存表与当前激活配对读取并列出 `"Sibling ExclaveKit Cache — …"`（切到 `None` 后仍保留可选回，且与本机缓存和已注册缓存去重）；对 `.exclaveCoreBundle` 返回 `[]`（ExclaveCore 隔室自包含，不链接 dyld 共享缓存）。
 
 ### 4. 本机按需来源 **My Mac (ExclaveKit)** 与 CLI `--source exclavekit`
@@ -125,7 +125,7 @@ Official Workspaces (-Debug / -Distribution / -Local / -Tuist)
   RuntimeViewerCore
     ├─ [+] MachOExclaveKit (private, conditional on trait)
     │    ├─ ExclaveBundle / ExclaveBundleContainer (IM4P(excl) / BUND Type 3 & 4)
-    │    └─ ExclaveKitSharedCache (host M4+ / offline root locator + AEA1 check)
+    │    └─ ExclaveKitSharedCache (host ExclaveOS / offline root locator + AEA1 check)
     ├─ [+] RuntimeExclaveKit (host locator + unpacked ExclaveBundles cache dir)
     ├─ [~] RuntimeFile (+ .exclaveCoreBundle, + .systemExclaveKitDyldSharedCache, AEA1/excl dispatch)
     ├─ [~] RuntimeDerivedDataSystemIdentity (+ *ExclaveKit platforms)
@@ -298,12 +298,12 @@ for group in exclaveCompartmentGroups {
   - 文件模式（File › Open… 或拖拽）可直接打开未加密的 `exclavecore_bundle.*.im4p` / `BUND` 文件，在侧栏按 `SYSTEM` / `APP` 两层浏览并导出各隔室的 Swift / C++ 接口；
   - 打开解密后的 ExclaveKit 共享缓存后，Find 语料缓存自动持久化至 DerivedData，打开独立 ExclaveKit 框架自动匹配同卷共享缓存；
   - 误拖未解密的 `.dmg.aea` 时弹出清晰报错，指引使用 `ipsw fw aea` 解密；
-  - M4 及更新芯片 Mac 工具栏本机分组新增 **My Mac (ExclaveKit)**（按需唤醒、30 秒自动停放），CLI 新增 `--source exclavekit`。
+  - 带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）工具栏本机分组新增 **My Mac (ExclaveKit)**（按需唤醒、30 秒自动停放），CLI 新增 `--source exclavekit`。
 - **开源构建**：所有 Exclave 界面项、CLI 选项与私有依赖均不可见，零变化。
 
 ### 可发现性
 
-- M4+ Mac 本机入口默认出现在工具栏来源选择器本机分组末尾，启动零进程、零内存；旧芯片（M1/M2/M3）上因无本机 ExclaveOS 卷自动隐藏。
+- 带 Exclaves 的 Mac 本机入口默认出现在工具栏来源选择器本机分组末尾，启动零进程、零内存；不带 `Ap,ExclaveOS` 的旧芯片（M1–M4）上因无本机 ExclaveOS 卷自动隐藏。
 - 文件模式打开面板与 Settings › Files 说明文案同步补充 ExclaveCore bundle 与 ExclaveKit 说明。
 
 ### 数据与配置兼容
@@ -373,13 +373,13 @@ C1. **[已完成] 检查点：真实固件端到端与官方/开源双构建验�
   - 开源 `RuntimeViewer.xcworkspace`（临时剔除私有包的锁文件快照以避开上游未锁定的 `CocoaCoordinator 0.6.0`）：退出码 0，零私有包，`RuntimeViewerServicePlugin` 含 `15MachOExclaveKit = 0`。
   - 官方 `RuntimeViewer-Tuist.xcworkspace` + `TuistScript.sh check`：双双退出码 0（并在 `8661a74d` 后复跑官方 App 构建 `BUILD SUCCEEDED`），日志含 `-DMachOExclaveKit`，内嵌 `RuntimeViewerServicePlugin` 含 718 个 `MachOExclaveKit` 符号、257 个 `MachOKernelCache` 符号与 338 个 `CrossReferenceAnalysis` 符号。
 - **文档与插件校验**：`claude-isolated plugin validate AgentPlugins/runtime-viewer` 退出码 0（`v1.11.0`）；249 条 Wiki 内部链接校验退出码 0；`sync_proposal_styles.py --check` 退出码 0。
-- **未做项**：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 **My Mac (ExclaveKit)** 经路径注入与真实解密 ExclaveKit 卷验收，M4+ 真机 Preboot Cryptex 权限留待后续项；未在模拟器或交互式界面中运行。
+- **未做项**：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 **My Mac (ExclaveKit)** 经路径注入与真实解密 ExclaveKit 卷验收，带 Exclaves 的真机（M5 / A18 Pro 及更新芯片）Preboot Cryptex 权限留待后续项；未在模拟器或交互式界面中运行。
 
 ## 后续项
 
 - **文件模式离线交叉引用与反汇编**：待独立提案为 `RuntimeViewerCrossReferences` 引入 `FullDyldCache` / `AnalyzedMachOFile` 离线模式后，一并为 `.file`、`.driverKitCache`、`.kernelCache` 与 `.exclaveKitCache` 开放。
 - **Tightbeam / `brkr_artifact` 详情视图**：待 `MachOExclaveKit` 后续提案解析 Tightbeam 与 broker 协议结构后，在镜像页或独立分组中展示 Exclave IPC 端点与权限拓扑。
-- **M4+ 真机实测本机 **My Mac (ExclaveKit)****：本波在 M1 Max / M3 Ultra 上通过路径注入与 IPSW 解密卷完成验收，待在 M4 及更新芯片 Mac 上补充真机 Preboot Cryptex 权限与停放实测记录。
+- **带 Exclaves 真机实测本机 **My Mac (ExclaveKit)****：本波在 M1 Max / M3 Ultra 上通过路径注入与 IPSW 解密卷完成验收，待在带 `Ap,ExclaveOS` 的真机 Mac（M5 / A18 Pro 及更新芯片）上补充真机 Preboot Cryptex 权限与停放实测记录。
 
 ## 决策日志
 
@@ -394,10 +394,11 @@ C1. **[已完成] 检查点：真实固件端到端与官方/开源双构建验�
 | 2026-12-22 | 步骤 2 细节 | `RuntimeDerivedDataSystemIdentity.Platform` 通过 `internal init?(_ machOPlatform: MachOKit.Platform)` 委托 `RuntimeFile.Platform.name(of:)` 单源映射全部 5 个 `*ExclaveKit` 平台；`RuntimeDyldSharedCacheSummary` 增加 `internal` 测试构造器接缝，避免单测依赖磁盘共享缓存；`RuntimeTypeNames` 拆出 `internal platformName(for:)` 对全部 10 个 Exclave 平台显式返回 `nil`。 |
 | 2026-12-22 | 步骤 3 细节 | `RuntimeExclaveKit` 按真实 `MachOExclaveKit` 签名转发 `ExclaveKitCacheLocation.sharedCacheURL` 与 `ExclaveError.Code`（`.invalidContainer`/`.unexpectedPayloadType` 放行至后续探测，`.unreadableFile` 抛出 `RuntimeFileError.unreadable(url)`，其余映射为 `RuntimeFileError.unreadableContent`）；`RuntimeFile.isExclaveKitBinary` 沿用同文件手写 `CodingKeys` + `decodeIfPresent ?? false`；开源分支以 64 字节极简头探针区分 `IM4P(excl)`/`BUND` 与 `IM4P(krnl)`，不暴露任何 BUND 解析或 Preboot 路径。 |
 | 2026-12-22 | 步骤 4 细节 | `RuntimeImageNode.child(named:explicitPath:)` 增加可选 `explicitPath` 参数保持 `children` 封装一致；`RuntimeFileImageCatalog` 与 `RuntimeDerivedData` 通过惰性闭包接缝注入本机 ExclaveKit 缓存与临时解包目录，并补齐 `RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL:)`；同步更新六份 `Package.resolved` 至 `MachOKit` `0.55.105`、`MachOKitExtensions` `3.10.0` 与 `MachOExclaveKit`，使 `TuistScript.sh check` 全项通过。 |
-| 2026-12-22 | 步骤 5 细节 | `RuntimeEngineManager` 对齐既有命名提供 `ExclaveKitCacheLaunching`、`currentExclaveKitCacheRuntimeEngine` 与 `beginExclaveKitCacheDemand()`/`prepareExclaveKitCacheEngine()`；`RuntimeFileDependencyCaches.choices` 增加惰性测试注入参数覆盖 M4+ 菜单与开源隐藏；`DocumentController.openPanelMessage(isKernelCacheAvailable:isExclaveKitAvailable:)` 按双 trait 四象限拼接保持开源文案不变；`RuntimeImageKind` 经测试锁定 ExclaveCore 组节点 `.folder` 与隔室路径 `.image`。 |
+| 2026-12-22 | 步骤 5 细节 | `RuntimeEngineManager` 对齐既有命名提供 `ExclaveKitCacheLaunching`、`currentExclaveKitCacheRuntimeEngine` 与 `beginExclaveKitCacheDemand()`/`prepareExclaveKitCacheEngine()`；`RuntimeFileDependencyCaches.choices` 增加惰性测试注入参数覆盖本机 ExclaveOS 菜单与开源隐藏；`DocumentController.openPanelMessage(isKernelCacheAvailable:isExclaveKitAvailable:)` 按双 trait 四象限拼接保持开源文案不变；`RuntimeImageKind` 经测试锁定 ExclaveCore 组节点 `.folder` 与隔室路径 `.image`。 |
 | 2026-12-22 | 步骤 6 细节 | `SourceKind` 与 `SourceSelector` 采用小驼峰 `.exclaveKit`（规范输出 `"exclavekit"`，同时解析 `"exclavekit"` / `"exclave"` / `"exclavekitcache"`）；新增 `RuntimeSource.isOnDemandSystemCacheSource` 穷举单一真源；帮助文案按 `(isKernelCacheAvailable, isExclaveKitAvailable)` 四象限拼接；`.exclaveKitCache` 沿用 `.driverKitCache` 语义不强制默认开启 C++。 |
 | 2026-12-22 | 步骤 7 细节 | 同步更新 5 份 Wiki（另补齐 `Indexing-and-Derived-Data.md` 保持跨页一致）、4 份使用指南、`Documentations/README.md`、`AGENTS.md` 与 `AgentPlugins/runtime-viewer`（`SKILL.md` 及两份 `plugin.json` 升至 `1.11.0`）；249 条 Wiki 内部链接与 `claude-isolated plugin validate` 均通过。 |
 | 2026-12-22 | 检查点 C1 验收 | 真实固件集成测试 `ExclaveRealFirmwareIntegrationTests` 改用 Ultra 现存 IPSW 提取的 iOS 26.6.2（Type 3 `t8140`）、macOS 27.2（Type 4 `t8140`）、真实 `.dmg.aea` 与解密后的 macOS 27.2 ExclaveKit 共享缓存（3/3 通过）；开源工作区因未提交 `Package.resolved` 会拉到上游破坏性 `CocoaCoordinator 0.6.0`，验收时临时写入剔除私有包的锁文件快照构建并通过（0 个私有符号）；官方 Tuist 工作区构建并通过三类符号校验。 |
 | 2026-12-22 | 第一轮自审修复 | 独立审查覆盖全部 112 个改动文件，共报告 7 条一般与 2 条建议，全部按「先变红复现测试、再修复变绿」处理：`RuntimeImageNode` 新增 `preservesChildOrder` 与 `displayOrderedChildren`（侧栏、Jump Bar、批量导出保持 `SYSTEM` 在 `APP` 前）；ExclaveCore 组节点写入无前导 `/` `explicitPath` 且 `EditorJumpBarItem.representedFileURL` 增加 `path.hasPrefix("/")` 守卫避免撞上 `/System`；`Settings.File.defaultDependencyCache` 遇本机同卷 ExclaveKit 缓存提升为 `.systemExclaveKitDyldSharedCache`，`RuntimeFileDependencyCaches.choices` 列出并勾选离线未注册同卷缓存且支持从 `None` 选回；`RuntimeFileOpener.fileToRead` 将默认缓存查找移出主线程；`RuntimeFile(contentsOf:)` 补齐 `.isRegularFileKey` 守卫防止 FIFO 阻塞；`OfficialBuildWorkspaceTests` 升级为校验全部三个私有包锁（推翻 `KC.6` 暂缓）；修正集成测试缩写命名与引擎 `stop()` 清理，并同步提案 `.md`、`.html` 与 `Evolutions/README.md`。 |
-| 2026-12-22 | 第二轮自审修复 | 独立审查覆盖全部 119 个改动文件，复核第一轮 9 项（7 项已修好，2 项收口入本轮）并新报 4 条一般与 2 条建议，全部按「先红后绿」修复：① `RuntimeFileDependencyCaches` 彻底移除 `@MainActor` 同步同卷磁盘遍历与 `resolvingSymlinksInPath()`，改由 `RuntimeFileOpener` 后台发现和 `pair` 切换记入纯内存表并补齐零主线程磁盘扫描回归测试；② `DocumentController.openPanelMessage` 收紧为 `private` 遵守默认最小可见性；③ `Opening-Files.md` 与 `FileMode.md` 同步补充 **Sibling ExclaveKit Cache — …** 菜单项；④ `RuntimeExclaveKit.inspectExclaveCoreBundle` 区分损坏/截断 `IM4P(excl)` 并抛 `unreadableContent`；⑤ `String.runtimeImageDisplayName` 对无前导 `/` 隔室路径保留带点号隔室名；⑥ 同步 `draft-exclave-support.md` / `.html` 详细设计签名与 `8661a74d` 全量复跑实测结果（Core 128/115、Packages 166/166、CLI 46/46、MCP 3、官方 App 构建均退出码 0）。 |
+| 2026-12-22 | 第二轮自审修复 | 独立审查覆盖全部 119 个改动文件，复核第一轮 9 项（7 项已修好，2 项收口入本轮）并新报 4 条一般与 2 条建议，全部按「先红后绿」修复：① `RuntimeFileDependencyCaches` 彻底移除 `@MainActor` 同步同卷磁盘遍历与 `resolvingSymlinksInPath()`，改由 `RuntimeFileOpener` 后台发现和 `pair` 切换记入纯内存表并补齐零主线程磁盘扫描回归测试；② `DocumentController.openPanelMessage` 收紧为 `private` 遵守默认最小可见性；③ `Opening-Files.md` 与 `FileMode.md` 同步补充 **Sibling ExclaveKit Cache — …** 菜单项；④ `RuntimeExclaveKit.inspectExclaveCoreBundle` 区分损坏/截断 `IM4P(excl)` 并抛 `unreadableContent`；⑤ `String.runtimeImageDisplayName` 对无前导 `/` 隔室路径保留带点号隔室名；⑥ 同步本提案 `.md` / `.html` 详细设计签名与 `8661a74d` 全量复跑实测结果（Core 128/115、Packages 166/166、CLI 46/46、MCP 3、官方 App 构建均退出码 0）。 |
 | 2026-12-22 | 第三轮自审修复与本地合入 | 独立审查覆盖全部 120 个改动文件，复核第二轮 6/6 全部已修好，并新报 3 条一般与 1 条建议，全部修复并经 Ultra 双配置全绿验证（Core 128/115 含全部三个 `RuntimeBookmarkScope` 套件与真实固件 3/3、Packages 双配置各 167/167 含 `ExclaveKitAppCoreTests` 11 项、CLI 双配置各 46/46）：① `RuntimeFileOpener.fileToRead` 后台单次精确计算非本机离线同卷缓存并同步清空过期记录，`RuntimeFileDependencyCaches.pair` 不再覆写同卷记忆表；② `FileSettingsView.dependencyCachesFooterText` 与横向排查到的 `RuntimeExclaveKit.looksLikeExclaveCoreBundleHeader(_:)` 收紧为 `private`；③ 修正提案 `RuntimeBookmarkScope` 过滤名与测试计数，并归档全部三轮 19 条审查记录至 `Documentations/KnownIssues/2026-12-22-exclave-support-review-findings.md`。功能分支已合入本地常驻 `next` 检出（不推送），待用户验收后经 `finish-feature` 收尾。 |
+| 2026-12-22 | Implemented（分配编号 0139） | 正式收尾合入 `next` 并推送：编号 `0139`，同步修正 Mac `Ap,ExclaveOS` 硬件门槛表述（M5 / A18 Pro 及更新芯片，核对 `UniversalMac_27.0` `BuildManifest.plist` 确认 M1–M4 全系 Mac 不带 `Ap,ExclaveOS`）；文档同步判断：5 份 Wiki、4 份指南、`AGENTS.md` 与 `AgentPlugins/runtime-viewer`（`v1.11.0`）已覆盖使用场景，无需另建独立实现说明或新指南，已在 `Documentations/Glossary.md` 补充 `ExclaveCore` / `ExclaveKit` / `My Mac (ExclaveKit)` 术语并同步官方/开源三 trait 定义。 |

@@ -24,7 +24,7 @@ active boot kernelcache and ExclaveKit shared cache, never arbitrary files at re
 from a process running now — this Mac's local runtime, its Mac Catalyst runtime, a process you
 attach to, or another RuntimeViewer reached over Bonjour — or from this Mac's own DriverKit dyld
 shared cache (`--source driverkit`), Preboot kernelcache (`--source kernel`, official builds only),
-or ExclaveKit dyld shared cache (`--source exclavekit`, official builds only on M4 and later Macs),
+or ExclaveKit dyld shared cache (`--source exclavekit`, official builds only on Exclave-capable Macs such as M5 / A18 Pro and later),
 all loaded on demand without cross references. Every answer — declarations and addresses alike —
 belongs to the OS build of that host. It cannot read files opened in File Mode, an archived dyld
 shared cache of another OS version, or a binary built for another platform; use a static Mach-O
@@ -197,7 +197,7 @@ and `types` / `search` print that qualified name in flat tables. When unsure,
 | `catalyst` | The Mac Catalyst runtime. With RuntimeViewer running it is the app's own and needs nothing else; a standalone host needs the helper daemon and the Catalyst helper inside RuntimeViewer.app |
 | `driverkit` (alias `driverkitcache`) | This Mac's DriverKit dyld shared cache (`My Mac (DriverKit)`), listed when a readable DriverKit cache is installed and loaded on demand. When the app is the host, it wakes a dedicated file service instance and suspends it 30 s after the last CLI request finishes (while no window is on it); in a standalone host it loads in-process until the host exits. Cannot be detached; cross references report `crossReferencesUnavailable` |
 | `kernel` (alias `kernelcache`, official builds only) | This Mac's active boot kernelcache (`My Mac (Kernel)`), listed when a readable Preboot kernelcache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Images are named by bundle identifier (`com.apple.kernel`, `com.apple.iokit.IOSurface`) and C++ types are enabled by default. Cannot be detached; cross references report `crossReferencesUnavailable` |
-| `exclavekit` (aliases `exclave`, `exclavekitcache`, official builds only) | This Mac's ExclaveKit dyld shared cache (`My Mac (ExclaveKit)`), listed on M4 and later Macs when a readable ExclaveOS ExclaveKit shared cache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Does not enable C++ by default; cannot be detached; cross references report `crossReferencesUnavailable` |
+| `exclavekit` (aliases `exclave`, `exclavekitcache`, official builds only) | This Mac's ExclaveKit dyld shared cache (`My Mac (ExclaveKit)`), listed on Exclave-capable Macs (M5 / A18 Pro and later) when a readable ExclaveOS ExclaveKit shared cache is present and loaded on demand with the same wakeup/parking lifecycle as `driverkit`. Does not enable C++ by default; cannot be detached; cross references report `crossReferencesUnavailable` |
 | `pid:<n>` | A process attached earlier, by process identifier |
 | `process:<name>` | A process attached earlier, by name, case-insensitively; several matches are an error that lists their `pid:` selectors |
 | `engine:<id>` | Any engine the host knows — Bonjour peers and the engines they forward; the identifier changes when the peer reconnects |

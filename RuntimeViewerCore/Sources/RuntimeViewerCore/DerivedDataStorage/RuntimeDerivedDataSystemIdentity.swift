@@ -159,7 +159,7 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
 
     /// This Mac's ExclaveKit shared cache identity under the running OS build;
     /// `nil` when no ExclaveKit shared cache is installed or readable (including
-    /// all open-source builds and pre-M4 Macs), or when the build cannot be read.
+    /// all open-source builds and Macs without ExclaveOS), or when the build cannot be read.
     public static func currentExclaveKit(cacheURL: URL? = RuntimeExclaveKit.hostCacheURL()) -> RuntimeDerivedDataSystemIdentity? {
         #if os(macOS) || targetEnvironment(macCatalyst)
         guard let cacheURL,

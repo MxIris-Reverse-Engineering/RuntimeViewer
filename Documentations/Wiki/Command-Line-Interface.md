@@ -273,7 +273,7 @@ Every command runs against one source, chosen with `--source`:
 | `catalyst` | The Mac Catalyst runtime — **My Mac (Mac Catalyst)**. |
 | `driverkit` | This Mac's DriverKit dyld shared cache — **My Mac (DriverKit)**, loaded on demand (alias `driverkitcache`). |
 | `kernel` | *(Official releases)* This Mac's active boot kernelcache — **My Mac (Kernel)**, loaded on demand (alias `kernelcache`). |
-| `exclavekit` | *(Official releases)* This Mac's ExclaveKit dyld shared cache — **My Mac (ExclaveKit)**, available on M4 and later Macs and loaded on demand (aliases `exclave`, `exclavekitcache`). |
+| `exclavekit` | *(Official releases)* This Mac's ExclaveKit dyld shared cache — **My Mac (ExclaveKit)**, available on Exclave-capable Macs (M5 / A18 Pro and later) and loaded on demand (aliases `exclave`, `exclavekitcache`). |
 | `pid:<number>` | A process attached earlier, by process identifier. |
 | `process:<name>` | A process attached earlier, by name, ignoring case. When several attached processes share the name, the error lists their `pid:` selectors. |
 | `engine:<identifier>` | Any other source: another Mac or device running Runtime Viewer on your network, or a source it shares. The identifier changes when the peer reconnects. |
@@ -452,7 +452,7 @@ An installed plugin picks up a new revision only when its version changes. To up
   macOS version or a binary built for another platform — are not served by the tool; open those in
   the app (see [Opening Files](Opening-Files)). This Mac's own DriverKit dyld shared cache is
   available through `--source driverkit`, and in official releases this Mac's active boot kernelcache
-  (`--source kernel`) and ExclaveKit dyld shared cache on M4 and later Macs (`--source exclavekit`)
+  (`--source kernel`) and ExclaveKit dyld shared cache on Exclave-capable Macs (`--source exclavekit`)
   are available too — all without cross references.
 - *The tool and the app must speak the same protocol.* The current protocol version is 8 (adding
   `--source exclavekit`). When the app that answers speaks another

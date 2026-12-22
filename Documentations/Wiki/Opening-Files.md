@@ -77,7 +77,7 @@ Runtime Viewer pairs the file with a dyld shared cache:
   when all are older. With no cache registered for its platform, the binary is read alone.
 - *A folder* is judged by the first binary in it. Because a folder can mix platforms, its choices
   list this Mac's cache, this Mac's DriverKit cache (when installed), this Mac's Kernel Cache (in
-  official releases when readable), this Mac's ExclaveKit Cache (in official releases on M4 and later
+  official releases when readable), this Mac's ExclaveKit Cache (in official releases on Exclave-capable
   Macs when readable), and every registered one, each with its platform.
 - *A dyld shared cache, kernelcache or ExclaveCore bundle* needs no pairing.
 
