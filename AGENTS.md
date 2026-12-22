@@ -852,7 +852,7 @@ code or the corpus store's read phase** — it says why each part has the shape 
   without derived data. **The file service is the third**, with a switch of its own,
   `RuntimeDerivedData.enableForFileEngineInThisProcess()`: its engine reads a cache from disk, so its store
   (`RuntimeDerivedData.fileStore(for:isSharedCacheImage:)`) is keyed by that cache — an `File-<platform>-<version>-<UUID>`
-  system directory, or this Mac's when the file is paired with this Mac's cache — keeps only that cache's images
+  system directory, with `-Symbols` appended when the names in the cache's `.symbols` file were read, or this Mac's when the file is paired with this Mac's cache — keeps only that cache's images
   as the engine's catalog names them, and never cleans up. The two local services' cleanup skips `File-`
   directories; only Delete Derived Data removes them.
 - **Only images of the dyld shared cache**, whose contents the system identity names; a store does nothing for
