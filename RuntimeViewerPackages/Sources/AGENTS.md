@@ -103,8 +103,8 @@ image, an object's glyph or a letter badge (`RuntimeObjectIcon.Glyph`, which App
 `runtimeObjectIconRendering` as Xcode draws a code symbol's icon — the letters on a squircle in the `NSIconColor`
 the glyph's colour is named after (the glyph colours are `NSIconColor`'s cases, spelt again in AppCore), filling a frame of Xcode's icon sizes (16 points and smaller) and keeping half a
 point of room on each side of a larger one, on whole pixels, which gives an 18-point frame the 12-point letters it has
-always had — with AppKitPlus's `NSIcon`, UIKitPlus's on iOS and visionOS:
-`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports and in how it
+always had — with AppKitPlus's `NSIcon`, UIKitPlus's `UIIcon` on iOS and visionOS:
+`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports, in the names it gives UIKitPlus's types and in how it
 draws that room around an icon), one of the Find navigator's row symbols, or an
 engine by its `engineID` (AppUI's `RuntimeEngineIconProvider.icon(forEngineID:)` and
 `sourcePickerIcon(forEngineID:)` find it among the manager's engines, and for an engine the manager no longer

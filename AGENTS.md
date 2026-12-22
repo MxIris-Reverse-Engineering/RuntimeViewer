@@ -278,9 +278,11 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.53.1"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.56.0"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.53.1` is the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
+window's `WelcomePanelController`). `0.56.0` is the first release with the widgets RuntimeViewer used to keep its own
+copies of — `StatefulOutlineView`, `NavigatorScrollViewLayout`, `ScrollPocketFilterControlBar`, `Divider` and the rest
+(UIFoundation's proposal 0054, `Documentations/Evolutions/draft-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
 masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,
@@ -311,7 +313,10 @@ The floor is `from: "0.21.0"`, which `RuntimeViewerCommandLine` repeats: `0.21.0
 `@FrameworkToolboxExtension` works out by itself whether the extended protocol is class-bound, and with an older
 one `SwiftDeclaration.Definition`'s generated `box` setter assigns `self`, which crashes the compiler in SILGen.
 SFSymbols is declared `from: "0.4.0"`, the first release with `nsuiImage` (it deprecated the misspelled
-`nsuiImgae`). AppKitPlus-Release is declared `from: "0.26.0"`, the first release with
+`nsuiImgae`). AppKitPlus-Release is declared `from: "0.30.0"`, the release the open-source
+workspace, which has no lock file under version control, resolves to as well. `0.29.0` was the first whose UIKitPlus
+types carry the `UI` prefix (`UIIcon`, `UIIconColor`), the names `NSIconRuntimeObjectIconRenderer` uses on iOS and
+visionOS. `0.26.0` was the first release with
 `NSNavigationController.coveredPageClipping`, which clips the page underneath during a push / pop inside glass, so the
 sidebar's transparent pages slide over the sidebar's glass without a backdrop of their own (AppKitPlus's proposal 0149;
 before it the sidebar navigation controller's delegate slipped a replica of the glass, built on private API, under
@@ -321,7 +326,7 @@ tab bar ported, which each editor pane's tab bar is (`EditorTabBarAdapter`; UIFo
 arm64e beside arm64 (`ios-arm64_arm64e`): the jailbroken iOS variant is arm64e, and with `0.24.0`'s arm64-only slice its
 link failed on the UIKitPlus symbols the object icons use. `0.24.0` was the first release with `NSResponderDebugPanel`,
 which a Debug build's Debug ▸ Responder Debugger shows, and the first with UIKitPlus — AppKitPlus built for UIKit
-under the same type names — whose `NSIcon` draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
+— whose icon type draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
 there; it has no tvOS slice); it needs Xcode 27.2, the version the release workflow
 selects, and UIFoundation `0.51.0` (above). `0.22.0` was the first whose `NSPopUpPathControl` draws a symbol icon whole, sized to the control's font as Xcode's jump bar does: before it,
 the jump bar cut the right side off the image kinds' symbols wider than 16 points, such as the framework one.

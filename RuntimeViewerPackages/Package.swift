@@ -206,9 +206,10 @@ let package = Package(
                 isRelative: true,
                 traits: uiFoundationTraits,
             ),
+            // 0.56.0 is the first release with the widgets RuntimeViewer used to keep its own copies of.
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.53.1",
+                from: "0.56.0",
                 traits: uiFoundationTraits,
             ),
         ),
@@ -230,10 +231,12 @@ let package = Package(
             ),
         ),
         
+        // UIKitPlus's types carry the `UI` prefix from 0.29.0 on, and `NSIconRuntimeObjectIconRenderer.swift`
+        // names them by it, so the iOS build needs that release or a later one.
         .package(
             remote: .package(
                 url: "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
-                from: "0.26.0",
+                from: "0.30.0",
             ),
         ),
 

@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
       "state" : {
-        "revision" : "e56a173264bc61db6dae5c96735cd9fbc8ad788f",
-        "version" : "0.26.0"
+        "revision" : "54484e6d461b1a4138a321b2139da09bfd0efb31",
+        "version" : "0.30.0"
       }
     },
     {
@@ -770,8 +770,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/UIFoundation",
       "state" : {
-        "revision" : "9bd89e31e5928884811ab8021b0ccf94a0974418",
-        "version" : "0.53.1"
+        "revision" : "6128a8ad3f96a946c7111f7b69fd91958e4033d4",
+        "version" : "0.56.0"
       }
     },
     {
