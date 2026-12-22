@@ -55,4 +55,18 @@ struct FileEngineCrossReferencesTests {
             #expect(error.isUnknownCommand, "the engine answered \(error.message)")
         }
     }
+
+    @Test("The ExclaveKit shared cache engine answers cross-reference commands as unsupported without asking")
+    func exclaveKitCacheEngineAnswersUnknownCommand() async throws {
+        let engine = RuntimeEngine(source: .exclaveKitCache, engineID: "exclavekit-cross-references-test")
+        #expect(await engine.forwardsRequests)
+        #expect(engine.preparesImagesForSearch)
+
+        do {
+            _ = try await engine.preparedCrossReferenceByteCount()
+            Issue.record("the ExclaveKit shared cache engine answered a cross-reference command")
+        } catch let error as RuntimeNetworkRequestError {
+            #expect(error.isUnknownCommand, "the engine answered \(error.message)")
+        }
+    }
 }

@@ -19,12 +19,24 @@ public struct RuntimeDerivedDataSystemIdentity: Hashable, Sendable {
         case visionOS
         case visionOSSimulator
         case driverKit
+        case macOSExclaveKit
+        case iOSExclaveKit
+        case tvOSExclaveKit
+        case watchOSExclaveKit
+        case visionOSExclaveKit
+
+        /// Maps a Mach-O build platform to its derived-data shared cache
+        /// platform, or `nil` for platforms without dyld shared cache derived
+        /// data (such as ExclaveCore).
+        init?(_ machOPlatform: MachOKit.Platform) {
+            self.init(rawValue: RuntimeFile.Platform.name(of: machOPlatform))
+        }
 
         /// Whether this Mac's own processes or built-in caches belong to this
         /// system's OS build: the platforms of a system directory, as opposed
         /// to an external file cache's.
         var isThisMacsOwn: Bool {
-            self == .macOS || self == .macCatalyst || self == .driverKit
+            self == .macOS || self == .macCatalyst || self == .driverKit || self == .macOSExclaveKit
         }
     }
 

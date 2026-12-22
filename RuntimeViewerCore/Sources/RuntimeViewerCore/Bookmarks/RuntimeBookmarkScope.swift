@@ -88,6 +88,9 @@ extension RuntimeBookmarkScope {
 
         /// This Mac's built-in active boot kernelcache.
         case kernelCache
+
+        /// This Mac's built-in ExclaveKit dyld shared cache.
+        case exclaveKitCache
     }
 }
 
@@ -105,6 +108,7 @@ extension RuntimeBookmarkScope.Identity {
         case frameworkInstance
         case driverKitCache
         case kernelCache
+        case exclaveKitCache
     }
 
     public var kind: Kind {
@@ -119,12 +123,13 @@ extension RuntimeBookmarkScope.Identity {
         case .frameworkInstance: .frameworkInstance
         case .driverKitCache: .driverKitCache
         case .kernelCache: .kernelCache
+        case .exclaveKitCache: .exclaveKitCache
         }
     }
 
     public var role: RuntimeSource.Role? {
         switch self {
-        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache: nil
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache: nil
         case .remote(_, let role), .localSocket(_, let role), .injectedTCP(_, let role): role
         case .directTCP(_, _, let role), .bonjour(_, _, let role): role
         }
@@ -174,7 +179,7 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
     /// The kind-specific tail of ``rawValue``.
     private var remainder: String {
         switch self {
-        case .local, .driverKitCache, .kernelCache:
+        case .local, .driverKitCache, .kernelCache, .exclaveKitCache:
             return ""
         case .remote(let identifier, _), .localSocket(let identifier, _), .injectedTCP(let identifier, _):
             return identifier
@@ -257,6 +262,10 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
         case .kernelCache:
             guard roleToken.isEmpty, remainder.isEmpty else { return nil }
             self = .kernelCache
+
+        case .exclaveKitCache:
+            guard roleToken.isEmpty, remainder.isEmpty else { return nil }
+            self = .exclaveKitCache
         }
     }
 
@@ -415,6 +424,9 @@ extension RuntimeBookmarkScope {
 
         case .kernelCache:
             return .identified(.kernelCache)
+
+        case .exclaveKitCache:
+            return .identified(.exclaveKitCache)
         }
     }
 

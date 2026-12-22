@@ -57,8 +57,9 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     /// cache.
     public struct Platform: Sendable, Hashable, Codable {
         /// `macOS`, `macCatalyst`, `iOS`, `iOSSimulator`, `tvOS`, `watchOS`,
-        /// `visionOS`, their simulators, `driverKit` — or the load command's
-        /// own description for a platform outside that list.
+        /// `visionOS`, their simulators, `driverKit`, their ExclaveCore and
+        /// ExclaveKit variants — or the load command's own description for a
+        /// platform outside that list.
         public let name: String
         public let version: String
 
@@ -68,9 +69,38 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         }
 
         /// Human-readable platform name (`"driverKit"` -> `"DriverKit"`,
-        /// `"iOSSimulator"` -> `"iOS Simulator"`).
+        /// `"iOSSimulator"` -> `"iOS Simulator"`,
+        /// `"macOSExclaveKit"` -> `"macOS ExclaveKit"`).
         public var displayName: String {
             Self.displayName(for: name)
+        }
+
+        /// Canonical persisted platform name for a Mach-O build platform.
+        static func name(of platform: MachOKit.Platform) -> String {
+            switch platform {
+            case .macOS: "macOS"
+            case .macCatalyst: "macCatalyst"
+            case .iOS: "iOS"
+            case .iOSSimulator: "iOSSimulator"
+            case .tvOS: "tvOS"
+            case .tvOSSimulator: "tvOSSimulator"
+            case .watchOS: "watchOS"
+            case .watchOSSimulator: "watchOSSimulator"
+            case .visionOS: "visionOS"
+            case .visionOSSimulator: "visionOSSimulator"
+            case .driverKit: "driverKit"
+            case .macOSExclaveCore: "macOSExclaveCore"
+            case .macOSExclaveKit: "macOSExclaveKit"
+            case .iOSExclaveCore: "iOSExclaveCore"
+            case .iOSExclaveKit: "iOSExclaveKit"
+            case .tvOSExclaveCore: "tvOSExclaveCore"
+            case .tvOSExclaveKit: "tvOSExclaveKit"
+            case .watchOSExclaveCore: "watchOSExclaveCore"
+            case .watchOSExclaveKit: "watchOSExclaveKit"
+            case .visionOSExclaveCore: "visionOSExclaveCore"
+            case .visionOSExclaveKit: "visionOSExclaveKit"
+            default: platform.description
+            }
         }
 
         /// Formats a persisted ``name`` for user-facing labels.
@@ -82,6 +112,16 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
             case "watchOSSimulator": "watchOS Simulator"
             case "visionOSSimulator": "visionOS Simulator"
             case "driverKit": "DriverKit"
+            case "macOSExclaveCore": "macOS ExclaveCore"
+            case "macOSExclaveKit": "macOS ExclaveKit"
+            case "iOSExclaveCore": "iOS ExclaveCore"
+            case "iOSExclaveKit": "iOS ExclaveKit"
+            case "tvOSExclaveCore": "tvOS ExclaveCore"
+            case "tvOSExclaveKit": "tvOS ExclaveKit"
+            case "watchOSExclaveCore": "watchOS ExclaveCore"
+            case "watchOSExclaveKit": "watchOS ExclaveKit"
+            case "visionOSExclaveCore": "visionOS ExclaveCore"
+            case "visionOSExclaveKit": "visionOS ExclaveKit"
             default: platformName
             }
         }
@@ -305,20 +345,7 @@ extension RuntimeFile {
     }
 
     static func name(of platform: MachOKit.Platform) -> String {
-        switch platform {
-        case .macOS: "macOS"
-        case .macCatalyst: "macCatalyst"
-        case .iOS: "iOS"
-        case .iOSSimulator: "iOSSimulator"
-        case .tvOS: "tvOS"
-        case .tvOSSimulator: "tvOSSimulator"
-        case .watchOS: "watchOS"
-        case .watchOSSimulator: "watchOSSimulator"
-        case .visionOS: "visionOS"
-        case .visionOSSimulator: "visionOSSimulator"
-        case .driverKit: "driverKit"
-        default: platform.description
-        }
+        Platform.name(of: platform)
     }
 
     static func versionString(_ version: MachOKit.Version) -> String {
