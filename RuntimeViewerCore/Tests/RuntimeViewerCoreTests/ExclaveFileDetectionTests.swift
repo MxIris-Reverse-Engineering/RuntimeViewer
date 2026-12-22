@@ -40,11 +40,16 @@ struct ExclaveFileDetectionTests {
         let namedPipeURL = temporaryDirectory.appendingPathComponent("exclave-probe.fifo", isDirectory: false)
         #expect(mkfifo(namedPipeURL.path, 0o600) == 0)
         #expect(!RuntimeExclaveKit.isEncryptedAppleArchive(at: namedPipeURL))
-        do {
+        #if MachOExclaveKit
+        #expect(throws: RuntimeFileError.unreadable(namedPipeURL)) {
+            _ = try RuntimeExclaveKit.inspectExclaveCoreBundle(at: namedPipeURL)
+        }
+        #else
+        #expect(try RuntimeExclaveKit.inspectExclaveCoreBundle(at: namedPipeURL) == .notExclaveCoreBundle)
+        #endif
+        let standardizedNamedPipeURL = namedPipeURL.standardizedFileURL.resolvingSymlinksInPath()
+        #expect(throws: RuntimeFileError.unsupportedContent(standardizedNamedPipeURL)) {
             _ = try RuntimeFile(contentsOf: namedPipeURL)
-            Issue.record("expected FIFO named pipe to be rejected without blocking")
-        } catch is RuntimeFileError {
-            // Expected non-blocking rejection.
         }
     }
 

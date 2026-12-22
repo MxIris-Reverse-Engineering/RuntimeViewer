@@ -257,6 +257,9 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
             )
             return
         }
+        guard (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+            throw RuntimeFileError.unsupportedContent(fileURL)
+        }
         let leadingBytes = try Self.leadingBytes(of: fileURL)
         if RuntimeExclaveKit.isEncryptedAppleArchive(at: fileURL) {
             throw RuntimeFileError.encryptedExclaveArchive(fileURL)

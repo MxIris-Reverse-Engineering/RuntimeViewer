@@ -396,9 +396,9 @@ final class RuntimeFileImageCatalog: RuntimeImageCatalog, @unchecked Sendable {
             return [RuntimeImageNode.rootNode(for: kernelCacheImagePaths, name: file.displayName)]
         case .exclaveCoreBundle:
             #if MachOExclaveKit
-            let rootNode = RuntimeImageNode(file.displayName)
+            let rootNode = RuntimeImageNode(file.displayName, preservesChildOrder: true)
             for group in exclaveCompartmentGroups {
-                let kindNode = rootNode.child(named: group.kind.rawValue)
+                let kindNode = rootNode.child(named: group.kind.rawValue, explicitPath: group.kind.rawValue)
                 for compartment in group.compartments {
                     kindNode.child(named: compartment.name, explicitPath: compartment.logicalPath)
                 }

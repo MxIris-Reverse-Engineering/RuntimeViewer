@@ -88,7 +88,7 @@ struct ExclaveAppUITests {
         let environment = ViewModelTestEnvironment(runtimeEngine: nil)
         let store = environment.make { EditorJumpBarItemStore(documentState: environment.documentState) }
 
-        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p")
+        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p", preservesChildOrder: true)
         let systemGroup = rootNode.child(named: "SYSTEM", explicitPath: "SYSTEM")
         systemGroup.child(named: "kernel", explicitPath: "SYSTEM/kernel")
         let applicationGroup = rootNode.child(named: "APP", explicitPath: "APP")
@@ -103,6 +103,20 @@ struct ExclaveAppUITests {
         )
         let childNames = store.childItems(of: rootItem)?.map(\.pathComponentName)
         #expect(childNames == ["SYSTEM", "APP"])
+
+        // Default nodes (preservesChildOrder == false) continue sorting alphabetically.
+        let standardRootNode = RuntimeImageNode("standard-folder")
+        standardRootNode.child(named: "SYSTEM")
+        standardRootNode.child(named: "APP")
+        let standardRootItem = EditorJumpBarItem(
+            content: .folder(standardRootNode),
+            name: standardRootNode.name,
+            icon: nil,
+            parentItem: nil,
+            store: store
+        )
+        let standardChildNames = store.childItems(of: standardRootItem)?.map(\.pathComponentName)
+        #expect(standardChildNames == ["APP", "SYSTEM"])
     }
 }
 

@@ -75,12 +75,14 @@ extension Settings.File {
     /// alone — when no registered cache matches, the file says nothing about
     /// its platform, or it is a cache itself.
     public func defaultDependencyCache(for file: RuntimeFile) -> RuntimeFile.DependencyCache? {
-        defaultDependencyCache(
+        let hostExclaveKitCacheURL = RuntimeExclaveKit.hostCacheURL()
+        return defaultDependencyCache(
             for: file,
             hasThisDevicesDriverKitCache: RuntimeDriverKitSharedCache.mainFileURL() != nil,
             hasThisDevicesKernelCache: RuntimeKernelCache.mainFileURL() != nil,
             isExclaveKitAvailable: RuntimeExclaveKit.isAvailable,
-            hasThisDevicesExclaveKitCache: RuntimeExclaveKit.hostCacheURL() != nil,
+            hasThisDevicesExclaveKitCache: hostExclaveKitCacheURL != nil,
+            hostExclaveKitCacheURL: hostExclaveKitCacheURL,
             locateSiblingExclaveKitCacheURL: { fileURL in
                 RuntimeExclaveKit.locateSiblingCacheURL(for: fileURL)
             }
@@ -93,6 +95,7 @@ extension Settings.File {
         hasThisDevicesKernelCache: Bool = false,
         isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
         hasThisDevicesExclaveKitCache: Bool = false,
+        hostExclaveKitCacheURL: URL? = nil,
         locateSiblingExclaveKitCacheURL: (URL) -> URL? = { RuntimeExclaveKit.locateSiblingCacheURL(for: $0) }
     ) -> RuntimeFile.DependencyCache? {
         switch file.content {
@@ -108,6 +111,12 @@ extension Settings.File {
         #endif
         if file.isExclaveKitBinary {
             if isExclaveKitAvailable, let siblingCacheURL = locateSiblingExclaveKitCacheURL(file.url) {
+                #if os(macOS)
+                if hasThisDevicesExclaveKitCache,
+                   RuntimeExclaveKit.isHostExclaveKitCacheFile(at: siblingCacheURL, hostCacheURL: hostExclaveKitCacheURL) {
+                    return .systemExclaveKitDyldSharedCache
+                }
+                #endif
                 return .dyldSharedCache(siblingCacheURL)
             }
             guard let platform = file.platform, platform.isExclaveKit else { return nil }

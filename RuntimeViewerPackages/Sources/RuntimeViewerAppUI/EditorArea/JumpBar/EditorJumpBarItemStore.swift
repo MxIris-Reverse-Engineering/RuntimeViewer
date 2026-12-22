@@ -134,8 +134,7 @@ public final class EditorJumpBarItemStore {
             item.storedChildItems = childItems
             return childItems
         case .folder(let node):
-            let childItems = node.children
-                .sorted { $0.name < $1.name }
+            let childItems = node.displayOrderedChildren
                 .map { nodeItem(for: $0) }
             item.storedChildItems = childItems
             return childItems

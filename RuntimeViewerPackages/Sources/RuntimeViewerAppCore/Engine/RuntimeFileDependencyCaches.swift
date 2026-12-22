@@ -22,7 +22,9 @@ enum RuntimeFileDependencyCaches {
         runtimeEngineManager: RuntimeEngineManager,
         settings: SettingsAccess,
         isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
-        hasThisDevicesExclaveKitCache: Bool? = nil
+        hasThisDevicesExclaveKitCache: Bool? = nil,
+        hostExclaveKitCacheURL: URL? = nil,
+        locateSiblingExclaveKitCacheURL: (URL) -> URL? = { RuntimeExclaveKit.locateSiblingCacheURL(for: $0) }
     ) -> [RuntimeSourcePickerContent.DependencyCacheChoice] {
         guard let file = runtimeEngineManager.file(of: engine) else { return [] }
         switch file.content {
@@ -31,6 +33,22 @@ enum RuntimeFileDependencyCaches {
         case .machO, .bundle, .folder:
             break
         }
+        let resolvedHostExclaveKitCacheURL: URL? = {
+            if let hostExclaveKitCacheURL {
+                return hostExclaveKitCacheURL
+            }
+            if hasThisDevicesExclaveKitCache == false {
+                return nil
+            }
+            return RuntimeExclaveKit.hostCacheURL()
+        }()
+        let resolvedHasThisDevicesExclaveKitCache = hasThisDevicesExclaveKitCache ?? (resolvedHostExclaveKitCacheURL != nil)
+        let currentExternalCacheURL: URL? = {
+            guard case .dyldSharedCache(let url) = file.dependencyCache else { return nil }
+            return url
+        }()
+        let normalizedCurrentExternalCacheURL = currentExternalCacheURL?.standardizedFileURL.resolvingSymlinksInPath()
+
         var choices: [RuntimeSourcePickerContent.DependencyCacheChoice] = []
         if Settings.File.canPairWithThisDevicesCache(file) {
             choices.append(.init(title: "This Mac's Dyld Shared Cache", dependencyCache: .systemDyldSharedCache, isCurrent: file.dependencyCache == .systemDyldSharedCache))
@@ -41,19 +59,51 @@ enum RuntimeFileDependencyCaches {
         if RuntimeKernelCache.isAvailable, Settings.File.canPairWithThisDevicesKernelCache(file) {
             choices.append(.init(title: "This Mac's Kernel Cache", dependencyCache: .systemKernelCache, isCurrent: file.dependencyCache == .systemKernelCache))
         }
-        if isExclaveKitAvailable,
-           Settings.File.canPairWithThisDevicesExclaveKitCache(
-               file,
-               isExclaveKitAvailable: isExclaveKitAvailable,
-               hasThisDevicesExclaveKitCache: hasThisDevicesExclaveKitCache ?? (RuntimeExclaveKit.hostCacheURL() != nil)
-           ) {
+        let offeredSystemExclaveKitCache = isExclaveKitAvailable && Settings.File.canPairWithThisDevicesExclaveKitCache(
+            file,
+            isExclaveKitAvailable: isExclaveKitAvailable,
+            hasThisDevicesExclaveKitCache: resolvedHasThisDevicesExclaveKitCache
+        )
+        if offeredSystemExclaveKitCache {
             choices.append(.init(title: "This Mac's ExclaveKit Cache", dependencyCache: .systemExclaveKitDyldSharedCache, isCurrent: file.dependencyCache == .systemExclaveKitDyldSharedCache))
         }
         let namesPlatforms = file.content == .folder
+        var listedExternalCacheURLs: Set<URL> = []
         for cache in settings.file.dependencyCaches(for: file) {
-            let dependencyCache = RuntimeFile.DependencyCache.dyldSharedCache(URL(fileURLWithPath: cache.path))
+            let cacheURL = URL(fileURLWithPath: cache.path)
+            let normalizedCacheURL = cacheURL.standardizedFileURL.resolvingSymlinksInPath()
+            listedExternalCacheURLs.insert(normalizedCacheURL)
+            let dependencyCache = RuntimeFile.DependencyCache.dyldSharedCache(cacheURL)
+            let isCurrent = file.dependencyCache == dependencyCache
+                || (normalizedCurrentExternalCacheURL != nil && normalizedCurrentExternalCacheURL == normalizedCacheURL)
             let version = namesPlatforms ? "\(RuntimeFile.Platform.displayName(for: cache.platformName)) \(cache.version)" : cache.version
-            choices.append(.init(title: "\(version) (\(cache.architecture)) — \(URL(fileURLWithPath: cache.path).deletingLastPathComponent().lastPathComponent)", dependencyCache: dependencyCache, isCurrent: file.dependencyCache == dependencyCache))
+            choices.append(.init(title: "\(version) (\(cache.architecture)) — \(cacheURL.deletingLastPathComponent().lastPathComponent)", dependencyCache: dependencyCache, isCurrent: isCurrent))
+        }
+        if isExclaveKitAvailable, file.isExclaveKitBinary {
+            if let siblingURL = locateSiblingExclaveKitCacheURL(file.url) {
+                let normalizedSiblingURL = siblingURL.standardizedFileURL.resolvingSymlinksInPath()
+                let isDuplicateOfSystemExclaveKitCache = offeredSystemExclaveKitCache
+                    && RuntimeExclaveKit.isHostExclaveKitCacheFile(at: siblingURL, hostCacheURL: resolvedHostExclaveKitCacheURL)
+                if !isDuplicateOfSystemExclaveKitCache, !listedExternalCacheURLs.contains(normalizedSiblingURL) {
+                    listedExternalCacheURLs.insert(normalizedSiblingURL)
+                    let isCurrent = normalizedCurrentExternalCacheURL == normalizedSiblingURL
+                    let choiceURL = isCurrent ? (currentExternalCacheURL ?? siblingURL) : siblingURL
+                    choices.append(.init(
+                        title: "Sibling ExclaveKit Cache — \(siblingURL.lastPathComponent)",
+                        dependencyCache: .dyldSharedCache(choiceURL),
+                        isCurrent: isCurrent
+                    ))
+                }
+            }
+        }
+        if let currentExternalCacheURL,
+           let normalizedCurrentExternalCacheURL,
+           !listedExternalCacheURLs.contains(normalizedCurrentExternalCacheURL) {
+            choices.append(.init(
+                title: "\(currentExternalCacheURL.lastPathComponent) — \(currentExternalCacheURL.deletingLastPathComponent().lastPathComponent)",
+                dependencyCache: .dyldSharedCache(currentExternalCacheURL),
+                isCurrent: true
+            ))
         }
         choices.append(.init(title: "None", dependencyCache: nil, isCurrent: file.dependencyCache == nil))
         return choices

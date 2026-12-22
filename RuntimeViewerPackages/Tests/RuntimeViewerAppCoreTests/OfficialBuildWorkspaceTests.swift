@@ -50,8 +50,6 @@ struct OfficialBuildWorkspaceTests {
         "machoexclavekit",
     ]
 
-    static let swiftDisassemblerIdentity = "swift-disassembler"
-
     // MARK: - Official workspaces
 
     @Test("an official workspace contains the package that turns the trait on", arguments: officialWorkspaceNames)
@@ -78,15 +76,15 @@ struct OfficialBuildWorkspaceTests {
         }
     }
 
-    /// Only whether the private package is pinned: which MachOSwiftSection it builds against is the
+    /// Only whether every private package is pinned: which MachOSwiftSection it builds against is the
     /// workspace's own pin, which `UpdatePackagesScript.sh` moves without touching any package-level
     /// lock file, so comparing it with RuntimeViewerCore's would fail on the next update.
-    /// Note: `machokernelcache` and `machoexclavekit` will be enforced here once all official
-    /// workspaces' lock files pin them via `UpdatePackagesScript.sh`.
-    @Test("an official workspace's committed lock file pins swift-disassembler", arguments: committedLockFileWorkspaceNames)
-    func officialLockFilePinsSwiftDisassembler(_ workspaceName: String) throws {
+    @Test("an official workspace's committed lock file pins every private package", arguments: committedLockFileWorkspaceNames)
+    func officialLockFilePinsPrivatePackages(_ workspaceName: String) throws {
         let workspacePins = try Self.pins(inLockFileAt: "\(workspaceName).xcworkspace/xcshareddata/swiftpm/Package.resolved")
-        #expect(workspacePins[Self.swiftDisassemblerIdentity] != nil, "\(workspaceName) pins no \(Self.swiftDisassemblerIdentity), so release archives resolve whatever its branch holds")
+        for identity in Self.privatePackageIdentities {
+            #expect(workspacePins[identity] != nil, "\(workspaceName) pins no \(identity), so release archives resolve whatever its branch holds")
+        }
     }
 
     /// SwiftPM fetches every package a lock file pins, also one that only a trait the build leaves

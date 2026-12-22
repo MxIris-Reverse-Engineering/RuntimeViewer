@@ -78,7 +78,7 @@ public enum RuntimeExclaveKit {
 
     /// Whether `url` points to the same file as this Mac's installed
     /// ExclaveKit dyld shared cache.
-    static func isHostExclaveKitCacheFile(
+    public static func isHostExclaveKitCacheFile(
         at url: URL,
         hostCacheURL: URL? = RuntimeExclaveKit.hostCacheURL()
     ) -> Bool {

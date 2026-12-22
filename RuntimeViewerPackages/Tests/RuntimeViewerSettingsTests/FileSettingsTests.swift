@@ -255,6 +255,33 @@ struct FileSettingsTests {
             #expect(URL(fileURLWithPath: discoveredIOSPath).standardizedFileURL.resolvingSymlinksInPath() == expectedSiblingURL)
         }
 
+        // 1b. When the discovered sibling cache IS this Mac's own host ExclaveKit cache (M4+ Preboot Cryptex),
+        //     promote the pairing to .systemExclaveKitDyldSharedCache so host cache sharing and DerivedData stay unified;
+        //     an offline volume's sibling cache stays .dyldSharedCache(siblingCacheURL).
+        let otherHostCacheURL = temporaryDirectory.appendingPathComponent("host/dyld_shared_cache_arm64e", isDirectory: false)
+        #expect(
+            fileSettings.defaultDependencyCache(
+                for: macOSExclaveFrameworkInVolume,
+                hasThisDevicesDriverKitCache: false,
+                hasThisDevicesKernelCache: false,
+                isExclaveKitAvailable: true,
+                hasThisDevicesExclaveKitCache: true,
+                hostExclaveKitCacheURL: siblingCacheURL,
+                locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            ) == .systemExclaveKitDyldSharedCache
+        )
+        #expect(
+            fileSettings.defaultDependencyCache(
+                for: macOSExclaveFrameworkInVolume,
+                hasThisDevicesDriverKitCache: false,
+                hasThisDevicesKernelCache: false,
+                isExclaveKitAvailable: true,
+                hasThisDevicesExclaveKitCache: true,
+                hostExclaveKitCacheURL: otherHostCacheURL,
+                locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            ) == .dyldSharedCache(siblingCacheURL)
+        )
+
         // 2. Without a sibling cache, macOSExclaveKit falls back to .systemExclaveKitDyldSharedCache
         //    when Exclave support is available and this Mac has a readable host ExclaveKit cache.
         let standaloneMacOSExclaveBinary = Self.file(

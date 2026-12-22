@@ -474,7 +474,7 @@ struct ExclaveKitAppCoreTests {
 
     @Test("ExclaveCore two-level tree keeps SYSTEM before APP in sidebar cells and batch export tree")
     func exclaveCoreTreePreservesSystemBeforeAppInSidebarAndBatchExport() {
-        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p")
+        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p", preservesChildOrder: true)
         let systemGroup = rootNode.child(named: "SYSTEM", explicitPath: "SYSTEM")
         systemGroup.child(named: "kernel", explicitPath: "SYSTEM/kernel")
         let applicationGroup = rootNode.child(named: "APP", explicitPath: "APP")
@@ -489,6 +489,12 @@ struct ExclaveKitAppCoreTests {
         let batchExportRoot = BatchExportingImageTreeNode(rootImageNode: rootNode, imageNodes: &exportedImageNodes)
         #expect(batchExportRoot.allChildren.map(\.name) == ["SYSTEM", "APP"])
         #expect(exportedImageNodes.map(\.imagePath) == ["SYSTEM/kernel", "APP/pmm_exclave", "APP/roottask", "APP/sharedcache"])
+
+        // Default nodes (preservesChildOrder == false) continue sorting alphabetically.
+        let standardRootNode = RuntimeImageNode("standard-folder")
+        standardRootNode.child(named: "SYSTEM")
+        standardRootNode.child(named: "APP")
+        #expect(SidebarRootCellViewModel(node: standardRootNode).children.map(\.node.name) == ["APP", "SYSTEM"])
     }
 
     @Test("Offline unregistered sibling ExclaveKit cache appears checked in Dependency Cache choices and stays selectable after switching to None")
@@ -532,16 +538,114 @@ struct ExclaveKitAppCoreTests {
         await manager.launchSystemRuntimeEngines()
         let engine = try #require(manager.currentExclaveKitCacheRuntimeEngine)
 
-        let choices = RuntimeFileDependencyCaches.choices(
+        // 1. Offline unregistered sibling cache is listed and checked when active.
+        let activeChoices = RuntimeFileDependencyCaches.choices(
             for: engine,
             runtimeEngineManager: manager,
             settings: .preview,
             isExclaveKitAvailable: true,
-            hasThisDevicesExclaveKitCache: false
+            hasThisDevicesExclaveKitCache: false,
+            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
         )
-        let siblingChoice = choices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
-        #expect(siblingChoice != nil, "unregistered offline sibling ExclaveKit cache must appear in choices")
-        #expect(siblingChoice?.isCurrent == true)
+        let activeSiblingChoices = activeChoices.filter { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
+        #expect(activeSiblingChoices.count == 1)
+        #expect(activeSiblingChoices.first?.isCurrent == true)
+        #expect(activeChoices.last?.dependencyCache == nil)
+        #expect(activeChoices.last?.isCurrent == false)
+
+        // 2. After switching to None, the sibling cache remains offered so the user can re-select it.
+        let unpairedFile = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: nil,
+            platform: RuntimeFile.Platform(name: "iOSExclaveKit", version: "26.5"),
+            displayName: "SampleExclave",
+            isExclaveKitBinary: true
+        )
+        let unpairedManager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { unpairedFile },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        await unpairedManager.launchSystemRuntimeEngines()
+        let unpairedEngine = try #require(unpairedManager.currentExclaveKitCacheRuntimeEngine)
+        let unpairedChoices = RuntimeFileDependencyCaches.choices(
+            for: unpairedEngine,
+            runtimeEngineManager: unpairedManager,
+            settings: .preview,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false,
+            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+        )
+        let reselectableSiblingChoice = unpairedChoices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
+        #expect(reselectableSiblingChoice != nil)
+        #expect(reselectableSiblingChoice?.isCurrent == false)
+        #expect(unpairedChoices.last?.dependencyCache == nil)
+        #expect(unpairedChoices.last?.isCurrent == true)
+
+        // 3. When the sibling cache is already registered in Settings, do not list a duplicate entry.
+        let settingsWithRegisteredSibling = SettingsAccess.preview
+        settingsWithRegisteredSibling.file.dependencyCaches = [
+            Settings.File.DependencyCache(
+                path: siblingCacheURL.path,
+                platformName: "iOSExclaveKit",
+                version: "26.5",
+                architecture: "arm64e",
+                uuid: UUID().uuidString
+            ),
+        ]
+        let registeredChoices = RuntimeFileDependencyCaches.choices(
+            for: engine,
+            runtimeEngineManager: manager,
+            settings: settingsWithRegisteredSibling,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: false,
+            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+        )
+        #expect(registeredChoices.filter { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }.count == 1)
+        #expect(registeredChoices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }?.isCurrent == true)
+
+        // 4. When the sibling cache IS this Mac's host ExclaveKit cache, do not duplicate "This Mac's ExclaveKit Cache".
+        let hostPairedFile = RuntimeFile(
+            url: frameworkBinaryURL,
+            content: .machO(slice: nil),
+            dependencyCache: .systemExclaveKitDyldSharedCache,
+            platform: RuntimeFile.Platform(name: "macOSExclaveKit", version: "27.0"),
+            displayName: "SampleExclave",
+            isExclaveKitBinary: true
+        )
+        let hostManager = RuntimeEngineManager(
+            configuration: .application,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .init(
+                locateCache: { hostPairedFile },
+                credential: { _ in nil }
+            ),
+            sharedCacheEligibility: .unavailable
+        )
+        await hostManager.launchSystemRuntimeEngines()
+        let hostEngine = try #require(hostManager.currentExclaveKitCacheRuntimeEngine)
+        let hostChoices = RuntimeFileDependencyCaches.choices(
+            for: hostEngine,
+            runtimeEngineManager: hostManager,
+            settings: .preview,
+            isExclaveKitAvailable: true,
+            hasThisDevicesExclaveKitCache: true,
+            hostExclaveKitCacheURL: siblingCacheURL,
+            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+        )
+        #expect(hostChoices.contains { $0.dependencyCache == .systemExclaveKitDyldSharedCache && $0.isCurrent })
+        #expect(!hostChoices.contains { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) })
     }
 }
 

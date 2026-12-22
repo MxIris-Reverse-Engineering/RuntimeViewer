@@ -103,17 +103,21 @@ public final class RuntimeFileOpener {
 
     /// The file at `url` as file mode reads it: the listed one, with the
     /// cache the user paired it with, or a new one paired with the default
-    /// cache.
+    /// cache. Both header inspection and sibling dependency cache discovery
+    /// run off the main actor so slow volumes never block the UI.
     private func fileToRead(at url: URL) async throws -> RuntimeFile {
-        var file = try await Task.detached(priority: .userInitiated) {
+        let fileSettings = settings.file
+        let inspectedFile = try await Task.detached(priority: .userInitiated) {
             try RuntimeFile(contentsOf: url)
         }.value
-        if let listedFile = listedFile(withSource: file.source) {
-            file = listedFile
-        } else {
-            file.dependencyCache = settings.file.defaultDependencyCache(for: file)
+        if let listedFile = listedFile(withSource: inspectedFile.source) {
+            return listedFile
         }
-        return file
+        var resolvedFile = inspectedFile
+        resolvedFile.dependencyCache = await Task.detached(priority: .userInitiated) {
+            fileSettings.defaultDependencyCache(for: inspectedFile)
+        }.value
+        return resolvedFile
     }
 
     private func listedFile(withSource source: RuntimeSource) -> RuntimeFile? {

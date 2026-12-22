@@ -66,8 +66,7 @@ public final class BatchExportingImageTreeNode: NSObject, OutlineNodeType, @unch
             self.imagePath = nil
             self.imageIndex = nil
             // The order the sidebar's image list uses.
-            self.allChildren = imageNode.children
-                .sorted { $0.name < $1.name }
+            self.allChildren = imageNode.displayOrderedChildren
                 .map { BatchExportingImageTreeNode(imageNode: $0, isRoot: false, imageNodes: &imageNodes) }
             super.init()
         }

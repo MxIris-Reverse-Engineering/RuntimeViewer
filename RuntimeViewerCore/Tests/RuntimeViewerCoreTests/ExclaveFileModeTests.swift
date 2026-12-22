@@ -36,23 +36,39 @@ struct ExclaveFileModeTests {
         }
     }
 
-    @Test("RuntimeImageNode child(named:explicitPath:) preserves two-level compartment paths without leading slash through Codable")
+    @Test("RuntimeImageNode child(named:explicitPath:) preserves two-level compartment paths and preservesChildOrder through Codable")
     func twoLevelCompartmentNodeRoundTrip() throws {
-        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p")
-        let systemGroupNode = rootNode.child(named: "SYSTEM")
+        let rootNode = RuntimeImageNode("exclavecore_bundle.t8150.RELEASE.im4p", preservesChildOrder: true)
+        let systemGroupNode = rootNode.child(named: "SYSTEM", explicitPath: "SYSTEM")
         let kernelLeafNode = systemGroupNode.child(named: "kernel", explicitPath: "SYSTEM/kernel")
-        let applicationGroupNode = rootNode.child(named: "APP")
+        let applicationGroupNode = rootNode.child(named: "APP", explicitPath: "APP")
         let roottaskLeafNode = applicationGroupNode.child(named: "roottask", explicitPath: "APP/roottask")
 
+        #expect(rootNode.preservesChildOrder)
         #expect(rootNode.children.map(\.name) == ["SYSTEM", "APP"])
+        #expect(rootNode.displayOrderedChildren.map(\.name) == ["SYSTEM", "APP"])
         #expect(systemGroupNode.parent === rootNode)
+        #expect(systemGroupNode.path == "SYSTEM")
         #expect(kernelLeafNode.parent === systemGroupNode)
         #expect(kernelLeafNode.isLeaf)
         #expect(kernelLeafNode.path == "SYSTEM/kernel")
         #expect(kernelLeafNode.absolutePath == "/exclavecore_bundle.t8150.RELEASE.im4p/SYSTEM/kernel")
+        #expect(applicationGroupNode.path == "APP")
         #expect(roottaskLeafNode.parent === applicationGroupNode)
         #expect(roottaskLeafNode.isLeaf)
         #expect(roottaskLeafNode.path == "APP/roottask")
+
+        // Round-tripping root preserves preservesChildOrder while default nodes stay alphabetically sorted.
+        let decodedRootNode = try JSONDecoder().decode(RuntimeImageNode.self, from: try JSONEncoder().encode(rootNode))
+        #expect(decodedRootNode.preservesChildOrder)
+        #expect(decodedRootNode.displayOrderedChildren.map(\.name) == ["SYSTEM", "APP"])
+        #expect(decodedRootNode == rootNode)
+
+        let defaultOrderRoot = RuntimeImageNode("regular-folder")
+        defaultOrderRoot.child(named: "SYSTEM")
+        defaultOrderRoot.child(named: "APP")
+        #expect(!defaultOrderRoot.preservesChildOrder)
+        #expect(defaultOrderRoot.displayOrderedChildren.map(\.name) == ["APP", "SYSTEM"])
 
         // Detached leaf bookmark round-trips without gaining a leading "/".
         let encodedLeafData = try JSONEncoder().encode(roottaskLeafNode)
@@ -249,7 +265,9 @@ struct ExclaveFileModeTests {
             #expect(rootNodes.count == 1)
             let rootNode = try #require(rootNodes.first)
             #expect(rootNode.name == entry.fileName)
+            #expect(rootNode.preservesChildOrder)
             #expect(rootNode.children.map(\.name) == ["SYSTEM", "APP"])
+            #expect(rootNode.displayOrderedChildren.map(\.name) == ["SYSTEM", "APP"])
 
             let systemGroup = rootNode.children[0]
             #expect(systemGroup.parent === rootNode)
@@ -549,23 +567,23 @@ struct ExclaveRealFirmwareIntegrationTests {
     @Test("Opens real ExclaveCore Type 3 and Type 4 bundles through RuntimeEngine, builds two-level trees, and prints Swift interfaces")
     func opensRealExclaveCoreBundlesAndPrintsSwiftInterfaces() async throws {
         let environment = ProcessInfo.processInfo.environment
-        let candidateSpecs: [(label: String, path: String?, expectsHibServer: Bool)] = [
+        let candidateFixtures: [(label: String, path: String?, expectsHibServer: Bool)] = [
             ("iOS Type 3", environment["RUNTIME_VIEWER_REAL_EXCLAVE_IOS_BUNDLE_PATH"], false),
             ("macOS Type 4", environment["RUNTIME_VIEWER_REAL_EXCLAVE_MACOS_BUNDLE_PATH"], true),
         ]
-        let availableSpecs = candidateSpecs.compactMap { spec -> (label: String, url: URL, expectsHibServer: Bool)? in
-            guard let path = spec.path, !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
-            return (spec.label, URL(fileURLWithPath: path), spec.expectsHibServer)
+        let availableFixtures = candidateFixtures.compactMap { fixture -> (label: String, url: URL, expectsHibServer: Bool)? in
+            guard let path = fixture.path, !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
+            return (fixture.label, URL(fileURLWithPath: path), fixture.expectsHibServer)
         }
-        guard !availableSpecs.isEmpty else { return }
+        guard !availableFixtures.isEmpty else { return }
 
-        for spec in availableSpecs {
+        for fixture in availableFixtures {
             let temporaryCacheDirectory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("ExclaveRealFirmware-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: temporaryCacheDirectory, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: temporaryCacheDirectory) }
 
-            let file = try RuntimeFile(contentsOf: spec.url)
+            let file = try RuntimeFile(contentsOf: fixture.url)
             #expect(file.content == .exclaveCoreBundle)
 
             let engine = try RuntimeEngine(
@@ -573,39 +591,47 @@ struct ExclaveRealFirmwareIntegrationTests {
                 exclaveBundleCacheDirectory: temporaryCacheDirectory
             )
             try await engine.connect()
+            do {
+                let imageNodes = engine.imageNodes
+                let rootNode = try #require(imageNodes.first)
+                #expect(rootNode.preservesChildOrder)
+                #expect(rootNode.children.map(\.name) == ["SYSTEM", "APP"])
+                #expect(rootNode.displayOrderedChildren.map(\.name) == ["SYSTEM", "APP"])
 
-            let imageNodes = try await engine.imageNodes
-            let rootNode = try #require(imageNodes.first)
-            #expect(rootNode.children.map(\.name) == ["SYSTEM", "APP"])
+                let systemLeaves = rootNode.children[0].children
+                let applicationLeaves = rootNode.children[1].children
+                #expect(systemLeaves.map(\.path) == ["SYSTEM/kernel"])
+                #expect(applicationLeaves.map(\.path).contains("APP/roottask"))
+                #expect(applicationLeaves.map(\.path).contains("APP/sharedcache"))
+                #expect(applicationLeaves.map(\.path).contains("APP/hib_server") == fixture.expectsHibServer)
 
-            let systemLeaves = rootNode.children[0].children
-            let applicationLeaves = rootNode.children[1].children
-            #expect(systemLeaves.map(\.path) == ["SYSTEM/kernel"])
-            #expect(applicationLeaves.map(\.path).contains("APP/roottask"))
-            #expect(applicationLeaves.map(\.path).contains("APP/sharedcache"))
-            #expect(applicationLeaves.map(\.path).contains("APP/hib_server") == spec.expectsHibServer)
-
-            for (compartmentPath, minimumSwiftCount) in [("APP/roottask", 500), ("APP/sharedcache", 2000)] {
-                try await engine.loadImage(at: compartmentPath)
-                let objects = try await engine.objects(in: compartmentPath)
-                let swiftObjects = objects.filter(\.kind.isSwift)
-                #expect(swiftObjects.count >= minimumSwiftCount, "\(spec.label) \(compartmentPath) swift count \(swiftObjects.count) < \(minimumSwiftCount)")
-                let sampleSwiftObject = try #require(swiftObjects.first)
-                let interface = try #require(try await engine.interface(for: sampleSwiftObject, options: RuntimeObjectInterface.GenerationOptions()))
-                #expect(!interface.interfaceString.string.isEmpty)
+                for (compartmentPath, minimumSwiftCount) in [("APP/roottask", 500), ("APP/sharedcache", 2000)] {
+                    try await engine.loadImage(at: compartmentPath)
+                    let objects = try await engine.objects(in: compartmentPath)
+                    let swiftObjects = objects.filter(\.kind.isSwift)
+                    #expect(swiftObjects.count >= minimumSwiftCount, "\(fixture.label) \(compartmentPath) swift count \(swiftObjects.count) < \(minimumSwiftCount)")
+                    let sampleSwiftObject = try #require(swiftObjects.first)
+                    let interface = try #require(try await engine.interface(for: sampleSwiftObject, options: RuntimeObjectInterface.GenerationOptions()))
+                    #expect(!interface.interfaceString.string.isEmpty)
+                }
+                await engine.stop()
+            } catch {
+                await engine.stop()
+                throw error
             }
         }
     }
 
     @Test("Rejects real encrypted ExclaveOS AEA archive with encryptedExclaveArchive error")
     func rejectsRealEncryptedExclaveArchive() throws {
-        guard let aeaPath = ProcessInfo.processInfo.environment["RUNTIME_VIEWER_REAL_EXCLAVE_AEA_PATH"],
-              !aeaPath.isEmpty,
-              FileManager.default.fileExists(atPath: aeaPath) else {
+        guard let encryptedArchivePath = ProcessInfo.processInfo.environment["RUNTIME_VIEWER_REAL_EXCLAVE_AEA_PATH"],
+              !encryptedArchivePath.isEmpty,
+              FileManager.default.fileExists(atPath: encryptedArchivePath) else {
             return
         }
-        let archiveURL = URL(fileURLWithPath: aeaPath)
-        #expect(throws: RuntimeFileError.encryptedExclaveArchive(archiveURL)) {
+        let archiveURL = URL(fileURLWithPath: encryptedArchivePath)
+        let standardizedArchiveURL = archiveURL.standardizedFileURL.resolvingSymlinksInPath()
+        #expect(throws: RuntimeFileError.encryptedExclaveArchive(standardizedArchiveURL)) {
             _ = try RuntimeFile(contentsOf: archiveURL)
         }
     }
@@ -634,26 +660,40 @@ struct ExclaveRealFirmwareIntegrationTests {
 
         let firstEngine = try RuntimeEngine(reading: file)
         try await firstEngine.connect()
-        await firstEngine.useDerivedDataStore(derivedDataStore)
+        let targetImagePath: String
+        let summary: RuntimeInterfaceCorpusImageSummary
+        do {
+            await firstEngine.useDerivedDataStore(derivedDataStore)
 
-        let imageList = try await firstEngine.imageList
-        #expect(imageList.count > 50)
-        let targetImagePath = try #require(
-            imageList.first(where: { $0.hasSuffix("/libobjc.A.dylib") })
-                ?? imageList.first(where: { $0.contains("/Foundation.framework/") })
-                ?? imageList.first
-        )
+            let imageList = await firstEngine.imageList
+            #expect(imageList.count > 50)
+            targetImagePath = try #require(
+                imageList.first(where: { $0.hasSuffix("/libobjc.A.dylib") })
+                    ?? imageList.first(where: { $0.contains("/Foundation.framework/") })
+                    ?? imageList.first
+            )
 
-        try await firstEngine.loadImage(at: targetImagePath)
-        let summary = try await firstEngine.buildInterfaceCorpus(for: targetImagePath, transformer: .default)
-        #expect(summary.objectCount > 0)
+            try await firstEngine.loadImage(at: targetImagePath)
+            summary = try await firstEngine.buildInterfaceCorpus(for: targetImagePath, transformer: .default)
+            #expect(summary.objectCount > 0)
+            await firstEngine.stop()
+        } catch {
+            await firstEngine.stop()
+            throw error
+        }
 
         let secondEngine = try RuntimeEngine(reading: file)
         try await secondEngine.connect()
-        await secondEngine.useDerivedDataStore(derivedDataStore)
-        #expect(try await !secondEngine.isImageIndexed(path: targetImagePath))
-        let restoreResult = try await secondEngine.restoreInterfaceCorpora(for: [targetImagePath], transformer: .default)
-        #expect(restoreResult.restoredImagesByImagePath[targetImagePath]?.summary == summary)
+        do {
+            await secondEngine.useDerivedDataStore(derivedDataStore)
+            #expect(try await !secondEngine.isImageIndexed(path: targetImagePath))
+            let restoreResult = try await secondEngine.restoreInterfaceCorpora(for: [targetImagePath], transformer: .default)
+            #expect(restoreResult.restoredImagesByImagePath[targetImagePath]?.summary == summary)
+            await secondEngine.stop()
+        } catch {
+            await secondEngine.stop()
+            throw error
+        }
     }
 }
 #endif
