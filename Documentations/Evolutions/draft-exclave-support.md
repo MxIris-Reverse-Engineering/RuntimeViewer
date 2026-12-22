@@ -336,11 +336,11 @@ for kind in sortedKinds(grouped.keys, preferring: orderedKinds) {
    - 验收：`swift test --traits MachOExclaveKit --filter 'ExclaveKitEngineManagementTests|RuntimeFileEngineParkingTests'` → 退出码 0
    - 证据：Ultra 在 `RuntimeViewerPackages` 跑 `--traits MachOKernelCache,MachOExclaveKit` 与无 trait 两组验收（`RuntimeViewerSettingsTests` 26/26、`RuntimeViewerEngineManagementTests` 38/38、`RuntimeViewerAppUITests` 10/10、`RuntimeViewerAppCoreTests` 64/64 含 `ExclaveKitAppCoreTests`、`RuntimeFileEngineParkingTests`、`AppCoreBoundaryTests`、`CrossPlatformSourceGuardTests`）→ 两组均 138/138 全绿、退出码 0。
 
-6. **CLI 协议升至 v8 并支持 `--source exclavekit`** —— 改动地图第 12 行
+6. **[已完成] CLI 协议升至 v8 并支持 `--source exclavekit`** —— 改动地图第 12 行
    - 依赖：步骤 5
    - 行为：`SourceSelector` 解析 `exclavekit` / `exclave`；`sources` 在官方构建且可读时列出 `exclavekit`；`detach` 拒绝分离；App 宿主与独立 CLI 均经按需租约查询镜像与接口并在命令结束释放租约
    - 验收：`swift test --traits MachOExclaveKit --filter 'SourceCatalogTests|SourceSelectorTests|CommandExecutorExclaveTests'` → 退出码 0
-   - 证据：
+   - 证据：Ultra 在 `RuntimeViewerCommandLine` 分别跑 `--traits MachOKernelCache,MachOExclaveKit` 与无 trait 两组测试（覆盖 `ProtocolCodingTests`、`SourceCatalogTests`、`SourceCommandTests`、`CommandExecutorExclaveTests`、`SwiftDisassemblerTraitForwardingTests` 等 7 套件共 60 项）与 `RuntimeViewerMCP`（3/3）→ 全部通过、退出码均 0。
 
 7. **同步 Wiki、使用指南与 `AgentPlugins/runtime-viewer`** —— 改动地图第 13 行
    - 依赖：步骤 6
@@ -376,3 +376,4 @@ C1. **检查点：真实固件端到端与官方/开源双构建验证** —— 
 | 2026-12-22 | 步骤 3 细节 | `RuntimeExclaveKit` 按真实 `MachOExclaveKit` 签名转发 `ExclaveKitCacheLocation.sharedCacheURL` 与 `ExclaveError.Code`（`.invalidContainer`/`.unexpectedPayloadType`/`.unreadableFile` 放行至后续探测，其余映射为 `RuntimeFileError.unreadableContent`）；`RuntimeFile.isExclaveKitBinary` 沿用同文件手写 `CodingKeys` + `decodeIfPresent ?? false`；开源分支以 64 字节极简头探针区分 `IM4P(excl)`/`BUND` 与 `IM4P(krnl)`，不暴露任何 BUND 解析或 Preboot 路径。 |
 | 2026-12-22 | 步骤 4 细节 | `RuntimeImageNode.child(named:explicitPath:)` 增加可选 `explicitPath` 参数保持 `children` 封装一致；`RuntimeFileImageCatalog` 与 `RuntimeDerivedData` 通过惰性闭包接缝注入本机 ExclaveKit 缓存与临时解包目录，并补齐 `RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL:)`；同步更新六份 `Package.resolved` 至 `MachOKit` `0.55.105`、`MachOKitExtensions` `3.10.0` 与 `MachOExclaveKit`，使 `TuistScript.sh check` 全项通过。 |
 | 2026-12-22 | 步骤 5 细节 | `RuntimeEngineManager` 对齐既有命名提供 `ExclaveKitCacheLaunching`、`currentExclaveKitCacheRuntimeEngine` 与 `beginExclaveKitCacheDemand()`/`prepareExclaveKitCacheEngine()`；`RuntimeFileDependencyCaches.choices` 增加惰性测试注入参数覆盖 M4+ 菜单与开源隐藏；`DocumentController.openPanelMessage(isKernelCacheAvailable:isExclaveKitAvailable:)` 按双 trait 四象限拼接保持开源文案不变；`RuntimeImageKind` 经测试锁定 ExclaveCore 组节点 `.folder` 与隔室路径 `.image`。 |
+| 2026-12-22 | 步骤 6 细节 | `SourceKind` 与 `SourceSelector` 采用小驼峰 `.exclaveKit`（规范输出 `"exclavekit"`，同时解析 `"exclavekit"` / `"exclave"` / `"exclavekitcache"`）；新增 `RuntimeSource.isOnDemandSystemCacheSource` 穷举单一真源；帮助文案按 `(isKernelCacheAvailable, isExclaveKitAvailable)` 四象限拼接；`.exclaveKitCache` 沿用 `.driverKitCache` 语义不强制默认开启 C++。 |
