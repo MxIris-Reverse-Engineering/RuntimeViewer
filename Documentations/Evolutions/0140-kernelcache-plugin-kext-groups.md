@@ -1,13 +1,13 @@
-# Draft - kernelcache 的插件扩展收进上级扩展
+# 0140 - kernelcache 的插件扩展收进上级扩展
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-22
 - **最后更新**: 2026-12-22
 - **所属愿景**: 无
 - **关联提案**: [0138](0138-kernelcache-support.md)（接入 kernelcache，定下单层列表）、[0090](0090-image-kind-icons.md)（镜像种类图标）
 - **实现分支 / PR**: `feature/kernelcache-plugin-kext-groups`；MachOKernelCache 仓库的 `feature/entry-bundle-path`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **配套文档**: 用户手册 [Opening Files](../Wiki/Opening-Files.md)、[Runtime Sources](../Wiki/Runtime-Sources.md)、[Exporting Interfaces](../Wiki/Exporting-Interfaces.md)；[文件模式指南](../Guides/FileMode.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -276,7 +276,7 @@ struct RuntimeKernelCacheImageTree: Sendable {
 
 C1. **检查点：在 App 里浏览分组后的本机内核** —— 依赖：步骤 3
    - 验收：要你看：切到 **My Mac (Kernel)**，内核在最前；展开 `IOUSBHostFamily.kext` 打开一个插件，路径栏显示 `Kernel Cache > IOUSBHostFamily.kext > 插件`；以前加的书签仍能打开。
-   - 证据：要你看，没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。
+   - 证据：用户在常驻检出里拿到成品后确认收尾；agent 没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。
 
 ## 实测结果
 
@@ -290,6 +290,10 @@ C1. **检查点：在 App 里浏览分组后的本机内核** —— 依赖：�
 | 解析路径 | 0.026 秒（Debug） |
 
 - **没做的验证**：没有在 App 里看过界面；没有编译完整的 App（改动只在包里，公开接口只加了带默认值的参数）；iOS 的 kernelcache 没有样本。
+
+## 后续项
+
+- iOS 的 kernelcache：拿到样本后，核实 `_PrelinkBundlePath` 是否也在、分组是否正确。这次没有样本；读不到路径时照旧平铺。
 
 ## 决策日志
 
@@ -306,3 +310,4 @@ C1. **检查点：在 App 里浏览分组后的本机内核** —— 依赖：�
 | 2026-12-22 | 批量导出的 Full Path 搜索也按列表里的位置匹配 | 搜上级扩展的名字应能找到整组；bundle ID 照旧能匹配，锚定的正则不受影响 |
 | 2026-12-22 | 读路径用 MachOKit 的 `SectionProtocol.data(in:)`，不自己算边界 | 损坏的段大小会让自己写的读法崩溃，上游的读法按无符号数查边界 |
 | 2026-12-22 | 实现完成，待用户看过后收尾 | 用户手册三页与文件模式指南已同批更新；不另写实现说明，规则都在 `RuntimeKernelCacheImageTree` 的注释里；没有新术语 |
+| 2026-12-22 | Implemented | 用户确认收尾，落地为 0140。不另写使用指南或实现说明：规则都在 `RuntimeKernelCacheImageTree` 的注释里，用法写进了用户手册；没有新术语 |

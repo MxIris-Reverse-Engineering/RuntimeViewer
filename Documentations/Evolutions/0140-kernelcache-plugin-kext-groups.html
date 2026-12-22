@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - kernelcache 的插件扩展收进上级扩展</title>
+<title>0140 - kernelcache 的插件扩展收进上级扩展</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,20 +177,20 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> kernelcache 的插件扩展收进上级扩展</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0140</span></p>
+  <h1><span class="proposal-number">0140</span> kernelcache 的插件扩展收进上级扩展</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-22</dd></div>
     <div><dt>项目类型</dt><dd>App（macOS，AppKit）</dd></div>
-    <div><dt>原文</dt><dd><code>draft-kernelcache-plugin-kext-groups.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0140-kernelcache-plugin-kext-groups.md</code></dd></div>
   </dl>
 </header>
 
 <nav class="toc" aria-label="目录">
   <ol>
     <li><a href="#summary">摘要</a></li>
-    <li><a href="#decide">要你看</a></li>
+    <li><a href="#decide">当前进展</a></li>
     <li><a href="#interface">界面原型图</a></li>
     <li><a href="#architecture">架构图</a></li>
     <li><a href="#proposal">提议方案</a></li>
@@ -201,6 +201,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><a href="#impact">影响</a></li>
     <li><a href="#steps">落地步骤</a></li>
     <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
     <li><a href="#log">决策日志</a></li>
   </ol>
 </nav>
@@ -213,13 +214,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 </section>
 
 <section id="decide">
-  <h2>要你看</h2>
-  <div class="callout">
-    <p class="callout-title">实现完成，等你在 App 里看过后收尾</p>
-    <ol>
-      <li>切到 <strong>My Mac (Kernel)</strong>：内核在最前，展开 <code>IOUSBHostFamily.kext</code> 能打开它的插件。</li>
-      <li>路径栏显示 Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件，以前加的书签仍能打开。</li>
-    </ol>
+  <h2>当前进展</h2>
+  <div class="callout callout-note">
+    <p class="callout-title">已于 2026-12-22 落地为 0140（Implemented）</p>
+    <ul>
+      <li>三个落地步骤完成，经三轮独立审查；用户手册三页与文件模式指南已同批更新。</li>
+      <li>iOS 的 kernelcache 没有样本，没有验证。</li>
+    </ul>
   </div>
 </section>
 
@@ -547,7 +548,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <ul>
       <li>依赖：步骤 3</li>
         <li>验收：要你看：切到 <strong>My Mac (Kernel)</strong>，内核在最前；展开 <code>IOUSBHostFamily.kext</code> 打开一个插件，路径栏显示 <code>Kernel Cache &gt; IOUSBHostFamily.kext &gt; 插件</code>；以前加的书签仍能打开。</li>
-        <li>证据：要你看，没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。</li>
+        <li>证据：用户在常驻检出里拿到成品后确认收尾；agent 没有在 App 里看过。书签用的 bundle ID 与树的编码由步骤 2 的测试锁住。</li>
     </ul>
   </div>
 </section>
@@ -571,10 +572,17 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   </div>
 </section>
 
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li>iOS 的 kernelcache：拿到样本后，核实 <code>_PrelinkBundlePath</code> 是否也在、分组是否正确。这次没有样本；读不到路径时照旧平铺。</li>
+  </ul>
+</section>
+
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>11 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>12 条，最近一条：Implemented</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -591,6 +599,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-22</td><td>批量导出的 Full Path 搜索也按列表里的位置匹配</td><td>搜上级扩展的名字应能找到整组；bundle ID 照旧能匹配，锚定的正则不受影响</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>读路径用 MachOKit 的 <code>SectionProtocol.data(in:)</code>，不自己算边界</td><td>损坏的段大小会让自己写的读法崩溃，上游的读法按无符号数查边界</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>实现完成，待用户看过后收尾</td><td>用户手册三页与文件模式指南已同批更新；不另写实现说明，规则都在 <code>RuntimeKernelCacheImageTree</code> 的注释里；没有新术语</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>Implemented</td><td>用户确认收尾，落地为 0140。不另写使用指南或实现说明：规则都在 <code>RuntimeKernelCacheImageTree</code> 的注释里，用法写进了用户手册；没有新术语</td></tr>
         </tbody>
       </table>
       </div>

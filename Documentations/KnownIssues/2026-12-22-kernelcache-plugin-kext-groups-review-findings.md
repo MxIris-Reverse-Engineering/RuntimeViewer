@@ -1,6 +1,6 @@
 # 2026-12-22 kernelcache 的插件扩展收进上级扩展的自审
 
-来由：提案 [`kernelcache-plugin-kext-groups`](../Evolutions/draft-kernelcache-plugin-kext-groups.md) 实现完成后，对 `feature/kernelcache-plugin-kext-groups` 相对 `next`（`ee7d7324`）的全部改动，以及 MachOKernelCache 的 `feature/entry-bundle-path` 相对 `c220845` 的全部改动做独立审查：每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条都按四问核实。涉及的代码都由本分支引入，`next` 基线上没有，此前也没有针对它们的修复。
+来由：提案 [`0140`](../Evolutions/0140-kernelcache-plugin-kext-groups.md) 实现完成后，对 `feature/kernelcache-plugin-kext-groups` 相对 `next`（`ee7d7324`）的全部改动，以及 MachOKernelCache 的 `feature/entry-bundle-path` 相对 `c220845` 的全部改动做独立审查：每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条都按四问核实。涉及的代码都由本分支引入，`next` 基线上没有，此前也没有针对它们的修复。
 
 **约定**：ID 为 `KPG.<N>`，括号内是审查报告的编号 `R<轮>-<序号>`。修掉一条时在这里注明修复与回归测试名，条目不删。
 
