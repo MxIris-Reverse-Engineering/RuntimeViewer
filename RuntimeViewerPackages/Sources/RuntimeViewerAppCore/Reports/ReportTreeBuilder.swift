@@ -30,7 +30,7 @@ final class ReportTreeBuilder {
     private var finishedManualLoadNodes: [UUID: ReportNode] = [:]
 
     /// Nodes built since the builder was made — the regression seam for the reuse above, as
-    /// `StatefulOutlineView.expansionAutosavePersistCount` is one for its coalescing.
+    /// the like-named count in UIFoundation's `StatefulOutlineView` is one for its coalescing.
     private(set) var builtNodeCount = 0
 
     /// The Background Indexing category, or `nil` when it has nothing to show: a "Turned off in

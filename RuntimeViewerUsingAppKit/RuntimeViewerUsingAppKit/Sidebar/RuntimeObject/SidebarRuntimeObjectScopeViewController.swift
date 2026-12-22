@@ -37,7 +37,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
 
     // MARK: - Property section
 
-    private let propertySeparator = HorizontalSeparatorView()
+    private let propertySeparator = Divider()
     private let propertyHeaderLabel = Label("Properties")
     private let propertyRows = RuntimeObjectScope.Property.allCases.map { PropertyRow(property: $0) }
     private lazy var propertyStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
@@ -71,7 +71,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
 
         let contentStack = VStackView(distribution: .fill, alignment: .fill, spacing: 14) {
             headerRow
-            HorizontalSeparatorView()
+            Divider()
                 .box
                 .size(height: 1)
             kindStack

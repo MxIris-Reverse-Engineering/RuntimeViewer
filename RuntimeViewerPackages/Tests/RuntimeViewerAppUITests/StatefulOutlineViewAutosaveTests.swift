@@ -12,13 +12,13 @@ import RuntimeViewerAppTestingSupport
 /// option-click "expand all" posts one notification per expandable item,
 /// so a burst over N rows cost O(N²) row visits and N defaults writes.
 /// The persist is now scheduled once per burst and flushed on the next
-/// main-queue turn (`expansionAutosavePersistCount` is the seam that pins
-/// this).
+/// main-queue turn. UIFoundation, which holds the view, pins how many walks
+/// that takes; these pin what ends up persisted.
 @Suite("StatefulOutlineViewAutosave", .serialized)
 @MainActor
 struct StatefulOutlineViewAutosaveTests {
-    @Test("an expand-all burst coalesces into a single persist walk")
-    func expandAllBurstCoalescesIntoOneWalk() async throws {
+    @Test("an expand-all burst persists every expanded row, on a later main-queue turn")
+    func expandAllBurstPersistsEveryExpandedRow() async throws {
         let parentCount = 60
         let dataSource = OutlineTreeDataSource(parentCount: parentCount)
         let outlineView = StatefulOutlineView()
@@ -40,23 +40,13 @@ struct StatefulOutlineViewAutosaveTests {
         outlineView.expandItem(nil, expandChildren: true)
         #expect(outlineView.numberOfRows == parentCount * 2)
 
-        // The burst itself must not persist synchronously — the legacy
-        // implementation had already walked the rows dozens of times by
-        // this point.
-        #expect(outlineView.expansionAutosavePersistCount == 0)
+        // The burst itself must not persist synchronously.
+        #expect(UserDefaults.standard.array(forKey: userDefaultsKey) == nil)
 
         let flushed = try await pollUntil(timeout: .seconds(5)) {
-            outlineView.expansionAutosavePersistCount > 0
+            UserDefaults.standard.array(forKey: userDefaultsKey) != nil
         }
         #expect(flushed, "coalesced persist never ran")
-
-        // Give any stragglers a chance to run, then pin the coalescing.
-        // Notification delivery through `OperationQueue.main` may
-        // interleave one extra flush with the burst; the legacy behavior
-        // was one walk per expanded item (60+), so ≤ 2 still pins the
-        // regression hard.
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(outlineView.expansionAutosavePersistCount <= 2)
 
         let persistedIdentifiers = UserDefaults.standard.array(forKey: userDefaultsKey) as? [String] ?? []
         #expect(Set(persistedIdentifiers) == Set(dataSource.parents.map(\.identifier)))
@@ -133,8 +123,6 @@ struct StatefulOutlineViewAutosaveTests {
         }
         #expect(persisted, "initial expand-all never persisted")
 
-        let walksBeforeReplacement = outlineView.expansionAutosavePersistCount
-
         // One main-queue turn, three synchronous steps: the user collapses a
         // row (which schedules the coalesced flush inline), then a
         // `.fullReload` — broadcast on every image load — replaces the tree.
@@ -148,10 +136,6 @@ struct StatefulOutlineViewAutosaveTests {
         #expect(
             survivingIdentifiers == savedIdentifiers,
             "the stale flush overwrote the saved expansion state with \(survivingIdentifiers.sorted())"
-        )
-        #expect(
-            outlineView.expansionAutosavePersistCount == walksBeforeReplacement,
-            "the flush walked a tree the user never acted on"
         )
     }
 
@@ -177,8 +161,6 @@ struct StatefulOutlineViewAutosaveTests {
         }
         #expect(persisted, "initial expand-all never persisted")
 
-        let walksBeforeReplacement = outlineView.expansionAutosavePersistCount
-
         // The path the app actually takes. With every row a new object the
         // changeset carries no `elementUpdated`, so RxAppKit's adapter stays
         // on the incremental branch (`setData` → `removeItems` →
@@ -197,10 +179,6 @@ struct StatefulOutlineViewAutosaveTests {
         #expect(
             survivingIdentifiers == savedIdentifiers,
             "the stale flush overwrote the saved expansion state with \(survivingIdentifiers.sorted())"
-        )
-        #expect(
-            outlineView.expansionAutosavePersistCount == walksBeforeReplacement,
-            "the flush walked a tree the user never acted on"
         )
     }
 

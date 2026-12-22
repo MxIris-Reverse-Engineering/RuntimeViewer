@@ -229,7 +229,7 @@ extension TabSwitcherBarSafeAreaTests {
     final class LoadedView: NSView {
         let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
 
-        let filterControlBar = NavigatorFilterControlBar()
+        let filterControlBar = ScrollPocketFilterControlBar()
 
         private(set) var navigatorScrollViewLayout: NavigatorScrollViewLayout!
 

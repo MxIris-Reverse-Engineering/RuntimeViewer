@@ -180,8 +180,8 @@ bezelStyle), fall back to the raw AppKit class (`NSButton()` for `.accessoryBarA
 | `NSFilterTokenField()` (AppKitPlus) set up by a `NavigatorTextFilterFieldAdapter` | a search field in a sidebar page's filter bar — Xcode's navigator text tokens |
 | `NSFilterSearchField()` (AppKitPlus) | `NSSearchField()` above a list a picker filters — the Find scope chooser, the specialization type picker, the batch export image list |
 | `NSFindPatternSearchField()` (AppKitPlus) | `NSSearchField()` for a query that takes find patterns (Digits, Any Word Characters…) among its text — the Find page's query field. Read `findPatternComponents`, never `stringValue`, which holds U+FFFC for each token |
-| `NavigatorFilterControlBar()` (RuntimeViewerUI, an AppKitPlus `NSFilterControlBar`) | an `HStackView` of buttons and a search field at the bottom of a sidebar page |
-| `HorizontalSeparatorView()` (RuntimeViewerUI) | an `NSBox` with `boxType = .separator` for a horizontal line |
+| `ScrollPocketFilterControlBar()` (UIFoundation, an AppKitPlus `NSFilterControlBar`) | an `HStackView` of buttons and a search field at the bottom of a sidebar page |
+| `Divider()` (UIFoundation) | an `NSBox` with `boxType = .separator` for a horizontal line |
 | `final class XxxView: LayerBackedView` | `final class XxxView: NSView` (when it needs `cornerRadius` / border / `backgroundColor` / shadow) |
 
 **Never lay a plain separator box across a pane.** An `NSBox` separator decides for itself whether it is
@@ -189,7 +189,7 @@ horizontal or vertical, and one first asked for its size while its pane has no w
 vertical line: the layout engine keeps `width == 1` at a hugging priority of 750 for it, and nothing ever
 invalidates that. Pinned to both edges of the sidebar's first page, which launch lays out before the split
 view has given the sidebar any width, it held the sidebar at its minimum width against every divider drag.
-`HorizontalSeparatorView` reports no intrinsic width at all. Background:
+UIFoundation's `Divider` reports no intrinsic size along its line at all. Background:
 `Documentations/ResolvedIssues/2026-10-20-sidebar-divider-locked-by-a-separator.md`.
 
 **Building views**: `.then {}` returns the configured object, for assignment
@@ -223,7 +223,7 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
   with no locale — never `localizedStandardContains`, `localizedCaseInsensitiveContains` or `locale: .current`.
   Turkish case rules pair I with ı, so `uiview` would miss `UIView` (known issue PR127.5).
 
-- The bar at the bottom of a sidebar page is a `NavigatorFilterControlBar` (RuntimeViewerUI): AppKitPlus's
+- The bar at the bottom of a sidebar page is a `ScrollPocketFilterControlBar` (UIFoundation): AppKitPlus's
   `NSFilterControlBar`, taken for a bar by the list's scroll pocket — a plain `NSFilterControlBar` there
   loses that without a sign; see *Navigator Pages Run Under Their Bars*. Give it the page's field as
   `filterField`, put the buttons beside the field in it as `NSFilterControlBarItem`s, and pin it to the
@@ -644,7 +644,7 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   two (`SidebarRootTabViewController`, `SidebarRuntimeObjectTabViewController`), `.belowSegmentedControl` —
   the default — for the inspector's, which Xcode stacks too. Under `.underSegmentedControl` the tab view
   fills the view, the bar holding the segmented control is drawn over it, and a `FloatingBarSafeAreaLayout`
-  (RuntimeViewerUI) writes the bar's height (28 at `.large`) into `tabView.additionalSafeAreaInsets.top`
+  (UIFoundation) writes the bar's height (28 at `.large`) into `tabView.additionalSafeAreaInsets.top`
   whenever the bar's frame changes. **Never from the switcher's `viewDidLayout`**: AppKit calls it before
   it lays out anything below the controller's view's direct subviews, so the bar still has the frame of
   the pass before, and a page pushed onto the sidebar may get no second pass — its list then starts under
@@ -657,7 +657,7 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   top edge, with no top margin of its own. A page running under the bar gets it from its list's content
   inset, and the Find page's query area from a constraint on `pageTopSpacing`.
 - A page shown in a sidebar switcher lets its list's scroll view reach all four edges of the page and
-  hands the list to a `NavigatorScrollViewLayout` (RuntimeViewerUI), never a container inset or a
+  hands the list to a `NavigatorScrollViewLayout` (UIFoundation), never a container inset or a
   constraint to a bar. The four page base classes (`SidebarRootViewController`,
   `SidebarRuntimeObjectViewController`, `FindViewController`, `ReportViewController`) keep
   `BaseViewController`'s `contentInsets`, which are zero, for this reason. A scroll view that stops below
@@ -672,8 +672,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   both edges always shown (`alwaysShownPocketEdges = 3`) and, on macOS 26 only, sets style 2 on both edges
   as Xcode does there — so nothing else touches a page's scroll view. Add the scroll view before those
   views, so that they draw and take clicks above it; leave the 1-point separators out from macOS 26 — the
-  edge effect replaces them — by making them with `HorizontalSeparatorView.makeForStackedNavigatorLayout()`,
-  which returns `nil` there: never keep one hidden, since a hidden view still takes part in Auto Layout
+  edge effect replaces them — by making them with `Divider.makeForStackedNavigatorLayout()`
+  (RuntimeViewerUI), which returns `nil` there: never keep one hidden, since a hidden view still takes part in Auto Layout
   (*Never lay a plain separator box across a pane*, under *Views*). The line in the Find page's summary row
   is no such separator: it is part of the row in Xcode and stays on every system. Nor is the 1-point line
   along the bottom of the Find page's query area, which exists from macOS 26 on only: Xcode 27.2 ends its
@@ -685,8 +685,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   (measured on macOS 27.2), so a scroll view whose automatic insets are off gets no bottom edge effect even
   though its rows still clear the bar.
 - The floating views answer AppKit's `_scrollPocketElementStyle` with 2, the value Xcode's bars answer:
-  the filter bar is a `NavigatorFilterControlBar`, and the Find page's query area and summary row and the
-  tab switcher's bar are `ScrollPocketBarView`s (both RuntimeViewerUI). A plain `NSFilterControlBar` or
+  the filter bar is a `ScrollPocketFilterControlBar`, and the Find page's query area and summary row and the
+  tab switcher's bar are `ScrollPocketBarView`s (both UIFoundation). A plain `NSFilterControlBar` or
   `NSView` in their place still gets the edge effect, only not as a bar, and nothing shows that anything
   is missing.
 - The tab switcher's bar belongs to `TabViewController`, not to the page, and reaches the list through
@@ -701,7 +701,7 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
 - **Editor panes use stand-alone pockets instead, as Xcode 27.2's editor does.** From macOS 26 on an editor
   pane's content fills the pane — under the toolbar, and under the pane's bars while they show. The
   toolbar's strip is covered by one UIFoundation `ScrollPocketView` in front of every pane
-  (`ToolbarScrollPocketContainerView`, RuntimeViewerUI, which `EditorAreaViewController` puts its root split
+  (`ToolbarScrollPocketContainerView`, UIFoundation, which `EditorAreaViewController` puts its root split
   view in), and the tab bar and the jump bar each have one behind them; each pocket's capture view lies
   behind the content it covers. **Do not register an editor's bar with the content's scroll pocket instead,
   and do not count on the content's own pocket under the toolbar:** AppKit draws every pocket that reaches
@@ -963,22 +963,23 @@ forwards it to the tab on screen. Reproduce this with a real navigation, not by 
 responder first: that skips the very state that triggers it. Write-up:
 `Documentations/ResolvedIssues/2026-09-24-sidebar-focus-parked-on-a-navigation-container.md`.
 
-**Two of `StatefulOutlineView`'s overrides bear on focus and row geometry, look removable and are not —
-keep both where they are; their doc comments carry the evidence** (its others, the cells kept across a
-reload, are listed in `RuntimeViewerPackages/Sources/AGENTS.md`). Its `mouseDown(with:)` override, whose body is only `super`,
+**Two overrides of UIFoundation's `StatefulOutlineView` bear on focus and row geometry, look removable and
+are not — its `Documentations/StatefulOutlineView.md` lists them with the view's other contracts, and a
+change to any of them is made there.** Its `mouseDown(with:)` override, whose body is only `super`,
 keeps AppKit from installing its table gesture recognizers, so the outline stays on macOS 26's tracking
 loop: on macOS 27 those recognizers move a single-selection list's selection with a drag only when
 `allowsMultipleSelection` is on, and the loop also takes focus on every click. AppKit logs "Gesture
 recognizer support has been disabled because NSTableView subclass … overrides either mouseDown: or
 mouseDragged:" for each such outline — expected. Keep the `preferredFirstResponder` handover anyway, for
 keyboard focus straight after a navigation and for the right-click case. Its `delegate` setter turns
-AppKit's row height estimation off (UIFoundation's `box.estimatesRowHeights`, `AppleInternal` trait),
+AppKit's row height estimation off, compiled under the `AppleInternal` trait only,
 because `-[NSOutlineView setDelegate:]` turns it back on at every change of delegate — including the
 nil-then-proxy resets RxCocoa's delegate proxy performs on its own; with estimation on, a reload (every
 filter keystroke) or an expansion far down the list leaves rows at stale estimated positions and the next
 scroll draws rows over them. The setter is the one safe place: switching discards the row geometry
 without moving the row views already on screen, so never move it to `setupBindings` or anywhere after
-rows are shown. `StatefulOutlineViewRowGeometryTests` fails if the estimation comes back. Write-ups:
+rows are shown. `StatefulOutlineViewRowGeometryTests` fails if the estimation comes back, as it does without
+a word when a manifest loses the trait. Write-ups:
 `Documentations/ResolvedIssues/2026-09-25-single-selection-drag-stopped-following-the-pointer.md`,
 `Documentations/ResolvedIssues/2026-09-27-sidebar-rows-drawn-over-each-other.md`.
 

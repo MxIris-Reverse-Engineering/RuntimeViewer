@@ -157,7 +157,7 @@ struct NavigatorScrollViewLayoutTests {
     @Test("the bars are taken for bars")
     func barsAnswerTheBarElementStyle() {
         #expect(ScrollPocketBarView()._scrollPocketElementStyle == NSView.barScrollPocketElementStyle)
-        #expect(NavigatorFilterControlBar()._scrollPocketElementStyle == NSView.barScrollPocketElementStyle)
+        #expect(ScrollPocketFilterControlBar()._scrollPocketElementStyle == NSView.barScrollPocketElementStyle)
     }
 
     @available(macOS 26.0, *)

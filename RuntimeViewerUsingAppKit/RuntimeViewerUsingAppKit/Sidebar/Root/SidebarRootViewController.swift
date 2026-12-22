@@ -24,10 +24,10 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// filters.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .imageList)
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar instead.
-    private let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in
     /// `viewDidLoad`.

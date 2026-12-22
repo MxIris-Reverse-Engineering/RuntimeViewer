@@ -469,7 +469,7 @@ extension SidebarRuntimeObjectViewController {
 
         /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar
         /// instead.
-        let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+        let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
         let filterModeItem = ChoiceFilterControlBarItem<FilterMode>(
             image: .symbol(systemName: .line3HorizontalDecrease),
@@ -483,7 +483,7 @@ extension SidebarRuntimeObjectViewController {
         /// Xcode's navigator text tokens; configured by the view controller's `NavigatorTextFilterFieldAdapter`.
         let filterField = NSFilterTokenField()
 
-        let filterControlBar = NavigatorFilterControlBar()
+        let filterControlBar = ScrollPocketFilterControlBar()
 
         private(set) var matchCaseButton: NSButton!
 

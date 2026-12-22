@@ -193,14 +193,14 @@ floating bars. The repository-wide rules, among them single-object interface fet
 `documentState.interfaceCache` and the per-engine background work behind `DocumentState`, are in the
 root `AGENTS.md`.
 
-Several types in `RuntimeViewerUI/` carry behaviour that looks removable and is not. Their doc comments
-say why, so read them before touching: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is
-only `super`, the row height estimation switch in the `delegate` setter, the cells kept across
-`reloadData()` and handed back from `makeView(withIdentifier:owner:)`, and the rows expanded in one
-`beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLayout`
-and `NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and
-`HorizontalSeparatorView` (the `intrinsicContentSize` override, which is the whole fix for a separator box
-that holds a pane at its minimum width).
+The outline view, the navigator pages' layout and the separator line are UIFoundation's, and carry behaviour
+that looks removable and is not: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is only
+`super`, the row height estimation switch in the `delegate` setter, the cells kept across `reloadData()`,
+the rows expanded in one `beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLayout` and
+`NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and `Divider` (the
+`intrinsicContentSize` override, the whole fix for a separator box that holds a pane at its minimum width).
+UIFoundation's `Documentations/StatefulOutlineView.md`, `Documentations/ScrollPockets.md` and the types' doc
+comments say why. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
 
 This file sits here rather than in a target's folder because SwiftPM reports any file it has no rule for
 inside a target as unhandled — keep `AGENTS.md` and `CLAUDE.md` out of `Sources/<Target>/` and
