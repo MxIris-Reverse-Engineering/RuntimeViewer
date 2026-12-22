@@ -304,6 +304,8 @@ public enum SourceKind: String, Codable, Sendable, Hashable, CaseIterable {
     case driverKit
     /// This Mac's active boot kernelcache, read from disk on demand (official builds only).
     case kernel
+    /// This Mac's ExclaveKit dyld shared cache, read from disk on demand (official builds only).
+    case exclaveKit
     /// A process this Mac injected into, reached over XPC.
     case attachedXPC
     /// A sandboxed process this Mac injected into, reached over a localhost socket.

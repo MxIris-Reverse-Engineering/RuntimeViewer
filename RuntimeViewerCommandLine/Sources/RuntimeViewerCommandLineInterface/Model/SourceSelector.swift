@@ -14,6 +14,8 @@ public enum SourceSelector: Hashable, Sendable {
     case driverKit
     /// This Mac's active boot kernelcache, read from disk on demand (official builds only).
     case kernel
+    /// This Mac's ExclaveKit dyld shared cache, read from disk on demand (official builds only).
+    case exclaveKit
     /// A process the host injected into, addressed by process identifier.
     case attachedProcess(processIdentifier: Int32)
     /// A process the host injected into, addressed by name.
@@ -26,7 +28,7 @@ public enum SourceSelector: Hashable, Sendable {
 
 extension SourceSelector: LosslessStringConvertible {
     /// Parses the form used on the command line and on the wire:
-    /// `local`, `catalyst`, `driverkit`, `pid:<number>`, `process:<name>`, `engine:<identifier>`.
+    /// `local`, `catalyst`, `driverkit`, `kernel`, `exclavekit`, `pid:<number>`, `process:<name>`, `engine:<identifier>`.
     public init?(_ description: String) {
         let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
         switch trimmed.lowercased() {
@@ -41,6 +43,9 @@ extension SourceSelector: LosslessStringConvertible {
             return
         case "kernel", "kernelcache":
             self = .kernel
+            return
+        case "exclavekit", "exclave", "exclavekitcache":
+            self = .exclaveKit
             return
         default:
             break
@@ -72,6 +77,8 @@ extension SourceSelector: LosslessStringConvertible {
             return "driverkit"
         case .kernel:
             return "kernel"
+        case .exclaveKit:
+            return "exclavekit"
         case .attachedProcess(let processIdentifier):
             return "pid:\(processIdentifier)"
         case .attachedProcessNamed(let name):

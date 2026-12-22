@@ -2,6 +2,9 @@ import Foundation
 import RuntimeViewerCore
 import RuntimeViewerCommunication
 @testable import RuntimeViewerCommandLineInterface
+#if os(macOS)
+@testable import RuntimeViewerEngineManagement
+#endif
 
 /// Engines that are never connected: enough for every lookup and rendering
 /// rule, which read `source`, `engineID`, `hostInfo` and `state` only.
@@ -23,6 +26,10 @@ enum TestEngines {
 
     static func kernel(engineID: String = "engine.kernel") -> RuntimeEngine {
         RuntimeEngine(source: .kernelCache, engineID: engineID, hostInfo: localHost)
+    }
+
+    static func exclaveKit(engineID: String = "engine.exclavekit") -> RuntimeEngine {
+        RuntimeEngine(source: .exclaveKitCache, engineID: engineID, hostInfo: localHost)
     }
 
     static func attached(name: String, processIdentifier: Int32, isSandbox: Bool = false) -> RuntimeEngine {
@@ -244,3 +251,28 @@ final class ProgressCollector: @unchecked Sendable {
         lock.withLock { framesStorage.append(progress) }
     }
 }
+
+#if os(macOS)
+/// Factory for host-isolated `RuntimeEngineManager` instances in CLI tests so
+/// built-in on-demand system caches default to `.unavailable` and never depend
+/// on the test machine's Cryptex volumes.
+@MainActor
+enum TestEngineManagers {
+    static func makeIsolated(
+        configuration: RuntimeEngineManagerConfiguration = .application,
+        driverKitCacheLaunching: RuntimeEngineManager.DriverKitCacheLaunching = .unavailable,
+        kernelCacheLaunching: RuntimeEngineManager.KernelCacheLaunching = .unavailable,
+        exclaveKitCacheLaunching: RuntimeEngineManager.ExclaveKitCacheLaunching = .unavailable
+    ) -> RuntimeEngineManager {
+        RuntimeEngineManager(
+            configuration: configuration,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: driverKitCacheLaunching,
+            kernelCacheLaunching: kernelCacheLaunching,
+            exclaveKitCacheLaunching: exclaveKitCacheLaunching,
+            sharedCacheEligibility: .unavailable
+        )
+    }
+}
+#endif
