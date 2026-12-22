@@ -52,7 +52,7 @@
 ### 验证过什么
 
 - **展开状态不会丢。** 两边都用 `NSOutlineView Items <name>` 这个 `UserDefaults` 键，值都是 `[String]`。
-- **新旧同名类型能共存。** 用开源工作区编译过一次：解析到 UIFoundation `0.56.0` 与 AppKitPlus `0.30.0`，本仓库的副本原样保留，macOS 版编译通过、没有歧义报错。所以升级依赖可以单独成一步，不必与替换绑在同一个提交里。
+- **新旧同名类型能共存。** 用开源工作区编译过一次：解析到 UIFoundation `0.56.0` 与 AppKitPlus `0.30.0`，本仓库的副本原样保留，macOS 版编译通过、没有歧义报错。只有同时直接 `import` 两个模块、又用到重名类型的文件会报歧义，全仓库只有一个测试文件是这样，去掉多余的 `import UIFoundation` 即可。所以升级依赖可以单独成一步，不必与替换绑在同一个提交里。
 - **AppKitPlus `0.27.0`–`0.30.0` 的破坏性变更**：删掉两个版本号常量、`imageDynamicRange` 的取值规则，本仓库都没用到；`NS` → `UI` 改名只影响 UIKitPlus，即上面那一个文件。改名后的 `UIIcon`、`UIIconColor`、`UIGeneratedIconSpecification` 在 `0.30.0` 的 iOS 头文件里核对过。
 - **库里已有对应测试。** 本仓库这批类型的测试，在库里都有对应的套件；例外是一个测骨架占位视图的用例，它只是碰巧写在 `StackedHeightSharingTests.swift` 里，测的不是要删的类型。
 

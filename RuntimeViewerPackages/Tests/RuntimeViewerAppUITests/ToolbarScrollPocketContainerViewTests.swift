@@ -1,7 +1,6 @@
 import AppKit
 import Testing
 import RuntimeViewerUI
-import UIFoundation
 
 /// Contract suite for `ToolbarScrollPocketContainerView`, which the editor area puts its panes in.
 ///
