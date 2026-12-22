@@ -352,7 +352,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h2>落地步骤（带验收）</h2>
   <ol>
     <li><strong>[已完成] 独立 <code>MachOExclaveKit</code> trait 隔离与脚本守卫</strong> —— Ultra 无 trait 与 <code>--traits MachOKernelCache,MachOExclaveKit</code> 四包测试及 <code>OfficialBuildWorkspaceTests</code> 全绿，包级 <code>Package.resolved</code> 零私有包残留。</li>
-    <li><strong>[已完成] 来源身份与 Exclave 平台 / DerivedData 扩展</strong> —— Ultra 双配置 4 测试目标共 99 项（11 套件）全通过。</li>
+    <li><strong>[已完成] 来源身份与 Exclave 平台 / DerivedData 扩展</strong> —— Ultra 双配置 <code>RuntimeDerivedDataSystemIdentityTests</code>、<code>RuntimeBookmarkScope</code> 三套件与 <code>RuntimeSourceTests</code> 全通过（官方 128/128、开源 115/115）。</li>
     <li><strong>[已完成] <code>RuntimeExclaveKit</code> 与 <code>RuntimeFile</code> 嗅探分流</strong> —— Ultra 三配置矩阵（双 trait 29/29、单 trait 15/15、开源 19/19）全通过，验证 <code>IM4P(excl)</code> 不误判为 kernelcache 且 <code>AEA1</code> 清晰报错。</li>
     <li><strong>[已完成] <code>RuntimeFileImageCatalog</code> 两层隔室树与 ExclaveKit 框架配对</strong> —— Ultra <code>ExclaveFileModeTests</code>（官 25/25、开 16/16）与 <code>FileSettingsTests</code>（26/26）全通过，六份 <code>Package.resolved</code> 对齐且 <code>TuistScript.sh check</code> 退出码 0。</li>
     <li><strong>[已完成] <code>RuntimeEngineManager</code> 按需 <strong>My Mac (ExclaveKit)</strong> 与 AppCore / AppUI 接入</strong> —— Ultra <code>RuntimeViewerPackages</code> 双配置 138/138（21 套件）全通过。</li>
@@ -365,9 +365,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="results">
   <h2>实测结果</h2>
   <ul>
-    <li><strong>双配置 SwiftPM 单测（Ultra，提交 <code>8661a74d</code> 复跑）</strong>：<code>RuntimeViewerCore</code> 官方 128/128（含真实固件集成测试 3/3，17.87s）/ 开源 115/115；<code>RuntimeViewerPackages</code> 双配置各 166/166（Settings 26 + EngineManagement 38 + AppUI 25 + AppCore 77）；<code>RuntimeViewerCommandLine</code> 双配置各 46/46（步骤 6 含 <code>SourceCommandTests</code> 共 60/60）；<code>RuntimeViewerMCP</code> 3/3，全部退出码 0。</li>
+    <li><strong>双配置 SwiftPM 单测（Ultra，提交 <code>82daf76c</code> / <code>afa0ea08</code> 复跑）</strong>：<code>RuntimeViewerCore</code> 官方 128/128（含 <code>RuntimeBookmarkScope</code> 全部三套件与真实固件集成测试 3/3）/ 开源 115/115；<code>RuntimeViewerPackages</code> 双配置各 167/167（Settings 26 + EngineManagement 38 + AppUI 25 + AppCore 78 含 <code>ExclaveKitAppCoreTests</code> 11 项）；<code>RuntimeViewerCommandLine</code> 双配置各 46/46（步骤 6 含 <code>SourceCommandTests</code> 共 60/60）；<code>RuntimeViewerMCP</code> 3/3，全部退出码 0。</li>
     <li><strong>双工作区 macOS App 构建（Ultra）</strong>：开源 <code>RuntimeViewer.xcworkspace</code> 退出码 0（<code>15MachOExclaveKit = 0</code>）；官方 <code>RuntimeViewer-Tuist.xcworkspace</code> + <code>TuistScript.sh check</code> 退出码 0（并在 <code>8661a74d</code> 后复跑 <code>BUILD SUCCEEDED</code>，<code>15MachOExclaveKit = 718</code> / <code>16MachOKernelCache = 257</code> / <code>CrossReferenceAnalysis = 338</code>）。</li>
-    <li><strong>文档与插件校验</strong>：<code>claude-isolated plugin validate AgentPlugins/runtime-viewer</code>（<code>v1.11.0</code>）、249 条 Wiki 内部链接与 <code>sync_proposal_styles.py --check</code> 均退出码 0。</li>
+    <li><strong>文档与插件校验</strong>：<code>claude-isolated plugin validate AgentPlugins/runtime-viewer</code>（<code>v1.11.0</code>）、249 条 Wiki 内部链接与 <code>sync_proposal_styles.py --check</code> 均退出码 0；三轮 19 条自审记录已归档至 <code>Documentations/KnownIssues/2026-12-22-exclave-support-review-findings.md</code>。</li>
     <li><strong>未做项</strong>：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 <strong>My Mac (ExclaveKit)</strong> 经路径注入与真实解密 ExclaveKit 卷验收，M4+ 真机 Preboot Cryptex 权限留待后续项；未做模拟器或交互式界面验证。</li>
   </ul>
 </section>
@@ -384,7 +384,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details open>
-    <summary>15 条，最近一条：2026-12-22 第二轮自审修复</summary>
+    <summary>16 条，最近一条：2026-12-22 第三轮自审修复与本地合入</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -405,6 +405,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-22</td><td>检查点 C1 验收</td><td>真实 iOS 26.6.2 Type 3、macOS 27.2 Type 4、真实 <code>.dmg.aea</code> 与解密 macOS 27.2 ExclaveKit 缓存集成测试 3/3 通过；开源与官方 Tuist 工作区构建双绿。</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>第一轮自审修复</td><td>全量 112 文件独立审查报告 7 一般 + 2 建议，全部按先红后绿修复：新增 <code>preservesChildOrder</code>/<code>displayOrderedChildren</code>、组节点无前导 <code>/</code> <code>explicitPath</code> 与 Jump Bar 守卫、本机同卷提升与离线同卷菜单勾选、后台默认缓存解析、FIFO 非阻塞守卫、官方三私有包锁测试，并同步提案 <code>.md</code>/<code>.html</code> 与索引。</td></tr>
           <tr><td class="numeric">2026-12-22</td><td>第二轮自审修复</td><td>全量 119 文件独立审查与首轮复核后，将剩余 4 一般 + 2 建议按先红后绿全部修复：彻底移除 <code>RuntimeFileDependencyCaches.choices</code> 的主线程同步磁盘遍历改走内存表、<code>DocumentController.openPanelMessage</code> 收紧为 <code>private</code>、Wiki 与指南同步 <strong>Sibling ExclaveKit Cache</strong> 菜单项、损坏 <code>IM4P(excl)</code> 准确抛 <code>unreadableContent</code>、无前导 <code>/</code> 隔室路径保留点号、同步提案签名与 <code>8661a74d</code> 复跑证据（Core 128/115、Packages 166/166、CLI 46/46、MCP 3、官方 App 构建均退出码 0）。</td></tr>
+          <tr><td class="numeric">2026-12-22</td><td>第三轮自审修复与本地合入</td><td>全量 120 文件独立审查复核第二轮 6/6 已修好并新报 3 一般 + 1 建议，全部修复并双配置复跑全绿（Core 128/115 含 <code>RuntimeBookmarkScope</code> 三套件与真实固件 3/3、Packages 双配置各 167/167 含 <code>ExclaveKitAppCoreTests</code> 11 项、CLI 46/46）：精确隔离离线同卷缓存记忆（不再被已注册缓存覆写或误记，重开自动清理过期项）、收紧两处多余 <code>internal</code> 静态成员、修正提案过滤名与计数并归档审查记录，随后在本地合入常驻 <code>next</code> 检出（不推送）待验收。</td></tr>
         </tbody>
       </table>
       </div>

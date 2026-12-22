@@ -555,3 +555,22 @@ when picking up follow-up work.
   startup grace period, `Show in Finder` leading-slash guard, `runtimeImageDisplayName` in Naming Word
   Cloud and MCP, non-tautological `.kext` ancestor assertion, MCP/CLI `MachOKernelCache` trait
   forwarding tests, and remaining script/error copy).
+- [2026-12-22-exclave-support-review-findings.md](2026-12-22-exclave-support-review-findings.md) —
+  three-round independent self-review of `feature/exclave-support` (proposal `exclave-support`:
+  official-build Apple Exclaves `ExclaveCore` bundle and `ExclaveKit` shared cache browsing behind the
+  independent `MachOExclaveKit` trait, `SYSTEM`/`APP` two-level compartment trees, offline ExclaveKit
+  DerivedData persistence and framework pairing, **My Mac (ExclaveKit)** on-demand system source, and
+  CLI v8 `--source exclavekit`). All 19 findings across three rounds were fixed with red-before-green
+  regression tests and verified on Ultra in both official and open-source configurations: `EX.1`–`EX.9`
+  in round 1 (`RuntimeImageNode.preservesChildOrder`/`displayOrderedChildren`, virtual group
+  `explicitPath` + Jump Bar leading-slash guard, host/offline ExclaveKit pairing, `OfficialBuildWorkspaceTests`
+  upgraded to enforce all three private packages closing `KC.6`, proposal `.md`/`.html`/`README` sync,
+  real-firmware test cleanup, FIFO `.isRegularFileKey` guard, and off-main-actor default cache lookup);
+  `EX.10`–`EX.15` in round 2 (zero main-actor disk I/O in `RuntimeFileDependencyCaches.choices`,
+  `DocumentController.openPanelMessage` narrowed to `private`, Wiki/Guide sync for sibling ExclaveKit
+  cache menu item, malformed `IM4P(excl)` `unreadableContent` errors, dotted compartment names in
+  `runtimeImageDisplayName`, and proposal signature/evidence sync); `EX.16`–`EX.19` in the third and
+  final round, fixed and verified without a fourth review (accurate off-main sibling cache memory across
+  `S -> R -> None` switches and reopens, `FileSettingsView.dependencyCachesFooterText` and
+  `RuntimeExclaveKit.looksLikeExclaveCoreBundleHeader(_:)` narrowed to `private`, and proposal
+  `RuntimeBookmarkScope` filter + test count sync).
