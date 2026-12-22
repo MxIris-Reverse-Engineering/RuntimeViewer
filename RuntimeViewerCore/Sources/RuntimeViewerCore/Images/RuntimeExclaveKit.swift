@@ -31,7 +31,7 @@ public enum RuntimeExclaveKit {
     #endif
 
     /// Main file URL of this Mac's ExclaveKit dyld shared cache, or `nil`
-    /// when unavailable (including all open-source builds and pre-M4 Macs),
+    /// when unavailable (including all open-source builds and Macs without ExclaveOS),
     /// off macOS, or unreadable.
     ///
     /// Computed once per process on first access.
@@ -45,7 +45,7 @@ public enum RuntimeExclaveKit {
 
     /// This machine's ExclaveKit dyld shared cache opened once per process on
     /// first demand; `nil` when unavailable (including all open-source builds
-    /// and pre-M4 Macs), off macOS, or unreadable. Never accessed at launch.
+    /// and Macs without ExclaveOS), off macOS, or unreadable. Never accessed at launch.
     ///
     /// Mirrors ``RuntimeDriverKitSharedCache/cachedHost``: pre-warms mapping
     /// tables and the symbol cache before sharing so concurrent readers only

@@ -206,7 +206,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 
 <section id="summary">
   <h2>摘要</h2>
-  <p>在 RuntimeViewer 官方构建中通过独立默认关闭的 <code>MachOExclaveKit</code> trait 接入私有库 <code>MachOExclaveKit</code>：文件模式原生支持直开未加密 ExclaveCore 固件包（<code>exclavecore_bundle.*.im4p</code> / <code>BUND</code>）并以 <code>SYSTEM</code> / <code>APP</code> 两层展示隔室，完善离线 ExclaveKit 共享缓存的派生数据落盘与独立框架依赖配对，同时在 M4 及更新芯片 Mac 上新增按需拉起、闲置 30 秒自动停放的本机来源 <strong>My Mac (ExclaveKit)</strong> 及 CLI <code>--source exclavekit</code>（协议 v8）。开源构建完全不解析私有依赖且隐藏全部 Exclave 入口。</p>
+  <p>在 RuntimeViewer 官方构建中通过独立默认关闭的 <code>MachOExclaveKit</code> trait 接入私有库 <code>MachOExclaveKit</code>：文件模式原生支持直开未加密 ExclaveCore 固件包（<code>exclavecore_bundle.*.im4p</code> / <code>BUND</code>）并以 <code>SYSTEM</code> / <code>APP</code> 两层展示隔室，完善离线 ExclaveKit 共享缓存的派生数据落盘与独立框架依赖配对，同时在带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）上新增按需拉起、闲置 30 秒自动停放的本机来源 <strong>My Mac (ExclaveKit)</strong> 及 CLI <code>--source exclavekit</code>（协议 v8）。开源构建完全不解析私有依赖且隐藏全部 Exclave 入口。</p>
 </section>
 
 <section id="architecture">
@@ -295,7 +295,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>RuntimeViewerCore/File/{RuntimeFile,RuntimeFileError}.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>.exclaveCoreBundle</code>、<code>.systemExclaveKitDyldSharedCache</code>、<code>isExclaveKitBinary</code>；普通文件守卫与 <code>AEA1</code>/<code>excl</code> 优先分流</td><td>防 FIFO 阻塞与 kernelcache 误判并给出清晰解密提示</td><td class="numeric">3</td></tr>
       <tr><td><code>RuntimeViewerCore/Images/{RuntimeFileImageCatalog,RuntimeImageNode}.swift</code>、<code>String+PathComponents.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>preservesChildOrder</code>、<code>displayOrderedChildren</code>、<code>child(named:explicitPath:)</code>；<code>ExclaveBundle</code> 两层隔室树；保留带点号隔室名与 ExclaveKit 框架依赖加载</td><td>保序展示并懒加载隔室，避免组路径撞上 <code>/System</code> 与隔室名截断</td><td class="numeric">4</td></tr>
       <tr><td><code>Settings+File</code>、<code>Settings+IndexingEngineReference</code>、<code>FileSettingsView</code></td><td><span class="tag tag-changed">修改</span></td><td>ExclaveKit 独立框架自动配对同卷或本机缓存（本机同卷提升为 <code>.systemExclaveKitDyldSharedCache</code>）、Always Index 补齐</td><td>独立框架零配置配对正确共享缓存并统一 DerivedData</td><td class="numeric">4</td></tr>
-      <tr><td><code>RuntimeEngineManager*</code>、<code>AppCore</code>（含 <code>RuntimeFileDependencyCaches</code>、<code>RuntimeFileOpener</code>、侧栏与批量导出）、<code>AppUI</code>（含 <code>EditorJumpBar*</code>）、<code>DocumentController</code></td><td><span class="tag tag-changed">修改</span></td><td>接入泛化按需缓存停放、<strong>My Mac (ExclaveKit)</strong> 入口、本机与离线同卷缓存菜单项、后台默认缓存解析、保序与前导 <code>/</code> 守卫、打开面板文案</td><td>M4+ 免提取浏览，旧芯片自动隐藏，离线卷菜单状态完整</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeEngineManager*</code>、<code>AppCore</code>（含 <code>RuntimeFileDependencyCaches</code>、<code>RuntimeFileOpener</code>、侧栏与批量导出）、<code>AppUI</code>（含 <code>EditorJumpBar*</code>）、<code>DocumentController</code></td><td><span class="tag tag-changed">修改</span></td><td>接入泛化按需缓存停放、<strong>My Mac (ExclaveKit)</strong> 入口、本机与离线同卷缓存菜单项、后台默认缓存解析、保序与前导 <code>/</code> 守卫、打开面板文案</td><td>带 Exclaves 的 Mac 免提取浏览，旧芯片自动隐藏，离线卷菜单状态完整</td><td class="numeric">5</td></tr>
       <tr><td><code>RuntimeViewerCommandLineInterface</code>（协议 v8）</td><td><span class="tag tag-changed">修改</span></td><td>新增 <code>--source exclavekit</code>（别名 <code>exclave</code>）、<code>sources</code> 列表与租约</td><td>CLI 完整支持本机 ExclaveKit</td><td class="numeric">6</td></tr>
       <tr><td><code>Documentations/Wiki/*</code>、<code>Guides/*</code>、<code>Documentations/README.md</code>、<code>AGENTS.md</code>、<code>AgentPlugins/runtime-viewer/*</code></td><td><span class="tag tag-changed">修改</span></td><td>同步 5 份 Wiki、4 份指南、项目指引与 agent 插件（<code>v1.11.0</code>）</td><td>文档与代码同批交付</td><td class="numeric">7</td></tr>
     </tbody>
@@ -341,7 +341,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="impact">
   <h2>影响</h2>
   <ul>
-    <li><strong>用户可见变化（仅官方构建）</strong>：文件模式直开 <code>exclavecore_bundle.*.im4p</code> / <code>BUND</code> 并按 <code>SYSTEM</code> / <code>APP</code> 两层浏览；离线 ExclaveKit 共享缓存支持 DerivedData 落盘与独立框架自动配对；拖入 <code>.dmg.aea</code> 弹出解密指引；M4+ Mac 工具栏新增 <strong>My Mac (ExclaveKit)</strong> 与 CLI <code>--source exclavekit</code>。</li>
+    <li><strong>用户可见变化（仅官方构建）</strong>：文件模式直开 <code>exclavecore_bundle.*.im4p</code> / <code>BUND</code> 并按 <code>SYSTEM</code> / <code>APP</code> 两层浏览；离线 ExclaveKit 共享缓存支持 DerivedData 落盘与独立框架自动配对；拖入 <code>.dmg.aea</code> 弹出解密指引；带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）工具栏新增 <strong>My Mac (ExclaveKit)</strong> 与 CLI <code>--source exclavekit</code>。</li>
     <li><strong>数据与配置兼容</strong>：<code>RuntimeFile.isExclaveKitBinary</code>（手写 <code>CodingKeys</code> + <code>decodeIfPresent ?? false</code>）与 <code>RuntimeImageNode.preservesChildOrder</code>（仅 <code>true</code> 时编码）均向后兼容既有文档与书签；<code>RuntimeBookmarkScope</code> 新增 <code>v1:exclaveKitCache::</code>。</li>
     <li><strong>开源构建</strong>：不解析私有依赖、全入口隐藏，零变化。</li>
     <li><strong>发布</strong>：<code>ArchiveScript.sh</code> 增加官方归档符号校验（<code>--verify-exclave-kit</code>）；CI 新增可选 <code>MACHOEXCLAVEKIT_READ_TOKEN</code>（缺省复用组织 token）。</li>
@@ -368,7 +368,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li><strong>双配置 SwiftPM 单测（Ultra，提交 <code>82daf76c</code> / <code>afa0ea08</code> 复跑）</strong>：<code>RuntimeViewerCore</code> 官方 128/128（含 <code>RuntimeBookmarkScope</code> 全部三套件与真实固件集成测试 3/3）/ 开源 115/115；<code>RuntimeViewerPackages</code> 双配置各 167/167（Settings 26 + EngineManagement 38 + AppUI 25 + AppCore 78 含 <code>ExclaveKitAppCoreTests</code> 11 项）；<code>RuntimeViewerCommandLine</code> 双配置各 46/46（步骤 6 含 <code>SourceCommandTests</code> 共 60/60）；<code>RuntimeViewerMCP</code> 3/3，全部退出码 0。</li>
     <li><strong>双工作区 macOS App 构建（Ultra）</strong>：开源 <code>RuntimeViewer.xcworkspace</code> 退出码 0（<code>15MachOExclaveKit = 0</code>）；官方 <code>RuntimeViewer-Tuist.xcworkspace</code> + <code>TuistScript.sh check</code> 退出码 0（并在 <code>8661a74d</code> 后复跑 <code>BUILD SUCCEEDED</code>，<code>15MachOExclaveKit = 718</code> / <code>16MachOKernelCache = 257</code> / <code>CrossReferenceAnalysis = 338</code>）。</li>
     <li><strong>文档与插件校验</strong>：<code>claude-isolated plugin validate AgentPlugins/runtime-viewer</code>（<code>v1.11.0</code>）、249 条 Wiki 内部链接与 <code>sync_proposal_styles.py --check</code> 均退出码 0；三轮 19 条自审记录已归档至 <code>Documentations/KnownIssues/2026-12-22-exclave-support-review-findings.md</code>。</li>
-    <li><strong>未做项</strong>：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 <strong>My Mac (ExclaveKit)</strong> 经路径注入与真实解密 ExclaveKit 卷验收，M4+ 真机 Preboot Cryptex 权限留待后续项；未做模拟器或交互式界面验证。</li>
+    <li><strong>未做项</strong>：本机（M1 Max）与 Ultra（M3 Ultra）无硬件 Exclaves 卷，本机 <strong>My Mac (ExclaveKit)</strong> 经路径注入与真实解密 ExclaveKit 卷验收，带 Exclaves 的真机（M5 / A18 Pro 及更新芯片）Preboot Cryptex 权限留待后续项；未做模拟器或交互式界面验证。</li>
   </ul>
 </section>
 
@@ -377,7 +377,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li>文件模式统一离线交叉引用与反汇编（独立提案，一并覆盖 <code>.file</code> / <code>.driverKitCache</code> / <code>.kernelCache</code> / <code>.exclaveKitCache</code>）。</li>
     <li>Tightbeam / <code>brkr_artifact</code> 语义详情视图（待 <code>MachOExclaveKit</code> 后续提案支持解析后接入）。</li>
-    <li>M4+ 真机上对本机 <strong>My Mac (ExclaveKit)</strong> 补录真机 Preboot Cryptex 权限与停放实测数据。</li>
+    <li>带 Exclaves 的真机 Mac（M5 / A18 Pro 及更新芯片）上对本机 <strong>My Mac (ExclaveKit)</strong> 补录真机 Preboot Cryptex 权限与停放实测数据。</li>
   </ul>
 </section>
 

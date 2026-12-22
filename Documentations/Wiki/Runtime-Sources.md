@@ -76,7 +76,7 @@ supported by this source**, and the source is not shared with other Macs over Bo
 
 ### My Mac (ExclaveKit)
 
-In official releases on macOS on M4 and later Macs, this Mac's ExclaveKit dyld shared cache, listed
+In official releases on macOS on Exclave-capable Macs (M5 / A18 Pro and later), this Mac's ExclaveKit dyld shared cache, listed
 after **My Mac (Kernel)** under this Mac when a readable ExclaveOS ExclaveKit shared cache is
 present and automatically hidden on older Macs without Exclaves hardware. Nothing is loaded at
 launch; switching a window to it reads the cache in a dedicated file service process on demand, and

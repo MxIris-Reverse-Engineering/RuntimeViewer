@@ -255,7 +255,7 @@ struct FileSettingsTests {
             #expect(URL(fileURLWithPath: discoveredIOSPath).standardizedFileURL.resolvingSymlinksInPath() == expectedSiblingURL)
         }
 
-        // 1b. When the discovered sibling cache IS this Mac's own host ExclaveKit cache (M4+ Preboot Cryptex),
+        // 1b. When the discovered sibling cache IS this Mac's own host ExclaveKit cache (ExclaveOS Preboot Cryptex),
         //     promote the pairing to .systemExclaveKitDyldSharedCache so host cache sharing and DerivedData stay unified;
         //     an offline volume's sibling cache stays .dyldSharedCache(siblingCacheURL).
         let otherHostCacheURL = temporaryDirectory.appendingPathComponent("host/dyld_shared_cache_arm64e", isDirectory: false)

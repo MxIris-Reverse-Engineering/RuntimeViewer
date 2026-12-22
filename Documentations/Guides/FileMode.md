@@ -33,11 +33,11 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 Excl
 - **macOS 与 Mac Catalyst 的文件**：自动配本机的 cache。
 - **DriverKit 二进制（如 `.dext`）**：本机装有可读的 DriverKit dyld shared cache 时自动配本机的 DriverKit cache；否则回退到 Settings › Files 登记的 DriverKit cache。
 - **独立内核扩展（`.kext` 包或 `MH_KEXT_BUNDLE`，官方 macOS 构建）**：本机存在可读的 Preboot kernelcache 时自动配本机 Kernel Cache，使跨 kext 基类（如 `IOService`）能直接跳转到 `com.apple.kernel`。
-- **独立 ExclaveKit 二进制（如独立 ExclaveKit `.framework`）**：官方构建优先沿所在卷自动匹配同卷的 ExclaveKit dyld shared cache；找不到时，`macOSExclaveKit` 二进制在 M4 及更新芯片 Mac 上若存在可读本机 ExclaveKit 共享缓存则自动配对本机 ExclaveKit Cache（**This Mac's ExclaveKit Cache**）；否则回退到 Settings › Files 登记的同平台 ExclaveKit cache。
+- **独立 ExclaveKit 二进制（如独立 ExclaveKit `.framework`）**：官方构建优先沿所在卷自动匹配同卷的 ExclaveKit dyld shared cache；找不到时，`macOSExclaveKit` 二进制在带 Exclaves 的 Mac（M5 / A18 Pro 及更新芯片）上若存在可读本机 ExclaveKit 共享缓存则自动配对本机 ExclaveKit Cache（**This Mac's ExclaveKit Cache**）；否则回退到 Settings › Files 登记的同平台 ExclaveKit cache。
 - **别的平台的文件**：从 Settings › Files 登记的 cache 里挑——同平台的（模拟器的文件只配模拟器的
   cache），取版本不低于文件 SDK 版本的最旧一份，都更旧就取最新的；没有同平台的就只读文件本身。
 - **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面几条挑。一个文件夹可能混着几个平台的二进制（比如
-  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）、本机 ExclaveKit Cache（官方构建且 M4+ 本机可读时）和所有登记的 cache，每份都带平台名。
+  `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）、本机 ExclaveKit Cache（官方构建且带 Exclaves 的本机可读时）和所有登记的 cache，每份都带平台名。
 - **换一份**：窗口在文件引擎上时，工具栏来源选择器弹出列表的底部多一项 Dependency Cache，选它进入下一层，
   列出可选的 cache（包括离线卷上自动配对出的同卷 ExclaveKit 缓存 **Sibling ExclaveKit Cache — …**，切到 None 后仍保留可选回）与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
 - 打开的本来就是 dyld cache、kernelcache 或 ExclaveCore 固件包时没有配对这一说，Dependency Cache 不出现（ExclaveCore 隔室自包含，不链接 dyld 共享缓存）。

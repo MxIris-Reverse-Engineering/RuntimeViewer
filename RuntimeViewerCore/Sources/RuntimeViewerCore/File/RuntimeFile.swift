@@ -50,7 +50,7 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         case systemDriverKitDyldSharedCache
         /// This Mac's active boot kernelcache (official builds only).
         case systemKernelCache
-        /// This Mac's ExclaveKit dyld shared cache (official builds on M4 and newer Macs).
+        /// This Mac's ExclaveKit dyld shared cache (official builds on Exclave-capable Macs, M5 / A18 Pro and later).
         case systemExclaveKitDyldSharedCache
         /// A dyld shared cache read from disk, by the URL of its main file.
         case dyldSharedCache(URL)

@@ -160,7 +160,7 @@ default:
 
 - *Searchable interfaces* — the images searched most recently stay in memory up to the limit. For
   images of a dyld shared cache — on **My Mac**, **My Mac (Mac Catalyst)**, **My Mac (DriverKit)** or
-  (in official releases on M4 and later Macs) **My Mac (ExclaveKit)**, in a dyld shared cache
+  (in official releases on Exclave-capable Macs) **My Mac (ExclaveKit)**, in a dyld shared cache
   opened as a file, or in the cache an opened file is paired with — the rest stay on disk as
   [derived data](#derived-data) and are read back one image at a time when a search needs them; other
   images are dropped and made searchable again when next needed.
@@ -179,7 +179,7 @@ all their interfaces.
 
 The searchable interfaces of the images in a dyld shared cache are saved on disk once printed, so that
 the next launch reads them instead of printing them again. That covers the cache on **My Mac**,
-**My Mac (Mac Catalyst)**, **My Mac (DriverKit)** and (in official releases on M4 and later Macs)
+**My Mac (Mac Catalyst)**, **My Mac (DriverKit)** and (in official releases on Exclave-capable Macs)
 **My Mac (ExclaveKit)**, a dyld shared cache you open as a file, and
 the cache a file you open is paired with (see
 [Where Dependencies Come From](Opening-Files#where-dependencies-come-from)); images

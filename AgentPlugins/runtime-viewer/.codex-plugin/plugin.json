@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "RuntimeViewer CLI",
     "shortDescription": "ObjC, Swift and C++ interfaces from live runtimes and system caches",
-    "longDescription": "How to drive runtime-viewer-cli, the command-line tool inside RuntimeViewer.app: images, types, search, interface, hierarchy, relationships, members, specialize and export against the local runtime, Mac Catalyst, this Mac's DriverKit shared cache, active boot kernelcache (official builds), ExclaveKit shared cache (official builds, M4+ Macs), attached processes or Bonjour peers; how image, type and source names resolve; the --json and exit-status contract; and the background host. Requires RuntimeViewer 3.0.0-beta.5 or later, which ships the tool inside the app.",
+    "longDescription": "How to drive runtime-viewer-cli, the command-line tool inside RuntimeViewer.app: images, types, search, interface, hierarchy, relationships, members, specialize and export against the local runtime, Mac Catalyst, this Mac's DriverKit shared cache, active boot kernelcache (official builds), ExclaveKit shared cache (official builds, Exclave-capable Macs), attached processes or Bonjour peers; how image, type and source names resolve; the --json and exit-status contract; and the background host. Requires RuntimeViewer 3.0.0-beta.5 or later, which ships the tool inside the app.",
     "developerName": "MxIris-Reverse-Engineering",
     "category": "Developer Tools",
     "capabilities": ["Read"],

@@ -6,7 +6,7 @@
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像
 的接口导出到目录。来源覆盖 GUI 支持的系统与远端来源：本机进程内引擎（`--source local`，默认值）、Mac
-Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、本机 KernelCache（`--source kernel`，仅官方构建）、本机 ExclaveKit dyld shared cache（`--source exclavekit`，仅官方构建且需 M4 及更新芯片 Mac）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
+Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、本机 KernelCache（`--source kernel`，仅官方构建）、本机 ExclaveKit dyld shared cache（`--source exclavekit`，仅官方构建且需带 Exclaves 的 Mac，如 M5 / A18 Pro 及更新芯片）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
 列出此刻能用的来源和回填 `--source` 的 selector。App 在跑时由 App 充当 host（见「App 优先与
 接管」），否则第一条命令在后台拉起独立 host。
 
@@ -83,7 +83,7 @@ git checkout -- Package.resolved
 | `catalyst` | 系统引擎组里 `source == .macCatalystClient` 的引擎 | 报 `sourceUnavailable`，附上管理器记录的失败原因。App 充当 host 时它是 App 内嵌的 Catalyst service，不需要 helper daemon；独立 host 需要 helper daemon 与 App 包里的 Catalyst helper |
 | `driverkit`（别名 `driverkitcache`） | 系统引擎组里 `source == .driverKitCache` 的引擎（本机 DriverKit dyld shared cache） | 报 `sourceUnavailable`（仅在装有可读 DriverKit cache 的 macOS 上出现）。首次请求自动按需拉起：App 充当 host 时唤醒 File Service 实例并在无窗口占用 30 s 后自动停放释放；独立 host 时在进程内加载并复用至 host 退出 |
 | `kernel`（别名 `kernelcache`，仅官方构建） | 系统引擎组里 `source == .kernelCache` 的引擎（本机 Preboot kernelcache） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 Preboot kernelcache 的 macOS 上出现，按需唤醒与停放策略同 `driverkit` |
-| `exclavekit`（别名 `exclave`、`exclavekitcache`，仅官方构建） | 系统引擎组里 `source == .exclaveKitCache` 的引擎（本机 ExclaveKit dyld shared cache，M4 及更新芯片 Mac） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 ExclaveOS ExclaveKit 共享缓存的 Mac 上出现，旧芯片自动隐藏；按需租约、唤醒与停放策略同 `driverkit`（不默认开启 C++，不可 `detach`） |
+| `exclavekit`（别名 `exclave`、`exclavekitcache`，仅官方构建） | 系统引擎组里 `source == .exclaveKitCache` 的引擎（本机 ExclaveKit dyld shared cache，带 Exclaves 的 Mac，M5 / A18 Pro 及更新芯片） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 ExclaveOS ExclaveKit 共享缓存的 Mac 上出现，旧芯片自动隐藏；按需租约、唤醒与停放策略同 `driverkit`（不默认开启 C++，不可 `detach`） |
 | `pid:<n>` | attach 组里 identifier 等于该 pid 的引擎（XPC 或 local socket 都算） | 提示先 `attach <n>` |
 | `process:<名>` | attach 组里显示名等于该名字（不分大小写）的引擎；多个同名报 `sourceUnavailable` 并列出各自的 `pid:` | 提示 `attach <名>` |
 | `engine:<id>` | 四组里 `engineID` 相等的引擎——Bonjour 直连、镜像引擎，以及 sections 里隐藏的管理连接都靠它 | 提示 `sources --wait 5` 重新发现；对端重连后 id 会变 |
