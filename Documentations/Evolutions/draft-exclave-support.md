@@ -202,9 +202,21 @@ public enum RuntimeExclaveKit {
 
     public static func hostCacheURL() -> URL?
 
+    public static var cachedHostFullCache: FullDyldCache? { get }
+
+    public static func isHostExclaveKitCacheFile(
+        at url: URL,
+        hostCacheURL: URL? = RuntimeExclaveKit.hostCacheURL()
+    ) -> Bool
+
     static func hostCacheURL(
         rootURL: URL,
         fileManager: FileManager
+    ) -> URL?
+
+    public static func locateSiblingCacheURL(
+        for url: URL,
+        fileManager: FileManager = .default
     ) -> URL?
 
     public static func unpackedBundleCacheDirectoryURL() -> URL

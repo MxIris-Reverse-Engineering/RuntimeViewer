@@ -9,22 +9,44 @@ import RuntimeViewerEngineManagement
 @Loggable
 @MainActor
 enum RuntimeFileDependencyCaches {
+    /// Offline sibling ExclaveKit shared cache URLs discovered off the main
+    /// actor (or previously active on an open ExclaveKit file), keyed by the
+    /// file's standardized URL. Keeping this in memory lets ``choices(for:runtimeEngineManager:settings:isExclaveKitAvailable:hasThisDevicesExclaveKitCache:hostExclaveKitCacheURL:)``
+    /// list and re-select an unregistered sibling cache after switching to
+    /// `None` without ever touching the filesystem on `@MainActor`.
+    private static var rememberedSiblingExclaveKitCachesByFileURL: [URL: URL] = [:]
+
+    /// Records a background-discovered offline sibling ExclaveKit cache for
+    /// `fileURL` so the Dependency Cache menu can show it with zero main-actor
+    /// disk I/O.
+    static func rememberSiblingExclaveKitCache(_ cacheURL: URL, forFileAt fileURL: URL) {
+        rememberedSiblingExclaveKitCachesByFileURL[fileURL.standardizedFileURL] = cacheURL
+    }
+
+    /// Clears remembered sibling ExclaveKit cache entries between tests.
+    static func resetRememberedSiblingExclaveKitCaches() {
+        rememberedSiblingExclaveKitCachesByFileURL.removeAll()
+    }
+
     /// What `engine`'s file can read its dependencies from: this Mac's cache
     /// for a macOS or Mac Catalyst file, this Mac's DriverKit, Kernel, or
     /// ExclaveKit cache when pairable and available, the registered caches of
-    /// its platform, and nothing — the file alone. A folder, which can hold
-    /// binaries of several platforms, is offered this Mac's applicable caches
-    /// and every registered one, each named with its platform. Empty for a
-    /// dyld shared cache, kernelcache, or ExclaveCore bundle (each is
-    /// self-contained), and for an engine that reads no file.
+    /// its platform, any remembered offline sibling ExclaveKit cache (or
+    /// currently paired unregistered cache), and nothing — the file alone. A
+    /// folder, which can hold binaries of several platforms, is offered this
+    /// Mac's applicable caches and every registered one, each named with its
+    /// platform. Empty for a dyld shared cache, kernelcache, or ExclaveCore
+    /// bundle (each is self-contained), and for an engine that reads no file.
+    ///
+    /// Never performs filesystem traversal or symlink resolution on
+    /// `@MainActor`; all comparisons use pure URL standardization.
     static func choices(
         for engine: RuntimeEngine,
         runtimeEngineManager: RuntimeEngineManager,
         settings: SettingsAccess,
         isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable,
         hasThisDevicesExclaveKitCache: Bool? = nil,
-        hostExclaveKitCacheURL: URL? = nil,
-        locateSiblingExclaveKitCacheURL: (URL) -> URL? = { RuntimeExclaveKit.locateSiblingCacheURL(for: $0) }
+        hostExclaveKitCacheURL: URL? = nil
     ) -> [RuntimeSourcePickerContent.DependencyCacheChoice] {
         guard let file = runtimeEngineManager.file(of: engine) else { return [] }
         switch file.content {
@@ -43,11 +65,12 @@ enum RuntimeFileDependencyCaches {
             return RuntimeExclaveKit.hostCacheURL()
         }()
         let resolvedHasThisDevicesExclaveKitCache = hasThisDevicesExclaveKitCache ?? (resolvedHostExclaveKitCacheURL != nil)
+        let normalizedHostExclaveKitCacheURL = resolvedHostExclaveKitCacheURL?.standardizedFileURL
         let currentExternalCacheURL: URL? = {
             guard case .dyldSharedCache(let url) = file.dependencyCache else { return nil }
             return url
         }()
-        let normalizedCurrentExternalCacheURL = currentExternalCacheURL?.standardizedFileURL.resolvingSymlinksInPath()
+        let normalizedCurrentExternalCacheURL = currentExternalCacheURL?.standardizedFileURL
 
         var choices: [RuntimeSourcePickerContent.DependencyCacheChoice] = []
         if Settings.File.canPairWithThisDevicesCache(file) {
@@ -71,7 +94,7 @@ enum RuntimeFileDependencyCaches {
         var listedExternalCacheURLs: Set<URL> = []
         for cache in settings.file.dependencyCaches(for: file) {
             let cacheURL = URL(fileURLWithPath: cache.path)
-            let normalizedCacheURL = cacheURL.standardizedFileURL.resolvingSymlinksInPath()
+            let normalizedCacheURL = cacheURL.standardizedFileURL
             listedExternalCacheURLs.insert(normalizedCacheURL)
             let dependencyCache = RuntimeFile.DependencyCache.dyldSharedCache(cacheURL)
             let isCurrent = file.dependencyCache == dependencyCache
@@ -80,16 +103,23 @@ enum RuntimeFileDependencyCaches {
             choices.append(.init(title: "\(version) (\(cache.architecture)) — \(cacheURL.deletingLastPathComponent().lastPathComponent)", dependencyCache: dependencyCache, isCurrent: isCurrent))
         }
         if isExclaveKitAvailable, file.isExclaveKitBinary {
-            if let siblingURL = locateSiblingExclaveKitCacheURL(file.url) {
-                let normalizedSiblingURL = siblingURL.standardizedFileURL.resolvingSymlinksInPath()
+            let normalizedFileURL = file.url.standardizedFileURL
+            if let currentExternalCacheURL,
+               let normalizedCurrentExternalCacheURL,
+               !listedExternalCacheURLs.contains(normalizedCurrentExternalCacheURL),
+               !(offeredSystemExclaveKitCache && normalizedHostExclaveKitCacheURL == normalizedCurrentExternalCacheURL) {
+                rememberedSiblingExclaveKitCachesByFileURL[normalizedFileURL] = currentExternalCacheURL
+            }
+            if let rememberedSiblingURL = rememberedSiblingExclaveKitCachesByFileURL[normalizedFileURL] {
+                let normalizedSiblingURL = rememberedSiblingURL.standardizedFileURL
                 let isDuplicateOfSystemExclaveKitCache = offeredSystemExclaveKitCache
-                    && RuntimeExclaveKit.isHostExclaveKitCacheFile(at: siblingURL, hostCacheURL: resolvedHostExclaveKitCacheURL)
+                    && normalizedHostExclaveKitCacheURL == normalizedSiblingURL
                 if !isDuplicateOfSystemExclaveKitCache, !listedExternalCacheURLs.contains(normalizedSiblingURL) {
                     listedExternalCacheURLs.insert(normalizedSiblingURL)
                     let isCurrent = normalizedCurrentExternalCacheURL == normalizedSiblingURL
-                    let choiceURL = isCurrent ? (currentExternalCacheURL ?? siblingURL) : siblingURL
+                    let choiceURL = isCurrent ? (currentExternalCacheURL ?? rememberedSiblingURL) : rememberedSiblingURL
                     choices.append(.init(
-                        title: "Sibling ExclaveKit Cache — \(siblingURL.lastPathComponent)",
+                        title: "Sibling ExclaveKit Cache — \(rememberedSiblingURL.lastPathComponent)",
                         dependencyCache: .dyldSharedCache(choiceURL),
                         isCurrent: isCurrent
                     ))
@@ -119,6 +149,9 @@ enum RuntimeFileDependencyCaches {
         runtimeEngineManager: RuntimeEngineManager
     ) async throws {
         guard var file = runtimeEngineManager.file(of: engine), file.dependencyCache != dependencyCache else { return }
+        if file.isExclaveKitBinary, case .dyldSharedCache(let previousCacheURL) = file.dependencyCache {
+            rememberSiblingExclaveKitCache(previousCacheURL, forFileAt: file.url)
+        }
         file.dependencyCache = dependencyCache
         _ = try await runtimeEngineManager.runtimeEngine(reading: file)
         #log(.info, "Paired \(file.displayName, privacy: .public) with another dependency cache")

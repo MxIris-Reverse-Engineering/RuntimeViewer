@@ -195,7 +195,12 @@ public enum RuntimeExclaveKit {
             return .exclaveCoreBundle
         } catch let error as ExclaveError {
             switch error.code {
-            case .invalidContainer, .unexpectedPayloadType:
+            case .invalidContainer:
+                if looksLikeExclaveCoreBundleHeader(at: url) {
+                    throw RuntimeFileError.unreadableContent(url, error.localizedDescription)
+                }
+                return .notExclaveCoreBundle
+            case .unexpectedPayloadType:
                 return .notExclaveCoreBundle
             case .unreadableFile:
                 throw RuntimeFileError.unreadable(url)
@@ -215,12 +220,13 @@ public enum RuntimeExclaveKit {
 
     #if !MachOExclaveKit
     private static let appleEncryptedArchiveMagicBytes: [UInt8] = [0x41, 0x45, 0x41, 0x31] // "AEA1"
+    #endif
     private static let rawBundleReversedMagicBytes: [UInt8] = [0x44, 0x4E, 0x55, 0x42] // "DNUB"
     private static let image4PayloadMagicBytes: [UInt8] = [0x49, 0x4D, 0x34, 0x50] // "IM4P"
     private static let exclavePayloadTypeBytes: [UInt8] = [0x65, 0x78, 0x63, 0x6C] // "excl"
     private static let rawBundleMagicOffset = 8
     private static let rawBundleCommonHeaderSize = 16
-    private static let openSourceHeaderProbeByteCount = 64
+    private static let headerProbeByteCount = 64
 
     private static func readRegularFilePrefix(at url: URL, maximumByteCount: Int) -> [UInt8]? {
         guard url.isFileURL, maximumByteCount > 0 else { return nil }
@@ -235,7 +241,7 @@ public enum RuntimeExclaveKit {
     }
 
     private static func looksLikeExclaveCoreBundleHeader(at url: URL) -> Bool {
-        guard let headerBytes = readRegularFilePrefix(at: url, maximumByteCount: openSourceHeaderProbeByteCount) else {
+        guard let headerBytes = readRegularFilePrefix(at: url, maximumByteCount: headerProbeByteCount) else {
             return false
         }
         return looksLikeExclaveCoreBundleHeader(headerBytes)
@@ -254,7 +260,7 @@ public enum RuntimeExclaveKit {
         guard headerBytes.first == 0x30 else {
             return false
         }
-        let probeLimit = min(headerBytes.count, openSourceHeaderProbeByteCount)
+        let probeLimit = min(headerBytes.count, headerProbeByteCount)
         let requiredRemainingBytes = image4PayloadMagicBytes.count + 2 + exclavePayloadTypeBytes.count
         guard probeLimit >= requiredRemainingBytes else {
             return false
@@ -279,5 +285,4 @@ public enum RuntimeExclaveKit {
         }
         return false
     }
-    #endif
 }

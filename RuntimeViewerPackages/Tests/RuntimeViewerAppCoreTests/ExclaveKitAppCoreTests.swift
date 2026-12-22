@@ -499,6 +499,9 @@ struct ExclaveKitAppCoreTests {
 
     @Test("Offline unregistered sibling ExclaveKit cache appears checked in Dependency Cache choices and stays selectable after switching to None")
     func offlineUnregisteredSiblingExclaveKitCacheAppearsCheckedAndReselectable() async throws {
+        RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches()
+        defer { RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches() }
+
         let temporaryDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ExclaveKitAppCoreTests-Sibling-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
@@ -538,22 +541,25 @@ struct ExclaveKitAppCoreTests {
         await manager.launchSystemRuntimeEngines()
         let engine = try #require(manager.currentExclaveKitCacheRuntimeEngine)
 
-        // 1. Offline unregistered sibling cache is listed and checked when active.
+        // 1. Offline unregistered sibling cache is listed and checked when active,
+        //    and remembered in memory without touching disk on MainActor.
         let activeChoices = RuntimeFileDependencyCaches.choices(
             for: engine,
             runtimeEngineManager: manager,
             settings: .preview,
             isExclaveKitAvailable: true,
-            hasThisDevicesExclaveKitCache: false,
-            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            hasThisDevicesExclaveKitCache: false
         )
         let activeSiblingChoices = activeChoices.filter { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
         #expect(activeSiblingChoices.count == 1)
+        #expect(activeSiblingChoices.first?.title == "Sibling ExclaveKit Cache — dyld_shared_cache_arm64e")
         #expect(activeSiblingChoices.first?.isCurrent == true)
         #expect(activeChoices.last?.dependencyCache == nil)
         #expect(activeChoices.last?.isCurrent == false)
 
-        // 2. After switching to None, the sibling cache remains offered so the user can re-select it.
+        // 2. After switching to None (even if the sibling file is no longer probed on disk),
+        //    the remembered sibling cache stays offered from memory so the user can re-select it.
+        try FileManager.default.removeItem(at: siblingCacheURL)
         let unpairedFile = RuntimeFile(
             url: frameworkBinaryURL,
             content: .machO(slice: nil),
@@ -581,11 +587,11 @@ struct ExclaveKitAppCoreTests {
             runtimeEngineManager: unpairedManager,
             settings: .preview,
             isExclaveKitAvailable: true,
-            hasThisDevicesExclaveKitCache: false,
-            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            hasThisDevicesExclaveKitCache: false
         )
         let reselectableSiblingChoice = unpairedChoices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }
         #expect(reselectableSiblingChoice != nil)
+        #expect(reselectableSiblingChoice?.title == "Sibling ExclaveKit Cache — dyld_shared_cache_arm64e")
         #expect(reselectableSiblingChoice?.isCurrent == false)
         #expect(unpairedChoices.last?.dependencyCache == nil)
         #expect(unpairedChoices.last?.isCurrent == true)
@@ -606,8 +612,7 @@ struct ExclaveKitAppCoreTests {
             runtimeEngineManager: manager,
             settings: settingsWithRegisteredSibling,
             isExclaveKitAvailable: true,
-            hasThisDevicesExclaveKitCache: false,
-            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            hasThisDevicesExclaveKitCache: false
         )
         #expect(registeredChoices.filter { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }.count == 1)
         #expect(registeredChoices.first { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) }?.isCurrent == true)
@@ -641,8 +646,7 @@ struct ExclaveKitAppCoreTests {
             settings: .preview,
             isExclaveKitAvailable: true,
             hasThisDevicesExclaveKitCache: true,
-            hostExclaveKitCacheURL: siblingCacheURL,
-            locateSiblingExclaveKitCacheURL: { _ in siblingCacheURL }
+            hostExclaveKitCacheURL: siblingCacheURL
         )
         #expect(hostChoices.contains { $0.dependencyCache == .systemExclaveKitDyldSharedCache && $0.isCurrent })
         #expect(!hostChoices.contains { $0.dependencyCache == .dyldSharedCache(siblingCacheURL) })
@@ -650,6 +654,8 @@ struct ExclaveKitAppCoreTests {
 
     @Test("Dependency Cache choices never scan the filesystem synchronously on MainActor for unremembered ExclaveKit binaries")
     func choicesDoesNotScanFilesystemSynchronouslyOnMainActor() async throws {
+        RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches()
+        defer { RuntimeFileDependencyCaches.resetRememberedSiblingExclaveKitCaches() }
         guard RuntimeExclaveKit.isAvailable else { return }
 
         let temporaryDirectory = FileManager.default.temporaryDirectory

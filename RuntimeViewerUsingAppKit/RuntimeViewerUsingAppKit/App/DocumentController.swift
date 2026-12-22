@@ -20,7 +20,7 @@ final class DocumentController: NSDocumentController {
         _ = DocumentController()
     }
 
-    static func openPanelMessage(
+    private static func openPanelMessage(
         isKernelCacheAvailable: Bool = RuntimeKernelCache.isAvailable,
         isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable
     ) -> String {

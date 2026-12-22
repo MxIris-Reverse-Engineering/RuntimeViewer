@@ -39,7 +39,7 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 Excl
 - **文件夹**：按名字逐层找到的第一个二进制决定平台，再照上面几条挑。一个文件夹可能混着几个平台的二进制（比如
   `.xcframework`），所以它的 Dependency Cache 列出本机的 cache、本机 DriverKit cache（装有时）、本机 Kernel Cache（官方构建且可读时）、本机 ExclaveKit Cache（官方构建且 M4+ 本机可读时）和所有登记的 cache，每份都带平台名。
 - **换一份**：窗口在文件引擎上时，工具栏来源选择器弹出列表的底部多一项 Dependency Cache，选它进入下一层，
-  列出可选的 cache 与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
+  列出可选的 cache（包括离线卷上自动配对出的同卷 ExclaveKit 缓存 **Sibling ExclaveKit Cache — …**，切到 None 后仍保留可选回）与 None，正在用的带勾。换了之后文件在新进程里重读，所有在这个引擎上的窗口跟着刷新。
 - 打开的本来就是 dyld cache、kernelcache 或 ExclaveCore 固件包时没有配对这一说，Dependency Cache 不出现（ExclaveCore 隔室自包含，不链接 dyld 共享缓存）。
 - **包和文件夹里的依赖**：一个二进制链接的框架先在它所在的 App 里找，再在不属于任何 App 的二进制里找，不会拿别的
   App 里同名的框架顶替；`@executable_path` 按它所在 App 的主程序展开，App 扩展（`.appex`）、XPC service 用它们自己的。

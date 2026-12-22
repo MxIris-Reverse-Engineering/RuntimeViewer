@@ -114,9 +114,13 @@ public final class RuntimeFileOpener {
             return listedFile
         }
         var resolvedFile = inspectedFile
-        resolvedFile.dependencyCache = await Task.detached(priority: .userInitiated) {
+        let defaultDependencyCache = await Task.detached(priority: .userInitiated) {
             fileSettings.defaultDependencyCache(for: inspectedFile)
         }.value
+        resolvedFile.dependencyCache = defaultDependencyCache
+        if resolvedFile.isExclaveKitBinary, case .dyldSharedCache(let cacheURL) = defaultDependencyCache {
+            RuntimeFileDependencyCaches.rememberSiblingExclaveKitCache(cacheURL, forFileAt: resolvedFile.url)
+        }
         return resolvedFile
     }
 

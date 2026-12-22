@@ -94,7 +94,8 @@ to see the caches the file can be paired with — **This Mac's Dyld Shared Cache
 DriverKit Shared Cache** (for DriverKit binaries and folders when installed), **This Mac's Kernel
 Cache** (for standalone `.kext`s and folders in official releases when readable), **This Mac's
 ExclaveKit Cache** (for ExclaveKit binaries and folders in official releases when readable), the registered caches
-of its platform, and **None** to read the file alone — with the one in use checked;
+of its platform, any automatically discovered offline sibling ExclaveKit cache (**Sibling ExclaveKit
+Cache — …**, which stays listed so you can re-select it after switching to **None**), and **None** to read the file alone — with the one in use checked;
 **Manage in Settings…** opens **Settings › Files**. After you pick another, the file is read again,
 and every window on it follows.
 
