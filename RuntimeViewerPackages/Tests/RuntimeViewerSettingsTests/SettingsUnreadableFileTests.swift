@@ -53,6 +53,28 @@ struct SettingsUnreadableFileTests {
         #expect(savedSettings?.general.showsWelcomeWindowAtLaunch == changedValue, "the change of the session was not saved")
     }
 
+    /// The directory cannot be written while the settings load, so the unreadable file stays where it is and nothing may
+    /// be saved over it. By the time the app quits it can be.
+    @Test("an unreadable settings file that could not be moved at launch is moved aside when the settings are flushed")
+    func unreadableSettingsFileThatCouldNotBeMovedIsMovedOnFlush() throws {
+        let fixture = try Fixture()
+        let unreadableContents = Data(#"{"general": not settings"#.utf8)
+        try unreadableContents.write(to: fixture.settingsFileURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: fixture.directoryURL.path)
+        let settingsAccess = fixture.settingsAccess()
+        settingsAccess.loadSynchronously()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fixture.directoryURL.path)
+        #expect(try fixture.filesBesideTheSettingsFile().isEmpty)
+        #expect(try Data(contentsOf: fixture.settingsFileURL) == unreadableContents)
+
+        settingsAccess.flushSynchronously()
+
+        #expect(try fixture.filesBesideTheSettingsFile().first.map { try Data(contentsOf: $0) } == unreadableContents)
+        #expect(throws: Never.self) {
+            try JSONDecoder().decode(Settings.self, from: Data(contentsOf: fixture.settingsFileURL))
+        }
+    }
+
     @Test("a readable settings file is not kept aside")
     func readableSettingsFileIsNotKeptAside() throws {
         let fixture = try Fixture()

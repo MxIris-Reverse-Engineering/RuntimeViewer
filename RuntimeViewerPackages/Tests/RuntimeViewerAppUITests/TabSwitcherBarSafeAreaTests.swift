@@ -68,6 +68,35 @@ struct TabSwitcherBarSafeAreaTests {
                 == Fixture.toolbarInset + smallBarHeight + NavigatorScrollViewLayout.topContentInsetBeyondSafeArea
         )
     }
+
+    /// The page leaves the window while the other tab is up. The layout keeps the rows where they were across a change
+    /// of the insets but never past the end of the list, so a page whose insets shrank while it was away would come
+    /// back scrolled up from its end, its last rows under the filter bar.
+    @available(macOS 26.0, *)
+    @Test("a list scrolled to its end is still there after another tab was up")
+    func listScrolledToItsEndSurvivesATabSwitch() {
+        let fixture = Fixture()
+        defer { fixture.tearDown() }
+        let rows = FlatOutlineDataSource(rowCount: 200)
+        let pageViewController = fixture.firstPageViewController
+        pageViewController.loadedView.outlineView.dataSource = rows
+        pageViewController.loadedView.outlineView.reloadData()
+        fixture.layoutAndDisplay()
+        let clipView = pageViewController.clipView
+        clipView.scroll(to: clipView.constrainBoundsRect(NSRect(x: 0, y: 1_000_000, width: clipView.bounds.width, height: clipView.bounds.height)).origin)
+        pageViewController.scrollView.reflectScrolledClipView(clipView)
+        fixture.layoutAndDisplay()
+        let originAtTheEnd = clipView.bounds.origin.y
+        #expect(originAtTheEnd > 1000)
+
+        fixture.switcherViewController.tabView.selectTabViewItem(at: 1)
+        fixture.layoutAndDisplay()
+        #expect(pageViewController.view.window == nil)
+        fixture.switcherViewController.tabView.selectTabViewItem(at: 0)
+        fixture.layoutAndDisplay()
+
+        #expect(clipView.bounds.origin.y == originAtTheEnd)
+    }
 }
 
 // MARK: - Fixture
@@ -118,6 +147,27 @@ extension TabSwitcherBarSafeAreaTests {
 
         func tearDown() {
             window.orderOut(nil)
+        }
+    }
+
+    /// Rows with nothing under them.
+    final class FlatOutlineDataSource: NSObject, NSOutlineViewDataSource {
+        private let rows: [NSNumber]
+
+        init(rowCount: Int) {
+            rows = (0 ..< rowCount).map { NSNumber(value: $0) }
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+            item == nil ? rows.count : 0
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+            rows[index]
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+            false
         }
     }
 

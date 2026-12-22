@@ -15,6 +15,16 @@ what to do, and links to the page that explains the feature. If your problem is 
 settings again; the kept file is there if you want to report the problem. See
 [Settings Reference](Settings-Reference).
 
+### A `settings.corrupted-….json` File Appeared but Your Settings Are Fine
+
+*Why:* The settings file was changed by hand while Runtime Viewer was running, into something it
+cannot read. Runtime Viewer stops saving over such a file, and when it quits it keeps the broken file
+under that name and saves the settings it was using.
+
+*What to do:* Nothing, unless you want your edit back: correct it and put it in `settings.json`. A
+settings file you change into something Runtime Viewer can read takes effect right away, without
+restarting it.
+
 ### Checking for Updates Fails
 
 *Why:* The update feed could not be reached or read.

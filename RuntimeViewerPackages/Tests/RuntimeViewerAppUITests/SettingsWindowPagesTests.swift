@@ -1,7 +1,6 @@
 #if os(macOS)
 
 import Testing
-import UIFoundationSettingsUI
 @testable import RuntimeViewerSettingsUI
 
 /// The settings window's sidebar draws its glyphs in the primary label colour. From UIFoundation 0.55.0 on a glyph

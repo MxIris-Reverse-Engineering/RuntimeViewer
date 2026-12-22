@@ -13,8 +13,8 @@
 ## 摘要
 
 本仓库有 24 个文件、约 2600 行通用 AppKit 控件与工具，已经整理进公开库 UIFoundation 并随 `0.56.0` 发布，两边现在各有一份。
-这次把依赖升到 `0.56.0`，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。
-界面布局不变；用户能感到的只有侧栏过滤的两处修正。iOS 与 visionOS 只跟着依赖改名，不换控件。
+这次把依赖升到 `0.56.1`，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。
+界面布局不变；用户能感到的是侧栏过滤的两处修正，以及设置文件被外部改动或改坏时的处理。iOS 与 visionOS 只跟着依赖改名，不换控件。
 
 ## 动机
 
@@ -117,12 +117,15 @@
 | `UI/ApplicationIconMask.swift` → `NSImage.box.applyingApplicationIconMask()` | 删除 | `App/Attach Process/RemoteProcessItemSource.swift` 换写法 | 库里是扩展方法 | 2 |
 | `UI/NSEvent+ListKeys.swift` → `NSEvent.box` | 删除 | `SidebarRootViewController`、`SidebarRootBookmarkViewController`、`SidebarRuntimeObjectBookmarkViewController` 加 `.box` | 库里的扩展都在 `.box` 下 | 2 |
 | `UI/NSAppearance+Vibrancy.swift` → `NSAppearance.box` | 删除 | `ActivityProgressRing`、`TitleActivityIndicatorView`、`TitleToolbarItem`、`ToolbarActivityView` 加 `.box` | 同上 | 2 |
-| `App/App/NSToolbarItemViewerOverflowFix.swift`、`App/App/SystemAutoFillMenuSuppression.swift` | 删除 | `AppDelegate.swift` 不用改 | 同名同用法 | 2 |
+| `App/App/NSToolbarItemViewerOverflowFix.swift`、`App/App/SystemAutoFillMenuSuppression.swift` | 删除 | `AppDelegate.swift` 只在 `SystemAutoFillMenuSuppression.install()` 前补上为什么要早于主菜单的说明 | 同名同用法；原来的说明随文件删了 | 2 |
 | `UI/StatefulOutlineView.swift` | 删除 | `SidebarRootViewController`、`SidebarRuntimeObjectViewController`、`FindViewController`、`ReportViewController`、`BatchExportingImageSelectionViewController`、`SidebarScrollingBenchmarkController` 不用改 | 同名同用法 | 3 |
 | `UI/NavigatorScrollViewLayout.swift`、`UI/ScrollPocketBarView.swift`、`UI/FloatingBarSafeAreaLayout.swift`、`UI/ToolbarScrollPocketContainerView.swift` | 删除 | `TabViewController`、`FindViewController`、`ReportViewController`、两个侧栏控制器、`EditorAreaViewController` 不用改 | 同名同用法 | 3 |
 | `UI/NavigatorFilterControlBar.swift` → `ScrollPocketFilterControlBar` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController` 换名字 | 库里改了名 | 3 |
 | `UI/HorizontalSeparatorView.swift` → `Divider` | 删除 | `FindViewController`、`ReportViewController`、`SidebarRootViewController`、`SidebarRuntimeObjectViewController`、`SidebarRuntimeObjectScopeViewController` 换名字 | 库里的 `Divider` 带上了同一处修复 | 3 |
 | `UI/Divider+StackedNavigatorLayout.swift` · `Divider.makeForStackedNavigatorLayout()` | 新增 | 原来那个工厂方法，注释一并搬过来 | 只有本仓库的页面用，库里没收 | 3 |
+| `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Reports/ReportTreeBuilder.swift` | 修改 | 一句注释 | 提到的计数器搬到库里了 | 3 |
+| `Tests/TabSwitcherBarSafeAreaTests.swift` | 修改 | 加「列表滚到底、切走标签再切回」 | 库的滚动布局会把位置收进合法范围，确认切标签不受影响 | 3 |
+| `Documentations/Wiki/Troubleshooting.md` | 修改 | 加一条：运行中设置文件被改坏会怎样 | 手册要跟上设置文件的新行为 | 1 |
 | `UI/StatefulOutlineView+FirstShownItems.swift` · `expandFirstShownItems(_:)` | 新增 | `ReportViewController` 展开第一次出现的行时用它；`Tests/ReportOutlineBindingTests.swift` 加一条用例 | 库的过滤恢复会把刚展开的新行收起 | 3 |
 | `RuntimeViewerUsingAppKit/AGENTS.md`、`RuntimeViewerPackages/Sources/AGENTS.md`、根 `AGENTS.md`、`Documentations/Glossary.md` | 修改 | 换类型名与所在库；「看着能删其实不能删」一段改为指向库里的文档 | 规则引用了这些类型 | 2、3 |
 | `Tests/` 下 14 个套件：`StatefulOutlineView` 的 `ExpandItems`、`Reveal`、`Filtering`、`Autosave`、`CellReuse`，以及 `NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TagButtonHitTesting`、`ChoiceFilterControlBarItem`、`ListKeyPress`、`ApplicationIconMask`、`DeviceGlyph`、`StackedHeightSharing`、`FrameTimingSummary` | 删除 | 先在库的实现上跑通，再删 | 库里已有对应测试 | 4 |
@@ -138,9 +141,9 @@
 
 ```text
 RuntimeViewerUsingAppKit (app)
-└── RuntimeViewerApplication ──▶ RuntimeViewerUI ──@_exported──▶ UIFoundation 0.53.1 -> 0.56.0
+└── RuntimeViewerApplication ──▶ RuntimeViewerUI ──@_exported──▶ UIFoundation 0.53.1 -> 0.56.1
 
-RuntimeViewerUI/AppKit/                          UIFoundation 0.56.0
+RuntimeViewerUI/AppKit/                          UIFoundation 0.56.1
 - StatefulOutlineView                       ──▶  UIFoundationAppKit        StatefulOutlineView
 - ContentLineNumberRulerView                ──▶    "                       LineNumberRulerView
 - HorizontalSeparatorView                   ──▶    "                       Divider
@@ -247,7 +250,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 - 应用运行时设置文件被别处改了，会读回来生效。两个实例共用一份设置文件时（只有 Debug 与 Debug-arm64e 会这样），本实例一秒内还没写下的修改让位给对方存下的内容。
 - 其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明；侧栏图标在新版库里默认改用强调色，这里给每页指定原来的颜色，外观不变。
 
-后两条来自 UIFoundation `0.53.1` 到 `0.56.1` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
+设置文件的三条来自 UIFoundation `0.53.1` 到 `0.56.1` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
 
 ### 可发现性
 
@@ -289,7 +292,7 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
    - 依赖：检查点 C1
    - 行为：骨架占位视图的高度用例仍在本仓库运行；行高估算与分隔线的用例仍在本仓库运行
    - 验收：删除前逐个套件列出库里对应的用例，没有对应的先补进库或留下；删除后远端跑 `RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` → 退出码 0
-   - 证据：14 个套件逐条对过，库里都有对应用例，只有两处不在同名文件里：`TagButton` 的命中测试在 `BasicAppKitWidgetsTests`，分隔线停在滚动条前的行为在 `ScrollPocketTests`。删除后（`ac6197c2`）`RuntimeViewerAppUITests` 332 个全部跑到、331 个通过，失败的仍是步骤 3 那一条；`RuntimeViewerAppCoreTests` 1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。
+   - 证据：14 个套件逐条对过，库里都有对应用例，有三处不在同名文件里：`TagButton` 的命中测试在 `BasicAppKitWidgetsTests`，分隔线停在滚动条前的行为在 `ScrollPocketTests`，大纲视图先把按键交给处理函数的用例在 `StatefulOutlineViewFilteringTests`。删除后（`ac6197c2`）`RuntimeViewerAppUITests` 332 个全部跑到、331 个通过，失败的仍是步骤 3 那一条；`RuntimeViewerAppCoreTests` 1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。
 5. **Tuist 与收尾** —— 步骤 5 的两行
    - 依赖：步骤 4
    - 行为：Tuist 工作区与原生工作区描述一致；Tuist 编出的控件同样关闭了行高估算
