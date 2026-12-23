@@ -437,20 +437,31 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
      - iOS：标签条、前进后退，以及从侧栏重新选中底下那个对象
    - 证据：官方 Debug 工作区编译 macOS 与 iOS，退出码都是 0。`RuntimeViewerAppUITests` 336 个用例全跑，只有 `TitleActivityIndicatorTests` 悬停副标题一条失败，`next` 上也红；`RuntimeViewerAppCoreTests` 1329 个用例全跑两轮，第一轮全部通过，第二轮只有 `ViewModelBaseTests` 一条计时用例失败，单独重跑三次都通过。被删的 43 个源文件里 48 个顶层类型，全仓查不到残留声明。界面还没有打开看过，见上面的「要你看」。
 
-8. **公开 IDEKit，Tuist 与收尾** —— 「IDEKit 仓库」与「依赖」两表里步骤 8 的各行，以及剩下的文档
+8. （已完成）**公开 IDEKit，Tuist 与收尾** —— 「IDEKit 仓库」与「依赖」两表里步骤 8 的各行，以及剩下的文档
    - 依赖：检查点 C1
    - 行为：没有任何凭据也能取到 IDEKit；开源工作区照常编译；Tuist 描述与原生工程一致
    - 验收：转公开前扫描全部历史里的密钥，再搜当前文件里的内部信息 → 都没有结果；不带凭据的 `git ls-remote` → 退出码 0；开源工作区编译 macOS → 退出码 0；`./TuistScript.sh check` 与 Debug 编译 → 退出码 0，IDEKit 的编译参数里有 `-DAppleInternal`；Distribution 工作区的 Release（x86_64 与 arm64）→ 退出码 0
-   - 证据：
+   - 证据：转公开前扫描全部历史，没有密钥；`main` 当前文件里没有内部信息。转公开后不带凭据的 `git ls-remote` 与开源工作区编译，退出码都是 0。`./TuistScript.sh check` 与 Debug 编译退出码 0，Distribution 的 Release 双架构退出码 0；IDEKit 的 trait 在两边都已打开，见「实测结果」。
 
 ## 实测结果
 
-实现后填写。
+| 项目 | 结果 |
+|---|---|
+| 代码量 | 产品代码 98 个文件，增 931 行、删 8451 行；43 个源文件删除 |
+| `RuntimeViewerAppUITests` | 336 个用例，开源与官方两种配置各跑一遍，都只有悬停副标题那条失败，`next` 上也红 |
+| `RuntimeViewerAppCoreTests` | 开源配置 1329 个、官方配置 1335 个，都全部通过；开源配置再跑一轮时有一条计时用例失败，单独重跑三次都通过 |
+| 侧栏过滤耗时 | 11 项中位数是旧实现的 0.98–1.03 倍（同一台机器，新旧交替各三次） |
+| 官方 Debug 工作区 | macOS、iOS 编译通过，锁文件没有被改动 |
+| Distribution 工作区 Release | x86_64 与 arm64 编译通过，锁文件没有被改动，IDEKit 的编译参数里有 `-DAppleInternal` |
+| Tuist | `check` 与 Debug 编译通过；缓存里的 IDEKit 引用了只有 `AppleInternal` 才用到的两个符号 |
+| 开源工作区 | 不带任何凭据编译 macOS 通过，解析到 IDEKit `0.1.2`，没有解析到任何私有包；`RuntimeViewerPackages` 与 `RuntimeViewerCommandLine` 同样条件下能解析 |
+
+没做的验证：没有打开过界面；iOS 只编译、没运行；没有在 macOS 15 与 26 上跑过。
 
 ## 后续项
 
 - **把本仓库的外壳测试搬进 IDEKit**：约 300 个用例现在只在本仓库跑，别的使用方改库时跑不到。搬过去要去掉业务类型，工作量不小。
-- **接入分栏选择浮层**：等 IDEKit 把它发出来，另写提案。
+- **接入分栏选择浮层、代码片段画廊与编辑器底栏**：三者 2026-12-23 已进 IDEKit 的 `main`，还没有发版。等它发下一个版本再另写提案；那一版要求 AppKitPlus `0.31.0` 以上，下限要一起抬。
 - **读不出来的最近过滤没有日志**：库里直接忽略；需要时给它加一个失败回调。
 - **Tuist 的 `RuntimeViewer Tests` 编不过**：`next` 上本来就这样，`RuntimeViewerCoreTests` 从 2026-12-10 起用 `@testable import ObjCIndexing`，而第三方包在 Debug 下没有可测性。照 IDEKit 加一条例外就能编过，但索引库开了可测性会少一些优化，要先量 Debug 下的索引耗时。
 - **`HUDView`、`FloatingPlatterView`、`CenteringClipView`**：仍留在本仓库，要不要换另定。
@@ -474,3 +485,6 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | 2026-12-23 | 删掉 `ToolbarActivityStateTests` 里两条用例 | 它们测的是两个活动状态类型之间的逐字段拷贝与相等性，两个类型合成一个之后不存在了 |
 | 2026-12-23 | IDEKit 再发 `0.1.2`，本仓库的下限跟到它 | 审查发现 `0.1.1` 的过滤框每按一个键就过滤一次；同一版带上最近查询菜单的修正。用户批准发布 |
 | 2026-12-23 | 转公开之前先删 IDEKit 远端两条没验收的功能分支 | 它们会随仓库一起公开，文档也没清理。本机的分支与工作树保留 |
+| 2026-12-23 | IDEKit 转为公开 | 验收全部通过。转之前从远端删掉三条还没验收的功能分支，它们当天由 IDEKit 自己的会话落地进 `main` |
+| 2026-12-23 | 不另写使用指南与实现说明 | IDEKit 有自己的两份指南；本仓库的规则写进各级 `AGENTS.md`，新术语已登记进术语表 |
+| 2026-12-23 | 实现完成，待用户看过后收尾 | 三轮独立审查做完，界面还没有打开看过 |
