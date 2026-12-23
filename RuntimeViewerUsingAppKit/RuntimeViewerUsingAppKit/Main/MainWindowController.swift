@@ -191,7 +191,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         }
         .disposed(by: rx.disposeBag)
 
-        output.activity.map(ToolbarActivityState.init).driveOnNext { [weak self] state in
+        output.activity.driveOnNext { [weak self] state in
             guard let self else { return }
             // Both displays take every state, the ones off screen without animating, so a change of
             // style shows the activity where it stands. The classic toolbar shows neither.

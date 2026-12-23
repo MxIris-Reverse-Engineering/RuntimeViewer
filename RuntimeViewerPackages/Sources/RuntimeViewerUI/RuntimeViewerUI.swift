@@ -4,6 +4,7 @@
 @_exported import UIFoundationToolbox
 
 #if os(macOS)
+@_exported import IDEKitCore
 @_exported import RunningApplicationKit
 #endif
 

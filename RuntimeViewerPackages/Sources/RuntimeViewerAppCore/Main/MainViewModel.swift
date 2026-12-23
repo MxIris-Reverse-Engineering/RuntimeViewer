@@ -99,9 +99,8 @@ public final class MainViewModel: ViewModel<MainRoute> {
         /// never `.automatic`.
         public let activityStyle: Driver<Settings.ToolbarActivityStyle>
         /// What the toolbar's activity display shows, in the capsule or in the window title's
-        /// progress ring as `activityStyle` says. RuntimeViewerAppUI turns it into the
-        /// `ToolbarActivityState` the views take.
-        public let activity: Driver<ToolbarActivity>
+        /// progress ring as `activityStyle` says.
+        public let activity: Driver<ToolbarActivityState>
         /// The title's icon in Xcode 27's style, which the progress ring takes the place of.
         public let toolbarIcon: Driver<TitleIcon>
     }

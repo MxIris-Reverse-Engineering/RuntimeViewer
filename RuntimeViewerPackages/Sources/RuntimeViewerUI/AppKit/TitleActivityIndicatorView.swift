@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import AppKit
+import IDEKitCore
 import QuartzCore
 import UIFoundation
 import UIFoundationToolbox

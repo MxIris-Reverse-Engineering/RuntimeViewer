@@ -837,17 +837,15 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   when with `ActivityReportSelector` — Xcode's rules: the user's work at once, other work after 4
   seconds, 3 seconds on screen at least — and `ToolbarActivityPresenter` shows a new state at most once
   a second. **A new kind of background work does not show until the reporter follows it**: add a
-  `ReportCategory` case, an `ActivityRunTracker` and its words in `ActivityText`. Manual Loading, the
+  `ReportCategory` case, a `RuntimeActivityRunTracker` and its words in `ReportCategory+ActivityText.swift`. Manual Loading, the
   images the user loads, is a `ReportCategory` the reporter deliberately does not follow: it is not
   background work, and its progress already shows where the user started it.
-- `ToolbarActivityPresenter` and `ActivityText` are RuntimeViewerAppCore's: they make a `ToolbarActivity`,
-  a value, from the Reports, and `MainViewModel` hands it on. `ToolbarActivityState` and `ActivityTextSegment`
-  live in `RuntimeViewerUI`, below the application layer, because the views that take them do;
-  RuntimeViewerAppUI's `ToolbarActivityState.init(_:)` copies an activity into one field by field, and the
-  window controller does that before it hands the views the state. Two activities are equal exactly when
-  their states are, so the presenter drops repeats and holds changes back on the activity as it would on
-  the state. The views take no RxSwift; their clicks are `NSControl` actions that open the Report
-  navigator.
+- **The reports, their timing and the state the views take are IDEKitCore's** (`ActivityReport`,
+  `ActivityRunTracker`, `ActivityReportSelector`, `ToolbarActivityState`), generic over the kind of work,
+  here `ReportCategory`, whose words are in `ReportCategory+ActivityText.swift`. `ToolbarActivityPresenter`
+  makes a `ToolbarActivityState` from the Reports, `MainViewModel` hands it on, and the window controller
+  passes it to the views as it is. The views take no RxSwift; their clicks are `NSControl` actions that
+  open the Report navigator.
 - The capsule is 40 % of the toolbar wide through UIFoundation's
   `NSToolbar.box.preferredCenteredItemWidthRatio`, set before the toolbar goes into the window: it lays
   nothing out by itself. The ratio goes back to −1, no preference, while the picker is the centered item.
