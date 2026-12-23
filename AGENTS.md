@@ -284,7 +284,7 @@ window's `WelcomePanelController`). `0.56.2` is the first whose `NavigatorScroll
 brings a list scrolled to its end back there after another tab was up — before it the last rows came back under the filter
 bar; `0.56.1` was the first since `0.55.0` whose settings pages build for iOS, and `0.56.0` the first release with the widgets RuntimeViewer used to keep its own
 copies of — `StatefulOutlineView`, `NavigatorScrollViewLayout`, `ScrollPocketFilterControlBar`, `Divider` and the rest
-(UIFoundation's proposal 0054, `Documentations/Evolutions/draft-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
+(UIFoundation's proposal 0054, `Documentations/Evolutions/0141-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
 masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,

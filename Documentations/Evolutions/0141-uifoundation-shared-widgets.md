@@ -1,12 +1,12 @@
-# Draft - 换用 UIFoundation 0.56.0 里的共享控件，删掉本仓库的重复实现
+# 0141 - 换用 UIFoundation 0.56.0 里的共享控件，删掉本仓库的重复实现
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-22
 - **最后更新**: 2026-12-23
 - **所属愿景**: 无
 - **关联提案**: [`0024`](0024-layer-backed-view-controller-adoption.md)；UIFoundation [`0054`](https://github.com/Mx-Iris/UIFoundation/blob/main/Documentations/Evolutions/0054-reusable-appkit-widgets-and-scroll-pocket-layout.md)（这些控件上移的那一侧）
-- **实现分支 / PR**: `feature/uifoundation-shared-widgets`
+- **实现分支 / PR**: `feature/uifoundation-shared-widgets`（已合入 `next`）
 - **配套文档**: 无 —— 契约写在三份 `AGENTS.md` 里；读不出来的设置文件怎么处理见 [`Troubleshooting`](../Wiki/Troubleshooting.md)
 - **网页版**: 同目录同名的 `.html`
 
@@ -19,7 +19,7 @@
 ## 动机
 
 - **同一处修复要改两遍。** 上移之后库里的版本已经往前走：过滤状态恢复、滚动位置收进合法范围、加载按钮恢复原先的可用状态都只改在库里。本仓库的副本还是旧行为，而且没有任何机制提醒两边不一致。
-- **全新检出的 iOS 版很可能已经编不过**（按头文件推断，第 1 步编译时确认）。开源工作区的锁文件不受版本管理，每次取最新版本；AppKitPlus `0.29.0` 把 UIKitPlus 的类型从 `NS` 前缀改成了 `UI` 前缀，而 `NSIconRuntimeObjectIconRenderer.swift` 仍写 `NSIcon`。清单只写了下限 `0.26.0`，挡不住。
+- **全新检出的 iOS 版很可能已经编不过**（按头文件推断）。开源工作区的锁文件不受版本管理，每次取最新版本；AppKitPlus `0.29.0` 把 UIKitPlus 的类型从 `NS` 前缀改成了 `UI` 前缀，而 `NSIconRuntimeObjectIconRenderer.swift` 仍写 `NSIcon`。清单只写了下限 `0.26.0`，挡不住。
 - **下一批迁移以它为前提。** 窗口外壳库 IDEKit 要求 UIFoundation `0.56.0` 与 AppKitPlus `0.28.0` 以上，依赖不升就接不进来。
 
 ## 前期调研
@@ -250,7 +250,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 - 应用运行时设置文件被别处改了，会读回来生效。两个实例共用一份设置文件时（只有 Debug 与 Debug-arm64e 会这样），本实例一秒内还没写下的修改让位给对方存下的内容。
 - 其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明；侧栏图标在新版库里默认改用强调色，这里给每页指定原来的颜色，外观不变。
 
-设置文件的三条来自 UIFoundation `0.53.1` 到 `0.56.2` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
+设置文件的三条来自 UIFoundation `0.53.1` 到 `0.56.2` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步的测试在旧实现上复现过。
 
 ### 可发现性
 
@@ -286,7 +286,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 
 C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —— 依赖：步骤 2、3
    - 验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来
-   - 证据：官方 Debug 工作区的 `RuntimeViewer macOS`（`794b36a9`）编译退出码 0。要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来。
+   - 证据：官方 Debug 工作区的 `RuntimeViewer macOS`（`794b36a9`）编译退出码 0。用户在常驻检出里拿到成品后确认收尾；agent 没有在 App 里看过。
 
 4. （已完成）**清理与库重复的测试** —— 步骤 4 的两行
    - 依赖：检查点 C1
@@ -317,7 +317,7 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 - Distribution 工作区的 Release，x86_64 与 arm64（`13a90a38`）：退出码 0。
 - Tuist 的 `warm`、`check` 与 Debug 编译（`13a90a38`）：退出码都是 0。
 
-没有做的：界面没有实际打开看过，要看的项目列在 C1。iOS 只编译，没有在模拟器上运行。
+没有做的：agent 没有打开界面看过。iOS 只编译，没有在模拟器上运行。
 
 产品代码减少 2712 行、增加 189 行；测试减少 2530 行、增加 183 行，删掉的测试在 UIFoundation 里都有对应用例。
 
@@ -352,3 +352,4 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 | 2026-12-23 | 验收补上设置与其余四个测试目标 | 升级影响到控件以外的设置存储，原定的验收没有覆盖 |
 | 2026-12-23 | 滚动基准「到两端折返」的用例先于第 4 步删除 | 它调用的函数在库里只对包内开放；库自己有同一条用例，数据多一组 |
 | 2026-12-22 | 命令行包锁文件的 `originHash` 一并改对 | 加内核缓存与 Exclave 的 trait 时清单变了、哈希没跟上；不改的话下次解析会整体重算，顺带抬别的依赖 |
+| 2026-12-23 | Implemented | 用户确认收尾，落地为 0141；接入 IDEKit 另写提案，其余三条后续项登记进提案索引的「暂缓的后续项」 |
