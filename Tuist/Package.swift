@@ -119,6 +119,22 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
         ]
         : [:]
 
+    // IDEKit stays testable in the Debug configurations, optimized or not, as in
+    // Configurations/OptimizedDependencies.xcconfig: RuntimeViewerAppUITests reads the `package` members
+    // of the window's shell through `@testable import IDEKit`.
+    let testableDependencyTargets: [String: Settings] = optimizesDependencies
+        ? [
+            "IDEKit": .settings(
+                configurations: [
+                    .debug(name: "Debug", settings: ["ENABLE_TESTABILITY": "YES"]),
+                    .debug(name: "Debug-arm64e", settings: ["ENABLE_TESTABILITY": "YES"]),
+                    .release(name: "Release"),
+                ],
+                defaultSettings: thirdPartyDefaultSettings
+            ),
+        ]
+        : [:]
+
     let warningSettings: SettingsDictionary = ["SWIFT_SUPPRESS_WARNINGS": "NO", "GCC_WARN_INHIBIT_ALL_WARNINGS": "NO"]
     let localPackageWarnings: [String: Settings] = Dictionary(
         LocalPackages.sourceTargetNames.map { targetName in (targetName, localPackageTargetSettings(base: warningSettings)) }
@@ -232,6 +248,7 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
         targetSettings: localPackageWarnings
             .merging(restatedTraitDefinitions) { $1 }
             .merging(unoptimizedDependencyTargets) { $1 }
+            .merging(testableDependencyTargets) { $1 }
             .merging(localTestTargetSettings) { $1 },
         // Covers every package declared by path, so in the local dependency mode it would map the
         // upstream libraries' tests as well: Tuist rejects MachOSwiftSection's SwiftSectionCommandTests,

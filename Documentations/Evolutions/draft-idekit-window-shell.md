@@ -18,7 +18,7 @@
 
 ## 动机
 
-- **同一处修复要改两遍。** 抽出去之后，库里已经修掉一批问题：标题进度环在「有进度」与「无进度」之间快速来回切换时，旋转会叠加成更快的转速，骨架遮罩在淡出中途再次显示会丢掉文本的原始颜色，胶囊里的选择器会压到活动文字 6 点。本仓库的副本还是旧行为。
+- **同一处修复要改两遍。** 抽出去之后，库里已经修掉一批问题：骨架遮罩在淡出中途再次显示会丢掉文本的原始颜色，胶囊里的选择器会压到活动文字 6 点。本仓库的副本还是旧行为。
 - **同一份状态有两个类型。** `RuntimeViewerAppCore` 的 `ToolbarActivity` 与 `RuntimeViewerUI` 的 `ToolbarActivityState` 字段逐个相同，只因 AppCore 不能依赖视图库才写成两份，中间还有一层逐字段拷贝。库的模型层不依赖任何界面库，两边可以用同一个类型。
 - **后续功能从库里来。** 分栏选择浮层、代码片段画廊都做在 IDEKit 的编辑区模型上；本仓库继续用自己的模型就接不进来。
 
@@ -39,14 +39,14 @@
 | 部分 | 库里的不同之处 | 对本仓库的影响 |
 |---|---|---|
 | `NavigationStackChange` | 要求重建顶页、而目标是当前栈的一段前缀时，换掉顶页；本仓库只是退回那一页 | 只影响 iOS 内容栏：停在更深的页时又从侧栏选中底下那个对象，那一页会重建。见「风险」 |
-| `TitleActivityIndicatorView` | 旋转与倒转各有代数校验，快速切换有无进度时转速不叠加；一份工作完成、下一份从头开始时，倒转那一圈推迟 0.15 秒，等对勾收回后再转 | macOS 27 标题进度环的修正 |
+| `TitleActivityIndicatorView` | 旋转与倒转各有代数校验，快速切换有无进度时转速不叠加（本应用的活动总带进度，遇不到）；一份工作完成、下一份从头开始时，倒转那一圈推迟 0.15 秒，等对勾收回后再转 | macOS 27 标题进度环的修正 |
 | `ToolbarActivityView` | 给选择器留的宽度减掉它的左边距 | macOS 26 的胶囊里，文字很长时选择器窄 6 点，不再压到文字 |
 | `AreaSegmentedControl` | 按钮下移 1 点，与上边线不重叠；离开的标签恢复成普通图标，旧实现会一直留着选中的填充图标 | 只在 macOS 26 以前出现 |
 | `NSView+Skeleton` | 淡出途中再次显示时，保留文本视图最初的可编辑、可选中与颜色 | 修正，平时看不出 |
 | `NavigatorTextFilterFieldAdapter` | 最近过滤的存取改走注入的 `FilterFieldStateStoring`；菜单动作只在过滤框内容没变时保存；读不出来的记录不再写日志 | 存储位置由本仓库的实现决定，不变 |
 | `EditorTabBarAdapter`、`EditorJumpBarAdapter`、`FindModePathControlAdapter`、`FindQueryFieldMenuAdapter` | 事件从 `Signal` 改成闭包，数据类型改成泛型 | 调用点要改写 |
 | `NavigationPopoverAdapter`（原 `RuntimeSourcePopoverAdapter`） | 内容是通用的「分组、条目、页脚、子菜单」；勾选标记的旁白文字从 Current 变成 Selected | 旁白用词变化 |
-| `NavigatorTabViewController`（原 `TabViewController`） | 活动红点从 `Driver<Bool>` 改成 `setActivity(_:forTabAt:)`，图标从 `SFSymbols` 改成 `NSImage` | 本仓库留一个薄子类 |
+| `NavigatorTabViewController`（原 `TabViewController`） | 活动红点从 `Driver<Bool>` 改成 `setActivity(_:forTabAt:)`，图标从 `SFSymbols` 改成 `NSImage`；载入时只在没有选中项时才选第一个，旧实现总是选第一个 | 本仓库留一个薄子类；没有标签在载入前选好，结果相同 |
 | `CanvasControlsView` | 底板从 `FloatingPlatterView` 换成 `NSEffectView`，材质与圆角相同 | 无 |
 | `OpenQuicklyRanking`、`FilterMatchVerdict` | 结果类型与本仓库的不同，多一个次级权重 | 不换，见「非目标」 |
 
@@ -116,9 +116,9 @@
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
 | `RuntimeViewerPackages/Package.swift` | 修改 | 加 IDEKit `from: "0.1.1"` 与本地候选；AppCore、AppUI 依赖 `IDEKitCore`，UI 与 AppUI 在 macOS 依赖 `IDEKit` | 接入 | 2、4 |
-| Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只加 IDEKit 一项，后两份同时更新 `originHash` | 发版按锁文件解析 | 2 |
+| Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只加 IDEKit 一项；`RuntimeViewerPackages` 那份同时更新 `originHash`，因为它的清单改了 | 发版按锁文件解析 | 2 |
 | `CoreTests/AppCoreBoundaryTests.swift` | 修改 | 界面库名单加 `IDEKit` | AppCore 只许用模型层 | 2 |
-| `Tuist/Package.swift`、`Tuist.swift` | 视检查结果 | 只在 `./TuistScript.sh check` 报差异时改 | 两边描述要一致 | 8 |
+| `Tuist/Package.swift`、`Configurations/OptimizedDependencies.xcconfig` | 修改 | IDEKit 在 Debug 配置下保留可测性 | 第三方包默认关掉它，界面测试的 `@testable import IDEKit` 就编不过 | 8 |
 
 ### 模型
 
@@ -368,7 +368,7 @@ let input = Input(tabSelected: tabSelectedRelay.asSignal(), …)
 
 ### 用户可见变化
 
-- macOS 27：标题里的进度环，在有进度与无进度之间快速切换时转速不再叠加；一份工作刚完成、下一份又从头开始时，等对勾收回后才倒转那一圈。
+- macOS 27：标题里的进度环，一份工作刚完成、下一份又从头开始时，等对勾收回后才倒转那一圈。
 - macOS 26：胶囊里的活动文字很长时，来源选择器让出 6 点，不再压到文字。
 - macOS 15：导航器切换条的按钮下移 1 点；切走之后，原来的标签恢复成普通图标，不再停在填充图标。
 - iOS：停在更深的页时，从侧栏重新选中底下那个对象，那一页会重新载入，不再只是退回。

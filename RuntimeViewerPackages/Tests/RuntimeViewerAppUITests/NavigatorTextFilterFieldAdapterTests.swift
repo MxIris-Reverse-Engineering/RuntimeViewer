@@ -285,6 +285,24 @@ struct NavigatorTextFilterFieldAdapterTests {
         #expect(saved, "saved: \(savedRecentFilters)")
     }
 
+    /// On macOS nothing behind the field coalesces keystrokes — the sidebar lists, Find's results and the reports filter
+    /// on every report — so the field's own pause is all that keeps typing from filtering a long list at every key.
+    @Test("typed text is reported once, after the user pauses, not at every key")
+    func typingIsReportedAfterAPause() async throws {
+        let (filterField, adapter) = makePage(appDefaults: .isolated())
+        let window = makeWindow(holding: filterField)
+        defer { window.orderOut(nil) }
+        var reportedTexts: [String] = []
+        adapter.onFilterChange = { reportedTexts.append($0.typedText) }
+        let fieldEditor = try beginEditing(filterField)
+
+        type("NSVi", into: fieldEditor)
+        #expect(reportedTexts.isEmpty)
+
+        #expect(await pollUntil(timeout: .seconds(5)) { !reportedTexts.isEmpty })
+        #expect(reportedTexts == ["NSVi"])
+    }
+
     /// Every menu action makes every page save, and saving reads the field's whole value while the user may be typing.
     /// AppKitPlus keeps its own reads of that value from reporting while it adds tokens; reading it here leaves the text
     /// being typed as it is, so the save needs no such care (known issue PR127.1, a false positive).

@@ -32,6 +32,10 @@ ENABLE_TESTABILITY[config=Debug*] = NO
 // in it. Tuist/Package.swift keeps the same exception.
 SWIFT_OPTIMIZATION_LEVEL[config=Debug*][target=IssueReporting] = -Onone
 
+// And IDEKit stays testable, optimized or not: RuntimeViewerAppUITests reads the `package` members of
+// the window's shell through `@testable import IDEKit`. Tuist/Package.swift keeps the same exception.
+ENABLE_TESTABILITY[config=Debug*][target=IDEKit] = YES
+
 // Our own targets keep what the Debug configurations give them: every target of the native projects
 // and of the four local packages whose name starts with RuntimeViewer, and the three below that do
 // not. A new target of ours whose name does not start with RuntimeViewer gets lines of its own here.
