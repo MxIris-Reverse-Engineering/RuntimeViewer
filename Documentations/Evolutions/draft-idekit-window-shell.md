@@ -435,7 +435,7 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
    - 验收：官方 Debug 工作区编译 macOS 与 iOS → 退出码 0；`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` 全跑 → 只有 `next` 上本来就有的失败；`git grep` 找不到被删类型的声明。要你看：
      - macOS：开关与拖动标签、分栏、跳转栏、工具栏标题与进度、来源选择器、侧栏与检查器的切换条、Find 的模式路径与最近查询
      - iOS：标签条、前进后退，以及从侧栏重新选中底下那个对象
-   - 证据：
+   - 证据：官方 Debug 工作区编译 macOS 与 iOS，退出码都是 0。`RuntimeViewerAppUITests` 336 个用例全跑，只有 `TitleActivityIndicatorTests` 悬停副标题一条失败，`next` 上也红；`RuntimeViewerAppCoreTests` 1329 个用例全跑通过。被删的 43 个源文件里 48 个顶层类型，全仓查不到残留声明。界面还没有打开看过，见上面的「要你看」。
 
 8. **公开 IDEKit，Tuist 与收尾** —— 「IDEKit 仓库」与「依赖」两表里步骤 8 的各行，以及剩下的文档
    - 依赖：检查点 C1
