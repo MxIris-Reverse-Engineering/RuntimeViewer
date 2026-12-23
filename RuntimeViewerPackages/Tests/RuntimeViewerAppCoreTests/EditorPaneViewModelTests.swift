@@ -341,7 +341,7 @@ struct EditorPaneViewModelTests {
         environment.documentState.selectionRouter.trigger(.newTab)
 
         let items = try await nextValue(from: output.tabBarSnapshot).items
-        #expect(items.map(\.iconDescriptor) == [
+        #expect(items.map { $0.icon?.iconDescriptor } == [
             .runtimeObject(.objc(.type(.class)), size: NavigationHistorySnapshot.iconSize),
             .imageKind(RuntimeImageKind(ofImageAt: Fixtures.sampleImagePath)),
             nil,

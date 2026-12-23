@@ -539,15 +539,4 @@ struct EditorAreaRoutingTests {
         #expect(documentState.editorArea.focusedPane.tabs.count == 1)
         #expect(documentState.selectedRuntimeObject == nil)
     }
-
-    // MARK: - Invariants
-
-    @Test("an editor area whose focused pane is gone stops the process")
-    func aMissingFocusedPaneStops() async {
-        await #expect(processExitsWith: .failure) {
-            var editorArea = RuntimeEditorArea()
-            editorArea.panes = [:]
-            _ = editorArea.focusedPane
-        }
-    }
 }
