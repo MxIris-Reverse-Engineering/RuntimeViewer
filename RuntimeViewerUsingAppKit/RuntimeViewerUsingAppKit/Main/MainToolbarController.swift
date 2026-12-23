@@ -4,6 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerMCPBridge
 import RuntimeViewerSettings
 
+@MainActor
 final class MainToolbarController: NSObject, NSToolbarDelegate {
     protocol Delegate: AnyObject {}
 

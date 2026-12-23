@@ -56,7 +56,7 @@ struct TabSwitcherBarSafeAreaTests {
         defer { fixture.tearDown() }
 
         let largeBarHeight = fixture.switcherViewController.barView.frame.height
-        fixture.switcherViewController.segmentedControl.controlSize = .small
+        fixture.switcherViewController.systemSegmentedControl?.controlSize = .small
         fixture.layoutAndDisplay()
 
         let smallBarHeight = fixture.switcherViewController.barView.frame.height
@@ -208,9 +208,8 @@ extension TabSwitcherBarSafeAreaTests {
 
         var barView: NSView { segmentedControlBarView }
 
-        var segmentedControl: NSSegmentedControl {
-            barView.subviews.lazy.compactMap { $0 as? NSSegmentedControl }.first!
-        }
+        /// The system's control, which the switcher has from macOS 26 on.
+        var systemSegmentedControl: NSSegmentedControl? { segmentedControl as? NSSegmentedControl }
     }
 
     /// A page laid out like the sidebar's object list (`SidebarRuntimeObjectViewController`): its container, the tab
