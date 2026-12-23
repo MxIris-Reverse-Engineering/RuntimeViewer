@@ -265,7 +265,7 @@ public final class DocumentState {
     /// by identity, so do not `distinctUntilChanged()` it raw where a title
     /// or another field of an object is shown: compare what is shown.
     @RxObserved
-    public fileprivate(set) var editorArea: EditorArea = EditorArea()
+    public fileprivate(set) var editorArea: RuntimeEditorArea = RuntimeEditorArea()
 
     /// What the focused editor pane's active tab shows, or `nil` for an empty
     /// tab. Every route keeps it the same as
@@ -289,17 +289,17 @@ public final class DocumentState {
 
     /// The member each pane's insertion point is on, kept out of `editorArea`:
     /// it moves with every keystroke, and every pane follows the area.
-    private var cursorMembersByEditorPane: [EditorPane.ID: RuntimeMemberReference] = [:]
+    private var cursorMembersByEditorPane: [EditorPaneIdentifier: RuntimeMemberReference] = [:]
 
-    /// Records where `paneID`'s insertion point is; the focused pane's becomes
+    /// Records where `paneIdentifier`'s insertion point is; the focused pane's becomes
     /// `cursorMember`.
-    public func updateCursorMember(_ member: RuntimeMemberReference?, inEditorPane paneID: EditorPane.ID) {
-        cursorMembersByEditorPane[paneID] = member
+    public func updateCursorMember(_ member: RuntimeMemberReference?, inEditorPane paneIdentifier: EditorPaneIdentifier) {
+        cursorMembersByEditorPane[paneIdentifier] = member
         syncCursorMember()
     }
 
     private func syncCursorMember() {
-        let member = cursorMembersByEditorPane[editorArea.focusedPaneID]
+        let member = cursorMembersByEditorPane[editorArea.focusedPaneIdentifier]
         guard member != cursorMember else { return }
         cursorMember = member
     }
@@ -543,7 +543,7 @@ private final class SelectionRouter: Router {
             documentState.currentImageNode = nil
             // Everything open belonged to the engine left behind: start over
             // with one empty pane.
-            documentState.editorArea = EditorArea()
+            documentState.editorArea = RuntimeEditorArea()
         case .switchImage(let node):
             // Only the sidebar moves; the editor area keeps every object open,
             // whichever image it belongs to.
@@ -552,16 +552,16 @@ private final class SelectionRouter: Router {
             documentState.currentImageNode = node
         case .open(let object, let destination, let highlightRequest, let interfaceLanguage):
             let entry = NavigationEntry(object: object, interfaceLanguage: interfaceLanguage)
-            if let tabID = documentState.editorArea.tabIDToBringForward(insteadOfOpening: entry, in: destination) {
+            if let tabIdentifier = documentState.editorArea.tabIdentifierToBringForward(insteadOfOpening: entry, in: destination) {
                 // Open already: its tab comes forward rather than a second copy. A
                 // place to reveal still has to reach the content pane, as an opening
                 // in the tab that is now the focused one.
-                let didChange = documentState.editorArea.bringForward(tabID, showing: entry)
+                let didChange = documentState.editorArea.bringForward(tabIdentifier, showing: entry)
                 if let highlightRequest {
                     routeToSend = .open(object, in: .focusedTab, highlighting: highlightRequest, interfaceLanguage: interfaceLanguage)
                 } else {
                     guard didChange else { return }
-                    routeToSend = .switchTab(tabID)
+                    routeToSend = .switchTab(tabIdentifier)
                 }
             } else {
                 // The highlight rides on the route itself, to the content pane.
@@ -571,9 +571,9 @@ private final class SelectionRouter: Router {
             // Like `.switchImage` the other way round: the editor area moves to
             // the image, the sidebar stays where it is.
             let entry = NavigationEntry(imagePath: imagePath)
-            if let tabID = documentState.editorArea.tabIDToBringForward(insteadOfOpening: entry, in: destination) {
-                guard documentState.editorArea.bringForward(tabID, showing: entry) else { return }
-                routeToSend = .switchTab(tabID)
+            if let tabIdentifier = documentState.editorArea.tabIdentifierToBringForward(insteadOfOpening: entry, in: destination) {
+                guard documentState.editorArea.bringForward(tabIdentifier, showing: entry) else { return }
+                routeToSend = .switchTab(tabIdentifier)
             } else {
                 documentState.editorArea.open(entry, in: destination)
             }
@@ -588,23 +588,23 @@ private final class SelectionRouter: Router {
             guard documentState.editorArea.goToHistoryEntry(at: toIndex) else { return }
         case .newTab:
             documentState.editorArea.addEmptyTab()
-        case .switchTab(let tabID):
-            guard documentState.editorArea.selectTab(tabID) else { return }
-        case .closeTab(let tabID):
+        case .switchTab(let tabIdentifier):
+            guard documentState.editorArea.selectTab(tabIdentifier) else { return }
+        case .closeTab(let tabIdentifier):
             // The only tab of the only pane is never closed here — the menu
             // layer turns ⌘W into "close window" in that state.
-            guard documentState.editorArea.closeTab(tabID) else { return }
-        case .moveTab(let tabID, let toIndex):
-            guard documentState.editorArea.moveTab(tabID, to: toIndex) else { return }
+            guard documentState.editorArea.closeTab(tabIdentifier) else { return }
+        case .moveTab(let tabIdentifier, let toIndex):
+            guard documentState.editorArea.moveTab(tabIdentifier, to: toIndex) else { return }
         case .newEditorPane(let placement):
             documentState.editorArea.addPane(placed: placement)
-        case .closeEditorPane(let paneID):
+        case .closeEditorPane(let paneIdentifier):
             // The only pane is emptied rather than closed, see `EditorArea.closePane(_:)`.
-            guard documentState.editorArea.closePane(paneID) else { return }
+            guard documentState.editorArea.closePane(paneIdentifier) else { return }
         case .closeOtherEditorPanes:
             guard documentState.editorArea.closeOtherPanes() else { return }
-        case .focusEditorPane(let paneID):
-            guard documentState.editorArea.focus(paneID) else { return }
+        case .focusEditorPane(let paneIdentifier):
+            guard documentState.editorArea.focus(paneIdentifier) else { return }
         case .changeEditorOrientation:
             documentState.editorArea.changeOrientation()
         }

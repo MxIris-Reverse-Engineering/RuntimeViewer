@@ -8,7 +8,7 @@ import RuntimeViewerApplication
 /// bar items it carries, and the scroll view the tab strip's scroll edge effect follows.
 protocol ContentNavigationStackPage: UIViewController {
     /// The step the page shows, given by `ContentCoordinator` as it makes the page.
-    var navigationStackStep: NavigationStackStep { get }
+    var navigationStackStep: RuntimeNavigationStackStep { get }
 
     /// The pane's own items — Forward — made by `ContentNavigationController` for this page. Set
     /// before the view loads; the page puts them to the right of its own items.

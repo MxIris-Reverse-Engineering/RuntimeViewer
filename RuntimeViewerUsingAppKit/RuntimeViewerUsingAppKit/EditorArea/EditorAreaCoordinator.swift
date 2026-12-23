@@ -23,7 +23,7 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
         let viewController: EditorPaneViewController
     }
 
-    private var panes: [EditorPane.ID: Pane] = [:]
+    private var panes: [EditorPaneIdentifier: Pane] = [:]
 
     private lazy var viewModel = EditorAreaViewModel(documentState: documentState, router: self)
 
@@ -57,22 +57,22 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
     private func synchronize(after selectionRoute: SelectionRoute?) {
         let editorArea = documentState.editorArea
 
-        for (paneID, pane) in panes where editorArea[paneID] == nil {
+        for (paneIdentifier, pane) in panes where editorArea[paneIdentifier] == nil {
             pane.contentCoordinator.removeFromParent()
-            panes[paneID] = nil
+            panes[paneIdentifier] = nil
         }
-        for paneID in editorArea.layout.paneIDs where panes[paneID] == nil {
-            panes[paneID] = makePane(paneID)
+        for paneIdentifier in editorArea.layout.paneIdentifiers where panes[paneIdentifier] == nil {
+            panes[paneIdentifier] = makePane(paneIdentifier)
         }
 
         rootViewController.apply(layout: editorArea.layout, panes: panes.mapValues(\.viewController))
 
         let targetedRoute = selectionRoute.flatMap(ContentRoute.init)
-        for (paneID, pane) in panes {
-            if let targetedRoute, paneID == editorArea.focusedPaneID {
+        for (paneIdentifier, pane) in panes {
+            if let targetedRoute, paneIdentifier == editorArea.focusedPaneIdentifier {
                 pane.contentCoordinator.contextTrigger(targetedRoute)
             } else {
-                pane.contentCoordinator.contextTrigger(editorArea[paneID]?.activeTab.currentEntry == nil ? .placeholder : .back)
+                pane.contentCoordinator.contextTrigger(editorArea[paneIdentifier]?.activeTab.currentEntry == nil ? .placeholder : .back)
             }
         }
 
@@ -83,14 +83,14 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
         case .focusEditorPane, .newEditorPane, .closeEditorPane, .closeOtherEditorPanes: true
         default: false
         }
-        rootViewController.focus(editorArea.focusedPaneID, movingKeyboardFocus: movesKeyboardFocus)
+        rootViewController.focus(editorArea.focusedPaneIdentifier, movingKeyboardFocus: movesKeyboardFocus)
     }
 
-    private func makePane(_ paneID: EditorPane.ID) -> Pane {
-        let contentCoordinator = ContentCoordinator(documentState: documentState, editorPaneID: paneID)
+    private func makePane(_ paneIdentifier: EditorPaneIdentifier) -> Pane {
+        let contentCoordinator = ContentCoordinator(documentState: documentState, editorPaneIdentifier: paneIdentifier)
         addChild(contentCoordinator)
         let viewController = EditorPaneViewController()
-        let viewModel = EditorPaneViewModel(paneID: paneID, documentState: documentState, router: self)
+        let viewModel = EditorPaneViewModel(paneIdentifier: paneIdentifier, documentState: documentState, router: self)
         viewController.jumpBarItemStore = jumpBarItemStore
         viewController.setupBindings(for: viewModel)
         viewController.setContent(contentCoordinator.rootViewController)

@@ -1,5 +1,5 @@
 {
-  "originHash" : "e1cb279078c386083caa9961eb11eb1df36b62392e2ca75dd26c139cae6b9073",
+  "originHash" : "20e59cb3ce79ae51f0085b745bb4ffc78b0b9bc2a6584a591d9f07150b3ba212",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -80,6 +80,15 @@
       "state" : {
         "revision" : "1a88d6807a174ebb90e2a04e2071944e006847ef",
         "version" : "0.1.0"
+      }
+    },
+    {
+      "identity" : "idekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mx-Iris/IDEKit",
+      "state" : {
+        "revision" : "ef7459619c9cb121ee7a68b1b62d326c567381be",
+        "version" : "0.1.2"
       }
     },
     {

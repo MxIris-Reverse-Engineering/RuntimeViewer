@@ -10,8 +10,8 @@ struct NavigationHistoryTests {
     private let secondObject = Fixtures.runtimeObject(name: "Second")
     private let thirdObject = Fixtures.runtimeObject(name: "Third")
 
-    private func historyOfThree() -> NavigationHistory {
-        var history = NavigationHistory()
+    private func historyOfThree() -> RuntimeNavigationHistory {
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: firstObject))
         history.record(NavigationEntry(object: secondObject))
         history.record(NavigationEntry(object: thirdObject))
@@ -20,7 +20,7 @@ struct NavigationHistoryTests {
 
     @Test("a tab that has shown nothing has no current entry and cannot move")
     func emptyHistory() {
-        let history = NavigationHistory()
+        let history = RuntimeNavigationHistory()
 
         #expect(history.currentEntry?.object == nil)
         #expect(!history.canGoBackward)
@@ -92,7 +92,7 @@ struct NavigationHistoryTests {
     func resetting() {
         var history = historyOfThree()
 
-        history.reset(to: secondObject)
+        history.reset(to: NavigationEntry(object: secondObject))
 
         #expect(history.entries.map(\.object) == [secondObject])
         #expect(history.currentEntry?.object == secondObject)
@@ -103,7 +103,7 @@ struct NavigationHistoryTests {
     @Test("an object's Generated Interface is a step of its own, and going back returns to its header")
     func generatedInterfaceIsAStepOfItsOwn() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
-        var history = NavigationHistory()
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: objcClass))
         history.record(NavigationEntry(object: objcClass, interfaceLanguage: .swift))
         #expect(history.entries.count == 2)
@@ -142,7 +142,7 @@ struct NavigationHistoryTests {
     @Test("opening in a language records it on the focused tab")
     func editorAreaOpensInALanguage() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
-        var editorArea = EditorArea()
+        var editorArea = RuntimeEditorArea()
         editorArea.open(objcClass, in: .focusedTab)
         editorArea.open(objcClass, in: .focusedTab, interfaceLanguage: .swift)
         let activeTab = editorArea.focusedPane.activeTab
@@ -168,7 +168,7 @@ struct NavigationHistoryTests {
 
     @Test("an image is a step between objects, and recording it again only moves to it")
     func imageIsAStep() {
-        var history = NavigationHistory()
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: firstObject))
         history.record(NavigationEntry(imagePath: Fixtures.sampleImagePath))
         history.record(NavigationEntry(imagePath: Fixtures.sampleImagePath))
@@ -201,7 +201,7 @@ struct NavigationHistoryTests {
 
     @Test("the snapshot of a tab that has shown nothing has no rows and no current step")
     func emptyHistorySnapshotHasNoCurrentIndex() {
-        let snapshot = NavigationHistorySnapshot(history: NavigationHistory())
+        let snapshot = NavigationHistorySnapshot(history: RuntimeNavigationHistory())
 
         #expect(snapshot.items.isEmpty)
         #expect(snapshot.currentIndex == -1)

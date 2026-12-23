@@ -17,7 +17,7 @@ The app icon names are picked in `RuntimeViewerUsingAppKit/Shared.xcconfig` and
 `OptimizedDependencies.xcconfig` is no target's configuration: `RunScript.sh` hands it to xcodebuild
 with `-xcconfig`, and so does `TuistScript.sh` when `check --build` builds the native workspace. In
 Debug and Debug-arm64e it builds every third-party package target with `-O`, whole-module
-(`GCC_OPTIMIZATION_LEVEL = s`, `ENABLE_TESTABILITY = NO`), and gives our own targets back what the
+(`GCC_OPTIMIZATION_LEVEL = s`, `ENABLE_TESTABILITY = NO` but for IDEKit, below), and gives our own targets back what the
 Debug configurations make them, so they stay debuggable. Indexing, building the Find corpora and
 preparing cross references spend most of their time in the MachO libraries (MachOKit,
 MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-disassembler,
@@ -75,6 +75,11 @@ Background: proposal `optimized-debug-dependencies`.
   without `DEBUG`. A compiler crash in another third-party package that only the Debug
   configurations hit gets the same one-line exception, in this file and in
   `unoptimizedDependencyTargets` in `Tuist/Package.swift`.
+- **One third-party target stays testable**: IDEKit, optimized like the rest. `RuntimeViewerAppUITests`
+  reads the `package` members of the window's shell through `@testable import IDEKit`, so without the
+  exception — here and in `testableDependencyTargets` in `Tuist/Package.swift` — it does not build in the
+  Tuist workspace. RuntimeViewerCoreTests imports MachOObjCSection's `ObjCIndexing` the same way and has no
+  such exception, so the `RuntimeViewer Tests` scheme there does not build as a whole.
 - **Release and Distribution are untouched**: every line is conditioned on `[config=Debug*]`, which
   for a package target matches the package's own `Debug`. `ArchiveScript.sh` does not pass the file.
 - **The Tuist workspace** gets the same result from `Tuist/Package.swift` (the entries of

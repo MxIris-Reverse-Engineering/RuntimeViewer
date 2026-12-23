@@ -13,8 +13,8 @@ import RuntimeViewerAppTestingSupport
 @MainActor
 struct EditorTabCommandTests {
     private let router = MockRouter<EditorAreaRoute>()
-    private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
-    private let tabsReorderedRelay = PublishRelay<[DocumentTab.ID]>()
+    private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabIdentifier: DocumentTabIdentifier)>()
+    private let tabsReorderedRelay = PublishRelay<[DocumentTabIdentifier]>()
     private let adjacentTabRequestedRelay = PublishRelay<EditorTabDirection>()
 
     private let nsObject = Fixtures.runtimeObject(name: "NSObject", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
@@ -28,12 +28,12 @@ struct EditorTabCommandTests {
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
-        let tabID = environment.documentState.editorArea.focusedPane.tabs[0].id
+        let tabIdentifier = environment.documentState.editorArea.focusedPane.tabs[0].id
 
         // A build without cross references offers no Find Type References (`CrossReferenceAvailabilityTests`).
         let findTypeReferences: [EditorTabCommand] = RuntimeCrossReferences.isAvailable ? [.runtimeObjectAction(.findTypeReferences)] : []
         let expectedCommands: [EditorTabCommand] = [.close, .runtimeObjectAction(.openInNextEditorPane)] + findTypeReferences + [.runtimeObjectAction(.copyName)]
-        #expect(viewModel.commands(forTab: tabID) == expectedCommands)
+        #expect(viewModel.commands(forTab: tabIdentifier) == expectedCommands)
     }
 
     @Test("the closing commands follow the tabs around the one clicked")
@@ -41,11 +41,11 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
-        #expect(viewModel.commands(forTab: tabIDs[0]).prefix(3) == [.close, .closeOthers, .closeToTheRight])
-        #expect(viewModel.commands(forTab: tabIDs[2]).prefix(2) == [.close, .closeOthers])
-        #expect(!viewModel.commands(forTab: tabIDs[2]).contains(.closeToTheRight))
+        #expect(viewModel.commands(forTab: tabIdentifiers[0]).prefix(3) == [.close, .closeOthers, .closeToTheRight])
+        #expect(viewModel.commands(forTab: tabIdentifiers[2]).prefix(2) == [.close, .closeOthers])
+        #expect(!viewModel.commands(forTab: tabIdentifiers[2]).contains(.closeToTheRight))
     }
 
     @Test("Close Other Tabs leaves only the tab clicked")
@@ -53,12 +53,12 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
-        tabCommandChosenRelay.accept((.closeOthers, tabIDs[1]))
+        tabCommandChosenRelay.accept((.closeOthers, tabIdentifiers[1]))
 
         let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.tabs.count == 1 }
-        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIDs[1]])
+        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIdentifiers[1]])
     }
 
     @Test("Close Tabs to the Right closes the tabs after the one clicked")
@@ -66,12 +66,12 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
-        tabCommandChosenRelay.accept((.closeToTheRight, tabIDs[0]))
+        tabCommandChosenRelay.accept((.closeToTheRight, tabIdentifiers[0]))
 
         let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.tabs.count == 1 }
-        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIDs[0]])
+        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIdentifiers[0]])
     }
 
     @Test("a command on the object is carried out on the tab's own object")
@@ -79,9 +79,9 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
-        tabCommandChosenRelay.accept((.runtimeObjectAction(.copyName), tabIDs[1]))
+        tabCommandChosenRelay.accept((.runtimeObjectAction(.copyName), tabIdentifiers[1]))
 
         #expect(environment.pasteboard.copiedStrings == [nsCopying.displayName])
     }
@@ -91,26 +91,26 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
-        tabsReorderedRelay.accept([tabIDs[2], tabIDs[0], tabIDs[1]])
+        tabsReorderedRelay.accept([tabIdentifiers[2], tabIdentifiers[0], tabIdentifiers[1]])
 
-        let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.tabs.first?.id == tabIDs[2] }
-        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIDs[2], tabIDs[0], tabIDs[1]])
+        let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.tabs.first?.id == tabIdentifiers[2] }
+        #expect(editorArea.focusedPane.tabs.map(\.id) == [tabIdentifiers[2], tabIdentifiers[0], tabIdentifiers[1]])
     }
 
     @Test("the tab a drag moved is the one without which both orders agree")
     func movedTabIsTheOneWithoutWhichTheOrdersAgree() {
-        let first = DocumentTab.ID()
-        let second = DocumentTab.ID()
-        let third = DocumentTab.ID()
+        let first = DocumentTabIdentifier()
+        let second = DocumentTabIdentifier()
+        let third = DocumentTabIdentifier()
 
         let movedToFront = EditorPaneViewModel.movedTab(from: [first, second, third], to: [third, first, second])
-        #expect(movedToFront?.tabID == third)
+        #expect(movedToFront?.tabIdentifier == third)
         #expect(movedToFront?.destinationIndex == 0)
 
         let movedToBack = EditorPaneViewModel.movedTab(from: [first, second, third], to: [second, third, first])
-        #expect(movedToBack?.tabID == first)
+        #expect(movedToBack?.tabIdentifier == first)
         #expect(movedToBack?.destinationIndex == 2)
 
         #expect(EditorPaneViewModel.movedTab(from: [first, second], to: [first, second]) == nil)
@@ -124,14 +124,14 @@ struct EditorTabCommandTests {
         let viewModel = makeViewModel(in: environment, allowsMultipleEditorPanes: false)
         defer { withExtendedLifetime(viewModel) {} }
 
-        let tabID = environment.documentState.editorArea.focusedPane.tabs[0].id
+        let tabIdentifier = environment.documentState.editorArea.focusedPane.tabs[0].id
         let expectedObjectCommands = RuntimeObjectAction.actionsInSinglePaneWindow(for: nsObject)
             .filter { $0 != .openInNewTab && $0 != .openGeneratedInterface }
             .map(EditorTabCommand.runtimeObjectAction)
 
-        #expect(viewModel.commands(forTab: tabID) == [.close] + expectedObjectCommands)
-        #expect(!viewModel.commands(forTab: tabID).contains(.runtimeObjectAction(.openInNextEditorPane)))
-        #expect(viewModel.commands(forTab: tabID).contains(.runtimeObjectAction(.copyName)))
+        #expect(viewModel.commands(forTab: tabIdentifier) == [.close] + expectedObjectCommands)
+        #expect(!viewModel.commands(forTab: tabIdentifier).contains(.runtimeObjectAction(.openInNextEditorPane)))
+        #expect(viewModel.commands(forTab: tabIdentifier).contains(.runtimeObjectAction(.copyName)))
     }
 
     @Test("Show Next Tab goes to the tab after the active one and wraps around from the last")
@@ -139,16 +139,16 @@ struct EditorTabCommandTests {
         let environment = openThreeTabs()
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
-        #expect(environment.documentState.editorArea.focusedPane.activeTabID == tabIDs[2])
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        #expect(environment.documentState.editorArea.focusedPane.activeTabIdentifier == tabIdentifiers[2])
 
         adjacentTabRequestedRelay.accept(.next)
-        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[0] }
-        #expect(wrapped.focusedPane.activeTabID == tabIDs[0])
+        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabIdentifier == tabIdentifiers[0] }
+        #expect(wrapped.focusedPane.activeTabIdentifier == tabIdentifiers[0])
 
         adjacentTabRequestedRelay.accept(.next)
-        let advanced = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[1] }
-        #expect(advanced.focusedPane.activeTabID == tabIDs[1])
+        let advanced = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabIdentifier == tabIdentifiers[1] }
+        #expect(advanced.focusedPane.activeTabIdentifier == tabIdentifiers[1])
     }
 
     @Test("Show Previous Tab goes to the tab before the active one and wraps around from the first")
@@ -157,11 +157,11 @@ struct EditorTabCommandTests {
         environment.documentState.selectionRouter.trigger(.switchTab(environment.documentState.editorArea.focusedPane.tabs[0].id))
         let viewModel = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
-        let tabIDs = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
+        let tabIdentifiers = environment.documentState.editorArea.focusedPane.tabs.map(\.id)
 
         adjacentTabRequestedRelay.accept(.previous)
-        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabID == tabIDs[2] }
-        #expect(wrapped.focusedPane.activeTabID == tabIDs[2])
+        let wrapped = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTabIdentifier == tabIdentifiers[2] }
+        #expect(wrapped.focusedPane.activeTabIdentifier == tabIdentifiers[2])
     }
 
     @Test("Show Next Tab with a single tab changes nothing")
@@ -174,13 +174,13 @@ struct EditorTabCommandTests {
 
         // No neighbour to show, so the view model triggers no route at all — not even a
         // `.switchTab` to the tab on screen, which the document would swallow without a sign.
-        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .next) == nil)
-        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .previous) == nil)
+        #expect(EditorPaneViewModel.adjacentTabIdentifier(in: pane, direction: .next) == nil)
+        #expect(EditorPaneViewModel.adjacentTabIdentifier(in: pane, direction: .previous) == nil)
 
         adjacentTabRequestedRelay.accept(.next)
         adjacentTabRequestedRelay.accept(.previous)
 
-        #expect(environment.documentState.editorArea.focusedPane.activeTabID == pane.activeTabID)
+        #expect(environment.documentState.editorArea.focusedPane.activeTabIdentifier == pane.activeTabIdentifier)
         #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == pane.tabs.map(\.id))
     }
 
@@ -188,10 +188,10 @@ struct EditorTabCommandTests {
     func adjacentTabIdentifierWrapsAround() {
         let environment = openThreeTabs()
         let pane = environment.documentState.editorArea.focusedPane
-        let tabIDs = pane.tabs.map(\.id)
+        let tabIdentifiers = pane.tabs.map(\.id)
 
-        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .next) == tabIDs[0])
-        #expect(EditorPaneViewModel.adjacentTabID(in: pane, direction: .previous) == tabIDs[1])
+        #expect(EditorPaneViewModel.adjacentTabIdentifier(in: pane, direction: .next) == tabIdentifiers[0])
+        #expect(EditorPaneViewModel.adjacentTabIdentifier(in: pane, direction: .previous) == tabIdentifiers[1])
     }
 
     // MARK: - Helpers
@@ -208,7 +208,7 @@ struct EditorTabCommandTests {
     private func makeViewModel(in environment: ViewModelTestEnvironment, allowsMultipleEditorPanes: Bool = true) -> EditorPaneViewModel {
         let viewModel = environment.make {
             EditorPaneViewModel(
-                paneID: environment.documentState.editorArea.focusedPaneID,
+                paneIdentifier: environment.documentState.editorArea.focusedPaneIdentifier,
                 documentState: environment.documentState,
                 router: router,
                 allowsMultipleEditorPanes: allowsMultipleEditorPanes

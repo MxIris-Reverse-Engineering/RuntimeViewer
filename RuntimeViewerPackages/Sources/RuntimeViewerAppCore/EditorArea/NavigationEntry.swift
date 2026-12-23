@@ -1,4 +1,5 @@
 import Foundation
+import IDEKitCore
 import RuntimeViewerCore
 
 /// One step of a tab's history: an object and the language its interface is shown in, or an image
@@ -100,5 +101,15 @@ public struct NavigationEntry: Hashable, Sendable {
     /// Generated Interface jumps do; anything else in its own.
     public static func interfaceLanguage(forLinkTo target: RuntimeObject, from language: RuntimeInterfaceLanguage?) -> RuntimeInterfaceLanguage? {
         language == .swift && target.hasGeneratedInterface ? .swift : nil
+    }
+}
+
+extension NavigationEntry: EditorNavigationEntry {
+    /// Whether showing `other` in this entry's place would change nothing: two steps on the same
+    /// object can hold it in different forms (`RuntimeObject.hasSameContent(as:)`) — one with the
+    /// specializations the sidebar spliced in, one without — while two steps on an image cannot.
+    public func hasSameContent(as other: NavigationEntry) -> Bool {
+        guard let object, let otherObject = other.object else { return true }
+        return object.hasSameContent(as: otherObject)
     }
 }

@@ -70,7 +70,7 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
     /// The document's jump bar items, which the coordinator hands every pane before it binds it.
     var jumpBarItemStore: EditorJumpBarItemStore?
 
-    private var jumpBarAdapter: EditorJumpBarAdapter?
+    private var jumpBarAdapter: RuntimeObjectJumpBarAdapter?
 
     private let contentContainerView = NSView()
 
@@ -223,13 +223,13 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
         super.setupBindings(for: viewModel)
 
         // Asked as the user right-clicks a tab: the commands depend on the tabs around it.
-        tabBarView.commandsProvider = { [weak viewModel] tabID in
-            viewModel?.commands(forTab: tabID) ?? []
+        tabBarView.commandsProvider = { [weak viewModel] tabIdentifier in
+            viewModel?.commands(forTab: tabIdentifier) ?? []
         }
 
         // The document's items, shared by its panes; made once per pane, as the path control is.
         if jumpBarAdapter == nil, let jumpBarItemStore {
-            jumpBarAdapter = EditorJumpBarAdapter(pathControl: jumpBarView.pathControl, itemStore: jumpBarItemStore)
+            jumpBarAdapter = RuntimeObjectJumpBarAdapter(pathControl: jumpBarView.pathControl, itemStore: jumpBarItemStore)
         }
 
         let input = EditorPaneViewModel.Input(
@@ -297,7 +297,7 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
 ///
 /// The tabs are AppKitPlus's `NSTabBar`, the system's window tab bar, set up by an
 /// `EditorTabBarAdapter` (proposal `appkitplus-tab-bar`): the tabs come in as a `TabBarSnapshot`,
-/// and a selection, a close or a new order goes out as `DocumentTab.ID`s, which the view model
+/// and a selection, a close or a new order goes out as `DocumentTabIdentifier`s, which the view model
 /// turns into routes. The bar closes a tab itself, as the system's does.
 private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDelegate {
     /// Xcode's close-pane button: `xmark`, 23 points wide in the row (`-[IDEEditorSplittingController
@@ -326,18 +326,18 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
     private static let closeButtonWidth: CGFloat = 23
 
     /// A tab the user selected.
-    var tabSelected: Signal<DocumentTab.ID> {
-        tabBarAdapter.tabSelected
+    var tabSelected: Signal<DocumentTabIdentifier> {
+        tabSelectedRelay.asSignal()
     }
 
     /// A tab the user closed.
-    var tabClosed: Signal<DocumentTab.ID> {
-        tabBarAdapter.tabClosed
+    var tabClosed: Signal<DocumentTabIdentifier> {
+        tabClosedRelay.asSignal()
     }
 
     /// The tabs in the order a drag left them.
-    var tabsReordered: Signal<[DocumentTab.ID]> {
-        tabBarAdapter.tabsReordered
+    var tabsReordered: Signal<[DocumentTabIdentifier]> {
+        tabsReorderedRelay.asSignal()
     }
 
     /// A press anywhere on the bar, the selected tab and the close button included.
@@ -346,10 +346,10 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
     }
 
     /// A command chosen in a tab's context menu.
-    let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
+    let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabIdentifier: DocumentTabIdentifier)>()
 
     /// What a tab's context menu offers, asked as the user right-clicks the tab (`EditorPaneViewModel.commands(forTab:)`).
-    var commandsProvider: ((DocumentTab.ID) -> [EditorTabCommand])?
+    var commandsProvider: ((DocumentTabIdentifier) -> [EditorTabCommand])?
 
     /// Whether the pane has the focus. A pane without it draws its tabs dimmed.
     var isFocused = true {
@@ -363,7 +363,20 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
     private let tabBar = NSTabBar()
 
-    private lazy var tabBarAdapter = EditorTabBarAdapter(tabBar: tabBar)
+    private lazy var tabBarAdapter = EditorTabBarAdapter<DocumentTabIdentifier, RuntimeTabIcon>(tabBar: tabBar) { icon in
+        switch icon {
+        case .object(let kind):
+            RuntimeObjectIcon.icon(for: kind, size: 16)
+        case .image(let kind):
+            kind.coloredIcon
+        }
+    }
+
+    private let tabSelectedRelay = PublishRelay<DocumentTabIdentifier>()
+
+    private let tabClosedRelay = PublishRelay<DocumentTabIdentifier>()
+
+    private let tabsReorderedRelay = PublishRelay<[DocumentTabIdentifier]>()
 
     private let pressedRelay = PublishRelay<Void>()
 
@@ -441,13 +454,25 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
         addGestureRecognizer(pressGestureRecognizer)
 
-        tabBarAdapter.menuProvider = { [weak self] tabID in
+        tabBarAdapter.onSelectTab = { [weak self] tabIdentifier in
+            guard let self else { return }
+            tabSelectedRelay.accept(tabIdentifier)
+        }
+        tabBarAdapter.onCloseTab = { [weak self] tabIdentifier in
+            guard let self else { return }
+            tabClosedRelay.accept(tabIdentifier)
+        }
+        tabBarAdapter.onReorderTabs = { [weak self] tabIdentifiers in
+            guard let self else { return }
+            tabsReorderedRelay.accept(tabIdentifiers)
+        }
+        tabBarAdapter.menuProvider = { [weak self] tabIdentifier in
             guard let self else { return nil }
-            return menu(forTab: tabID)
+            return menu(forTab: tabIdentifier)
         }
     }
 
-    func applySnapshot(_ snapshot: TabBarSnapshot) {
+    func applySnapshot(_ snapshot: RuntimeTabBarSnapshot) {
         tabBarAdapter.apply(snapshot)
     }
 
@@ -462,14 +487,14 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
     }
 
     /// The tab's right-click menu, built as the user right-clicks it.
-    private func menu(forTab tabID: DocumentTab.ID) -> NSMenu? {
-        guard let commands = commandsProvider?(tabID), !commands.isEmpty else { return nil }
+    private func menu(forTab tabIdentifier: DocumentTabIdentifier) -> NSMenu? {
+        guard let commands = commandsProvider?(tabIdentifier), !commands.isEmpty else { return nil }
         let menu = NSMenu()
         for command in commands {
             let menuItem = NSMenuItem(title: command.menuTitle, action: #selector(tabCommandMenuItemChosen(_:)), keyEquivalent: "")
             menuItem.target = self
             menuItem.image = command.menuImage
-            menuItem.representedObject = EditorTabCommandMenuItemPayload(command: command, tabID: tabID)
+            menuItem.representedObject = EditorTabCommandMenuItemPayload(command: command, tabIdentifier: tabIdentifier)
             menu.addItem(menuItem)
         }
         return menu
@@ -477,7 +502,7 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
     @objc private func tabCommandMenuItemChosen(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? EditorTabCommandMenuItemPayload else { return }
-        tabCommandChosenRelay.accept((payload.command, payload.tabID))
+        tabCommandChosenRelay.accept((payload.command, payload.tabIdentifier))
     }
 }
 
@@ -652,5 +677,5 @@ private final class EditorPaneJumpBarView: LayerBackedView {
 /// What a tab's menu item carries to its action.
 private struct EditorTabCommandMenuItemPayload {
     let command: EditorTabCommand
-    let tabID: DocumentTab.ID
+    let tabIdentifier: DocumentTabIdentifier
 }

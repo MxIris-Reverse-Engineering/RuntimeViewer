@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 
@@ -313,11 +314,11 @@ extension ToolbarCenteredItemTests {
 
         /// - Parameter capsuleUsesGlassDesign: In Xcode 26's style, whether the capsule takes the macOS 26
         ///   design or the one before it, whatever system the test runs on.
-        init(style: Style, capsuleUsesGlassDesign: Bool = ToolbarActivityView.usesGlassToolbarMetrics) {
+        init(style: Style, capsuleUsesGlassDesign: Bool = ToolbarMetrics.usesGlassToolbarMetrics) {
             switch style {
             case .windowTitle:
                 titleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier, showsActivity: true)
-                let pickerView = RuntimeSourcePickerToolbarView()
+                let pickerView = ToolbarPopoverPickerToolbarView()
                 pickerView.picker.title = Self.sourceTitle
                 centeredItemView = pickerView
             case .activityCapsule:
@@ -325,8 +326,8 @@ extension ToolbarCenteredItemTests {
                 let wholeTextTitleItem = TitleToolbarItem(itemIdentifier: Self.titleItemIdentifier)
                 wholeTextTitleItem.prefersWholeText = true
                 titleItem = wholeTextTitleItem
-                let activityView = ToolbarActivityView(showsSourcePicker: true, usesGlassDesign: capsuleUsesGlassDesign)
-                activityView.sourcePicker?.title = Self.sourceTitle
+                let activityView = ToolbarActivityView(showsLeadingPicker: true, usesGlassDesign: capsuleUsesGlassDesign)
+                activityView.leadingPicker?.title = Self.sourceTitle
                 centeredItemView = activityView
             }
             window = NSWindow(

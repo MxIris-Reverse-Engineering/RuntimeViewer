@@ -1,4 +1,5 @@
 import Foundation
+import IDEKitCore
 import RuntimeViewerCore
 import RuntimeViewerArchitectures
 
@@ -14,15 +15,15 @@ package final class RuntimeEngineActivityReporter {
 
     /// The engine's reports as of the latest change of its work.
     @RxObserved
-    package private(set) var snapshot: ActivityReportsSnapshot = .empty
+    package private(set) var snapshot: RuntimeActivityReportsSnapshot = .empty
 
-    private var indexingTracker = ActivityRunTracker(kind: .backgroundIndexing)
+    private var indexingTracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
 
-    private var corpusTracker = ActivityRunTracker(kind: .searchableInterfaces)
+    private var corpusTracker = RuntimeActivityRunTracker(kind: .searchableInterfaces)
 
-    private var crossReferenceTracker = ActivityRunTracker(kind: .crossReferences)
+    private var crossReferenceTracker = RuntimeActivityRunTracker(kind: .crossReferences)
 
-    private var typeIndexTracker = ActivityRunTracker(kind: .importedTypeNames)
+    private var typeIndexTracker = RuntimeActivityRunTracker(kind: .importedTypeNames)
 
     /// The batches the indexing run under way has had. A batch that finishes leaves the coordinator's
     /// batches for its history, where its last states are read from.
@@ -224,7 +225,7 @@ package final class RuntimeEngineActivityReporter {
 
     // MARK: - Publishing
 
-    private func publish(endedReport: ActivityReport?) {
+    private func publish(endedReport: RuntimeActivityReport?) {
         var newSnapshot = snapshot
         newSnapshot.runningReports = [indexingTracker.currentReport, corpusTracker.currentReport, crossReferenceTracker.currentReport, typeIndexTracker.currentReport]
             .compactMap { $0 }

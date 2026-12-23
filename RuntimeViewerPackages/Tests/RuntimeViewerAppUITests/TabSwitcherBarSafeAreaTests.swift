@@ -1,15 +1,14 @@
 import AppKit
 import AppKitPlus
+@testable import IDEKit
 import Testing
 import RuntimeViewerUI
 
 /// Regression suite for the sidebar's tab switcher from macOS 26 on: the bar holding its segmented control floats
 /// over the pages, and its height has to reach every page as safe area, so that a page's list starts below the bar.
 ///
-/// The fixture is the app's `TabViewController` under `.underSegmentedControl`, laid out the same way — a root view
-/// holding a content view, which holds the tab view filling it and the bar pinned to its safe area, with
-/// `FloatingBarSafeAreaLayout` handing the bar's height to the tab view — and pages laid out like the sidebar's object
-/// list: a container, the image-state tab view inside it, and the loaded view holding the list and the filter bar, run
+/// The fixture is what the app's `TabViewController` is under `.underSegmentedControl`, IDEKit's
+/// `NavigatorTabViewController`, with pages laid out like the sidebar's object list: a container, the image-state tab view inside it, and the loaded view holding the list and the filter bar, run
 /// by `NavigatorScrollViewLayout`. The toolbar's safe area is the root view's `additionalSafeAreaInsets`.
 ///
 /// Every test here failed while the switcher wrote the bar's height from its `viewDidLayout`, which runs before AppKit
@@ -40,7 +39,7 @@ struct TabSwitcherBarSafeAreaTests {
         let fixture = Fixture()
         defer { fixture.tearDown() }
 
-        fixture.switcherViewController.tabView.selectTabViewItem(at: 1)
+        fixture.switcherViewController.selectTab(at: 1)
         fixture.layoutAndDisplay()
 
         let barHeight = fixture.switcherViewController.barView.frame.height
@@ -57,7 +56,7 @@ struct TabSwitcherBarSafeAreaTests {
         defer { fixture.tearDown() }
 
         let largeBarHeight = fixture.switcherViewController.barView.frame.height
-        fixture.switcherViewController.segmentedControl.controlSize = .small
+        fixture.switcherViewController.systemSegmentedControl?.controlSize = .small
         fixture.layoutAndDisplay()
 
         let smallBarHeight = fixture.switcherViewController.barView.frame.height
@@ -67,6 +66,25 @@ struct TabSwitcherBarSafeAreaTests {
             fixture.firstPageViewController.clipView.contentInsets.top
                 == Fixture.toolbarInset + smallBarHeight + NavigatorScrollViewLayout.topContentInsetBeyondSafeArea
         )
+    }
+
+    /// The bar is a `ScrollPocketBarView`, which AppKit takes for a bar of the list's top scroll pocket. Without IDEKit's
+    /// `AppleInternal` trait it is a plain view, and nothing but this says so.
+    @available(macOS 26.0, *)
+    @Test("the switcher's bar is the one the scroll pocket takes for a bar, and the page on screen has it")
+    func barIsAScrollPocketBar() {
+        let fixture = Fixture()
+        defer { fixture.tearDown() }
+
+        let barView = fixture.switcherViewController.barView
+        #expect(barView is ScrollPocketBarView)
+        #expect(fixture.firstPageViewController.tabSwitcherOverlayViews.first === barView)
+        #expect(fixture.secondPageViewController.tabSwitcherOverlayViews.isEmpty)
+
+        fixture.switcherViewController.selectTab(at: 1)
+
+        #expect(fixture.firstPageViewController.tabSwitcherOverlayViews.isEmpty)
+        #expect(fixture.secondPageViewController.tabSwitcherOverlayViews.first === barView)
     }
 
     /// The page leaves the window while the other tab is up. The layout keeps the rows where they were across a change
@@ -89,10 +107,10 @@ struct TabSwitcherBarSafeAreaTests {
         let originAtTheEnd = clipView.bounds.origin.y
         #expect(originAtTheEnd > 1000)
 
-        fixture.switcherViewController.tabView.selectTabViewItem(at: 1)
+        fixture.switcherViewController.selectTab(at: 1)
         fixture.layoutAndDisplay()
         #expect(pageViewController.view.window == nil)
-        fixture.switcherViewController.tabView.selectTabViewItem(at: 0)
+        fixture.switcherViewController.selectTab(at: 0)
         fixture.layoutAndDisplay()
 
         #expect(clipView.bounds.origin.y == originAtTheEnd)
@@ -122,15 +140,19 @@ extension TabSwitcherBarSafeAreaTests {
             window.isReleasedWhenClosed = false
 
             // As in the app: the pages are loaded and handed to the switcher before the switcher's own view loads
-            // (`setTabViewItems`, run by the coordinator while it is created), and the first one is selected.
+            // (`setTabItems`, run by the coordinator while it is created), and the first one is selected.
             firstPageViewController.loadViewIfNeeded()
             secondPageViewController.loadViewIfNeeded()
-            switcherViewController.tabView.addTabViewItem(NSTabViewItem(viewController: firstPageViewController))
-            switcherViewController.tabView.addTabViewItem(NSTabViewItem(viewController: secondPageViewController))
-            switcherViewController.tabView.selectTabViewItem(at: 0)
-            for pageViewController in [firstPageViewController, secondPageViewController] {
-                pageViewController.navigatorScrollViewLayout.inheritedTopOverlayViews = [switcherViewController.barView]
-            }
+            switcherViewController.setTabItems(
+                [firstPageViewController, secondPageViewController].map { pageViewController in
+                    NavigatorTabItem(
+                        normalImage: NSImage(systemSymbolName: "folder", accessibilityDescription: nil)!,
+                        selectedImage: NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil)!,
+                        viewController: pageViewController
+                    )
+                },
+                initialIndex: 0
+            )
 
             window.contentView = switcherViewController.view
             switcherViewController.view.additionalSafeAreaInsets = NSEdgeInsets(top: Self.toolbarInset, left: 0, bottom: 0, right: 0)
@@ -180,62 +202,19 @@ extension TabSwitcherBarSafeAreaTests {
         return tabView
     }
 
-    /// `TabViewController` from macOS 26 on, under `.underSegmentedControl`.
-    final class SwitcherViewController: NSLayerBackedViewController {
-        let contentView = NSLayerBackedView()
+    /// The switcher as the sidebar has it.
+    final class SwitcherViewController: NavigatorTabViewController {
+        override var pageLayout: PageLayout { .underSegmentedControl }
 
-        let tabView = TabSwitcherBarSafeAreaTests.makeBorderlessTabView()
+        var barView: NSView { segmentedControlBarView }
 
-        let barView = ScrollPocketBarView()
-
-        let segmentedControl = NSSegmentedControl()
-
-        private var barSafeAreaLayout: FloatingBarSafeAreaLayout?
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-
-            view.hierarchy {
-                contentView
-            }
-
-            contentView.snp.makeConstraints { make in
-                make.edges.equalToSuperview()
-            }
-
-            contentView.hierarchy {
-                tabView
-                barView.hierarchy {
-                    segmentedControl
-                }
-            }
-
-            barView.snp.makeConstraints { make in
-                make.top.leading.trailing.equalTo(contentView.safeAreaLayoutGuide)
-            }
-
-            segmentedControl.snp.makeConstraints { make in
-                make.top.bottom.equalToSuperview()
-                make.leading.trailing.equalToSuperview().inset(8)
-            }
-
-            tabView.snp.makeConstraints { make in
-                make.edges.equalToSuperview()
-            }
-
-            barSafeAreaLayout = FloatingBarSafeAreaLayout(barView: barView, coveredView: tabView)
-
-            segmentedControl.segmentCount = 2
-            segmentedControl.setImage(NSImage(systemSymbolName: "folder", accessibilityDescription: nil), forSegment: 0)
-            segmentedControl.setImage(NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil), forSegment: 1)
-            segmentedControl.controlSize = .large
-            segmentedControl.selectedSegment = 0
-        }
+        /// The system's control, which the switcher has from macOS 26 on.
+        var systemSegmentedControl: NSSegmentedControl? { segmentedControl as? NSSegmentedControl }
     }
 
     /// A page laid out like the sidebar's object list (`SidebarRuntimeObjectViewController`): its container, the tab
     /// view switching between the image states, and the loaded state's view holding the list.
-    final class PageViewController: NSLayerBackedViewController {
+    final class PageViewController: NSLayerBackedViewController, NavigatorTabPage {
         let containerView = NSView()
 
         let imageStateTabView = TabSwitcherBarSafeAreaTests.makeBorderlessTabView()
@@ -247,6 +226,11 @@ extension TabSwitcherBarSafeAreaTests {
         var clipView: NSClipView { loadedView.scrollView.contentView }
 
         var navigatorScrollViewLayout: NavigatorScrollViewLayout { loadedView.navigatorScrollViewLayout }
+
+        var tabSwitcherOverlayViews: [NSView] {
+            get { navigatorScrollViewLayout.inheritedTopOverlayViews }
+            set { navigatorScrollViewLayout.inheritedTopOverlayViews = newValue }
+        }
 
         override func viewDidLoad() {
             super.viewDidLoad()

@@ -10,7 +10,7 @@ struct ActivityRunTrackerTests {
 
     @Test("Nothing under way starts no run")
     func nothingUnderWayStartsNoRun() {
-        var tracker = ActivityRunTracker(kind: .backgroundIndexing)
+        var tracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
 
         let endedReport = tracker.update(items: [ActivityWorkItem(identifier: "UIKitCore", state: .succeeded)], now: Self.start)
 
@@ -20,7 +20,7 @@ struct ActivityRunTrackerTests {
 
     @Test("A run starts when an item is under way, at that moment")
     func runStartsWithFirstActiveItem() throws {
-        var tracker = ActivityRunTracker(kind: .searchableInterfaces)
+        var tracker = RuntimeActivityRunTracker(kind: .searchableInterfaces)
 
         _ = tracker.update(items: [ActivityWorkItem(identifier: "UIKitCore", state: .waiting)], now: Self.start)
 
@@ -32,7 +32,7 @@ struct ActivityRunTrackerTests {
 
     @Test("Progress counts the images under way by their own progress")
     func progressCountsRunningItemsByTheirProgress() throws {
-        var tracker = ActivityRunTracker(kind: .backgroundIndexing)
+        var tracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
         _ = tracker.update(items: [
             ActivityWorkItem(identifier: "A", state: .waiting),
             ActivityWorkItem(identifier: "B", state: .waiting),
@@ -55,7 +55,7 @@ struct ActivityRunTrackerTests {
 
     @Test("Images that finished before the run started are not part of it")
     func itemsFinishedBeforeTheRunAreLeftOut() throws {
-        var tracker = ActivityRunTracker(kind: .crossReferences)
+        var tracker = RuntimeActivityRunTracker(kind: .crossReferences)
 
         _ = tracker.update(items: [
             ActivityWorkItem(identifier: "AppKit", state: .succeeded),
@@ -70,7 +70,7 @@ struct ActivityRunTrackerTests {
 
     @Test("Work that joins while the run lasts adds to its total, so the fraction can go down")
     func joiningWorkGrowsTheRun() throws {
-        var tracker = ActivityRunTracker(kind: .backgroundIndexing)
+        var tracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
         _ = tracker.update(items: [
             ActivityWorkItem(identifier: "A", state: .succeeded),
             ActivityWorkItem(identifier: "B", state: .waiting),
@@ -94,13 +94,13 @@ struct ActivityRunTrackerTests {
     }
 
     @Test("The run ends when nothing in it is under way, with its outcome", arguments: [
-        (finalStates: [ActivityWorkItem.State.succeeded, .succeeded], outcome: ActivityReport.Outcome.succeeded),
+        (finalStates: [ActivityWorkItem.State.succeeded, .succeeded], outcome: ActivityOutcome.succeeded),
         (finalStates: [.succeeded, .failed], outcome: .failed),
         (finalStates: [.succeeded, .cancelled], outcome: .cancelled),
         (finalStates: [.failed, .cancelled], outcome: .failed),
     ])
-    func runEndsWithOutcome(finalStates: [ActivityWorkItem.State], outcome: ActivityReport.Outcome) throws {
-        var tracker = ActivityRunTracker(kind: .backgroundIndexing)
+    func runEndsWithOutcome(finalStates: [ActivityWorkItem.State], outcome: ActivityOutcome) throws {
+        var tracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
         _ = tracker.update(items: finalStates.indices.map { ActivityWorkItem(identifier: "\($0)", state: .waiting) }, now: Self.start)
 
         let endedReport = tracker.update(
@@ -109,7 +109,7 @@ struct ActivityRunTrackerTests {
         )
 
         let report = try #require(endedReport)
-        #expect(report.completion == ActivityReport.Completion(outcome: outcome, date: Self.start + 7))
+        #expect(report.completion == RuntimeActivityReport.Completion(outcome: outcome, date: Self.start + 7))
         #expect(report.finishedCount == 2)
         #expect(report.fractionCompleted == 1)
         #expect(tracker.currentReport == nil)
@@ -117,7 +117,7 @@ struct ActivityRunTrackerTests {
 
     @Test("An image that goes away during the run counts as done and decides nothing")
     func vanishedItemEndsWithoutDecidingTheOutcome() throws {
-        var tracker = ActivityRunTracker(kind: .searchableInterfaces)
+        var tracker = RuntimeActivityRunTracker(kind: .searchableInterfaces)
         _ = tracker.update(items: [
             ActivityWorkItem(identifier: "A", state: .running(fractionCompleted: 0.2)),
             ActivityWorkItem(identifier: "B", state: .waiting),
@@ -133,7 +133,7 @@ struct ActivityRunTrackerTests {
 
     @Test("A run the user waits on any part of is user-requested")
     func userRequestedItemMakesTheRunUserRequested() throws {
-        var tracker = ActivityRunTracker(kind: .searchableInterfaces)
+        var tracker = RuntimeActivityRunTracker(kind: .searchableInterfaces)
         _ = tracker.update(items: [ActivityWorkItem(identifier: "A", state: .waiting)], now: Self.start)
         #expect(tracker.currentReport?.isUserRequested == false)
 
@@ -148,7 +148,7 @@ struct ActivityRunTrackerTests {
 
     @Test("The next run is another report")
     func nextRunIsAnotherReport() throws {
-        var tracker = ActivityRunTracker(kind: .backgroundIndexing)
+        var tracker = RuntimeActivityRunTracker(kind: .backgroundIndexing)
         _ = tracker.update(items: [ActivityWorkItem(identifier: "A", state: .waiting)], now: Self.start)
         let firstEndedReport = tracker.update(items: [ActivityWorkItem(identifier: "A", state: .succeeded)], now: Self.start + 1)
         let firstReport = try #require(firstEndedReport)

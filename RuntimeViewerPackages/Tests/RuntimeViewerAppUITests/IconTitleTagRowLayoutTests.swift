@@ -1,21 +1,22 @@
 import AppKit
 import Foundation
+@testable import IDEKit
 import Testing
 import RuntimeViewerArchitectures
 import RuntimeViewerUI
 
-/// Where a runtime object's row puts its parts (`RuntimeObjectCellLayout`), which
+/// Where a runtime object's row puts its parts (`IconTitleTagRowLayout`), which
 /// `RuntimeObjectCellView` places its subviews with: the frames its stack views used to give.
 @Suite("Runtime object cell layout")
 @MainActor
-struct RuntimeObjectCellLayoutTests {
+struct IconTitleTagRowLayoutTests {
     private static let rowBounds = NSRect(x: 0, y: 0, width: 300, height: 24)
 
     private static let iconSize = NSSize(width: 16, height: 16)
 
     @Test("icons sit leading and vertically centred, the title right after them")
     func iconsLeading() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: Self.rowBounds,
             for: .init(iconSizes: [Self.iconSize, Self.iconSize], titleLineHeight: 16)
         )
@@ -27,7 +28,7 @@ struct RuntimeObjectCellLayoutTests {
 
     @Test("tags sit trailing and the title takes the width between")
     func tagsTrailing() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: Self.rowBounds,
             for: .init(iconSizes: [Self.iconSize], tagSizes: [NSSize(width: 30, height: 16), NSSize(width: 40, height: 14)], titleLineHeight: 16)
         )
@@ -37,19 +38,19 @@ struct RuntimeObjectCellLayoutTests {
 
     @Test("parts of fractional widths still start on whole points")
     func fractionalWidthsStartOnWholePoints() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: Self.rowBounds,
             for: .init(iconSizes: [NSSize(width: 16.5, height: 16)], tagSizes: [NSSize(width: 30.4, height: 16), NSSize(width: 20.3, height: 16)], titleLineHeight: 16)
         )
         let origins = frames.iconFrames.map(\.minX) + frames.tagFrames.map(\.minX) + [frames.titleFrame.minX]
         #expect(origins.allSatisfy { $0 == $0.rounded() }, "\(origins)")
         #expect(frames.titleFrame.width == frames.titleFrame.width.rounded(), "\(frames.titleFrame.width)")
-        #expect(frames.titleFrame.maxX + RuntimeObjectCellLayout.itemSpacing <= frames.tagFrames[0].minX)
+        #expect(frames.titleFrame.maxX + IconTitleTagRowLayout.itemSpacing <= frames.tagFrames[0].minX)
     }
 
     @Test("a row too narrow for its title leaves the title no width rather than a negative one")
     func narrowRow() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: NSRect(x: 0, y: 0, width: 60, height: 24),
             for: .init(iconSizes: [Self.iconSize], tagSizes: [NSSize(width: 40, height: 16)], titleLineHeight: 16)
         )
@@ -59,7 +60,7 @@ struct RuntimeObjectCellLayoutTests {
 
     @Test("a subtitle stacks under the title two points apart, the pair centred")
     func subtitle() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: NSRect(x: 0, y: 0, width: 300, height: 40),
             for: .init(iconSizes: [Self.iconSize], titleLineHeight: 16, subtitleLineHeight: 14)
         )
@@ -70,7 +71,7 @@ struct RuntimeObjectCellLayoutTests {
 
     @Test("the insets move every part in from the edges")
     func insets() {
-        let frames = RuntimeObjectCellLayout.frames(
+        let frames = IconTitleTagRowLayout.frames(
             in: Self.rowBounds,
             for: .init(
                 contentInsets: NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 4),
@@ -87,19 +88,19 @@ struct RuntimeObjectCellLayoutTests {
     @Test("the height is the tallest part, or the minimum height when that is more, between the insets")
     func height() {
         let insets = NSEdgeInsets(top: 2, left: 0, bottom: 3, right: 0)
-        #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 21)
-        #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 29)
-        #expect(RuntimeObjectCellLayout.height(for: .init(minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 24)
-        #expect(RuntimeObjectCellLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16, subtitleLineHeight: 14)) == 37)
-        #expect(RuntimeObjectCellLayout.height(for: .init(iconSizes: [NSSize(width: 20, height: 20)], titleLineHeight: 16)) == 20)
+        #expect(IconTitleTagRowLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 21)
+        #expect(IconTitleTagRowLayout.height(for: .init(contentInsets: insets, minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 29)
+        #expect(IconTitleTagRowLayout.height(for: .init(minimumHeight: 24, iconSizes: [Self.iconSize], titleLineHeight: 16)) == 24)
+        #expect(IconTitleTagRowLayout.height(for: .init(contentInsets: insets, iconSizes: [Self.iconSize], titleLineHeight: 16, subtitleLineHeight: 14)) == 37)
+        #expect(IconTitleTagRowLayout.height(for: .init(iconSizes: [NSSize(width: 20, height: 20)], titleLineHeight: 16)) == 20)
     }
 
     @Test("a line's height does not depend on the font's weight", arguments: [10.0, 11.0, 12.0, 13.0, 14.0])
     func lineHeightIgnoresWeight(pointSize: Double) {
-        let regularLineHeight = RuntimeObjectCellLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: .regular))
+        let regularLineHeight = IconTitleTagRowLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: .regular))
         for weight in [NSFont.Weight.medium, .semibold, .bold] {
             #expect(
-                RuntimeObjectCellLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: weight)) == regularLineHeight,
+                IconTitleTagRowLayout.lineHeight(of: .systemFont(ofSize: pointSize, weight: weight)) == regularLineHeight,
                 "\(pointSize) pt \(weight.rawValue)"
             )
         }
@@ -113,7 +114,7 @@ struct RuntimeObjectCellLayoutTests {
             label.maximumNumberOfLines = 1
             label.attributedStringValue = NSAttributedString(string: "UIViewController", attributes: [.font: font])
             #expect(
-                label.intrinsicContentSize.height == RuntimeObjectCellLayout.lineHeight(of: font),
+                label.intrinsicContentSize.height == IconTitleTagRowLayout.lineHeight(of: font),
                 "\(pointSize) pt \(weight.rawValue)"
             )
         }

@@ -52,6 +52,8 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
 
     private let filterField = NSFilterTokenField()
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures `filterField` and reports its filter, with recent filters of its own.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .report)
 
@@ -90,6 +92,11 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
 
         showsOnlyInProgressButton = filterField.addFilterButton(
             with: .symbol(systemName: .clock),
@@ -231,7 +238,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
             clearHistory: clearHistoryRelay.asSignal(),
             openSettings: openSettingsRelay.asSignal(),
             doubleClickedNode: outlineView.rx.modelDoubleClicked().asSignal(),
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             showsOnlyInProgress: showsOnlyInProgressButton.rx.state.asDriver().map { $0 == .on }.startWith(false),
             eject: ejectRelay.asSignal()
         )

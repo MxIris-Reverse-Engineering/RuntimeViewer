@@ -58,6 +58,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     private let saveLocationSelectedRelay = PublishRelay<URL>()
 
+    private let navigationPreviousClickRelay = PublishRelay<Void>()
+
+    private let navigationNextClickRelay = PublishRelay<Void>()
+
     /// The runtime source pickers' list: the popover either picker opens.
     private let runtimeSourcePopoverAdapter = RuntimeSourcePopoverAdapter()
 
@@ -119,6 +123,15 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         contentWindow.animationBehavior = .documentWindow
         contentWindow.toolbarStyle = .unified
         contentWindow.titlebarSeparatorStyle = .none
+
+        toolbarController.navigationItem.onGoBackward = { [weak self] in
+            guard let self else { return }
+            navigationPreviousClickRelay.accept(())
+        }
+        toolbarController.navigationItem.onGoForward = { [weak self] in
+            guard let self else { return }
+            navigationNextClickRelay.accept(())
+        }
     }
 
     func setupBindings(for viewModel: MainViewModel) {
@@ -130,8 +143,8 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
         let input = MainViewModel.Input(
             sidebarBackClick: toolbarController.sidebarBackItem.button.rx.click.asSignal(),
-            navigationPreviousClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 0 }.mapToVoid(),
-            navigationNextClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 1 }.mapToVoid(),
+            navigationPreviousClick: navigationPreviousClickRelay.asSignal(),
+            navigationNextClick: navigationNextClickRelay.asSignal(),
             navigationHistorySelected: Signal.merge(
                 toolbarController.navigationItem.backwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal(),
                 toolbarController.navigationItem.forwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal()
@@ -191,7 +204,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         }
         .disposed(by: rx.disposeBag)
 
-        output.activity.map(ToolbarActivityState.init).driveOnNext { [weak self] state in
+        output.activity.driveOnNext { [weak self] state in
             guard let self else { return }
             // Both displays take every state, the ones off screen without animating, so a change of
             // style shows the activity where it stands. The classic toolbar shows neither.
@@ -456,10 +469,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// Window" (⌘⇧W) always closes the window.
     @objc func closeTab(_ sender: Any?) {
         switch documentState.editorArea.closeTarget {
-        case .tab(let tabID):
-            documentState.selectionRouter.trigger(.closeTab(tabID))
-        case .pane(let paneID):
-            documentState.selectionRouter.trigger(.closeEditorPane(paneID))
+        case .tab(let tabIdentifier):
+            documentState.selectionRouter.trigger(.closeTab(tabIdentifier))
+        case .pane(let paneIdentifier):
+            documentState.selectionRouter.trigger(.closeEditorPane(paneIdentifier))
         case .window:
             contentWindow.performClose(sender)
         }
@@ -510,7 +523,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     /// ⌃⇧⌘W.
     @objc func closeEditorPane(_ sender: Any?) {
-        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneID))
+        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneIdentifier))
     }
 
     /// ⌃⌥⇧⌘W.
@@ -521,13 +534,13 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// ⌃`: the next pane left to right and top to bottom, wrapping around.
     @objc func moveFocusToNextEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(after: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(after: editorArea.focusedPaneIdentifier)))
     }
 
     /// ⌃⇧`.
     @objc func moveFocusToPreviousEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(before: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(before: editorArea.focusedPaneIdentifier)))
     }
 
     @objc func changeEditorOrientation(_ sender: Any?) {
@@ -624,7 +637,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
             return documentState.editorArea.focusedPane.tabs.count > 1
         case #selector(closeEditorPane(_:)):
             // The only pane closes too, to one empty tab, unless it already is that.
-            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneID)
+            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneIdentifier)
         case #selector(closeOtherEditorPanes(_:)),
              #selector(moveFocusToNextEditorPane(_:)), #selector(moveFocusToPreviousEditorPane(_:)),
              #selector(changeEditorOrientation(_:)), #selector(resetEditorSizes(_:)):

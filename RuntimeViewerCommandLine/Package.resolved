@@ -83,6 +83,15 @@
       }
     },
     {
+      "identity" : "idekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mx-Iris/IDEKit",
+      "state" : {
+        "revision" : "ef7459619c9cb121ee7a68b1b62d326c567381be",
+        "version" : "0.1.2"
+      }
+    },
+    {
       "identity" : "ifrit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ukushu/Ifrit",

@@ -242,6 +242,23 @@ let package = Package(
             ),
         ),
 
+        // The IDE window shell this app's was taken out into. RuntimeViewerAppCore uses its models
+        // (IDEKitCore) on every platform; the views and control adapters (IDEKit) are macOS only.
+        // 0.1.2 is the first release whose filter field adapter leaves the field its typing pause: before
+        // it, the sidebar lists, Find's results and the reports filtered at every key. 0.1.1 was the first
+        // that declares the platforms besides macOS: without them IDEKitCore is built for iOS 12 and does
+        // not compile.
+        .package(
+            local: .package(
+                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("IDEKit"),
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/Mx-Iris/IDEKit",
+                from: "0.1.2",
+            ),
+        ),
+
         .package(
             local: .package(
                 path: MxIrisStudioWorkspace.personalLibraryMuiltplePlatfromDirectory.libraryPath("RxSwiftPlus"),
@@ -491,6 +508,7 @@ let package = Package(
                 .product(name: "UIFoundationToolbox", package: "UIFoundation"),
                 .product(name: "SnapKit", package: "SnapKit"),
                 .product(name: "SFSymbols", package: "SFSymbols"),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "LateResponders", package: "LateResponders"),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RunningApplicationKit", package: "RunningApplicationKit", condition: .when(platforms: appkitPlatforms)),
@@ -569,6 +587,8 @@ let package = Package(
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),
                 .product(name: "FuzzySearch", package: "fuzzy-search"),
+                // The models of the window shell, no view among them.
+                .product(name: "IDEKitCore", package: "IDEKit"),
             ],
         ),
 
@@ -591,6 +611,7 @@ let package = Package(
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundation", package: "UIFoundation"),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
                 // UIKitPlus is AppKitPlus built for UIKit, its types under the `UI` prefix: the object icons'
                 // `UIIcon` on iOS and visionOS.

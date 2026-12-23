@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 
@@ -10,7 +11,7 @@ import Testing
 /// not in a window, so nothing animates and every layout lands at once.
 @Suite("Toolbar activity view with the source picker")
 @MainActor
-struct ToolbarActivityViewSourcePickerTests {
+struct ToolbarActivityViewLeadingPickerTests {
     private static func state(_ text: String, reportIdentifier: UUID = UUID()) -> ToolbarActivityState {
         ToolbarActivityState(
             reportIdentifier: reportIdentifier,
@@ -23,9 +24,9 @@ struct ToolbarActivityViewSourcePickerTests {
 
     private static let longText = "Building Searchable Interfaces for every image the engine has loaded so far"
 
-    private static func makeCapsule(width: CGFloat, text: String = "Ready", reportIdentifier: UUID = UUID()) throws -> (ToolbarActivityView, RuntimeSourcePicker) {
-        let capsule = ToolbarActivityView(showsSourcePicker: true)
-        let picker = try #require(capsule.sourcePicker)
+    private static func makeCapsule(width: CGFloat, text: String = "Ready", reportIdentifier: UUID = UUID()) throws -> (ToolbarActivityView, ToolbarPopoverPicker) {
+        let capsule = ToolbarActivityView(showsLeadingPicker: true)
+        let picker = try #require(capsule.leadingPicker)
         picker.title = "My Mac (Mac Catalyst)"
         picker.icon = .image(NSImage(size: NSSize(width: 32, height: 32)))
         capsule.apply(state(text, reportIdentifier: reportIdentifier), animated: false)
@@ -47,7 +48,7 @@ struct ToolbarActivityViewSourcePickerTests {
 
     @Test("with room to spare the text is right-aligned against the trailing padding and the picker shows whole")
     func wideCapsuleShowsEverything() throws {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let (capsule, picker) = try Self.makeCapsule(width: 600)
         let textFrame = try Self.textFrame(of: capsule)
 
@@ -55,12 +56,12 @@ struct ToolbarActivityViewSourcePickerTests {
         #expect(textFrame.maxX == trailingEdge)
         #expect(picker.frame.minX == 6)
         #expect(picker.frame.width == picker.wantedWidth)
-        #expect(capsule.clampedSourcePickerWidth == nil)
+        #expect(capsule.clampedLeadingPickerWidth == nil)
     }
 
     @Test("a long text keeps the picker's reserve and pushes it down to the room left, no less than 56")
     func longTextNarrowsThePicker() throws {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let (capsule, picker) = try Self.makeCapsule(width: 300, text: Self.longText)
         let textFrame = try Self.textFrame(of: capsule)
         let reserve = max(56, min(picker.wantedWidth, 0.2 * 300))
@@ -68,14 +69,15 @@ struct ToolbarActivityViewSourcePickerTests {
         let trailingEdge: CGFloat = 300 - 12
         #expect(textFrame.maxX == trailingEdge)
         #expect(textFrame.minX >= reserve + 12 - 0.5)
-        #expect(abs(picker.frame.maxX - textFrame.minX) <= 0.5)
+        // The picker stops the text's own inset short of it.
+        #expect(abs(picker.frame.maxX + ToolbarActivityView.textInset - textFrame.minX) <= 0.5)
         #expect(picker.frame.width < picker.wantedWidth)
-        #expect(capsule.clampedSourcePickerWidth == picker.frame.width)
+        #expect(capsule.clampedLeadingPickerWidth == picker.frame.width)
     }
 
     @Test("within one activity the narrowed picker does not widen again; another activity starts it over")
     func clampHoldsForTheActivity() throws {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let reportIdentifier = UUID()
         let (capsule, picker) = try Self.makeCapsule(width: 300, text: Self.longText, reportIdentifier: reportIdentifier)
         let narrowedWidth = picker.frame.width
@@ -92,7 +94,7 @@ struct ToolbarActivityViewSourcePickerTests {
 
     @Test("a pointer over a narrowed picker widens it to its wanted width; half a second after it leaves the picker narrows again")
     func hoverWidensANarrowedPicker() async throws {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let (capsule, picker) = try Self.makeCapsule(width: 300, text: Self.longText)
         let narrowedWidth = picker.frame.width
 
@@ -101,14 +103,14 @@ struct ToolbarActivityViewSourcePickerTests {
         let hoveredWidth = picker.frame.width
         let hoveredTextFrame = try Self.textFrame(of: capsule)
         picker.mouseExited(with: try Self.enterEvent())
-        let stateRightAfterLeaving = capsule.sourcePickerHoverState
+        let stateRightAfterLeaving = capsule.leadingPickerHoverState
         try await Task.sleep(for: .milliseconds(800))
         capsule.layoutSubtreeIfNeeded()
 
         #expect(hoveredWidth == picker.wantedWidth)
         #expect(hoveredTextFrame.minX >= picker.wantedWidth + 12 - 0.5)
         #expect(stateRightAfterLeaving == .hovered(targetWidth: picker.wantedWidth))
-        #expect(capsule.sourcePickerHoverState == .notHovered)
+        #expect(capsule.leadingPickerHoverState == .notHovered)
         #expect(picker.frame.width == narrowedWidth)
     }
 
@@ -118,12 +120,12 @@ struct ToolbarActivityViewSourcePickerTests {
 
         picker.mouseEntered(with: try Self.enterEvent())
 
-        #expect(capsule.sourcePickerHoverState == .hoveredWithoutResize)
+        #expect(capsule.leadingPickerHoverState == .hoveredWithoutResize)
     }
 
     @Test("while the popover shows the picker stays put; closing it with the pointer away narrows the picker at once")
     func popoverHoldsThePicker() throws {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let (capsule, picker) = try Self.makeCapsule(width: 300, text: Self.longText)
         picker.mouseEntered(with: try Self.enterEvent())
         capsule.layoutSubtreeIfNeeded()
@@ -134,12 +136,12 @@ struct ToolbarActivityViewSourcePickerTests {
         capsule.apply(Self.state(Self.longText + " and then some"), animated: false)
         capsule.layoutSubtreeIfNeeded()
         let frameWhilePopoverShows = picker.frame
-        let stateWhilePopoverShows = capsule.sourcePickerHoverState
+        let stateWhilePopoverShows = capsule.leadingPickerHoverState
         picker.isShowingPopover = false
 
         #expect(frameWhilePopoverShows == widenedFrame)
         #expect(stateWhilePopoverShows == .hovered(targetWidth: picker.wantedWidth))
-        #expect(capsule.sourcePickerHoverState == .notHovered)
+        #expect(capsule.leadingPickerHoverState == .notHovered)
     }
 
     @Test("a click on the picker goes to the picker, a click anywhere else to the capsule")

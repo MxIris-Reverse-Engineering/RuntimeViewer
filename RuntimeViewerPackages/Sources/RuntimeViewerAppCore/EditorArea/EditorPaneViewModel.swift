@@ -13,32 +13,32 @@ import MemberwiseInit
 /// Before the jump bar the tab bar showed over a single tab as soon as there was
 /// a second pane, only to hold that button (proposal `editor-panes`).
 public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
-    public let paneID: EditorPane.ID
+    public let paneIdentifier: EditorPaneIdentifier
 
     /// Whether the window can show more than one editor pane. The iOS family's window has one, so its
     /// tabs' menus leave out Open in Next Editor Pane (`RuntimeObjectAction.actionsInSinglePaneWindow(for:)`).
     private let allowsMultipleEditorPanes: Bool
 
-    public init(paneID: EditorPane.ID, documentState: DocumentState, router: any Router<EditorAreaRoute>, allowsMultipleEditorPanes: Bool = true) {
-        self.paneID = paneID
+    public init(paneIdentifier: EditorPaneIdentifier, documentState: DocumentState, router: any Router<EditorAreaRoute>, allowsMultipleEditorPanes: Bool = true) {
+        self.paneIdentifier = paneIdentifier
         self.allowsMultipleEditorPanes = allowsMultipleEditorPanes
         super.init(documentState: documentState, router: router)
     }
 
     @MemberwiseInit(.public)
     public struct Input {
-        public let tabSelected: Signal<DocumentTab.ID>
-        public let tabClosed: Signal<DocumentTab.ID>
+        public let tabSelected: Signal<DocumentTabIdentifier>
+        public let tabClosed: Signal<DocumentTabIdentifier>
         public let closeButtonClicked: Signal<Void>
         /// A click in the pane that no view inside it took: the pane gets the
         /// focus, as a click in an Xcode editor does.
         public let backgroundClicked: Signal<Void>
         /// A command chosen in a tab's context menu (`commands(forTab:)`).
-        @Init(default: Signal<(command: EditorTabCommand, tabID: DocumentTab.ID)>.empty())
-        public let tabCommandChosen: Signal<(command: EditorTabCommand, tabID: DocumentTab.ID)>
+        @Init(default: Signal<(command: EditorTabCommand, tabIdentifier: DocumentTabIdentifier)>.empty())
+        public let tabCommandChosen: Signal<(command: EditorTabCommand, tabIdentifier: DocumentTabIdentifier)>
         /// The pane's tabs in the order a drag in the bar left them.
-        @Init(default: Signal<[DocumentTab.ID]>.empty())
-        public let tabsReordered: Signal<[DocumentTab.ID]>
+        @Init(default: Signal<[DocumentTabIdentifier]>.empty())
+        public let tabsReordered: Signal<[DocumentTabIdentifier]>
         /// An image or an object chosen in the pane's jump bar (proposal `editor-jump-bar`).
         @Init(default: Signal<EditorJumpBarChoice>.empty())
         public let jumpBarChoiceSelected: Signal<EditorJumpBarChoice>
@@ -63,15 +63,15 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         public let adjacentTabRequested: Signal<EditorTabDirection>
     }
 
-    /// The commands the context menu of `tabID` offers, in menu order: Close
+    /// The commands the context menu of `tabIdentifier` offers, in menu order: Close
     /// Tab; Close Other Tabs when the pane has another tab; Close Tabs to the
     /// Right when the tab is not its pane's last; then the commands on the
     /// object it shows, less Open in New Tab and Open Generated Interface,
     /// which act on the focused pane's tab rather than this one, and in a
     /// window with one pane only what such a window can do
     /// (`allowsMultipleEditorPanes`). Empty for a tab the pane no longer holds.
-    public func commands(forTab tabID: DocumentTab.ID) -> [EditorTabCommand] {
-        guard let pane = documentState.editorArea[paneID], let tabIndex = pane.index(ofTab: tabID) else { return [] }
+    public func commands(forTab tabIdentifier: DocumentTabIdentifier) -> [EditorTabCommand] {
+        guard let pane = documentState.editorArea[paneIdentifier], let tabIndex = pane.index(ofTab: tabIdentifier) else { return [] }
         var commands: [EditorTabCommand] = [.close]
         if pane.tabs.count > 1 {
             commands.append(.closeOthers)
@@ -93,13 +93,13 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
     /// Carries out a tab's context menu command. Tabs close one at a time
     /// through `closeTab`, the path the tabs' close buttons take; which ones is
     /// read before the first goes, as every close reshapes the pane.
-    private func run(_ command: EditorTabCommand, onTab tabID: DocumentTab.ID) {
-        guard let pane = documentState.editorArea[paneID], let tabIndex = pane.index(ofTab: tabID) else { return }
+    private func run(_ command: EditorTabCommand, onTab tabIdentifier: DocumentTabIdentifier) {
+        guard let pane = documentState.editorArea[paneIdentifier], let tabIndex = pane.index(ofTab: tabIdentifier) else { return }
         switch command {
         case .close:
-            documentState.selectionRouter.trigger(.closeTab(tabID))
+            documentState.selectionRouter.trigger(.closeTab(tabIdentifier))
         case .closeOthers:
-            for otherTab in pane.tabs where otherTab.id != tabID {
+            for otherTab in pane.tabs where otherTab.id != tabIdentifier {
                 documentState.selectionRouter.trigger(.closeTab(otherTab.id))
             }
         case .closeToTheRight:
@@ -115,7 +115,7 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
     /// The tab before or after `pane`'s active tab, wrapping around at either end; `nil` when the pane
     /// holds a single tab, which has no neighbour to show. The Mac's Show Previous / Next Tab follow the
     /// same rule (`MainWindowController.selectTab(offsetFromActiveTab:)`).
-    static func adjacentTabID(in pane: EditorPane, direction: EditorTabDirection) -> DocumentTab.ID? {
+    static func adjacentTabIdentifier(in pane: RuntimeEditorPane, direction: EditorTabDirection) -> DocumentTabIdentifier? {
         let tabCount = pane.tabs.count
         guard tabCount > 1 else { return nil }
         let offset = direction == .next ? 1 : -1
@@ -127,17 +127,17 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
     /// the index it now has: the tab without which both orders are the same.
     /// `nil` when nothing moved, or when the two orders do not hold the same
     /// tabs.
-    static func movedTab(from originalOrder: [DocumentTab.ID], to reorderedOrder: [DocumentTab.ID]) -> (tabID: DocumentTab.ID, destinationIndex: Int)? {
+    static func movedTab(from originalOrder: [DocumentTabIdentifier], to reorderedOrder: [DocumentTabIdentifier]) -> (tabIdentifier: DocumentTabIdentifier, destinationIndex: Int)? {
         guard originalOrder != reorderedOrder, Set(originalOrder) == Set(reorderedOrder) else { return nil }
-        for (destinationIndex, tabID) in reorderedOrder.enumerated()
-            where originalOrder.filter({ $0 != tabID }) == reorderedOrder.filter({ $0 != tabID }) {
-            return (tabID, destinationIndex)
+        for (destinationIndex, tabIdentifier) in reorderedOrder.enumerated()
+            where originalOrder.filter({ $0 != tabIdentifier }) == reorderedOrder.filter({ $0 != tabIdentifier }) {
+            return (tabIdentifier, destinationIndex)
         }
         return nil
     }
 
     public struct Output {
-        public let tabBarSnapshot: Driver<TabBarSnapshot>
+        public let tabBarSnapshot: Driver<RuntimeTabBarSnapshot>
         /// Hidden unless some pane of the editor area has a second tab.
         public let isTabBarHidden: Driver<Bool>
         public let isFocused: Driver<Bool>
@@ -158,42 +158,42 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
     }
 
     public func transform(_ input: Input) -> Output {
-        input.tabSelected.emitOnNext { [weak self] tabID in
+        input.tabSelected.emitOnNext { [weak self] tabIdentifier in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.switchTab(tabID))
+            documentState.selectionRouter.trigger(.switchTab(tabIdentifier))
         }
         .disposed(by: rx.disposeBag)
 
-        input.tabClosed.emitOnNext { [weak self] tabID in
+        input.tabClosed.emitOnNext { [weak self] tabIdentifier in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.closeTab(tabID))
+            documentState.selectionRouter.trigger(.closeTab(tabIdentifier))
         }
         .disposed(by: rx.disposeBag)
 
         input.closeButtonClicked.emitOnNext { [weak self] in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.closeEditorPane(paneID))
+            documentState.selectionRouter.trigger(.closeEditorPane(paneIdentifier))
         }
         .disposed(by: rx.disposeBag)
 
         input.backgroundClicked.emitOnNext { [weak self] in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
         }
         .disposed(by: rx.disposeBag)
 
-        input.tabCommandChosen.emitOnNext { [weak self] command, tabID in
+        input.tabCommandChosen.emitOnNext { [weak self] command, tabIdentifier in
             guard let self else { return }
-            run(command, onTab: tabID)
+            run(command, onTab: tabIdentifier)
         }
         .disposed(by: rx.disposeBag)
 
         input.tabsReordered.emitOnNext { [weak self] reorderedOrder in
             guard let self,
-                  let pane = documentState.editorArea[paneID],
+                  let pane = documentState.editorArea[paneIdentifier],
                   let move = Self.movedTab(from: pane.tabs.map(\.id), to: reorderedOrder)
             else { return }
-            documentState.selectionRouter.trigger(.moveTab(move.tabID, toIndex: move.destinationIndex))
+            documentState.selectionRouter.trigger(.moveTab(move.tabIdentifier, toIndex: move.destinationIndex))
         }
         .disposed(by: rx.disposeBag)
 
@@ -202,7 +202,7 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         // stays where it is.
         input.jumpBarChoiceSelected.emitOnNext { [weak self] choice in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
             documentState.selectionRouter.trigger(choice.route)
         }
         .disposed(by: rx.disposeBag)
@@ -212,32 +212,32 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
         // the routes act on the focused pane's active tab.
         input.forwardClicked.emitOnNext { [weak self] in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
             documentState.selectionRouter.trigger(.forward)
         }
         .disposed(by: rx.disposeBag)
 
         input.navigationHistorySelected.emitOnNext { [weak self] entryIndex in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
             documentState.selectionRouter.trigger(.jump(toIndex: entryIndex))
         }
         .disposed(by: rx.disposeBag)
 
         input.newTabClicked.emitOnNext { [weak self] in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
             documentState.selectionRouter.trigger(.newTab)
         }
         .disposed(by: rx.disposeBag)
 
         input.adjacentTabRequested.emitOnNext { [weak self] direction in
             guard let self,
-                  let pane = documentState.editorArea[paneID],
-                  let tabID = Self.adjacentTabID(in: pane, direction: direction)
+                  let pane = documentState.editorArea[paneIdentifier],
+                  let tabIdentifier = Self.adjacentTabIdentifier(in: pane, direction: direction)
             else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
-            documentState.selectionRouter.trigger(.switchTab(tabID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
+            documentState.selectionRouter.trigger(.switchTab(tabIdentifier))
         }
         .disposed(by: rx.disposeBag)
 
@@ -249,10 +249,10 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
 
         // A pane that has just closed is not looked up any more: its view goes
         // away with it.
-        let paneID = paneID
+        let paneIdentifier = paneIdentifier
         let editorArea = documentState.$editorArea.asDriver()
-        let pane = editorArea.compactMap { $0[paneID] }
-        let tabBarSnapshot = pane.map(TabBarSnapshot.init(pane:)).distinctUntilChanged()
+        let pane = editorArea.compactMap { $0[paneIdentifier] }
+        let tabBarSnapshot = pane.map(RuntimeTabBarSnapshot.init(pane:)).distinctUntilChanged()
         let jumpBarLocation = pane.map { EditorJumpBarLocation(entry: $0.activeTab.currentEntry) }.distinctUntilChanged()
         let activeTabHistory = pane.map(\.activeTab.history)
 
@@ -262,8 +262,8 @@ public final class EditorPaneViewModel: ViewModel<EditorAreaRoute> {
                 !editorArea.panes.values.contains { $0.tabs.count > 1 }
             }
             .distinctUntilChanged(),
-            isFocused: editorArea.map { $0.focusedPaneID == paneID }.distinctUntilChanged(),
-            isCloseButtonHidden: editorArea.map { !$0.canClosePane(paneID) }.distinctUntilChanged(),
+            isFocused: editorArea.map { $0.focusedPaneIdentifier == paneIdentifier }.distinctUntilChanged(),
+            isCloseButtonHidden: editorArea.map { !$0.canClosePane(paneIdentifier) }.distinctUntilChanged(),
             jumpBarLocation: jumpBarLocation,
             isJumpBarHidden: jumpBarLocation.map { $0 == .nothing }.distinctUntilChanged(),
             canGoForward: activeTabHistory.map(\.canGoForward).distinctUntilChanged(),

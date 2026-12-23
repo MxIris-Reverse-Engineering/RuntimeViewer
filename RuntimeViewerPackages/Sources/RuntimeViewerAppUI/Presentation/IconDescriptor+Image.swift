@@ -87,7 +87,7 @@ extension IconDescriptor {
     /// object's — in a square of `pictureSide` points, Xcode's attachment's layout size.
     @MainActor
     public func inlineImage(symbolConfiguration: NSImage.SymbolConfiguration, pictureSide: CGFloat) -> NSImage {
-        let icon: RuntimeSourcePicker.Icon
+        let icon: ToolbarPopoverPicker.Icon
         if case .runtimeEngine(let engineID) = self {
             @Dependency(\.runtimeEngineIconProvider) var runtimeEngineIconProvider
             icon = runtimeEngineIconProvider.sourcePickerIcon(forEngineID: engineID)
@@ -98,7 +98,7 @@ extension IconDescriptor {
     }
 
     /// `icon` at the start of a line of text: a symbol configured, a picture in the square.
-    static func inlineImage(for icon: RuntimeSourcePicker.Icon, symbolConfiguration: NSImage.SymbolConfiguration, pictureSide: CGFloat) -> NSImage {
+    static func inlineImage(for icon: ToolbarPopoverPicker.Icon, symbolConfiguration: NSImage.SymbolConfiguration, pictureSide: CGFloat) -> NSImage {
         switch icon {
         case .symbol(let symbol):
             // `withSymbolConfiguration(_:)` replaces the configuration rather than adding to it, so

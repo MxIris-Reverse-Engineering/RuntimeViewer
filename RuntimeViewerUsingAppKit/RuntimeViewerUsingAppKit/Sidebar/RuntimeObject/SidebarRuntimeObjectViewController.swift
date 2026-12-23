@@ -49,6 +49,8 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
     /// action. The anchor of the scope popover — see `filterScopeAnchorView`.
     private weak var filterScopeButton: NSButton?
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures the filter bar's token field and reports its filter. The
     /// list and bookmark pages share one list of recent filters.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: imageLoadedView.filterField, recentFiltersGroup: .runtimeObjectList)
@@ -90,6 +92,11 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
 
         tabView = NSTabView()
 
@@ -214,7 +221,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 imageNotLoadedView.loadImageButton.rx.click.asSignal(),
                 imageLoadErrorView.loadImageButton.rx.click.asSignal(),
             ).merge(),
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             isSearchCaseSensitive: imageLoadedView.matchCaseButton.rx.state.asDriver().map { $0 == .on },
             runtimeObjectCounterpartRequested: counterpartRequestedRelay.asSignal(),
             runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal(),

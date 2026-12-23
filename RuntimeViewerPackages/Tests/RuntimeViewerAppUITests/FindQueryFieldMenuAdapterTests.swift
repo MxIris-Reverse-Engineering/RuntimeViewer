@@ -1,7 +1,7 @@
 import AppKit
 import AppKitPlus
 import Foundation
-import RuntimeViewerArchitectures
+import IDEKit
 import Testing
 @testable import RuntimeViewerAppCore
 @testable import RuntimeViewerAppUI
@@ -20,9 +20,9 @@ struct FindQueryFieldMenuAdapterTests {
         FindQuery(mode: .members, text: "frame", memberMatchStyle: .matchingWord, scope: .currentImage),
     ]
 
-    private func makeAdapter() -> (NSFindPatternSearchField, FindQueryFieldMenuAdapter) {
+    private func makeAdapter() -> (NSFindPatternSearchField, FindQueryFieldMenuAdapter<FindQuery>) {
         let queryField = NSFindPatternSearchField(frame: NSRect(x: 0, y: 0, width: 240, height: 22))
-        let adapter = FindQueryFieldMenuAdapter(queryField: queryField)
+        let adapter = FindQueryFieldMenuAdapter<FindQuery>(queryField: queryField)
         return (queryField, adapter)
     }
 
@@ -41,8 +41,8 @@ struct FindQueryFieldMenuAdapterTests {
         let (queryField, adapter) = makeAdapter()
         defer { withExtendedLifetime(adapter) {} }
 
-        #expect((queryField.delegate as AnyObject?) === adapter)
-        #expect(adapter.menu(for: queryField) != nil)
+        let delegate = queryField.delegate as? any NSFilterSearchFieldDelegate
+        #expect((delegate?.menu?(for: queryField) ?? nil) != nil)
     }
 
     @Test("with no recent queries the menu is Insert Pattern and the dimmed Recent Queries title, in Xcode's 10-point font")
@@ -52,7 +52,7 @@ struct FindQueryFieldMenuAdapterTests {
 
         let menu = adapter.makeMenu()
         #expect(titles(of: menu) == ["Insert Pattern", "-", "Recent Queries"])
-        #expect(menu.font.pointSize == FindQueryFieldMenuAdapter.menuFontSize)
+        #expect(menu.font.pointSize == FindQueryFieldMenuAdapter<FindQuery>.menuFontSize)
         let insertPatternItem = try #require(menu.items.first)
         #expect(insertPatternItem.action == #selector(NSFindPatternSearchField.insertPattern(_:)))
         #expect((insertPatternItem.target as AnyObject?) === queryField)
@@ -66,7 +66,7 @@ struct FindQueryFieldMenuAdapterTests {
 
         queryField.allowsPatternInsertion = false
         #expect(titles(of: adapter.makeMenu()) == ["Recent Queries"])
-        adapter.recentQueries = Self.recentQueries
+        adapter.recentQueries = Self.recentQueries.map(FindRecentQueryItem.init)
         #expect(titles(of: adapter.makeMenu()).first == "Recent Queries")
     }
 
@@ -75,7 +75,7 @@ struct FindQueryFieldMenuAdapterTests {
         let (_, adapter) = makeAdapter()
         defer { withExtendedLifetime(adapter) {} }
 
-        adapter.recentQueries = Self.recentQueries
+        adapter.recentQueries = Self.recentQueries.map(FindRecentQueryItem.init)
         let menu = adapter.makeMenu()
         #expect(titles(of: menu) == [
             "Insert Pattern", "-", "Recent Queries",
@@ -86,7 +86,7 @@ struct FindQueryFieldMenuAdapterTests {
         let recentQueryItems = Array(menu.items[3 ... 4])
         #expect(recentQueryItems.map(\.indentationLevel) == [1, 1])
         #expect(recentQueryItems.map { $0.attributedTitle?.string } == recentQueryItems.map(\.title))
-        #expect(recentQueryItems.allSatisfy { ($0.attributedTitle?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == FindQueryFieldMenuAdapter.menuFontSize })
+        #expect(recentQueryItems.allSatisfy { ($0.attributedTitle?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == FindQueryFieldMenuAdapter<FindQuery>.menuFontSize })
     }
 
     @Test("choosing a recent query puts its term in the field and reports the whole query")
@@ -95,11 +95,10 @@ struct FindQueryFieldMenuAdapterTests {
         defer { withExtendedLifetime(adapter) {} }
 
         var chosenQueries: [FindQuery] = []
-        let subscription = adapter.recentQuerySelected.emitOnNext { chosenQueries.append($0) }
-        defer { subscription.dispose() }
+        adapter.onSelectRecentQuery = { chosenQueries.append($0) }
 
         queryField.stringValue = "being typed"
-        adapter.recentQueries = Self.recentQueries
+        adapter.recentQueries = Self.recentQueries.map(FindRecentQueryItem.init)
         let menu = adapter.makeMenu()
         try choose(menu.items[4])
         #expect(chosenQueries == [Self.recentQueries[1]])
@@ -112,10 +111,9 @@ struct FindQueryFieldMenuAdapterTests {
         defer { withExtendedLifetime(adapter) {} }
 
         var clearCount = 0
-        let subscription = adapter.clearRecentQueriesSelected.emitOnNext { clearCount += 1 }
-        defer { subscription.dispose() }
+        adapter.onClearRecentQueries = { clearCount += 1 }
 
-        adapter.recentQueries = Self.recentQueries
+        adapter.recentQueries = Self.recentQueries.map(FindRecentQueryItem.init)
         let menu = adapter.makeMenu()
         try choose(try #require(menu.items.last))
         #expect(clearCount == 1)

@@ -35,9 +35,9 @@ The apps' application layer is two targets and a facade
   no view (`DocumentState`'s selection router, `AppRoute`'s `UnimplementedRouter`), allowed line by line in
   `AppCoreBoundaryTests`.
 - **`RuntimeViewerAppUI/`** holds the UI glue: the adapters that set up AppKit and AppKitPlus controls
-  (`NavigatorTextFilterFieldAdapter`, the Find page's and the runtime source picker's), the jump bar's
-  path items, the toolbar activity views' state made from RuntimeViewerAppCore's `ToolbarActivity`
-  (`ToolbarActivityState.init(_:)`), `FindResultsPresentation.apply(to:)`,
+  — what they show and where they keep it, over IDEKit's adapters, which drive the controls: the filter
+  fields' recent filters (`AppDefaultsFilterFieldStateStore`), the Find page's path and recent queries, the
+  runtime source picker's list — the jump bar and its path items, `FindResultsPresentation.apply(to:)`,
   the coordinator that opens the app's own windows (on the iOS family a router that presents the settings over
   the window in front, `App/AppRouter+UIKit.swift`), the transitions that drive AppKitPlus's navigation
   controller (`Base/Transition+Navigation.swift`), the Find query field's content as a `FindQueryTerm` and
@@ -48,8 +48,11 @@ The apps' application layer is two targets and a facade
   product and import this one module. Put no code in it. Package code and tests import the target they
   use, not the facade.
 
-**RuntimeViewerAppCore depends on no UI library**: not on RuntimeViewerUI or RuntimeViewerSettingsUI, not on
-UIFoundation, SFSymbols or AppKitPlus, and neither does RuntimeViewerArchitectures beneath it. What it took
+**RuntimeViewerAppCore depends on no UI library**, and takes the window shell's models from one that is none:
+`IDEKitCore` — the editor area, the activity reports, the navigators' text filter, `RowText` — which it
+re-exports, so a file that imports RuntimeViewerAppCore or RuntimeViewerApplication sees them. It never takes
+`IDEKit`, the same package's views, nor RuntimeViewerUI, RuntimeViewerSettingsUI, UIFoundation, SFSymbols or
+AppKitPlus, and neither does RuntimeViewerArchitectures beneath it. What it took
 from them it has of its own: `SystemSymbol` naming the system symbols it shows, and the Find query
 field's content as data: `FindQueryTerm` and `FindPattern`, with AppKitPlus's rules for the regular
 expression a term makes and for its property list rewritten in `FindQueryTerm.swift`. **A change to those
@@ -63,7 +66,7 @@ target import any module the same build compiles, declared or not. It reads Runt
 and line:
 
 1. an import of a UI library: `RuntimeViewerUI`, `RuntimeViewerSettingsUI`, `RuntimeViewerAppUI`,
-   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, SFSymbols, `AppKitNavigation`,
+   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, IDEKit, SFSymbols, `AppKitNavigation`,
    `UIKitNavigation`, or a module of UIFoundation other than `UIFoundationSettings`;
 2. a type that inherits from `NSResponder`, `UIResponder`, a CocoaCoordinator or XCoordinator coordinator
    class, or an `NS` / `UI` class whose name ends in `View`, `ViewController`, `Window`, `WindowController`,
@@ -119,10 +122,10 @@ and its asset catalog, `Resources/Symbols.xcassets` of RuntimeViewerAppUI (the i
 Xcode, kept as version 6 templates so that macOS 15 reads them), live there too; `SystemSymbolTests` and
 `CustomSymbolTests` in RuntimeViewerAppUITests load every case.
 
-**A row's text is `RowText` — runs of roles, not fonts and colours** (`Presentation/RowText.swift`): the
+**A row's text is `RowText` — runs of roles, not fonts and colours** (IDEKitCore's, re-exported here): the
 name, a subtitle, what a filter did or did not match, a Find hit's line, an unresolved row; with the point
 size the row is drawn at where it has one. The view draws it in its list's style,
-`rowText.attributedString(in: .list)` or `.findResult(metrics)` (AppUI's `Presentation/RowText+AttributedString.swift`):
+`rowText.attributedString(in: .list)` or `.findResult(metrics)` (IDEKit's `RowTextStyle`; for the iOS family AppUI's `Presentation/RowText+AttributedString.swift`):
 the list style is attribute for attribute what `NSAttributedString(rowText:fontSize:color:)` makes
 (`RowTextAttributedStringTests`), and the Find style takes its fonts and colours from `FindResultCellStyle`,
 which lives in AppUI with the Xcode colours of `Find/Results/NSColor+Xcode.swift`. A Find row's sizes — the

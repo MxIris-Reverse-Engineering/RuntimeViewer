@@ -10,4 +10,4 @@ import RuntimeViewerUI
 /// controller's view lies inside the sidebar's `NSGlassEffectView`, or its `NSVisualEffectView`
 /// before macOS 26), so the sliding page shows the glass itself rather than the other page.
 /// Background: `Documentations/ResolvedIssues/2026-09-18-sidebar-transition-backdrop-glass-replica.md`.
-final class SidebarNavigationController: BaseNavigationController {}
+final class SidebarNavigationController: IDENavigationController {}

@@ -30,13 +30,13 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
     let documentState: DocumentState
 
     /// The editor pane this coordinator shows the content of: one coordinator per pane.
-    let editorPaneID: EditorPane.ID
+    let editorPaneIdentifier: EditorPaneIdentifier
 
     private var currentScene: Scene = .initial
 
     private lazy var placeholderViewController: ContentPlaceholderViewController = {
         let viewController = ContentPlaceholderViewController()
-        let viewModel = ContentPlaceholderViewModel(documentState: documentState, router: self, editorPaneID: editorPaneID)
+        let viewModel = ContentPlaceholderViewModel(documentState: documentState, router: self, editorPaneIdentifier: editorPaneIdentifier)
         viewController.setupBindings(for: viewModel)
         viewController.loadViewIfNeeded()
         return viewController
@@ -106,9 +106,9 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
     /// stream).
     private var boundEntry: NavigationEntry?
 
-    init(documentState: DocumentState, editorPaneID: EditorPane.ID) {
+    init(documentState: DocumentState, editorPaneIdentifier: EditorPaneIdentifier) {
         self.documentState = documentState
-        self.editorPaneID = editorPaneID
+        self.editorPaneIdentifier = editorPaneIdentifier
         super.init(rootViewController: .init(nibName: nil, bundle: nil), initialRoute: .placeholder)
         followFrameworkLoadPage()
     }
@@ -128,7 +128,7 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
         case .image(let imagePath):
             return enterImageScene(for: imagePath, forceRebind: true)
         case .back:
-            switch documentState.editorArea[editorPaneID]?.activeTab.currentEntry?.content {
+            switch documentState.editorArea[editorPaneIdentifier]?.activeTab.currentEntry?.content {
             case .object(let object, _)?:
                 return enterTextScene(for: object, forceRebind: false)
             case .image(let imagePath)?:
@@ -149,7 +149,7 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
             let startPageViewModel = ContentPlaceholderViewModel(
                 documentState: documentState,
                 router: self,
-                editorPaneID: editorPaneID,
+                editorPaneIdentifier: editorPaneIdentifier,
                 recentItemsSource: .objects(ofImageAt: imagePath)
             )
             imageStartPageViewController.setupBindings(for: startPageViewModel)
@@ -190,7 +190,7 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
             .subscribeOnNext { [weak self] _ in
                 guard let self else { return }
                 guard currentScene == .placeholder || currentScene == .frameworkLoad,
-                      documentState.editorArea[editorPaneID]?.activeTab.currentEntry == nil
+                      documentState.editorArea[editorPaneIdentifier]?.activeTab.currentEntry == nil
                 else { return }
                 trigger(.placeholder)
             }
@@ -219,11 +219,11 @@ final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition>
         }
         // The router has put the entry on the pane's active tab before the route got here; its
         // language is the one the object is to be shown in.
-        let interfaceLanguage = documentState.editorArea[editorPaneID]?.activeTab.currentEntry.flatMap { $0.object == runtimeObject ? $0.interfaceLanguage : nil }
+        let interfaceLanguage = documentState.editorArea[editorPaneIdentifier]?.activeTab.currentEntry.flatMap { $0.object == runtimeObject ? $0.interfaceLanguage : nil }
         let entry = NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage)
         guard forceRebind || boundEntry != entry else { return didReplaceViewController }
         boundEntry = entry
-        let viewModel = ContentTextViewModel(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneID: editorPaneID, documentState: documentState, router: self)
+        let viewModel = ContentTextViewModel(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneIdentifier: editorPaneIdentifier, documentState: documentState, router: self)
         textViewController.setupBindings(for: viewModel)
         textViewController.loadViewIfNeeded()
         return didReplaceViewController

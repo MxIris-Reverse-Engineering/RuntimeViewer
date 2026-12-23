@@ -64,7 +64,7 @@ public struct NavigationHistorySnapshot: Hashable, Sendable {
 
     /// Every step of `history`, oldest first, and the step on screen (`-1` for a tab that has shown
     /// nothing).
-    public init(history: NavigationHistory) {
+    public init(history: RuntimeNavigationHistory) {
         self.init(
             items: history.entries.enumerated().map { entryIndex, entry in
                 NavigationHistoryItem(entry: entry, index: entryIndex)

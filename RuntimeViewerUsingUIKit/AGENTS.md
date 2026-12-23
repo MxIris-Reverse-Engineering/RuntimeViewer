@@ -67,11 +67,12 @@ yourself**: change the history with a route, and the screen follows it.
 - **The content column's navigation stack is the active tab's history**, a page per step from the first
   through the one on screen (`NavigationStackStep.steps(showing:)`). An empty tab is one placeholder page, and
   so, until the image page comes to iOS, is a step showing an image. After every route,
-  `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out AppCore's
+  `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out IDEKitCore's
   `NavigationStackChange` — push one page, pop to one, or keep the common bottom and replace the rest
   (animated within a tab, not across tabs). An explicit opening (`SelectionRoute.rebuildsTopPage`: `.open`,
-  `.selectAtRoot`) rebuilds the top page even when it shows that step already, without animation, as the
-  Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
+  `.selectAtRoot`) rebuilds the top page even when it shows that step already — without animation when the
+  step is on top, animated when it lies below other pages, which go with the page it replaces — as the
+  Mac's content coordinator binds anew, so opening it again retries a failed interface and reveals a Find
   hit; the highlight goes to the top page only. It acts
   on the navigation controller that actually holds the pages — its own, which a collapsed split view puts on
   the sidebar's stack whole (iOS 26 and 27 nest the content navigation controller, its own bar hidden off screen,
@@ -107,7 +108,7 @@ yourself**: change the history with a route, and the screen follows it.
   at the end, so the items beside it stay put. There is no Back item of our own.
 - **The pane's tabs are a tab strip under the navigation bar**, as the Mac's pane has its tab bar (proposal
   `ios-editor-tab-strip`): RuntimeViewerUI's `TabStripView`, set up by RuntimeViewerAppUI's
-  `EditorTabStripAdapter` and measured by AppCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
+  `EditorTabStripAdapter` and measured by IDEKitCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
   some pane has a second tab (`isTabBarHidden`) — and then every page's `additionalSafeAreaInsets.top` is
   its height, which `ContentNavigationController` sets as pages are pushed or replaced (XCoordinator holds
   the navigation controller's delegate, so the controller overrides `pushViewController` and

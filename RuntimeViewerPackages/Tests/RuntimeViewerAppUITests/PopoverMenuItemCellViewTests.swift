@@ -1,4 +1,5 @@
 import AppKit
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 
@@ -6,11 +7,11 @@ import Testing
 /// where the checkmark, the icon and the title go, and how the filter's match shows (proposal
 /// `0070-xcode-style-runtime-source-picker`; spec in `/Volumes/RE/Xcode/27.2-27B52/README.md`, "The
 /// scheme picker's popover", §3).
-@Suite("RuntimeSourcePopoverCellView")
+@Suite("PopoverMenuItemCellView")
 @MainActor
-struct RuntimeSourcePopoverCellViewTests {
-    private static func makeCellView(isChecked: Bool = true) -> RuntimeSourcePopoverCellView {
-        let cellView = RuntimeSourcePopoverCellView()
+struct PopoverMenuItemCellViewTests {
+    private static func makeCellView(isChecked: Bool = true) -> PopoverMenuItemCellView {
+        let cellView = PopoverMenuItemCellView()
         cellView.title = "My Mac"
         cellView.icon = NSImage(size: NSSize(width: 32, height: 32))
         cellView.isChecked = isChecked
