@@ -61,7 +61,7 @@
 
 ## 提议方案
 
-先让 IDEKit 发出能给 iOS 用的小版本，再在本仓库由下往上换：模型、纯视图、工具栏、适配器、标签容器。每一步都能单独编译和验收。
+先让 IDEKit 发出能给 iOS 用的小版本，再在本仓库由下往上换：模型分两步，各自能单独编译；纯视图、工具栏、适配器与标签容器（步骤 4–7）放在同一个提交里，按步验收。`RuntimeViewerUI` 一旦再导出 `IDEKit`，`RuntimeViewerAppUI` 里同名的适配器立刻有歧义，拆开就编不过。
 
 规则：
 
@@ -72,7 +72,7 @@
 - **本仓库专有的逻辑写成扩展或薄封装**：打开对象、取当前对象、标签图标、跳转栏的复制路径菜单、活动文案、来源选择器的内容，都留在原来的模块。
 - **适配器的闭包接到已有的 relay**：视图控制器本来就用 relay 把输入交给 ViewModel，闭包里转发即可，不为每个适配器再包一层 Rx。
 - **最近过滤仍存在原处**：实现一个读写 `AppDefaults.navigatorFilterFieldStates` 的 `FilterFieldStateStoring`，分组名不变，已有记录照常读取。
-- **测试留在本仓库。** 库自己的用例太少，不足以替代。现有套件只改名字，先在库的实现上跑通；只有依赖库内部成员、而库里已有同一用例的才删，逐条写进证据。
+- **测试留在本仓库。** 库自己的用例太少，不足以替代。现有套件只改名字与调用方式，断言不改；要用到库内部成员的，经 `@testable import IDEKit` 访问，它对 `package` 级成员同样有效。
 - **IDEKit 从已推送的 `main` 发 `0.1.1`**，只含平台声明与文档清理，不带那两个还没推送的功能。
 - **公开放在最后。** 开发期间用现有权限取私有仓库；合进 `next` 之前才转为公开，转之前再扫一遍密钥与内部信息。
 
@@ -166,7 +166,8 @@
 |---|---|---|---|---|
 | `CoreTests/`、`UITests/` 里针对上述类型的 34 个套件与其余用到它们的套件 | 修改 | 换名字与构造方式，断言不改 | 证明换实现没有改变行为 | 2–7 |
 | `CoreTests/NavigationStackChangeTests.swift` | 修改 | 加「退回已有页并要求重建时换掉顶页」 | 唯一一条规则变化 | 2 |
-| `UITests/TabSwitcherBarSafeAreaTests.swift` | 修改 | 加「切换条的底板是 `ScrollPocketBarView`」 | 看住 trait 漏配 | 7 |
+| `UITests/TabSwitcherBarSafeAreaTests.swift` | 修改 | 夹具从手搭的仿制品换成库的 `NavigatorTabViewController`；加「切换条的底板是 `ScrollPocketBarView`」 | 直接测真正在用的类；看住 trait 漏配 | 7 |
+| `UITests/NavigatorTextFilterFieldAdapterTests.swift` | 修改 | 加「旧版本存下的最近过滤照常读取」 | 存取换了实现 | 6 |
 | `CoreTests/EditorAreaRoutingTests.swift` | 修改 | 重新打开同一对象、内容形态不同时原地刷新，仍有用例覆盖 | `hasSameContent` 换了位置 | 2 |
 | 根 `AGENTS.md`、`RuntimeViewerPackages/Sources/AGENTS.md`、`RuntimeViewerPackages/Tests/AGENTS.md`、`RuntimeViewerUsingAppKit/AGENTS.md`、`RuntimeViewerUsingUIKit/AGENTS.md`、`Documentations/Glossary.md` | 修改 | 类型名与所在库；IDEKit 的版本下限与理由；「看着能删其实不能删」的说明改为指向 IDEKit 的回归契约 | 规则引用了这些类型 | 2–8 |
 | `Documentations/Evolutions/README.md`、`Documentations/README.md` | 修改 | 登记本提案 | 索引 | 8 |
@@ -392,11 +393,11 @@ let input = Input(tabSelected: tabSelectedRelay.asSignal(), …)
 
 ## 落地步骤
 
-1. **IDEKit 发 `0.1.1`** —— 「IDEKit 仓库」一表里步骤 1 的各行，从它已推送的 `main` 切分支做
+1. （已完成）**IDEKit 发 `0.1.1`** —— 「IDEKit 仓库」一表里步骤 1 的各行，从它已推送的 `main` 切分支做
    - 依赖：无
    - 行为：`IDEKitCore` 能给 iOS、tvOS、visionOS 编译；macOS 的产物与 `0.1.0` 相同；当前文件里搜不到本机路径、私有项目名与私有仓库名
    - 验收：分别为 iOS 与 visionOS 模拟器编 `IDEKitCore`，再在 macOS 跑全部测试 → 退出码都是 0；`git grep` 三类字样 → 没有输出；标签 `0.1.1` 指向远端 `main`
-   - 证据：
+   - 证据：在提交 `b3d77d2` 上，默认与关闭 `AppleInternal` 两种配置的 `swift test` 退出码都是 0，各 50 个用例通过；`IDEKitCore` 为 iOS、visionOS、tvOS 模拟器与 Mac Catalyst 编译，四次退出码都是 0。当前文件里搜本机路径、私有名称与密钥样式，没有结果。标签 `0.1.1` 与远端 `main` 都指向这个提交。
 2. **接入依赖，换编辑区模型** —— 「依赖」一表里步骤 2 的各行，「模型」一表里步骤 2 的各行
    - 依赖：步骤 1
    - 行为：打开、关闭、移动、切换标签与分栏的结果不变；重新打开同一对象、内容形态不同时原地刷新；iOS 退回已有页并要求重建时换掉顶页；AppCore 引入 `IDEKit` 会被边界测试拦下
@@ -464,3 +465,5 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | 2026-12-23 | 现有测试不随代码删除 | IDEKit 自己的用例少得多，删掉会失去覆盖 |
 | 2026-12-23 | 用户批准，开始实现 | 包括修改 IDEKit 并发布 `0.1.1`，以及验收通过后、合进 `next` 之前把它转为公开仓库 |
 | 2026-12-23 | 可选工序：每步在当前会话里做，不交给 subagent | 新旧代码的对比都已在会话与提案里，多数步骤是换名字与删文件 |
+| 2026-12-23 | 步骤 4–7 合成一个提交 | 再导出 `IDEKit` 之后，`RuntimeViewerAppUI` 与 App 里同名的适配器、标签容器会报歧义，不能分批编译 |
+| 2026-12-23 | 测试用 `@testable import IDEKit` | 库的可测入口多为 `package` 级；这样现有用例不必删减 |

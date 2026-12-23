@@ -247,6 +247,24 @@ struct NavigatorTextFilterFieldAdapterTests {
         #expect(try recentFilters(in: secondFilterField.encodedState) == [["!Controller"], ["NS*"]])
     }
 
+    /// Every version up to 3.0 wrote a field's `encodedState` into `AppDefaults` itself, under these keys.
+    @Test("the recent filters an earlier version saved are read under the keys it saved them under")
+    func readsWhatEarlierVersionsSaved() throws {
+        #expect(RecentFiltersGroup.allCases.map(\.rawValue) == ["imageList", "runtimeObjectList", "findResults", "report"])
+        let earlierFilterField = NSFilterTokenField(frame: NSRect(x: 0, y: 0, width: 240, height: 22))
+        earlierFilterField.recentFiltersEnabled = true
+        earlierFilterField.filterTokens = tokens(Self.beginsWithNS)
+        earlierFilterField.filterTokens = tokens(Self.excludingController)
+        let appDefaults = AppDefaults.isolated()
+        appDefaults.navigatorFilterFieldStates["runtimeObjectList"] = earlierFilterField.encodedState
+
+        let (filterField, adapter) = makePage(appDefaults: appDefaults)
+        defer { withExtendedLifetime(adapter) {} }
+
+        #expect(filterField.filterTokens.isEmpty)
+        #expect(try recentFilters(in: filterField.encodedState) == [["!Controller"], ["NS*"]])
+    }
+
     @Test("Clear Recents, which the field does not report, is saved after the menu action")
     func clearRecentsIsSavedAfterTheMenuAction() async throws {
         let appDefaults = AppDefaults.isolated()
