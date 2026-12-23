@@ -16,8 +16,8 @@ The application layer has two test targets and a library they share
   `NSIconRuntimeObjectIconRendererTests`), `RuntimeViewerUI`'s views, and what `RuntimeViewerAppCore` rewrote
   from a UI library checked against that library (`FindPatternParityTests`, `RowTextAttributedStringTests`).
   The window's shell is IDEKit's, and its suites stay here as well: IDEKit's own tests are far fewer. They
-  reach its `package` members through `@testable import IDEKit`, the one third-party module tests import so:
-  the builds that make third-party packages optimized turn testability off for the rest of them
+  reach its `package` members through `@testable import IDEKit`, which needs an exception of its own: the
+  builds that make third-party packages optimized turn testability off for them
   (`Configurations/OptimizedDependencies.xcconfig`, `Tuist/Package.swift`).
 - **`RuntimeViewerAppTestingSupport`** (`Tests/RuntimeViewerAppTestingSupport`) holds what both use:
   `ViewModelTestEnvironment`, `TestRuntimeEngine`, the fixtures, waiting on Rx, `pollUntil`,

@@ -25,7 +25,7 @@
 | ID | 发现 | 严重度 | 复现 | 处理 |
 |---|---|---|---|---|
 | IWS.8 (`R2-1`) | 六处过滤框丢了 0.2 秒的键入停顿，每按一个键就过滤一次：IDEKit 的 `NavigatorTextFilterFieldAdapter` 在 `controlTextDidChange(_:)` 里读 `encodedState`，编辑中读它会让过滤框当场上报 | 一般 | 能：在过滤框里连打四个字符，停顿之前已有上报。`next` 上没有 | 已修：IDEKit `0.1.2` 删掉这个方法。回归测试：本仓库 `NavigatorTextFilterFieldAdapterTests.typingIsReportedAfterAPause`、IDEKit 的 `navigatorTextFilterFieldAdapterReportsTypingAfterAPause`（都是修前红，修后绿）。两个仓库里没有第二处同类写法 |
-| IWS.9 (`R2-2`) | Tuist 的 `RuntimeViewer Tests` 编不过：第三方包在 Debug 下默认没有可测性，而界面测试用 `@testable import IDEKit` | 一般 | 能：按 `TuistDevelopment.md` 编这个 scheme。`next` 上没有 | 已修：`Configurations/OptimizedDependencies.xcconfig` 与 `Tuist/Package.swift` 给 IDEKit 在 Debug 下保留可测性；编译这个 scheme 通过 |
+| IWS.9 (`R2-2`) | Tuist 的 `RuntimeViewer Tests` 编不过：第三方包在 Debug 下默认没有可测性，而界面测试用 `@testable import IDEKit` | 一般 | 能：按 `TuistDevelopment.md` 编这个 scheme。`next` 上这个 scheme 也编不过，但原因是另一处：`RuntimeViewerCoreTests` 从 2026-12-10 起用 `@testable import ObjCIndexing`；IDEKit 这一处是本分支带来的 | 已修：`Configurations/OptimizedDependencies.xcconfig` 与 `Tuist/Package.swift` 给 IDEKit 在 Debug 下保留可测性。`ObjCIndexing` 那处不在这次修：给索引库开可测性会影响 Debug 下的优化，列进提案后续项 |
 | IWS.10 (`R2-3`) | 提案有三处与实现对不上：进度环转速叠加在本应用里遇不到、标签容器载入时的默认选中项没列、`RuntimeViewerCommandLine` 的锁文件没有换 `originHash` | 建议 | 能：对照代码 | 已修：改提案 |
 | IWS.11 (`R2-4`) | 界面测试怎么用 `@testable import IDEKit` 只写在提案里，`RuntimeViewerPackages/Tests/AGENTS.md` 没有 | 建议 | 能：读该文件 | 已修：补进该文件 |
 

@@ -78,7 +78,8 @@ Background: proposal `optimized-debug-dependencies`.
 - **One third-party target stays testable**: IDEKit, optimized like the rest. `RuntimeViewerAppUITests`
   reads the `package` members of the window's shell through `@testable import IDEKit`, so without the
   exception — here and in `testableDependencyTargets` in `Tuist/Package.swift` — it does not build in the
-  Tuist workspace.
+  Tuist workspace. RuntimeViewerCoreTests imports MachOObjCSection's `ObjCIndexing` the same way and has no
+  such exception, so the `RuntimeViewer Tests` scheme there does not build as a whole.
 - **Release and Distribution are untouched**: every line is conditioned on `[config=Debug*]`, which
   for a package target matches the package's own `Debug`. `ArchiveScript.sh` does not pass the file.
 - **The Tuist workspace** gets the same result from `Tuist/Package.swift` (the entries of
