@@ -212,7 +212,7 @@ struct ToolbarPopoverPickerTests {
         #expect(changes == [.wantedWidth, .wantedWidth])
     }
 
-    @Test("Accessibility sees a pop-up button named Runtime Source, valued with the title")
+    @Test("Accessibility sees a pop-up button with the name it was given, valued with the title")
     func accessibilitySeesAPopUpButton() {
         let picker = Self.makePicker(style: .activityView, title: "iPhone")
 

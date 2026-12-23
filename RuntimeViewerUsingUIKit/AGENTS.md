@@ -67,11 +67,12 @@ yourself**: change the history with a route, and the screen follows it.
 - **The content column's navigation stack is the active tab's history**, a page per step from the first
   through the one on screen (`NavigationStackStep.steps(showing:)`). An empty tab is one placeholder page, and
   so, until the image page comes to iOS, is a step showing an image. After every route,
-  `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out AppCore's
+  `ContentCoordinator.synchronize(after:)` compares the pages with the steps and carries out IDEKitCore's
   `NavigationStackChange` — push one page, pop to one, or keep the common bottom and replace the rest
   (animated within a tab, not across tabs). An explicit opening (`SelectionRoute.rebuildsTopPage`: `.open`,
-  `.selectAtRoot`) rebuilds the top page even when it shows that step already, without animation, as the
-  Mac's content coordinator binds anew — so opening it again retries a failed interface and reveals a Find
+  `.selectAtRoot`) rebuilds the top page even when it shows that step already — without animation when the
+  step is on top, animated when it lies below other pages, which go with the page it replaces — as the
+  Mac's content coordinator binds anew, so opening it again retries a failed interface and reveals a Find
   hit; the highlight goes to the top page only. It acts
   on the navigation controller that actually holds the pages — its own, which a collapsed split view puts on
   the sidebar's stack whole (iOS 26 and 27 nest the content navigation controller, its own bar hidden off screen,

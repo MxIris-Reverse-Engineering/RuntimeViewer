@@ -47,8 +47,7 @@ struct EditorTabBarAdapterTests {
         RuntimeTabBarSnapshot(items: [row(firstTabIdentifier, "First"), row(secondTabIdentifier, "Second"), row(thirdTabIdentifier, "Third")], activeIndex: 1)
     }
 
-    /// Every element `signal` emits from now on, read after the fact.
-    /// Records what `install` hands its closure to reports.
+    /// Everything reported from now on to the closure `install` sets, read after the fact.
     private func record<Element>(_ install: (@escaping (Element) -> Void) -> Void) -> () -> [Element] {
         let recorded = Recorded<Element>()
         install { recorded.elements.append($0) }

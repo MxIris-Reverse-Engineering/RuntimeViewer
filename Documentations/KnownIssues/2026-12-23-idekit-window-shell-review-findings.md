@@ -28,3 +28,17 @@
 | IWS.9 (`R2-2`) | Tuist 的 `RuntimeViewer Tests` 编不过：第三方包在 Debug 下默认没有可测性，而界面测试用 `@testable import IDEKit` | 一般 | 能：按 `TuistDevelopment.md` 编这个 scheme。`next` 上没有 | 已修：`Configurations/OptimizedDependencies.xcconfig` 与 `Tuist/Package.swift` 给 IDEKit 在 Debug 下保留可测性；编译这个 scheme 通过 |
 | IWS.10 (`R2-3`) | 提案有三处与实现对不上：进度环转速叠加在本应用里遇不到、标签容器载入时的默认选中项没列、`RuntimeViewerCommandLine` 的锁文件没有换 `originHash` | 建议 | 能：对照代码 | 已修：改提案 |
 | IWS.11 (`R2-4`) | 界面测试怎么用 `@testable import IDEKit` 只写在提案里，`RuntimeViewerPackages/Tests/AGENTS.md` 没有 | 建议 | 能：读该文件 | 已修：补进该文件 |
+
+## 第三轮（终轮）
+
+第一部分结论 `issues`：0 条严重、1 条一般、6 条建议。审查者中途误看到了前两轮清单，当时逐个对照已基本做完，除 `R3-7` 外都在那之前发现。以下修复没有再审，除两处测试里的文字外都是文档。
+
+| ID | 发现 | 严重度 | 复现 | 处理 |
+|---|---|---|---|---|
+| IWS.12 (`R3-1`) | iOS 内容栏的重建规则变了，`RuntimeViewerUsingUIKit/AGENTS.md` 仍写旧规则与旧的所在模块 | 一般 | 能：读该段 | 已修（没再审） |
+| IWS.13 (`R3-2`) | `RuntimeViewerUsingAppKit/AGENTS.md` 把胶囊排版规则指向 `ToolbarActivityView` 的文档注释，库里的注释没有这些规则 | 建议 | 能：对照两处 | 已修（没再审）：规则直接写进该文件 |
+| IWS.14 (`R3-3`) | IDEKit 的可测性例外没有写进 `Configurations/AGENTS.md` | 建议 | 能：读该文件 | 已修（没再审） |
+| IWS.15 (`R3-4`) | 旁白名称的用例改成自己传、自己比，App 漏传名称时没有测试会失败 | 建议 | 能：App 两处构造去掉参数，测试仍过 | 不修，只把用例名改准：名称是 App 给的常量，两处共用一个，App target 没有界面测试 |
+| IWS.16 (`R3-5`) | `EditorTabBarAdapterTests` 的辅助函数留着旧参数的说明 | 建议 | 能：读该函数 | 已修（没再审） |
+| IWS.17 (`R3-6`) | 提案的改动地图多列了三个没改的文件，两条被删的用例没记进决策日志 | 建议 | 能：对照 `git diff --name-only` | 已修（没再审） |
+| IWS.18 (`R3-7`) | iOS 停在更深的页、从侧栏重新选中底下那个对象时，换页动画可能是推入的方向 | 建议 | 推测：没有在模拟器上看过 | 不改，写进提案风险：看过实际动画再定 |

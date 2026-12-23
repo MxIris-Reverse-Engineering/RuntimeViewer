@@ -884,10 +884,13 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   A test of such a layer renders the real layer tree with `CARenderer` (`render(in:)` ignores compositing
   filters), as `TitleActivityIndicatorTests` does. Background:
   `Documentations/ResolvedIssues/2026-11-04-toolbar-progress-ring-track-drawn-dark.md`.
-- **With the picker, the capsule lays the text and the picker out by hand**, by Xcode 26's rules: the text
-  right-aligned, the picker given what the text leaves past a reserve, narrowed for the rest of the
-  activity once the text pushes it, widened on hover and frozen while its popover shows. The rules are
-  the doc comment of `ToolbarActivityView`; `ToolbarActivityViewLeadingPickerTests` pins them. Without a
+- **With the picker, the capsule lays the text and the picker out by hand**, by Xcode 26's rules, which
+  `ToolbarActivityViewLeadingPickerTests` pins. The text is right-aligned and told it has the room left once
+  the picker has been given `max(56, min(its wanted width, 20 % of the capsule))`; whatever the text does not
+  use goes to the picker, up to its wanted width and 6 points short of the text. Within one activity the
+  picker never widens again once the text has narrowed it; the activity, the capsule's width or the picker's
+  title changing starts over. A pointer over a narrowed picker widens it to its wanted width in 0.2 s, half a
+  second after the pointer leaves it narrows again, and while its popover shows it stays as it is. Without a
   picker the text stays left-aligned through constraints.
 - **The list is `RuntimeSourcePopoverAdapter`** (RuntimeViewerAppUI), which says what the rows are, over
   IDEKit's `NavigationPopoverAdapter`: AppKitPlus's `NSNavigationPopoverController`, set up as Xcode's path

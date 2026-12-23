@@ -79,7 +79,7 @@
 ### 风险
 
 - **`AppleInternal` 没传到 IDEKit。** 它是默认打开的 trait，漏掉不会报错，只会让标签切换条退化成普通底板、标题环失去混合效果。加一条测试看住切换条的底板类型；Tuist 的编译另查参数里有没有 `-DAppleInternal`。
-- **iOS 内容栏的重建规则变了。** 库的规则更合理：重新打开一个对象，本来就该重试或定位到命中的行。但它会让退回变成换页，需要在 iOS 上看一眼。
+- **iOS 内容栏的重建规则变了。** 库的规则更合理：重新打开一个对象，本来就该重试或定位到命中的行。但它会让退回变成换页，动画也可能是推入的方向而不是退回，需要在 iOS 上看一眼。
 - **公开之后推送的内容立刻可见。** 那 24 个没推送的提交里也有本机路径与私有项目名，推送前要按同一标准清理。记进 IDEKit 的规则文件，做那两个功能的会话会读到。
 - **控件从源码变成第三方依赖。** 调试时按优化编译，断点与变量查看不如以前；需要时用 `./RunScript.sh --unoptimized-dependencies`。
 
@@ -131,8 +131,8 @@
 | `Core/EditorArea/RuntimeTabIcon.swift` · `RuntimeTabIcon` | 新增 | 原 `TabBarItem.Icon` 与它的 `iconDescriptor`，加快照的构造 | 图标是业务类型 | 2 |
 | `Core/EditorArea/NavigationEntry.swift` | 修改 | 遵循 `EditorNavigationEntry` | 库靠它判断要不要原地刷新 | 2 |
 | `Core/EditorArea/SelectionRoute.swift` · `Destination` | 修改 | 改成 `EditorOpenDestination` 的别名，路由里的标识符换类型 | 同一组取值 | 2 |
-| `Core/` 的 `DocumentState`、`EditorPaneViewModel`、`EditorAreaViewModel`、`NavigationStackSynchronizationRequest`、`ContentRoute`、`ContentTextViewModel`、`ContentPlaceholderViewModel`、`MainViewModel`、`NavigationHistorySnapshot`、`DocumentState+OpenQuicklyItem` | 修改 | 换名字 | 调用点 | 2 |
-| `App/EditorArea/` 三个文件、`App/Content/ContentCoordinator.swift`、`App/Main/MainWindowController.swift`，`iOS/Content/` 六个文件、`iOS/EditorArea/EditorAreaCoordinator.swift`、`iOS/Main/MainCoordinator.swift`，`AppUI/EditorArea/EditorTabStripAdapter.swift` | 修改 | 换名字 | 调用点 | 2 |
+| `Core/` 的 `DocumentState`、`EditorPaneViewModel`、`EditorAreaViewModel`、`NavigationStackSynchronizationRequest`、`ContentTextViewModel`、`ContentPlaceholderViewModel`、`MainViewModel`、`NavigationHistorySnapshot` | 修改 | 换名字 | 调用点 | 2 |
+| `App/EditorArea/` 三个文件、`App/Content/ContentCoordinator.swift`、`App/Main/MainWindowController.swift`，`iOS/Content/` 六个文件、`iOS/EditorArea/EditorAreaCoordinator.swift`，`AppUI/EditorArea/EditorTabStripAdapter.swift` | 修改 | 换名字 | 调用点 | 2 |
 | `Core/Filtering/NavigatorTextFilter.swift`、`Core/Presentation/RowText.swift` | 删除 | 用 `IDEKitCore` 的 | 重复 | 3 |
 | `Core/Activity/` 的 `ActivityReport`、`ActivityRunTracker`、`ActivityReportSelector`、`ToolbarActivity` | 删除 | 用 `IDEKitCore` 的；`ToolbarActivity` 由 `ToolbarActivityState` 取代 | 重复 | 3 |
 | `Core/Activity/ReportCategory+ActivityText.swift` | 新增 | `ReportCategory` 遵循 `ActivityCategoryDescribing`，文案原样搬来；活动类型的特化别名 | 文案是业务 | 3 |
@@ -470,5 +470,6 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | 2026-12-23 | 步骤 4–7 合成一个提交 | 再导出 `IDEKit` 之后，`RuntimeViewerAppUI` 与 App 里同名的适配器、标签容器会报歧义，不能分批编译 |
 | 2026-12-23 | 测试用 `@testable import IDEKit` | 库的可测入口多为 `package` 级；这样现有用例不必删减 |
 | 2026-12-23 | 删掉「焦点栏不在分栏里就中止进程」一条用例 | 库的分栏字典只能由它自己改，外面造不出这个状态 |
+| 2026-12-23 | 删掉 `ToolbarActivityStateTests` 里两条用例 | 它们测的是两个活动状态类型之间的逐字段拷贝与相等性，两个类型合成一个之后不存在了 |
 | 2026-12-23 | IDEKit 再发 `0.1.2`，本仓库的下限跟到它 | 审查发现 `0.1.1` 的过滤框每按一个键就过滤一次；同一版带上最近查询菜单的修正。用户批准发布 |
 | 2026-12-23 | 转公开之前先删 IDEKit 远端两条没验收的功能分支 | 它们会随仓库一起公开，文档也没清理。本机的分支与工作树保留 |
