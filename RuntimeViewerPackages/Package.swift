@@ -206,9 +206,12 @@ let package = Package(
                 isRelative: true,
                 traits: uiFoundationTraits,
             ),
+            // 0.56.0 is the first release with the widgets RuntimeViewer used to keep its own copies of,
+            // 0.56.1 the first of those whose settings pages build for iOS, 0.56.2 the first whose navigator
+            // lists scrolled to their end are still there after another tab was up.
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.53.1",
+                from: "0.56.2",
                 traits: uiFoundationTraits,
             ),
         ),
@@ -230,10 +233,12 @@ let package = Package(
             ),
         ),
         
+        // UIKitPlus's types carry the `UI` prefix from 0.29.0 on, and `NSIconRuntimeObjectIconRenderer.swift`
+        // names them by it, so the iOS build needs that release or a later one.
         .package(
             remote: .package(
                 url: "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
-                from: "0.26.0",
+                from: "0.30.0",
             ),
         ),
 
@@ -587,8 +592,8 @@ let package = Package(
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundation", package: "UIFoundation"),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
-                // UIKitPlus is AppKitPlus built for UIKit, with the same type names: the object icons'
-                // NSIcon on iOS and visionOS.
+                // UIKitPlus is AppKitPlus built for UIKit, its types under the `UI` prefix: the object icons'
+                // `UIIcon` on iOS and visionOS.
                 .product(name: "UIKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: uikitPlusPlatforms)),
                 .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),

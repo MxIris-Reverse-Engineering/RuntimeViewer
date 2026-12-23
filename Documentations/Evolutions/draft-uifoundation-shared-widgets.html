@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 换用 UIFoundation 0.56.0 里的共享控件，删掉本仓库的重复实现</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+<!-- Page-specific rules (only for elements ProposalPage.css lacks, e.g. UI mockups) go in a separate <style> block here. -->
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 换用 UIFoundation 0.56.0 里的共享控件，删掉本仓库的重复实现</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-23</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-uifoundation-shared-widgets.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+<ol>
+<li><a href="#summary">摘要</a></li>
+<li><a href="#decide">要你定</a></li>
+<li><a href="#architecture">架构图</a></li>
+<li><a href="#interface">界面原型图</a></li>
+<li><a href="#map">改动地图</a></li>
+<li><a href="#plan">提议方案</a></li>
+<li><a href="#steps">落地步骤</a></li>
+<li><a href="#motivation">动机</a></li>
+<li><a href="#impact">影响</a></li>
+<li><a href="#design">详细设计</a></li>
+<li><a href="#research">调研</a></li>
+<li><a href="#results">实测结果</a></li>
+<li><a href="#follow-ups">后续项</a></li>
+<li><a href="#log">决策日志</a></li>
+</ol>
+</nav>
+
+<main class="content">
+<section id="summary">
+<h2>摘要</h2>
+<p>本仓库有 24 个文件、约 2600 行通用 AppKit 控件与工具，已经整理进公开库 UIFoundation 并随 <code>0.56.0</code> 发布，两边现在各有一份。这次把依赖升到 <code>0.56.2</code>，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。界面布局不变；用户能感到的是侧栏过滤的两处修正，以及设置文件被外部改动或改坏时的处理。iOS 与 visionOS 只跟着依赖改名，不换控件。</p>
+</section>
+<section id="decide">
+<h2>要你定</h2>
+<p>没有未决的问题。提案已批准，三个外观不同的旧控件保留不动。</p>
+</section>
+<section id="architecture">
+<h2>架构图</h2>
+<ul class="legend"><li><i class="swatch swatch-added"></i>新增</li><li><i class="swatch swatch-changed"></i>修改</li><li><i class="swatch swatch-removed"></i>删除</li><li><i class="swatch swatch-kept"></i>不变</li></ul><div class="figure"><svg viewBox="0 0 1000 540" role="img" aria-label="Where the types come from"><rect class="group" x="10" y="10" width="470" height="520" rx="10"/><text class="group-label" x="22" y="32">RuntimeViewer</text><text class="caption" x="22" y="68">RuntimeViewerUI/AppKit</text><rect class="group" x="540" y="10" width="450" height="440" rx="10"/><text class="group-label" x="552" y="32">UIFoundation 0.56.2</text><text class="caption" x="552" y="68">was 0.53.1</text><rect class="box-removed" x="25" y="86" width="440" height="44" rx="6"/><text class="strike" x="35" y="105">StatefulOutlineView, ContentLineNumberRulerView</text><text class="caption" x="35" y="121">HorizontalSeparatorView, SelfSizing*, buttons, benchmark</text><rect class="box-removed" x="25" y="160" width="440" height="32" rx="6"/><text class="strike" x="35" y="181">StackedHeightSharing</text><rect class="box-removed" x="25" y="222" width="440" height="44" rx="6"/><text class="strike" x="35" y="241">NSEvent+ListKeys, NSAppearance+Vibrancy</text><text class="caption" x="35" y="257">ApplicationIconMask</text><rect class="box-removed" x="25" y="296" width="440" height="44" rx="6"/><text class="strike" x="35" y="315">NavigatorScrollViewLayout, ScrollPocketBarView</text><text class="caption" x="35" y="331">NavigatorFilterControlBar, ToolbarScrollPocketContainerView</text><rect class="box-changed" x="555" y="86" width="420" height="44" rx="6"/><text x="565" y="105">UIFoundationAppKit</text><text class="caption" x="565" y="121">LineNumberRulerView, Divider; other names unchanged</text><rect class="box-changed" x="555" y="160" width="420" height="32" rx="6"/><text x="565" y="181">UIFoundationUtilities</text><rect class="box-changed" x="555" y="222" width="420" height="44" rx="6"/><text x="565" y="241">UIFoundationToolbox</text><text class="caption" x="565" y="257">.box extensions</text><rect class="box-changed" x="555" y="296" width="420" height="44" rx="6"/><text x="565" y="315">UIFoundationAppleInternal</text><text class="caption" x="565" y="331">ScrollPocketFilterControlBar; other names unchanged</text><path class="arrow" d="M 465 108 L 555 108"/><path class="arrow" d="M 465 176 L 555 176"/><path class="arrow" d="M 465 244 L 555 244"/><path class="arrow" d="M 465 318 L 555 318"/><text class="caption" x="22" y="368">RuntimeViewerUsingAppKit/App</text><rect class="box-removed" x="25" y="380" width="440" height="44" rx="6"/><text class="strike" x="35" y="399">NSToolbarItemViewerOverflowFix</text><text class="caption" x="35" y="415">SystemAutoFillMenuSuppression</text><path class="arrow" d="M 465 402 L 765 402 L 765 340"/><rect class="box-added" x="25" y="440" width="215" height="44" rx="6"/><text x="35" y="459">Divider+StackedNavigator…</text><text class="caption" x="35" y="475">page line before macOS 26</text><rect class="box-kept" x="250" y="440" width="215" height="44" rx="6"/><text x="260" y="459">HUDView, FloatingPlatter…</text><text class="caption" x="260" y="475">unchanged, with title views</text></svg></div><p class="figure-caption">左边删掉的类型各自由右边哪个模块提供。</p><div class="figure"><svg viewBox="0 0 1000 170" role="img" aria-label="How the steps prove nothing changed"><rect class="box-kept" x="10" y="20" width="215" height="44" rx="6"/><text x="20" y="39">Step 1: new versions</text><text class="caption" x="20" y="55">suites run on our copies</text><rect class="box-changed" x="265" y="20" width="215" height="44" rx="6"/><text x="275" y="39">Steps 2-3: new types</text><text class="caption" x="275" y="55">same assertions</text><rect class="box-kept" x="520" y="20" width="215" height="44" rx="6"/><text x="530" y="39">C1: checkpoint</text><text class="caption" x="530" y="55">app builds, you look</text><rect class="box-removed" x="775" y="20" width="215" height="44" rx="6"/><text x="785" y="39">Step 4: remove suites</text><text class="caption" x="785" y="55">only those the library has</text><path class="arrow" d="M 225 42 L 265 42"/><path class="arrow" d="M 480 42 L 520 42"/><path class="arrow" d="M 735 42 L 775 42"/><rect class="box-kept" x="265" y="110" width="470" height="44" rx="6"/><text x="275" y="129">Kept here: row geometry, separator, tab switcher, bindings</text><text class="caption" x="275" y="145">they check this repository&#8217;s own setup</text><path class="arrow arrow-weak" d="M 372 64 L 372 110"/></svg></div><p class="figure-caption">先让现有测试原样跑在库的实现上，再删重复的测试。</p>
+</section>
+<section id="interface">
+<h2>界面原型图</h2>
+<p>无。控件的位置、尺寸与层级都不变，只换实现的来源。</p>
+</section>
+<section id="map">
+<h2>改动地图</h2>
+<p><code>UI/</code> 指 <code>RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/</code>，<code>App/</code> 指 <code>RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/</code>，<code>Tests/</code> 指 <code>RuntimeViewerPackages/Tests/RuntimeViewerAppUITests/</code>。</p><div class="table-wrap"><table><thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead><tbody><tr><td><code>RuntimeViewerPackages/Package.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>UIFoundation <code>from: "0.56.2"</code>，AppKitPlus-Release <code>from: "0.30.0"</code></td><td>共享控件从 <code>0.56.0</code> 起才有，iOS 从 <code>0.56.1</code> 起才编得过，滚到底的列表切标签后停在原处从 <code>0.56.2</code> 起；UIKitPlus 改名从 <code>0.29.0</code> 起</td><td class="numeric">1</td></tr><tr><td>Debug、Distribution 工作区与 <code>RuntimeViewerPackages</code>、<code>RuntimeViewerCommandLine</code> 的 <code>Package.resolved</code></td><td><span class="tag tag-changed">修改</span></td><td>只改这两个依赖的版本，后两份同时更新 <code>originHash</code></td><td>发版按锁文件解析；不顺带抬别的依赖</td><td class="numeric">1</td></tr><tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppUI/RuntimeObject/NSIconRuntimeObjectIconRenderer.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>非 macOS 分支加三个 <code>private typealias</code>，指向 <code>UI</code> 前缀的类型</td><td>UIKitPlus 改名；绘制代码两边共用，不拆两份</td><td class="numeric">1</td></tr><tr><td><code>AGENTS.md</code>「Dependency floors」「Settings Integration」</td><td><span class="tag tag-changed">修改</span></td><td>两个下限及理由；设置存储暂停保存的契约</td><td>下限的原因写在那里</td><td class="numeric">1</td></tr><tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerSettings/Settings.swift</code> · <code>keepUnreadableSettingsFile()</code>、<code>flushSynchronously()</code></td><td><span class="tag tag-changed">修改</span></td><td>移走坏文件后恢复保存；退出时遇到坏文件先移走再存</td><td>新版设置存储遇到读不懂的文件就暂停保存</td><td class="numeric">1</td></tr><tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerSettingsUI/SettingsWindowController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>页面列表抽成 <code>pages()</code>，每页指定图标颜色</td><td>新版库的默认颜色变了</td><td class="numeric">1</td></tr><tr><td><code>RuntimeViewerPackages/Tests/</code> 的 <code>SettingsUnreadableFileTests.swift</code>、<code>SettingsWindowPagesTests.swift</code></td><td>修改、新增</td><td>看住上面两行</td><td>审查发现</td><td class="numeric">1</td></tr><tr><td><code>UI/EventMonitor.swift</code></td><td><span class="tag tag-removed">删除</span></td><td>由 <code>EventMonitor</code> 替代，<code>App/Content/ContentTextViewController.swift</code> 不用改</td><td>同名同用法</td><td class="numeric">2</td></tr><tr><td><code>UI/DeviceGlyph.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>RuntimeEngineIconProvider.swift</code> 不用改</td><td>同名同用法</td><td class="numeric">2</td></tr><tr><td><code>UI/StackedHeightSharing.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>App/Inspector/InspectorReferencesViewController.swift</code> 不用改</td><td>同名同用法</td><td class="numeric">2</td></tr><tr><td><code>UI/SelfSizingScrollView.swift</code> · <code>SelfSizingScrollView</code>、<code>SelfSizingTableView</code></td><td><span class="tag tag-removed">删除</span></td><td>使用处不用改</td><td>库里一直有同名类型，这份是旧副本</td><td class="numeric">2</td></tr><tr><td><code>UI/NavigationListTableView.swift</code> · <code>scrollableNavigationListTableView()</code></td><td><span class="tag tag-removed">删除</span></td><td>5 个 <code>App/Inspector/Inspector*ViewController.swift</code> 不用改</td><td>参数有默认值</td><td class="numeric">2</td></tr><tr><td><code>UI/TagButton.swift</code>、<code>UI/LoadingButton.swift</code>、<code>UI/ChoiceFilterControlBarItem.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>RuntimeObjectCellView</code>、<code>SpecializationViewController</code>、<code>SidebarRuntimeObjectViewController</code> 不用改</td><td>同名同用法</td><td class="numeric">2</td></tr><tr><td><code>UI/CheckboxButton+Title.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>ImageGenerationOptionsViewController</code>、<code>BatchExportingImageSelectionViewController</code> 不用改</td><td>库里 <code>CheckboxButton</code> 就是 <code>SwitchButton</code>，构造器同签名</td><td class="numeric">2</td></tr><tr><td><code>UI/FrameTimingSummary.swift</code>、<code>UI/ScrollViewScrollingBenchmark.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>App/App/SidebarScrollingBenchmarkController.swift</code> 不用改</td><td>同名同用法</td><td class="numeric">2</td></tr><tr><td><code>UI/ContentLineNumberRulerView.swift</code> → <code>LineNumberRulerView</code></td><td><span class="tag tag-removed">删除</span></td><td><code>App/Content/ContentTextViewController.swift</code> 换名字</td><td>库里去掉了业务前缀</td><td class="numeric">2</td></tr><tr><td><code>UI/ApplicationIconMask.swift</code> → <code>NSImage.box.applyingApplicationIconMask()</code></td><td><span class="tag tag-removed">删除</span></td><td><code>App/Attach Process/RemoteProcessItemSource.swift</code> 换写法</td><td>库里是扩展方法</td><td class="numeric">2</td></tr><tr><td><code>UI/NSEvent+ListKeys.swift</code> → <code>NSEvent.box</code></td><td><span class="tag tag-removed">删除</span></td><td><code>SidebarRootViewController</code>、<code>SidebarRootBookmarkViewController</code>、<code>SidebarRuntimeObjectBookmarkViewController</code> 加 <code>.box</code></td><td>库里的扩展都在 <code>.box</code> 下</td><td class="numeric">2</td></tr><tr><td><code>UI/NSAppearance+Vibrancy.swift</code> → <code>NSAppearance.box</code></td><td><span class="tag tag-removed">删除</span></td><td><code>ActivityProgressRing</code>、<code>TitleActivityIndicatorView</code>、<code>TitleToolbarItem</code>、<code>ToolbarActivityView</code> 加 <code>.box</code></td><td>同上</td><td class="numeric">2</td></tr><tr><td><code>App/App/NSToolbarItemViewerOverflowFix.swift</code>、<code>App/App/SystemAutoFillMenuSuppression.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>AppDelegate.swift</code> 只在 <code>SystemAutoFillMenuSuppression.install()</code> 前补上为什么要早于主菜单的说明</td><td>同名同用法；原来的说明随文件删了</td><td class="numeric">2</td></tr><tr><td><code>UI/StatefulOutlineView.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>SidebarRootViewController</code>、<code>SidebarRuntimeObjectViewController</code>、<code>FindViewController</code>、<code>ReportViewController</code>、<code>BatchExportingImageSelectionViewController</code>、<code>SidebarScrollingBenchmarkController</code> 不用改</td><td>同名同用法</td><td class="numeric">3</td></tr><tr><td><code>UI/NavigatorScrollViewLayout.swift</code>、<code>UI/ScrollPocketBarView.swift</code>、<code>UI/FloatingBarSafeAreaLayout.swift</code>、<code>UI/ToolbarScrollPocketContainerView.swift</code></td><td><span class="tag tag-removed">删除</span></td><td><code>TabViewController</code>、<code>FindViewController</code>、<code>ReportViewController</code>、两个侧栏控制器、<code>EditorAreaViewController</code> 不用改</td><td>同名同用法</td><td class="numeric">3</td></tr><tr><td><code>UI/NavigatorFilterControlBar.swift</code> → <code>ScrollPocketFilterControlBar</code></td><td><span class="tag tag-removed">删除</span></td><td><code>FindViewController</code>、<code>ReportViewController</code>、<code>SidebarRootViewController</code>、<code>SidebarRuntimeObjectViewController</code> 换名字</td><td>库里改了名</td><td class="numeric">3</td></tr><tr><td><code>UI/HorizontalSeparatorView.swift</code> → <code>Divider</code></td><td><span class="tag tag-removed">删除</span></td><td><code>FindViewController</code>、<code>ReportViewController</code>、<code>SidebarRootViewController</code>、<code>SidebarRuntimeObjectViewController</code>、<code>SidebarRuntimeObjectScopeViewController</code> 换名字</td><td>库里的 <code>Divider</code> 带上了同一处修复</td><td class="numeric">3</td></tr><tr><td><code>UI/Divider+StackedNavigatorLayout.swift</code> · <code>Divider.makeForStackedNavigatorLayout()</code></td><td><span class="tag tag-added">新增</span></td><td>原来那个工厂方法，注释一并搬过来</td><td>只有本仓库的页面用，库里没收</td><td class="numeric">3</td></tr><tr><td><code>RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Reports/ReportTreeBuilder.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>一句注释</td><td>提到的计数器搬到库里了</td><td class="numeric">3</td></tr><tr><td><code>Tests/TabSwitcherBarSafeAreaTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加「列表滚到底、切走标签再切回」</td><td>库的滚动布局会把位置收进合法范围，确认切标签不受影响</td><td class="numeric">3</td></tr><tr><td><code>Documentations/Wiki/Troubleshooting.md</code></td><td><span class="tag tag-changed">修改</span></td><td>加一条：运行中设置文件被改坏会怎样</td><td>手册要跟上设置文件的新行为</td><td class="numeric">1</td></tr><tr><td><code>UI/StatefulOutlineView+FirstShownItems.swift</code> · <code>expandFirstShownItems(_:)</code></td><td><span class="tag tag-added">新增</span></td><td><code>ReportViewController</code> 展开第一次出现的行时用它；<code>Tests/ReportOutlineBindingTests.swift</code> 加一条用例</td><td>库的过滤恢复会把刚展开的新行收起</td><td class="numeric">3</td></tr><tr><td><code>RuntimeViewerUsingAppKit/AGENTS.md</code>、<code>RuntimeViewerPackages/Sources/AGENTS.md</code>、根 <code>AGENTS.md</code>、<code>Documentations/Glossary.md</code></td><td><span class="tag tag-changed">修改</span></td><td>换类型名与所在库；「看着能删其实不能删」一段改为指向库里的文档</td><td>规则引用了这些类型</td><td class="numeric">2、3</td></tr><tr><td><code>Tests/</code> 下 14 个套件：<code>StatefulOutlineView</code> 的 <code>ExpandItems</code>、<code>Reveal</code>、<code>Filtering</code>、<code>Autosave</code>、<code>CellReuse</code>，以及 <code>NavigatorScrollViewLayout</code>、<code>ToolbarScrollPocketContainerView</code>、<code>TagButtonHitTesting</code>、<code>ChoiceFilterControlBarItem</code>、<code>ListKeyPress</code>、<code>ApplicationIconMask</code>、<code>DeviceGlyph</code>、<code>StackedHeightSharing</code>、<code>FrameTimingSummary</code></td><td><span class="tag tag-removed">删除</span></td><td>先在库的实现上跑通，再删</td><td>库里已有对应测试</td><td class="numeric">4</td></tr><tr><td><code>Tests/SkeletonPlaceholderHeightTests.swift</code></td><td><span class="tag tag-added">新增</span></td><td>从 <code>StackedHeightSharingTests.swift</code> 里搬出来，内容不变</td><td>它测的是本仓库的骨架占位视图</td><td class="numeric">4</td></tr><tr><td><code>Tests/HorizontalSeparatorViewTests.swift</code> → <code>Tests/StackedNavigatorDividerTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>改用 <code>Divider</code>，补一条「macOS 26 起不画这条线」</td><td>看住侧栏被分隔线锁死的老问题</td><td class="numeric">3</td></tr><tr><td><code>Tests/StatefulOutlineViewRowGeometryTests.swift</code>、<code>TabSwitcherBarSafeAreaTests.swift</code> 与其余用到这些类型的套件</td><td>不变</td><td>只在编译需要时换名字</td><td>测的是本仓库的配置与装配</td><td class="numeric">2、3</td></tr><tr><td><code>Tuist/Package.swift</code>、<code>Tuist.swift</code></td><td>视检查结果</td><td>只在 <code>./TuistScript.sh check</code> 报差异时改</td><td>两边描述要一致</td><td class="numeric">5</td></tr><tr><td><code>Documentations/Evolutions/README.md</code>、<code>Documentations/README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>登记本提案</td><td>索引</td><td class="numeric">5</td></tr></tbody></table></div>
+</section>
+<section id="plan">
+<h2>提议方案</h2>
+<p>分五步，每一步都能单独编译、单独验收：</p>
+<ol><li><strong>先只升依赖。</strong> UIFoundation 下限改为 <code>0.56.2</code>、AppKitPlus 改为 <code>0.30.0</code>，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。</li><li><strong>换掉工具与小控件。</strong></li><li><strong>换掉大纲视图与滚动布局。</strong> 侧栏、Find、Report 与编辑区都压在这一步上，所以单独做。</li><li><strong>清理测试。</strong> 第 2、3 步先让本仓库现有的测试原样跑在库的实现上，证明替换没有改变行为；全部通过之后，这一步才删掉与库重复的套件。</li><li><strong>Tuist 与收尾。</strong></li></ol>
+<p>规则：</p>
+<ul><li><strong>改名跟着库走</strong>，不在本仓库留 <code>typealias</code>。留了别名，两套名字会一直并存。</li><li><strong>扩展方法改经 <code>.box</code></strong>：<code>event.isReturnKeyPress</code> 写成 <code>event.box.isReturnKeyPress</code>，外观的三个属性同理。</li><li><strong>只属于本仓库的那一点留下</strong>：<code>makeForStackedNavigatorLayout()</code>（macOS 26 以前才画的那条线）改成 <code>Divider</code> 的扩展，五个使用处写法不变，只换类型名。</li><li><strong>注释里的契约不能跟着文件一起丢。</strong> 删文件之前，确认 <code>AGENTS.md</code> 引用的每条「看着能删其实不能删」的说明，在库里的文档注释或 <code>StatefulOutlineView.md</code>、<code>ScrollPockets.md</code> 里仍有；缺的补到库里，不留在本仓库。</li><li><strong>行高估算的测试留在本仓库。</strong> 库里那段代码只在 <code>AppleInternal</code> trait 打开时编译，trait 在哪份清单里漏掉都不会报错，只会让侧栏的行重新叠在一起。<code>StatefulOutlineViewRowGeometryTests</code> 能抓住这种漏配，库自己的测试抓不住。</li></ul>
+<h3>风险</h3>
+<ul><li><strong>trait 在某种构建里丢失。</strong> 官方工作区、开源工作区、Tuist 各有自己的清单。前两种由保留的行高测试看住；Tuist 由第 5 步的编译加检查确认编译参数里有 <code>-DAppleInternal</code>。</li><li><strong>控件从源码变成第三方依赖。</strong> 调试时这些类按优化编译，断点与变量查看不如以前；需要时用 <code>./RunScript.sh --unoptimized-dependencies</code>。</li></ul>
+<h3>没问就定的假设</h3>
+<ul><li>AppKitPlus 直接升到当前最新的 <code>0.30.0</code>，不停在刚好够用的 <code>0.29.0</code>：开源构建已经在用它，两种工作区保持同一版本更好查问题。</li></ul><h3>非目标</h3><ul><li><strong><code>HUDView</code></strong>：<code>UIFoundation.SystemHUD</code> 与它外观不同，换了用户会看出来；要换应单独定外观。</li><li><strong><code>FloatingPlatterView</code>、<code>CenteringClipView</code></strong>：<code>NSEffectView</code>、<code>NSCanvasClipView</code> 能做到类似效果，但不是同一份实现，画布的缩放与居中要重新调。</li><li><strong><code>NSView+BackgroundColor</code>、<code>BaseNavigationController</code>、<code>Then</code></strong>：前两个是本仓库自己的几行配置；<code>Then</code> 在库里不对外公开。</li><li><strong>标题栏、活动胶囊、标签栏、跳转栏等窗口外壳</strong>：属于 IDEKit，另写提案。</li><li><strong>源码编辑器桥接</strong>：SourceEditorExtensions 目前只支持 Apple 芯片的 Mac，等它支持 iOS 后另写提案。</li><li><strong><code>WordCloudLayout</code> / <code>WordCloudView</code>、<code>TabStripView</code></strong>：库里没有收。</li></ul>
+</section>
+<section id="steps">
+<h2>落地步骤</h2>
+<p>前提：开源构建对 CocoaCoordinator <code>0.6.0</code> 的适配先合进 <code>next</code>，否则第 1 步的开源工作区编不过。</p>
+<ol><li>（已完成）<strong>升级 UIFoundation 与 AppKitPlus，iOS 跟上改名</strong> —— 改动地图里步骤 1 的四行<ul><li>依赖：无</li><li>行为：macOS 版在两个新版本上编译通过；iOS 版用新名字画出与原来相同的图标；锁文件里只有这两个依赖变了版本</li><li>验收：远端编译 Debug 工作区的 <code>RuntimeViewer macOS</code> 与 <code>RuntimeViewer iOS</code>、开源工作区的 <code>RuntimeViewer macOS</code>，再跑 <code>RuntimeViewerAppUITests</code>、<code>RuntimeViewerSettingsTests</code> 与 <code>RuntimeViewerPackages</code> 其余四个快的测试目标（<code>Architectures</code>、<code>HelperClient</code>、<code>DeviceInjection</code>、<code>SimulatorInstaller</code>）→ 三次编译与测试的退出码都是 0；<code>git diff</code> 里锁文件只动两个 pin</li><li>证据：开源工作区 macOS（<code>7219210f</code>）、官方 Debug 工作区 iOS 模拟器（<code>5739ac85</code>，UIFoundation <code>0.56.1</code>）编译退出码都是 0；官方 macOS 与第 2、3 步一起编，见 C1。锁文件只有这两个依赖变了版本。界面测试与第 2、3 步同一次跑，见步骤 3。<code>RuntimeViewerSettingsTests</code> 在 <code>ac6197c2</code> 上 115 个里失败 1 个（读不出来的设置文件），修复后（<code>13a90a38</code>）全部通过；其余四个目标 118 个全部通过。</li></ul></li><li>（已完成）<strong>换掉工具与小控件</strong> —— 步骤 2 的各行<ul><li>依赖：步骤 1</li><li>行为：列表里按回车与删除照常触发；标签按钮不可点时点击落到所在的行；按钮加载结束后恢复原来的可用状态；设备图标、应用图标遮罩、行号与原来一致</li><li>验收：远端跑 <code>RuntimeViewerAppUITests</code>，其中 <code>TagButtonHitTesting</code>、<code>ChoiceFilterControlBarItem</code>、<code>ListKeyPress</code>、<code>ApplicationIconMask</code>、<code>DeviceGlyph</code>、<code>StackedHeightSharing</code>、<code>FrameTimingSummary</code> 除换名字外不改断言 → 退出码 0；<code>grep</code> 本仓库源码找不到被删类型的声明</li><li>证据：列出的 7 个套件全部通过，断言未改，只去掉一条依赖库内部函数的用例；<code>git grep</code> 找不到被删类型的声明。同一次运行见步骤 3。</li></ul></li><li>（已完成）<strong>换掉大纲视图与滚动布局</strong> —— 步骤 3 的各行<ul><li>依赖：步骤 1</li><li>行为：过滤前全部收起时，结束过滤后仍全部收起；刚清空又过滤时新结果照常展开，再清空后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；滚到底的列表切走标签再切回来，停在原处；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠</li><li>验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；新增「滚到底再切标签」一条；其余 <code>StatefulOutlineView*</code>、<code>NavigatorScrollViewLayout</code>、<code>ToolbarScrollPocketContainerView</code>、<code>TabSwitcherBarSafeArea</code> 不改断言 → 退出码 0</li><li>证据：旧实现（<code>5d80170b</code>）上两条新测试失败（<code>expandedNodes.isEmpty</code>、<code>nodesCollapsedInTheSecondFilter.isEmpty</code>），换成库的实现（<code>67220480</code>）后通过。<code>RuntimeViewerAppUITests</code> 414 个全部跑到、413 个通过；失败的是 <code>TitleActivityIndicatorTests</code> 悬停副标题那条，<code>next</code> 上同样失败，与本提案无关。「滚到底再切标签」在 UIFoundation <code>0.56.1</code> 上失败（<code>4264</code> 变成 <code>4184</code>），换到 <code>0.56.2</code> 后通过。</li></ul></li></ol>
+<ul><li>（已完成）<strong>C1. 检查点：侧栏、Find、Report 与编辑区照常显示和滚动</strong> —— 依赖：步骤 2、3<ul><li>验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来</li><li>证据：官方 Debug 工作区的 <code>RuntimeViewer macOS</code>（<code>794b36a9</code>）编译退出码 0。要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来。</li></ul></li></ul>
+<ol start="4"><li>（已完成）<strong>清理与库重复的测试</strong> —— 步骤 4 的两行<ul><li>依赖：检查点 C1</li><li>行为：骨架占位视图的高度用例仍在本仓库运行；行高估算与分隔线的用例仍在本仓库运行</li><li>验收：删除前逐个套件列出库里对应的用例，没有对应的先补进库或留下；删除后远端跑 <code>RuntimeViewerAppCoreTests</code> 与 <code>RuntimeViewerAppUITests</code> → 退出码 0</li><li>证据：14 个套件逐条对过，库里都有对应用例，有三处不在同名文件里：<code>TagButton</code> 的命中测试在 <code>BasicAppKitWidgetsTests</code>，分隔线停在滚动条前的行为在 <code>ScrollPocketTests</code>，大纲视图先把按键交给处理函数的用例在 <code>StatefulOutlineViewFilteringTests</code>。删除后（<code>ac6197c2</code>）<code>RuntimeViewerAppUITests</code> 332 个全部跑到、331 个通过，失败的仍是步骤 3 那一条；<code>RuntimeViewerAppCoreTests</code> 1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。</li></ul></li><li>（已完成）<strong>Tuist 与收尾</strong> —— 步骤 5 的两行<ul><li>依赖：步骤 4</li><li>行为：Tuist 工作区与原生工作区描述一致；Tuist 编出的控件同样关闭了行高估算</li><li>验收：<code>./TuistScript.sh check</code> 与 <code>./TuistScript.sh build --configuration Debug</code> → 退出码 0，编译参数里有 <code>-DAppleInternal</code>；远端编译 Distribution 工作区的 Release 配置 → 退出码 0</li><li>证据：在 <code>13a90a38</code> 上 <code>TuistScript.sh</code> 的 <code>warm</code>、<code>check</code>、<code>build --configuration Debug</code> 退出码都是 0，<code>check</code> 报告目标、trait 与锁文件和原生工程一致，不用改 Tuist 描述。Distribution 工作区的 Release（x86_64 与 arm64）编译退出码 0。两份产物里都有 <code>StatefulOutlineView</code> 关闭行高估算的函数，它只在 <code>AppleInternal</code> 下编译。</li></ul></li></ol>
+</section>
+<section id="motivation">
+<h2>动机</h2>
+<ul><li><strong>同一处修复要改两遍。</strong> 上移之后库里的版本已经往前走：过滤状态恢复、滚动位置收进合法范围、加载按钮恢复原先的可用状态都只改在库里。本仓库的副本还是旧行为，而且没有任何机制提醒两边不一致。</li><li><strong>全新检出的 iOS 版很可能已经编不过</strong>（按头文件推断，第 1 步编译时确认）。开源工作区的锁文件不受版本管理，每次取最新版本；AppKitPlus <code>0.29.0</code> 把 UIKitPlus 的类型从 <code>NS</code> 前缀改成了 <code>UI</code> 前缀，而 <code>NSIconRuntimeObjectIconRenderer.swift</code> 仍写 <code>NSIcon</code>。清单只写了下限 <code>0.26.0</code>，挡不住。</li><li><strong>下一批迁移以它为前提。</strong> 窗口外壳库 IDEKit 要求 UIFoundation <code>0.56.0</code> 与 AppKitPlus <code>0.28.0</code> 以上，依赖不升就接不进来。</li></ul>
+</section>
+<section id="impact">
+<h2>影响</h2>
+<h3>用户可见变化</h3>
+<ul><li>侧栏过滤前没有展开任何行时，清空过滤词后列表恢复成全部收起，不再停在全部展开。</li><li>刚清空过滤词又马上输入时，新的过滤结果照常全部展开；再清空后恢复最初的展开状态。</li><li>设置文件读不出来时，坏文件照旧改名留底；改名失败的先不保存，退出时再试一次，以免盖掉唯一的一份。</li><li>应用运行时设置文件被改成读不懂的内容，会停止自动保存；退出时坏文件改名留底，再存下内存里的设置。以前是直接盖掉。</li><li>应用运行时设置文件被别处改了，会读回来生效。两个实例共用一份设置文件时（只有 Debug 与 Debug-arm64e 会这样），本实例一秒内还没写下的修改让位给对方存下的内容。</li><li>其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明；侧栏图标在新版库里默认改用强调色，这里给每页指定原来的颜色，外观不变。</li></ul>
+<p>设置文件的三条来自 UIFoundation <code>0.53.1</code> 到 <code>0.56.2</code> 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。</p>
+<h3>可发现性</h3>
+<p>没有新功能，不需要引导。</p>
+<h3>数据与配置兼容</h3>
+<p>侧栏展开状态的存储键与格式不变，已有记录照常读取。</p>
+<h3>平台与最低版本</h3>
+<p>最低系统版本不变。macOS 换控件；iOS 与 visionOS 只改图标类型的名字，画出来的图标不变。</p>
+</section>
+<section id="design">
+<h2>详细设计</h2>
+<details><summary>工厂方法、iOS 改名与换写法的调用点</summary><div class="details-body"><h3>留在本仓库的工厂方法</h3>
+<pre><code>// RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/Divider+StackedNavigatorLayout.swift
+#if os(macOS)
+
+import AppKit
+import UIFoundation
+
+extension Divider {
+    /// A line between a navigator page's list and the bars above or below it, which the page draws in its
+    /// stacked layout, before macOS 26 only. `nil` from macOS 26, where the list runs under the bars.
+    public static func makeForStackedNavigatorLayout() -&gt; Divider? {
+        if #available(macOS 26.0, *) {
+            nil
+        } else {
+            Divider()
+        }
+    }
+}
+
+#endif</code></pre>
+<h3>iOS 图标代码的改名</h3>
+<pre><code>// NSIconRuntimeObjectIconRenderer.swift
+#if os(macOS)
+import AppKit
+import AppKitPlus
+#else
+import UIKit
+import UIKitPlus
+
+private typealias NSIcon = UIIcon
+private typealias NSIconColor = UIIconColor
+private typealias NSGeneratedIconSpecification = UIGeneratedIconSpecification
+#endif</code></pre>
+<p>绘制代码两个平台共用，用文件内的别名比把每处调用拆成两个分支更不容易写岔。别名是 <code>private</code>，但它指向的类型是公开的，所以 <code>extension NSIconColor</code> 与其中的构造器不用改访问级别（用最小例子编译核对过）。</p>
+<h3>换写法的调用点</h3>
+<pre><code>// before                                             // after
+event.isReturnKeyPress                                event.box.isReturnKeyPress
+appearance.nonVibrantVariant                          appearance.box.nonVibrantVariant
+appearance.vibrancyCompositingFilter                  appearance.box.vibrancyCompositingFilter
+ApplicationIconMask.applied(to: icon)                 icon.box.applyingApplicationIconMask()
+ContentLineNumberRulerView(...)                       LineNumberRulerView(...)
+NavigatorFilterControlBar()                           ScrollPocketFilterControlBar()
+HorizontalSeparatorView()                             Divider()
+HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStackedNavigatorLayout()</code></pre></div></details>
+</section>
+<section id="research">
+<h2>调研</h2>
+<details><summary>现状、新旧差别与验证过的事实</summary><div class="details-body"><h3>现状</h3>
+<ul><li>重复文件在 <code>RuntimeViewerPackages/Sources/RuntimeViewerUI/AppKit/</code>（22 个）与 <code>RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/</code>（2 个），逐个见改动地图。</li><li><code>RuntimeViewerUI.swift</code> 已经 <code>@_exported import UIFoundation</code> 与 <code>UIFoundationToolbox</code>，所以调用点换名字就行，不用加 <code>import</code>。</li><li>官方工作区锁在 UIFoundation <code>0.53.1</code>、AppKitPlus <code>0.26.0</code>、FrameworkToolbox <code>0.21.0</code>。UIFoundation <code>0.56.0</code> 自己要求 AppKitPlus <code>0.24.0</code> 以上，本仓库的锁定版本都满足，不会连带抬别的依赖。</li><li>本仓库开着 UIFoundation 的 <code>AppleInternal</code> 与 <code>AppKitPlus</code> 两个 trait，要换的类型都在这两个 trait 之内。</li></ul>
+<h3>新旧两份的差别</h3>
+<p>去掉注释后逐个对比。没列出的只有平台守卫、换行和尾逗号的差别，以及展开状态自动保存的两处边角：同一轮主队列里树重建之后又展开的，新版会存下来；待写期间换了自动保存名的，新版放弃这次写入。应用里没有会走到这两处的路径。</p>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>库里的不同之处</th><th>对本仓库的影响</th></tr></thead><tbody><tr><td><code>StatefulOutlineView</code></td><td>过滤前什么都没展开时，结束过滤也会收起；恢复还没跑完又开始过滤时，照常展开新的过滤结果，并保留最初的展开状态；关闭行高估算改成运行时查找私有方法，且只在 <code>AppleInternal</code> 下编译</td><td>前两条是用户可见的修正；第三条见「风险」</td></tr><tr><td><code>NavigatorScrollViewLayout</code></td><td>新增 <code>invalidate()</code> 与析构时解除注册；滚动补偿后把位置收进合法范围；把滚动视图的 <code>automaticallyAdjustsContentInsets</code> 显式设为 <code>true</code></td><td>内容不满一屏时不会停在越界位置</td></tr><tr><td><code>LineNumberRulerView</code>（原 <code>ContentLineNumberRulerView</code>）</td><td>认 CR、CRLF 与段落分隔符；换滚动视图时重新监听；跳过可见区以上的行</td><td>接口文本只用 LF，行号不变</td></tr><tr><td><code>LoadingButton</code></td><td>去掉 SnapKit；加载结束恢复加载前的 <code>isEnabled</code>，不再一律设成可用</td><td>唯一的使用处（特化面板的 Choose Type…）从不单独设 <code>isEnabled</code>，行为不变</td></tr><tr><td><code>ToolbarScrollPocketContainerView</code></td><td>去掉 SnapKit，约束等价</td><td>无</td></tr><tr><td><code>ScrollPocketBarView</code>、<code>ScrollPocketFilterControlBar</code>（原 <code>NavigatorFilterControlBar</code>）</td><td>改成 <code>open</code></td><td>无</td></tr><tr><td><code>EventMonitor</code></td><td>新增 <code>invalidate()</code></td><td>无</td></tr><tr><td><code>ChoiceFilterControlBarItem</code></td><td>菜单项下标越界时忽略</td><td>无</td></tr><tr><td><code>NSToolbarItemViewerOverflowFix</code></td><td>重复安装时跳过</td><td>无</td></tr><tr><td><code>Divider</code>（替代 <code>HorizontalSeparatorView</code>）</td><td>多一个默认为横向的 <code>orientation</code>；同样不报固有宽度</td><td>无</td></tr><tr><td><code>scrollableNavigationListTableView</code></td><td>多一个默认 80 的 <code>minimumHeight</code> 参数</td><td>无</td></tr></tbody></table></div>
+<h3>验证过什么</h3>
+<ul><li><strong>展开状态不会丢。</strong> 两边都用 <code>NSOutlineView Items &lt;name&gt;</code> 这个 <code>UserDefaults</code> 键，值都是 <code>[String]</code>。</li><li><strong>新旧同名类型能共存。</strong> 用开源工作区编译过一次：解析到 UIFoundation <code>0.56.0</code> 与 AppKitPlus <code>0.30.0</code>，本仓库的副本原样保留，macOS 版编译通过、没有歧义报错。只有同时直接 <code>import</code> 两个模块、又用到重名类型的文件会报歧义，全仓库只有一个测试文件是这样，去掉多余的 <code>import UIFoundation</code> 即可。所以升级依赖可以单独成一步，不必与替换绑在同一个提交里。</li><li><strong>AppKitPlus <code>0.27.0</code>–<code>0.30.0</code> 的破坏性变更</strong>：删掉两个版本号常量、<code>imageDynamicRange</code> 的取值规则，本仓库都没用到；<code>NS</code> → <code>UI</code> 改名只影响 UIKitPlus，即上面那一个文件。改名后的 <code>UIIcon</code>、<code>UIIconColor</code>、<code>UIGeneratedIconSpecification</code> 在 <code>0.30.0</code> 的 iOS 头文件里核对过。</li><li><strong>库里已有对应测试。</strong> 本仓库这批类型的测试，在库里都有对应的套件；例外是一个测骨架占位视图的用例，它只是碰巧写在 <code>StackedHeightSharingTests.swift</code> 里，测的不是要删的类型。</li></ul></div></details>
+</section>
+<section id="results">
+<h2>实测结果</h2>
+<p>最终验证在功能分支 <code>c8fd8888</code>（UIFoundation <code>0.56.2</code>、AppKitPlus <code>0.30.0</code>）上做，macOS 27.2、Xcode 27.2，都用源码副本编译，不改动仓库里的锁文件。</p>
+<div class="table-wrap"><table><thead><tr><th>验证</th><th>结果</th></tr></thead><tbody><tr><td>官方 Debug 工作区 <code>RuntimeViewer macOS</code>（arm64）</td><td>退出码 0</td></tr><tr><td>官方 Debug 工作区 <code>RuntimeViewer iOS</code>（模拟器）</td><td>退出码 0</td></tr><tr><td><code>RuntimeViewerAppUITests</code></td><td>335 个全部跑到，334 个通过；失败的是 <code>TitleActivityIndicatorTests</code> 悬停副标题那条，<code>next</code> 上同样失败</td></tr><tr><td><code>RuntimeViewerSettingsTests</code></td><td>117 个全部通过</td></tr><tr><td><code>Architectures</code>、<code>HelperClient</code>、<code>DeviceInjection</code>、<code>SimulatorInstaller</code> 四个测试目标</td><td>118 个全部通过</td></tr></tbody></table></div>
+<p>下面几项在更早的提交上做过，之后只改了 Report 页新行的展开、设置页图标颜色、坏设置文件的处理、测试、文档与 UIFoundation 的补丁版本，没有重跑：</p>
+<ul><li><code>RuntimeViewerAppCoreTests</code>（<code>ac6197c2</code>）：1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。</li><li>Distribution 工作区的 Release，x86_64 与 arm64（<code>13a90a38</code>）：退出码 0。</li><li>Tuist 的 <code>warm</code>、<code>check</code> 与 Debug 编译（<code>13a90a38</code>）：退出码都是 0。</li></ul>
+<p>没有做的：界面没有实际打开看过，要看的项目列在 C1。iOS 只编译，没有在模拟器上运行。</p>
+<p>产品代码减少 2712 行、增加 189 行；测试减少 2530 行、增加 183 行，删掉的测试在 UIFoundation 里都有对应用例。</p>
+</section>
+<section id="follow-ups">
+<h2>后续项</h2>
+<ul><li><strong>设置侧栏图标是否改用强调色</strong>：新版库的默认，和 Xcode 的设置窗口一致；要换只需去掉各页指定的颜色。</li><li><strong>按分支合并设置文件的外部改动</strong>：给 <code>Settings</code> 声明库要的属性表，两个实例同时改不同设置时就不会互相覆盖。</li><li><strong>接入 IDEKit</strong>：窗口外壳的替换，另写提案；它依赖这次升上去的两个版本。</li><li><strong><code>HUDView</code> 是否换成系统样式的提示</strong>：要先定外观，不和等价替换混在一起。</li></ul>
+</section>
+<section id="log">
+<h2>决策日志</h2>
+<details><summary>20 条，从起草到实现完成</summary><div class="details-body"><div class="table-wrap"><table><thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead><tbody><tr><td class="numeric">2026-12-22</td><td>Created as Draft</td><td>通用控件已随 UIFoundation <code>0.56.0</code> 发布，本仓库改用库里的版本并删除副本</td></tr><tr><td class="numeric">2026-12-22</td><td>可选工序：用了带验收，没用独立方案对比与做小实验</td><td>改动会碰到侧栏与滚动等看得见的界面，逐步验收；做法以一对一替换为主，最大的技术疑问（同名类型能否共存）已由开源构建回答</td></tr><tr><td class="numeric">2026-12-22</td><td>三个共享库分开接入</td><td>先做 UIFoundation；IDEKit 另写提案；SourceEditorExtensions 等支持 iOS 后再说</td></tr><tr><td class="numeric">2026-12-22</td><td>否决「升级与删除放在同一个提交」</td><td>原以为新旧同名类型会报歧义，实际编译证明可以共存；分开做更容易定位问题</td></tr><tr><td class="numeric">2026-12-22</td><td>否决为改名的类型留 <code>typealias</code></td><td>会让两套名字长期并存</td></tr><tr><td class="numeric">2026-12-22</td><td>用户批准，开始实现</td><td>按五步实施；开源构建对 CocoaCoordinator <code>0.6.0</code> 的适配合进 <code>next</code> 之后再动代码</td></tr><tr><td class="numeric">2026-12-22</td><td><code>HUDView</code>、<code>FloatingPlatterView</code>、<code>CenteringClipView</code> 保留不动</td><td>用户确认这次只做等价替换，外观不同的以后单独定</td></tr><tr><td class="numeric">2026-12-22</td><td>可选工序：每步在当前会话里做，不交给 subagent</td><td>以一对一替换为主，比对结论都已写在提案里</td></tr><tr><td class="numeric">2026-12-22</td><td>改准「清空后马上再过滤」的现象</td><td>写测试时发现旧实现在这种情况下连第二次过滤的结果都不展开，不只是最后恢复得不对</td></tr><tr><td class="numeric">2026-12-22</td><td>三个展开状态自动保存用例去掉「遍历了几次」的断言</td><td>计数器在库里只对包内开放；库自己的三个对应用例仍断言次数，这里保留对存下内容的断言</td></tr><tr><td class="numeric">2026-12-22</td><td>下限从 <code>0.56.0</code> 改为 <code>0.56.1</code></td><td>第 1 步编译 iOS 时发现 <code>0.56.0</code> 的设置搜索代码漏标可用性，编不过；用户批准在 UIFoundation 修好并发布 <code>0.56.1</code></td></tr><tr><td class="numeric">2026-12-23</td><td>下限从 <code>0.56.1</code> 改为 <code>0.56.2</code></td><td>第三轮审查发现：库的滚动布局把位置限制在文档范围内，页面被标签视图摘下时安全区变 0，滚到底的列表回来后上移 80 点；用户批准在 UIFoundation 修好并发布 <code>0.56.2</code></td></tr><tr><td class="numeric">2026-12-23</td><td>实现完成，待用户看过后收尾</td><td>不另写使用指南与实现说明：契约写在 <code>AGENTS.md</code> 与 UIFoundation 的文档里；术语表只改了一处已有条目，没有新术语</td></tr><tr><td class="numeric">2026-12-23</td><td>设置窗口各页显式指定图标颜色</td><td>第二轮审查发现：新版库默认改用强调色，与「界面不变」不符</td></tr><tr><td class="numeric">2026-12-23</td><td>退出时把运行中被改坏的设置文件移走再存</td><td>第二轮审查发现：新版存储读不懂外部改动就停止保存，不处理会丢掉整次会话的修改</td></tr><tr><td class="numeric">2026-12-23</td><td>移走读不出来的设置文件后立即恢复保存</td><td>审查发现：新版的存储在加载失败后暂停保存，要显式恢复；不恢复的话，紧接着退出会丢掉改动。<code>RuntimeViewerSettingsTests</code> 里已有用例，修复前失败</td></tr><tr><td class="numeric">2026-12-23</td><td>Report 页第一次出现的行，在过滤恢复之后再展开一次</td><td>审查发现：过滤前什么都没展开时，新版会把刚展开的新行收起；旧版不会</td></tr><tr><td class="numeric">2026-12-23</td><td>验收补上设置与其余四个测试目标</td><td>升级影响到控件以外的设置存储，原定的验收没有覆盖</td></tr><tr><td class="numeric">2026-12-23</td><td>滚动基准「到两端折返」的用例先于第 4 步删除</td><td>它调用的函数在库里只对包内开放；库自己有同一条用例，数据多一组</td></tr><tr><td class="numeric">2026-12-22</td><td>命令行包锁文件的 <code>originHash</code> 一并改对</td><td>加内核缓存与 Exclave 的 trait 时清单变了、哈希没跟上；不改的话下次解析会整体重算，顺带抬别的依赖</td></tr></tbody></table></div></div></details>
+</section>
+</main>
+</div>
+</body>
+</html>

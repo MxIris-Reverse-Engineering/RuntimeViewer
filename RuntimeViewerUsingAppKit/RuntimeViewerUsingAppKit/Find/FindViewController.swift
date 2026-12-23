@@ -55,9 +55,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// refreshUserInterface:]` adds as the last row every time), and the results' top scroll pocket draws its
     /// own hairline right below it. `nil` before macOS 26: Xcode 26.6's query area has no such line, and the
     /// stacked layout draws one above the results instead.
-    private let queryParametersSeparatorView: HorizontalSeparatorView? = {
+    private let queryParametersSeparatorView: Divider? = {
         if #available(macOS 26.0, *) {
-            HorizontalSeparatorView()
+            Divider()
         } else {
             nil
         }
@@ -75,7 +75,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// filter bar, it is part of the row in Xcode, not a divider the scroll edge effect replaces: the summary row
     /// in `IDEFindNavigator.nib` holds a 1-point `DVTBorderView` in Xcode 26.6 and 27.2 alike, which nothing hides
     /// (27.2 draws it along the row's bottom edge, 26.6 along its top).
-    private let summarySeparatorView = HorizontalSeparatorView()
+    private let summarySeparatorView = Divider()
 
     private var summaryHeightConstraint: Constraint?
 
@@ -84,7 +84,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
 
     /// The line above the results; `nil` from macOS 26, where they run under the views above them instead.
-    private let resultsTopSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let resultsTopSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// The rows' context menu, rebuilt from the clicked row each time it opens. A click on empty
     /// space, or on a row that goes nowhere, gets no items, so AppKit shows no menu at all.
@@ -94,7 +94,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
     /// The line between the results and the filter bar; `nil` from macOS 26, where the results fade out under the bar
     /// instead.
-    private let filterSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let filterSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     private let filterField = NSFilterTokenField()
 
@@ -102,7 +102,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// so a comma stays in the text instead of ending a token.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .findResults, endsTokensAtCommas: false)
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// Show Runtime Calls, on the bar's trailing side while the mode is Callees. An item has no
     /// state of its own: it shows on in the accent colour.

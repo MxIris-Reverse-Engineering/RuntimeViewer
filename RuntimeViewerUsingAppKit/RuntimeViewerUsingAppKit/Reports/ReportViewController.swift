@@ -39,7 +39,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
     // MARK: - Filter Bar
 
     /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar instead.
-    private let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// Built once; its items are enabled from the view model's output, since the bar shows the menu as it is.
     private let actionsMenu = NSMenu()
@@ -57,7 +57,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
 
     private var showsOnlyInProgressButton: NSButton!
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in
     /// `viewDidLoad`.
@@ -261,9 +261,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
         // builds; what the user collapses stays collapsed.
         output.nodesToExpand.driveOnNext { [weak self] nodes in
             guard let self else { return }
-            for node in nodes {
-                outlineView.expandItem(node)
-            }
+            outlineView.expandFirstShownItems(nodes)
         }
         .disposed(by: rx.disposeBag)
 

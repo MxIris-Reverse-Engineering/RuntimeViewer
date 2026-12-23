@@ -9,49 +9,54 @@ package final class SettingsWindowController: UIFoundationSettingsUI.SettingsWin
     fileprivate static let shared = SettingsWindowController()
 
     private init() {
-        super.init(configuration: SettingsConfiguration(sidebarIconSize: 15)) {
-            SettingsPage("General", id: "general", plainSymbol: "gearshape") {
-                GeneralSettingsView()
-            }
-            SettingsPage("Editor", id: "editor", plainSymbol: "text.alignleft") {
-                EditorSettingsView()
-            }
-            SettingsPage("Theme", id: "theme", plainSymbol: "paintpalette") {
-                ThemeSettingsView()
-            }
-            SettingsPage("Generation Options", id: RuntimeViewerSettings.Settings.PageIdentifier.generationOptions.rawValue, plainSymbol: "ellipsis.curlybraces") {
-                GenerationOptionsSettingsView()
-            }
-            SettingsPage("Notifications", id: "notifications", plainSymbol: "bell.badge") {
-                NotificationSettingsView()
-            }
-            SettingsPage("Transformer", id: "transformer", plainSymbol: "arrow.triangle.2.circlepath") {
-                TransformerSettingsView()
-            }
-            SettingsPage("Indexing", id: "indexing", plainSymbol: "square.stack.3d.down.right") {
-                IndexingSettingsView()
-            }
-            SettingsPage("Search", id: "search", plainSymbol: "magnifyingglass") {
-                SearchSettingsView()
-            }
-            SettingsPage("Files", id: "file", plainSymbol: "doc.viewfinder") {
-                FileSettingsView()
-            }
-            SettingsPage("MCP", id: "mcp", plainSymbol: "network") {
-                MCPSettingsView()
-            }
-            SettingsPage("Updates", id: "updates", plainSymbol: "arrow.down.circle") {
-                UpdateSettingsView()
-            }
-            SettingsPage("Helper", id: "helper", plainSymbol: "wrench.and.screwdriver") {
-                HelperServiceSettingsView()
-            }
-            #if DEBUG
-            SettingsPage("Developer", id: "developer", plainSymbol: "hammer") {
-                DeveloperSettingsView()
-            }
-            #endif
+        super.init(configuration: SettingsConfiguration(sidebarIconSize: 15), pages: Self.pages)
+    }
+
+    /// The sidebar's entries, in order. Each names its glyph's colour: one without takes the sidebar's own, the accent
+    /// colour, from UIFoundation 0.55.0 on.
+    @SettingsPageBuilder
+    static func pages() -> [SettingsPage] {
+        SettingsPage("General", id: "general", plainSymbol: "gearshape", tint: .primary) {
+            GeneralSettingsView()
         }
+        SettingsPage("Editor", id: "editor", plainSymbol: "text.alignleft", tint: .primary) {
+            EditorSettingsView()
+        }
+        SettingsPage("Theme", id: "theme", plainSymbol: "paintpalette", tint: .primary) {
+            ThemeSettingsView()
+        }
+        SettingsPage("Generation Options", id: RuntimeViewerSettings.Settings.PageIdentifier.generationOptions.rawValue, plainSymbol: "ellipsis.curlybraces", tint: .primary) {
+            GenerationOptionsSettingsView()
+        }
+        SettingsPage("Notifications", id: "notifications", plainSymbol: "bell.badge", tint: .primary) {
+            NotificationSettingsView()
+        }
+        SettingsPage("Transformer", id: "transformer", plainSymbol: "arrow.triangle.2.circlepath", tint: .primary) {
+            TransformerSettingsView()
+        }
+        SettingsPage("Indexing", id: "indexing", plainSymbol: "square.stack.3d.down.right", tint: .primary) {
+            IndexingSettingsView()
+        }
+        SettingsPage("Search", id: "search", plainSymbol: "magnifyingglass", tint: .primary) {
+            SearchSettingsView()
+        }
+        SettingsPage("Files", id: "file", plainSymbol: "doc.viewfinder", tint: .primary) {
+            FileSettingsView()
+        }
+        SettingsPage("MCP", id: "mcp", plainSymbol: "network", tint: .primary) {
+            MCPSettingsView()
+        }
+        SettingsPage("Updates", id: "updates", plainSymbol: "arrow.down.circle", tint: .primary) {
+            UpdateSettingsView()
+        }
+        SettingsPage("Helper", id: "helper", plainSymbol: "wrench.and.screwdriver", tint: .primary) {
+            HelperServiceSettingsView()
+        }
+        #if DEBUG
+        SettingsPage("Developer", id: "developer", plainSymbol: "hammer", tint: .primary) {
+            DeveloperSettingsView()
+        }
+        #endif
     }
 
     /// Shows the window on `page`, whichever page it was on.

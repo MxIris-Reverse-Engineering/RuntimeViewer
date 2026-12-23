@@ -15,12 +15,12 @@ import RuntimeViewerUI
 ///
 /// The divider is moved with `setPosition(_:ofDividerAt:)`, the call a drag ends in. Background:
 /// `Documentations/ResolvedIssues/2026-10-20-sidebar-divider-locked-by-a-separator.md`.
-@Suite("Horizontal separator", .serialized)
+@Suite("Stacked navigator divider", .serialized)
 @MainActor
-struct HorizontalSeparatorViewTests {
-    @Test("a horizontal separator first sized while its pane has no width leaves the divider free")
-    func horizontalSeparatorLeavesDividerFree() {
-        let fixture = Fixture(separator: HorizontalSeparatorView())
+struct StackedNavigatorDividerTests {
+    @Test("a divider first sized while its pane has no width leaves the split view's divider free")
+    func dividerLeavesSplitViewDividerFree() {
+        let fixture = Fixture(separator: Divider())
         defer { fixture.tearDown() }
 
         let sidebarWidth = fixture.sidebarWidth
@@ -55,11 +55,23 @@ struct HorizontalSeparatorViewTests {
 
         #expect(fixture.sidebarWidth == sidebarWidth + Fixture.dividerOffset)
     }
+
+    /// From macOS 26 on a navigator page's list runs under its bars and fades out there, so the page has no line of its
+    /// own between them.
+    @Test("a navigator page gets no line above its bars from macOS 26 on")
+    func stackedLayoutHasNoLineFromMacOS26() {
+        let divider = Divider.makeForStackedNavigatorLayout()
+        if #available(macOS 26.0, *) {
+            #expect(divider == nil)
+        } else {
+            #expect(divider?.orientation == .horizontal)
+        }
+    }
 }
 
 // MARK: - Fixture
 
-extension HorizontalSeparatorViewTests {
+extension StackedNavigatorDividerTests {
     @MainActor
     final class Fixture {
         /// How far the tests move the divider.

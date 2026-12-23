@@ -2,6 +2,7 @@
 
 import AppKit
 import UIFoundation
+import UIFoundationToolbox
 
 /// The progress ring of the toolbar's activity capsule: Xcode's `DVTProgressRing`
 /// (DVTUserInterfaceKit 26.6, `init(size:)` 0x1506C8, layer set up at 0x151930).
@@ -121,7 +122,7 @@ public final class ActivityProgressRing: LayerBackedView {
             return NSColor(white: increasedContrastTrackWhite, alpha: 1).cgColor
         }
         var color = NSColor.tertiaryLabelColor.cgColor
-        appearance.nonVibrantVariant.performAsCurrentDrawingAppearance {
+        appearance.box.nonVibrantVariant.performAsCurrentDrawingAppearance {
             color = NSColor.tertiaryLabelColor.cgColor
         }
         return color

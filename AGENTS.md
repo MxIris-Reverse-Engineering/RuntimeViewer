@@ -278,9 +278,13 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.53.1"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.56.2"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.53.1` is the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
+window's `WelcomePanelController`). `0.56.2` is the first whose `NavigatorScrollViewLayout`
+brings a list scrolled to its end back there after another tab was up — before it the last rows came back under the filter
+bar; `0.56.1` was the first since `0.55.0` whose settings pages build for iOS, and `0.56.0` the first release with the widgets RuntimeViewer used to keep its own
+copies of — `StatefulOutlineView`, `NavigatorScrollViewLayout`, `ScrollPocketFilterControlBar`, `Divider` and the rest
+(UIFoundation's proposal 0054, `Documentations/Evolutions/draft-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
 masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,
@@ -302,7 +306,7 @@ which sizes the toolbar's activity capsule at 40 % of the toolbar's width as Xco
 brought the scroll pocket calls (`NSScrollView.box.registerScrollPocketContainer(_:on:)`,
 `setScrollPocketStyle(_:on:)`, `NSView.barScrollPocketElementStyle` and the `_scrollPocketElementStyle`
 declaration, `AppleInternal` trait) that `NavigatorScrollViewLayout` and the navigator bars use; the older features the app relies
-on — `NSTableView.box.estimatesRowHeights`, `Label` mirroring `attributedStringValue` into its tooltip,
+on — `Label` mirroring `attributedStringValue` into its tooltip,
 the synchronous `SettingsStore.save()`, `SettingsConfiguration`, `MainMenu` — all arrived before it.
 `0.39.0` needs FrameworkToolbox `0.15.0` or later, which is why `RuntimeViewerCore` takes a FrameworkToolbox
 floor instead of the exact pin it had; the comment there says what to check when FrameworkToolbox moves.
@@ -311,7 +315,10 @@ The floor is `from: "0.21.0"`, which `RuntimeViewerCommandLine` repeats: `0.21.0
 `@FrameworkToolboxExtension` works out by itself whether the extended protocol is class-bound, and with an older
 one `SwiftDeclaration.Definition`'s generated `box` setter assigns `self`, which crashes the compiler in SILGen.
 SFSymbols is declared `from: "0.4.0"`, the first release with `nsuiImage` (it deprecated the misspelled
-`nsuiImgae`). AppKitPlus-Release is declared `from: "0.26.0"`, the first release with
+`nsuiImgae`). AppKitPlus-Release is declared `from: "0.30.0"`, the release the open-source
+workspace, which has no lock file under version control, resolves to as well. `0.29.0` was the first whose UIKitPlus
+types carry the `UI` prefix (`UIIcon`, `UIIconColor`), the names `NSIconRuntimeObjectIconRenderer` uses on iOS and
+visionOS. `0.26.0` was the first release with
 `NSNavigationController.coveredPageClipping`, which clips the page underneath during a push / pop inside glass, so the
 sidebar's transparent pages slide over the sidebar's glass without a backdrop of their own (AppKitPlus's proposal 0149;
 before it the sidebar navigation controller's delegate slipped a replica of the glass, built on private API, under
@@ -321,7 +328,7 @@ tab bar ported, which each editor pane's tab bar is (`EditorTabBarAdapter`; UIFo
 arm64e beside arm64 (`ios-arm64_arm64e`): the jailbroken iOS variant is arm64e, and with `0.24.0`'s arm64-only slice its
 link failed on the UIKitPlus symbols the object icons use. `0.24.0` was the first release with `NSResponderDebugPanel`,
 which a Debug build's Debug ▸ Responder Debugger shows, and the first with UIKitPlus — AppKitPlus built for UIKit
-under the same type names — whose `NSIcon` draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
+— whose icon type draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
 there; it has no tvOS slice); it needs Xcode 27.2, the version the release workflow
 selects, and UIFoundation `0.51.0` (above). `0.22.0` was the first whose `NSPopUpPathControl` draws a symbol icon whole, sized to the control's font as Xcode's jump bar does: before it,
 the jump bar cut the right side off the image kinds' symbols wider than 16 points, such as the framework one.
@@ -481,7 +488,7 @@ The project uses three Swift Package Manager packages:
 - `RuntimeViewerAppCore` — ViewModels, cell ViewModels, routes, `DocumentState` and the application logic (Sidebar, Inspector, Content, Find, FilterEngine, and the macOS window's own: the toolbar, export, specialization, MCP status and attach sheets); every ViewModel of the apps is here, none in the macOS app target (`AppTargetBoundaryTests`); testable, no UI component and no AppKit or UIKit type appears in it — icons, colours, row text and the content pane's text are values RuntimeViewerAppUI draws — and it depends on no UI library (`RuntimeViewerPackages/Sources/AGENTS.md`)
 - `RuntimeViewerAppUI` — the UI glue split out of the application layer: the adapters that set up AppKit and AppKitPlus controls, the jump bar's items, the toolbar activity views' state made from RuntimeViewerAppCore's `ToolbarActivity`, the navigation controller's transitions, the Find query field's content as a `FindQueryTerm`, the drawing of what RuntimeViewerAppCore describes as values (icons, colours, row text, the content pane's themes and its renderer), and the live implementations of the services RuntimeViewerAppCore declares
 - `RuntimeViewerApplication` — a facade that only re-exports the two above; the apps link this one product
-- `RuntimeViewerUI` — AppKit UI components (MinimapView, StatefulOutlineView, skeleton effects) in `AppKit/`, and the iOS family's UIKit views (`TabStripView`) in `UIKit/`
+- `RuntimeViewerUI` — AppKit UI components (MinimapView, the window's title and toolbar views, skeleton effects) in `AppKit/`, what UIFoundation has no version of, and the iOS family's UIKit views (`TabStripView`) in `UIKit/`
 - `RuntimeViewerServiceHelper` — Helper utilities
 - `RuntimeViewerHelperClient` — Helper client for XPC communication
 - `RuntimeViewerEngineManagement` — Engine discovery, lifecycle, sharing and mirroring (`RuntimeEngineManager`, `RuntimeProcessAttacher`); no AppKit / RxSwift so a headless process can link it alone. Builds for iOS and visionOS too (`RuntimeProcessAttacher` stays macOS-only): what only the Mac has — the XPC services, the helper daemon, Mac Catalyst — goes in `RuntimeEngineManager+PlatformServices.swift`, behind seams whose live values are per platform
@@ -712,11 +719,18 @@ LLM Client
   `.terminateLater` with the flush in a main-actor task**: when `terminate(_:)` is invoked from a
   main-queue block, as the helper-reinstall relaunch does, the app deadlocks — the controller's doc
   comment says why.
+- **After a failed load the store saves nothing until `resumeSaving()`** (UIFoundation `0.54.0` on):
+  `SettingsAccess` calls it once it has moved the unreadable file aside, after a failed load and in
+  `flushSynchronously()`, for a file broken while the app runs. From `0.56.0` on the store also follows changes others make to the
+  file, taking the whole file as it finds it: `Settings` declares no property table to merge by, so with two
+  instances on one file — a Debug and a Debug-arm64e build — a change this one has not written yet gives way
+  to what the other saved.
 - The iOS-family apps load and flush through a controller of their own: `RuntimeViewerUsingUIKit/AGENTS.md`.
 - SwiftUI pages use the local `AppSettings` typealias, which specializes
   `UIFoundationSettings.AppSettings` for RuntimeViewer's schema. The settings window passes
   `sidebarIconSize: 15` through the top-level `SettingsConfiguration` (the pre-migration glyph size) and
   restores its own frame: do not add a `center()` call, which would discard the position the user chose.
+  Each of its pages passes `tint: .primary`: a glyph without a colour takes the sidebar's accent colour.
 - Keep the persisted location compatible with existing releases:
   `~/Library/Application Support/RuntimeViewer[-Debug]/settings.json` on macOS, the same path inside the
   app container's `Library/Application Support` on iOS and visionOS.

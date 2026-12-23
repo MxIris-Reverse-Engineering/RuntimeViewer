@@ -26,7 +26,7 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
     /// Bookmark does — only on a bookmark row, not on a specialization
     /// listed below one.
     override func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard event.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil
+        guard event.box.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil
         else { return super.handleKeyDown(event) }
         removeBookmarkRelay.accept(selectedCellViewModel)
         return true

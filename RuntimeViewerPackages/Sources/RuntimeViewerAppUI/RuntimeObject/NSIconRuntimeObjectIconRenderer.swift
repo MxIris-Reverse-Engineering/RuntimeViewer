@@ -6,11 +6,16 @@ import AppKitPlus
 #else
 import UIKit
 import UIKitPlus
+
+// UIKitPlus's names for the AppKitPlus types the drawing below is written with.
+private typealias NSIcon = UIIcon
+private typealias NSIconColor = UIIconColor
+private typealias NSGeneratedIconSpecification = UIGeneratedIconSpecification
 #endif
 
 /// Draws an object's icon as Xcode draws a code symbol's — the glyph's letters on a squircle of one of
-/// Xcode's icon colours — with AppKitPlus's `NSIcon`, UIKitPlus's on iOS and visionOS (the same type
-/// there; only the module differs). Keeps each image it drew: the same glyph always gives back the same
+/// Xcode's icon colours — with AppKitPlus's `NSIcon`, UIKitPlus's `UIIcon` on iOS and visionOS (the
+/// same type under UIKit's prefix). Keeps each image it drew: the same glyph always gives back the same
 /// image.
 ///
 /// The squircle fills a frame of Xcode's icon sizes, `largestFilledFrameSize` and smaller: those are the

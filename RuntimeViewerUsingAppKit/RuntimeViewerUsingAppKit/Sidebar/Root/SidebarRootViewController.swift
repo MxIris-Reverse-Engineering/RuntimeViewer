@@ -24,10 +24,10 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// filters.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .imageList)
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar instead.
-    private let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in
     /// `viewDidLoad`.
@@ -226,7 +226,7 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// A key press on the list, offered before the outline handles it; `true` takes it. Override
     /// point: this base class takes Return on a selected row; the bookmark page adds Delete.
     func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard event.isReturnKeyPress, let selectedCellViewModel else { return false }
+        guard event.box.isReturnKeyPress, let selectedCellViewModel else { return false }
         returnPressedRelay.accept(selectedCellViewModel)
         return true
     }

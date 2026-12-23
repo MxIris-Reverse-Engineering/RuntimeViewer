@@ -3,6 +3,7 @@
 import AppKit
 import QuartzCore
 import UIFoundation
+import UIFoundationToolbox
 
 /// The activity indicator of Xcode 27's window title, drawn where the document's icon is:
 /// `IDEActivityWindowTitleView.documentIconProgressIndicator` with its `ActivityProgressViewStyle`
@@ -250,7 +251,7 @@ public final class TitleActivityIndicatorView: NSControl {
     /// Laid over the toolbar unblended, the grey is near black in a dark window.
     private static func trackColor(in appearance: NSAppearance) -> CGColor {
         var color = NSColor.secondarySystemFill.cgColor
-        appearance.vibrantVariant.performAsCurrentDrawingAppearance {
+        appearance.box.vibrantVariant.performAsCurrentDrawingAppearance {
             color = NSColor.secondarySystemFill.cgColor
         }
         return color
@@ -259,7 +260,7 @@ public final class TitleActivityIndicatorView: NSControl {
     /// How the track blends with the toolbar: plus-lighter in a dark appearance and plus-darker in a
     /// light one, as SwiftUI blends a fill over a material.
     private static func trackCompositingFilter(in appearance: NSAppearance) -> String {
-        appearance.vibrancyCompositingFilter
+        appearance.box.vibrancyCompositingFilter
     }
 
     public override func viewWillMove(toWindow newWindow: NSWindow?) {

@@ -103,8 +103,8 @@ image, an object's glyph or a letter badge (`RuntimeObjectIcon.Glyph`, which App
 `runtimeObjectIconRendering` as Xcode draws a code symbol's icon — the letters on a squircle in the `NSIconColor`
 the glyph's colour is named after (the glyph colours are `NSIconColor`'s cases, spelt again in AppCore), filling a frame of Xcode's icon sizes (16 points and smaller) and keeping half a
 point of room on each side of a larger one, on whole pixels, which gives an 18-point frame the 12-point letters it has
-always had — with AppKitPlus's `NSIcon`, UIKitPlus's on iOS and visionOS:
-`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports and in how it
+always had — with AppKitPlus's `NSIcon`, UIKitPlus's `UIIcon` on iOS and visionOS:
+`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports, in the names it gives UIKitPlus's types and in how it
 draws that room around an icon), one of the Find navigator's row symbols, or an
 engine by its `engineID` (AppUI's `RuntimeEngineIconProvider.icon(forEngineID:)` and
 `sourcePickerIcon(forEngineID:)` find it among the manager's engines, and for an engine the manager no longer
@@ -193,14 +193,15 @@ floating bars. The repository-wide rules, among them single-object interface fet
 `documentState.interfaceCache` and the per-engine background work behind `DocumentState`, are in the
 root `AGENTS.md`.
 
-Several types in `RuntimeViewerUI/` carry behaviour that looks removable and is not. Their doc comments
-say why, so read them before touching: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is
-only `super`, the row height estimation switch in the `delegate` setter, the cells kept across
-`reloadData()` and handed back from `makeView(withIdentifier:owner:)`, and the rows expanded in one
-`beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLayout`
-and `NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and
-`HorizontalSeparatorView` (the `intrinsicContentSize` override, which is the whole fix for a separator box
-that holds a pane at its minimum width).
+The outline view, the navigator pages' layout and the separator line are UIFoundation's, and carry behaviour
+that looks removable and is not: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is only
+`super`, the row height estimation switch in the `delegate` setter, the cells kept across `reloadData()`,
+the rows expanded in one `beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLayout` and
+`NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and `Divider` (the
+`intrinsicContentSize` override, the whole fix for a separator box that holds a pane at its minimum width).
+UIFoundation's `Documentations/StatefulOutlineView.md`, `Documentations/ScrollPockets.md` and the types' doc
+comments say why; what undoing the kept cells and the one update costs, with the measurements, is in
+`Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md`. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
 
 This file sits here rather than in a target's folder because SwiftPM reports any file it has no rule for
 inside a target as unhandled — keep `AGENTS.md` and `CLAUDE.md` out of `Sources/<Target>/` and
