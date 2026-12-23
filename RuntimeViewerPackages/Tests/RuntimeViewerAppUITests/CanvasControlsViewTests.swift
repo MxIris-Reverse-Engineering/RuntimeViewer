@@ -10,7 +10,6 @@ import Testing
 /// Preview's shortcuts on the zoom buttons.
 @MainActor
 @Suite("CanvasControlsView")
-@MainActor
 struct CanvasControlsViewTests {
     @Test("the zoom level shows the magnification as a whole percentage")
     func zoomLevelTextRoundsToWholePercent() {
