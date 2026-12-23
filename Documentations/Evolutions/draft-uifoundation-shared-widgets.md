@@ -7,7 +7,7 @@
 - **所属愿景**: 无
 - **关联提案**: [`0024`](0024-layer-backed-view-controller-adoption.md)；UIFoundation [`0054`](https://github.com/Mx-Iris/UIFoundation/blob/main/Documentations/Evolutions/0054-reusable-appkit-widgets-and-scroll-pocket-layout.md)（这些控件上移的那一侧）
 - **实现分支 / PR**: `feature/uifoundation-shared-widgets`
-- **配套文档**: 待定 —— 契约写在三份 `AGENTS.md` 里，预计不另写指南
+- **配套文档**: 无 —— 契约写在三份 `AGENTS.md` 里；读不出来的设置文件怎么处理见 [`Troubleshooting`](../Wiki/Troubleshooting.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -280,13 +280,13 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
    - 证据：列出的 7 个套件全部通过，断言未改，只去掉一条依赖库内部函数的用例；`git grep` 找不到被删类型的声明。同一次运行见步骤 3。
 3. （已完成）**换掉大纲视图与滚动布局** —— 步骤 3 的各行
    - 依赖：步骤 1
-   - 行为：过滤前全部收起时，结束过滤后仍全部收起；刚清空又过滤时新结果照常展开，再清空后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
-   - 验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；其余 `StatefulOutlineView*`、`NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TabSwitcherBarSafeArea` 不改断言 → 退出码 0
-   - 证据：旧实现（`5d80170b`）上两条新测试失败（`expandedNodes.isEmpty`、`nodesCollapsedInTheSecondFilter.isEmpty`），换成库的实现（`67220480`）后通过。`RuntimeViewerAppUITests` 414 个全部跑到、413 个通过；失败的是 `TitleActivityIndicatorTests` 悬停副标题那条，`next` 上同样失败，与本提案无关。
+   - 行为：过滤前全部收起时，结束过滤后仍全部收起；刚清空又过滤时新结果照常展开，再清空后恢复最初的展开状态；定位到的行不会停在浮动标题或过滤栏底下；滚到底的列表切走标签再切回来，停在原处；窄侧栏里的分隔线不会锁死分栏；行高不一致时行不重叠
+   - 验收：新增「过滤前全部收起」与「恢复未完成又过滤」两条测试，先在旧实现上跑出失败，再在库的实现上通过；新增「滚到底再切标签」一条；其余 `StatefulOutlineView*`、`NavigatorScrollViewLayout`、`ToolbarScrollPocketContainerView`、`TabSwitcherBarSafeArea` 不改断言 → 退出码 0
+   - 证据：旧实现（`5d80170b`）上两条新测试失败（`expandedNodes.isEmpty`、`nodesCollapsedInTheSecondFilter.isEmpty`），换成库的实现（`67220480`）后通过。`RuntimeViewerAppUITests` 414 个全部跑到、413 个通过；失败的是 `TitleActivityIndicatorTests` 悬停副标题那条，`next` 上同样失败，与本提案无关。「滚到底再切标签」在 UIFoundation `0.56.1` 上失败（`4264` 变成 `4184`），换到 `0.56.2` 后通过。
 
 C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示和滚动** —— 依赖：步骤 2、3
-   - 验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号
-   - 证据：官方 Debug 工作区的 `RuntimeViewer macOS`（`794b36a9`）编译退出码 0。要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号。
+   - 验收：远端编译官方工作区的 Debug 配置 → 退出码 0；要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来
+   - 证据：官方 Debug 工作区的 `RuntimeViewer macOS`（`794b36a9`）编译退出码 0。要你看：侧栏过滤后清空、拖动侧栏宽度、滚动时顶部与底部的渐隐、标签与行号、列表滚到底后切走标签再切回来。
 
 4. （已完成）**清理与库重复的测试** —— 步骤 4 的两行
    - 依赖：检查点 C1
@@ -301,7 +301,25 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 
 ## 实测结果
 
-实现后填写。
+最终验证在功能分支 `c8fd8888`（UIFoundation `0.56.2`、AppKitPlus `0.30.0`）上做，macOS 27.2、Xcode 27.2，都用源码副本编译，不改动仓库里的锁文件。
+
+| 验证 | 结果 |
+|---|---|
+| 官方 Debug 工作区 `RuntimeViewer macOS`（arm64） | 退出码 0 |
+| 官方 Debug 工作区 `RuntimeViewer iOS`（模拟器） | 退出码 0 |
+| `RuntimeViewerAppUITests` | 335 个全部跑到，334 个通过；失败的是 `TitleActivityIndicatorTests` 悬停副标题那条，`next` 上同样失败 |
+| `RuntimeViewerSettingsTests` | 117 个全部通过 |
+| `Architectures`、`HelperClient`、`DeviceInjection`、`SimulatorInstaller` 四个测试目标 | 118 个全部通过 |
+
+下面几项在更早的提交上做过，之后只改了 Report 页新行的展开、设置页图标颜色、坏设置文件的处理、测试、文档与 UIFoundation 的补丁版本，没有重跑：
+
+- `RuntimeViewerAppCoreTests`（`ac6197c2`）：1335 个里 8 个等待超时，所在的 7 个套件单独重跑全部通过。
+- Distribution 工作区的 Release，x86_64 与 arm64（`13a90a38`）：退出码 0。
+- Tuist 的 `warm`、`check` 与 Debug 编译（`13a90a38`）：退出码都是 0。
+
+没有做的：界面没有实际打开看过，要看的项目列在 C1。iOS 只编译，没有在模拟器上运行。
+
+产品代码减少 2712 行、增加 189 行；测试减少 2530 行、增加 183 行，删掉的测试在 UIFoundation 里都有对应用例。
 
 ## 后续项
 
@@ -326,6 +344,7 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 | 2026-12-22 | 三个展开状态自动保存用例去掉「遍历了几次」的断言 | 计数器在库里只对包内开放；库自己的三个对应用例仍断言次数，这里保留对存下内容的断言 |
 | 2026-12-22 | 下限从 `0.56.0` 改为 `0.56.1` | 第 1 步编译 iOS 时发现 `0.56.0` 的设置搜索代码漏标可用性，编不过；用户批准在 UIFoundation 修好并发布 `0.56.1` |
 | 2026-12-23 | 下限从 `0.56.1` 改为 `0.56.2` | 第三轮审查发现：库的滚动布局把位置限制在文档范围内，页面被标签视图摘下时安全区变 0，滚到底的列表回来后上移 80 点；用户批准在 UIFoundation 修好并发布 `0.56.2` |
+| 2026-12-23 | 实现完成，待用户看过后收尾 | 不另写使用指南与实现说明：契约写在 `AGENTS.md` 与 UIFoundation 的文档里；术语表只改了一处已有条目，没有新术语 |
 | 2026-12-23 | 设置窗口各页显式指定图标颜色 | 第二轮审查发现：新版库默认改用强调色，与「界面不变」不符 |
 | 2026-12-23 | 退出时把运行中被改坏的设置文件移走再存 | 第二轮审查发现：新版存储读不懂外部改动就停止保存，不处理会丢掉整次会话的修改 |
 | 2026-12-23 | 移走读不出来的设置文件后立即恢复保存 | 审查发现：新版的存储在加载失败后暂停保存，要显式恢复；不恢复的话，紧接着退出会丢掉改动。`RuntimeViewerSettingsTests` 里已有用例，修复前失败 |
