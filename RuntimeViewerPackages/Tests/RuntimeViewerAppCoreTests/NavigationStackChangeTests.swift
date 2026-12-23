@@ -108,6 +108,17 @@ struct NavigationStackChangeTests {
         #expect(NavigationStackChange(from: [], to: [], rebuildingTopPage: true) == .none)
     }
 
+    @Test("rebuilding the top page builds it anew when the stack goes back to it, too")
+    func rebuildingTopPageWhileGoingBackReplacesTheTop() {
+        let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let oneStep = Array(steps.prefix(1))
+
+        // Opened explicitly while a later page covered it: popping to the old page would neither retry
+        // its interface nor reveal the hit it was opened for.
+        #expect(NavigationStackChange(from: steps, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: true))
+        #expect(NavigationStackChange(from: steps, to: oneStep) == .pop(keepingCount: 1))
+    }
+
     @Test("a stack with no page pushes a single first step, as the iPhone's column does after Back to the list")
     func emptyStackPushesTheFirstStep() {
         let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject]))
