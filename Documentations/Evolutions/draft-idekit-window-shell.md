@@ -117,7 +117,7 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Package.swift` | 修改 | 加 IDEKit `from: "0.1.1"` 与本地候选；AppCore、AppUI 依赖 `IDEKitCore`，UI 与 AppUI 在 macOS 依赖 `IDEKit` | 接入 | 2、4 |
+| `RuntimeViewerPackages/Package.swift` | 修改 | 加 IDEKit `from: "0.1.2"` 与本地候选；AppCore、AppUI 依赖 `IDEKitCore`，UI 与 AppUI 在 macOS 依赖 `IDEKit` | 接入 | 2、4 |
 | Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只加 IDEKit 一项；`RuntimeViewerPackages` 那份同时更新 `originHash`，因为它的清单改了 | 发版按锁文件解析 | 2 |
 | `CoreTests/AppCoreBoundaryTests.swift` | 修改 | 界面库名单加 `IDEKit` | AppCore 只许用模型层 | 2 |
 | `Tuist/Package.swift`、`Configurations/OptimizedDependencies.xcconfig` | 修改 | IDEKit 在 Debug 配置下保留可测性 | 第三方包默认关掉它，界面测试的 `@testable import IDEKit` 就编不过 | 8 |
@@ -263,7 +263,7 @@ platforms: [
     ),
     remote: .package(
         url: "https://github.com/Mx-Iris/IDEKit",
-        from: "0.1.1",
+        from: "0.1.2",
     ),
 ),
 
@@ -470,3 +470,5 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | 2026-12-23 | 步骤 4–7 合成一个提交 | 再导出 `IDEKit` 之后，`RuntimeViewerAppUI` 与 App 里同名的适配器、标签容器会报歧义，不能分批编译 |
 | 2026-12-23 | 测试用 `@testable import IDEKit` | 库的可测入口多为 `package` 级；这样现有用例不必删减 |
 | 2026-12-23 | 删掉「焦点栏不在分栏里就中止进程」一条用例 | 库的分栏字典只能由它自己改，外面造不出这个状态 |
+| 2026-12-23 | IDEKit 再发 `0.1.2`，本仓库的下限跟到它 | 审查发现 `0.1.1` 的过滤框每按一个键就过滤一次；同一版带上最近查询菜单的修正。用户批准发布 |
+| 2026-12-23 | 转公开之前先删 IDEKit 远端两条没验收的功能分支 | 它们会随仓库一起公开，文档也没清理。本机的分支与工作树保留 |

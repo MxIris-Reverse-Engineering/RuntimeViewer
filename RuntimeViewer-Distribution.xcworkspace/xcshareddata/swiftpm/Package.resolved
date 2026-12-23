@@ -86,8 +86,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/IDEKit",
       "state" : {
-        "revision" : "b3d77d27895205af31995884ba220eae9689101c",
-        "version" : "0.1.1"
+        "revision" : "ef7459619c9cb121ee7a68b1b62d326c567381be",
+        "version" : "0.1.2"
       }
     },
     {

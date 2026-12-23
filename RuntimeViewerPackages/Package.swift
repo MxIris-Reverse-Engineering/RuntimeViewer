@@ -244,8 +244,10 @@ let package = Package(
 
         // The IDE window shell this app's was taken out into. RuntimeViewerAppCore uses its models
         // (IDEKitCore) on every platform; the views and control adapters (IDEKit) are macOS only.
-        // 0.1.1 is the first release that declares the platforms besides macOS: without them
-        // IDEKitCore is built for iOS 12 and does not compile.
+        // 0.1.2 is the first release whose filter field adapter leaves the field its typing pause: before
+        // it, the sidebar lists, Find's results and the reports filtered at every key. 0.1.1 was the first
+        // that declares the platforms besides macOS: without them IDEKitCore is built for iOS 12 and does
+        // not compile.
         .package(
             local: .package(
                 path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("IDEKit"),
@@ -253,7 +255,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/Mx-Iris/IDEKit",
-                from: "0.1.1",
+                from: "0.1.2",
             ),
         ),
 
