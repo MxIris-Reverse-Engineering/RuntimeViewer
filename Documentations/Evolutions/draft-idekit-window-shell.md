@@ -400,36 +400,36 @@ let input = Input(tabSelected: tabSelectedRelay.asSignal(), …)
    - 行为：`IDEKitCore` 能给 iOS、tvOS、visionOS 编译；macOS 的产物与 `0.1.0` 相同；当前文件里搜不到本机路径、私有项目名与私有仓库名
    - 验收：分别为 iOS 与 visionOS 模拟器编 `IDEKitCore`，再在 macOS 跑全部测试 → 退出码都是 0；`git grep` 三类字样 → 没有输出；标签 `0.1.1` 指向远端 `main`
    - 证据：在提交 `b3d77d2` 上，默认与关闭 `AppleInternal` 两种配置的 `swift test` 退出码都是 0，各 50 个用例通过；`IDEKitCore` 为 iOS、visionOS、tvOS 模拟器与 Mac Catalyst 编译，四次退出码都是 0。当前文件里搜本机路径、私有名称与密钥样式，没有结果。标签 `0.1.1` 与远端 `main` 都指向这个提交。
-2. **接入依赖，换编辑区模型** —— 「依赖」一表里步骤 2 的各行，「模型」一表里步骤 2 的各行
+2. （已完成）**接入依赖，换编辑区模型** —— 「依赖」一表里步骤 2 的各行，「模型」一表里步骤 2 的各行
    - 依赖：步骤 1
    - 行为：打开、关闭、移动、切换标签与分栏的结果不变；重新打开同一对象、内容形态不同时原地刷新；iOS 退回已有页并要求重建时换掉顶页；AppCore 引入 `IDEKit` 会被边界测试拦下
    - 验收：先让 `NavigationStackChangeTests` 新用例在旧实现上失败；换完后 `EditorAreaRouting`、`EditorLayout`、`EditorPaneViewModel`、`NavigationHistory`、`NavigationStackChange`、`EditorPaneBarMetrics`、`EditorTabStripMetrics`、`AppCoreBoundary` 等套件除换名字外不改断言 → 退出码 0；编译官方 Debug 工作区的 macOS 与 iOS → 退出码 0；`git diff` 里锁文件只多 IDEKit 一项
-   - 证据：
-3. **换过滤、行文本与活动模型** —— 「模型」一表里步骤 3 的各行
+   - 证据：旧实现上（`53e198c3`）`NavigationStackChangeTests` 14 个用例只有新加的 1 个失败，换完后全部通过。这些套件在全量 1329 个用例里一起跑过，退出码 0；除改名外断言没有改，删掉的一条见决策日志。四份锁文件的 `git diff` 只有 IDEKit 一项。
+3. （已完成）**换过滤、行文本与活动模型** —— 「模型」一表里步骤 3 的各行
    - 依赖：步骤 2
    - 行为：过滤语法与匹配结果不变，土耳其语系统下也一样；活动文案、出现前 4 秒的等待与至少 3 秒的停留不变；工具栏显示的状态由 AppCore 直接产出
    - 验收：`NavigatorTextFilter`、`ActivityRunTracker`、`ActivityReportSelector`、`ToolbarActivityPresenter`、`ToolbarActivityState`、`RowTextAttributedString` 与侧栏、Report、Find 的过滤套件不改断言 → 退出码 0；`SidebarFilterPerformanceBaselineTests` 的耗时不超过换之前的 1.1 倍（同一台机器、前后各跑三次取中位数）
-   - 证据：
-4. **换纯视图** —— 「视图与适配器」一表里步骤 4 的各行
+   - 证据：上述套件退出码 0；`ToolbarActivityStateTests` 删掉两条不再存在的用例，见决策日志。`SidebarFilterPerformanceBaselineTests` 在同一台机器上新旧交替各跑三次，11 项的中位数是旧实现的 0.98–1.03 倍。
+4. （已完成）**换纯视图** —— 「视图与适配器」一表里步骤 4 的各行
    - 依赖：步骤 3
    - 行为：关闭分栏后不留分割线残影；加载遮罩与骨架占位的外观不变；行内图标、标题与标签的位置不变；三个导航控制器照旧隐藏自己的导航栏
    - 验收：`EditorSplitView`、`SkeletonPlaceholderHeight`、`CanvasControlsView`、`RuntimeObjectCellLayout`、`BaseNavigationController`、`SidebarOutlinePerformance` 套件不改断言 → 退出码 0
-   - 证据：
-5. **换工具栏** —— 「视图与适配器」一表里步骤 5 的各行
+   - 证据：套件随类型改名为 `IconTitleTagRowLayoutTests`、`IDENavigationControllerTests` 等，除改名外断言没有改，全部通过。
+5. （已完成）**换工具栏** —— 「视图与适配器」一表里步骤 5 的各行
    - 依赖：步骤 4
    - 行为：长标题不把别的项挤进溢出菜单，也不推偏居中项；来源选择器的内容、勾选、过滤与依赖缓存子页不变；长按前进后退出历史菜单，没有历史时不出
    - 验收：`TitleToolbarItemOverflow`、`ToolbarCenteredItem`、`TitleActivityIndicator`、`ToolbarActivityView`、`ToolbarActivityViewSourcePicker`、`RuntimeSourcePicker`、`RuntimeSourcePopoverAdapter`、`RuntimeSourcePopoverCellView` 套件 → 除 `next` 上本来就红的那条外全部通过；断言只在选择器少 6 点那一处允许改，改动写进证据
-   - 证据：
-6. **换标签栏、跳转栏、过滤框与 Find 的适配器** —— 「视图与适配器」一表里步骤 6 的各行
+   - 证据：只有悬停副标题那条失败，`next` 上本来就红。断言改了一处：`ToolbarActivityViewLeadingPickerTests` 里选择器与文字之间多出 6 点；旁白名称改由构造参数传入，App 两处都传了 Runtime Source。
+6. （已完成）**换标签栏、跳转栏、过滤框与 Find 的适配器** —— 「视图与适配器」一表里步骤 6 的各行
    - 依赖：步骤 4
    - 行为：关掉别的分栏里的标签不抢焦点；跳转栏点选后先复原再上报；最近过滤在各页间同步，旧版本存下的照常读取；Find 的最近查询与模式路径不变
    - 验收：`EditorTabBarAdapter`、`EditorJumpBar`、`NavigatorTextFilterFieldAdapter`、`ReportFilterField`、`FindModePathControlAdapter`、`FindQueryFieldMenuAdapter`、`FindResultCellStyle` 套件 → 退出码 0；新增一条：用旧适配器存下的数据，新的存取实现读得出来
-   - 证据：
-7. **换导航器标签容器** —— 「视图与适配器」一表里步骤 7 的各行
+   - 证据：全部通过。新增「旧版本存下的最近过滤读得出来」；另加「键入停顿之后才上报一次」，它在 IDEKit `0.1.1` 上失败、在 `0.1.2` 上通过。Find 模式路径的用例改成逐项点选并核对上报的选择。
+7. （已完成）**换导航器标签容器** —— 「视图与适配器」一表里步骤 7 的各行
    - 依赖：步骤 5、6
    - 行为：侧栏与检查器的标签切换、上次所选标签、活动红点不变；列表照旧从切换条底下滚过；切换条的底板是 `ScrollPocketBarView`
    - 验收：`TabSwitcherBarSafeArea` 与新加的底板用例 → 退出码 0
-   - 证据：
+   - 证据：`TabSwitcherBarSafeAreaTests` 全部通过，含新加的底板类型用例。
 
 C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
    - 验收：官方 Debug 工作区编译 macOS 与 iOS → 退出码 0；`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` 全跑 → 只有 `next` 上本来就有的失败；`git grep` 找不到被删类型的声明。要你看：
