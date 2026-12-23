@@ -1,6 +1,6 @@
 # 2026-12-23 换用 IDEKit 窗口外壳的自审
 
-来由：提案 [`draft-idekit-window-shell`](../Evolutions/draft-idekit-window-shell.md) 实现完成后，对 `feature/idekit-window-shell` 相对 `next`（`48fa85d7`）的全部改动做独立审查：每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条发现照四问判断。
+来由：提案 [`0142`](../Evolutions/0142-idekit-window-shell.md) 实现完成后，对 `feature/idekit-window-shell` 相对 `next`（`48fa85d7`）的全部改动做独立审查：每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条发现照四问判断。
 
 **约定**：ID 为 `IWS.<N>`，括号内是审查报告的编号 `R<轮>-<序号>`。修掉一条时在这里注明修复与回归测试名，条目不删。
 

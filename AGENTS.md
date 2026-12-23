@@ -337,7 +337,8 @@ sidebar's text-token filter fields need — a comparison type's `valuePrefix` / 
 token whose comparison the field does not offer, and the delegate's `filterTokenField(_:editingStringFor:)` —
 and `NSNavigationPopoverController`, which the runtime source picker's list is; `0.19.0` stops a window that
 showed a navigation popover from never being freed, and filters a long list in one quickly.
-IDEKit (`https://github.com/Mx-Iris/IDEKit`, the window shell taken out of this repository) is declared
+IDEKit (`https://github.com/Mx-Iris/IDEKit`, the window shell taken out of this repository;
+`Documentations/Evolutions/0142-idekit-window-shell.md`) is declared
 `from: "0.1.2"`: `RuntimeViewerAppCore` links its models, `IDEKitCore`, on every platform and re-exports
 them. `0.1.2` is the first release whose filter field adapter leaves the field its 0.2-second typing pause —
 before it, the sidebar lists, Find's results and the reports filtered at every key; `0.1.1` was the first that

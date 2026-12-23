@@ -1,13 +1,13 @@
-# Draft - 换用 IDEKit 的窗口外壳，删掉本仓库的重复实现
+# 0142 - 换用 IDEKit 的窗口外壳，删掉本仓库的重复实现
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-23
 - **最后更新**: 2026-12-23
 - **所属愿景**: 无
 - **关联提案**: [`0141`](0141-uifoundation-shared-widgets.md)（上一批共享控件，它升上去的两个依赖版本是这次的前提）、[`0076`](0076-editor-panes.md)、[`0092`](0092-editor-jump-bar.md)、[`0096`](0096-view-models-to-app-core.md)；IDEKit 的 `0001`（这些代码抽出去的那一侧）
-- **实现分支 / PR**: `feature/idekit-window-shell`；IDEKit `feature/platform-declarations`
-- **配套文档**: 待定 —— 落地时登记实现说明 / 使用指南的链接
+- **实现分支 / PR**: `feature/idekit-window-shell`（已合入 `next`）；IDEKit `feature/platform-declarations`（随 `0.1.1`、`0.1.2` 发布）
+- **配套文档**: 无（用法见 IDEKit 自己的两份指南；自审记录见 [`KnownIssues`](../KnownIssues/2026-12-23-idekit-window-shell-review-findings.md)）
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -435,7 +435,7 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
    - 验收：官方 Debug 工作区编译 macOS 与 iOS → 退出码 0；`RuntimeViewerAppCoreTests` 与 `RuntimeViewerAppUITests` 全跑 → 只有 `next` 上本来就有的失败；`git grep` 找不到被删类型的声明。要你看：
      - macOS：开关与拖动标签、分栏、跳转栏、工具栏标题与进度、来源选择器、侧栏与检查器的切换条、Find 的模式路径与最近查询
      - iOS：标签条、前进后退，以及从侧栏重新选中底下那个对象
-   - 证据：官方 Debug 工作区编译 macOS 与 iOS，退出码都是 0。`RuntimeViewerAppUITests` 336 个用例全跑，只有 `TitleActivityIndicatorTests` 悬停副标题一条失败，`next` 上也红；`RuntimeViewerAppCoreTests` 1329 个用例全跑两轮，第一轮全部通过，第二轮只有 `ViewModelBaseTests` 一条计时用例失败，单独重跑三次都通过。被删的 43 个源文件里 48 个顶层类型，全仓查不到残留声明。界面还没有打开看过，见上面的「要你看」。
+   - 证据：官方 Debug 工作区编译 macOS 与 iOS，退出码都是 0。`RuntimeViewerAppUITests` 336 个用例全跑，只有 `TitleActivityIndicatorTests` 悬停副标题一条失败，`next` 上也红；`RuntimeViewerAppCoreTests` 1329 个用例全跑两轮，第一轮全部通过，第二轮只有 `ViewModelBaseTests` 一条计时用例失败，单独重跑三次都通过。被删的 43 个源文件里 48 个顶层类型，全仓查不到残留声明。用户在常驻检出里拿到成品后确认收尾；agent 没有在 App 里看过。
 
 8. （已完成）**公开 IDEKit，Tuist 与收尾** —— 「IDEKit 仓库」与「依赖」两表里步骤 8 的各行，以及剩下的文档
    - 依赖：检查点 C1
@@ -456,7 +456,7 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | Tuist | `check` 与 Debug 编译通过；缓存里的 IDEKit 引用了只有 `AppleInternal` 才用到的两个符号 |
 | 开源工作区 | 不带任何凭据编译 macOS 通过，解析到 IDEKit `0.1.2`，没有解析到任何私有包；`RuntimeViewerPackages` 与 `RuntimeViewerCommandLine` 同样条件下能解析 |
 
-没做的验证：没有打开过界面；iOS 只编译、没运行；没有在 macOS 15 与 26 上跑过。
+没做的验证：agent 没有打开过界面；iOS 只编译、没运行；没有在 macOS 15 与 26 上跑过。
 
 ## 后续项
 
@@ -488,3 +488,4 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 | 2026-12-23 | IDEKit 转为公开 | 验收全部通过。转之前从远端删掉三条还没验收的功能分支，它们当天由 IDEKit 自己的会话落地进 `main` |
 | 2026-12-23 | 不另写使用指南与实现说明 | IDEKit 有自己的两份指南；本仓库的规则写进各级 `AGENTS.md`，新术语已登记进术语表 |
 | 2026-12-23 | 实现完成，待用户看过后收尾 | 三轮独立审查做完，界面还没有打开看过 |
+| 2026-12-23 | Implemented | 用户确认收尾，落地为 0142；后续项登记进提案索引的「暂缓的后续项」 |
