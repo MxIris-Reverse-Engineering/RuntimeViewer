@@ -207,10 +207,11 @@ let package = Package(
                 traits: uiFoundationTraits,
             ),
             // 0.56.0 is the first release with the widgets RuntimeViewer used to keep its own copies of,
-            // 0.56.1 the first of those whose settings pages build for iOS.
+            // 0.56.1 the first of those whose settings pages build for iOS, 0.56.2 the first whose navigator
+            // lists scrolled to their end are still there after another tab was up.
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.56.1",
+                from: "0.56.2",
                 traits: uiFoundationTraits,
             ),
         ),

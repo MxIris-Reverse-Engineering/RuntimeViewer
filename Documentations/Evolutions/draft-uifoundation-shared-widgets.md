@@ -3,7 +3,7 @@
 - **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-22
-- **最后更新**: 2026-12-22
+- **最后更新**: 2026-12-23
 - **所属愿景**: 无
 - **关联提案**: [`0024`](0024-layer-backed-view-controller-adoption.md)；UIFoundation [`0054`](https://github.com/Mx-Iris/UIFoundation/blob/main/Documentations/Evolutions/0054-reusable-appkit-widgets-and-scroll-pocket-layout.md)（这些控件上移的那一侧）
 - **实现分支 / PR**: `feature/uifoundation-shared-widgets`
@@ -13,7 +13,7 @@
 ## 摘要
 
 本仓库有 24 个文件、约 2600 行通用 AppKit 控件与工具，已经整理进公开库 UIFoundation 并随 `0.56.0` 发布，两边现在各有一份。
-这次把依赖升到 `0.56.1`，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。
+这次把依赖升到 `0.56.2`，调用点改用库里的版本，删掉本仓库的副本和库里已有的测试。
 界面布局不变；用户能感到的是侧栏过滤的两处修正，以及设置文件被外部改动或改坏时的处理。iOS 与 visionOS 只跟着依赖改名，不换控件。
 
 ## 动机
@@ -60,7 +60,7 @@
 
 分五步，每一步都能单独编译、单独验收：
 
-1. **先只升依赖。** UIFoundation 下限改为 `0.56.1`、AppKitPlus 改为 `0.30.0`，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。
+1. **先只升依赖。** UIFoundation 下限改为 `0.56.2`、AppKitPlus 改为 `0.30.0`，锁文件跟上，iOS 的图标代码改用新名字。本仓库的副本此时还在，出了问题就能确定是依赖带来的。
 2. **换掉工具与小控件。**
 3. **换掉大纲视图与滚动布局。** 侧栏、Find、Report 与编辑区都压在这一步上，所以单独做。
 4. **清理测试。** 第 2、3 步先让本仓库现有的测试原样跑在库的实现上，证明替换没有改变行为；全部通过之后，这一步才删掉与库重复的套件。
@@ -98,7 +98,7 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.1"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从 `0.56.0` 起才有，iOS 从 `0.56.1` 起才编得过；UIKitPlus 改名从 `0.29.0` 起 | 1 |
+| `RuntimeViewerPackages/Package.swift` | 修改 | UIFoundation `from: "0.56.2"`，AppKitPlus-Release `from: "0.30.0"` | 共享控件从 `0.56.0` 起才有，iOS 从 `0.56.1` 起才编得过，滚到底的列表切标签后停在原处从 `0.56.2` 起；UIKitPlus 改名从 `0.29.0` 起 | 1 |
 | Debug、Distribution 工作区与 `RuntimeViewerPackages`、`RuntimeViewerCommandLine` 的 `Package.resolved` | 修改 | 只改这两个依赖的版本，后两份同时更新 `originHash` | 发版按锁文件解析；不顺带抬别的依赖 | 1 |
 | `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/RuntimeObject/NSIconRuntimeObjectIconRenderer.swift` | 修改 | 非 macOS 分支加三个 `private typealias`，指向 `UI` 前缀的类型 | UIKitPlus 改名；绘制代码两边共用，不拆两份 | 1 |
 | `AGENTS.md`「Dependency floors」「Settings Integration」 | 修改 | 两个下限及理由；设置存储暂停保存的契约 | 下限的原因写在那里 | 1 |
@@ -141,9 +141,9 @@
 
 ```text
 RuntimeViewerUsingAppKit (app)
-└── RuntimeViewerApplication ──▶ RuntimeViewerUI ──@_exported──▶ UIFoundation 0.53.1 -> 0.56.1
+└── RuntimeViewerApplication ──▶ RuntimeViewerUI ──@_exported──▶ UIFoundation 0.53.1 -> 0.56.2
 
-RuntimeViewerUI/AppKit/                          UIFoundation 0.56.1
+RuntimeViewerUI/AppKit/                          UIFoundation 0.56.2
 - StatefulOutlineView                       ──▶  UIFoundationAppKit        StatefulOutlineView
 - ContentLineNumberRulerView                ──▶    "                       LineNumberRulerView
 - HorizontalSeparatorView                   ──▶    "                       Divider
@@ -250,7 +250,7 @@ HorizontalSeparatorView.makeForStackedNavigatorLayout()   Divider.makeForStacked
 - 应用运行时设置文件被别处改了，会读回来生效。两个实例共用一份设置文件时（只有 Debug 与 Debug-arm64e 会这样），本实例一秒内还没写下的修改让位给对方存下的内容。
 - 其余界面、快捷键与菜单不变。设置窗口的搜索框要页面声明了可搜索内容才出现，本仓库没有声明；侧栏图标在新版库里默认改用强调色，这里给每页指定原来的颜色，外观不变。
 
-设置文件的三条来自 UIFoundation `0.53.1` 到 `0.56.1` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
+设置文件的三条来自 UIFoundation `0.53.1` 到 `0.56.2` 之间对设置存储的改动。前两条由新旧代码对比得出，第 3 步用测试在旧实现上复现后再确认。
 
 ### 可发现性
 
@@ -325,6 +325,7 @@ C1. （已完成）**检查点：侧栏、Find、Report 与编辑区照常显示
 | 2026-12-22 | 改准「清空后马上再过滤」的现象 | 写测试时发现旧实现在这种情况下连第二次过滤的结果都不展开，不只是最后恢复得不对 |
 | 2026-12-22 | 三个展开状态自动保存用例去掉「遍历了几次」的断言 | 计数器在库里只对包内开放；库自己的三个对应用例仍断言次数，这里保留对存下内容的断言 |
 | 2026-12-22 | 下限从 `0.56.0` 改为 `0.56.1` | 第 1 步编译 iOS 时发现 `0.56.0` 的设置搜索代码漏标可用性，编不过；用户批准在 UIFoundation 修好并发布 `0.56.1` |
+| 2026-12-23 | 下限从 `0.56.1` 改为 `0.56.2` | 第三轮审查发现：库的滚动布局把位置限制在文档范围内，页面被标签视图摘下时安全区变 0，滚到底的列表回来后上移 80 点；用户批准在 UIFoundation 修好并发布 `0.56.2` |
 | 2026-12-23 | 设置窗口各页显式指定图标颜色 | 第二轮审查发现：新版库默认改用强调色，与「界面不变」不符 |
 | 2026-12-23 | 退出时把运行中被改坏的设置文件移走再存 | 第二轮审查发现：新版存储读不懂外部改动就停止保存，不处理会丢掉整次会话的修改 |
 | 2026-12-23 | 移走读不出来的设置文件后立即恢复保存 | 审查发现：新版的存储在加载失败后暂停保存，要显式恢复；不恢复的话，紧接着退出会丢掉改动。`RuntimeViewerSettingsTests` 里已有用例，修复前失败 |

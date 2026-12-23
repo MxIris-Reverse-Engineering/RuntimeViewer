@@ -278,10 +278,11 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.56.1"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.56.2"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.56.1` is the first since `0.55.0` whose settings pages
-build for iOS, and `0.56.0` was the first release with the widgets RuntimeViewer used to keep its own
+window's `WelcomePanelController`). `0.56.2` is the first whose `NavigatorScrollViewLayout`
+brings a list scrolled to its end back there after another tab was up — before it the last rows came back under the filter
+bar; `0.56.1` was the first since `0.55.0` whose settings pages build for iOS, and `0.56.0` the first release with the widgets RuntimeViewer used to keep its own
 copies of — `StatefulOutlineView`, `NavigatorScrollViewLayout`, `ScrollPocketFilterControlBar`, `Divider` and the rest
 (UIFoundation's proposal 0054, `Documentations/Evolutions/draft-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
 masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
