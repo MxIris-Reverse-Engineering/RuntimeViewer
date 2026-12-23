@@ -15,7 +15,7 @@ import Testing
 @MainActor
 struct ToolbarPopoverPickerTests {
     private static func makePicker(style: ToolbarPopoverPicker.Style, title: String = "My Mac", hasImage: Bool = true) -> ToolbarPopoverPicker {
-        let picker = ToolbarPopoverPicker(style: style)
+        let picker = ToolbarPopoverPicker(style: style, accessibilityLabel: "Runtime Source")
         picker.title = title
         picker.icon = hasImage ? .image(NSImage(size: NSSize(width: 32, height: 32))) : nil
         return picker

@@ -69,7 +69,8 @@ struct ToolbarActivityViewLeadingPickerTests {
         let trailingEdge: CGFloat = 300 - 12
         #expect(textFrame.maxX == trailingEdge)
         #expect(textFrame.minX >= reserve + 12 - 0.5)
-        #expect(abs(picker.frame.maxX - textFrame.minX) <= 0.5)
+        // The picker stops the text's own inset short of it.
+        #expect(abs(picker.frame.maxX + ToolbarActivityView.textInset - textFrame.minX) <= 0.5)
         #expect(picker.frame.width < picker.wantedWidth)
         #expect(capsule.clampedLeadingPickerWidth == picker.frame.width)
     }

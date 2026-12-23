@@ -585,3 +585,9 @@ when picking up follow-up work.
   matching, and a method's name in the proposal. `KPG.10` in the third corrected the proposal, and
   `KPG.11` — two images that go by paths with one last component — is not fixed: a kernelcache names
   its images by bundle identifier.
+- [2026-12-23-idekit-window-shell-review-findings.md](2026-12-23-idekit-window-shell-review-findings.md) —
+  self-review of taking the window's shell from IDEKit (proposal `idekit-window-shell`). `IWS.1`–`IWS.7`
+  in the first round: the proposal misdescribed the title's progress ring and left out a change of the
+  switcher's icons before macOS 26, a test compared less than before, and two files trailed the change.
+  `IWS.3` — a recent query chosen by its index — waits for IDEKit's next version, and `IWS.4` — the
+  dependency cache page listing what was there when the list opened — is not fixed.
