@@ -200,7 +200,9 @@ struct RuntimeSourcePopoverAdapterTests {
         await #expect(processExitsWith: .success) {
             UserDefaults.standard.setVolatileDomain(["AppleLanguages": ["tr-TR"], "AppleLocale": "tr_TR"], forName: UserDefaults.argumentDomain)
             guard Locale.current.language.languageCode?.identifier == "tr" else { exit(2) }
-            let matchedRange = NavigationPopoverAdapter<String>.matchedRange(of: "uiview", in: "UIViewService")
+            let matchedRange = await MainActor.run {
+                NavigationPopoverAdapter<String>.matchedRange(of: "uiview", in: "UIViewService")
+            }
             exit(matchedRange == NSRange(location: 0, length: 6) ? EXIT_SUCCESS : EXIT_FAILURE)
         }
     }
