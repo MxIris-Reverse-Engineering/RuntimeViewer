@@ -43,7 +43,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKit",
       "state" : {
         "branch" : "next",
-        "revision" : "0089e60ffeb9d31fa2e707b6d3c2d7e01466f37e"
+        "revision" : "4bc7083d55e47f89f88c03073c01e7d4b5ab9a29"
       }
     },
     {
@@ -70,7 +70,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "ef87b10641907f7ebe9b845be63c48d8d352d455"
+        "revision" : "435f5ef8e309b530bf2343df34de171f6e2a5af1"
       }
     },
     {

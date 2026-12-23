@@ -197,7 +197,7 @@
 | 文件 cache 派生数据的按时清理 | [0069](0069-file-mode.md)「派生数据」 | 小 | `File-` 系统目录现在只由「删除派生数据」清掉；按最近使用时间清理（像生产者目录的 14 天那样）留作后续 |
 | 「Manage in Settings…」直接跳到 Files 页 | [0069](0069-file-mode.md) 决策日志 2026-11-03 | 小 | 设置窗口还没有跳到指定页的入口，现在只打开窗口 |
 | 命令行直接读文件、文件引擎上的交叉引用 | [0069](0069-file-mode.md)「非目标」 | 中到大 | 第一版不做：CLI 的 `sources` 看不到文件引擎；交叉引用要扫描映射进进程的代码，文件没有进程 |
-| 文件模式读文件不常驻描述符 | [0077](0077-file-folders.md)「不做」 | 中 | 读过的二进制各占几个文件描述符，文件进程上限 10,240，一个窗口里读过几千个就会用完；依赖定位器还会打开搜索路径里同一个 App 的全部二进制。要上游改：swift-fileio 的 `MemoryMappedFile` 映射后关掉描述符、MachOKit 与两个读取层共用一份映射、MachOSwiftSection 的依赖定位器按需打开搜索路径 |
+| 依赖定位器按需打开搜索路径 | [0077](0077-file-folders.md)「不做」 | 小（上游） | 读文件夹或 bundle 里的一个二进制时，MachOKitExtensions 的 `FileDependencyLocator` 一建好就把同一个 App 的二进制全部打开（同一文件在进程里只开一份，不再占描述符）；改成查到时才打开，打开大 `.app` 里的第一个二进制会更快。读过的二进制不再常驻描述符，已由 MachOKit `0.55.107` 解决 |
 | 交叉引用的估算偏低约 12% | [0065](0065-engine-resident-memory.md) 落地第 2 步 | 小（上游） | MachOSwiftSection 的 `CodeReferenceIndex.approximateByteCount` 与分析器的 `approximateByteCount(ofImageDataAt:)` 不计分配头与 malloc 的取整。上游修好后去掉 `CrossReferencePreparedByteCountTests` 的 `withKnownIssue` |
 | 搜索时预读下一个镜像 | [0066](0066-on-demand-corpora-and-cross-references.md)「不做」 | 小 | 读回与搜索重叠，搜全部镜像更快，代价是峰值多一个镜像；看了实测的读回用时再定 |
 | 来源列表过滤时保留底部命令 | [0070](0070-xcode-style-runtime-source-picker.md)「后续项」 | 小（上游） | 给 AppKitPlus 的 `NSNavigationPopoverController` 加连同 footer 一起设置过滤结果的接口（对应 Xcode 的 `filteredContent`），发版后 RV 改用；现在过滤期间 Open File… 与 Dependency Cache 会隐去 |

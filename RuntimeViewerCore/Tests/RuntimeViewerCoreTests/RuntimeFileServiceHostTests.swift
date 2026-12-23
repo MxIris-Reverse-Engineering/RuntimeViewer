@@ -125,10 +125,10 @@ struct RuntimeFileServiceHostTests {
         #expect(objects.isEmpty, "/usr/bin/true defines no Objective-C or Swift types")
     }
 
-    /// launchd starts an XPC service with room for 256 descriptors, and
-    /// reading a dyld shared cache whole takes several hundred: every reader
-    /// of it maps each of its eighty-odd files.
-    @Test("A launch makes room for a whole dyld shared cache's descriptors before reading the file")
+    /// launchd starts an XPC service with room for 256 descriptors, which
+    /// reading a dyld shared cache whole used to exceed: every reader of it
+    /// kept one for each of the cache's eighty-odd files.
+    @Test("A launch raises the descriptor limit before reading the file")
     func launchRaisesTheDescriptorLimit() async {
         await #expect(processExitsWith: .success) {
             let isRaised = await RuntimeFileServiceHostTests.launchFromTheServiceDescriptorLimitRaisesIt()
