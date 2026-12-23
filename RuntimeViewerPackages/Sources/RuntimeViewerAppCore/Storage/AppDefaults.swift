@@ -178,8 +178,8 @@ public final class AppDefaults: @unchecked Sendable {
 
     /// The sidebar pages' filter fields as `NSFilterTokenField.encodedState`
     /// saves them, kept for their recent filters, keyed by
-    /// `NavigatorTextFilterFieldAdapter.RecentFiltersGroup`. See
-    /// `NavigatorTextFilterFieldAdapter`.
+    /// RuntimeViewerAppUI's `NavigatorRecentFiltersGroup`. See
+    /// `AppDefaultsFilterFieldStateStore`.
     @ResilientFileStorage
     public var navigatorFilterFieldStates: [String: Data]
 

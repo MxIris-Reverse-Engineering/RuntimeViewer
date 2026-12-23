@@ -25,6 +25,12 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// subscriber hands the nodes over synchronously and can expand and select rows right after.
     private let displayedNodesRelay = PublishRelay<[FindResultNode]>()
 
+    private let modePathChoiceSelectedRelay = PublishRelay<FindModePathChoice>()
+
+    private let recentQuerySelectedRelay = PublishRelay<FindQuery>()
+
+    private let clearRecentQueriesSelectedRelay = PublishRelay<Void>()
+
     // MARK: - Query Parameters
 
     /// Taken for a bar by the results' top scroll pocket, as Xcode's query parameters view is
@@ -34,7 +40,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let modePathControl = NSPopUpPathControl()
 
     /// Puts the view model's mode path on `modePathControl` and reports the choices made in it.
-    private lazy var modePathControlAdapter = FindModePathControlAdapter(pathControl: modePathControl)
+    private lazy var modePathControlAdapter = FindModePathControlAdapter<FindModePathChoice>(pathControl: modePathControl)
 
     private let caseSensitiveButton = NSButton()
 
@@ -43,7 +49,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let searchField = NSFindPatternSearchField()
 
     /// Builds the search field's menu — Insert Pattern and the recent queries — each time it opens.
-    private lazy var searchFieldMenuAdapter = FindQueryFieldMenuAdapter(queryField: searchField)
+    private lazy var searchFieldMenuAdapter = FindQueryFieldMenuAdapter<FindQuery>(queryField: searchField)
 
     private let scopeButton = FindScopeButton()
 
@@ -98,6 +104,8 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
     private let filterField = NSFilterTokenField()
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures `filterField` and reports its filter, with recent filters of its own. The results are lines of code,
     /// so a comma stays in the text instead of ending a token.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .findResults, endsTokensAtCommas: false)
@@ -145,6 +153,23 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
+        modePathControlAdapter.onSelectChoice = { [weak self] choice in
+            guard let self else { return }
+            modePathChoiceSelectedRelay.accept(choice)
+        }
+        searchFieldMenuAdapter.onSelectRecentQuery = { [weak self] query in
+            guard let self else { return }
+            recentQuerySelectedRelay.accept(query)
+        }
+        searchFieldMenuAdapter.onClearRecentQueries = { [weak self] in
+            guard let self else { return }
+            clearRecentQueriesSelectedRelay.accept(())
+        }
 
         // The results first: from macOS 26 everything else floats over them, so it has to be drawn and
         // hit-tested above them.
@@ -479,7 +504,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             .compactMap { $0?.representedObject as? FindScopeMenuChoice }
 
         let input = FindViewModel<Route>.Input(
-            modePathChoiceSelected: modePathControlAdapter.choiceSelected,
+            modePathChoiceSelected: modePathChoiceSelectedRelay.asSignal(),
             memberKindFilterSelected: memberKindFilterSelected,
             // A click, read when it happens. `rx.state` carries an initial value under some
             // overloads, and the page bound second would write its default into the session
@@ -487,9 +512,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             caseSensitiveToggled: caseSensitiveButton.rx.click(with: \.state).asSignal().map { $0 == .on },
             scopeMenuChoiceSelected: scopeMenuChoiceSelected,
             searchCommitted: searchField.rx.controlEvent.asSignal().map { [searchField] in FindQueryTerm(findPatternComponents: searchField.findPatternComponents) },
-            recentQuerySelected: searchFieldMenuAdapter.recentQuerySelected,
-            clearRecentQueriesSelected: searchFieldMenuAdapter.clearRecentQueriesSelected,
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            recentQuerySelected: recentQuerySelectedRelay.asSignal(),
+            clearRecentQueriesSelected: clearRecentQueriesSelectedRelay.asSignal(),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             resultClicked: resultClicked,
             resultOpenedInNewTab: .merge(resultOpenedFromMenu, resultOpenedWithOption),
             resultOpenedInNextEditorPane: .merge(resultOpenedInNextEditorPaneFromMenu, resultOpenedWithShiftOption),
@@ -553,7 +578,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
         output.recentQueries.driveOnNext { [weak self] recentQueries in
             guard let self else { return }
-            searchFieldMenuAdapter.recentQueries = recentQueries
+            searchFieldMenuAdapter.recentQueries = recentQueries.map(FindRecentQueryItem.init)
         }
         .disposed(by: rx.disposeBag)
 

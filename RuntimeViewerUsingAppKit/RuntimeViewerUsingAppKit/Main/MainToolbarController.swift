@@ -7,73 +7,9 @@ import RuntimeViewerSettings
 final class MainToolbarController: NSObject, NSToolbarDelegate {
     protocol Delegate: AnyObject {}
 
-    final class NavigationToolbarItem: NSToolbarItem {
-//        let previousItem = IconButtonToolbarItem(itemIdentifier: .Main.navigationPrevious, icon: .chevronBackward).then {
-//            $0.label = "Previous"
-//        }
-//        
-//        let nextItem = IconButtonToolbarItem(itemIdentifier: .Main.navigationNext, icon: .chevronForward).then {
-//            $0.label = "Next"
-//        }
-        
-        /// `setMenu(_:forSegment:)` raises `NSExceptionName.rangeException`
-        /// on an out-of-range index, so the segment configuration below
-        /// names its indexes instead of repeating bare literals.
-        private static let backwardSegment: Int = 0
-        private static let forwardSegment: Int = 1
+    /// What VoiceOver calls the runtime source pickers of both styles.
+    private static let sourcePickerAccessibilityLabel = "Runtime Source"
 
-        let segmentedControl = NSSegmentedControl()
-
-        /// Long-press history menus. Alive for the item's lifetime and
-        /// refilled in place by `NavigationHistoryMenuBuilder`;
-        /// `attachHistoryMenus(hasBackwardItems:hasForwardItems:)` decides
-        /// whether each one is actually reachable.
-        let backwardHistoryMenu = NSMenu()
-
-        let forwardHistoryMenu = NSMenu()
-        
-        init() {
-            super.init(itemIdentifier: .Main.navigation)
-            isNavigational = true
-            view = segmentedControl
-            segmentedControl.segmentCount = 2
-            segmentedControl.segmentStyle = .automatic
-            segmentedControl.trackingMode = .momentary
-            segmentedControl.setImage(.symbol(systemName: .chevronBackward), forSegment: Self.backwardSegment)
-            segmentedControl.setImage(.symbol(systemName: .chevronForward), forSegment: Self.forwardSegment)
-
-            // A segment pops its menu on press-and-hold only while the
-            // control ALSO has a non-nil `action`; with a menu but no
-            // action AppKit pops the menu on a plain click and
-            // single-step navigation is lost. `rx.selectedSegment`
-            // installs its ActionProxy lazily on first subscription —
-            // i.e. after this initializer returns — so a placeholder is
-            // installed here to hold the invariant regardless of
-            // subscription order. The proxy preserves this pair and
-            // keeps forwarding to it.
-            segmentedControl.target = self
-            segmentedControl.action = #selector(navigationSegmentPressed)
-
-            // The indicator arrow would make the segments read as pop-up
-            // buttons; Safari-style back/forward shows no such chrome.
-            segmentedControl.setShowsMenuIndicator(false, forSegment: Self.backwardSegment)
-            segmentedControl.setShowsMenuIndicator(false, forSegment: Self.forwardSegment)
-        }
-
-        /// Attaches each history menu only when it has rows — a segment
-        /// wired to an empty `NSMenu` still pops an empty box on a long
-        /// press.
-        func attachHistoryMenus(hasBackwardItems: Bool, hasForwardItems: Bool) {
-            segmentedControl.setMenu(hasBackwardItems ? backwardHistoryMenu : nil, forSegment: Self.backwardSegment)
-            segmentedControl.setMenu(hasForwardItems ? forwardHistoryMenu : nil, forSegment: Self.forwardSegment)
-        }
-
-        /// Placeholder keeping `action` non-nil — see `init`. Real click
-        /// handling runs through `rx.selectedSegment` in
-        /// `MainWindowController.setupBindings(for:)`.
-        @objc private func navigationSegmentPressed() {}
-    }
-    
     class IconButtonToolbarItem: NSToolbarItem {
         let button = ToolbarButton()
         
@@ -135,7 +71,7 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
     /// which Xcode 27 replaced with the window title's progress ring. It holds the runtime source
     /// picker at its leading edge, where Xcode 26 holds its scheme picker.
     final class ActivityToolbarItem: NSToolbarItem {
-        let activityView = ToolbarActivityView(showsSourcePicker: true)
+        let activityView = ToolbarActivityView(showsLeadingPicker: true, pickerAccessibilityLabel: MainToolbarController.sourcePickerAccessibilityLabel)
 
         init() {
             super.init(itemIdentifier: .Main.activity)
@@ -165,9 +101,9 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
     /// its scheme and run destination; Xcode 26's style shows the picker in the activity capsule
     /// instead. Xcode wraps the item in a one-item group, which changes nothing that shows.
     final class SwitchSourceToolbarItem: NSToolbarItem {
-        let pickerView = RuntimeSourcePickerToolbarView()
+        let pickerView = ToolbarPopoverPickerToolbarView(pickerAccessibilityLabel: MainToolbarController.sourcePickerAccessibilityLabel)
 
-        var picker: RuntimeSourcePicker {
+        var picker: ToolbarPopoverPicker {
             pickerView.picker
         }
 
@@ -202,7 +138,7 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
         $0.label = "Back"
     }
 
-    let navigationItem = NavigationToolbarItem()
+    let navigationItem = NavigationHistoryToolbarItem(itemIdentifier: .Main.navigation)
 
     /// The title in Xcode 26's style, where the capsule shows the activity, and in the classic toolbar.
     /// It keeps its text whole: the capsule narrows and moves aside for it first, then the buttons go
@@ -262,8 +198,8 @@ final class MainToolbarController: NSObject, NSToolbarDelegate {
 
     /// The runtime source pickers of both styles — the one in the middle of the toolbar and the one in
     /// the activity capsule — which show the same source and open the same list.
-    var runtimeSourcePickers: [RuntimeSourcePicker] {
-        [switchSourceItem.picker] + (activityItem.activityView.sourcePicker.map { [$0] } ?? [])
+    var runtimeSourcePickers: [ToolbarPopoverPicker] {
+        [switchSourceItem.picker] + (activityItem.activityView.leadingPicker.map { [$0] } ?? [])
     }
 
     init(delegate: Delegate) {

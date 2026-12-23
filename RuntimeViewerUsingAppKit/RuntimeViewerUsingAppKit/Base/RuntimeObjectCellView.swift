@@ -8,7 +8,7 @@ import RuntimeViewerApplication
 /// the tags at the trailing edge. Shown by the sidebar's object lists, four of the Inspector's pages
 /// and the specialization type picker.
 ///
-/// Its subviews are placed by hand in `layout()` (`RuntimeObjectCellLayout`), and it reports the
+/// Its subviews are placed by hand in `layout()` (`IconTitleTagRowLayout`), and it reports the
 /// height they need as its intrinsic height, for the tables that size their rows automatically.
 /// Keep it free of stack views and constraints: dragging the sidebar's scroller knob through a
 /// long list brings a whole screen of new rows on every frame, and solving the constraints of the
@@ -58,7 +58,7 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
 
     private var subtitleLineHeight: CGFloat?
 
-    /// What `RuntimeObjectCellLayout` gives the parts on show, reported as the intrinsic height.
+    /// What `IconTitleTagRowLayout` gives the parts on show, reported as the intrinsic height.
     private var contentHeight: CGFloat = NSView.noIntrinsicMetric
 
     convenience init() {
@@ -116,8 +116,8 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
             viewWithTooltip.customTooltipStyle = .runtimeObjectCell
         }
 
-        titleLineHeight = RuntimeObjectCellLayout.lineHeight(of: titleLabel.font ?? .systemFont(ofSize: NSFont.systemFontSize))
-        contentHeight = RuntimeObjectCellLayout.height(for: layoutInput())
+        titleLineHeight = IconTitleTagRowLayout.lineHeight(of: titleLabel.font ?? .systemFont(ofSize: NSFont.systemFontSize))
+        contentHeight = IconTitleTagRowLayout.height(for: layoutInput())
 
         tagClickedRelay.asSignal().emitOnNext { [weak self] tagIdentifier in
             guard let self else { return }
@@ -165,7 +165,7 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
 
         apply(appearance.tags)
 
-        let height = RuntimeObjectCellLayout.height(for: layoutInput())
+        let height = IconTitleTagRowLayout.height(for: layoutInput())
         if height != contentHeight {
             contentHeight = height
             invalidateIntrinsicContentSize()
@@ -209,7 +209,7 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
 
     override func layout() {
         super.layout()
-        let frames = RuntimeObjectCellLayout.frames(in: bounds, for: layoutInput())
+        let frames = IconTitleTagRowLayout.frames(in: bounds, for: layoutInput())
         for (iconImageView, iconFrame) in zip(shownIconImageViews, frames.iconFrames) {
             iconImageView.frame = iconFrame
         }
@@ -232,8 +232,8 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
         tagButtons.prefix(appliedTags.count)
     }
 
-    private func layoutInput() -> RuntimeObjectCellLayout.Input {
-        RuntimeObjectCellLayout.Input(
+    private func layoutInput() -> IconTitleTagRowLayout.Input {
+        IconTitleTagRowLayout.Input(
             contentInsets: contentInsets,
             minimumHeight: minimumHeight,
             iconSizes: shownIconImageViews.map { $0.image?.size ?? .zero },
@@ -244,11 +244,11 @@ final class RuntimeObjectCellView<ViewModel: RuntimeObjectCellDisplayable>: Tabl
     }
 
     /// A row's text is set at one size throughout (`RowText`); a filter's emphasized runs change only
-    /// the weight, which leaves a line's height alone (`RuntimeObjectCellLayoutTests`), so the first
+    /// the weight, which leaves a line's height alone (`IconTitleTagRowLayoutTests`), so the first
     /// character's font gives the line's height.
     private static func lineHeight(of text: NSAttributedString, fallbackFont: NSFont?) -> CGFloat {
         let font = text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont : nil
-        return RuntimeObjectCellLayout.lineHeight(of: font ?? fallbackFont ?? .systemFont(ofSize: NSFont.systemFontSize))
+        return IconTitleTagRowLayout.lineHeight(of: font ?? fallbackFont ?? .systemFont(ofSize: NSFont.systemFontSize))
     }
 
     /// The button showing the tag `identifier` names, for a popover to anchor at.

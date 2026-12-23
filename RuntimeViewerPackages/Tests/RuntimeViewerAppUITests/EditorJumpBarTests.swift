@@ -3,6 +3,7 @@ import AppKitPlus
 import Foundation
 import Testing
 import RxSwift
+import IDEKit
 import RuntimeViewerArchitectures
 @testable import RuntimeViewerCore
 @testable import RuntimeViewerAppCore
@@ -205,9 +206,9 @@ struct EditorJumpBarTests {
 
     // MARK: - The adapter
 
-    private func makeAdapter(store: EditorJumpBarItemStore) -> (NSPopUpPathControl, EditorJumpBarAdapter) {
+    private func makeAdapter(store: EditorJumpBarItemStore) -> (NSPopUpPathControl, RuntimeObjectJumpBarAdapter) {
         let pathControl = NSPopUpPathControl(frame: NSRect(x: 0, y: 0, width: 900, height: 22))
-        let adapter = EditorJumpBarAdapter(pathControl: pathControl, itemStore: store)
+        let adapter = RuntimeObjectJumpBarAdapter(pathControl: pathControl, itemStore: store)
         return (pathControl, adapter)
     }
 
@@ -250,7 +251,7 @@ struct EditorJumpBarTests {
         defer { subscription.dispose() }
 
         pathControl.selectedItem = chosenItem
-        adapter.popUpPathControl(pathControl, didSelect: chosenItem)
+        pathControl.delegate?.popUpPathControl?(pathControl, didSelect: chosenItem)
 
         #expect(choices == [EditorJumpBarChoice(target: .image(path: TestImages.foundation), destination: .focusedTab)])
         #expect(pathControl.selectedItem === shownItem)
@@ -269,12 +270,12 @@ struct EditorJumpBarTests {
         let folderItem = try #require(imageItem.parentItem as? EditorJumpBarItem)
         let sourceItem = try #require(store.rootItems.first)
 
-        #expect(adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: objectItem))
-        #expect(adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: imageItem))
-        #expect(!adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: folderItem))
-        #expect(!adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: sourceItem))
-        #expect(!adapter.popUpPathControl(pathControl, shouldSeparateDisplayOfChildItemsFor: objectItem))
-        #expect(adapter.popUpPathControl(pathControl, shouldSeparateDisplayOfChildItemsFor: folderItem))
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: objectItem) == true)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: imageItem) == true)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: folderItem) == false)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: sourceItem) == false)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldSeparateDisplayOfChildItemsFor: objectItem) == false)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldSeparateDisplayOfChildItemsFor: folderItem) == true)
     }
 
     // MARK: - Copying paths
@@ -322,7 +323,7 @@ struct EditorJumpBarTests {
         let nsObject = try await Self.object(named: "NSObject", in: TestImages.libobjc, of: engine)
         let items = try itemsAbove(nsObject, in: store)
         let pathControl = EditorJumpBarPathControl(frame: NSRect(x: 0, y: 0, width: 900, height: 22))
-        let adapter = EditorJumpBarAdapter(pathControl: pathControl, itemStore: store)
+        let adapter = RuntimeObjectJumpBarAdapter(pathControl: pathControl, itemStore: store)
         defer { withExtendedLifetime(adapter) {} }
 
         #expect(adapter.contextMenu(for: items.image)?.items.map(\.title) == ["Copy Path", "Copy Full Path"])

@@ -1,6 +1,7 @@
 import AppKit
 import AppKitPlus
 import Foundation
+@testable import IDEKit
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import Testing
@@ -31,6 +32,12 @@ struct RuntimeSourcePopoverAdapterTests {
         RuntimeSourcePickerContent.DependencyCacheChoice(title: "None", dependencyCache: nil, isCurrent: false),
     ]
 
+    /// The popover as `showPopover(from:)` makes it, from what `adapter` lists now.
+    private static func makePopoverController(of adapter: RuntimeSourcePopoverAdapter) -> NSNavigationPopoverController {
+        adapter.prepareContent()
+        return adapter.popoverAdapter.makePopoverController()
+    }
+
     private static func makeAdapter(content: RuntimeSourcePickerContent = content) -> RuntimeSourcePopoverAdapter {
         let adapter = RuntimeSourcePopoverAdapter()
         adapter.content = content
@@ -40,17 +47,16 @@ struct RuntimeSourcePopoverAdapterTests {
     @Test("lists a header per host with its sources under it, the window's source checked, Open File… below, set up as Xcode's")
     func listsHostsAndTheirSources() throws {
         let adapter = Self.makeAdapter()
-        let controller = adapter.makePopoverController()
+        let controller = Self.makePopoverController(of: adapter)
 
         #expect(controller.items.map(\.title) == ["JH's Mac Studio", "My Mac", "My Mac (Mac Catalyst)", "iPhone", "SpringBoard"])
         #expect(controller.footerItems.map(\.title) == ["Open File…"])
-        #expect(controller.items.filter { adapter.cellView(for: $0)?.isChecked == true }.map(\.title) == ["My Mac"])
-        #expect(adapter.cellView(for: try #require(controller.items.first)) == nil)
-        #expect(adapter.cellView(for: try #require(controller.footerItems.first)) == nil)
+        #expect(controller.items.filter { adapter.popoverAdapter.cellView(for: $0)?.isChecked == true }.map(\.title) == ["My Mac"])
+        #expect(adapter.popoverAdapter.cellView(for: try #require(controller.items.first)) == nil)
+        #expect(adapter.popoverAdapter.cellView(for: try #require(controller.footerItems.first)) == nil)
         #expect(controller.usesFilterIcon)
         #expect(controller.hierarchyStyle == .pushNavigation)
         #expect(controller.resizingBehavior == [.grows, .shrinks, .keepsTopStable, .preservesWidthWhenChangingItemGroup])
-        #expect(controller.delegate === adapter)
     }
 
     @Test("while its engine is gone, the window's source leads the list, checked and not a choice")
@@ -64,10 +70,10 @@ struct RuntimeSourcePopoverAdapterTests {
             isEnabled: false
         )
         let adapter = Self.makeAdapter(content: content)
-        let controller = adapter.makePopoverController()
+        let controller = Self.makePopoverController(of: adapter)
 
         let disconnectedItem = try #require(controller.items.first)
-        let disconnectedCell = try #require(adapter.cellView(for: disconnectedItem))
+        let disconnectedCell = try #require(adapter.popoverAdapter.cellView(for: disconnectedItem))
         #expect(disconnectedItem.title == "SpringBoard (Disconnected)")
         #expect(disconnectedItem.isEnabled == false)
         #expect(disconnectedCell.isChecked)
@@ -80,18 +86,18 @@ struct RuntimeSourcePopoverAdapterTests {
         var content = Self.content
         content.dependencyCacheChoices = Self.dependencyCacheChoices
         let adapter = Self.makeAdapter(content: content)
-        let controller = adapter.makePopoverController()
+        let controller = Self.makePopoverController(of: adapter)
 
         #expect(controller.footerItems.map(\.title) == ["Open File…", "Dependency Cache"])
         let dependencyCacheItem = try #require(controller.footerItems.last)
         #expect(dependencyCacheItem.style == .group)
 
-        let closes = adapter.navigationPopoverController(controller, didSelect: dependencyCacheItem)
+        let closes = controller.delegate?.navigationPopoverController?(controller, didSelect: dependencyCacheItem)
 
         #expect(closes == false)
         #expect(controller.items.map(\.title) == ["This Mac's Dyld Shared Cache", "None"])
         #expect(controller.footerItems.map(\.title) == ["Manage in Settings…"])
-        #expect(controller.items.map { adapter.cellView(for: $0)?.isChecked } == [true, false])
+        #expect(controller.items.map { adapter.popoverAdapter.cellView(for: $0)?.isChecked } == [true, false])
     }
 
     @Test("a choice is reported once the popover closed: a source, Open File…, a cache, Manage in Settings…")
@@ -111,27 +117,27 @@ struct RuntimeSourcePopoverAdapterTests {
         ]
         defer { subscriptions.forEach { $0.dispose() } }
 
-        let sourceController = adapter.makePopoverController()
+        let sourceController = Self.makePopoverController(of: adapter)
         let catalystItem = try #require(sourceController.items.first { $0.title == "My Mac (Mac Catalyst)" })
-        let closesForSource = adapter.navigationPopoverController(sourceController, didSelect: catalystItem)
+        let closesForSource = sourceController.delegate?.navigationPopoverController?(sourceController, didSelect: catalystItem)
         let reportedBeforeClosing = chosenSources
-        adapter.navigationPopoverController(sourceController, didCloseWithSelectedItem: catalystItem)
+        sourceController.delegate?.navigationPopoverController?(sourceController, didCloseWithSelectedItem: catalystItem)
 
-        let openFileController = adapter.makePopoverController()
-        adapter.navigationPopoverController(openFileController, didCloseWithSelectedItem: try #require(openFileController.footerItems.first))
+        let openFileController = Self.makePopoverController(of: adapter)
+        openFileController.delegate?.navigationPopoverController?(openFileController, didCloseWithSelectedItem: try #require(openFileController.footerItems.first))
 
-        let cacheController = adapter.makePopoverController()
-        _ = adapter.navigationPopoverController(cacheController, didSelect: try #require(cacheController.footerItems.last))
-        adapter.navigationPopoverController(cacheController, didCloseWithSelectedItem: try #require(cacheController.items.last))
+        let cacheController = Self.makePopoverController(of: adapter)
+        _ = cacheController.delegate?.navigationPopoverController?(cacheController, didSelect: try #require(cacheController.footerItems.last))
+        cacheController.delegate?.navigationPopoverController?(cacheController, didCloseWithSelectedItem: try #require(cacheController.items.last))
 
-        let settingsController = adapter.makePopoverController()
-        _ = adapter.navigationPopoverController(settingsController, didSelect: try #require(settingsController.footerItems.last))
-        adapter.navigationPopoverController(settingsController, didCloseWithSelectedItem: try #require(settingsController.footerItems.first))
+        let settingsController = Self.makePopoverController(of: adapter)
+        _ = settingsController.delegate?.navigationPopoverController?(settingsController, didSelect: try #require(settingsController.footerItems.last))
+        settingsController.delegate?.navigationPopoverController?(settingsController, didCloseWithSelectedItem: try #require(settingsController.footerItems.first))
 
-        let dismissedController = adapter.makePopoverController()
-        adapter.navigationPopoverController(dismissedController, didCloseWithSelectedItem: nil)
+        let dismissedController = Self.makePopoverController(of: adapter)
+        dismissedController.delegate?.navigationPopoverController?(dismissedController, didCloseWithSelectedItem: nil)
 
-        #expect(closesForSource)
+        #expect(closesForSource == true)
         #expect(reportedBeforeClosing.isEmpty)
         #expect(chosenSources == ["catalyst"])
         #expect(openFileRequests == 1)
@@ -146,10 +152,10 @@ struct RuntimeSourcePopoverAdapterTests {
         let subscription = adapter.sourceSelected.emitOnNext { chosenSources.append($0) }
         defer { subscription.dispose() }
 
-        let staleController = adapter.makePopoverController()
+        let staleController = Self.makePopoverController(of: adapter)
         let staleItem = try #require(staleController.items.last)
-        _ = adapter.makePopoverController()
-        adapter.navigationPopoverController(staleController, didCloseWithSelectedItem: staleItem)
+        _ = Self.makePopoverController(of: adapter)
+        staleController.delegate?.navigationPopoverController?(staleController, didCloseWithSelectedItem: staleItem)
 
         #expect(chosenSources.isEmpty)
     }
@@ -157,20 +163,20 @@ struct RuntimeSourcePopoverAdapterTests {
     @Test("filtering keeps the matching sources under their hosts, drops a host left without any, and marks the match")
     func filteringKeepsMatchesUnderTheirHosts() throws {
         let adapter = Self.makeAdapter()
-        let controller = adapter.makePopoverController()
+        let controller = Self.makePopoverController(of: adapter)
         let myMacItem = try #require(controller.items.first { $0.title == "My Mac" })
         let springBoardItem = try #require(controller.items.first { $0.title == "SpringBoard" })
 
-        adapter.navigationPopoverController(controller, filterStringDidChange: "mac")
+        controller.delegate?.navigationPopoverController?(controller, filterStringDidChange: "mac")
         let filteredTitles = controller.filteredItems?.map(\.title)
-        let matchRanges = adapter.cellView(for: myMacItem)?.filterMatchRanges
-        let springBoardRanges = adapter.cellView(for: springBoardItem)?.filterMatchRanges
-        adapter.navigationPopoverController(controller, filterStringDidChange: "")
+        let matchRanges = adapter.popoverAdapter.cellView(for: myMacItem)?.filterMatchRanges
+        let springBoardRanges = adapter.popoverAdapter.cellView(for: springBoardItem)?.filterMatchRanges
+        controller.delegate?.navigationPopoverController?(controller, filterStringDidChange: "")
 
         #expect(filteredTitles == ["JH's Mac Studio", "My Mac", "My Mac (Mac Catalyst)"])
         #expect(matchRanges == [NSRange(location: 3, length: 3)])
         #expect(springBoardRanges == [])
-        #expect(adapter.cellView(for: myMacItem)?.filterMatchRanges == [])
+        #expect(adapter.popoverAdapter.cellView(for: myMacItem)?.filterMatchRanges == [])
     }
 
     @Test("while the cache level shows, the filter works on the caches")
@@ -178,10 +184,10 @@ struct RuntimeSourcePopoverAdapterTests {
         var content = Self.content
         content.dependencyCacheChoices = Self.dependencyCacheChoices
         let adapter = Self.makeAdapter(content: content)
-        let controller = adapter.makePopoverController()
-        _ = adapter.navigationPopoverController(controller, didSelect: try #require(controller.footerItems.last))
+        let controller = Self.makePopoverController(of: adapter)
+        _ = controller.delegate?.navigationPopoverController?(controller, didSelect: try #require(controller.footerItems.last))
 
-        adapter.navigationPopoverController(controller, filterStringDidChange: "none")
+        controller.delegate?.navigationPopoverController?(controller, filterStringDidChange: "none")
 
         #expect(controller.filteredItems?.map(\.title) == ["None"])
     }
@@ -194,7 +200,7 @@ struct RuntimeSourcePopoverAdapterTests {
         await #expect(processExitsWith: .success) {
             UserDefaults.standard.setVolatileDomain(["AppleLanguages": ["tr-TR"], "AppleLocale": "tr_TR"], forName: UserDefaults.argumentDomain)
             guard Locale.current.language.languageCode?.identifier == "tr" else { exit(2) }
-            let matchedRange = RuntimeSourcePopoverAdapter.matchedRange(of: "uiview", in: "UIViewService")
+            let matchedRange = NavigationPopoverAdapter<String>.matchedRange(of: "uiview", in: "UIViewService")
             exit(matchedRange == NSRange(location: 0, length: 6) ? EXIT_SUCCESS : EXIT_FAILURE)
         }
     }
@@ -202,11 +208,11 @@ struct RuntimeSourcePopoverAdapterTests {
     @Test("the content is as wide as the widest title, plus 36 for a row with a checkmark, and at most 366")
     func contentWidthFollowsXcode() {
         let adapter = Self.makeAdapter()
-        let controller = adapter.makePopoverController()
+        let controller = Self.makePopoverController(of: adapter)
         let sizingLabel = NSTextField(labelWithString: "My Mac (Mac Catalyst)")
         sizingLabel.font = .systemFont(ofSize: NSFont.systemFontSize)
 
-        let width = adapter.navigationPopoverController(controller, widthFor: controller.items + controller.footerItems)
+        let width = controller.delegate?.navigationPopoverController?(controller, widthFor: controller.items + controller.footerItems)
 
         #expect(width == sizingLabel.fittingSize.width + 36)
 
@@ -216,7 +222,7 @@ struct RuntimeSourcePopoverAdapterTests {
             ]),
         ])
         let longAdapter = Self.makeAdapter(content: longContent)
-        let longController = longAdapter.makePopoverController()
-        #expect(longAdapter.navigationPopoverController(longController, widthFor: longController.items) == 366)
+        let longController = Self.makePopoverController(of: longAdapter)
+        #expect(longController.delegate?.navigationPopoverController?(longController, widthFor: longController.items) == 366)
     }
 }

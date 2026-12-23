@@ -70,7 +70,7 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
     /// The document's jump bar items, which the coordinator hands every pane before it binds it.
     var jumpBarItemStore: EditorJumpBarItemStore?
 
-    private var jumpBarAdapter: EditorJumpBarAdapter?
+    private var jumpBarAdapter: RuntimeObjectJumpBarAdapter?
 
     private let contentContainerView = NSView()
 
@@ -229,7 +229,7 @@ final class EditorPaneViewController: BaseViewController<EditorPaneViewModel> {
 
         // The document's items, shared by its panes; made once per pane, as the path control is.
         if jumpBarAdapter == nil, let jumpBarItemStore {
-            jumpBarAdapter = EditorJumpBarAdapter(pathControl: jumpBarView.pathControl, itemStore: jumpBarItemStore)
+            jumpBarAdapter = RuntimeObjectJumpBarAdapter(pathControl: jumpBarView.pathControl, itemStore: jumpBarItemStore)
         }
 
         let input = EditorPaneViewModel.Input(
@@ -327,17 +327,17 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
     /// A tab the user selected.
     var tabSelected: Signal<DocumentTabIdentifier> {
-        tabBarAdapter.tabSelected
+        tabSelectedRelay.asSignal()
     }
 
     /// A tab the user closed.
     var tabClosed: Signal<DocumentTabIdentifier> {
-        tabBarAdapter.tabClosed
+        tabClosedRelay.asSignal()
     }
 
     /// The tabs in the order a drag left them.
     var tabsReordered: Signal<[DocumentTabIdentifier]> {
-        tabBarAdapter.tabsReordered
+        tabsReorderedRelay.asSignal()
     }
 
     /// A press anywhere on the bar, the selected tab and the close button included.
@@ -363,7 +363,20 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
     private let tabBar = NSTabBar()
 
-    private lazy var tabBarAdapter = EditorTabBarAdapter(tabBar: tabBar)
+    private lazy var tabBarAdapter = EditorTabBarAdapter<DocumentTabIdentifier, RuntimeTabIcon>(tabBar: tabBar) { icon in
+        switch icon {
+        case .object(let kind):
+            RuntimeObjectIcon.icon(for: kind, size: 16)
+        case .image(let kind):
+            kind.coloredIcon
+        }
+    }
+
+    private let tabSelectedRelay = PublishRelay<DocumentTabIdentifier>()
+
+    private let tabClosedRelay = PublishRelay<DocumentTabIdentifier>()
+
+    private let tabsReorderedRelay = PublishRelay<[DocumentTabIdentifier]>()
 
     private let pressedRelay = PublishRelay<Void>()
 
@@ -441,6 +454,18 @@ private final class EditorPaneTabBarView: LayerBackedView, NSGestureRecognizerDe
 
         addGestureRecognizer(pressGestureRecognizer)
 
+        tabBarAdapter.onSelectTab = { [weak self] tabIdentifier in
+            guard let self else { return }
+            tabSelectedRelay.accept(tabIdentifier)
+        }
+        tabBarAdapter.onCloseTab = { [weak self] tabIdentifier in
+            guard let self else { return }
+            tabClosedRelay.accept(tabIdentifier)
+        }
+        tabBarAdapter.onReorderTabs = { [weak self] tabIdentifiers in
+            guard let self else { return }
+            tabsReorderedRelay.accept(tabIdentifiers)
+        }
         tabBarAdapter.menuProvider = { [weak self] tabIdentifier in
             guard let self else { return nil }
             return menu(forTab: tabIdentifier)

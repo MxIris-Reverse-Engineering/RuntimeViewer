@@ -506,7 +506,7 @@ let package = Package(
                 .product(name: "UIFoundationToolbox", package: "UIFoundation"),
                 .product(name: "SnapKit", package: "SnapKit"),
                 .product(name: "SFSymbols", package: "SFSymbols"),
-                .product(name: "IDEKitCore", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "LateResponders", package: "LateResponders"),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RunningApplicationKit", package: "RunningApplicationKit", condition: .when(platforms: appkitPlatforms)),
@@ -609,6 +609,7 @@ let package = Package(
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundation", package: "UIFoundation"),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
                 // UIKitPlus is AppKitPlus built for UIKit, its types under the `UI` prefix: the object icons'
                 // `UIIcon` on iOS and visionOS.

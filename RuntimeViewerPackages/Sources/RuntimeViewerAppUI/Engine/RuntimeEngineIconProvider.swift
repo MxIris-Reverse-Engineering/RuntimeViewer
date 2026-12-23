@@ -112,12 +112,12 @@ public final class RuntimeEngineIconProvider {
     /// The engine's icon in the toolbar's runtime source picker: its machine's
     /// glyph as the symbol it is, which Xcode 27's style draws at its own size
     /// as Xcode draws a run destination's, or the picture a list shows.
-    public func sourcePickerIcon(for engine: RuntimeEngine) -> RuntimeSourcePicker.Icon {
-        let icon: RuntimeSourcePicker.Icon = switch iconKind(for: engine) {
+    public func sourcePickerIcon(for engine: RuntimeEngine) -> ToolbarPopoverPicker.Icon {
+        let icon: ToolbarPopoverPicker.Icon = switch iconKind(for: engine) {
         case .picture(let image):
             .image(image)
         case .machine:
-            Self.machineSymbol(for: engine).map(RuntimeSourcePicker.Icon.symbol) ?? .image(Self.machineIcon(for: engine))
+            Self.machineSymbol(for: engine).map(ToolbarPopoverPicker.Icon.symbol) ?? .image(Self.machineIcon(for: engine))
         }
         lastSourcePickerIcons[engine.engineID] = icon
         return icon
@@ -126,7 +126,7 @@ public final class RuntimeEngineIconProvider {
     /// The source picker's icon of the engine `engineID` names, as `sourcePickerIcon(for:)` draws
     /// it; for an engine the manager no longer holds, the icon last drawn for it, and the generic
     /// executable icon when none was.
-    public func sourcePickerIcon(forEngineID engineID: String) -> RuntimeSourcePicker.Icon {
+    public func sourcePickerIcon(forEngineID engineID: String) -> ToolbarPopoverPicker.Icon {
         if let engine = heldEngine(withID: engineID) {
             return sourcePickerIcon(for: engine)
         }
@@ -148,7 +148,7 @@ public final class RuntimeEngineIconProvider {
     /// descriptor. One entry per engine the process has shown, so a few dozen at most.
     private var lastIcons: [String: NSImage] = [:]
 
-    private var lastSourcePickerIcons: [String: RuntimeSourcePicker.Icon] = [:]
+    private var lastSourcePickerIcons: [String: ToolbarPopoverPicker.Icon] = [:]
 
     /// What stands for an engine: the machine it runs on, or a picture of its own.
     private enum IconKind {

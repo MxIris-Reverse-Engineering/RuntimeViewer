@@ -20,6 +20,8 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// Return on the selected row, which does what a double-click does.
     private let returnPressedRelay = PublishRelay<SidebarRootCellViewModel>()
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures `filterField` and reports its filter. The directory and bookmark pages share one list of recent
     /// filters.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .imageList)
@@ -52,6 +54,11 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
 
         containerView.hierarchy {
             scrollView
@@ -126,7 +133,7 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
             // Return opens an image or opens and closes a folder, as a double-click does.
             clickedNode: .merge(outlineView.rx.modelDoubleClicked().asSignal(), returnPressedRelay.asSignal()),
             selectedNode: outlineView.rx.modelSelected().asSignal(),
-            filter: filterFieldAdapter.filter,
+            filter: filterChangedRelay.asSignal(),
             imageActionRequested: imageActionRequestedRelay.asSignal()
         )
 

@@ -4,6 +4,7 @@ import Foundation
 import Testing
 import RxSwift
 import RuntimeViewerArchitectures
+@testable import IDEKit
 import RuntimeViewerCore
 @testable import RuntimeViewerAppCore
 import RuntimeViewerAppTestingSupport
@@ -20,9 +21,7 @@ struct EditorTabBarAdapterTests {
 
     private let tabBar = NSTabBar()
 
-    private let adapter: EditorTabBarAdapter
-
-    private let disposeBag = DisposeBag()
+    private let adapter: EditorTabBarAdapter<DocumentTabIdentifier, RuntimeTabIcon>
 
     private let firstTabIdentifier = DocumentTabIdentifier()
 
@@ -31,7 +30,12 @@ struct EditorTabBarAdapterTests {
     private let thirdTabIdentifier = DocumentTabIdentifier()
 
     init() {
-        adapter = EditorTabBarAdapter(tabBar: tabBar)
+        adapter = EditorTabBarAdapter(tabBar: tabBar) { icon in
+            switch icon {
+            case .object(let kind): RuntimeObjectIcon.icon(for: kind, size: 16)
+            case .image(let kind): kind.coloredIcon
+            }
+        }
     }
 
     private func row(_ tabIdentifier: DocumentTabIdentifier, _ title: String, icon: RuntimeTabIcon? = nil) -> RuntimeTabBarItem {
@@ -44,9 +48,10 @@ struct EditorTabBarAdapterTests {
     }
 
     /// Every element `signal` emits from now on, read after the fact.
-    private func record<Element>(_ signal: Signal<Element>) -> () -> [Element] {
+    /// Records what `install` hands its closure to reports.
+    private func record<Element>(_ install: (@escaping (Element) -> Void) -> Void) -> () -> [Element] {
         let recorded = Recorded<Element>()
-        signal.emitOnNext { recorded.elements.append($0) }.disposed(by: disposeBag)
+        install { recorded.elements.append($0) }
         return { recorded.elements }
     }
 
@@ -68,9 +73,9 @@ struct EditorTabBarAdapterTests {
         if let nextSelectedItem {
             tabBar.selectedItem = nextSelectedItem
         }
-        adapter.tabBar(tabBar, didClose: item)
+        tabBar.delegate?.tabBar?(tabBar, didClose: item)
         if let nextSelectedItem, tabBar.selectedItem === nextSelectedItem {
-            adapter.tabBar(tabBar, didSelect: nextSelectedItem)
+            tabBar.delegate?.tabBar?(tabBar, didSelect: nextSelectedItem)
         }
     }
 
@@ -123,8 +128,8 @@ struct EditorTabBarAdapterTests {
 
     @Test("A snapshot reports nothing")
     func applyingSnapshotReportsNoSelection() {
-        let selected = record(adapter.tabSelected)
-        let closed = record(adapter.tabClosed)
+        let selected = record { adapter.onSelectTab = $0 }
+        let closed = record { adapter.onCloseTab = $0 }
 
         adapter.apply(threeTabs)
         adapter.apply(RuntimeTabBarSnapshot(items: [row(thirdTabIdentifier, "Third")], activeIndex: 0))
@@ -138,10 +143,10 @@ struct EditorTabBarAdapterTests {
     @Test("Selecting a tab reports it")
     func userSelectionReportsTheTab() {
         adapter.apply(threeTabs)
-        let selected = record(adapter.tabSelected)
+        let selected = record { adapter.onSelectTab = $0 }
 
         tabBar.selectedItem = tabBar.items[2]
-        adapter.tabBar(tabBar, didSelect: tabBar.items[2])
+        tabBar.delegate?.tabBar?(tabBar, didSelect: tabBar.items[2])
 
         #expect(selected() == [thirdTabIdentifier])
     }
@@ -149,21 +154,20 @@ struct EditorTabBarAdapterTests {
     @Test("Closing the active tab reports the close, not the tab the bar selects after it")
     func userCloseReportsTheTabAndNotTheNeighbourSelection() async throws {
         adapter.apply(threeTabs)
-        let selected = record(adapter.tabSelected)
-        let closed = record(adapter.tabClosed)
+        let selected = record { adapter.onSelectTab = $0 }
+        var closed: [DocumentTabIdentifier] = []
         // The router closes the tab at once, activating the one to its right.
-        adapter.tabClosed
-            .emitOnNext { [adapter, firstTabIdentifier, thirdTabIdentifier] _ in
-                adapter.apply(RuntimeTabBarSnapshot(items: [
-                    RuntimeTabBarItem(id: firstTabIdentifier, title: "First", icon: nil),
-                    RuntimeTabBarItem(id: thirdTabIdentifier, title: "Third", icon: nil),
-                ], activeIndex: 1))
-            }
-            .disposed(by: disposeBag)
+        adapter.onCloseTab = { [adapter, firstTabIdentifier, thirdTabIdentifier] tabIdentifier in
+            closed.append(tabIdentifier)
+            adapter.apply(RuntimeTabBarSnapshot(items: [
+                RuntimeTabBarItem(id: firstTabIdentifier, title: "First", icon: nil),
+                RuntimeTabBarItem(id: thirdTabIdentifier, title: "Third", icon: nil),
+            ], activeIndex: 1))
+        }
 
         closeAsTheUserDoes(tabBar.items[1])
 
-        #expect(closed() == [secondTabIdentifier])
+        #expect(closed == [secondTabIdentifier])
         #expect(selected().isEmpty)
         #expect(tabBar.items.map(\.title) == ["First", "Third"])
         #expect(tabBar.selectedItem === tabBar.items[1])
@@ -171,7 +175,7 @@ struct EditorTabBarAdapterTests {
         // The next selection is the user's again.
         try await settleMainQueue()
         tabBar.selectedItem = tabBar.items[0]
-        adapter.tabBar(tabBar, didSelect: tabBar.items[0])
+        tabBar.delegate?.tabBar?(tabBar, didSelect: tabBar.items[0])
         #expect(selected() == [firstTabIdentifier])
         #expect(tabBar.items.map(\.title) == ["First", "Third"])
     }
@@ -193,11 +197,11 @@ struct EditorTabBarAdapterTests {
     @Test("Dragging a tab reports the new order")
     func dragReportsTheNewOrder() {
         adapter.apply(threeTabs)
-        let reordered = record(adapter.tabsReordered)
+        let reordered = record { adapter.onReorderTabs = $0 }
         let firstItem = tabBar.items[0]
 
         tabBar.moveItem(firstItem, to: 2, animated: false)
-        adapter.tabBar(tabBar, didMove: firstItem, from: 0, to: 2)
+        tabBar.delegate?.tabBar?(tabBar, didMove: firstItem, from: 0, to: 2)
 
         #expect(reordered() == [[secondTabIdentifier, thirdTabIdentifier, firstTabIdentifier]])
     }
@@ -214,7 +218,7 @@ struct EditorTabBarAdapterTests {
             return menu
         }
 
-        let shownMenu = adapter.tabBar(tabBar, menuFor: tabBar.items[2], event: Self.rightClick)
+        let shownMenu = tabBar.delegate?.tabBar?(tabBar, menuFor: tabBar.items[2], event: Self.rightClick) ?? nil
 
         #expect(shownMenu === menu)
         #expect(askedTabIdentifiers == [thirdTabIdentifier])
@@ -229,7 +233,7 @@ struct EditorTabBarAdapterTests {
             return NSMenu(title: "Tab")
         }
 
-        let shownMenu = adapter.tabBar(tabBar, menuFor: nil, event: Self.rightClick)
+        let shownMenu = tabBar.delegate?.tabBar?(tabBar, menuFor: nil, event: Self.rightClick) ?? nil
 
         #expect(shownMenu == nil)
         #expect(askedTabIdentifiers.isEmpty)

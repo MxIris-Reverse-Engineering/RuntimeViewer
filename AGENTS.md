@@ -340,7 +340,10 @@ showed a navigation popover from never being freed, and filters a long list in o
 IDEKit (`https://github.com/Mx-Iris/IDEKit`, the window shell taken out of this repository) is declared
 `from: "0.1.1"`: `RuntimeViewerAppCore` links its models, `IDEKitCore`, on every platform and re-exports
 them. `0.1.1` is the first release that declares the platforms besides macOS; without them `IDEKitCore` is
-built for iOS 12 and does not compile.
+built for iOS 12 and does not compile. Its views and control adapters, `IDEKit`, are macOS only;
+`RuntimeViewerUI` re-exports them there. `IDEKit`'s `AppleInternal` trait is on by default and has to stay on:
+without it the tab switchers' bar is a plain view and the title's progress ring loses its blending, with no
+error (`TabSwitcherBarSafeAreaTests` checks the bar).
 swift-type-indexing is declared `from: "0.2.0"` in `RuntimeViewerCore`, macOS only, with MachOObjCSection's
 `ObjCTypeIndexing` and MachOSwiftSection's `SwiftTypeNameResolution`: the SDK type index that
 resolves a Swift interface's `__C.X` types to their module and Swift name and gives an Objective-C header the
@@ -492,7 +495,7 @@ The project uses three Swift Package Manager packages:
 - `RuntimeViewerAppCore` — ViewModels, cell ViewModels, routes, `DocumentState` and the application logic (Sidebar, Inspector, Content, Find, FilterEngine, and the macOS window's own: the toolbar, export, specialization, MCP status and attach sheets); every ViewModel of the apps is here, none in the macOS app target (`AppTargetBoundaryTests`); testable, no UI component and no AppKit or UIKit type appears in it — icons, colours, row text and the content pane's text are values RuntimeViewerAppUI draws — and it depends on no UI library (`RuntimeViewerPackages/Sources/AGENTS.md`)
 - `RuntimeViewerAppUI` — the UI glue split out of the application layer: the adapters that set up AppKit and AppKitPlus controls, the jump bar's items, the navigation controller's transitions, the Find query field's content as a `FindQueryTerm`, the drawing of what RuntimeViewerAppCore describes as values (icons, colours, row text, the content pane's themes and its renderer), and the live implementations of the services RuntimeViewerAppCore declares
 - `RuntimeViewerApplication` — a facade that only re-exports the two above; the apps link this one product
-- `RuntimeViewerUI` — AppKit UI components (MinimapView, the window's title and toolbar views, skeleton effects) in `AppKit/`, what UIFoundation has no version of, and the iOS family's UIKit views (`TabStripView`) in `UIKit/`
+- `RuntimeViewerUI` — AppKit UI components in `AppKit/`, what neither UIFoundation nor IDEKit has a version of (the word cloud, the HUD), and the iOS family's UIKit views (`TabStripView`) in `UIKit/`
 - `RuntimeViewerServiceHelper` — Helper utilities
 - `RuntimeViewerHelperClient` — Helper client for XPC communication
 - `RuntimeViewerEngineManagement` — Engine discovery, lifecycle, sharing and mirroring (`RuntimeEngineManager`, `RuntimeProcessAttacher`); no AppKit / RxSwift so a headless process can link it alone. Builds for iOS and visionOS too (`RuntimeProcessAttacher` stays macOS-only): what only the Mac has — the XPC services, the helper daemon, Mac Catalyst — goes in `RuntimeEngineManager+PlatformServices.swift`, behind seams whose live values are per platform

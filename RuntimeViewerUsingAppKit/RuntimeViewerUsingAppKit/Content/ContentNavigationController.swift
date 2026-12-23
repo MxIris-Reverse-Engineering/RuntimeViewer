@@ -1,4 +1,4 @@
 import AppKit
 import RuntimeViewerUI
 
-final class ContentNavigationController: BaseNavigationController {}
+final class ContentNavigationController: IDENavigationController {}

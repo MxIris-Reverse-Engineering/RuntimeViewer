@@ -1,5 +1,6 @@
 import AppKit
 import AppKitPlus
+@testable import IDEKit
 import Testing
 import RuntimeViewerUI
 
@@ -13,11 +14,11 @@ import RuntimeViewerUI
 /// its top item carried — the Back button AppKitPlus adds to a pushed page. What gave the pane's page
 /// that button was not reproduced; with the bar hidden as a view, nothing it carries is drawn.
 ///
-/// The fixture is a `BaseNavigationController` whose view starts 52 points below the top of the
+/// The fixture is a `IDENavigationController` whose view starts 52 points below the top of the
 /// window's content.
 @Suite("Base navigation controller", .serialized)
 @MainActor
-struct BaseNavigationControllerTests {
+struct IDENavigationControllerTests {
     @Test("the navigation bar draws nothing above a navigation controller whose view starts below the top of the window")
     func navigationBarDrawsNothingAboveTheView() {
         let fixture = Fixture()
@@ -35,7 +36,7 @@ struct BaseNavigationControllerTests {
 
 // MARK: - Fixture
 
-extension BaseNavigationControllerTests {
+extension IDENavigationControllerTests {
     @MainActor
     final class Fixture {
         /// What lies above the navigation controller's view: the toolbar's strip, and a pane's tab bar.
@@ -45,7 +46,7 @@ extension BaseNavigationControllerTests {
 
         let containerView = NSView()
 
-        let navigationController = BaseNavigationController()
+        let navigationController = IDENavigationController()
 
         init() {
             window = NSWindow(

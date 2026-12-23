@@ -2,7 +2,7 @@ import AppKit
 import AppKitPlus
 import Dependencies
 import Foundation
-import RuntimeViewerArchitectures
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerAppCore
 import RuntimeViewerAppTestingSupport
@@ -18,7 +18,7 @@ struct NavigatorTextFilterFieldAdapterTests {
     /// Internal, not private: a parameterized test takes it as its argument.
     typealias Term = NavigatorTextFilter.Term
 
-    private typealias RecentFiltersGroup = NavigatorTextFilterFieldAdapter.RecentFiltersGroup
+    private typealias RecentFiltersGroup = NavigatorRecentFiltersGroup
 
     private static let beginsWithNS = Term(comparison: .beginsWith, value: "NS")
 
@@ -202,8 +202,7 @@ struct NavigatorTextFilterFieldAdapterTests {
         let (filterField, adapter) = makePage(appDefaults: .isolated())
         defer { withExtendedLifetime(adapter) {} }
         var reportedFilters: [NavigatorTextFilter] = []
-        let subscription = adapter.filter.emitOnNext { reportedFilters.append($0) }
-        defer { subscription.dispose() }
+        adapter.onFilterChange = { reportedFilters.append($0) }
 
         filterField.filterTokens = tokens(Self.beginsWithNS, Self.excludingController)
         let expectedFilter = NavigatorTextFilter(terms: [Self.beginsWithNS, Self.excludingController])

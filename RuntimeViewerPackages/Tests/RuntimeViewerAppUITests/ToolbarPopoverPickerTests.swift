@@ -1,4 +1,5 @@
 import AppKit
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 
@@ -12,9 +13,9 @@ import Testing
 /// `swift test` process does not have.
 @Suite("Runtime source picker")
 @MainActor
-struct RuntimeSourcePickerTests {
-    private static func makePicker(style: RuntimeSourcePicker.Style, title: String = "My Mac", hasImage: Bool = true) -> RuntimeSourcePicker {
-        let picker = RuntimeSourcePicker(style: style)
+struct ToolbarPopoverPickerTests {
+    private static func makePicker(style: ToolbarPopoverPicker.Style, title: String = "My Mac", hasImage: Bool = true) -> ToolbarPopoverPicker {
+        let picker = ToolbarPopoverPicker(style: style)
         picker.title = title
         picker.icon = hasImage ? .image(NSImage(size: NSSize(width: 32, height: 32))) : nil
         return picker
@@ -71,7 +72,7 @@ struct RuntimeSourcePickerTests {
 
     @Test("In Xcode 26's capsule on the macOS 26 design the picker wants 43 points more than its 11-point title")
     func activityViewStyleWantsItsContentWidth() {
-        guard ToolbarActivityView.usesGlassToolbarMetrics else { return }
+        guard ToolbarMetrics.usesGlassToolbarMetrics else { return }
         let picker = Self.makePicker(style: .activityView)
         let titleWidth = Self.titleWidth("My Mac", fontSize: NSFont.systemFontSize(for: .small))
 
@@ -121,7 +122,7 @@ struct RuntimeSourcePickerTests {
     func toolbarStyleGivesASymbolItsOwnSize() throws {
         let glyph = try Self.macStudioGlyph()
         let expectedSize = try Self.configuredForTheToolbar(glyph).size
-        let picker = RuntimeSourcePicker(style: .toolbar)
+        let picker = ToolbarPopoverPicker(style: .toolbar)
         picker.title = "My Mac"
         picker.icon = .symbol(glyph)
         picker.frame = NSRect(x: 0, y: 0, width: picker.wantedWidth, height: 28)
@@ -138,7 +139,7 @@ struct RuntimeSourcePickerTests {
 
     @Test("In Xcode 26's capsule a symbol icon fits the 16-point box like a picture")
     func activityViewStyleFitsASymbolInItsBox() throws {
-        let picker = RuntimeSourcePicker(style: .activityView)
+        let picker = ToolbarPopoverPicker(style: .activityView)
         picker.icon = .symbol(try Self.macStudioGlyph())
 
         let box = NSSize(width: 16, height: 16)
@@ -150,7 +151,7 @@ struct RuntimeSourcePickerTests {
     @Test("The style's size goes over the symbol's own configuration, so a device glyph keeps its lit screen")
     func symbolKeepsItsColours() throws {
         let glyph = try #require(DeviceGlyph.symbolImage(forModelIdentifier: "iPhone16,2", operatingSystemVersion: "iOS 26.5.0", isSimulator: false))
-        let picker = RuntimeSourcePicker(style: .toolbar)
+        let picker = ToolbarPopoverPicker(style: .toolbar)
         picker.icon = .symbol(glyph)
 
         let drawnIcon = try #require(picker.drawnIcon)
@@ -162,7 +163,7 @@ struct RuntimeSourcePickerTests {
     @Test("The highlight shows while the pointer is over the picker and while its popover shows, and the owner hears of each")
     func highlightFollowsHoverAndPopover() throws {
         let picker = Self.makePicker(style: .toolbar)
-        var changes: [RuntimeSourcePicker.Change] = []
+        var changes: [ToolbarPopoverPicker.Change] = []
         picker.changeHandler = { changes.append($0) }
         let event = try #require(NSEvent.enterExitEvent(
             with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
@@ -197,7 +198,7 @@ struct RuntimeSourcePickerTests {
     @Test("A new title or icon changes the width the picker wants, and tells its owner")
     func titleChangeReportsAWantedWidthChange() {
         let picker = Self.makePicker(style: .toolbar)
-        var changes: [RuntimeSourcePicker.Change] = []
+        var changes: [ToolbarPopoverPicker.Change] = []
         picker.changeHandler = { changes.append($0) }
         let widthBefore = picker.wantedWidth
 
@@ -223,7 +224,7 @@ struct RuntimeSourcePickerTests {
 
     @Test("The toolbar view is 28 tall, at least 87 wide, at most the picker's wanted width plus 8, and holds the picker 4 in")
     func toolbarViewSizesLikeXcode() throws {
-        let toolbarView = RuntimeSourcePickerToolbarView()
+        let toolbarView = ToolbarPopoverPickerToolbarView()
         toolbarView.picker.title = "RuntimeViewer macOS"
         toolbarView.picker.icon = .image(NSImage(size: NSSize(width: 32, height: 32)))
         let expectedMaximumWidth = max(toolbarView.picker.wantedWidth + 8, 87)
@@ -245,7 +246,7 @@ struct RuntimeSourcePickerTests {
 
     @Test("A short title still leaves the toolbar view its 87-point minimum as its maximum")
     func toolbarViewNeverNarrowerThanItsMinimum() {
-        let toolbarView = RuntimeSourcePickerToolbarView()
+        let toolbarView = ToolbarPopoverPickerToolbarView()
         toolbarView.picker.title = "Mac"
 
         #expect(toolbarView.maximumWidth == 87)

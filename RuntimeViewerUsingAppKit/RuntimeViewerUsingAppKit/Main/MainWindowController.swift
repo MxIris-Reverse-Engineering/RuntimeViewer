@@ -58,6 +58,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     private let saveLocationSelectedRelay = PublishRelay<URL>()
 
+    private let navigationPreviousClickRelay = PublishRelay<Void>()
+
+    private let navigationNextClickRelay = PublishRelay<Void>()
+
     /// The runtime source pickers' list: the popover either picker opens.
     private let runtimeSourcePopoverAdapter = RuntimeSourcePopoverAdapter()
 
@@ -119,6 +123,15 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         contentWindow.animationBehavior = .documentWindow
         contentWindow.toolbarStyle = .unified
         contentWindow.titlebarSeparatorStyle = .none
+
+        toolbarController.navigationItem.onGoBackward = { [weak self] in
+            guard let self else { return }
+            navigationPreviousClickRelay.accept(())
+        }
+        toolbarController.navigationItem.onGoForward = { [weak self] in
+            guard let self else { return }
+            navigationNextClickRelay.accept(())
+        }
     }
 
     func setupBindings(for viewModel: MainViewModel) {
@@ -130,8 +143,8 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
         let input = MainViewModel.Input(
             sidebarBackClick: toolbarController.sidebarBackItem.button.rx.click.asSignal(),
-            navigationPreviousClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 0 }.mapToVoid(),
-            navigationNextClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 1 }.mapToVoid(),
+            navigationPreviousClick: navigationPreviousClickRelay.asSignal(),
+            navigationNextClick: navigationNextClickRelay.asSignal(),
             navigationHistorySelected: Signal.merge(
                 toolbarController.navigationItem.backwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal(),
                 toolbarController.navigationItem.forwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal()

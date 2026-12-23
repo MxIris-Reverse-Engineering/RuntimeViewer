@@ -31,7 +31,7 @@ struct ToolbarActivityStateTests {
     func runningTitles(kind: ReportCategory, text: String) {
         let report = RuntimeActivityReport(kind: kind, startDate: Self.start, totalCount: 1, fractionCompleted: 0)
 
-        #expect(ActivityText.runningSegments(for: report).map(ActivityTextSegment.init).plainText(primarySeparator: " │ ") == text)
+        #expect(ActivityTextFormatting.runningSegments(for: report).plainText(primarySeparator: " │ ") == text)
     }
 
     @Test("A running report shows its progress in whole percent; one without a fraction is indeterminate")
@@ -57,7 +57,7 @@ struct ToolbarActivityStateTests {
         (fraction: 1.5, percent: 100),
     ])
     func percentOfFraction(fraction: Double, percent: Int) {
-        #expect(ActivityText.percent(of: fraction) == percent)
+        #expect(ActivityTextFormatting.percent(of: fraction) == percent)
     }
 
     @Test("A completed report reads as its kind and its outcome, the outcome in bold, the time dropped first", arguments: [
@@ -69,7 +69,7 @@ struct ToolbarActivityStateTests {
         (kind: .crossReferences, outcome: .cancelled, text: "Cross References Cancelled"),
     ])
     func completedReportText(kind: ReportCategory, outcome: ActivityOutcome, text: String) throws {
-        let segments = ActivityText.completedSegments(for: kind, completion: .init(outcome: outcome, date: Self.start)).map(ActivityTextSegment.init)
+        let segments = ActivityTextFormatting.completedSegments(for: kind, completion: .init(outcome: outcome, date: Self.start))
 
         let versions = segments.versionsDroppingSegmentsByPriority()
         #expect(versions.count == 3)
@@ -94,7 +94,7 @@ struct ToolbarActivityStateTests {
 
     @Test("Before anything ran, the display reads as the source being ready, the time dropped first")
     func idleText() {
-        let state = ToolbarActivityState.make(for: .init(report: nil, activityCount: 0, nextUpdateDate: nil), sourceName: "My Mac", readyDate: Self.start)
+        let state = ToolbarActivityState.make(for: RuntimeActivityReportSelector.Selection(report: nil, activityCount: 0, nextUpdateDate: nil), sourceName: "My Mac", readyDate: Self.start)
 
         #expect(state.reportIdentifier == nil)
         #expect(state.progress == nil)

@@ -1,7 +1,7 @@
 import AppKit
 import AppKitPlus
 import Foundation
-import RuntimeViewerArchitectures
+import IDEKit
 import Testing
 @testable import RuntimeViewerAppCore
 @testable import RuntimeViewerAppUI
@@ -28,10 +28,10 @@ struct FindModePathControlAdapterTests {
         }
     }
 
-    private func makePathControl() -> (NSPopUpPathControl, FindModePathControlAdapter) {
+    private func makePathControl() -> (NSPopUpPathControl, FindModePathControlAdapter<FindModePathChoice>) {
         let pathControl = NSPopUpPathControl(frame: NSRect(x: 0, y: 0, width: 600, height: 17))
         pathControl.controlSize = .small
-        let adapter = FindModePathControlAdapter(pathControl: pathControl)
+        let adapter = FindModePathControlAdapter<FindModePathChoice>(pathControl: pathControl)
         return (pathControl, adapter)
     }
 
@@ -64,9 +64,9 @@ struct FindModePathControlAdapterTests {
             // The menu of every component after the first lists the children of the item before it,
             // and puts a separator wherever two neighbouring rows are in different groups.
             for index in path.indices.dropFirst() {
-                let previousItem = try #require(componentCells[index - 1].representedObject as? FindModePathControlAdapter.Item)
-                let menuItems = previousItem.children
-                #expect(menuItems.map(\.choice) == path[index].menuChoices.map { Optional($0) }, "\(query)")
+                let previousItem = try #require(componentCells[index - 1].representedObject as? any NSPopUpPathItem)
+                let menuItems = try #require(previousItem.childItems)
+                #expect(menuItems.map(\.pathComponentName) == path[index].menuChoices.map(\.title), "\(query)")
                 let startsNewGroup = zip(menuItems.dropFirst(), menuItems).map { $0.groupIdentifier != $1.groupIdentifier }
                 #expect(startsNewGroup == path[index].menuChoices.dropFirst().map(\.isPrecededBySeparator), "\(query)")
             }
@@ -95,15 +95,15 @@ struct FindModePathControlAdapterTests {
         let path = FindModePathComponent.path(for: FindQuery())
         adapter.show(path)
         let shownItem = pathControl.selectedItem
-        let membersItem = try #require(adapter.rootItem.children.first { $0.choice == .mode(.members) })
+        let rootItem = try #require(pathControl.rootItems.first)
+        let membersItem = try #require(rootItem.childItems?.first { $0.pathComponentName == FindMode.members.title })
 
         var choices: [FindModePathChoice] = []
-        let subscription = adapter.choiceSelected.emitOnNext { choices.append($0) }
-        defer { subscription.dispose() }
+        adapter.onSelectChoice = { choices.append($0) }
 
         // What the control does with a chosen row: it selects the row's item, then tells its delegate.
         pathControl.selectedItem = membersItem
-        adapter.popUpPathControl(pathControl, didSelect: membersItem)
+        pathControl.delegate?.popUpPathControl?(pathControl, didSelect: membersItem)
 
         #expect(choices == [.mode(.members)])
         #expect(pathControl.selectedItem === shownItem)
@@ -111,18 +111,19 @@ struct FindModePathControlAdapterTests {
     }
 
     @Test("Find opens no menu and cannot be chosen; the components after it can")
-    func findIsATitle() {
+    func findIsATitle() throws {
         let (pathControl, adapter) = makePathControl()
         defer { withExtendedLifetime(adapter) {} }
 
         adapter.show(FindModePathComponent.path(for: FindQuery()))
         let opensMenu = displayedComponentCells(of: pathControl).map { componentCell in
-            adapter.popUpPathControl(pathControl, shouldPopUpMenuFor: componentCell, item: componentCell.representedObject as? any NSPopUpPathItem)
+            pathControl.delegate?.popUpPathControl?(pathControl, shouldPopUpMenuFor: componentCell, item: componentCell.representedObject as? any NSPopUpPathItem)
         }
         #expect(opensMenu == [false, true, true])
-        #expect(!adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: adapter.rootItem))
-        for modeItem in adapter.rootItem.children {
-            #expect(adapter.popUpPathControl(pathControl, shouldEnableSelectionOf: modeItem))
+        let rootItem = try #require(pathControl.rootItems.first)
+        #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: rootItem) == false)
+        for modeItem in try #require(rootItem.childItems) {
+            #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: modeItem) == true)
         }
     }
 
@@ -135,7 +136,7 @@ struct FindModePathControlAdapterTests {
             let path = FindModePathComponent.path(for: query)
             adapter.show(path)
             let titleColors = displayedComponentCells(of: pathControl).enumerated().map { index, componentCell in
-                adapter.popUpPathControl(pathControl, titleColorFor: componentCell, at: index)
+                pathControl.delegate?.popUpPathControl?(pathControl, titleColorFor: componentCell, at: index) ?? nil
             }
             #expect(titleColors == path.map { $0.isAccented ? NSColor.controlAccentColor : nil }, "\(query)")
         }

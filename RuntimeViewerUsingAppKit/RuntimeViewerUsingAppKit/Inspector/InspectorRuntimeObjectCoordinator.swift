@@ -108,8 +108,8 @@ final class InspectorRuntimeObjectCoordinator: ViewCoordinator<InspectorRuntimeO
             contextTrigger(.initial)
         } else if let preferredIndex = preferredTabKind.flatMap({ newConfiguration.index(for: $0) }),
                   rootViewController.isViewLoaded,
-                  rootViewController.selectedTabViewItemIndex != preferredIndex {
-            rootViewController.selectedTabViewItemIndex = preferredIndex
+                  rootViewController.selectedTabIndex != preferredIndex {
+            rootViewController.selectedTabIndex = preferredIndex
         }
     }
 
