@@ -9,7 +9,7 @@ import RuntimeViewerArchitectures
 class ContentTextViewController: UIKitViewController<ContentTextViewModel>, ContentNavigationStackPage {
     let textView = UITextView()
 
-    let navigationStackStep: NavigationStackStep
+    let navigationStackStep: RuntimeNavigationStackStep
 
     var paneBarButtonItems: [UIBarButtonItem] = []
 
@@ -17,7 +17,7 @@ class ContentTextViewController: UIKitViewController<ContentTextViewModel>, Cont
         textView
     }
 
-    init(navigationStackStep: NavigationStackStep) {
+    init(navigationStackStep: RuntimeNavigationStackStep) {
         self.navigationStackStep = navigationStackStep
         super.init(nibName: nil, bundle: nil)
     }

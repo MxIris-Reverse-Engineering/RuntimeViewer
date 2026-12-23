@@ -150,7 +150,7 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
 
     /// The editor pane the page is in; the focused pane when `nil`. What the page opens, it opens
     /// from here: the pane takes the focus first.
-    private let editorPaneID: EditorPane.ID?
+    private let editorPaneIdentifier: EditorPaneIdentifier?
 
     private let recentItemsSource: RecentItemsSource
 
@@ -186,20 +186,20 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     private let runtimeObjectNotFoundRelay = PublishRelay<Void>()
 
     /// - Parameters:
-    ///   - editorPaneID: the editor pane showing the page; the focused pane when `nil`, which is
+    ///   - editorPaneIdentifier: the editor pane showing the page; the focused pane when `nil`, which is
     ///     what a test that has a single pane passes.
     ///   - recentItemsSource: what the recent list lists: what the sidebar picks for an empty tab,
     ///     an image's recent objects for an image page.
     public convenience init(
         documentState: DocumentState,
         router: any Router<ContentRoute>,
-        editorPaneID: EditorPane.ID? = nil,
+        editorPaneIdentifier: EditorPaneIdentifier? = nil,
         recentItemsSource: RecentItemsSource = .sidebar
     ) {
         self.init(
             documentState: documentState,
             router: router,
-            editorPaneID: editorPaneID,
+            editorPaneIdentifier: editorPaneIdentifier,
             recentItemsSource: recentItemsSource,
             imageObjectsProvider: nil,
             interfaceProvider: nil
@@ -214,12 +214,12 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     init(
         documentState: DocumentState,
         router: any Router<ContentRoute>,
-        editorPaneID: EditorPane.ID? = nil,
+        editorPaneIdentifier: EditorPaneIdentifier? = nil,
         recentItemsSource: RecentItemsSource = .sidebar,
         imageObjectsProvider: ImageObjectsProvider?,
         interfaceProvider: ContentTextViewModel.InterfaceProvider?
     ) {
-        self.editorPaneID = editorPaneID
+        self.editorPaneIdentifier = editorPaneIdentifier
         self.recentItemsSource = recentItemsSource
         self.imageObjectsProvider = imageObjectsProvider ?? Self.engineImageObjects
         let interfaceCache = documentState.interfaceCache
@@ -270,8 +270,8 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// content sees, while Xcode makes a new page for every empty editor.
     private func followTheTabShown() {
         documentState.$editorArea.asObservable()
-            .map { [editorPaneID] editorArea in
-                (editorPaneID.flatMap { editorArea[$0] } ?? editorArea.focusedPane).activeTabID
+            .map { [editorPaneIdentifier] editorArea in
+                (editorPaneIdentifier.flatMap { editorArea[$0] } ?? editorArea.focusedPane).activeTabIdentifier
             }
             .distinctUntilChanged()
             .skip(1)
@@ -663,8 +663,8 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
     /// image takes the sidebar into it too. The page's pane takes the focus first, so the focused
     /// tab, a new tab and the next pane are all reckoned from here, whichever pane had it before.
     private func open(_ item: ContentStartPageItemCellViewModel.Item, in destination: SelectionRoute.Destination) {
-        if let editorPaneID {
-            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneID))
+        if let editorPaneIdentifier {
+            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneIdentifier))
         }
         documentState.open(item, in: destination)
     }

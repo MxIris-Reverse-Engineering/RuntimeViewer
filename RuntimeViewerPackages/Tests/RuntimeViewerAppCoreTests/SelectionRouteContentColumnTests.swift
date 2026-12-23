@@ -19,8 +19,8 @@ struct SelectionRouteContentColumnTests {
     /// One of every route, each with whether it brings the content forward and whether it rebuilds
     /// the top page.
     private static func everyRoute() -> [(route: SelectionRoute, bringsContentForward: Bool, rebuildsTopPage: Bool)] {
-        let tabID = DocumentTab.ID()
-        let paneID = EditorPane.ID()
+        let tabIdentifier = DocumentTabIdentifier()
+        let paneIdentifier = EditorPaneIdentifier()
         return [
             (.switchEngine(RuntimeEngine(source: .local, engineID: "SelectionRouteContentColumnTests.engine")), false, false),
             (.switchImage(nil), false, false),
@@ -35,13 +35,13 @@ struct SelectionRouteContentColumnTests {
             (.forward, false, false),
             (.jump(toIndex: 0), false, false),
             (.newTab, true, false),
-            (.switchTab(tabID), true, false),
-            (.closeTab(tabID), false, false),
-            (.moveTab(tabID, toIndex: 0), false, false),
+            (.switchTab(tabIdentifier), true, false),
+            (.closeTab(tabIdentifier), false, false),
+            (.moveTab(tabIdentifier, toIndex: 0), false, false),
             (.newEditorPane(.onRight), false, false),
-            (.closeEditorPane(paneID), false, false),
+            (.closeEditorPane(paneIdentifier), false, false),
             (.closeOtherEditorPanes, false, false),
-            (.focusEditorPane(paneID), false, false),
+            (.focusEditorPane(paneIdentifier), false, false),
             (.changeEditorOrientation, false, false),
         ]
     }

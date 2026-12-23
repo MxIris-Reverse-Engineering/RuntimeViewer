@@ -72,7 +72,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     /// with the history as it is then and changes only what differs, so running it after the
     /// transition does just what the routes still need, and nothing after a cancelled swipe.
     func synchronize(after selectionRoute: SelectionRoute?) {
-        let request = NavigationStackSynchronizationRequest(after: selectionRoute, showing: NavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab).last)
+        let request = NavigationStackSynchronizationRequest(after: selectionRoute, showing: RuntimeNavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab).last)
         if let pendingSynchronizationRequest {
             self.pendingSynchronizationRequest = pendingSynchronizationRequest.merging(request)
             return
@@ -91,14 +91,14 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
             return
         }
 
-        let desiredSteps = NavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab)
+        let desiredSteps = RuntimeNavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab)
         let otherViewControllers = navigationController.viewControllers.filter { !($0 is ContentNavigationStackPage) }
         let currentPages = navigationController.viewControllers.compactMap { $0 as? ContentNavigationStackPage }
         let currentSteps = currentPages.map(\.navigationStackStep)
         let highlightRequest = request.highlightRequest(forTopPageShowing: desiredSteps.last)
         // An explicit opening builds the page on screen again, as the Mac's content coordinator
         // binds anew: opening it once more retries an interface that failed and reveals a highlight.
-        let change = NavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: request.rebuildsTopPage(showing: desiredSteps.last))
+        let change = RuntimeNavigationStackChange(from: currentSteps, to: desiredSteps, rebuildingTopPage: request.rebuildsTopPage(showing: desiredSteps.last))
 
         switch change {
         case .none:
@@ -190,7 +190,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     /// until the image page comes with the jump bar, for an image. An object's page is titled with the
     /// step and makes its view model only when it is first shown, so a stack built several pages at
     /// once generates only the interface on screen; `highlightRequest` goes to that page alone.
-    private func makePage(for step: NavigationStackStep, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
+    private func makePage(for step: RuntimeNavigationStackStep, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
         let page: UIViewController & ContentNavigationStackPage
         if let entry = step.entry, let runtimeObject = entry.object {
             page = makeInterfacePage(for: step, showing: runtimeObject, in: entry.interfaceLanguage, highlightRequest: highlightRequest)
@@ -213,7 +213,7 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
     /// The page that shows a runtime object's interface: in SourceEditor where this build carries it
     /// — the iOS app on Apple silicon or a device, with the frameworks downloaded — and in the text
     /// view anywhere else. Both bind the same `ContentTextViewModel`.
-    private func makeInterfacePage(for step: NavigationStackStep, showing runtimeObject: RuntimeObject, in interfaceLanguage: RuntimeInterfaceLanguage?, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
+    private func makeInterfacePage(for step: RuntimeNavigationStackStep, showing runtimeObject: RuntimeObject, in interfaceLanguage: RuntimeInterfaceLanguage?, highlightRequest: ContentHighlightRequest?) -> UIViewController & ContentNavigationStackPage {
         let makeViewModel = { [weak self] () -> ContentTextViewModel? in
             guard let self else { return nil }
             return ContentTextViewModel(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, documentState: documentState, router: self)

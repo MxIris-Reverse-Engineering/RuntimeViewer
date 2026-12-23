@@ -14,23 +14,23 @@ struct NavigationStackChangeTests {
     private let thirdObject = Fixtures.runtimeObject(name: "Third")
     private let fourthObject = Fixtures.runtimeObject(name: "Fourth")
 
-    private func tab(showing objects: [RuntimeObject]) -> DocumentTab {
-        var history = NavigationHistory()
+    private func tab(showing objects: [RuntimeObject]) -> RuntimeDocumentTab {
+        var history = RuntimeNavigationHistory()
         for object in objects {
             history.record(NavigationEntry(object: object))
         }
-        return DocumentTab(history: history)
+        return RuntimeDocumentTab(history: history)
     }
 
     // MARK: - Steps
 
     @Test("a tab that has shown nothing is one placeholder page")
     func stepsOfEmptyTabAreOnePlaceholder() {
-        let emptyTab = DocumentTab()
+        let emptyTab = RuntimeDocumentTab()
 
-        let steps = NavigationStackStep.steps(showing: emptyTab)
+        let steps = RuntimeNavigationStackStep.steps(showing: emptyTab)
 
-        #expect(steps == [NavigationStackStep(tabID: emptyTab.id, index: 0, entry: nil)])
+        #expect(steps == [RuntimeNavigationStackStep(tabIdentifier: emptyTab.id, index: 0, entry: nil)])
     }
 
     @Test("a tab's pages run from its first step through the one on screen, not the steps ahead")
@@ -38,11 +38,11 @@ struct NavigationStackChangeTests {
         var shownTab = tab(showing: [firstObject, secondObject, thirdObject])
         shownTab.history.goBackward()
 
-        let steps = NavigationStackStep.steps(showing: shownTab)
+        let steps = RuntimeNavigationStackStep.steps(showing: shownTab)
 
         #expect(steps == [
-            NavigationStackStep(tabID: shownTab.id, index: 0, entry: NavigationEntry(object: firstObject)),
-            NavigationStackStep(tabID: shownTab.id, index: 1, entry: NavigationEntry(object: secondObject)),
+            RuntimeNavigationStackStep(tabIdentifier: shownTab.id, index: 0, entry: NavigationEntry(object: firstObject)),
+            RuntimeNavigationStackStep(tabIdentifier: shownTab.id, index: 1, entry: NavigationEntry(object: secondObject)),
         ])
     }
 
@@ -50,36 +50,36 @@ struct NavigationStackChangeTests {
 
     @Test("a stack showing the desired steps already changes nothing")
     func sameStepsChangeNothing() {
-        let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let steps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
 
-        #expect(NavigationStackChange(from: steps, to: steps) == .none)
+        #expect(RuntimeNavigationStackChange(from: steps, to: steps) == .none)
     }
 
     @Test("one step more on top of the current ones pushes a page")
     func oneMoreStepPushes() {
         let shownTab = tab(showing: [firstObject, secondObject, thirdObject])
-        let desiredSteps = NavigationStackStep.steps(showing: shownTab)
+        let desiredSteps = RuntimeNavigationStackStep.steps(showing: shownTab)
 
-        let change = NavigationStackChange(from: Array(desiredSteps.prefix(2)), to: desiredSteps)
+        let change = RuntimeNavigationStackChange(from: Array(desiredSteps.prefix(2)), to: desiredSteps)
 
         #expect(change == .push(desiredSteps[2]))
     }
 
     @Test("desired steps that are a shorter prefix of the current ones pop back to the last of them")
     func shorterPrefixPops() {
-        let currentSteps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject, thirdObject]))
+        let currentSteps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject, thirdObject]))
 
-        let change = NavigationStackChange(from: currentSteps, to: Array(currentSteps.prefix(1)))
+        let change = RuntimeNavigationStackChange(from: currentSteps, to: Array(currentSteps.prefix(1)))
 
         #expect(change == .pop(keepingCount: 1))
     }
 
     @Test("another tab's steps replace the whole stack without animation")
     func otherTabReplacesWithoutAnimation() {
-        let currentSteps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
-        let desiredSteps = NavigationStackStep.steps(showing: tab(showing: [firstObject]))
+        let currentSteps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let desiredSteps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject]))
 
-        let change = NavigationStackChange(from: currentSteps, to: desiredSteps)
+        let change = RuntimeNavigationStackChange(from: currentSteps, to: desiredSteps)
 
         #expect(change == .replace(keepingCount: 0, appending: desiredSteps, isAnimated: false))
     }
@@ -87,43 +87,43 @@ struct NavigationStackChangeTests {
     @Test("the same tab going another way, or several steps ahead, keeps the common pages and replaces the rest animated")
     func sameTabDivergingReplacesAnimated() {
         var shownTab = tab(showing: [firstObject, secondObject, thirdObject])
-        let currentSteps = NavigationStackStep.steps(showing: shownTab)
+        let currentSteps = RuntimeNavigationStackStep.steps(showing: shownTab)
         shownTab.history.goBackward()
         shownTab.history.record(NavigationEntry(object: fourthObject))
-        let divergingSteps = NavigationStackStep.steps(showing: shownTab)
+        let divergingSteps = RuntimeNavigationStackStep.steps(showing: shownTab)
 
-        #expect(NavigationStackChange(from: currentSteps, to: divergingSteps) == .replace(keepingCount: 2, appending: [divergingSteps[2]], isAnimated: true))
-        #expect(NavigationStackChange(from: Array(currentSteps.prefix(1)), to: currentSteps) == .replace(keepingCount: 1, appending: Array(currentSteps[1...]), isAnimated: true))
+        #expect(RuntimeNavigationStackChange(from: currentSteps, to: divergingSteps) == .replace(keepingCount: 2, appending: [divergingSteps[2]], isAnimated: true))
+        #expect(RuntimeNavigationStackChange(from: Array(currentSteps.prefix(1)), to: currentSteps) == .replace(keepingCount: 1, appending: Array(currentSteps[1...]), isAnimated: true))
     }
 
     @Test("rebuilding the top page replaces it without animation even when the stack shows the desired steps, and only then")
     func rebuildingTopPageReplacesTheTop() {
-        let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let steps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
         let oneStep = Array(steps.prefix(1))
 
         // The same step gets a new page: no push animation, as nothing was navigated to.
-        #expect(NavigationStackChange(from: steps, to: steps, rebuildingTopPage: true) == .replace(keepingCount: 1, appending: [steps[1]], isAnimated: false))
-        #expect(NavigationStackChange(from: oneStep, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: false))
-        #expect(NavigationStackChange(from: Array(steps.prefix(1)), to: steps, rebuildingTopPage: true) == .push(steps[1]))
-        #expect(NavigationStackChange(from: [], to: [], rebuildingTopPage: true) == .none)
+        #expect(RuntimeNavigationStackChange(from: steps, to: steps, rebuildingTopPage: true) == .replace(keepingCount: 1, appending: [steps[1]], isAnimated: false))
+        #expect(RuntimeNavigationStackChange(from: oneStep, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: false))
+        #expect(RuntimeNavigationStackChange(from: Array(steps.prefix(1)), to: steps, rebuildingTopPage: true) == .push(steps[1]))
+        #expect(RuntimeNavigationStackChange(from: [], to: [], rebuildingTopPage: true) == .none)
     }
 
     @Test("rebuilding the top page builds it anew when the stack goes back to it, too")
     func rebuildingTopPageWhileGoingBackReplacesTheTop() {
-        let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
+        let steps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject, secondObject]))
         let oneStep = Array(steps.prefix(1))
 
         // Opened explicitly while a later page covered it: popping to the old page would neither retry
         // its interface nor reveal the hit it was opened for.
-        #expect(NavigationStackChange(from: steps, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: true))
-        #expect(NavigationStackChange(from: steps, to: oneStep) == .pop(keepingCount: 1))
+        #expect(RuntimeNavigationStackChange(from: steps, to: oneStep, rebuildingTopPage: true) == .replace(keepingCount: 0, appending: oneStep, isAnimated: true))
+        #expect(RuntimeNavigationStackChange(from: steps, to: oneStep) == .pop(keepingCount: 1))
     }
 
     @Test("a stack with no page pushes a single first step, as the iPhone's column does after Back to the list")
     func emptyStackPushesTheFirstStep() {
-        let steps = NavigationStackStep.steps(showing: tab(showing: [firstObject]))
+        let steps = RuntimeNavigationStackStep.steps(showing: tab(showing: [firstObject]))
 
-        #expect(NavigationStackChange(from: [], to: steps) == .push(steps[0]))
+        #expect(RuntimeNavigationStackChange(from: [], to: steps) == .push(steps[0]))
     }
 
     // MARK: - Reporting a shortened stack
@@ -139,8 +139,8 @@ struct NavigationStackChangeTests {
     }
 
     @MainActor
-    private func currentSteps(of documentState: DocumentState) -> [NavigationStackStep] {
-        NavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab)
+    private func currentSteps(of documentState: DocumentState) -> [RuntimeNavigationStackStep] {
+        RuntimeNavigationStackStep.steps(showing: documentState.editorArea.focusedPane.activeTab)
     }
 
     @Test("a stack the user shortened jumps the active tab's history back to the page left on top")

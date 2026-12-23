@@ -12,7 +12,7 @@ import Foundation
 /// it was found in.
 public struct NavigationStackSynchronizationRequest: Hashable, Sendable {
     /// The step the latest explicit opening put on top, `nil` when no route opened one.
-    public private(set) var openedStep: NavigationStackStep?
+    public private(set) var openedStep: RuntimeNavigationStackStep?
 
     /// The place to reveal in the page of `openedStep`.
     public private(set) var highlightRequest: ContentHighlightRequest?
@@ -20,7 +20,7 @@ public struct NavigationStackSynchronizationRequest: Hashable, Sendable {
     /// What `selectionRoute` asks of the top page, `topStep` being the step on top of the history
     /// once the route has been applied; nothing for `nil`, the first lining up.
     @MainActor
-    public init(after selectionRoute: SelectionRoute?, showing topStep: NavigationStackStep?) {
+    public init(after selectionRoute: SelectionRoute?, showing topStep: RuntimeNavigationStackStep?) {
         guard let selectionRoute, selectionRoute.rebuildsTopPage else {
             openedStep = nil
             highlightRequest = nil
@@ -41,13 +41,13 @@ public struct NavigationStackSynchronizationRequest: Hashable, Sendable {
 
     /// Whether the page showing `topStep`, the step on top of the history when the stack is lined
     /// up, is built anew even when it is on the stack already.
-    public func rebuildsTopPage(showing topStep: NavigationStackStep?) -> Bool {
+    public func rebuildsTopPage(showing topStep: RuntimeNavigationStackStep?) -> Bool {
         openedStep != nil && openedStep == topStep
     }
 
     /// The place to reveal in the page showing `topStep`, the step on top of the history when the
     /// stack is lined up.
-    public func highlightRequest(forTopPageShowing topStep: NavigationStackStep?) -> ContentHighlightRequest? {
+    public func highlightRequest(forTopPageShowing topStep: RuntimeNavigationStackStep?) -> ContentHighlightRequest? {
         rebuildsTopPage(showing: topStep) ? highlightRequest : nil
     }
 }

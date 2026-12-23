@@ -49,7 +49,7 @@ struct ContentStartPageViewModelTests {
     /// the document's interface cache.
     private func makeStartPage(
         in environment: ViewModelTestEnvironment,
-        editorPaneID: EditorPane.ID? = nil,
+        editorPaneIdentifier: EditorPaneIdentifier? = nil,
         recentItemsSource: ContentPlaceholderViewModel.RecentItemsSource = .sidebar,
         imageObjectsProvider: ContentPlaceholderViewModel.ImageObjectsProvider? = unreadableImageObjects,
         interfaceProvider: ContentTextViewModel.InterfaceProvider? = interfaceForEveryObject
@@ -59,7 +59,7 @@ struct ContentStartPageViewModelTests {
             ContentPlaceholderViewModel(
                 documentState: environment.documentState,
                 router: router,
-                editorPaneID: editorPaneID,
+                editorPaneIdentifier: editorPaneIdentifier,
                 recentItemsSource: recentItemsSource,
                 imageObjectsProvider: imageObjectsProvider,
                 interfaceProvider: interfaceProvider
@@ -542,7 +542,7 @@ struct ContentStartPageViewModelTests {
         let environment = ViewModelTestEnvironment()
         try enterImage(in: environment)
         recordRecentObjects(recentObjects(count: 10), in: environment)
-        let startPage = makeStartPage(in: environment, editorPaneID: environment.documentState.editorArea.focusedPaneID)
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: environment.documentState.editorArea.focusedPaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         var startedOverCount = 0
         let disposeBag = DisposeBag()
@@ -765,10 +765,10 @@ struct ContentStartPageViewModelTests {
         let documentState = environment.documentState
         let object = Fixtures.runtimeObject(name: "Opened")
         recordRecentObjects([object], in: environment)
-        let pagePaneID = documentState.editorArea.focusedPaneID
+        let pagePaneIdentifier = documentState.editorArea.focusedPaneIdentifier
         documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        #expect(documentState.editorArea.focusedPaneID != pagePaneID)
-        let startPage = makeStartPage(in: environment, editorPaneID: pagePaneID)
+        #expect(documentState.editorArea.focusedPaneIdentifier != pagePaneIdentifier)
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: pagePaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
 
@@ -776,8 +776,8 @@ struct ContentStartPageViewModelTests {
         // An object opens once its interface is found.
         try await waitUntil { environment.documentState.selectedRuntimeObject != nil }
 
-        #expect(documentState.editorArea.focusedPaneID == pagePaneID)
-        #expect(documentState.editorArea[pagePaneID]?.activeTab.object == object)
+        #expect(documentState.editorArea.focusedPaneIdentifier == pagePaneIdentifier)
+        #expect(documentState.editorArea[pagePaneIdentifier]?.activeTab.object == object)
         #expect(documentState.selectedRuntimeObject == object)
     }
 
@@ -788,8 +788,8 @@ struct ContentStartPageViewModelTests {
         let documentState = environment.documentState
         let object = Fixtures.runtimeObject(name: "Opened")
         recordRecentObjects([object], in: environment)
-        let pagePaneID = documentState.editorArea.focusedPaneID
-        let startPage = makeStartPage(in: environment, editorPaneID: pagePaneID)
+        let pagePaneIdentifier = documentState.editorArea.focusedPaneIdentifier
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: pagePaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
 
@@ -797,7 +797,7 @@ struct ContentStartPageViewModelTests {
         // An object opens once its interface is found.
         try await waitUntil { environment.documentState.selectedRuntimeObject != nil }
 
-        let pane = try #require(documentState.editorArea[pagePaneID])
+        let pane = try #require(documentState.editorArea[pagePaneIdentifier])
         #expect(pane.tabs.count == 2)
         #expect(pane.activeTab.object == object)
     }
@@ -809,13 +809,13 @@ struct ContentStartPageViewModelTests {
         let documentState = environment.documentState
         let object = Fixtures.runtimeObject(name: "Opened")
         recordRecentObjects([object], in: environment)
-        let firstPaneID = documentState.editorArea.focusedPaneID
+        let firstPaneIdentifier = documentState.editorArea.focusedPaneIdentifier
         documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let secondPaneID = documentState.editorArea.focusedPaneID
+        let secondPaneIdentifier = documentState.editorArea.focusedPaneIdentifier
         documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let thirdPaneID = documentState.editorArea.focusedPaneID
-        #expect(Set([firstPaneID, secondPaneID, thirdPaneID]).count == 3)
-        let startPage = makeStartPage(in: environment, editorPaneID: firstPaneID)
+        let thirdPaneIdentifier = documentState.editorArea.focusedPaneIdentifier
+        #expect(Set([firstPaneIdentifier, secondPaneIdentifier, thirdPaneIdentifier]).count == 3)
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: firstPaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
 
@@ -823,12 +823,12 @@ struct ContentStartPageViewModelTests {
         // An object opens once its interface is found.
         try await waitUntil { environment.documentState.selectedRuntimeObject != nil }
 
-        let orderedPaneIDs = documentState.editorArea.orderedPanes.map(\.id)
-        let firstPaneIndex = try #require(orderedPaneIDs.firstIndex(of: firstPaneID))
-        let paneAfterFirst = orderedPaneIDs[firstPaneIndex + 1]
-        #expect(documentState.editorArea.focusedPaneID == paneAfterFirst)
+        let orderedPaneIdentifiers = documentState.editorArea.orderedPanes.map(\.id)
+        let firstPaneIndex = try #require(orderedPaneIdentifiers.firstIndex(of: firstPaneIdentifier))
+        let paneAfterFirst = orderedPaneIdentifiers[firstPaneIndex + 1]
+        #expect(documentState.editorArea.focusedPaneIdentifier == paneAfterFirst)
         #expect(documentState.editorArea[paneAfterFirst]?.activeTab.object == object)
-        #expect(documentState.editorArea[firstPaneID]?.activeTab.object == nil)
+        #expect(documentState.editorArea[firstPaneIdentifier]?.activeTab.object == nil)
     }
 
     @Test("an object a tab shows already opens in that tab's form, children and all")
@@ -838,10 +838,10 @@ struct ContentStartPageViewModelTests {
         let documentState = environment.documentState
         let specialized = Fixtures.runtimeObject(name: "Generic", children: [Fixtures.runtimeObject(name: "Generic<Int>")])
         documentState.selectionRouter.trigger(.open(specialized, in: .focusedTab))
-        let shownTabID = documentState.editorArea.focusedPane.activeTab.id
+        let shownTabIdentifier = documentState.editorArea.focusedPane.activeTab.id
         documentState.selectionRouter.trigger(.newTab)
         recordRecentObjects([specialized.withChildren([])], in: environment)
-        let startPage = makeStartPage(in: environment, editorPaneID: documentState.editorArea.focusedPaneID)
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: documentState.editorArea.focusedPaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
 
@@ -850,7 +850,7 @@ struct ContentStartPageViewModelTests {
         try await waitUntil { environment.documentState.selectedRuntimeObject != nil }
 
         #expect(documentState.selectedRuntimeObject?.children.count == 1)
-        let shownTab = try #require(documentState.editorArea.focusedPane.tabs.first { $0.id == shownTabID })
+        let shownTab = try #require(documentState.editorArea.focusedPane.tabs.first { $0.id == shownTabIdentifier })
         #expect(shownTab.object?.children.count == 1)
     }
 
@@ -863,7 +863,7 @@ struct ContentStartPageViewModelTests {
         documentState.selectionRouter.trigger(.open(specialized, in: .focusedTab, interfaceLanguage: .swift))
         documentState.selectionRouter.trigger(.newTab)
         recordRecentObjects([specialized.withChildren([])], in: environment)
-        let startPage = makeStartPage(in: environment, editorPaneID: documentState.editorArea.focusedPaneID)
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: documentState.editorArea.focusedPaneIdentifier)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
 
@@ -883,10 +883,10 @@ struct ContentStartPageViewModelTests {
         try enterImage(in: environment)
         let documentState = environment.documentState
         recordRecentObjects([Fixtures.runtimeObject(name: "Gone")], in: environment)
-        let pagePaneID = documentState.editorArea.focusedPaneID
+        let pagePaneIdentifier = documentState.editorArea.focusedPaneIdentifier
         documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let focusedPaneID = documentState.editorArea.focusedPaneID
-        let startPage = makeStartPage(in: environment, editorPaneID: pagePaneID, interfaceProvider: interfaceProvider)
+        let focusedPaneIdentifier = documentState.editorArea.focusedPaneIdentifier
+        let startPage = makeStartPage(in: environment, editorPaneIdentifier: pagePaneIdentifier, interfaceProvider: interfaceProvider)
         defer { withExtendedLifetime(startPage) {} }
         let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
         async let notFound: Void = nextValue(from: startPage.output.runtimeObjectNotFound)
@@ -895,9 +895,9 @@ struct ContentStartPageViewModelTests {
         startPage.recentItemOpenings.accept(.init(item: recentItem, destination: .newTab))
 
         try await notFound
-        #expect(documentState.editorArea.focusedPaneID == focusedPaneID)
-        #expect(documentState.editorArea[pagePaneID]?.tabs.count == 1)
-        #expect(documentState.editorArea[pagePaneID]?.activeTab.object == nil)
+        #expect(documentState.editorArea.focusedPaneIdentifier == focusedPaneIdentifier)
+        #expect(documentState.editorArea[pagePaneIdentifier]?.tabs.count == 1)
+        #expect(documentState.editorArea[pagePaneIdentifier]?.activeTab.object == nil)
         #expect(documentState.selectedRuntimeObject == nil)
     }
 

@@ -107,7 +107,7 @@ yourself**: change the history with a route, and the screen follows it.
   at the end, so the items beside it stay put. There is no Back item of our own.
 - **The pane's tabs are a tab strip under the navigation bar**, as the Mac's pane has its tab bar (proposal
   `ios-editor-tab-strip`): RuntimeViewerUI's `TabStripView`, set up by RuntimeViewerAppUI's
-  `EditorTabStripAdapter` and measured by AppCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
+  `EditorTabStripAdapter` and measured by IDEKitCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
   some pane has a second tab (`isTabBarHidden`) — and then every page's `additionalSafeAreaInsets.top` is
   its height, which `ContentNavigationController` sets as pages are pushed or replaced (XCoordinator holds
   the navigation controller's delegate, so the controller overrides `pushViewController` and

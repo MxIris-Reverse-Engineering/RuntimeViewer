@@ -56,29 +56,23 @@ public enum SelectionRoute: Routable {
     case forward
     case jump(toIndex: Int)
     case newTab
-    case switchTab(DocumentTab.ID)
-    case closeTab(DocumentTab.ID)
-    case moveTab(DocumentTab.ID, toIndex: Int)
+    case switchTab(DocumentTabIdentifier)
+    case closeTab(DocumentTabIdentifier)
+    case moveTab(DocumentTabIdentifier, toIndex: Int)
     case newEditorPane(EditorPanePlacement)
-    case closeEditorPane(EditorPane.ID)
+    case closeEditorPane(EditorPaneIdentifier)
     case closeOtherEditorPanes
-    case focusEditorPane(EditorPane.ID)
+    case focusEditorPane(EditorPaneIdentifier)
     case changeEditorOrientation
 
     /// Where `open` shows an object — the three targets a click, an ⌥-click and an ⇧⌥-click choose
     /// (`init(listClickModifierFlags:)`). A new tab and the next pane go to the tab that shows the
     /// object already, when one does, rather than show it a second time.
-    public enum Destination: Hashable, Sendable {
-        /// The focused pane's active tab, recorded on its history.
-        case focusedTab
-
-        /// A new tab at the end of the focused pane.
-        case newTab
-
-        /// The pane after the focused one, in layout order; while the focused pane is the only
-        /// one, a pane made after it along the root.
-        case nextEditorPane
-    }
+    ///
+    /// The library's own destination: the focused pane's active tab, recorded on its history; a new
+    /// tab at the end of the focused pane; or the pane after the focused one in layout order, which
+    /// is made after it along the root while the focused pane is the only one.
+    public typealias Destination = EditorOpenDestination
 
     /// Whether a window that shows its content in one column with the lists — a collapsed split
     /// view, the iPhone's — brings the content column forward once the route is applied: the routes

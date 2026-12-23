@@ -11,7 +11,7 @@ import RuntimeViewerArchitectures
 /// The pane's `TabBarSnapshot` decides what the bar shows. `apply(_:)` keeps one `NSTabBarItem` per
 /// tab for as long as the tab is in the snapshot, and the bar matches items by identity, so a tab
 /// that moves slides to its new place, a new tab grows in, and a tab whose title changes keeps its
-/// place. What the user does comes back as the tab's `DocumentTab.ID`, which the view model turns
+/// place. What the user does comes back as the tab's `DocumentTabIdentifier`, which the view model turns
 /// into a route. The bar tells its delegate only about the user's actions, never about what
 /// `apply(_:)` changes, so a snapshot reports nothing.
 ///
@@ -27,43 +27,43 @@ public final class EditorTabBarAdapter: NSObject {
     private let tabBar: NSTabBar
 
     /// The item each tab of the snapshot is shown by.
-    private var itemsByTabID: [DocumentTab.ID: NSTabBarItem] = [:]
+    private var itemsByTabIdentifier: [DocumentTabIdentifier: NSTabBarItem] = [:]
 
     /// What each item shows, so that `apply(_:)` sets a title or an image only when it changed.
-    private var displayedRowsByTabID: [DocumentTab.ID: TabBarItem] = [:]
+    private var displayedRowsByTabIdentifier: [DocumentTabIdentifier: RuntimeTabBarItem] = [:]
 
     /// The snapshot last applied, which a close the router turns down puts back.
-    private var currentSnapshot = TabBarSnapshot(items: [], activeIndex: -1)
+    private var currentSnapshot = RuntimeTabBarSnapshot(items: [], activeIndex: -1)
 
     /// Set from a close until the next turn of the run loop, so that the selection the bar makes
     /// after the close is not reported as the user's (`tabBar(_:didClose:)`).
     private var isHandlingClose = false
 
-    private let tabSelectedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabSelectedRelay = PublishRelay<DocumentTabIdentifier>()
 
-    private let tabClosedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabClosedRelay = PublishRelay<DocumentTabIdentifier>()
 
-    private let tabsReorderedRelay = PublishRelay<[DocumentTab.ID]>()
+    private let tabsReorderedRelay = PublishRelay<[DocumentTabIdentifier]>()
 
     /// A tab the user selected.
-    public var tabSelected: Signal<DocumentTab.ID> {
+    public var tabSelected: Signal<DocumentTabIdentifier> {
         tabSelectedRelay.asSignal()
     }
 
     /// A tab the user closed. The bar has already taken it out; a close the router turns down puts
     /// it back.
-    public var tabClosed: Signal<DocumentTab.ID> {
+    public var tabClosed: Signal<DocumentTabIdentifier> {
         tabClosedRelay.asSignal()
     }
 
     /// The tabs in the order a drag left them.
-    public var tabsReordered: Signal<[DocumentTab.ID]> {
+    public var tabsReordered: Signal<[DocumentTabIdentifier]> {
         tabsReorderedRelay.asSignal()
     }
 
     /// The context menu of a tab, asked as the user right-clicks it. The pane's view controller
     /// builds it, because the commands' titles are the app's.
-    public var menuProvider: ((DocumentTab.ID) -> NSMenu?)?
+    public var menuProvider: ((DocumentTabIdentifier) -> NSMenu?)?
 
     public init(tabBar: NSTabBar) {
         self.tabBar = tabBar
@@ -72,31 +72,31 @@ public final class EditorTabBarAdapter: NSObject {
     }
 
     /// Shows `snapshot`: its tabs in its order, the active one selected.
-    public func apply(_ snapshot: TabBarSnapshot) {
+    public func apply(_ snapshot: RuntimeTabBarSnapshot) {
         currentSnapshot = snapshot
-        var keptItemsByTabID: [DocumentTab.ID: NSTabBarItem] = [:]
-        var keptRowsByTabID: [DocumentTab.ID: TabBarItem] = [:]
+        var keptItemsByTabIdentifier: [DocumentTabIdentifier: NSTabBarItem] = [:]
+        var keptRowsByTabIdentifier: [DocumentTabIdentifier: RuntimeTabBarItem] = [:]
         let orderedItems = snapshot.items.map { row in
-            let item = itemsByTabID[row.id] ?? Self.makeItem(for: row.id)
-            Self.update(item, toShow: row, insteadOf: displayedRowsByTabID[row.id])
-            keptItemsByTabID[row.id] = item
-            keptRowsByTabID[row.id] = row
+            let item = itemsByTabIdentifier[row.id] ?? Self.makeItem(for: row.id)
+            Self.update(item, toShow: row, insteadOf: displayedRowsByTabIdentifier[row.id])
+            keptItemsByTabIdentifier[row.id] = item
+            keptRowsByTabIdentifier[row.id] = row
             return item
         }
-        itemsByTabID = keptItemsByTabID
-        displayedRowsByTabID = keptRowsByTabID
+        itemsByTabIdentifier = keptItemsByTabIdentifier
+        displayedRowsByTabIdentifier = keptRowsByTabIdentifier
         tabBar.setItems(orderedItems, animated: true)
         tabBar.selectedItem = orderedItems.indices.contains(snapshot.activeIndex) ? orderedItems[snapshot.activeIndex] : nil
     }
 
-    private static func makeItem(for tabID: DocumentTab.ID) -> NSTabBarItem {
+    private static func makeItem(for tabIdentifier: DocumentTabIdentifier) -> NSTabBarItem {
         let item = NSTabBarItem()
-        item.representedObject = tabID
+        item.representedObject = tabIdentifier
         return item
     }
 
     /// A new item starts with an empty title and no image, which a row that shows neither keeps.
-    private static func update(_ item: NSTabBarItem, toShow row: TabBarItem, insteadOf displayedRow: TabBarItem?) {
+    private static func update(_ item: NSTabBarItem, toShow row: RuntimeTabBarItem, insteadOf displayedRow: RuntimeTabBarItem?) {
         if displayedRow?.title != row.title {
             item.title = row.title
         }
@@ -107,7 +107,7 @@ public final class EditorTabBarAdapter: NSObject {
 
     /// The tab's icon: an object's glyph, or an image's kind drawn as it is, in the kind's colour,
     /// as the jump bar draws it. The bar draws it at 16 points and does not tint it.
-    private static func image(for icon: TabBarItem.Icon?) -> NSImage? {
+    private static func image(for icon: RuntimeTabIcon?) -> NSImage? {
         switch icon {
         case .object(let kind)?:
             RuntimeObjectIcon.icon(for: kind, size: 16)
@@ -118,8 +118,8 @@ public final class EditorTabBarAdapter: NSObject {
         }
     }
 
-    private static func tabID(of item: NSTabBarItem) -> DocumentTab.ID? {
-        item.representedObject as? DocumentTab.ID
+    private static func tabIdentifier(of item: NSTabBarItem) -> DocumentTabIdentifier? {
+        item.representedObject as? DocumentTabIdentifier
     }
 }
 
@@ -127,8 +127,8 @@ public final class EditorTabBarAdapter: NSObject {
 
 extension EditorTabBarAdapter: NSTabBarDelegate {
     public func tabBar(_ tabBar: NSTabBar, didSelect item: NSTabBarItem) {
-        guard !isHandlingClose, let tabID = Self.tabID(of: item) else { return }
-        tabSelectedRelay.accept(tabID)
+        guard !isHandlingClose, let tabIdentifier = Self.tabIdentifier(of: item) else { return }
+        tabSelectedRelay.accept(tabIdentifier)
     }
 
     /// The bar has taken the tab out and, when it was selected, selected the next one, which it
@@ -136,13 +136,13 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
     /// before `accept` returns — so on the next turn of the run loop a snapshot that still holds
     /// the tab means the close was turned down.
     public func tabBar(_ tabBar: NSTabBar, didClose item: NSTabBarItem) {
-        guard let tabID = Self.tabID(of: item) else { return }
+        guard let tabIdentifier = Self.tabIdentifier(of: item) else { return }
         isHandlingClose = true
-        tabClosedRelay.accept(tabID)
+        tabClosedRelay.accept(tabIdentifier)
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             isHandlingClose = false
-            if currentSnapshot.items.contains(where: { $0.id == tabID }) {
+            if currentSnapshot.items.contains(where: { $0.id == tabIdentifier }) {
                 apply(currentSnapshot)
             }
         }
@@ -151,15 +151,15 @@ extension EditorTabBarAdapter: NSTabBarDelegate {
     /// The bar has already moved the item; the view model works out which tab moved from the new
     /// order. Tabs are never pinned, so the index always changed.
     public func tabBar(_ tabBar: NSTabBar, didMove item: NSTabBarItem, from fromIndex: Int, to toIndex: Int) {
-        let reorderedTabIDs = tabBar.items.compactMap(Self.tabID(of:))
-        guard reorderedTabIDs.count == tabBar.items.count else { return }
-        tabsReorderedRelay.accept(reorderedTabIDs)
+        let reorderedTabIdentifiers = tabBar.items.compactMap(Self.tabIdentifier(of:))
+        guard reorderedTabIdentifiers.count == tabBar.items.count else { return }
+        tabsReorderedRelay.accept(reorderedTabIdentifiers)
     }
 
     /// `nil` off the tabs: the bar then shows no menu.
     public func tabBar(_ tabBar: NSTabBar, menuFor item: NSTabBarItem?, event: NSEvent) -> NSMenu? {
-        guard let item, let tabID = Self.tabID(of: item) else { return nil }
-        return menuProvider?(tabID)
+        guard let item, let tabIdentifier = Self.tabIdentifier(of: item) else { return nil }
+        return menuProvider?(tabIdentifier)
     }
 }
 

@@ -28,7 +28,7 @@ final class EditorAreaCoordinator: BaseCoordinator<EditorAreaRoute, EditorAreaTr
         addChild(contentCoordinator)
         // One pane, so the tabs' menus offer only what a window with one pane can do.
         let viewModel = EditorPaneViewModel(
-            paneID: documentState.editorArea.focusedPaneID,
+            paneIdentifier: documentState.editorArea.focusedPaneIdentifier,
             documentState: documentState,
             router: self,
             allowsMultipleEditorPanes: false

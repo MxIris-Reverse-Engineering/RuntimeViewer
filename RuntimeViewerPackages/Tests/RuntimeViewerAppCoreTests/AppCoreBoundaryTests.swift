@@ -219,6 +219,7 @@ enum AppCoreBoundary {
             "SwiftUI",
             "SnapKit",
             "AppKitPlus",
+            "IDEKit",
             "SFSymbols",
             "AppKitNavigation",
             "UIKitNavigation",

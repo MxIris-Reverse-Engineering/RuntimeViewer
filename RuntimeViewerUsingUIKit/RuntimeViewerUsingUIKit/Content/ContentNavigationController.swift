@@ -29,11 +29,11 @@ class ContentNavigationController: UINavigationController {
 
     private let navigationHistorySelectedRelay = PublishRelay<Int>()
 
-    private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabID: DocumentTab.ID)>()
+    private let tabCommandChosenRelay = PublishRelay<(command: EditorTabCommand, tabIdentifier: DocumentTabIdentifier)>()
 
     private let newTabRequestedRelay = PublishRelay<Void>()
 
-    private let tabCloseRequestedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabCloseRequestedRelay = PublishRelay<DocumentTabIdentifier>()
 
     private let adjacentTabRequestedRelay = PublishRelay<EditorTabDirection>()
 
@@ -45,7 +45,7 @@ class ContentNavigationController: UINavigationController {
 
     private var navigationHistory = NavigationHistorySnapshot(items: [], currentIndex: -1)
 
-    private var tabBarSnapshot = TabBarSnapshot(items: [], activeIndex: -1)
+    private var tabBarSnapshot = RuntimeTabBarSnapshot(items: [], activeIndex: -1)
 
     private var tabStripView: TabStripView {
         tabStripAdapter.tabStripView
@@ -111,12 +111,12 @@ class ContentNavigationController: UINavigationController {
         )
         let output = viewModel.transform(input)
 
-        tabStripAdapter.menuProvider = { [weak self, weak viewModel] tabID in
+        tabStripAdapter.menuProvider = { [weak self, weak viewModel] tabIdentifier in
             guard let self, let viewModel else { return nil }
-            let title = tabBarSnapshot.items.first { $0.id == tabID }?.title ?? ""
-            return EditorTabStripAdapter.menu(for: viewModel.commands(forTab: tabID), title: title) { [weak self] command in
+            let title = tabBarSnapshot.items.first { $0.id == tabIdentifier }?.title ?? ""
+            return EditorTabStripAdapter.menu(for: viewModel.commands(forTab: tabIdentifier), title: title) { [weak self] command in
                 guard let self else { return }
-                tabCommandChosenRelay.accept((command, tabID))
+                tabCommandChosenRelay.accept((command, tabIdentifier))
             }
         }
 

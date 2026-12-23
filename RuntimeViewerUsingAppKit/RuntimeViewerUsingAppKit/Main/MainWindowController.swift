@@ -456,10 +456,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// Window" (⌘⇧W) always closes the window.
     @objc func closeTab(_ sender: Any?) {
         switch documentState.editorArea.closeTarget {
-        case .tab(let tabID):
-            documentState.selectionRouter.trigger(.closeTab(tabID))
-        case .pane(let paneID):
-            documentState.selectionRouter.trigger(.closeEditorPane(paneID))
+        case .tab(let tabIdentifier):
+            documentState.selectionRouter.trigger(.closeTab(tabIdentifier))
+        case .pane(let paneIdentifier):
+            documentState.selectionRouter.trigger(.closeEditorPane(paneIdentifier))
         case .window:
             contentWindow.performClose(sender)
         }
@@ -510,7 +510,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     /// ⌃⇧⌘W.
     @objc func closeEditorPane(_ sender: Any?) {
-        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneID))
+        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneIdentifier))
     }
 
     /// ⌃⌥⇧⌘W.
@@ -521,13 +521,13 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// ⌃`: the next pane left to right and top to bottom, wrapping around.
     @objc func moveFocusToNextEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(after: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(after: editorArea.focusedPaneIdentifier)))
     }
 
     /// ⌃⇧`.
     @objc func moveFocusToPreviousEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(before: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(before: editorArea.focusedPaneIdentifier)))
     }
 
     @objc func changeEditorOrientation(_ sender: Any?) {
@@ -624,7 +624,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
             return documentState.editorArea.focusedPane.tabs.count > 1
         case #selector(closeEditorPane(_:)):
             // The only pane closes too, to one empty tab, unless it already is that.
-            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneID)
+            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneIdentifier)
         case #selector(closeOtherEditorPanes(_:)),
              #selector(moveFocusToNextEditorPane(_:)), #selector(moveFocusToPreviousEditorPane(_:)),
              #selector(changeEditorOrientation(_:)), #selector(resetEditorSizes(_:)):

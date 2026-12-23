@@ -10,11 +10,11 @@ import RuntimeViewerArchitectures
 class ContentPlaceholderViewController: UIKitViewController<ContentPlaceholderViewModel>, ContentNavigationStackPage {
     let placeholerLabel = UILabel()
 
-    let navigationStackStep: NavigationStackStep
+    let navigationStackStep: RuntimeNavigationStackStep
 
     var paneBarButtonItems: [UIBarButtonItem] = []
 
-    init(navigationStackStep: NavigationStackStep) {
+    init(navigationStackStep: RuntimeNavigationStackStep) {
         self.navigationStackStep = navigationStackStep
         super.init(nibName: nil, bundle: nil)
     }

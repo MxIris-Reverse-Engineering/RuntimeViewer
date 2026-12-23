@@ -13,8 +13,8 @@ import RuntimeViewerAppTestingSupport
 @MainActor
 struct EditorPaneViewModelTests {
     private let router = MockRouter<EditorAreaRoute>()
-    private let tabSelectedRelay = PublishRelay<DocumentTab.ID>()
-    private let tabClosedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabSelectedRelay = PublishRelay<DocumentTabIdentifier>()
+    private let tabClosedRelay = PublishRelay<DocumentTabIdentifier>()
     private let closeButtonClickedRelay = PublishRelay<Void>()
     private let backgroundClickedRelay = PublishRelay<Void>()
     private let jumpBarChoiceRelay = PublishRelay<EditorJumpBarChoice>()
@@ -24,11 +24,11 @@ struct EditorPaneViewModelTests {
     private let newTabClickedRelay = PublishRelay<Void>()
 
     private func makeViewModel(
-        for paneID: EditorPane.ID,
+        for paneIdentifier: EditorPaneIdentifier,
         in environment: ViewModelTestEnvironment
     ) -> (EditorPaneViewModel, EditorPaneViewModel.Output) {
         let viewModel = environment.make {
-            EditorPaneViewModel(paneID: paneID, documentState: environment.documentState, router: router)
+            EditorPaneViewModel(paneIdentifier: paneIdentifier, documentState: environment.documentState, router: router)
         }
         let output = viewModel.transform(.init(
             tabSelected: tabSelectedRelay.asSignal(),
@@ -47,7 +47,7 @@ struct EditorPaneViewModelTests {
     @Test("the only pane with one tab hides its tab bar and its close button")
     func theOnlyPaneShowsNoBar() async throws {
         let environment = ViewModelTestEnvironment()
-        let (viewModel, output) = makeViewModel(for: environment.documentState.editorArea.focusedPaneID, in: environment)
+        let (viewModel, output) = makeViewModel(for: environment.documentState.editorArea.focusedPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         #expect(try await nextValue(from: output.isTabBarHidden) == true)
@@ -57,7 +57,7 @@ struct EditorPaneViewModelTests {
     @Test("the only pane shows its tab bar from its second tab on")
     func theOnlyPaneShowsTheBarFromTheSecondTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let (viewModel, output) = makeViewModel(for: environment.documentState.editorArea.focusedPaneID, in: environment)
+        let (viewModel, output) = makeViewModel(for: environment.documentState.editorArea.focusedPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         environment.documentState.selectionRouter.trigger(.newTab)
@@ -70,15 +70,15 @@ struct EditorPaneViewModelTests {
     @Test("the only pane shows its close button while it shows something, and closing it leaves one empty tab")
     func theOnlyPaneClosesToAnEmptyTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         environment.documentState.selectionRouter.trigger(.open(Fixtures.runtimeObject(name: "Shown"), in: .focusedTab))
         #expect(try await nextValue(from: output.isCloseButtonHidden) == false)
 
         closeButtonClickedRelay.accept(())
-        #expect(environment.documentState.editorArea.layout.paneIDs == [paneID])
+        #expect(environment.documentState.editorArea.layout.paneIdentifiers == [paneIdentifier])
         #expect(environment.documentState.editorArea.hasShownNothing)
         #expect(try await nextValue(from: output.isCloseButtonHidden) == true)
         #expect(try await nextValue(from: output.isJumpBarHidden) == true)
@@ -87,8 +87,8 @@ struct EditorPaneViewModelTests {
     @Test("with a second pane every pane shows its close button, but no tab bar over one tab")
     func aSecondPaneShowsEveryBar() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
@@ -101,11 +101,11 @@ struct EditorPaneViewModelTests {
     @Test("a second tab in any pane shows every pane's tab bar, as Xcode does")
     func aSecondTabAnywhereShowsEveryTabBar() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        #expect(environment.documentState.editorArea.focusedPaneID != firstPaneID)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier != firstPaneIdentifier)
 
         environment.documentState.selectionRouter.trigger(.newTab)
 
@@ -115,35 +115,35 @@ struct EditorPaneViewModelTests {
     @Test("clicking a pane's background focuses it, and its close button closes it")
     func clicksFocusAndClose() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
 
         backgroundClickedRelay.accept(())
-        #expect(environment.documentState.editorArea.focusedPaneID == firstPaneID)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier == firstPaneIdentifier)
         #expect(try await nextValue(from: output.isFocused) == true)
 
         closeButtonClickedRelay.accept(())
-        #expect(environment.documentState.editorArea.layout.paneIDs.count == 1)
-        #expect(environment.documentState.editorArea[firstPaneID] == nil)
+        #expect(environment.documentState.editorArea.layout.paneIdentifiers.count == 1)
+        #expect(environment.documentState.editorArea[firstPaneIdentifier] == nil)
     }
 
     @Test("selecting and closing tabs act on the tab named, in its pane")
     func tabClicksActOnTheirTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let firstTabID = environment.documentState.editorArea.focusedPane.activeTabID
-        let (viewModel, _) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let firstTabIdentifier = environment.documentState.editorArea.focusedPane.activeTabIdentifier
+        let (viewModel, _) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newTab)
-        let secondTabID = environment.documentState.editorArea.focusedPane.activeTabID
+        let secondTabIdentifier = environment.documentState.editorArea.focusedPane.activeTabIdentifier
 
-        tabSelectedRelay.accept(firstTabID)
-        #expect(environment.documentState.editorArea.focusedPane.activeTabID == firstTabID)
+        tabSelectedRelay.accept(firstTabIdentifier)
+        #expect(environment.documentState.editorArea.focusedPane.activeTabIdentifier == firstTabIdentifier)
 
-        tabClosedRelay.accept(secondTabID)
-        #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == [firstTabID])
+        tabClosedRelay.accept(secondTabIdentifier)
+        #expect(environment.documentState.editorArea.focusedPane.tabs.map(\.id) == [firstTabIdentifier])
     }
 
     // MARK: - Jump bar
@@ -151,8 +151,8 @@ struct EditorPaneViewModelTests {
     @Test("the jump bar points at what the pane's active tab shows")
     func jumpBarFollowsTheActiveTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let object = Fixtures.runtimeObject(name: "Shown")
 
@@ -168,9 +168,9 @@ struct EditorPaneViewModelTests {
     @Test("the jump bar shows only while the active tab shows an image or an object")
     func jumpBarHiddenOverAnEmptyTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let firstTabID = environment.documentState.editorArea.focusedPane.activeTabID
-        let (viewModel, output) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let firstTabIdentifier = environment.documentState.editorArea.focusedPane.activeTabIdentifier
+        let (viewModel, output) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         #expect(try await nextValue(from: output.isJumpBarHidden) == true, "a new document's tab shows nothing")
@@ -185,27 +185,27 @@ struct EditorPaneViewModelTests {
         #expect(try await nextValue(from: output.isJumpBarHidden) == false, "an image's page shows it")
 
         environment.documentState.selectionRouter.trigger(.newTab)
-        tabSelectedRelay.accept(firstTabID)
+        tabSelectedRelay.accept(firstTabIdentifier)
         #expect(try await nextValue(from: output.isJumpBarHidden) == false, "back on the tab showing the object")
     }
 
     @Test("a choice in the jump bar of a pane without the focus focuses that pane and opens there")
     func jumpBarChoiceOpensInItsPane() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, _) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, _) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        #expect(environment.documentState.editorArea.focusedPaneID != firstPaneID)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier != firstPaneIdentifier)
         let object = Fixtures.runtimeObject(name: "Chosen")
 
         jumpBarChoiceRelay.accept(EditorJumpBarChoice(target: .image(path: Fixtures.sampleImagePath), destination: .focusedTab))
-        #expect(environment.documentState.editorArea.focusedPaneID == firstPaneID)
-        #expect(environment.documentState.editorArea[firstPaneID]?.activeTab.imagePath == Fixtures.sampleImagePath)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier == firstPaneIdentifier)
+        #expect(environment.documentState.editorArea[firstPaneIdentifier]?.activeTab.imagePath == Fixtures.sampleImagePath)
         #expect(environment.documentState.currentImageNode == nil, "the sidebar stays where it was")
 
         jumpBarChoiceRelay.accept(EditorJumpBarChoice(target: .object(object), destination: .newTab))
-        #expect(environment.documentState.editorArea[firstPaneID]?.tabs.count == 2)
+        #expect(environment.documentState.editorArea[firstPaneIdentifier]?.tabs.count == 2)
         #expect(environment.documentState.selectedRuntimeObject == object)
     }
 
@@ -221,65 +221,65 @@ struct EditorPaneViewModelTests {
     @Test("Forward in a pane without the focus focuses that pane and goes forward in its tab")
     func forwardClickFocusesPaneThenGoesForward() {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, _) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, _) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let first = Fixtures.runtimeObject(name: "First")
         let second = Fixtures.runtimeObject(name: "Second")
         open([first, second], in: environment)
         environment.documentState.selectionRouter.trigger(.backward)
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        #expect(environment.documentState.editorArea.focusedPaneID != firstPaneID)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier != firstPaneIdentifier)
 
         forwardClickedRelay.accept(())
 
-        #expect(environment.documentState.editorArea.focusedPaneID == firstPaneID)
-        #expect(environment.documentState.editorArea[firstPaneID]?.activeTab.object == second)
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier == firstPaneIdentifier)
+        #expect(environment.documentState.editorArea[firstPaneIdentifier]?.activeTab.object == second)
     }
 
     @Test("a step chosen in a pane's history menu is jumped to in that pane")
     func historySelectionJumpsInThisPane() {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, _) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, _) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let objects = ["First", "Second", "Third"].map { Fixtures.runtimeObject(name: $0) }
         open(objects, in: environment)
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let secondPaneID = environment.documentState.editorArea.focusedPaneID
-        #expect(secondPaneID != firstPaneID)
+        let secondPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        #expect(secondPaneIdentifier != firstPaneIdentifier)
 
         navigationHistorySelectedRelay.accept(0)
 
-        #expect(environment.documentState.editorArea.focusedPaneID == firstPaneID)
-        #expect(environment.documentState.editorArea[firstPaneID]?.activeTab.history.currentIndex == 0)
-        #expect(environment.documentState.editorArea[secondPaneID]?.activeTab.object == objects[2], "the other pane stays where it was")
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier == firstPaneIdentifier)
+        #expect(environment.documentState.editorArea[firstPaneIdentifier]?.activeTab.history.currentIndex == 0)
+        #expect(environment.documentState.editorArea[secondPaneIdentifier]?.activeTab.object == objects[2], "the other pane stays where it was")
     }
 
     @Test("New Tab in a pane without the focus adds the tab to that pane")
     func newTabClickAddsTabToThisPane() {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, _) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, _) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         open([Fixtures.runtimeObject(name: "Shown")], in: environment)
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let secondPaneID = environment.documentState.editorArea.focusedPaneID
+        let secondPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
 
         newTabClickedRelay.accept(())
 
-        let firstPane = environment.documentState.editorArea[firstPaneID]
-        #expect(environment.documentState.editorArea.focusedPaneID == firstPaneID)
+        let firstPane = environment.documentState.editorArea[firstPaneIdentifier]
+        #expect(environment.documentState.editorArea.focusedPaneIdentifier == firstPaneIdentifier)
         #expect(firstPane?.tabs.count == 2)
         #expect(firstPane?.activeTab.history.entries.isEmpty == true, "the new tab is the active one and shows nothing")
-        #expect(environment.documentState.editorArea[secondPaneID]?.tabs.count == 1)
+        #expect(environment.documentState.editorArea[secondPaneIdentifier]?.tabs.count == 1)
     }
 
     @Test("whether Forward is enabled follows this pane's active tab, not the focused pane's")
     func canGoForwardFollowsThisPanesActiveTab() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: firstPaneID, in: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: firstPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         #expect(try await nextValue(from: output.canGoForward) == false, "a new document's tab has nowhere to go")
@@ -292,7 +292,7 @@ struct EditorPaneViewModelTests {
         #expect(environment.documentState.editorArea.focusedPane.activeTab.history.canGoForward == false)
         #expect(try await nextValue(from: output.canGoForward) == true, "the focused pane's tab cannot go forward, this one still can")
 
-        environment.documentState.selectionRouter.trigger(.focusEditorPane(firstPaneID))
+        environment.documentState.selectionRouter.trigger(.focusEditorPane(firstPaneIdentifier))
         environment.documentState.selectionRouter.trigger(.newTab)
         #expect(try await nextValue(from: output.canGoForward) == false, "this pane's new tab has nowhere to go")
     }
@@ -300,9 +300,9 @@ struct EditorPaneViewModelTests {
     @Test("the history the pane offers is its active tab's, and follows a switch of tab")
     func navigationHistoryFollowsTabSwitch() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let firstTabID = environment.documentState.editorArea.focusedPane.activeTabID
-        let (viewModel, output) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let firstTabIdentifier = environment.documentState.editorArea.focusedPane.activeTabIdentifier
+        let (viewModel, output) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let first = Fixtures.runtimeObject(name: "First")
         let second = Fixtures.runtimeObject(name: "Second")
@@ -323,15 +323,15 @@ struct EditorPaneViewModelTests {
         #expect(secondTabHistory.items.map(\.displayName) == ["Third"])
         #expect(secondTabHistory.currentIndex == 0)
 
-        tabSelectedRelay.accept(firstTabID)
+        tabSelectedRelay.accept(firstTabIdentifier)
         #expect(try await nextValue(from: output.navigationHistory) == firstTabHistory)
     }
 
     @Test("a tab's icon descriptor is its object's glyph at the menus' size, its image's kind, or none")
     func tabIconDescriptorMatchesEntry() async throws {
         let environment = ViewModelTestEnvironment()
-        let paneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(for: paneID, in: environment)
+        let paneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(for: paneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let object = Fixtures.runtimeObject(name: "Shown", kind: .objc(.type(.class)))
 
@@ -351,7 +351,7 @@ struct EditorPaneViewModelTests {
     @Test("a path copied from the jump bar's context menu goes on the pasteboard")
     func jumpBarPathCopiedGoesOnThePasteboard() {
         let environment = ViewModelTestEnvironment()
-        let (viewModel, _) = makeViewModel(for: environment.documentState.editorArea.focusedPaneID, in: environment)
+        let (viewModel, _) = makeViewModel(for: environment.documentState.editorArea.focusedPaneIdentifier, in: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         jumpBarPathCopiedRelay.accept("usr/lib/libobjc.A.dylib")

@@ -720,8 +720,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   `vibrantDividerColor` border, 33 points, 37 in a lower pane without a tab bar; the path control small,
   menus not popovers, hugging its own width. Unlike Xcode's, the row sits midway between the bar's top and
   its border while the tab bar is hidden (under the tab bar it stays at the top, the tab bar's 4 points
-  above it). Both bars' numbers are `EditorPaneBarMetrics` (RuntimeViewerAppCore), which its tests pin:
-  change them there, not in the view controller. The tab bar follows Xcode's rule — shown in every pane
+  above it). Both bars' numbers are `EditorPaneBarMetrics` (IDEKitCore), which
+  `EditorPaneBarMetricsTests` pin: change them there, not in the view controller. The tab bar follows Xcode's rule — shown in every pane
   once any pane has a second tab — and while it is hidden the pane's close button sits at the start of the
   jump bar, after which the path control starts at 40 points instead of 8; a pane whose bars are both
   hidden has no close button, only Close Editor Pane in the menu. **The only pane has a close button too**

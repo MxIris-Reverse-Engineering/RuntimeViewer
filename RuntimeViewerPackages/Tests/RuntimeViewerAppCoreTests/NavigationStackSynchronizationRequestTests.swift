@@ -16,12 +16,12 @@ struct NavigationStackSynchronizationRequestTests {
     private let secondHighlightRequest = ContentHighlightRequest(lineNumber: 7, lineText: "func second()", matchRangeInLine: nil, query: "second", isCaseSensitive: false)
 
     /// The steps of a tab that has shown `objects`, the last on screen.
-    private func steps(showing objects: [RuntimeObject]) -> [NavigationStackStep] {
-        var history = NavigationHistory()
+    private func steps(showing objects: [RuntimeObject]) -> [RuntimeNavigationStackStep] {
+        var history = RuntimeNavigationHistory()
         for object in objects {
             history.record(NavigationEntry(object: object))
         }
-        return NavigationStackStep.steps(showing: DocumentTab(history: history))
+        return RuntimeNavigationStackStep.steps(showing: RuntimeDocumentTab(history: history))
     }
 
     @Test("an explicit opening rebuilds the page of the step it opened and reveals its highlight there")

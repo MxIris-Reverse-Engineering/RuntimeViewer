@@ -139,7 +139,7 @@ struct ContentCrossReferenceTests {
         #expect(documentState.crossReferenceRequest(.typeReferences) == FindCrossReferenceRequest(mode: .typeReferences, root: .type(Self.foo)))
         #expect(documentState.crossReferenceRequest(.callHierarchy) == nil, "the insertion point is on no member")
 
-        documentState.updateCursorMember(member, inEditorPane: documentState.editorArea.focusedPaneID)
+        documentState.updateCursorMember(member, inEditorPane: documentState.editorArea.focusedPaneIdentifier)
         #expect(documentState.crossReferenceRequest(.callHierarchy) == FindCrossReferenceRequest(mode: .callHierarchy, root: .member(member, declaration: nil)))
         #expect(documentState.crossReferenceRequest(.callees) == FindCrossReferenceRequest(mode: .callees, root: .member(member, declaration: nil)))
 

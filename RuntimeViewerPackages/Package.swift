@@ -242,6 +242,21 @@ let package = Package(
             ),
         ),
 
+        // The IDE window shell this app's was taken out into. RuntimeViewerAppCore uses its models
+        // (IDEKitCore) on every platform; the views and control adapters (IDEKit) are macOS only.
+        // 0.1.1 is the first release that declares the platforms besides macOS: without them
+        // IDEKitCore is built for iOS 12 and does not compile.
+        .package(
+            local: .package(
+                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("IDEKit"),
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/Mx-Iris/IDEKit",
+                from: "0.1.1",
+            ),
+        ),
+
         .package(
             local: .package(
                 path: MxIrisStudioWorkspace.personalLibraryMuiltplePlatfromDirectory.libraryPath("RxSwiftPlus"),
@@ -569,6 +584,8 @@ let package = Package(
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),
                 .product(name: "FuzzySearch", package: "fuzzy-search"),
+                // The models of the window shell, no view among them.
+                .product(name: "IDEKitCore", package: "IDEKit"),
             ],
         ),
 

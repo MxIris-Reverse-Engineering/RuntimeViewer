@@ -10,7 +10,7 @@ import RuntimeViewerArchitectures
 /// stays free of the app's types.
 ///
 /// The pane's `TabBarSnapshot` decides what the strip shows; what the user does comes back as the
-/// tab's `DocumentTab.ID`, which the view model turns into a route. A close only reports, so a close
+/// tab's `DocumentTabIdentifier`, which the view model turns into a route. A close only reports, so a close
 /// the router turns down never shows; a drag moves the tab on drop and then reports the new order,
 /// which the next snapshot confirms. Applying a snapshot reports nothing.
 @MainActor
@@ -18,11 +18,11 @@ public final class EditorTabStripAdapter: NSObject {
     /// The strip, measured by `EditorTabStripMetrics`.
     public let tabStripView: TabStripView
 
-    private let tabSelectedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabSelectedRelay = PublishRelay<DocumentTabIdentifier>()
 
-    private let tabClosedRelay = PublishRelay<DocumentTab.ID>()
+    private let tabClosedRelay = PublishRelay<DocumentTabIdentifier>()
 
-    private let tabsReorderedRelay = PublishRelay<[DocumentTab.ID]>()
+    private let tabsReorderedRelay = PublishRelay<[DocumentTabIdentifier]>()
 
     private let newTabClickedRelay = PublishRelay<Void>()
 
@@ -30,17 +30,17 @@ public final class EditorTabStripAdapter: NSObject {
     private var hasAppliedSnapshot = false
 
     /// A tab the user selected.
-    public var tabSelected: Signal<DocumentTab.ID> {
+    public var tabSelected: Signal<DocumentTabIdentifier> {
         tabSelectedRelay.asSignal()
     }
 
     /// A tab the user closed.
-    public var tabClosed: Signal<DocumentTab.ID> {
+    public var tabClosed: Signal<DocumentTabIdentifier> {
         tabClosedRelay.asSignal()
     }
 
     /// The tabs in the order a drag left them.
-    public var tabsReordered: Signal<[DocumentTab.ID]> {
+    public var tabsReordered: Signal<[DocumentTabIdentifier]> {
         tabsReorderedRelay.asSignal()
     }
 
@@ -51,36 +51,36 @@ public final class EditorTabStripAdapter: NSObject {
 
     /// The menu of a tab the user long-pressed. The pane's view controller builds it from
     /// `EditorPaneViewModel.commands(forTab:)`, because what a command does is the view model's.
-    public var menuProvider: ((DocumentTab.ID) -> UIMenu?)?
+    public var menuProvider: ((DocumentTabIdentifier) -> UIMenu?)?
 
     public override init() {
         tabStripView = TabStripView(metrics: Self.metrics)
         super.init()
         tabStripView.selectionHandler = { [weak self] identifier in
-            guard let self, let tabID = identifier.base as? DocumentTab.ID else { return }
-            tabSelectedRelay.accept(tabID)
+            guard let self, let tabIdentifier = identifier.base as? DocumentTabIdentifier else { return }
+            tabSelectedRelay.accept(tabIdentifier)
         }
         tabStripView.closeHandler = { [weak self] identifier in
-            guard let self, let tabID = identifier.base as? DocumentTab.ID else { return }
-            tabClosedRelay.accept(tabID)
+            guard let self, let tabIdentifier = identifier.base as? DocumentTabIdentifier else { return }
+            tabClosedRelay.accept(tabIdentifier)
         }
         tabStripView.reorderHandler = { [weak self] identifiers in
             guard let self else { return }
-            tabsReorderedRelay.accept(identifiers.compactMap { $0.base as? DocumentTab.ID })
+            tabsReorderedRelay.accept(identifiers.compactMap { $0.base as? DocumentTabIdentifier })
         }
         tabStripView.addHandler = { [weak self] in
             guard let self else { return }
             newTabClickedRelay.accept(())
         }
         tabStripView.menuProvider = { [weak self] identifier in
-            guard let self, let tabID = identifier.base as? DocumentTab.ID else { return nil }
-            return menuProvider?(tabID)
+            guard let self, let tabIdentifier = identifier.base as? DocumentTabIdentifier else { return nil }
+            return menuProvider?(tabIdentifier)
         }
     }
 
     /// Shows `snapshot`: its tabs in its order, the active one selected. The first snapshot shows
     /// without animation.
-    public func apply(_ snapshot: TabBarSnapshot) {
+    public func apply(_ snapshot: RuntimeTabBarSnapshot) {
         let items = snapshot.items.map { item in
             TabStripView.Item(identifier: AnyHashable(item.id), title: item.title, image: Self.image(for: item))
         }
@@ -93,18 +93,18 @@ public final class EditorTabStripAdapter: NSObject {
 
     /// A tab's icon as it is drawn: an object's glyph as it is, an image's kind in the kind's own
     /// colour, as the Mac's tabs draw `coloredIcon` — never the strip's tint.
-    private static func image(for item: TabBarItem) -> UIImage? {
+    private static func image(for item: RuntimeTabBarItem) -> UIImage? {
         switch item.icon {
         case .image(let kind)?:
             kind.icon.withTintColor(kind.iconColor, renderingMode: .alwaysOriginal)
-        case .object?:
-            item.iconDescriptor?.image
+        case .object(let kind)?:
+            RuntimeTabIcon.object(kind).iconDescriptor.image
         case nil:
             nil
         }
     }
 
-    /// The menu `commands` make for the tab `tabID`, each item sending its command through `handler`.
+    /// The menu `commands` make for the tab `tabIdentifier`, each item sending its command through `handler`.
     public static func menu(
         for commands: [EditorTabCommand],
         title: String,

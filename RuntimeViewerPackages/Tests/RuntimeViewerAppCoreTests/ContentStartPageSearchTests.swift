@@ -54,7 +54,7 @@ struct ContentStartPageSearchTests {
         let environment = ViewModelTestEnvironment(runtimeEngine: engine)
         let router = MockRouter<ContentRoute>()
         let viewModel = environment.make {
-            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneID: environment.documentState.editorArea.focusedPaneID)
+            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneIdentifier: environment.documentState.editorArea.focusedPaneIdentifier)
         }
         let searchText = PublishRelay<String>()
         let selectionMoves = PublishRelay<Int>()

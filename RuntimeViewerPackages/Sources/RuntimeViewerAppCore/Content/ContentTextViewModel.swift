@@ -142,22 +142,22 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
 
     /// The editor pane this content is shown in. A link opened here opens from this pane, which
     /// takes the focus first, and the insertion point is reported as this pane's.
-    private let editorPaneID: EditorPane.ID
+    private let editorPaneIdentifier: EditorPaneIdentifier
 
     /// - Parameters:
     ///   - highlightRequest: where the Find navigator's hit sits, to reveal once the interface is
     ///     first on screen; `nil` for every other way of showing an object.
-    ///   - editorPaneID: the editor pane showing the content; the focused pane when `nil`, which
+    ///   - editorPaneIdentifier: the editor pane showing the content; the focused pane when `nil`, which
     ///     is right wherever the editor area has a single pane.
-    public convenience init(runtimeObject: RuntimeObject, interfaceLanguage: RuntimeInterfaceLanguage? = nil, highlightRequest: ContentHighlightRequest? = nil, editorPaneID: EditorPane.ID? = nil, documentState: DocumentState, router: any Router<ContentRoute>) {
-        self.init(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneID: editorPaneID, documentState: documentState, router: router, interfaceProvider: nil)
+    public convenience init(runtimeObject: RuntimeObject, interfaceLanguage: RuntimeInterfaceLanguage? = nil, highlightRequest: ContentHighlightRequest? = nil, editorPaneIdentifier: EditorPaneIdentifier? = nil, documentState: DocumentState, router: any Router<ContentRoute>) {
+        self.init(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneIdentifier: editorPaneIdentifier, documentState: documentState, router: router, interfaceProvider: nil)
     }
 
     init(
         runtimeObject: RuntimeObject,
         interfaceLanguage: RuntimeInterfaceLanguage? = nil,
         highlightRequest: ContentHighlightRequest? = nil,
-        editorPaneID: EditorPane.ID? = nil,
+        editorPaneIdentifier: EditorPaneIdentifier? = nil,
         documentState: DocumentState,
         router: any Router<ContentRoute>,
         interfaceProvider: InterfaceProvider?
@@ -166,7 +166,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         self.interfaceLanguage = interfaceLanguage
         self.pendingHighlightRequest = highlightRequest
         self.highlightsFirstRender = highlightRequest != nil
-        self.editorPaneID = editorPaneID ?? documentState.editorArea.focusedPaneID
+        self.editorPaneIdentifier = editorPaneIdentifier ?? documentState.editorArea.focusedPaneIdentifier
         let interfaceCache = documentState.interfaceCache
         let contentLoadingDelay = Self.contentLoadingDelay()
         self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options, answersClaimedRecordsWithCPlusPlusClasses in
@@ -709,7 +709,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 // Opened from this pane: it takes the focus first, so the
                 // focused tab, the new tab and the next pane are all reckoned
                 // from here, whichever pane had the focus before.
-                target.documentState.selectionRouter.trigger(.focusEditorPane(target.editorPaneID))
+                target.documentState.selectionRouter.trigger(.focusEditorPane(target.editorPaneIdentifier))
                 let interfaceLanguage = NavigationEntry.interfaceLanguage(forLinkTo: interface.object, from: target.interfaceLanguage)
                 target.documentState.selectionRouter.trigger(.open(interface.object, in: destination, interfaceLanguage: interfaceLanguage))
             }
@@ -720,7 +720,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                   let toggledEntry = NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).togglingGeneratedInterface,
                   let toggledObject = toggledEntry.object
             else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneIdentifier))
             documentState.selectionRouter.trigger(.open(toggledObject, in: destination, interfaceLanguage: toggledEntry.interfaceLanguage))
         }
         .disposed(by: rx.disposeBag)
@@ -752,7 +752,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         // the object before must not stand for this one.
         input.cursorMemberChanged.emitOnNext { [weak self] member in
             guard let self else { return }
-            documentState.updateCursorMember(member?.object == runtimeObject ? member : nil, inEditorPane: editorPaneID)
+            documentState.updateCursorMember(member?.object == runtimeObject ? member : nil, inEditorPane: editorPaneIdentifier)
         }
         .disposed(by: rx.disposeBag)
 
@@ -775,10 +775,10 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// `Output.isEditorPaneDimmed`: the focus is in another of the editor area's panes, and the
     /// setting is on.
     private func isEditorPaneDimmed() -> Driver<Bool> {
-        let editorPaneID = editorPaneID
+        let editorPaneIdentifier = editorPaneIdentifier
         let isAnotherPaneFocused = documentState.$editorArea.asDriver()
             .map { editorArea in
-                editorArea.panes.count > 1 && editorArea.focusedPaneID != editorPaneID
+                editorArea.panes.count > 1 && editorArea.focusedPaneIdentifier != editorPaneIdentifier
             }
         // `Observable.tracking` re-arms on a main-queue hop where the dependency context is no
         // longer available, so it reads `ViewModel`'s own `settings`, resolved by `super.init`.

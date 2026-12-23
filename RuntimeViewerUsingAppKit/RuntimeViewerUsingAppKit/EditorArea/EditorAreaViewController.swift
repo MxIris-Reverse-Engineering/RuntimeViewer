@@ -35,13 +35,13 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
 
     private var appliedLayout: EditorLayout?
 
-    private var paneViewControllers: [EditorPane.ID: EditorPaneViewController] = [:]
+    private var paneViewControllers: [EditorPaneIdentifier: EditorPaneViewController] = [:]
 
     /// Split views to equalize once they have a size: a split view laid out before its window gave
     /// it any extent has nothing to divide yet.
     private var splitViewsAwaitingEqualization: [EditorSplitView] = []
 
-    private let paneReceivedKeyboardFocusRelay = PublishRelay<EditorPane.ID>()
+    private let paneReceivedKeyboardFocusRelay = PublishRelay<EditorPaneIdentifier>()
 
     private var firstResponderObservation: NSKeyValueObservation?
 
@@ -65,8 +65,8 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
         guard firstResponderObservation == nil, let window = view.window else { return }
         firstResponderObservation = window.observe(\.firstResponder, options: [.new]) { [weak self] window, _ in
             MainActor.assumeIsolated {
-                guard let self, let paneID = self.paneID(containing: window.firstResponder) else { return }
-                self.paneReceivedKeyboardFocusRelay.accept(paneID)
+                guard let self, let paneIdentifier = self.paneIdentifier(containing: window.firstResponder) else { return }
+                self.paneReceivedKeyboardFocusRelay.accept(paneIdentifier)
             }
         }
     }
@@ -95,10 +95,10 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
 
     /// Shows `panes` arranged as `layout` says. A pane's view controller stays the same for as long
     /// as the pane exists, wherever the layout moves it.
-    func apply(layout: EditorLayout, panes: [EditorPane.ID: EditorPaneViewController]) {
+    func apply(layout: EditorLayout, panes: [EditorPaneIdentifier: EditorPaneViewController]) {
         loadViewIfNeeded()
 
-        for (paneID, paneViewController) in paneViewControllers where panes[paneID] !== paneViewController {
+        for (paneIdentifier, paneViewController) in paneViewControllers where panes[paneIdentifier] !== paneViewController {
             paneViewController.view.removeFromSuperview()
             paneViewController.removeFromParent()
         }
@@ -135,11 +135,11 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
         appliedLayout = layout
     }
 
-    /// Gives `paneID` the keyboard focus, as Xcode's `takeFocus` does, unless it already holds it.
+    /// Gives `paneIdentifier` the keyboard focus, as Xcode's `takeFocus` does, unless it already holds it.
     /// With `movingKeyboardFocus` off, only while the keyboard focus is in the editor area already:
     /// a route that comes from the sidebar or the Inspector moves the focused pane, not the keyboard.
-    func focus(_ paneID: EditorPane.ID, movingKeyboardFocus: Bool) {
-        guard let window = view.window, let paneViewController = paneViewControllers[paneID] else { return }
+    func focus(_ paneIdentifier: EditorPaneIdentifier, movingKeyboardFocus: Bool) {
+        guard let window = view.window, let paneViewController = paneViewControllers[paneIdentifier] else { return }
         let firstResponder = window.firstResponder
         if let firstResponderView = firstResponder as? NSView, firstResponderView.isDescendant(of: paneViewController.view) {
             return
@@ -158,7 +158,7 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
         }
     }
 
-    private func paneID(containing responder: NSResponder?) -> EditorPane.ID? {
+    private func paneIdentifier(containing responder: NSResponder?) -> EditorPaneIdentifier? {
         guard let responderView = responder as? NSView else { return nil }
         return paneViewControllers.first { responderView.isDescendant(of: $0.value.view) }?.key
     }
@@ -170,12 +170,12 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
         childSplitViews = [:]
         for (itemIndex, item) in layout.items.enumerated() {
             switch item {
-            case .pane(let paneID):
-                if let paneView = paneViewControllers[paneID]?.view {
+            case .pane(let paneIdentifier):
+                if let paneView = paneViewControllers[paneIdentifier]?.view {
                     addArrangedSubview(paneView, to: rootSplitView)
                 }
-            case .split(let paneIDs):
-                let childSplitView = makeChildSplitView(holding: paneIDs)
+            case .split(let paneIdentifiers):
+                let childSplitView = makeChildSplitView(holding: paneIdentifiers)
                 childSplitViews[itemIndex] = childSplitView
                 addArrangedSubview(childSplitView, to: rootSplitView)
             }
@@ -183,15 +183,15 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
     }
 
     private func rebuildChildSplitView(at itemIndex: Int, for layout: EditorLayout) {
-        guard case .split(let paneIDs) = layout.items[itemIndex], let childSplitView = childSplitViews[itemIndex] else {
+        guard case .split(let paneIdentifiers) = layout.items[itemIndex], let childSplitView = childSplitViews[itemIndex] else {
             // Only the root's own items changing can make or unmake a child split, and that
             // rebuilds everything.
             rebuildSplitViews(for: layout)
             return
         }
         removeArrangedSubviews(of: childSplitView)
-        for paneID in paneIDs {
-            if let paneView = paneViewControllers[paneID]?.view {
+        for paneIdentifier in paneIdentifiers {
+            if let paneView = paneViewControllers[paneIdentifier]?.view {
                 addArrangedSubview(paneView, to: childSplitView)
             }
         }
@@ -199,11 +199,11 @@ final class EditorAreaViewController: BaseViewController<EditorAreaViewModel> {
 
     /// A new child split view starts at the root's size, so that the panes put in it have one to start
     /// from as well (`addArrangedSubview(_:to:)`).
-    private func makeChildSplitView(holding paneIDs: [EditorPane.ID]) -> EditorSplitView {
+    private func makeChildSplitView(holding paneIdentifiers: [EditorPaneIdentifier]) -> EditorSplitView {
         let childSplitView = EditorSplitView(frame: rootSplitView.bounds)
         childSplitView.delegate = self
-        for paneID in paneIDs {
-            if let paneView = paneViewControllers[paneID]?.view {
+        for paneIdentifier in paneIdentifiers {
+            if let paneView = paneViewControllers[paneIdentifier]?.view {
                 addArrangedSubview(paneView, to: childSplitView)
             }
         }

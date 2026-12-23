@@ -337,6 +337,10 @@ sidebar's text-token filter fields need — a comparison type's `valuePrefix` / 
 token whose comparison the field does not offer, and the delegate's `filterTokenField(_:editingStringFor:)` —
 and `NSNavigationPopoverController`, which the runtime source picker's list is; `0.19.0` stops a window that
 showed a navigation popover from never being freed, and filters a long list in one quickly.
+IDEKit (`https://github.com/Mx-Iris/IDEKit`, the window shell taken out of this repository) is declared
+`from: "0.1.1"`: `RuntimeViewerAppCore` links its models, `IDEKitCore`, on every platform and re-exports
+them. `0.1.1` is the first release that declares the platforms besides macOS; without them `IDEKitCore` is
+built for iOS 12 and does not compile.
 swift-type-indexing is declared `from: "0.2.0"` in `RuntimeViewerCore`, macOS only, with MachOObjCSection's
 `ObjCTypeIndexing` and MachOSwiftSection's `SwiftTypeNameResolution`: the SDK type index that
 resolves a Swift interface's `__C.X` types to their module and Swift name and gives an Objective-C header the
@@ -653,9 +657,13 @@ The project uses three Swift Package Manager packages:
   `NavigationHistory`, and the focused pane. `selectedRuntimeObject` and `cursorMember` only mirror the
   focused pane: follow them for what is on screen, `$editorArea` for anything about panes or tabs, and
   never `distinctUntilChanged()` the area raw — its equality compares objects by identity, so compare
-  what you show (`TabBarSnapshot`). A `SelectionRoute` that names no tab or pane acts on the focused
+  what you show (`RuntimeTabBarSnapshot`). **The model is IDEKitCore's, generic over what a step shows**
+  (`EditorArea<Entry>`, `NavigationHistory<Entry>`, …): `EditorArea/RuntimeEditorArea.swift` names the
+  versions for `NavigationEntry` with a `Runtime` prefix and holds what is this app's — never give an alias
+  the library's own name, which the app also sees through RuntimeViewerUI and which is then ambiguous. A
+  rule about panes, tabs or histories that is not about runtime objects is changed in IDEKit. A `SelectionRoute` that names no tab or pane acts on the focused
   pane's active tab, so a pane's content focuses its pane (`.focusEditorPane`) before it opens anything;
-  routes name tabs and panes by `DocumentTab.ID` / `EditorPane.ID`, never by index. `MainCoordinator.fanOut`
+  routes name tabs and panes by `DocumentTabIdentifier` / `EditorPaneIdentifier`, never by index. `MainCoordinator.fanOut`
   hands the routes to `EditorAreaCoordinator`, one `ContentCoordinator` per pane; the pane the keyboard
   focus enters becomes the focused one. A content view controller names what takes the focus through
   `EditorPaneContent.focusableView`, never `preferredFirstResponder`, which AppKitPlus's navigation
@@ -989,8 +997,8 @@ the end of the file that logs to it. The line then goes to that os_log category,
 - Runtime engine: `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift`
 - Engine manager: `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift`
 - Document state: `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Document/DocumentState.swift`
-- Editor panes: the model in `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/`, the views
-  and their coordinator in `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/EditorArea/`
+- Editor panes: the model in the package IDEKit (`IDEKitCore/EditorArea/`), this app's side of it in
+  `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/`, the views and their coordinator in `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/EditorArea/`
 - ViewModels: `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/`; the UI glue they are bound through: `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/`
 - MCP document provider: `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/AppMCPBridgeDocumentProvider.swift`
 - MCP server: `RuntimeViewerMCP/Sources/RuntimeViewerMCPBridge/`

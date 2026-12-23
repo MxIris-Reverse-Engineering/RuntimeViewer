@@ -16,7 +16,7 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     @Test("the only pane is never dimmed")
     func aSinglePaneIsNeverDimmed() async throws {
         let environment = ViewModelTestEnvironment()
-        let (viewModel, output) = makeViewModel(inPane: environment.documentState.editorArea.focusedPaneID, of: environment)
+        let (viewModel, output) = makeViewModel(inPane: environment.documentState.editorArea.focusedPaneIdentifier, of: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         #expect(try await nextValue(from: output.isEditorPaneDimmed) == false)
@@ -25,12 +25,12 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     @Test("a pane is dimmed while another pane has the focus")
     func aPaneIsDimmedWhileAnotherPaneHasTheFocus() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(inPane: firstPaneID, of: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(inPane: firstPaneIdentifier, of: environment)
         defer { withExtendedLifetime(viewModel) {} }
 
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        try #require(environment.documentState.editorArea.focusedPaneID != firstPaneID, "a new pane takes the focus")
+        try #require(environment.documentState.editorArea.focusedPaneIdentifier != firstPaneIdentifier, "a new pane takes the focus")
 
         #expect(try await nextValue(from: output.isEditorPaneDimmed) { $0 } == true)
     }
@@ -38,13 +38,13 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     @Test("a dimmed pane is drawn normally again once it takes the focus back")
     func focusingThePaneUndimsIt() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(inPane: firstPaneID, of: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(inPane: firstPaneIdentifier, of: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
         _ = try await nextValue(from: output.isEditorPaneDimmed) { $0 }
 
-        environment.documentState.selectionRouter.trigger(.focusEditorPane(firstPaneID))
+        environment.documentState.selectionRouter.trigger(.focusEditorPane(firstPaneIdentifier))
 
         #expect(try await nextValue(from: output.isEditorPaneDimmed) { !$0 } == false)
     }
@@ -53,7 +53,7 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     func theFocusedPaneOfSeveralIsNotDimmed() async throws {
         let environment = ViewModelTestEnvironment()
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
-        let (viewModel, output) = makeViewModel(inPane: environment.documentState.editorArea.focusedPaneID, of: environment)
+        let (viewModel, output) = makeViewModel(inPane: environment.documentState.editorArea.focusedPaneIdentifier, of: environment)
         defer { withExtendedLifetime(viewModel) {} }
         try #require(environment.documentState.editorArea.panes.count == 2)
 
@@ -63,8 +63,8 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     @Test("turning Dim Unfocused Editor Panes off draws every pane normally")
     func turningTheSettingOffUndimsEveryPane() async throws {
         let environment = ViewModelTestEnvironment()
-        let firstPaneID = environment.documentState.editorArea.focusedPaneID
-        let (viewModel, output) = makeViewModel(inPane: firstPaneID, of: environment)
+        let firstPaneIdentifier = environment.documentState.editorArea.focusedPaneIdentifier
+        let (viewModel, output) = makeViewModel(inPane: firstPaneIdentifier, of: environment)
         defer { withExtendedLifetime(viewModel) {} }
         environment.documentState.selectionRouter.trigger(.newEditorPane(.onRight))
         _ = try await nextValue(from: output.isEditorPaneDimmed) { $0 }
@@ -75,13 +75,13 @@ struct ContentTextViewModelEditorPaneDimmingTests {
     }
 
     private func makeViewModel(
-        inPane editorPaneID: EditorPane.ID,
+        inPane editorPaneIdentifier: EditorPaneIdentifier,
         of environment: ViewModelTestEnvironment
     ) -> (ContentTextViewModel, ContentTextViewModel.Output) {
         let viewModel = environment.make {
             ContentTextViewModel(
                 runtimeObject: Self.runtimeObject,
-                editorPaneID: editorPaneID,
+                editorPaneIdentifier: editorPaneIdentifier,
                 documentState: environment.documentState,
                 router: MockRouter<ContentRoute>(),
                 interfaceProvider: { runtimeObject, _, _ in

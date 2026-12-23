@@ -64,7 +64,7 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         return item
     }()
 
-    let navigationStackStep: NavigationStackStep
+    let navigationStackStep: RuntimeNavigationStackStep
 
     var paneBarButtonItems: [UIBarButtonItem] = []
 
@@ -74,7 +74,7 @@ final class ContentSourceEditorViewController: UIKitViewController<ContentTextVi
         return bridge?.editorView as? UIScrollView
     }
 
-    init(navigationStackStep: NavigationStackStep) {
+    init(navigationStackStep: RuntimeNavigationStackStep) {
         self.navigationStackStep = navigationStackStep
         super.init(nibName: nil, bundle: nil)
     }
