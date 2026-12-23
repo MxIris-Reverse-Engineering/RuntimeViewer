@@ -589,5 +589,6 @@ when picking up follow-up work.
   self-review of taking the window's shell from IDEKit (proposal `idekit-window-shell`). `IWS.1`–`IWS.7`
   in the first round: the proposal misdescribed the title's progress ring and left out a change of the
   switcher's icons before macOS 26, a test compared less than before, and two files trailed the change.
-  `IWS.3` — a recent query chosen by its index — waits for IDEKit's next version, and `IWS.4` — the
-  dependency cache page listing what was there when the list opened — is not fixed.
+  `IWS.4` — the dependency cache page listing what was there when the list opened — is not fixed.
+  `IWS.8`–`IWS.11` in the second, all fixed, the first in IDEKit `0.1.2`: filter fields that filtered at
+  every key instead of after a pause, a Tuist test scheme that did not build, and two gaps in the documents.

@@ -109,7 +109,9 @@
 | `Package.swift` | 修改 | 声明 iOS、Mac Catalyst、tvOS、visionOS 平台 | 不声明时按 iOS 12 编，编不过 | 1 |
 | `AGENTS.md`、`Documentations/Evolutions/` 三份提案与网页版、`Documentations/Guides/EditorAreaAndAdapters.md`、`Documentations/Internal/ReviewDecisions.md`、两个测试文件 | 修改 | 去掉本机路径、私有项目名与私有仓库名；反汇编地址保留 | 公开前的清理 | 1 |
 | `AGENTS.md` | 修改 | 写明文档里不放本机路径与私有项目名 | 公开之后推送立刻可见 | 1 |
-| 仓库可见性、标签 `0.1.1` | 修改、新增 | 先发标签，合进 `next` 前转为公开 | 开源构建要能取到 | 1、8 |
+| `NavigatorTextFilterFieldAdapter` | 修改 | 不再在每次按键时读过滤框的整个值 | 读一次就让过滤框当场上报，丢掉 0.2 秒的键入停顿 | 6 |
+| `FindQueryFieldMenuAdapter` | 修改 | 最近查询的菜单项携带查询本身，不再携带下标 | 菜单开着时列表可能变 | 6 |
+| 仓库可见性、标签 `0.1.1` 与 `0.1.2` | 修改、新增 | 先发 `0.1.1` 供接入，再发 `0.1.2` 带上两处修正；合进 `next` 前转为公开 | 开源构建要能取到 | 1、6、8 |
 
 ### 依赖
 
@@ -450,7 +452,6 @@ C1. **检查点：整个窗口外壳** —— 依赖：步骤 2–7
 - **把本仓库的外壳测试搬进 IDEKit**：约 300 个用例现在只在本仓库跑，别的使用方改库时跑不到。搬过去要去掉业务类型，工作量不小。
 - **接入分栏选择浮层**：等 IDEKit 把它发出来，另写提案。
 - **读不出来的最近过滤没有日志**：库里直接忽略；需要时给它加一个失败回调。
-- **最近查询的菜单项改回携带查询本身**：库里用下标，菜单开着时列表换了内容，点到的会是新列表的那一条。极少见，等 IDEKit 下一个版本改。
 - **`HUDView`、`FloatingPlatterView`、`CenteringClipView`**：仍留在本仓库，要不要换另定。
 
 ## 决策日志
