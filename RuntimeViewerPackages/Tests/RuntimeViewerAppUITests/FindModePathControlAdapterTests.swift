@@ -65,7 +65,7 @@ struct FindModePathControlAdapterTests {
             // and puts a separator wherever two neighbouring rows are in different groups.
             for index in path.indices.dropFirst() {
                 let previousItem = try #require(componentCells[index - 1].representedObject as? any NSPopUpPathItem)
-                let menuItems = try #require(previousItem.childItems)
+                let menuItems = try #require(previousItem.childItems ?? nil)
                 #expect(menuItems.map(\.pathComponentName) == path[index].menuChoices.map(\.title), "\(query)")
                 let startsNewGroup = zip(menuItems.dropFirst(), menuItems).map { $0.groupIdentifier != $1.groupIdentifier }
                 #expect(startsNewGroup == path[index].menuChoices.dropFirst().map(\.isPrecededBySeparator), "\(query)")
@@ -95,8 +95,8 @@ struct FindModePathControlAdapterTests {
         let path = FindModePathComponent.path(for: FindQuery())
         adapter.show(path)
         let shownItem = pathControl.selectedItem
-        let rootItem = try #require(pathControl.rootItems.first)
-        let membersItem = try #require(rootItem.childItems?.first { $0.pathComponentName == FindMode.members.title })
+        let rootItem = try #require(pathControl.rootItems?.first)
+        let membersItem = try #require((rootItem.childItems ?? nil)?.first { $0.pathComponentName == FindMode.members.title })
 
         var choices: [FindModePathChoice] = []
         adapter.onSelectChoice = { choices.append($0) }
@@ -120,9 +120,9 @@ struct FindModePathControlAdapterTests {
             pathControl.delegate?.popUpPathControl?(pathControl, shouldPopUpMenuFor: componentCell, item: componentCell.representedObject as? any NSPopUpPathItem)
         }
         #expect(opensMenu == [false, true, true])
-        let rootItem = try #require(pathControl.rootItems.first)
+        let rootItem = try #require(pathControl.rootItems?.first)
         #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: rootItem) == false)
-        for modeItem in try #require(rootItem.childItems) {
+        for modeItem in try #require(rootItem.childItems ?? nil) {
             #expect(pathControl.delegate?.popUpPathControl?(pathControl, shouldEnableSelectionOf: modeItem) == true)
         }
     }
