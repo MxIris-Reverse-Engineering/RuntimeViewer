@@ -572,9 +572,10 @@ The project uses three Swift Package Manager packages:
   exists: until its connection is up a request fails instead of being answered from the app's own
   images. **A bundle's or a folder's images are listed from their headers and opened one at a time,
   when first asked for** (`RuntimeFileImageCatalog`, walked by `RuntimeDirectoryImageScanner`): an
-  opened image holds a file descriptor for as long as it lives and a folder can hold thousands, so
+  opened image stays mapped for as long as it lives and a folder can hold thousands, so
   nothing there may open every image at once — a lookup across all of them, like the Objective-C class
-  table, opens each only for as long as it reads it. Background:
+  table, opens each only for as long as it reads it. (It holds no file descriptor: MachOKit closes a
+  file's once the file is mapped, from `0.55.107` on, and every reader reads through that mapping.) Background:
   `Documentations/Evolutions/0069-file-mode.md`, `Documentations/Evolutions/0077-file-folders.md`
 - `RuntimeViewerFrameworkService` — the XPC service Load Frameworks on My Mac loads and runs frameworks
   in: `_MultipleInstances`, `disable-library-validation`, one instance and window per Load Frameworks,
