@@ -56,6 +56,8 @@ struct FindModePathControlAdapterTests {
     func menusListTheOfferedChoices() throws {
         let (pathControl, adapter) = makePathControl()
         defer { withExtendedLifetime(adapter) {} }
+        var reportedChoices: [FindModePathChoice] = []
+        adapter.onSelectChoice = { reportedChoices.append($0) }
 
         for query in Self.allQueries {
             let path = FindModePathComponent.path(for: query)
@@ -67,6 +69,12 @@ struct FindModePathControlAdapterTests {
                 let previousItem = try #require(componentCells[index - 1].representedObject as? any NSPopUpPathItem)
                 let menuItems = try #require(previousItem.childItems ?? nil)
                 #expect(menuItems.map(\.pathComponentName) == path[index].menuChoices.map(\.title), "\(query)")
+                // An item's choice is the library's to keep: what choosing it reports says which it is.
+                reportedChoices = []
+                for menuItem in menuItems {
+                    pathControl.delegate?.popUpPathControl?(pathControl, didSelect: menuItem)
+                }
+                #expect(reportedChoices == path[index].menuChoices, "\(query)")
                 let startsNewGroup = zip(menuItems.dropFirst(), menuItems).map { $0.groupIdentifier != $1.groupIdentifier }
                 #expect(startsNewGroup == path[index].menuChoices.dropFirst().map(\.isPrecededBySeparator), "\(query)")
             }

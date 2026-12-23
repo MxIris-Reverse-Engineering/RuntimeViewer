@@ -66,7 +66,7 @@ target import any module the same build compiles, declared or not. It reads Runt
 and line:
 
 1. an import of a UI library: `RuntimeViewerUI`, `RuntimeViewerSettingsUI`, `RuntimeViewerAppUI`,
-   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, SFSymbols, `AppKitNavigation`,
+   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, IDEKit, SFSymbols, `AppKitNavigation`,
    `UIKitNavigation`, or a module of UIFoundation other than `UIFoundationSettings`;
 2. a type that inherits from `NSResponder`, `UIResponder`, a CocoaCoordinator or XCoordinator coordinator
    class, or an `NS` / `UI` class whose name ends in `View`, `ViewController`, `Window`, `WindowController`,
