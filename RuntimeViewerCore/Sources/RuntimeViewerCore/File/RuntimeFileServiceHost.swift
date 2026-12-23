@@ -70,13 +70,14 @@ public final class RuntimeFileServiceHost: @unchecked Sendable {
     /// Raises this process's soft limit on open descriptors to the most
     /// `setrlimit(2)` advises asking for, `min(OPEN_MAX, rlim_max)`.
     ///
-    /// launchd starts a service with room for 256, and a dyld shared cache
-    /// read whole takes several hundred: MachOKit, the Swift reader and the
-    /// Objective-C reader each map every one of its eighty-odd files, and a
-    /// file paired with this Mac's cache reads that cache besides. Until this
-    /// the service got by on the 2,304 more that CoreFoundation adds the first
-    /// time anything in the process touches `CFSocket` — an accident of what
-    /// the process links, not a limit anything chose.
+    /// launchd starts a service with room for 256. Reading a dyld shared cache
+    /// whole once took several hundred, a few for each of its eighty-odd files;
+    /// the readers now share one mapping of a file, whose descriptor MachOKit
+    /// closes as soon as it is made, so the room is for whatever else the
+    /// process opens. Without this the service would depend on the 2,304 more
+    /// that CoreFoundation adds the first time anything in the process touches
+    /// `CFSocket` — an accident of what the process links, not a limit anything
+    /// chose.
     private static func raiseDescriptorLimitForReadingFiles() {
         var limit = rlimit()
         guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return }

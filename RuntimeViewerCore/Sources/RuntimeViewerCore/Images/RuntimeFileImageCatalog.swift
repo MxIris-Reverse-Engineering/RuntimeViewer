@@ -21,10 +21,11 @@ import MachOExclaveKit
 /// What the file engine reads. No image is run, and the images of a bundle
 /// or a folder are not even opened when the catalog is made: they are listed
 /// from their headers (`RuntimeDirectoryImageScanner`) and each is opened the
-/// first time it is asked for. An open image holds a file descriptor for as
-/// long as it lives, and a folder can hold thousands of images, of which a
-/// window looks at a few. A Mach-O file is opened at once, and so are the
-/// cache's images, which share the mappings of the cache's own files.
+/// first time it is asked for. An open image stays mapped for as long as it
+/// lives, though without a file descriptor, and a folder can hold thousands of
+/// images, of which a window looks at a few. A Mach-O file is opened at once,
+/// and so are the cache's images, which share the mappings of the cache's own
+/// files.
 ///
 /// The images of the file itself are keyed by their paths on disk, those of
 /// a dyld shared cache by their install names, which is how the cache lists

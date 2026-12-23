@@ -175,6 +175,48 @@ struct FileFolderTests {
         }
     }
 
+    /// An image that was read stays open for as long as the engine does, and
+    /// used to keep a descriptor per reader all that time, so a window that
+    /// read a few thousand images of one folder ran out of them.
+    @Test("an image that was read keeps no descriptor open")
+    func readImagesKeepNoDescriptor() async throws {
+        let folderURL = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folderURL) }
+        for executableName in ["first", "second", "third"] {
+            try Self.copyTrue(to: folderURL.appendingPathComponent(executableName))
+        }
+        let file = try RuntimeFile(contentsOf: folderURL)
+        let engine = try RuntimeEngine(reading: file, engineID: "FileFolderTests.readImagesKeepNoDescriptor")
+        try await engine.connect()
+        let imagePaths = await engine.imageList
+        try #require(imagePaths.count == 3)
+
+        for imagePath in imagePaths {
+            _ = try await engine.objects(in: imagePath)
+        }
+
+        #expect(Self.pathsOfOpenDescriptors(below: folderURL).isEmpty)
+        // The same question while something does hold one, so that an empty
+        // answer above means no descriptor and not a question that finds none.
+        let handle = try FileHandle(forReadingFrom: folderURL.appendingPathComponent("first"))
+        #expect(Self.pathsOfOpenDescriptors(below: folderURL).count == 1)
+        try handle.close()
+        withExtendedLifetime(engine) {}
+    }
+
+    /// The paths of the files below `directoryURL` this process has a
+    /// descriptor open on, one for each descriptor. Asked by path, so that
+    /// what other suites open meanwhile does not count.
+    private static func pathsOfOpenDescriptors(below directoryURL: URL) -> [String] {
+        let directoryName = "/" + directoryURL.lastPathComponent + "/"
+        return (0 ..< getdtablesize()).compactMap { descriptor in
+            var pathBytes = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard fcntl(descriptor, F_GETPATH, &pathBytes) == 0 else { return nil }
+            let path = String(decoding: pathBytes.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+            return path.contains(directoryName) ? path : nil
+        }
+    }
+
     // MARK: - The apps in a folder
 
     /// `@executable_path` names the directory of the executable a process
