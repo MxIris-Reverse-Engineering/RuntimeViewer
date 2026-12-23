@@ -8,6 +8,7 @@ import RuntimeViewerUI
 /// the rows' cell view models (proposal `app-core-ui-split`): a row's title has to come out
 /// attribute for attribute as the builder made it.
 @Suite("Row text")
+@MainActor
 struct RowTextAttributedStringTests {
     @Test("A coloured row text has the attributes the builder gave it")
     func colouredRowTextMatchesTheBuilder() {
