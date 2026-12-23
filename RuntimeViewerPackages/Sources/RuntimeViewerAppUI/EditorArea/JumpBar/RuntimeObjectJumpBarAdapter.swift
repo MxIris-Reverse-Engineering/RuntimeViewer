@@ -1,6 +1,7 @@
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 
 import AppKit
+import IDEKit
 import RuntimeViewerAppCore
 import AppKitPlus
 import RuntimeViewerCore
