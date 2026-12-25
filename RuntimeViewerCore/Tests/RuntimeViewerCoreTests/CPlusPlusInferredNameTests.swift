@@ -9,16 +9,18 @@ import Semantic
 /// What a C++ section prints of a class whose virtual functions have inferred
 /// names, on made-up classes a provider adds to one image: the kernelcaches
 /// that have such classes are not on every Mac.
-@Suite("C++ names a provider inferred")
-struct CPlusPlusInferredNameTests {
+///
+/// Part of the serialized suite because registering a provider drops every
+/// index the process-wide class store holds.
+extension CPlusPlusSectionTests {
     /// Loaded into every process, and without a C++ class of its own.
-    private static let imagePath = "/usr/lib/system/libsystem_kernel.dylib"
+    private static let fixtureImagePath = "/usr/lib/system/libsystem_kernel.dylib"
 
     private struct FixtureProvider: CPlusPlusClassProviding {
-        let identifier = "RuntimeViewerCoreTests.CPlusPlusInferredNameTests"
+        let identifier = "RuntimeViewerCoreTests.CPlusPlusInferredNames"
 
         func supplementalClasses(in machO: any MachORepresentableWithCache, symbolStore: CPlusPlusSymbolIndexStore) -> [CPlusPlusSupplementalClass] {
-            guard machO.imagePath == CPlusPlusInferredNameTests.imagePath else { return [] }
+            guard machO.imagePath == CPlusPlusSectionTests.fixtureImagePath else { return [] }
             func fixtureClass(named name: String, offset: Int, bases: [CPlusPlusSupplementalClass.Base], declaredFunctionNames: [Int: String]) -> CPlusPlusSupplementalClass {
                 CPlusPlusSupplementalClass(
                     qualifiedName: name,
@@ -51,26 +53,26 @@ struct CPlusPlusInferredNameTests {
         }
     }
 
-    private static func section() throws -> RuntimeCPlusPlusSection<RuntimeLoadedImageReading> {
+    private static func fixtureSection() throws -> RuntimeCPlusPlusSection<RuntimeLoadedImageReading> {
         CPlusPlusClassProviderRegistry.shared.register(FixtureProvider())
-        let image = try #require(DyldUtilities.machOImage(forPath: imagePath))
-        return RuntimeCPlusPlusSection<RuntimeLoadedImageReading>(imagePath: imagePath, machO: image, dependencySearchPaths: [])
+        let image = try #require(DyldUtilities.machOImage(forPath: fixtureImagePath))
+        return RuntimeCPlusPlusSection<RuntimeLoadedImageReading>(imagePath: fixtureImagePath, machO: image, dependencySearchPaths: [])
     }
 
-    private static func text(ofClassNamed name: String, in section: RuntimeCPlusPlusSection<RuntimeLoadedImageReading>) async throws -> String {
-        let object = try #require(CPlusPlusSectionTests.flattened(await section.allObjects())[name])
+    private static func fixtureText(ofClassNamed name: String, in section: RuntimeCPlusPlusSection<RuntimeLoadedImageReading>) async throws -> String {
+        let object = try #require(Self.flattened(await section.allObjects())[name])
         return try await section.interface(for: object, options: .init(), dataMembers: nil).interfaceString.string
     }
 
     @Test("a class with inferred names notes them, its subclass too, and calls the destructor its own")
     func inferredNamesArePrintedAndNoted() async throws {
-        let section = try Self.section()
-        let base = try await Self.text(ofClassNamed: "FixtureBase", in: section)
+        let section = try Self.fixtureSection()
+        let base = try await Self.fixtureText(ofClassNamed: "FixtureBase", in: section)
         #expect(base.contains("Method names are inferred"))
         #expect(base.contains("virtual ~FixtureBase();"))
         #expect(base.contains("virtual start(int);"))
 
-        let derived = try await Self.text(ofClassNamed: "FixtureDerived", in: section)
+        let derived = try await Self.fixtureText(ofClassNamed: "FixtureDerived", in: section)
         #expect(derived.contains("Method names are inferred"))
         #expect(derived.contains("virtual ~FixtureDerived();"))
         #expect(!derived.contains("~FixtureBase"))
@@ -79,15 +81,15 @@ struct CPlusPlusInferredNameTests {
 
     @Test("a class whose functions stay unnamed notes nothing")
     func unnamedFunctionsAreNotNoted() async throws {
-        let text = try await Self.text(ofClassNamed: "FixtureUnnamed", in: Self.section())
+        let text = try await Self.fixtureText(ofClassNamed: "FixtureUnnamed", in: Self.fixtureSection())
         #expect(text.contains("/* unnamed */"))
         #expect(!text.contains("Method names are inferred"))
     }
 
     @Test("member addresses go by the same names")
     func memberAddressesUseTheInferredNames() async throws {
-        let section = try Self.section()
-        let object = try #require(CPlusPlusSectionTests.flattened(await section.allObjects())["FixtureDerived"])
+        let section = try Self.fixtureSection()
+        let object = try #require(Self.flattened(await section.allObjects())["FixtureDerived"])
         let names = await section.memberAddresses(for: object, memberName: nil).map(\.name)
         #expect(names == ["~FixtureDerived()", "start(int)"])
     }
