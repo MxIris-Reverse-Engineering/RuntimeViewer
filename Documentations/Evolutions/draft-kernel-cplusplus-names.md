@@ -428,11 +428,11 @@ class IOSurfaceRoot : public IOService {
      - 析构函数显示当前类的名字
      - 开源构建照常编译，不含任何相关入口
    - 验收：`runtime-viewer-cli interface IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface` → 除 `= 0` 与 `= delete` 外没有 `/* unnamed */`；RuntimeViewerCore 两种配置（带与不带 trait）的测试退出码均为 0
-   - 证据：（实现时填）
+   - 证据：官方配置 `--filter "CPlusPlus|KernelCache"` 155 项通过；其中 `hostKernelCacheCrossKextNavigationAndInspection` 查本机 `IOSurfaceRoot` 没有非纯虚的无名槽位，`strippedKernelCachePrintsInferredMethodNames` 查 iOS 的 `IOSurfaceRoot` 印出 `virtual ~IOSurfaceRoot()`、没有 `/* unnamed */`。CLI 未单独实跑，两条测试走的是同一个引擎接口
 
 C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
    - 验收：要你看：用本机编的 App 打开 iOS 内核缓存，点 `com.apple.iokit.IOSurface` 的 `IOSurfaceRoot` → 虚函数有名字，头部有说明；切到 My Mac (Kernel)，`com.apple.kernel` 的类比现在多
-   - 证据：（实现时填）
+   - 证据：要你看：在 App 里打开 iOS 内核缓存与 My Mac (Kernel)
 
 ## 实测结果
 
