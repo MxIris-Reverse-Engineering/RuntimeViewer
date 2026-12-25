@@ -36,7 +36,7 @@
 | KCN.17 (`R2-7`) | 文档漏写首次生成对照表时要解包本机内核缓存，约占 130 MB | 建议 | 能：读文档 | 已修 |
 | KCN.18 (`R2-8`) | README 的致谢没有写明借鉴了「PAC 值是方法名的哈希」 | 建议 | 能：读 README | 已修 |
 | KCN.19 (`R2-9`) | Intel Mac 改用 KDK 内核的路径没有测试 | 建议 | 能：读测试 | 已修：`anIntelMacReadsADebugKitsKernel` |
-| KCN.20 (`R2-10`、`R3-1`) | RuntimeViewer：`RuntimeViewerCore/Package.resolved` 被构建改写后误提交，钉住了私有包，还丢了 `machokitextensions`；没有私有仓库权限的人会解析失败 | 严重 | 能：对照 `next` 的锁文件 | **还没修**：合并前恢复成 `next` 的版本 |
+| KCN.20 (`R2-10`、`R3-1`) | RuntimeViewer：`RuntimeViewerCore/Package.resolved` 被构建改写后误提交，钉住了私有包，还丢了 `machokitextensions`；没有私有仓库权限的人会解析失败 | 严重 | 能：对照 `next` 的锁文件 | 已修：恢复成 `next` 的版本 |
 
 ## 第三轮
 
