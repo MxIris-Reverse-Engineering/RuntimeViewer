@@ -50,7 +50,8 @@ whether a slot overrides or inherits its base's function are given in comments; 
 their `metaclass` address, instance `size` and `vtable` in the header comment instead of Itanium
 `typeinfo`. A class of a kernelcache without symbols says **Method names are inferred** there: the
 names were matched against a macOS kernel's, and a method that could not be matched prints
-`/* unnamed */`. Only what the binary records is printed: C++ binaries do not record access levels,
+`/* unnamed */`. In any C++ class, a destructor without a symbol is printed under the class's own
+name, even when only a base's destructor told what the slot is. Only what the binary records is printed: C++ binaries do not record access levels,
 whether a member is static, or most return types, so these are not shown. ⌘-click a base class to
 open it, even when it is in another image or another kext.
 
