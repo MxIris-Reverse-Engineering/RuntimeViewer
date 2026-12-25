@@ -23,7 +23,7 @@ struct RuntimeKernelCacheCPlusPlusTests {
         let surfaceRoot = try #require(Self.flattened(surfaceObjects).first { $0.name == "IOSurfaceRoot" })
 
         var options = RuntimeObjectInterface.GenerationOptions()
-        options.objcHeaderOptions.addMethodIMPAddressComments = true
+        options.cPlusPlusInterfaceOptions.printMemberAddress = true
         let surfaceInterface = try #require(try await engine.interface(for: surfaceRoot, options: options))
         let surfaceText = surfaceInterface.interfaceString.string
         #expect(surfaceText.contains("com.apple.iokit.IOSurface"))
@@ -33,6 +33,11 @@ struct RuntimeKernelCacheCPlusPlusTests {
         #expect(surfaceText.contains("Recovered from IOKit OSMetaClass metadata."))
         #expect(!surfaceText.contains("typeinfo 0x"))
         #expect(surfaceText.contains("class IOSurfaceRoot : public IOService"))
+
+        // Its own symbols name everything but what is not there to name, and
+        // nothing had to be inferred.
+        #expect(surfaceText.components(separatedBy: "\n").filter { $0.contains("/* unnamed */") }.allSatisfy { $0.contains("= 0;") || $0.contains("= delete;") })
+        #expect(!surfaceText.contains("Method names are inferred"))
 
         // 1. Cross-kext jump: clicking base token "IOService" inside com.apple.iokit.IOSurface
         //    lands on IOService defined in com.apple.kernel.
@@ -74,6 +79,28 @@ struct RuntimeKernelCacheCPlusPlusTests {
         #expect(filteredMembers.allSatisfy {
             $0.name.lowercased().contains("start") || $0.symbolName.lowercased().contains("start")
         })
+    }
+
+    /// Set `MACHOKERNELCACHE_STRIPPED_KERNELCACHE` to a kernelcache without
+    /// symbols, an iOS release's for one.
+    @Test("a kernelcache without symbols prints method names matched against this Mac's kernel", .enabled(if: ProcessInfo.processInfo.environment["MACHOKERNELCACHE_STRIPPED_KERNELCACHE"] != nil))
+    func strippedKernelCachePrintsInferredMethodNames() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["MACHOKERNELCACHE_STRIPPED_KERNELCACHE"])
+        let file = try RuntimeFile(contentsOf: URL(fileURLWithPath: path))
+        let engine = try RuntimeEngine(reading: file, source: .kernelCache, engineID: "RuntimeKernelCacheCPlusPlusTests.stripped")
+        try await engine.connect()
+        defer { Task { await engine.stop() } }
+
+        let objects = try await engine.objects(in: "com.apple.iokit.IOSurface", includesCPlusPlusObjects: true)
+        let surfaceRoot = try #require(Self.flattened(objects).first { $0.name == "IOSurfaceRoot" })
+        let text = try #require(try await engine.interface(for: surfaceRoot, options: .init())).interfaceString.string
+        print(text.components(separatedBy: "\n").prefix(14).joined(separator: "\n"))
+        #expect(text.contains("// Method names are inferred"))
+        #expect(text.contains("virtual ~IOSurfaceRoot()"))
+        #expect(!text.contains("~OSObject"))
+        #expect(!text.contains("/* unnamed */"))
+        let members = try await engine.memberAddresses(for: surfaceRoot, memberName: "newUserClient")
+        #expect(!members.isEmpty)
     }
 
     private static func flattened(_ objects: [RuntimeObject]) -> [RuntimeObject] {

@@ -19,6 +19,13 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         false
     }
 
+    /// Whether the filter bar has the Filter Scope button: a page whose list
+    /// takes no scope (`SidebarRuntimeObjectViewModel.appliesFilterScope`)
+    /// answers `false`.
+    var showsFilterScopeItem: Bool {
+        true
+    }
+
     @ViewLoading
     private var tabView: NSTabView
 
@@ -137,6 +144,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             }
         }
 
+        imageLoadedView.showsFilterScopeItem = showsFilterScopeItem
         imageLoadedView.filterScopeItem.do {
             $0.target = self
             $0.action = #selector(filterScopeItemPressed(_:))
@@ -254,6 +262,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 headerView.configure(title: section.title)
                 return headerView
             }
+            imageLoadedView.outlineView.sectionHeaderHeight = SectionHeaderView.height
             imageLoadedView.outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider, rowProvider).disposed(by: rx.disposeBag)
         } else {
             imageLoadedView.outlineView.rx.nodes(source: output.runtimeObjects.asObservable(), options: isReorderable ? [.reorderable] : [])(cellProvider, rowProvider).disposed(by: rx.disposeBag)
@@ -440,8 +449,17 @@ extension SidebarRuntimeObjectViewController: NavigatorTabPage {
 extension SidebarRuntimeObjectViewController {
     /// Group-row cell for a kind section header (e.g. "Objective-C Class").
     /// Rendered as an `NSOutlineView` group item; the system applies the
-    /// standard group-row styling, so this only supplies the title text.
-    private final class SectionHeaderView: LayerBackedView {
+    /// standard group-row styling, so this only supplies the title text and
+    /// the height of its row.
+    final class SectionHeaderView: LayerBackedView {
+        /// The 19 points AppKit gives a source list's group row, and 8 more under the title.
+        static var rowHeight: CGFloat { 27 }
+
+        /// How far down its row the header reaches (`SectionedOutlineView.sectionHeaderHeight`), and with it the
+        /// line the scroll pocket draws under a pinned header: midway between the title and the first object's
+        /// icon, about 8.5 points from either.
+        static var height: CGFloat { 22 }
+
         private let titleLabel = Label()
 
         override func setup() {
@@ -449,9 +467,10 @@ extension SidebarRuntimeObjectViewController {
 
             addSubview(titleLabel)
 
+            // At the top of the header, which leaves the rest of its height between the title and the line.
             titleLabel.snp.makeConstraints { make in
                 make.leading.trailing.equalToSuperview()
-                make.top.bottom.equalToSuperview().inset(2)
+                make.top.equalToSuperview().inset(2)
             }
 
             titleLabel.do {
@@ -470,7 +489,7 @@ extension SidebarRuntimeObjectViewController {
     final class ImageUnknownView: XiblessView {}
 
     final class ImageLoadedView: XiblessView {
-        let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+        let (scrollView, outlineView): (ScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
 
         let emptyLabel = Label()
 
@@ -501,6 +520,20 @@ extension SidebarRuntimeObjectViewController {
         var inheritedTopOverlayViews: [NSView] {
             get { navigatorScrollViewLayout?.inheritedTopOverlayViews ?? [] }
             set { navigatorScrollViewLayout?.inheritedTopOverlayViews = newValue }
+        }
+
+        /// Whether the bar has the scope item beside the filter mode's.
+        var showsFilterScopeItem = true {
+            didSet {
+                guard showsFilterScopeItem != oldValue else { return }
+                layoutLeadingItems()
+            }
+        }
+
+        private func layoutLeadingItems() {
+            filterControlBar.leadingItems = showsFilterScopeItem
+                ? [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
+                : [filterModeItem]
         }
 
         /// Shows the scope item in the accent colour while a scope narrows the list.
@@ -592,9 +625,9 @@ extension SidebarRuntimeObjectViewController {
             // The bar sizes the field and the items together; it sets the field's control size, so the size goes here.
             filterControlBar.do {
                 $0.filterField = filterField
-                $0.leadingItems = [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
                 $0.controlSize = .large
             }
+            layoutLeadingItems()
 
             navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, bottomOverlayViews: [filterControlBar])
         }

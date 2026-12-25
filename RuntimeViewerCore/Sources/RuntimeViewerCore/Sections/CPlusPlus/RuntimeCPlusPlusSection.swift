@@ -271,10 +271,11 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
                             nil
                         }
                         guard let resolvedAddress else { continue }
-                        let printedName = virtualFunction.name.map(Self.printedMemberName(of:)) ?? "slot_\(virtualFunction.slotIndex)"
-                        let symbolName = virtualFunction.symbolName?.mangledName
-                            ?? virtualFunction.baseFunction?.name?.mangledName
-                            ?? ""
+                        let printedName = virtualFunction.name.map { name in
+                            Self.inheritedDestructorName(for: virtualFunction, of: polymorphicClass).map { $0 + (name.parameters ?? "") }
+                                ?? Self.printedMemberName(of: name)
+                        } ?? "slot_\(virtualFunction.slotIndex)"
+                        let symbolName = virtualFunction.name?.mangledName ?? ""
                         let kind = virtualFunction.baseFunction?.isInherited == true ? "vtable.inherited" : "vtable"
                         appendIfNew(name: printedName, kind: kind, symbolName: symbolName, address: resolvedAddress)
                     }
@@ -380,7 +381,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
             #log(.default, "No C++ object named \(object.name, privacy: .public) in \(self.imagePath, privacy: .public)")
             throw Error.invalidRuntimeObject
         }
-        let printer = CPlusPlusInterfacePrinter(showsAddresses: options.objcHeaderOptions.addMethodIMPAddressComments)
+        let printer = CPlusPlusInterfacePrinter(showsAddresses: options.cPlusPlusInterfaceOptions.printMemberAddress)
         let interfaceString: SemanticString = switch listedObject.kind {
         case .cPlusPlus(.class):
             printer.interface(of: classDeclaration(of: listedObject, dataMembers: dataMembers))
@@ -436,9 +437,10 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
                 CPlusPlusInterfacePrinter.Table(
                     offsetToTop: table.offsetToTop,
                     subobjectClassName: table.subobjectClassName,
-                    slots: table.functions.map(slot)
+                    slots: table.functions.map { slot(of: $0, in: polymorphicClass) }
                 )
             }
+            declaration.hasInferredFunctionNames = tables.contains { $0.functions.contains(where: \.isNameInferred) }
             for table in tables {
                 for function in table.functions {
                     if case .function = function.implementation, let name = function.symbolName {
@@ -526,7 +528,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         return CPlusPlusClassIndexStore.shared.virtualTables(of: polymorphicClass, in: machO)
     }
 
-    private func slot(of function: CPlusPlusVirtualFunction) -> CPlusPlusInterfacePrinter.Slot {
+    private func slot(of function: CPlusPlusVirtualFunction, in polymorphicClass: CPlusPlusClass) -> CPlusPlusInterfacePrinter.Slot {
         let implementation: CPlusPlusInterfacePrinter.Slot.Implementation = switch function.implementation {
         case .function(let offset): .address(address(forOffset: offset))
         case .imported(_, let installName): .imported(installName: installName)
@@ -537,15 +539,35 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
         let relation: CPlusPlusInterfacePrinter.Slot.Relation? = function.baseFunction.map { baseFunction in
             baseFunction.isInherited ? .inherited(baseFunction.className) : .overrides(baseFunction.className)
         }
+        var printedFunction = function.name.map(Self.function(of:))
+        if let destructorName = Self.inheritedDestructorName(for: function, of: polymorphicClass) {
+            printedFunction?.name = destructorName
+        }
         return CPlusPlusInterfacePrinter.Slot(
             index: function.slotIndex,
-            function: function.name.map(Self.function(of:)),
+            function: printedFunction,
             implementation: implementation,
             relation: relation
         )
     }
 
     // MARK: - Names
+
+    /// What a destructor slot is called when only a base names it: every class
+    /// has a destructor of its own, so the name is the class's, not the
+    /// base's. `nil` for any other function, and for a destructor the slot's
+    /// own implementation has a symbol for.
+    private static func inheritedDestructorName(for function: CPlusPlusVirtualFunction, of polymorphicClass: CPlusPlusClass) -> String? {
+        guard function.symbolName == nil, let name = function.name else { return nil }
+        return destructorName(replacing: name, forClassNamed: polymorphicClass.baseName)
+    }
+
+    /// `~<class>` when `name` is a destructor's, `nil` when it is not. A class
+    /// template specialization's destructor leaves out the arguments.
+    static func destructorName(replacing name: CPlusPlusSymbolName, forClassNamed classBaseName: String) -> String? {
+        guard name.kind == .destructor else { return nil }
+        return "~" + classBaseName.prefix { $0 != "<" }
+    }
 
     static func function(of name: CPlusPlusSymbolName) -> CPlusPlusInterfacePrinter.Function {
         var qualifiers: [String] = []

@@ -63,30 +63,89 @@ struct StatefulOutlineViewRowGeometryTests {
         let overlaps = fixture.overlappingRowViewPairs()
         #expect(overlaps.isEmpty, "\(overlaps.count) pairs of rows drawn over each other after expanding \(node.title): \(overlaps.prefix(3))")
     }
+
+    /// What `SidebarRuntimeObjectListViewController` relies on to leave room under a section's title:
+    /// the height its delegate method answers reaches AppKit through RxAppKit's delegate proxy, a
+    /// source list's group row takes it, and every other row keeps the height it had.
+    @Test("a section header takes the height the delegate gives it, and the other rows keep theirs")
+    func sectionHeaderTakesTheHeightOfTheDelegate() throws {
+        let standardFixture = Fixture()
+        defer { standardFixture.tearDown() }
+        let fixture = Fixture(sectionHeaderHeight: 27)
+        defer { fixture.tearDown() }
+
+        let outlineView = fixture.outlineView
+        let standardOutlineView = standardFixture.outlineView
+        try #require(outlineView.numberOfRows == standardOutlineView.numberOfRows)
+        var headerHeights: Set<CGFloat> = []
+        var changedRows: [Int] = []
+        for row in 0 ..< outlineView.numberOfRows {
+            if outlineView.item(atRow: row) is Section {
+                headerHeights.insert(outlineView.rect(ofRow: row).height)
+            } else if outlineView.rect(ofRow: row).height != standardOutlineView.rect(ofRow: row).height {
+                changedRows.append(row)
+            }
+        }
+
+        #expect(headerHeights == [27])
+        #expect(standardOutlineView.rect(ofRow: 0).height < 27)
+        #expect(changedRows.isEmpty, "\(changedRows.count) rows changed their height: \(changedRows.prefix(3))")
+        #expect(outlineView.rect(ofRow: 1).minY == outlineView.rect(ofRow: 0).maxY)
+    }
+
+    @Test(
+        "a reload far down a list with taller section headers draws no row over another",
+        arguments: [nil, 22] as [CGFloat?]
+    )
+    func reloadFarDownWithTallerSectionHeadersDrawsNoRowOverAnother(sectionHeaderViewHeight: CGFloat?) {
+        let fixture = Fixture(sectionHeaderHeight: 27, sectionHeaderViewHeight: sectionHeaderViewHeight)
+        defer { fixture.tearDown() }
+
+        var overlaps: [String] = []
+        for originY in stride(from: CGFloat(17000), through: 27000, by: 500) {
+            fixture.scroll(toOriginY: originY)
+            fixture.republishSections()
+            fixture.scroll(toOriginY: originY + 100)
+            overlaps += fixture.overlappingRowViewPairs().map { pair in "reload at y \(Int(originY)): \(pair)" }
+        }
+
+        #expect(overlaps.isEmpty, "\(overlaps.count) pairs of rows drawn over each other: \(overlaps.prefix(3))")
+    }
 }
 
 // MARK: - Fixture
 
 extension StatefulOutlineViewRowGeometryTests {
     /// Nine kind sections over 1,183 rows, the proportions of an image's list, bound the way the
-    /// sidebar binds them, in a window outside every display.
+    /// sidebar binds them, in a window outside every display. The outline is the sidebar's
+    /// `SectionedOutlineView`, which is its superclass and no more until it is given a header height.
     @MainActor
     final class Fixture {
         let window: NSWindow
         let scrollView: NSScrollView
-        let outlineView: StatefulOutlineView
+        let outlineView: SectionedOutlineView
         let sections: [Section]
 
         private let sectionsRelay = BehaviorRelay<[Section]>(value: [])
-        private let forwardDelegate = ForwardDelegate()
+        private let forwardDelegate: ForwardDelegate
         private let disposeBag = DisposeBag()
+        private var navigatorScrollViewLayout: NavigatorScrollViewLayout?
 
-        init() {
-            let (scrollView, outlineView): (NSScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+        /// - Parameters:
+        ///   - sectionHeaderHeight: What the forward delegate answers for a section's row; `nil` leaves
+        ///     every height to AppKit, with a delegate that has no such method.
+        ///   - sectionHeaderViewHeight: The outline's `sectionHeaderHeight`, how much of its row a
+        ///     section's header takes.
+        ///   - topBarDepth: The depth of a bar over the top of the list, which then runs under it as a
+        ///     sidebar page's list does; `nil` for a list on its own.
+        init(sectionHeaderHeight: CGFloat? = nil, sectionHeaderViewHeight: CGFloat? = nil, topBarDepth: CGFloat? = nil) {
+            forwardDelegate = sectionHeaderHeight.map(SectionHeaderHeightDelegate.init(sectionHeaderHeight:)) ?? ForwardDelegate()
+            let (scrollView, outlineView): (NSScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
             self.scrollView = scrollView
             self.outlineView = outlineView
             outlineView.style = .sourceList
             outlineView.rowHeight = 24
+            outlineView.sectionHeaderHeight = sectionHeaderViewHeight
             scrollView.frame = NSRect(x: 0, y: 0, width: 300, height: 680)
 
             window = NSWindow(
@@ -96,7 +155,16 @@ extension StatefulOutlineViewRowGeometryTests {
                 defer: false
             )
             window.isReleasedWhenClosed = false
-            window.contentView = scrollView
+            if let topBarDepth {
+                let containerView = NSView(frame: scrollView.frame)
+                let topBarView = NSView(frame: NSRect(x: 0, y: containerView.bounds.maxY - topBarDepth, width: containerView.bounds.width, height: topBarDepth))
+                containerView.addSubview(scrollView)
+                containerView.addSubview(topBarView)
+                window.contentView = containerView
+                navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, topOverlayViews: [topBarView])
+            } else {
+                window.contentView = scrollView
+            }
             window.orderFrontRegardless()
 
             sections = Self.makeSections()
@@ -251,5 +319,18 @@ extension StatefulOutlineViewRowGeometryTests {
     }
 
     /// Stands in for the sidebar view controller, which the delegate proxy forwards to.
-    final class ForwardDelegate: NSObject, NSOutlineViewDelegate {}
+    class ForwardDelegate: NSObject, NSOutlineViewDelegate {}
+
+    /// Answers for row heights as `SidebarRuntimeObjectListViewController` does.
+    final class SectionHeaderHeightDelegate: ForwardDelegate {
+        private let sectionHeaderHeight: CGFloat
+
+        init(sectionHeaderHeight: CGFloat) {
+            self.sectionHeaderHeight = sectionHeaderHeight
+        }
+
+        @objc func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+            item is Section ? sectionHeaderHeight : outlineView.rowHeight
+        }
+    }
 }

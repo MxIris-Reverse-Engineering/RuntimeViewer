@@ -1,6 +1,7 @@
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 import MemberwiseInit
 
@@ -21,8 +22,9 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
     @RxObserved public private(set) var nodes: [SidebarRuntimeObjectCellViewModel] = []
     @RxObserved public private(set) var filteredNodes: [SidebarRuntimeObjectCellViewModel] = []
     /// Whether anything narrows the list: the filter field's text or tokens,
-    /// or the Filter Scope. While it holds, the bookmarks cannot be moved and
-    /// every filtered list reloads the outline (`Output.didChangeFiltering`).
+    /// or the Filter Scope, which the bookmark page takes none of. While it
+    /// holds, the bookmarks cannot be moved and every filtered list reloads the
+    /// outline (`Output.didChangeFiltering`).
     @RxObserved public private(set) var isFiltering: Bool = false
     /// Whether the filter field narrows the list with text or tokens — the
     /// filtering that has the outline expand every row so that each match
@@ -39,13 +41,33 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
     @RxObserved public private(set) var loadingProgress: Double = 0
     @RxObserved public private(set) var loadingDescription: String = ""
     @RxObserved public private(set) var loadingItemCount: String = ""
-    /// The image's Filter Scope. Starts as the scope remembered for this
-    /// engine and image, and is kept in step with it both ways — see
-    /// `rememberScopeChanges()`.
+    /// The Filter Scope the list is narrowed by now: the image's effective one
+    /// — the global scope with the items the image overrides — or the empty one
+    /// while it is suspended, and always on a page that takes none
+    /// (`appliesFilterScope`). Worked out from the settings, never written by
+    /// the scope popover, which changes the image's override instead.
     @RxObserved public private(set) var scope: RuntimeObjectScope = .init()
 
-    /// Where this image's Filter Scope is remembered.
-    private let scopeMemory: RuntimeObjectScopeMemory
+    /// Whether a reveal lifted the scope to show a row the list was hiding.
+    /// Nothing stored changes, so the scope is back on a page opened anew; on
+    /// this one it is once the user resumes it from the scope popover or
+    /// changes it there, or once the image's effective scope changes.
+    @RxObserved public private(set) var isScopeSuspended: Bool = false
+
+    /// The image's effective Filter Scope as last read from the settings; a
+    /// different one ends a suspension.
+    private var effectiveScope: RuntimeObjectScope = .init()
+
+    /// The engine's key among the image overrides
+    /// (`Settings.FilterScopeSettings`).
+    private let engineKey: String
+
+    /// Whether the Filter Scope narrows this page's list. Asked once, while the
+    /// view model is initialized. The bookmark page takes none: its rows are
+    /// the ones the user chose to keep.
+    var appliesFilterScope: Bool {
+        true
+    }
 
     /// Distinct kinds that actually appear in the current image (top-level
     /// nodes and every descendant). The scope popover uses this to skip
@@ -101,7 +123,7 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
     /// `reloadRow` signal in `SpecializationViewModel`.
     private let reloadRowRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
 
-    /// Fires from `clearFilter()`; see `Output.filterCleared`.
+    /// Fires from `suspendFiltering()`; see `Output.filterCleared`.
     private let filterClearedRelay = PublishRelay<Void>()
 
     /// Currently-running reload task. `scheduleReload` cancels this before
@@ -133,13 +155,14 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         self.imageNode = imageNode
         self.imagePath = imagePath
         self.imageName = imageNode.name
-        self.scopeMemory = RuntimeObjectScopeMemory(engine: documentState.runtimeEngine, imagePath: imagePath)
+        self.engineKey = Settings.Indexing.EngineReference.key(for: documentState.runtimeEngine)
         super.init(documentState: documentState, router: router)
 
         // Before the first reload, which filters by both.
-        scope = scopeMemory.scope(in: appDefaults.runtimeObjectScopesByEngineAndImagePath)
+        if appliesFilterScope {
+            followFilterScope()
+        }
         isSearchCaseSensitive = appDefaults.isRuntimeObjectFilterCaseSensitive
-        rememberScopeChanges()
 
         runtimeEngine.dataChangePublisher
             .asObservable()
@@ -205,40 +228,53 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         }
     }
 
-    /// Keeps `scope` and the scope remembered for this engine and image in
-    /// step, both ways.
-    ///
-    /// Every change of `scope` — the scope popover, a reveal that clears it —
-    /// is written to the store. Every change of the store — the image's other
-    /// page, or a window on the same engine and image — is read back. What is
-    /// read back is the store's current value, not the one the change carries:
-    /// the store writes asynchronously, so a change can arrive after a later
-    /// write, and taking what it carries would put the older scope back. Both
-    /// sides act only on a difference, so a write that comes back as a change
-    /// of the store does nothing.
-    private func rememberScopeChanges() {
-        $scope
-            .asObservable()
-            .skip(1)
-            .subscribeOnNext { [weak self] scope in
+    /// Keeps `scope` at the image's effective Filter Scope: at once, for the
+    /// first reload to filter by, and from then on whenever the global scope or
+    /// the image's override changes, in Settings, in the scope popover of any
+    /// window, or in another copy of the app on the same settings file. A
+    /// change that leaves this image's effective scope as it was does nothing,
+    /// and does not end a suspension.
+    private func followFilterScope() {
+        readEffectiveScope()
+
+        settings.filterScopeSettingsObservable()
+            .subscribeOnNext { [weak self] _ in
                 guard let self else { return }
-                let rememberedScopes = appDefaults.runtimeObjectScopesByEngineAndImagePath
-                let updatedScopes = scopeMemory.remembering(scope, in: rememberedScopes)
-                guard updatedScopes != rememberedScopes else { return }
-                appDefaults.runtimeObjectScopesByEngineAndImagePath = updatedScopes
+                readEffectiveScope()
             }
             .disposed(by: rx.disposeBag)
 
-        appDefaults.$runtimeObjectScopesByEngineAndImagePath
+        // The scope popover ends the suspension through this relay, right after
+        // the change it made, which the settings report a main-queue turn later.
+        $isScopeSuspended
+            .asObservable()
             .skip(1)
-            .observe(on: MainScheduler.asyncInstance)
+            .filter { !$0 }
             .subscribeOnNext { [weak self] _ in
                 guard let self else { return }
-                let rememberedScope = scopeMemory.scope(in: appDefaults.runtimeObjectScopesByEngineAndImagePath)
-                guard rememberedScope != scope else { return }
-                scope = rememberedScope
+                readEffectiveScope()
             }
             .disposed(by: rx.disposeBag)
+    }
+
+    /// Takes the image's effective scope from what the settings hold now — never
+    /// from what a change carries, since a later one may have been made by the
+    /// time it arrives.
+    private func readEffectiveScope() {
+        let effectiveScope = settings.filterScope.effectiveScope(forImageAt: imagePath, engineKey: engineKey)
+        if effectiveScope != self.effectiveScope {
+            self.effectiveScope = effectiveScope
+            if isScopeSuspended {
+                isScopeSuspended = false
+            }
+        }
+        applyEffectiveScope()
+    }
+
+    private func applyEffectiveScope() {
+        let appliedScope = isScopeSuspended ? RuntimeObjectScope() : effectiveScope
+        guard appliedScope != scope else { return }
+        scope = appliedScope
     }
 
     @MemberwiseInit(.public)
@@ -331,8 +367,8 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         /// the outline expands again the rows the user had expanded.
         public let didEndFilteringByText: Signal<Void>
         public let reloadRow: Signal<SidebarRuntimeObjectCellViewModel>
-        /// The view model dropped its filter and scope on its own (a reveal
-        /// whose row they hid). The filter field's content is the view's, so
+        /// The view model dropped its filter on its own (a reveal whose row the
+        /// filter or the scope hid). The filter field's content is the view's, so
         /// the view has to empty it — and feed the empty filter back through
         /// `Input.filter`, whose `combineLatest` would otherwise replay the old
         /// filter the next time Match Case changes.
@@ -510,7 +546,7 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         input.filterScopeClicked
             .emitOnNextMainActor { [weak self] in
                 guard let self else { return }
-                router.trigger(.scope(relay: $scope, availableKinds: availableKinds, availableProperties: availableProperties))
+                router.trigger(.scope(imagePath: imagePath, isSuspended: $isScopeSuspended, availableKinds: availableKinds, availableProperties: availableProperties))
             }
             .disposed(by: rx.disposeBag)
 
@@ -799,20 +835,24 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
         }
     }
 
-    /// Drops the filter and the scope, so every object is listed again.
+    /// Drops the filter and suspends the scope, so every object is listed again.
+    ///
+    /// The scope is suspended rather than changed: it is a setting, often the
+    /// global one, and revealing a row is no reason to give the image another.
     ///
     /// The list is unfiltered by the time this returns: with no filter and
     /// no active scope, `scheduleRefilter()` takes its synchronous fast path.
     /// The filter field's own content is emptied by the view through
     /// `Output.filterCleared`.
     @MainActor
-    func clearFilter() {
+    func suspendFiltering() {
         filter = .empty
-        // Only an active scope needs resetting. Assigning one also reaches the
+        // Only an active scope needs suspending. That also reaches the
         // `$scope` subscription, which refilters once more a main-actor turn
         // later — harmless, but pointless when nothing was scoped.
         if scope.isActive {
-            scope = RuntimeObjectScope()
+            isScopeSuspended = true
+            applyEffectiveScope()
         }
         scheduleRefilter()
         filterClearedRelay.accept(())

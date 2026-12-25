@@ -143,7 +143,10 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.10.0 adds section-based `__chain_fixups` and
+        // taken by version. 3.12.0 is the first release that marks the C++
+        // method names another package inferred (`isNameInferred`), which the
+        // interface of a kernel without symbols says in its header (proposal
+        // kernel-cplusplus-names). 3.10.0 adds section-based `__chain_fixups` and
         // cross-BSS relative offset resolution for ExclaveCore compartments
         // (MachOKitExtensions proposal 0010, RuntimeViewer proposal exclave-support).
         // 3.9.0 adds high-half kernel address handling,
@@ -182,7 +185,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.10.0"
+                from: "3.12.0"
             ),
         ),
         .package(

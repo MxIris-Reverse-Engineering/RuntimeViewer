@@ -160,10 +160,19 @@ It opens a popover with two sections:
 | **Not Exported** | Swift types and protocols, and Objective-C classes, that the image does not export. |
 | **Imported from C** | Swift types imported from C and Objective-C headers — structs, enums and Core Foundation types — the `__C.` types. The image only uses them; nothing in the binary says which image declares them. Exclude keeps everything the image wrote itself, because its own extensions and conformances of these types are listed as entries of their own. |
 
-The popover shows only the kinds and properties the image has. **Reset** clears every constraint.
-While a scope is set, the button is drawn in the accent color. A type stays in the list when one of
-its nested types or specializations passes the scope. The scope is remembered for each image of each
-source, so the next time you open the image it is filtered the same way.
+The popover shows only the kinds and properties the image has, besides the properties that are set or
+that the image overrides, and any language group it has nothing of but overrides. A type stays in the
+list when one of its nested types or specializations passes the scope. While a scope narrows the list,
+the button is drawn in the accent color.
+
+There is one global scope for every image, which leaves nothing out until you set it in
+[Settings › Filter Scope](Settings-Reference#filter-scope); **Global Scope…** in the popover opens it.
+What you change in the popover applies to this image of this source only, and is remembered for it.
+Such an item is in **bold** and no longer follows the global scope; the arrow beside it puts it back,
+and **Revert All** puts back every item of the image. Setting an item to the global value again does
+the same.
+
+The bookmark tab has no **Filter Scope**: it always lists every bookmark of the image.
 
 ## Bookmarks
 
@@ -177,8 +186,10 @@ from its menu or select it and press Delete.
 ## Reveal in Sidebar Navigator
 
 **Navigate › Reveal in Sidebar Navigator** (⇧⌘J) shows the sidebar, selects the object of the focused
-editor tab in the object list, and scrolls it into view, clearing the filter and the **Filter Scope**
-if they hid it. It is available when the object belongs to the image the sidebar has open. The
+editor tab in the object list, and scrolls it into view. If the filter or the **Filter Scope** hid it,
+the filter field is cleared and the scope paused: the list shows everything until you click **Resume**
+in the **Filter Scope** popover, change the scope, or open the image again. The scope itself stays as
+you set it. The command is available when the object belongs to the image the sidebar has open. The
 content's right-click menu offers it too.
 
 ## The Inspector

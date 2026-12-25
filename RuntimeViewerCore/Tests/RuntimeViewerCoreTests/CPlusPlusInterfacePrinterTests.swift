@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import Semantic
+import CPlusPlusSymbols
 @testable import RuntimeViewerCore
 
 @Suite("C++ interface printer")
@@ -398,6 +399,26 @@ struct CPlusPlusInterfacePrinterTests {
         #expect(withoutAddresses.contains("// com.apple.iokit.IOSurface · size 0x188\n"))
         #expect(!withoutAddresses.contains("metaclass 0x"))
         #expect(!withoutAddresses.contains("vtable 0x"))
+    }
+
+    @Test("a class whose method names were matched against another kernel says so once")
+    func inferredFunctionNamesAreNotedInTheHeader() {
+        var declaration = Printer.ClassDeclaration(qualifiedName: "IOSurfaceRoot", imageName: "com.apple.iokit.IOSurface", metadataOrigin: .ioKitMetaClass)
+        let note = "// Method names are inferred: the image has no symbols, and they were matched against a macOS kernel.\n"
+        #expect(!Self.text(declaration, showsAddresses: true).contains("inferred"))
+        declaration.hasInferredFunctionNames = true
+        let text = Self.text(declaration, showsAddresses: true)
+        #expect(text.components(separatedBy: note).count == 2)
+        #expect(text.contains("// Recovered from IOKit OSMetaClass metadata.\n" + note))
+    }
+
+    @Test("a destructor only a base names is called after the class that prints it")
+    func inheritedDestructorTakesTheClassName() throws {
+        let baseDestructor = try #require(CPlusPlusSymbolName(mangledName: "__ZN8OSObjectD1Ev"))
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: baseDestructor, forClassNamed: "IOSurfaceRoot") == "~IOSurfaceRoot")
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: baseDestructor, forClassNamed: "OSPtr<OSObject>") == "~OSPtr")
+        let method = try #require(CPlusPlusSymbolName(mangledName: "__ZN8OSObject4initEv"))
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: method, forClassNamed: "IOSurfaceRoot") == nil)
     }
 
     @Test("a virtual table symbol declaration prints vtable only without typeinfo or metaclass")

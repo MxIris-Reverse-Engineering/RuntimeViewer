@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import Semantic
 import RuntimeViewerCore
+import RuntimeViewerSettings
 @testable import RuntimeViewerAppCore
 import RuntimeViewerAppTestingSupport
 

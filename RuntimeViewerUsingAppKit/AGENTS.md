@@ -379,7 +379,10 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `tableView(_:rowViewForRow:)` / `outlineView(_:rowViewForItem:)` from the adapter alone, so a delegate's
    implementation is never called and the rows silently get plain `NSTableRowView`s. Hand a custom row
    view to the binding as its row view provider instead — `rx.items(source)(cellProvider, rowProvider)`,
-   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do.
+   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do. The row view
+   provider of `rx.sections` is asked for the objects only, never for the section headers; a header's row
+   view comes from the outline itself (`SectionedOutlineView`, which keeps room between the line AppKit
+   draws under a pinned header and the first object).
 8. **Context menus** — `tableView.installContextMenu(items:)` with `ContextMenuItem` entries. Commands on
    a runtime object come from `RuntimeObjectAction` and run in `ViewModel.perform(_:on:)`, titled only by
    RuntimeViewerAppUI's `RuntimeObjectAction+Menu` (the iOS family's menus too), so every list offers them alike (`Documentations/Evolutions/0086-context-menus.md`).
@@ -538,9 +541,11 @@ MachOSwiftSection's evolution 0063 (`0063-private-declarations.md`).
 which asks the view layer, and returns `.none()` when the anchor is not on screen. Three shapes exist:
 
 - A fixed control the coordinator can reach — `MainCoordinator.popoverAnchorView(of:)` takes the
-  toolbar item's button for the Generation Options and MCP status popovers. A popover is no presented
-  view controller, so a view model closes it with a route the coordinator answers with
-  `.closePopover()` (`MainRoute.closePopover`), not with `.dismiss`.
+  toolbar item's button for the Generation Options and MCP status popovers. A popover shown with the
+  `.popover(…)` transition, as these are, is no presented view controller, so a view model closes it
+  with a route the coordinator answers with `.closePopover()` (`MainRoute.closePopover`), not with
+  `.dismiss()`; one shown with `.presentOnRoot(…, mode: .asPopover(…))`, as the sidebar's are, is one,
+  and `.dismiss()` closes it (`SidebarRuntimeObjectRoute.dismissScope`).
 - A control the view controller holds — the controller exposes it, as
   `SidebarRuntimeObjectViewController.filterScopeAnchorView` does for the scope popover.
   `NSFilterControlBarItem` hands out its button only as the sender of its action, so that controller
@@ -549,6 +554,12 @@ which asks the view layer, and returns `.none()` when the anchor is not on scree
   (`anchorView(forTag:of:)`); see *Row tags, and a popover anchored at one*.
 
 Background: `Documentations/Evolutions/0048-routes-carry-no-views.md`.
+
+**A popover that sizes itself measures its content, never `view.fittingSize`**: set
+`preferredContentSize = contentStack.box.fittingSize(insetBy: Self.contentInsets)` (RuntimeViewerUI). Once
+`preferredContentSize` has been set, AppKit keeps constraints of that size on the controller's view, so the
+view's own fitting size still grows but never shrinks, and the popover keeps the room of every row hidden
+since (`FittingSizeTests`).
 
 <important if="you are changing AppDelegate, or adding app-wide behaviour at launch or quit, a menu, an app-level observer or alert">
 

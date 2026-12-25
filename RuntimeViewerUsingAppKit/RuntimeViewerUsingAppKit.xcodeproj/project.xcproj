@@ -326,6 +326,9 @@
       ],
       "package-product-members": [
         {
+          "product-name": "LookInsideServer",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "product-name": "RuntimeViewerApplication",
           "build-phase": { "build-phase": "frameworks" },
         }, {
@@ -345,9 +348,6 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "RuntimeViewerUtilities",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "LookInsideServer",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "Sparkle",
@@ -602,6 +602,9 @@
       ],
     },
   ],
+  "build-settings": {
+    "DEVELOPMENT_TEAM": "D5Q73692VW",
+  },
   "last-upgrade": "27.2",
   "last-swift-update": "26.6",
 }

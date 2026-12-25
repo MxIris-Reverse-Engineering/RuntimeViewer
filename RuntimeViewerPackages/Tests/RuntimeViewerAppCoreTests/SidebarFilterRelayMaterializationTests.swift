@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 import Testing
 @testable import RuntimeViewerAppCore

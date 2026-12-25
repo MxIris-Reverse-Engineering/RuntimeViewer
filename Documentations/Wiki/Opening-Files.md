@@ -19,7 +19,10 @@ what works differently for a file.
   uncompressed `MH_FILESET` kernelcaches. `com.apple.kernel` comes first, then the kexts that
   contain others — `IOUSBHostFamily.kext` holds its own image, `com.apple.iokit.IOUSBHostFamily`,
   followed by its plug-ins — and then every other prelinked kext by bundle identifier. A
-  kernelcache that does not record where its kexts were on disk is one flat list.
+  kernelcache that does not record where its kexts were on disk is one flat list. An iOS
+  kernelcache has no symbols at all; the methods of its IOKit classes are named by matching their
+  vtables against this Mac's own kernel, which takes a few extra seconds the first time (on an
+  Intel Mac, it needs a Kernel Debug Kit installed).
 - *An ExclaveCore bundle (official releases).* Unencrypted `exclavecore_bundle.*.im4p` (`IMG4` /
   `IM4P`) or raw `BUND` bundles. Compartments are grouped in two levels under the bundle root —
   `SYSTEM` (such as `kernel`) followed by `APP` (`hib_server`, `pmm_exclave`, `roottask`,

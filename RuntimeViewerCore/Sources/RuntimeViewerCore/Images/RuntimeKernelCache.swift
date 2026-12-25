@@ -85,10 +85,14 @@ public enum RuntimeKernelCache {
 
     /// Ensures the IOKit / non-RTTI C++ class provider is registered with
     /// `CPlusPlusClassIndexStore.shared`, independent of static-framework dead
-    /// stripping of C constructors.
+    /// stripping of C constructors, and has the names a kernel image leaves
+    /// out filled in: from an installed Kernel Debug Kit, or for a kernelcache
+    /// without symbols from this Mac's own kernel. Neither is looked for until
+    /// an image needs it.
     static func registerClassProviderIfAvailable() {
         #if MachOKernelCache
         IOKitClassIndexStore.registerWithCPlusPlusClassIndexStore(.shared)
+        IOKitClassIndexStore.enableNameRecovery(cacheDirectory: unpackedCacheDirectoryURL())
         #endif
     }
 

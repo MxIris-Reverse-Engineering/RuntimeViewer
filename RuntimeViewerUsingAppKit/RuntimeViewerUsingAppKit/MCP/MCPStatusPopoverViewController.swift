@@ -49,6 +49,8 @@ final class MCPStatusPopoverViewController: BaseViewController<MCPStatusPopoverV
         actionButton
     }
 
+    private static let contentInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -57,7 +59,7 @@ final class MCPStatusPopoverViewController: BaseViewController<MCPStatusPopoverV
         }
 
         contentStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(16)
+            make.edges.equalToSuperview().inset(Self.contentInsets)
         }
 
         statusCircle.snp.makeConstraints { make in
@@ -136,7 +138,7 @@ final class MCPStatusPopoverViewController: BaseViewController<MCPStatusPopoverV
             $0.toolTip = "Copy generic MCP JSON configuration"
         }
 
-        preferredContentSize = view.fittingSize
+        preferredContentSize = contentStack.box.fittingSize(insetBy: Self.contentInsets)
     }
 
     private func updateUI(for state: MCPServerState) {
@@ -169,7 +171,7 @@ final class MCPStatusPopoverViewController: BaseViewController<MCPStatusPopoverV
             actionButton.title = "Stop Server"
         }
 
-        preferredContentSize = view.fittingSize
+        preferredContentSize = contentStack.box.fittingSize(insetBy: Self.contentInsets)
     }
 
     // MARK: - Bindings

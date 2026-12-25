@@ -11,6 +11,19 @@ extension Settings.Indexing.EngineReference {
         )
     }
 
+    /// A reference to the engine with `key`, stored without the engine's names: under the name the
+    /// key itself tells, or none, where a list shows the key instead.
+    init(namedAfterKey key: String) {
+        let name: String? = if key.hasPrefix(Self.processKeyPrefix) {
+            String(key.dropFirst(Self.processKeyPrefix.count))
+        } else if key.hasPrefix(Self.scopeKeyPrefix) {
+            RuntimeBookmarkScope.Identity(rawValue: String(key.dropFirst(Self.scopeKeyPrefix.count)))?.displayName
+        } else {
+            nil
+        }
+        self.init(key: key, name: name ?? "", hostName: "")
+    }
+
     /// The key an always-index entry matches `engine` by.
     ///
     /// The engine's bookmark scope wherever that scope survives the peer

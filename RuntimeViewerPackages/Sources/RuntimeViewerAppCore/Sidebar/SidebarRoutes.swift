@@ -1,6 +1,7 @@
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 
 @AssociatedValue(.public)
@@ -67,18 +68,24 @@ public enum SidebarRuntimeObjectRoute: Routable {
     /// Switch to the object list and have it reveal the document's object on
     /// screen — see `SidebarRuntimeObjectListViewModel.revealSelectedRuntimeObject()`.
     case revealSelectedRuntimeObject
-    /// Open the scope popover. The popover view model reads/writes the same
-    /// `BehaviorRelay` the sidebar view model exposes, so user edits land live
-    /// without an explicit Apply. `availableKinds` and `availableProperties`
-    /// are a snapshot of what the current image actually contains — the
-    /// popover uses them to skip drawing rows that would have no effect. Like
-    /// every route, it carries no view: the coordinator asks the list on
-    /// screen for its scope button to anchor at.
+    /// Open the scope popover, which edits what the image at `imagePath` — as
+    /// the image tree spells it — overrides of the global Filter Scope. Edits
+    /// go to the settings, which the list follows, so they land live without
+    /// an explicit Apply. `isSuspended` is the list's own relay
+    /// (`SidebarRuntimeObjectViewModel.isScopeSuspended`), which the popover
+    /// shows and ends. `availableKinds` and `availableProperties` are a
+    /// snapshot of what the current image actually contains — the popover uses
+    /// them to skip drawing rows that would have no effect. Like every route,
+    /// it carries no view: the coordinator asks the list for its scope button
+    /// to anchor at.
     case scope(
-        relay: BehaviorRelay<RuntimeObjectScope>,
+        imagePath: String,
+        isSuspended: BehaviorRelay<Bool>,
         availableKinds: Set<RuntimeObjectKind>,
         availableProperties: RuntimeObject.Properties
     )
+    /// Close the scope popover, before it opens the settings window.
+    case dismissScope
     /// The popover a row's `Private` tag opens (`PrivateDeclarationViewModel`).
     /// Only the Mac's sidebar has the tag's popover and the Filter Scope
     /// popover above; the iOS family's level answers both with nothing.

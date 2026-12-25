@@ -128,6 +128,10 @@ struct CrossReferenceQuery {
             // A selector handed on rather than sent (MachOSwiftSection
             // proposal cross-reference-recall-gaps): not shown yet.
             return []
+        case .dataObject, .objectiveCProtocol, .swiftProtocol:
+            // Only a query for data objects or protocols reports these, never
+            // the references a function makes.
+            return []
         }
     }
 
@@ -759,6 +763,10 @@ private struct CallerMatcher: Sendable {
             // selector handed on rather than sent is not shown yet
             // (MachOSwiftSection proposal cross-reference-recall-gaps).
             return nil
+        case .dataObject, .objectiveCProtocol, .swiftProtocol:
+            // Only a query for data objects or protocols reports these: no
+            // table or index holds one.
+            return nil
         }
         return RuntimeCrossReference(
             referencingFunction: referencingFunction,
@@ -1027,6 +1035,13 @@ extension CrossReferenceQuery {
             return (nil, Self.quoted(characters))
         case .constantString(let characters):
             return (nil, "@" + Self.quoted(characters))
+        case .dataObject(let start, let offset):
+            let offsetText = offset.map(Self.offsetText) ?? "+?"
+            return (nil, "data at 0x\(String(start.address, radix: 16))" + offsetText)
+        case .objectiveCProtocol(let name):
+            return (nil, "protocol \(name)")
+        case .swiftProtocol(let descriptor):
+            return (nil, "protocol at 0x\(String(descriptor.address, radix: 16))")
         case .indirect(let evidence):
             return (.indirect(tableOffset: evidence.tableOffset, pointerAuthenticationConstant: evidence.pointerAuthenticationConstant), "indirect")
         case .unrecognized(let address):

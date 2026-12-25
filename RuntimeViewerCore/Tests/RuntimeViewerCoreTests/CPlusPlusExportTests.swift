@@ -196,6 +196,8 @@ extension CPlusPlusSectionTests {
             let leavingOut = try String(contentsOf: leavingOutDirectory.appendingPathComponent("README.md"), encoding: .utf8)
             #expect(including.contains("- C++ format: Directory"))
             #expect(including.contains("- C++ interfaces: \(result.cPlusPlusCount)"))
+            #expect(including.contains("### C++ Interface Options"))
+            #expect(including.contains("- Print member addresses: Disabled - Adds address comments to generated C++ functions"))
             #expect(!leavingOut.contains("C++"))
         }
 
