@@ -111,7 +111,9 @@
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeMemoryTests.swift` → `SidebarRuntimeObjectFilterScopeTests.swift` | 移动、修改 | 改测全局、覆盖、暂停、书签页；Match Case 两条保留 | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeViewModelTests.swift` | 新增 | 弹窗的读写、还原、Resume、Global Scope… | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/` 其余用到 Scope 的套件（`SidebarRuntimeObjectViewModelTests`、`SidebarRuntimeObjectListViewModelTests`、`RuntimeObjectScopeTests`、`SidebarFilter*Tests`、`SidebarRuntimeObject*Tests`、`CPlusPlusPresentationTests`） | 修改 | 加 `import RuntimeViewerSettings`；写 `$scope` 的改为写设置 | 类型搬家；`scope` 不再由外部写 | 1、2 |
-| `RuntimeViewerUsingAppKit/AGENTS.md`（*Routes carry no views*） | 修改 | 按弹出方式区分两种关弹窗的写法 | 原文只写了 `.closePopover()`，侧栏的弹窗要用 `.dismiss()` | 5 |
+| `RuntimeViewerUI/AppKit/NSView+FittingSize.swift` · `NSView.box.fittingSize(insetBy:)`；`Tests/RuntimeViewerAppUITests/FittingSizeTests.swift` | 新增 | 按内容本身量弹窗大小 | 量控制器的视图只会变大、不会变小，藏掉的行仍占着高度 | 3 |
+| `App/MCP/MCPStatusPopoverViewController.swift`、`App/Sidebar/RuntimeObject/PrivateDeclarationViewController.swift` | 修改 | 改用 `fittingSize(insetBy:)` | 同类写法 | 3 |
+| `RuntimeViewerUsingAppKit/AGENTS.md`（*Routes carry no views*） | 修改 | 按弹出方式区分两种关弹窗的写法；弹窗大小按内容量 | 原文只写了 `.closePopover()`，侧栏的弹窗要用 `.dismiss()` | 3、5 |
 | 根 `AGENTS.md` 开发规则第 9 条、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
 | `Documentations/Wiki/Browsing-Images-and-Objects.md`、`Settings-Reference.md`、`Troubleshooting.md`、`README.md` | 修改 | 弹窗、设置页、Reveal 与书签页的新行为 | 用户手册 | 5 |
 
@@ -544,7 +546,7 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | `RuntimeViewer macOS`、`RuntimeViewer iOS`（开源 workspace，Debug） | 都编过 |
 | 本机旧文件的副本迁移 | AppKit 一条：C = Hidden、Defined in Swift = Exclude，与旧文件一致 |
 
-审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。没做的验证：弹窗与设置页没有在屏幕上看过；官方配置（带私有包）的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
+审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。用户看过弹窗，发现最后一行上下太空，已修（自审记录 FSG.14）。没做的验证：设置页没有在屏幕上看过；官方配置（带私有包）的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
 
 ## 后续项
 
@@ -565,3 +567,4 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | 迁移标记存进设置，不放 user defaults | 审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。 |
 | 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |
 | 2026-12-25 | 实现完成，待用户看过后收尾 | 文档同批更新：Wiki 三页、术语表「镜像覆盖」、两份 `AGENTS.md`、`README.md`、自审记录。不另写使用指南或实现说明：用法在 Wiki，解析规则在 `Settings.FilterScopeSettings` 的文档注释里。 |
+| 2026-12-25 | 弹窗大小改按内容本身量 | 用户看界面时发现最后一行太空：多出的是藏掉的两行的高度。否了「只让按钮行贴紧」：多出的高度会挪到别的行。 |

@@ -602,4 +602,5 @@ when picking up follow-up work.
   group the image carries nothing of. `FSG.7`–`FSG.11` in the second, all fixed: ticking a language
   group went by kinds the popover does not show. `FSG.12` and `FSG.13` in the third, fixed and not
   reviewed again: a revert button that could end up at the far end of its row, and a gap in the
-  proposal.
+  proposal. `FSG.14`, found by the user on screen, fixed: the popover kept the height of the rows it had
+  hidden, because a view controller's view never measures smaller once `preferredContentSize` is set.

@@ -469,10 +469,12 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>SidebarRuntimeObjectViewController</code> 与书签页子类</td><td><span class="tag tag-changed">修改</span></td><td><code>showsFilterScopeItem</code></td><td>书签页去掉按钮</td><td class="numeric">2</td></tr>
       <tr><td><code>Tests/RuntimeViewerAppCoreTests/</code></td><td><span class="tag tag-changed">修改</span></td><td><code>SidebarRuntimeObjectFilterScopeTests</code>（改名）、<code>SidebarRuntimeObjectScopeViewModelTests</code>（新增），其余套件跟着类型搬家</td><td>见步骤 2</td><td class="numeric">1、2</td></tr>
       <tr><td><code>SidebarRuntimeObjectScopeViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>标题区、暂停说明、加粗与还原按钮、底部两个按钮</td><td>见界面原型图</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerUI/AppKit/NSView+FittingSize.swift</code>、<code>FittingSizeTests</code></td><td><span class="tag tag-added">新增</span></td><td><code>NSView.box.fittingSize(insetBy:)</code>：按内容本身量弹窗大小</td><td>量控制器的视图只会变大、不会变小，藏掉的行仍占着高度</td><td class="numeric">3</td></tr>
+      <tr><td><code>MCPStatusPopoverViewController</code>、<code>PrivateDeclarationViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>改用 <code>fittingSize(insetBy:)</code></td><td>同类写法</td><td class="numeric">3</td></tr>
       <tr><td><code>SettingsUI/Components/FilterScopeSettingsView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>Kind、Properties、Image Overrides 三部分</td><td>设置页</td><td class="numeric">4</td></tr>
       <tr><td><code>Tests/RuntimeViewerAppUITests/SettingsWindowPagesTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>每个 <code>PageIdentifier</code> 都要有对应的页面</td><td>打开没注册的页面不会报错</td><td class="numeric">4</td></tr>
       <tr><td><code>SettingsUI/SettingsWindowController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>注册新页，图标 <code>slider.horizontal.3</code></td><td>图标与侧栏按钮一致</td><td class="numeric">4</td></tr>
-      <tr><td>根与 <code>RuntimeViewerUsingAppKit/</code> 的 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为；两种关弹窗的写法</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
+      <tr><td>根与 <code>RuntimeViewerUsingAppKit/</code> 的 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为；两种关弹窗的写法；弹窗大小按内容量</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
     </tbody>
   </table>
   </div>
@@ -692,7 +694,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     </tbody>
   </table>
   </div>
-  <p>审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。没做的验证：弹窗与设置页没有在屏幕上看过；官方配置的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时。</p>
+  <p>审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。用户看过弹窗，发现最后一行上下太空，已修（自审记录 FSG.14）。没做的验证：设置页没有在屏幕上看过；官方配置的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时。</p>
   <h3>后续项</h3>
   <p>iOS / visionOS 的 Filter Scope：对象列表先要有按钮与弹窗，再开放设置页。</p>
 </section>
@@ -712,6 +714,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">2026-12-25</td><td>Accepted</td><td>用户批准，开始实现。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>实现时的可选工序：带验收；不交给 subagent，不并行</td><td>只有五步，改动都在已读过的代码里。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>实现完成，待用户看过后收尾</td><td>文档同批更新，不另写使用指南或实现说明。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>弹窗大小改按内容本身量</td><td>用户看界面时发现最后一行太空：多出的是藏掉的两行的高度。否了「只让按钮行贴紧」：多出的高度会挪到别的行。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>迁移标记存进设置，不放 user defaults</td><td>审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的</td><td>Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。</td></tr>
     </tbody>

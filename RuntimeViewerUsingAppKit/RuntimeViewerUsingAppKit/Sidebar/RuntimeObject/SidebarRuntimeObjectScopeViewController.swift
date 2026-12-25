@@ -78,6 +78,37 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
     /// segmented control.
     private static let contentWidth: CGFloat = 340
 
+    private static let contentInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+
+    private lazy var headerStack = VStackView(distribution: .fill, alignment: .fill, spacing: 2) {
+        titleLabel
+        imageNameLabel
+    }
+
+    private lazy var kindStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
+        kindHeaderLabel
+        for group in RuntimeObjectScope.KindGroup.allCases {
+            groupRows[group]!
+        }
+    }
+
+    private lazy var contentStack = VStackView(distribution: .fill, alignment: .fill, spacing: 14) {
+        headerStack
+        suspensionRow
+        Divider()
+            .box
+            .size(height: 1)
+        kindStack
+        propertySeparator
+            .box
+            .size(height: 1)
+        propertyStack
+        Divider()
+            .box
+            .size(height: 1)
+        buttonBar
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -85,41 +116,12 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
         configureKindSection()
         configurePropertySection()
 
-        let kindStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
-            kindHeaderLabel
-            for group in RuntimeObjectScope.KindGroup.allCases {
-                groupRows[group]!
-            }
-        }
-
-        let headerStack = VStackView(distribution: .fill, alignment: .fill, spacing: 2) {
-            titleLabel
-            imageNameLabel
-        }
-
-        let contentStack = VStackView(distribution: .fill, alignment: .fill, spacing: 14) {
-            headerStack
-            suspensionRow
-            Divider()
-                .box
-                .size(height: 1)
-            kindStack
-            propertySeparator
-                .box
-                .size(height: 1)
-            propertyStack
-            Divider()
-                .box
-                .size(height: 1)
-            buttonBar
-        }
-
         view.hierarchy {
             contentStack
         }
 
         contentStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16))
+            make.edges.equalToSuperview().inset(Self.contentInsets)
         }
 
         // Constrain width so the row layouts (which depend on label
@@ -129,7 +131,13 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
             make.width.equalTo(Self.contentWidth)
         }
 
-        preferredContentSize = view.fittingSize
+        preferredContentSize = fittingContentSize()
+    }
+
+    /// The size of the rows showing, measured on their stack: `view.fittingSize` would keep the height of every row
+    /// hidden since `preferredContentSize` was first set (`fittingSize(insetBy:)`).
+    private func fittingContentSize() -> NSSize {
+        contentStack.box.fittingSize(insetBy: Self.contentInsets)
     }
 
     private func configureHeader() {
@@ -213,7 +221,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
                 guard let self else { return }
                 suspensionRow.isHidden = !isSuspended
                 view.layoutSubtreeIfNeeded()
-                preferredContentSize = view.fittingSize
+                preferredContentSize = fittingContentSize()
             }
             .disposed(by: rx.disposeBag)
 
@@ -227,7 +235,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
                 //    AppKit treat it as an animator-proxy alpha fade and
                 //    leaves NSStackView's `detachesHiddenViews` mechanism
                 //    in the OLD arrangement until the animation completes
-                //    — so `view.fittingSize` keeps returning the
+                //    — so `fittingContentSize()` keeps returning the
                 //    pre-collapse size and the popover never shrinks.
                 //    Synchronous assignment lets NSStackView re-arrange
                 //    immediately, so the layout pass below reads the
@@ -236,7 +244,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
                     row.applyDisclosureState()
                 }
                 self.view.layoutSubtreeIfNeeded()
-                let newSize = self.view.fittingSize
+                let newSize = self.fittingContentSize()
 
                 // 2. Animate the popover resize. Plain NSPopover (now
                 //    that the VC is a regular NSViewController) observes
@@ -281,7 +289,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
         for propertyRow in propertyRows {
             propertyRow.apply(scope: scope, isOverridden: overriddenItems.contains(.property(propertyRow.property)))
         }
-        preferredContentSize = view.fittingSize
+        preferredContentSize = fittingContentSize()
     }
 
     /// The button beside an overridden row's title, hidden until the row is.
