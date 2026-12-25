@@ -488,7 +488,7 @@ case dismissScope
      - 旧文件里坏掉的一条不影响其余条目
      - 只改 `filterScope` 也会存盘
    - 验收：`queued-build swift test … --filter RuntimeViewerSettingsTests` → 退出码 0；另用本机那份旧文件的副本跑迁移测试 → 得到 1 条覆盖，含 Defined in Swift 的 Exclude
-   - 证据：（实现时填）
+   - 证据：`swift test --filter RuntimeViewerSettingsTests` 退出码 0，144 条通过。用本机旧文件的副本跑 `fileOfAnEarlierBuildMigrates`，得到 `migrated My Mac AppKit: ["C = Hidden", "Defined in Swift = Exclude"]`，与旧文件内容一致。
 2. **侧栏页面、弹窗 ViewModel 与路由** —— 标步骤 2 的行。弹窗界面这一步只做能编过的最小改动：Reset 接到 `revertAll`
    - 依赖：步骤 1
    - 行为：
@@ -502,7 +502,7 @@ case dismissScope
      - Global Scope… 先关弹窗再触发打开设置页的路由（页面在步骤 4 注册）
      - Match Case 照旧对所有镜像记住
    - 验收：`queued-build swift test … --filter RuntimeViewerAppCoreTests` 中侧栏与 Scope 相关套件 → 退出码 0；macOS App 编过
-   - 证据：（实现时填）
+   - 证据：侧栏、弹窗 ViewModel 与 Scope 相关套件在 AppCore 全量里全部通过。`RuntimeViewer macOS`（开源 workspace，Debug）编译退出码 0。
 3. **弹窗界面** —— 标步骤 3 的行
    - 依赖：步骤 2
    - 行为：
@@ -513,7 +513,7 @@ case dismissScope
      - 没有覆盖时 Revert All 不可点
      - 暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变
    - 验收：macOS App 编过；要你看：弹窗的平时、有覆盖、暂停三种状态
-   - 证据：（实现时填）
+   - 证据：`RuntimeViewer macOS` 编译退出码 0。要你看：弹窗平时、有覆盖、暂停三种状态，以及还原按钮是否紧跟在种类标题后面。
 4. **设置页** —— 标步骤 4 的行
    - 依赖：步骤 1
    - 行为：
@@ -522,21 +522,29 @@ case dismissScope
      - Image Overrides 按 engine、再按镜像名排序，可逐项还原或整条删除
      - 从弹窗点 Global Scope… 落在这一页
    - 验收：macOS App 编过；要你看：设置页改一项全局，侧栏列表立即跟着变
-   - 证据：（实现时填）
+   - 证据：`RuntimeViewer macOS` 编译退出码 0；`SettingsWindowPagesTests` 通过。要你看：混合状态的复选框、Image Overrides 列表，改一项全局后侧栏列表立即变化。
 
 C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— 依赖：步骤 2、3、4
    - 验收：`RuntimeViewerPackages` 的 Settings、AppCore、AppUI 三个测试 target 跑完，红的只有已知清单里的；macOS 与 iOS App 都编过；要你看：全局排除 Not Exported → 换几个镜像都生效 → 其中一个覆盖成 Any → 设置页列出它 → 删除后恢复过滤
-   - 证据：（实现时填）
+   - 证据：Settings 144 条、AppCore 1339 条、AppUI 337 条跑完。AppCore 全量有 6 条等待超时，所在的 5 个套件单独跑全过；AppUI 只红 `TitleActivityIndicatorTests` 悬停副标题一条，改动前就红。`RuntimeViewer macOS` 与 `RuntimeViewer iOS` 编译退出码 0。要你看：上面那串操作。
 
 5. **文档** —— 标步骤 5 的行
    - 依赖：C1
    - 行为：Wiki、术语表与规则里不再出现 `RuntimeObjectScopeMemory` 与旧文件；Troubleshooting 说明全局 Scope 也会挡住对象
    - 验收：全仓搜索 `RuntimeObjectScopeMemory`、`runtimeObjectScopesByEngineAndImagePath` → 只剩提案、迁移代码与它的测试
-   - 证据：（实现时填）
+   - 证据：全仓搜索两个旧名字，只命中提案（本份与已落地的几份）、`Settings+FilterScopeSettings.swift` 的说明与 `Settings.swift` 的迁移代码。
 
 ## 实测结果
 
-实现后填写。
+| 验证 | 结果 |
+|---|---|
+| `RuntimeViewerSettingsTests` | 144 条全过 |
+| `RuntimeViewerAppCoreTests` 全量 | 1339 条，6 条等待超时；所在的 5 个套件单独跑全过 |
+| `RuntimeViewerAppUITests` 全量 | 337 条，1 条失败：`TitleActivityIndicatorTests` 悬停副标题，改动前就红 |
+| `RuntimeViewer macOS`、`RuntimeViewer iOS`（开源 workspace，Debug） | 都编过 |
+| 本机旧文件的副本迁移 | AppKit 一条：C = Hidden、Defined in Swift = Exclude，与旧文件一致 |
+
+审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。没做的验证：弹窗与设置页没有在屏幕上看过；官方配置（带私有包）的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
 
 ## 后续项
 
@@ -556,3 +564,4 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | 实现时的可选工序：带验收；不交给 subagent，不并行 | 只有五步，改动都在已读过的代码里。 |
 | 2026-12-25 | 迁移标记存进设置，不放 user defaults | 审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。 |
 | 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |
+| 2026-12-25 | 实现完成，待用户看过后收尾 | 文档同批更新：Wiki 三页、术语表「镜像覆盖」、两份 `AGENTS.md`、`README.md`、自审记录。不另写使用指南或实现说明：用法在 Wiki，解析规则在 `Settings.FilterScopeSettings` 的文档注释里。 |
