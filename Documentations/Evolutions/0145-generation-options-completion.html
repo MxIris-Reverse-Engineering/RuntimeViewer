@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</title>
+<title>0145 - 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -178,13 +178,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0145</span></p>
+  <h1><span class="proposal-number">0145</span> 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-generation-options-completion.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0145-generation-options-completion.md</code></dd></div>
   </dl>
 </header>
 <nav class="toc" aria-label="目录"><ol><li><a href="#summary">摘要</a></li><li><a href="#motivation">动机</a></li><li><a href="#proposal">提议方案</a></li><li><a href="#architecture">架构图</a></li><li><a href="#interface">界面原型图</a></li><li><a href="#map">改动地图</a></li><li><a href="#impact">影响</a></li><li><a href="#steps">落地步骤</a></li><li><a href="#results">实测结果</a></li><li><a href="#follow-ups">后续项</a></li><li><a href="#design">详细设计</a></li><li><a href="#research">前期调研</a></li><li><a href="#log">决策日志</a></li></ol></nav>
@@ -276,7 +276,7 @@ case number(Number)      // keyPath, range, step; set(_:in:) clamps to the range
 <section id="log">
 <h2>决策日志</h2>
 <details><summary>按日期</summary><div class="details-body">
-<div class="table-wrap"><table><thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead><tbody><tr><td class="numeric">2026-12-25</td><td>Created as Draft</td><td>查看 C++ 成员地址时发现开关藏在 ObjC 组里，并要求把 swift-section 的选项补齐；两件事改同一处，合成一份。</td></tr><tr><td class="numeric">2026-12-25</td><td>C++ 地址用独立选项，不再跟 ObjC</td><td>用户在「独立选项」「独立选项加标签样式」「不改代码」里选定；推翻 0103「共用 <code>addMethodIMPAddressComments</code> 足够」的判断，因为实际用时找不到它。</td></tr><tr><td class="numeric">2026-12-25</td><td>7 个 Swift 选项全加</td><td>用户选定；文件头注释与补充 apinotes 不搬，理由见「非目标」。</td></tr><tr><td class="numeric">2026-12-25</td><td>旧设置不把 ObjC 选项的值带给 C++</td><td>两者从此独立，带过去只对开着 ObjC 选项的人有用，却要为一个布尔值写迁移。</td></tr><tr><td class="numeric">2026-12-25</td><td>可选工序都没用</td><td>改动小，方案没有技术未知。</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead><tbody><tr><td class="numeric">2026-12-25</td><td>Created as Draft</td><td>查看 C++ 成员地址时发现开关藏在 ObjC 组里，并要求把 swift-section 的选项补齐；两件事改同一处，合成一份。</td></tr><tr><td class="numeric">2026-12-25</td><td>C++ 地址用独立选项，不再跟 ObjC</td><td>用户在「独立选项」「独立选项加标签样式」「不改代码」里选定；推翻 0103「共用 <code>addMethodIMPAddressComments</code> 足够」的判断，因为实际用时找不到它。</td></tr><tr><td class="numeric">2026-12-25</td><td>7 个 Swift 选项全加</td><td>用户选定；文件头注释与补充 apinotes 不搬，理由见「非目标」。</td></tr><tr><td class="numeric">2026-12-25</td><td>旧设置不把 ObjC 选项的值带给 C++</td><td>两者从此独立，带过去只对开着 ObjC 选项的人有用，却要为一个布尔值写迁移。</td></tr><tr><td class="numeric">2026-12-25</td><td>可选工序都没用</td><td>改动小，方案没有技术未知。</td></tr><tr><td class="numeric">2026-12-25</td><td>Implemented</td><td>用户批准收尾，随 v3.1.0-beta.1 发布。界面还没有人看过，用户同意有问题在后面的 beta 里修。不另写指南：用法在 Wiki；没有新术语。</td></tr></tbody></table></div>
 </div></details>
 </section>
 </main>
