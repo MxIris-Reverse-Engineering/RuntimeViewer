@@ -429,7 +429,7 @@ class IOSurfaceRoot : public IOService {
      - 析构函数显示当前类的名字
      - 开源构建照常编译，不含任何相关入口
    - 验收：`runtime-viewer-cli interface IOSurfaceRoot --source kernel --image com.apple.iokit.IOSurface` → 除 `= 0` 与 `= delete` 外没有 `/* unnamed */`；RuntimeViewerCore 两种配置（带与不带 trait）的测试退出码均为 0
-   - 证据：RuntimeViewerCore 官方配置全套 1,555 项、开源配置相关 151 项，退出码均为 0；其中 `hostKernelCacheCrossKextNavigationAndInspection` 查本机 `IOSurfaceRoot` 没有非纯虚的无名槽位，`strippedKernelCachePrintsInferredMethodNames` 查 iOS 的 `IOSurfaceRoot` 印出 `virtual ~IOSurfaceRoot()`、没有 `/* unnamed */`。CLI 未单独实跑，两条测试走的是同一个引擎接口
+   - 证据：验收里的命令退出码 0，387 行，除 `= 0` 与 `= delete` 外的 `/* unnamed */` 为 0 处；RuntimeViewerCore 官方配置全套 1,555 项、开源配置相关 242 项，退出码均为 0；其中 `hostKernelCacheCrossKextNavigationAndInspection` 查本机 `IOSurfaceRoot` 没有非纯虚的无名槽位，`strippedKernelCachePrintsInferredMethodNames` 查 iOS 的 `IOSurfaceRoot` 印出 `virtual ~IOSurfaceRoot()`、没有 `/* unnamed */`
 
 C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
    - 验收：要你看：用本机编的 App 打开 iOS 内核缓存，点 `com.apple.iokit.IOSurface` 的 `IOSurfaceRoot` → 虚函数有名字，头部有说明；切到 My Mac (Kernel)，`com.apple.kernel` 的类比现在多
@@ -449,7 +449,8 @@ C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
 - **名字的可靠程度**：对照表里 26,185 个名字，26,026 个（99.4%）的哈希与 PAC 值一致；其余 159 个没有这层验证；抽查的几条是由没有虚表的抽象父类声明、由本类实现的方法，类名写的是实现它的类。
 - **耗时**（release 构建）：首次打开 iOS 内核缓存多 5.4 秒，之后多 0.1 秒。
 - **内存**：首次生成对照表时峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。
-- **测试**：MachOKernelCache 全套 65 项、MachOKitExtensions 全套、RuntimeViewerCore 官方配置全套 1,555 项与开源配置相关 151 项都通过。RuntimeViewerCore 有 2 个 known issue，`next` 上就有。
+- **测试**（用已发布的 MachOKitExtensions 3.12.0）：MachOKernelCache 全套 65 项，RuntimeViewerCore 官方配置全套 1,555 项、开源配置相关 242 项，命令行工具官方配置全套 181 项，都通过。RuntimeViewerCore 有 2 个 known issue，`next` 上就有。官方配置用的是 swift-disassembler `a6704c31`。
+- **命令行工具**：步骤 5 验收里的那条命令实跑通过，`IOSurfaceRoot` 没有漏名的方法。
 - **App**：合并后的代码由用户用 Local 工作区编译运行过。
 
 ## 后续项
@@ -480,5 +481,5 @@ C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
 | 2026-12-25 | 对照表读取失败后，同一进程里不重试 | 每个镜像都会问一次对照表，不记住失败会反复重试几百次；裁决见 `KCN.2`。 |
 | 2026-12-25 | 实现完成，待用户看过后收尾 | 剩检查点 C1 要在 App 里看，以及 MachOKitExtensions 发版后抬依赖下限。 |
 | 2026-12-25 | MachOKitExtensions 发 3.12.0 | 用户批准。只新增接口，按语义化版本升中间一位；MachOKernelCache 与 RuntimeViewerCore 的下限都抬到它。 |
-| 2026-12-25 | swift-disassembler 等不相关的依赖不跟着升 | 它的 `main` 比钉住的版本多一千多个提交，与本提案无关，要单独验证。 |
+| 2026-12-25 | swift-disassembler 等不相关的依赖不跟着升 | 它的 `main` 比钉住的版本多一千多个提交，与本提案无关，要单独验证。`next` 的交叉引用代码在本提案合入前就已经要用它的新版，官方的 Debug 与 Distribution 工作区要等它升上去才编得过。 |
 | 2026-12-25 | Implemented | 用户批准收尾，落地为 0144。不另写使用指南或实现说明：用法在用户手册，取名规则在 MachOKitExtensions 的 `SymbolIndex.md`、`CPlusPlusClasses.md` 与代码的文档注释里。没有要登记的术语。后续项登记进提案索引的「暂缓的后续项」。 |
