@@ -1,0 +1,2440 @@
+# Relationship baseline: swift anchors, images loaded in the test process.
+# The format is described in RelationshipBaselineTests.swift.
+# Images: libobjc.A.dylib, Foundation, AppKit, SwiftUICore, SwiftUI
+# macOS build: 26B131
+
+## ancestors | swiftClass AppKit.NSScrollPocket AppKit
+swiftClass 6AppKit14NSScrollPocketC AppKit
+  swiftProtocol 6AppKit35NSScrollPocketViewAppearanceManagerC0D0P AppKit
+  objcClass NSView AppKit
+    objcProtocol NSAppearanceCustomizationInternal AppKit
+      objcProtocol NSAppearanceCustomization AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSISVariableDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSLayoutItem AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSISEngineDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAKLayoutItem AppKit
+      objcProtocol NSLayoutItem AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSLayoutSpacingItem AppKit
+    objcProtocol _NSDisplayLinkInfoProvider AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol _NSDisplayLinkCreatingWithOptions AppKit
+    objcProtocol NSScrollPocketElement AppKit
+    objcProtocol CALayerDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAnimatablePropertyContainer AppKit
+    objcProtocol NSUserInterfaceItemIdentification AppKit
+    objcProtocol NSDraggingDestination AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAppearanceCustomization AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibilityElement AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibility AppKit
+      objcProtocol NSObject AppKit
+    objcClass NSResponder AppKit
+      objcProtocol _NSQuickActionItemSource AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSPersistentUIEncodable AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSUIActivityProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProviderContainer AppKit
+        objcProtocol NSTouchBarProvider AppKit
+          objcProtocol NSObject AppKit
+      objcProtocol NSDynamicPropertyContainer AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSCoding AppKit
+      objcClass NSObject libobjc.A.dylib
+        objcProtocol NSObject libobjc.A.dylib
+
+## descendants | swiftClass AppKit.NSScrollPocket AppKit
+swiftClass 6AppKit14NSScrollPocketC AppKit
+
+## direct subclasses | swiftClass AppKit.NSScrollPocket AppKit
+
+## superclass chain | swiftClass AppKit.NSScrollPocket AppKit
+objcClass NSView AppKit
+objcClass NSResponder AppKit
+objcClass NSObject libobjc.A.dylib
+
+## hierarchy | swiftClass AppKit.NSScrollPocket AppKit
+NSScrollPocket
+NSView
+NSResponder
+NSObject
+
+## counterpart | swiftClass AppKit.NSScrollPocket AppKit
+objcClass NSScrollPocket AppKit
+
+## ancestors | swiftClass SwiftUI.AppKitWindow SwiftUI
+swiftClass 7SwiftUI12AppKitWindowC SwiftUI
+  swiftProtocol 7SwiftUI21PlatformManagedWindowP SwiftUI
+  swiftProtocol 7SwiftUI25PlatformBarBackgroundHostP SwiftUI
+  objcClass NSWindow AppKit
+    objcProtocol NSAppearanceCustomizationInternal AppKit
+      objcProtocol NSAppearanceCustomization AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSISEngineDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSWindowScrollPocketElementProviding AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol _NSDisplayLinkInfoProvider AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol _NSDisplayLinkCreatingWithOptions AppKit
+    objcProtocol NSViewRoot AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSGestureRecognizerDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol WMWindowDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSTouchBarProviderContainer AppKit
+      objcProtocol NSTouchBarProvider AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSKVOForwarding AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAnimatablePropertyContainer AppKit
+    objcProtocol NSMenuItemValidation AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSUserInterfaceValidations AppKit
+    objcProtocol NSUserInterfaceItemIdentification AppKit
+    objcProtocol NSAppearanceCustomization AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibilityElement AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibility AppKit
+      objcProtocol NSObject AppKit
+    objcClass NSResponder AppKit
+      objcProtocol _NSQuickActionItemSource AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSPersistentUIEncodable AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSUIActivityProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProviderContainer AppKit
+        objcProtocol NSTouchBarProvider AppKit
+          objcProtocol NSObject AppKit
+      objcProtocol NSDynamicPropertyContainer AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSCoding AppKit
+      objcClass NSObject libobjc.A.dylib
+        objcProtocol NSObject libobjc.A.dylib
+
+## descendants | swiftClass SwiftUI.AppKitWindow SwiftUI
+swiftClass 7SwiftUI12AppKitWindowC SwiftUI
+  swiftClass 7SwiftUI14_TestAppWindowC SwiftUI
+
+## direct subclasses | swiftClass SwiftUI.AppKitWindow SwiftUI
+swiftClass 7SwiftUI14_TestAppWindowC SwiftUI
+
+## superclass chain | swiftClass SwiftUI.AppKitWindow SwiftUI
+objcClass NSWindow AppKit
+objcClass NSResponder AppKit
+objcClass NSObject libobjc.A.dylib
+
+## hierarchy | swiftClass SwiftUI.AppKitWindow SwiftUI
+AppKitWindow
+NSWindow
+NSResponder
+NSObject
+
+## counterpart | swiftClass SwiftUI.AppKitWindow SwiftUI
+objcClass _TtC7SwiftUI12AppKitWindow SwiftUI
+
+## ancestors | swiftClass AppKit._MultiShadowLayer AppKit
+swiftClass 6AppKit17_MultiShadowLayerC AppKit
+  class __C.CALayer -
+
+## descendants | swiftClass AppKit._MultiShadowLayer AppKit
+swiftClass 6AppKit17_MultiShadowLayerC AppKit
+
+## direct subclasses | swiftClass AppKit._MultiShadowLayer AppKit
+
+## superclass chain | swiftClass AppKit._MultiShadowLayer AppKit
+class CALayer -
+objcClass NSObject libobjc.A.dylib
+
+## hierarchy | swiftClass AppKit._MultiShadowLayer AppKit
+_MultiShadowLayer
+CALayer
+NSObject
+
+## counterpart | swiftClass AppKit._MultiShadowLayer AppKit
+objcClass _TtC6AppKit17_MultiShadowLayer AppKit
+
+## ancestors | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+swiftClass 7SwiftUI26DefaultLayoutViewResponderC SwiftUICore
+  swiftClass 7SwiftUI18MultiViewResponderC SwiftUICore
+    swiftClass 7SwiftUI13ViewResponderC SwiftUICore
+      protocol Swift.CustomStringConvertible -
+      swiftProtocol 7SwiftUI32CustomRecursiveStringConvertibleP SwiftUICore
+      swiftClass 7SwiftUI13ResponderNodeC SwiftUICore
+
+## descendants | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+swiftClass 7SwiftUI26DefaultLayoutViewResponderC SwiftUICore
+  swiftClass 7SwiftUI25AllowsHitTestingResponder33_0DA0B6FBFACBDA8275B06C3CD0F4D8CALLC SwiftUICore
+  swiftClass 7SwiftUI37AllowsWindowActivationEventsResponderC SwiftUI
+  swiftClass 7SwiftUI21ContentShapeResponder33_36645DA30033B64FE4688414CD311B7ELLC SwiftUICore
+  swiftClass 7SwiftUI20ContextMenuResponderC SwiftUI
+  swiftClass 7SwiftUI25DefaultFocusViewResponder33_1F8B69996BE941D510140AD6558D8844LLC SwiftUI
+  swiftClass 7SwiftUI11DisplayListVAAE19HostedViewResponderC SwiftUI
+  swiftClass 7SwiftUI21DragLocationResponderC SwiftUI
+  swiftClass 7SwiftUI29DragReorderableChildResponder33_1B0CD5E46D60A3CA175732DDA089171CLLC SwiftUI
+  swiftClass 7SwiftUI22FocusableViewResponderC SwiftUI
+  swiftClass 7SwiftUI28FocusEffectDelegateResponderC SwiftUI
+  swiftClass 7SwiftUI24FocusEventProxyResponder33_220887A402CE7023D01D5BCC1E080716LLC SwiftUI
+  swiftClass 7SwiftUI27FocusNamespaceViewResponderC SwiftUI
+  swiftClass 7SwiftUI21FocusSectionResponderC SwiftUI
+  swiftClass 7SwiftUI26FocusStateBindingResponderC SwiftUI
+  swiftClass 7SwiftUI25GestureComponentResponderC SwiftUICore
+  swiftClass 7SwiftUI39GestureRecognizerRepresentableResponder33_F04ABA37320D66C9A8699DF661ABE5FFLLC SwiftUI
+  swiftClass 7SwiftUI16GestureResponder33_9DF46B4E935FF03A55FF3DDFB0B1FF2BLLC SwiftUICore
+  swiftClass 7SwiftUI20GlassEffectResponder08_3DF70D9G23D7473F4D189A049B764CFEFLLC SwiftUICore
+  swiftClass 7SwiftUI23HitTestBindingResponder33_D16C83991EAE21A87411739F6DC01498LLC SwiftUICore
+  swiftClass 7SwiftUI14HoverResponderC SwiftUI
+  swiftClass 7SwiftUI20OpacityViewResponder33_34FFA2034B9AD53E0463E3971529C5A1LLC SwiftUICore
+  swiftClass 7SwiftUI21PencilEventsResponderC SwiftUI
+  swiftClass 7SwiftUI16PointerResponderC SwiftUI
+  swiftClass 7SwiftUI29ReorderableContainerResponderC SwiftUI
+  swiftClass 7SwiftUI24ReorderableItemResponderC SwiftUI
+  swiftClass 7SwiftUI26ResetContentShapeResponder33_203CC31D4AADDE6D84C114C18B40747CLLC SwiftUICore
+  swiftClass 7SwiftUI35RevealInteractionContainerResponderC SwiftUI
+  swiftClass 7SwiftUI26RootEntityGestureResponderC SwiftUI
+  swiftClass 7SwiftUI19ScrollViewResponder33_82EFBFF660266D0B9A51D97979C8390ALLC SwiftUI
+  swiftClass 7SwiftUI25SpringLoadedViewResponderC SwiftUI
+  swiftClass 7SwiftUI16TooltipResponderC SwiftUI
+
+## direct subclasses | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+swiftClass 7SwiftUI25AllowsHitTestingResponder33_0DA0B6FBFACBDA8275B06C3CD0F4D8CALLC SwiftUICore
+swiftClass 7SwiftUI37AllowsWindowActivationEventsResponderC SwiftUI
+swiftClass 7SwiftUI21ContentShapeResponder33_36645DA30033B64FE4688414CD311B7ELLC SwiftUICore
+swiftClass 7SwiftUI20ContextMenuResponderC SwiftUI
+swiftClass 7SwiftUI25DefaultFocusViewResponder33_1F8B69996BE941D510140AD6558D8844LLC SwiftUI
+swiftClass 7SwiftUI11DisplayListVAAE19HostedViewResponderC SwiftUI
+swiftClass 7SwiftUI21DragLocationResponderC SwiftUI
+swiftClass 7SwiftUI29DragReorderableChildResponder33_1B0CD5E46D60A3CA175732DDA089171CLLC SwiftUI
+swiftClass 7SwiftUI22FocusableViewResponderC SwiftUI
+swiftClass 7SwiftUI28FocusEffectDelegateResponderC SwiftUI
+swiftClass 7SwiftUI24FocusEventProxyResponder33_220887A402CE7023D01D5BCC1E080716LLC SwiftUI
+swiftClass 7SwiftUI27FocusNamespaceViewResponderC SwiftUI
+swiftClass 7SwiftUI21FocusSectionResponderC SwiftUI
+swiftClass 7SwiftUI26FocusStateBindingResponderC SwiftUI
+swiftClass 7SwiftUI25GestureComponentResponderC SwiftUICore
+swiftClass 7SwiftUI39GestureRecognizerRepresentableResponder33_F04ABA37320D66C9A8699DF661ABE5FFLLC SwiftUI
+swiftClass 7SwiftUI16GestureResponder33_9DF46B4E935FF03A55FF3DDFB0B1FF2BLLC SwiftUICore
+swiftClass 7SwiftUI20GlassEffectResponder08_3DF70D9G23D7473F4D189A049B764CFEFLLC SwiftUICore
+swiftClass 7SwiftUI23HitTestBindingResponder33_D16C83991EAE21A87411739F6DC01498LLC SwiftUICore
+swiftClass 7SwiftUI14HoverResponderC SwiftUI
+swiftClass 7SwiftUI20OpacityViewResponder33_34FFA2034B9AD53E0463E3971529C5A1LLC SwiftUICore
+swiftClass 7SwiftUI21PencilEventsResponderC SwiftUI
+swiftClass 7SwiftUI16PointerResponderC SwiftUI
+swiftClass 7SwiftUI29ReorderableContainerResponderC SwiftUI
+swiftClass 7SwiftUI24ReorderableItemResponderC SwiftUI
+swiftClass 7SwiftUI26ResetContentShapeResponder33_203CC31D4AADDE6D84C114C18B40747CLLC SwiftUICore
+swiftClass 7SwiftUI35RevealInteractionContainerResponderC SwiftUI
+swiftClass 7SwiftUI26RootEntityGestureResponderC SwiftUI
+swiftClass 7SwiftUI19ScrollViewResponder33_82EFBFF660266D0B9A51D97979C8390ALLC SwiftUI
+swiftClass 7SwiftUI25SpringLoadedViewResponderC SwiftUI
+swiftClass 7SwiftUI16TooltipResponderC SwiftUI
+
+## superclass chain | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+swiftClass 7SwiftUI18MultiViewResponderC SwiftUICore
+swiftClass 7SwiftUI13ViewResponderC SwiftUICore
+swiftClass 7SwiftUI13ResponderNodeC SwiftUICore
+
+## hierarchy | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+DefaultLayoutViewResponder
+MultiViewResponder
+ViewResponder
+ResponderNode
+Swift._SwiftObject
+
+## counterpart | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+objcClass _TtC7SwiftUI26DefaultLayoutViewResponder SwiftUICore
+
+## ancestors | swiftClass AppKit.IncrementalUpdateAction AppKit
+swiftClass 6AppKit23IncrementalUpdateActionC AppKit
+  swiftProtocol 6AppKit13TrustedActionP AppKit
+    swiftProtocol 6AppKit9AnyActionP AppKit
+      protocol Swift.Decodable -
+      protocol Swift.Encodable -
+  swiftProtocol 6AppKit9AnyActionP AppKit
+    protocol Swift.Decodable -
+    protocol Swift.Encodable -
+  protocol Swift.Decodable -
+  protocol Swift.Encodable -
+
+## descendants | swiftClass AppKit.IncrementalUpdateAction AppKit
+swiftClass 6AppKit23IncrementalUpdateActionC AppKit
+  swiftClass 6AppKit16UpdateMenuActionC AppKit
+  swiftClass 6AppKit22UpdateMenuRecordActionC AppKit
+
+## direct subclasses | swiftClass AppKit.IncrementalUpdateAction AppKit
+swiftClass 6AppKit16UpdateMenuActionC AppKit
+swiftClass 6AppKit22UpdateMenuRecordActionC AppKit
+
+## superclass chain | swiftClass AppKit.IncrementalUpdateAction AppKit
+
+## hierarchy | swiftClass AppKit.IncrementalUpdateAction AppKit
+
+## counterpart | swiftClass AppKit.IncrementalUpdateAction AppKit
+
+## ancestors | swiftClass AppKit.UpdateMenuAction AppKit
+swiftClass 6AppKit16UpdateMenuActionC AppKit
+  swiftClass 6AppKit23IncrementalUpdateActionC AppKit
+    swiftProtocol 6AppKit13TrustedActionP AppKit
+      swiftProtocol 6AppKit9AnyActionP AppKit
+        protocol Swift.Decodable -
+        protocol Swift.Encodable -
+    swiftProtocol 6AppKit9AnyActionP AppKit
+      protocol Swift.Decodable -
+      protocol Swift.Encodable -
+    protocol Swift.Decodable -
+    protocol Swift.Encodable -
+
+## descendants | swiftClass AppKit.UpdateMenuAction AppKit
+swiftClass 6AppKit16UpdateMenuActionC AppKit
+
+## direct subclasses | swiftClass AppKit.UpdateMenuAction AppKit
+
+## superclass chain | swiftClass AppKit.UpdateMenuAction AppKit
+swiftClass 6AppKit23IncrementalUpdateActionC AppKit
+
+## hierarchy | swiftClass AppKit.UpdateMenuAction AppKit
+UpdateMenuAction
+IncrementalUpdateAction
+Swift._SwiftObject
+
+## counterpart | swiftClass AppKit.UpdateMenuAction AppKit
+
+## ancestors | swiftClass SwiftUI.AnyLocation SwiftUICore
+swiftClass 7SwiftUI11AnyLocationC SwiftUICore
+  protocol Swift.Equatable -
+  swiftClass 7SwiftUI15AnyLocationBaseC SwiftUICore
+
+## descendants | swiftClass SwiftUI.AnyLocation SwiftUICore
+swiftClass 7SwiftUI11AnyLocationC SwiftUICore
+  swiftClass 7SwiftUI31AccessibilityFocusStoreLocationC SwiftUI
+  swiftClass 7SwiftUI18FocusStoreLocationC SwiftUI
+  swiftClass 7SwiftUI11LocationBoxC SwiftUICore
+  swiftClass 7SwiftUI18StoredLocationBaseC SwiftUICore
+    swiftClass 7SwiftUI18ObservableLocationC SwiftUICore
+    swiftClass 7SwiftUI14StoredLocationC SwiftUICore
+
+## direct subclasses | swiftClass SwiftUI.AnyLocation SwiftUICore
+swiftClass 7SwiftUI31AccessibilityFocusStoreLocationC SwiftUI
+swiftClass 7SwiftUI18FocusStoreLocationC SwiftUI
+swiftClass 7SwiftUI11LocationBoxC SwiftUICore
+swiftClass 7SwiftUI18StoredLocationBaseC SwiftUICore
+
+## superclass chain | swiftClass SwiftUI.AnyLocation SwiftUICore
+swiftClass 7SwiftUI15AnyLocationBaseC SwiftUICore
+
+## hierarchy | swiftClass SwiftUI.AnyLocation SwiftUICore
+
+## counterpart | swiftClass SwiftUI.AnyLocation SwiftUICore
+
+## ancestors | swiftClass SwiftUI.NSHostingView SwiftUI
+swiftClass 7SwiftUI13NSHostingViewC SwiftUI
+  swiftProtocol 7SwiftUI11PPTTestHostP SwiftUI
+  swiftProtocol 7SwiftUI19HostingViewProtocolP SwiftUI
+  swiftProtocol 7SwiftUI15SheetBridgeHostP SwiftUI
+  swiftProtocol 7SwiftUI16RootRendererHost33_72F61A03E62F0A97E0761B990CF02152LLP SwiftUI
+    swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
+      swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+      swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+        swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+          swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI19FocusBridgeProviderP SwiftUI
+  swiftProtocol 7SwiftUI36ManagedSubviewsInsertingPlatformViewP SwiftUI
+    swiftProtocol 7SwiftUI31AuxiliaryHitTestingPlatformViewP SwiftUI
+  swiftProtocol 7SwiftUI31AuxiliaryHitTestingPlatformViewP SwiftUI
+  swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
+    swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+    swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+      swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+        swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+  swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+    swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+    swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+      swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI9FocusHostP SwiftUI
+    swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
+      swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+      swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+        swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+          swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI20PlatformItemListHostP SwiftUI
+  swiftProtocol 7SwiftUI17AccessibilityHostP SwiftUI
+  swiftProtocol 7SwiftUI14EventGraphHostP SwiftUICore
+  swiftProtocol 7SwiftUI16WindowLayoutHostP SwiftUI
+  swiftProtocol 7SwiftUI16SceneStorageHostP SwiftUICore
+  swiftProtocol 7SwiftUI21RootTransformProviderP SwiftUICore
+  swiftProtocol 7SwiftUI23ViewGraphRenderObserverP SwiftUICore
+  swiftProtocol 7SwiftUI23ViewGraphRenderDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI8TestHostP SwiftUICore
+    swiftProtocol 7SwiftUI14_BenchmarkHostP SwiftUICore
+  swiftProtocol 7SwiftUI14_BenchmarkHostP SwiftUICore
+  swiftProtocol 7SwiftUI27EventBindingManagerDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI26RootContainerShapeProviderP SwiftUICore
+  swiftProtocol 7SwiftUI16IntelligenceHostP SwiftUI
+    swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
+      swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+      swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+        swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+          swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  swiftProtocol 7SwiftUI25ResponderCommandResolvingP SwiftUI
+  swiftProtocol 7SwiftUI22PlatformDraggingSourceP SwiftUI
+    objcProtocol NSDraggingSource SwiftUI
+      objcProtocol NSObject SwiftUI
+  swiftProtocol 7SwiftUI39RootGestureRecognizerContainerProvidingP SwiftUICore
+  swiftProtocol 6AppKit31NSPlatformHitTestingManagedViewP AppKit
+    swiftProtocol 7SwiftUI31PlatformHitTestingEventProviderP SwiftUICore
+  swiftProtocol 7SwiftUI31PlatformHitTestingEventProviderP SwiftUICore
+  swiftProtocol 7SwiftUI22SceneRegionFeatureHostP SwiftUICore
+  swiftProtocol 6AppKit25NSHostingViewBaseDelegateP AppKit
+  swiftProtocol 7SwiftUI11PointerHostP SwiftUI
+  swiftProtocol 7SwiftUI16RootRendererHost33_72F61A03E62F0A97E0761B990CF02152LLP SwiftUI
+    swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
+      swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
+      swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
+        swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
+          swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  objcClass NSView AppKit
+    objcProtocol NSAppearanceCustomizationInternal AppKit
+      objcProtocol NSAppearanceCustomization AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSISVariableDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSLayoutItem AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSISEngineDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAKLayoutItem AppKit
+      objcProtocol NSLayoutItem AppKit
+        objcProtocol NSObject AppKit
+    objcProtocol NSLayoutSpacingItem AppKit
+    objcProtocol _NSDisplayLinkInfoProvider AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol _NSDisplayLinkCreatingWithOptions AppKit
+    objcProtocol NSScrollPocketElement AppKit
+    objcProtocol CALayerDelegate AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAnimatablePropertyContainer AppKit
+    objcProtocol NSUserInterfaceItemIdentification AppKit
+    objcProtocol NSDraggingDestination AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAppearanceCustomization AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibilityElement AppKit
+      objcProtocol NSObject AppKit
+    objcProtocol NSAccessibility AppKit
+      objcProtocol NSObject AppKit
+    objcClass NSResponder AppKit
+      objcProtocol _NSQuickActionItemSource AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSPersistentUIEncodable AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSUIActivityProvider AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSTouchBarProviderContainer AppKit
+        objcProtocol NSTouchBarProvider AppKit
+          objcProtocol NSObject AppKit
+      objcProtocol NSDynamicPropertyContainer AppKit
+        objcProtocol NSObject AppKit
+      objcProtocol NSCoding AppKit
+      objcClass NSObject libobjc.A.dylib
+        objcProtocol NSObject libobjc.A.dylib
+
+## descendants | swiftClass SwiftUI.NSHostingView SwiftUI
+swiftClass 7SwiftUI13NSHostingViewC SwiftUI
+  swiftClass 7SwiftUI20_IntelligenceSupportOAAE17SummarySymbolHostC SwiftUI
+  swiftClass 7SwiftUI23AppKitWindowHostingView33_72F61A03E62F0A97E0761B990CF02152LLC SwiftUI
+  swiftClass 7SwiftUI15CellHostingViewC SwiftUI
+  swiftClass 7SwiftUI23MenuBarExtraHostingViewC SwiftUI
+  swiftClass 7SwiftUI18PopoverHostingView33_31958D1D9A94A79548627007D605EFF6LLC SwiftUI
+  swiftClass 7SwiftUI19PrintingHostingViewC SwiftUI
+  swiftClass 7SwiftUI16SheetHostingView33_7B5508BFB2B0CAF1E28E206F2014E66BLLC SwiftUI
+  swiftClass 7SwiftUI20TableCellHostingViewC SwiftUI
+  swiftClass 7SwiftUI22ToolbarItemHostingViewC SwiftUI
+  swiftClass 7SwiftUI23WindowLayoutHostingView33_72F61A03E62F0A97E0761B990CF02152LLC SwiftUI
+
+## direct subclasses | swiftClass SwiftUI.NSHostingView SwiftUI
+swiftClass 7SwiftUI20_IntelligenceSupportOAAE17SummarySymbolHostC SwiftUI
+swiftClass 7SwiftUI23AppKitWindowHostingView33_72F61A03E62F0A97E0761B990CF02152LLC SwiftUI
+swiftClass 7SwiftUI15CellHostingViewC SwiftUI
+swiftClass 7SwiftUI23MenuBarExtraHostingViewC SwiftUI
+swiftClass 7SwiftUI18PopoverHostingView33_31958D1D9A94A79548627007D605EFF6LLC SwiftUI
+swiftClass 7SwiftUI19PrintingHostingViewC SwiftUI
+swiftClass 7SwiftUI16SheetHostingView33_7B5508BFB2B0CAF1E28E206F2014E66BLLC SwiftUI
+swiftClass 7SwiftUI20TableCellHostingViewC SwiftUI
+swiftClass 7SwiftUI22ToolbarItemHostingViewC SwiftUI
+swiftClass 7SwiftUI23WindowLayoutHostingView33_72F61A03E62F0A97E0761B990CF02152LLC SwiftUI
+
+## superclass chain | swiftClass SwiftUI.NSHostingView SwiftUI
+objcClass NSView AppKit
+objcClass NSResponder AppKit
+objcClass NSObject libobjc.A.dylib
+
+## hierarchy | swiftClass SwiftUI.NSHostingView SwiftUI
+
+## counterpart | swiftClass SwiftUI.NSHostingView SwiftUI
+
+## ancestors | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
+
+## descendants | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
+
+## conforming types | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+
+## conformers | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
+  swiftClass 6AppKit31_NSRefreshControlScrollViewHostC AppKit
+
+## refined protocols | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+
+## counterpart | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
+
+## ancestors | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+  objcProtocol NSObject SwiftUICore
+
+## descendants | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+
+## conforming types | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+
+## conformers | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+
+## refined protocols | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+
+## counterpart | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+
+## ancestors | swiftProtocol Foundation.FormatStyle Foundation
+swiftProtocol 10Foundation11FormatStyleP Foundation
+  protocol Swift.Decodable -
+  protocol Swift.Encodable -
+  protocol Swift.Hashable -
+
+## descendants | swiftProtocol Foundation.FormatStyle Foundation
+swiftProtocol 10Foundation11FormatStyleP Foundation
+  swiftProtocol 10Foundation19DiscreteFormatStyleP Foundation
+    swiftProtocol 7SwiftUI37SafelySerializableDiscreteFormatStyleP SwiftUICore
+    swiftProtocol 7SwiftUI36VariablePrecisionDiscreteFormatStyleP SwiftUICore
+  swiftProtocol 10Foundation20ParseableFormatStyleP Foundation
+  swiftProtocol 7SwiftUI28CalendarDependentFormatStyle33_26D279F2E8972E56094553A13FA39915LLP SwiftUICore
+  swiftProtocol 7SwiftUI41CapitalizationContextDependentFormatStyleP SwiftUICore
+  swiftProtocol 7SwiftUI37ContentTransitionProvidingFormatStyleP SwiftUICore
+  swiftProtocol 7SwiftUI34InterfaceIdiomDependentFormatStyleP SwiftUICore
+  swiftProtocol 7SwiftUI23SizeAdaptiveFormatStyle33_CA37E3C3F7F1C6899F053124F23A58BFLLP SwiftUICore
+  swiftProtocol 7SwiftUI17StyledFormatStyleP SwiftUICore
+  swiftProtocol 7SwiftUI33TextAlignmentDependentFormatStyleP SwiftUICore
+  swiftProtocol 7SwiftUI28TimeZoneDependentFormatStyle33_CB8B6A6747C7DA30909815F805FD2B45LLP SwiftUICore
+  swiftProtocol 7SwiftUI35UpdateFrequencyDependentFormatStyleP SwiftUICore
+
+## conforming types | swiftProtocol Foundation.FormatStyle Foundation
+swiftStruct So9NSDecimala10FoundationE11FormatStyleV Foundation
+swiftStruct So9NSDecimala10FoundationE11FormatStyleV10AttributedV Foundation
+swiftStruct So9NSDecimala10FoundationE11FormatStyleV8CurrencyV Foundation
+swiftStruct So9NSDecimala10FoundationE11FormatStyleV7PercentV Foundation
+swiftStruct 10Foundation20ByteCountFormatStyleV Foundation
+swiftStruct 10Foundation20ByteCountFormatStyleV10AttributedV Foundation
+swiftStruct 10Foundation4DateV27AnchoredRelativeFormatStyleV Foundation
+swiftStruct 10Foundation4DateV15AttributedStyleV Foundation
+swiftStruct 10Foundation4DateV21ComponentsFormatStyleV Foundation
+swiftStruct 10Foundation4DateV11FormatStyleV Foundation
+swiftStruct 10Foundation4DateV11FormatStyleV10AttributedV Foundation
+swiftStruct 10Foundation4DateV15HTTPFormatStyleV Foundation
+swiftStruct 10Foundation4DateV19IntervalFormatStyleV Foundation
+swiftStruct 10Foundation4DateV18ISO8601FormatStyleV Foundation
+swiftStruct 10Foundation4DateV19RelativeFormatStyleV Foundation
+swiftStruct 10Foundation4DateV19VerbatimFormatStyleV Foundation
+swiftStruct 10Foundation4DateV19VerbatimFormatStyleV10AttributedV Foundation
+swiftStruct 10Foundation14DateComponentsV15HTTPFormatStyleV Foundation
+swiftStruct 10Foundation14DateComponentsV18ISO8601FormatStyleV Foundation
+swiftStruct 10Foundation24FloatingPointFormatStyleV Foundation
+swiftStruct 10Foundation24FloatingPointFormatStyleV10AttributedV Foundation
+swiftStruct 10Foundation24FloatingPointFormatStyleV8CurrencyV Foundation
+swiftStruct 10Foundation24FloatingPointFormatStyleV7PercentV Foundation
+swiftStruct 10Foundation18IntegerFormatStyleV Foundation
+swiftStruct 10Foundation18IntegerFormatStyleV10AttributedV Foundation
+swiftStruct 10Foundation18IntegerFormatStyleV8CurrencyV Foundation
+swiftStruct 10Foundation18IntegerFormatStyleV7PercentV Foundation
+swiftStruct 10Foundation15ListFormatStyleV Foundation
+swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE15AttributedStyleV Foundation
+swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE15AttributedStyleVAASo24NSUnitInformationStorageCRszrlE9ByteCountVyAI__G Foundation
+swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE11FormatStyleV Foundation
+swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE11FormatStyleVAASo24NSUnitInformationStorageCRszrlE9ByteCountVyAI__G Foundation
+swiftStruct 10Foundation20PersonNameComponentsV15AttributedStyleV Foundation
+swiftStruct 10Foundation20PersonNameComponentsV11FormatStyleV Foundation
+swiftStruct 10Foundation11StringStyleV Foundation
+swiftStruct 10Foundation3URLV11FormatStyleV Foundation
+swiftStruct s8DurationV10FoundationE15TimeFormatStyleV Foundation
+swiftStruct s8DurationV10FoundationE15TimeFormatStyleV10AttributedV Foundation
+swiftStruct s8DurationV10FoundationE16UnitsFormatStyleV Foundation
+swiftStruct s8DurationV10FoundationE16UnitsFormatStyleV10AttributedV Foundation
+swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV04DateeD5StyleV Foundation
+swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV07DecimaleD5StyleV Foundation
+swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV013FloatingPointeD5StyleV Foundation
+swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV07IntegereD5StyleV Foundation
+swiftStruct 7SwiftUI16MixedFormatStyle33_C193EFCD6B7A8429DFC7DBCDA0FADAF6LLV SwiftUICore
+swiftStruct 7SwiftUI17PausedFormatStyle33_C193EFCD6B7A8429DFC7DBCDA0FADAF6LLV SwiftUICore
+swiftStruct 7SwiftUI17SystemFormatStyleO10DateOffsetV SwiftUICore
+swiftStruct 7SwiftUI17SystemFormatStyleO13DateReferenceV SwiftUICore
+swiftStruct 7SwiftUI17SystemFormatStyleO9StopwatchV SwiftUICore
+swiftStruct 7SwiftUI17SystemFormatStyleO5TimerV SwiftUICore
+swiftStruct 7SwiftUI29WhitespaceRemovingFormatStyleV SwiftUICore
+
+## conformers | swiftProtocol Foundation.FormatStyle Foundation
+swiftProtocol 10Foundation11FormatStyleP Foundation
+  swiftStruct So9NSDecimala10FoundationE11FormatStyleV Foundation
+  swiftStruct So9NSDecimala10FoundationE11FormatStyleV10AttributedV Foundation
+  swiftStruct So9NSDecimala10FoundationE11FormatStyleV8CurrencyV Foundation
+  swiftStruct So9NSDecimala10FoundationE11FormatStyleV7PercentV Foundation
+  swiftStruct 10Foundation20ByteCountFormatStyleV Foundation
+  swiftStruct 10Foundation20ByteCountFormatStyleV10AttributedV Foundation
+  swiftStruct 10Foundation4DateV27AnchoredRelativeFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV15AttributedStyleV Foundation
+  swiftStruct 10Foundation4DateV21ComponentsFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV11FormatStyleV Foundation
+  swiftStruct 10Foundation4DateV11FormatStyleV10AttributedV Foundation
+  swiftStruct 10Foundation4DateV15HTTPFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV19IntervalFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV18ISO8601FormatStyleV Foundation
+  swiftStruct 10Foundation4DateV19RelativeFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV19VerbatimFormatStyleV Foundation
+  swiftStruct 10Foundation4DateV19VerbatimFormatStyleV10AttributedV Foundation
+  swiftStruct 10Foundation14DateComponentsV15HTTPFormatStyleV Foundation
+  swiftStruct 10Foundation14DateComponentsV18ISO8601FormatStyleV Foundation
+  swiftStruct 10Foundation24FloatingPointFormatStyleV Foundation
+  swiftStruct 10Foundation24FloatingPointFormatStyleV10AttributedV Foundation
+  swiftStruct 10Foundation24FloatingPointFormatStyleV8CurrencyV Foundation
+  swiftStruct 10Foundation24FloatingPointFormatStyleV7PercentV Foundation
+  swiftStruct 10Foundation18IntegerFormatStyleV Foundation
+  swiftStruct 10Foundation18IntegerFormatStyleV10AttributedV Foundation
+  swiftStruct 10Foundation18IntegerFormatStyleV8CurrencyV Foundation
+  swiftStruct 10Foundation18IntegerFormatStyleV7PercentV Foundation
+  swiftStruct 10Foundation15ListFormatStyleV Foundation
+  swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE15AttributedStyleV Foundation
+  swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE15AttributedStyleVAASo24NSUnitInformationStorageCRszrlE9ByteCountVyAI__G Foundation
+  swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE11FormatStyleV Foundation
+  swiftStruct 10Foundation11MeasurementVAASo11NSDimensionCRbzrlE11FormatStyleVAASo24NSUnitInformationStorageCRszrlE9ByteCountVyAI__G Foundation
+  swiftStruct 10Foundation20PersonNameComponentsV15AttributedStyleV Foundation
+  swiftStruct 10Foundation20PersonNameComponentsV11FormatStyleV Foundation
+  swiftStruct 10Foundation11StringStyleV Foundation
+  swiftStruct 10Foundation3URLV11FormatStyleV Foundation
+  swiftStruct s8DurationV10FoundationE15TimeFormatStyleV Foundation
+  swiftStruct s8DurationV10FoundationE15TimeFormatStyleV10AttributedV Foundation
+  swiftStruct s8DurationV10FoundationE16UnitsFormatStyleV Foundation
+  swiftStruct s8DurationV10FoundationE16UnitsFormatStyleV10AttributedV Foundation
+  swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV04DateeD5StyleV Foundation
+  swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV07DecimaleD5StyleV Foundation
+  swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV013FloatingPointeD5StyleV Foundation
+  swiftStruct SS10FoundationE17LocalizationValueV14FormatArgumentV07IntegereD5StyleV Foundation
+  swiftStruct 7SwiftUI16MixedFormatStyle33_C193EFCD6B7A8429DFC7DBCDA0FADAF6LLV SwiftUICore
+  swiftStruct 7SwiftUI17PausedFormatStyle33_C193EFCD6B7A8429DFC7DBCDA0FADAF6LLV SwiftUICore
+  swiftStruct 7SwiftUI17SystemFormatStyleO10DateOffsetV SwiftUICore
+  swiftStruct 7SwiftUI17SystemFormatStyleO13DateReferenceV SwiftUICore
+  swiftStruct 7SwiftUI17SystemFormatStyleO9StopwatchV SwiftUICore
+  swiftStruct 7SwiftUI17SystemFormatStyleO5TimerV SwiftUICore
+  swiftStruct 7SwiftUI29WhitespaceRemovingFormatStyleV SwiftUICore
+
+## refined protocols | swiftProtocol Foundation.FormatStyle Foundation
+protocol Swift.Decodable -
+protocol Swift.Encodable -
+protocol Swift.Hashable -
+
+## counterpart | swiftProtocol Foundation.FormatStyle Foundation
+
+## ancestors | swiftProtocol SwiftUI.View SwiftUICore
+swiftProtocol 7SwiftUI4ViewP SwiftUICore
+
+## descendants | swiftProtocol SwiftUI.View SwiftUICore
+swiftProtocol 7SwiftUI4ViewP SwiftUICore
+  swiftProtocol 6AppKit23NSCoreViewRepresentableP AppKit
+  swiftProtocol 7SwiftUI15_AnimatableViewP SwiftUI
+  swiftProtocol 7SwiftUI15_ArchivableViewP SwiftUI
+  swiftProtocol 7SwiftUI23ConditionalGraphicsViewP SwiftUICore
+  swiftProtocol 7SwiftUI27ConditionallyArchivableViewP SwiftUICore
+  swiftProtocol 7SwiftUI21CoreViewRepresentableP SwiftUICore
+    swiftProtocol 7SwiftUI25PlatformViewRepresentableP SwiftUI
+  swiftProtocol 7SwiftUI19DragReorderableViewP SwiftUI
+  swiftProtocol 7SwiftUI18DynamicViewContentP SwiftUICore
+  swiftProtocol 7SwiftUI15ListCellContentP SwiftUI
+  swiftProtocol 7SwiftUI9MultiViewP SwiftUICore
+  swiftProtocol 7SwiftUI29NSViewControllerRepresentableP SwiftUI
+  swiftProtocol 7SwiftUI19NSViewRepresentableP SwiftUI
+  swiftProtocol 7SwiftUI13PrimitiveViewP SwiftUICore
+    swiftProtocol 7SwiftUI26AppearanceAssetReadingViewP SwiftUICore
+    swiftProtocol 7SwiftUI17EnvironmentalViewP SwiftUICore
+    swiftProtocol 7SwiftUI15PrimitiveSpacer33_81D5572A9475F8358655E25B09BAFBA9LLP SwiftUICore
+    swiftProtocol 7SwiftUI21PubliclyPrimitiveViewP SwiftUI
+    swiftProtocol 7SwiftUI16RendererLeafViewP SwiftUICore
+    swiftProtocol 7SwiftUI21SizeDependentLeafViewP SwiftUI
+    swiftProtocol 7SwiftUI9ViewAliasP SwiftUICore
+    swiftProtocol 7SwiftUI27ViewModifierContentProvider33_2BA0A33A15B7F322F46AFB9D0D1A262DLLP SwiftUICore
+  swiftProtocol 7SwiftUI5ShapeP SwiftUICore
+    swiftProtocol 7SwiftUI27CornerConfigurationShape_v1P SwiftUICore
+    swiftProtocol 7SwiftUI15InsettableShapeP SwiftUICore
+      swiftProtocol 7SwiftUI23RoundedRectangularShapeP SwiftUICore
+  swiftProtocol 7SwiftUI9ShapeViewP SwiftUICore
+  swiftProtocol 7SwiftUI13StyleableViewP SwiftUICore
+  swiftProtocol 7SwiftUI32TimelineProgressViewExtendedBaseP SwiftUI
+    swiftProtocol 7SwiftUI24TimelineProgressViewBaseP SwiftUI
+  swiftProtocol 7SwiftUI9UnaryViewP SwiftUICore
+    swiftProtocol 7SwiftUI26AppearanceAssetReadingViewP SwiftUICore
+    swiftProtocol 7SwiftUI17EnvironmentalViewP SwiftUICore
+    swiftProtocol 7SwiftUI15PrimitiveSpacer33_81D5572A9475F8358655E25B09BAFBA9LLP SwiftUICore
+    swiftProtocol 7SwiftUI16RendererLeafViewP SwiftUICore
+    swiftProtocol 7SwiftUI21SizeDependentLeafViewP SwiftUI
+
+## conforming types | swiftProtocol SwiftUI.View SwiftUICore
+swiftStruct So26NSGlassEffectContainerViewC6AppKitE13MaterialGroup33_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+swiftStruct So26NSGlassEffectContainerViewC6AppKitE04RootD033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+swiftStruct So17NSGlassEffectViewC6AppKitE015AdaptiveContentC033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+swiftStruct So17NSGlassEffectViewC6AppKitE04RootC033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+swiftStruct 6AppKit0aB7BoxView33_93D15D7B9B83665EE6A0F7770A55E518LLV AppKit
+swiftStruct 6AppKit0aB6ButtonV AppKit
+swiftStruct 6AppKit0aB9ColorWellV AppKit
+swiftStruct 6AppKit0aB8ComboBoxV AppKit
+swiftStruct 6AppKit0aB30DesignLibraryBackedPopUpButtonV AppKit
+swiftStruct 6AppKit0aB19DesignLibraryButtonV AppKit
+swiftStruct 6AppKit0aB5ImageV AppKit
+swiftStruct 6AppKit0aB5ImageV08ResolvedC033_F928D6C3156F56C486BAA3331D1ED2B4LLV AppKit
+swiftStruct 6AppKit0aB11PopUpButtonV AppKit
+swiftStruct 6AppKit0aB11SearchFieldV AppKit
+swiftStruct 6AppKit0aB16SegmentedControlV AppKit
+swiftStruct 6AppKit0aB6Switch33_5842491887E182DE47E10B08B33A53CFLLV AppKit
+swiftStruct 6AppKit0aB9TextFieldV AppKit
+swiftStruct 6AppKit28BackgroundExtensionContainer33_008DE14D05E260E002512BEAF831C828LLV AppKit
+swiftEnum 6AppKit13ButtonContentO AppKit
+swiftStruct 6AppKit11ButtonImageV AppKit
+swiftStruct 6AppKit22CheckboxAndRadioButtonV AppKit
+swiftStruct 6AppKit21ColorSliderHostedView33_A8E8E93F3889E5055164941C02AA11B4LLV AppKit
+swiftStruct 6AppKit12ControlLabelV AppKit
+swiftStruct 6AppKit12NSViewPortal33_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+swiftStruct 6AppKit32PlatformViewRepresentableAdaptorV AppKit
+swiftStruct 6AppKit26SearchFieldAccessoryButton33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+swiftStruct 6AppKit26SearchFieldAccessoryButton33_B9FF90858387C4E7C444065A68BFE5A7LLV0cdeF13RepresentableV AppKit
+swiftStruct 6AppKit27SearchFieldLeadingAccessory33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+swiftStruct 6AppKit28SearchFieldTrailingAccessory33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+swiftStruct 6AppKit13SliderWrapper33_28AF8259BF9E480F4FB591C6DA7BE56ALLV AppKit
+swiftStruct 6AppKit11StepperView33_B0C1E1909616E4B016DA240CC713CD33LLV AppKit
+swiftStruct 6AppKit15ThemeWidgetViewV AppKit
+swiftStruct 6AppKit24VisualEffectMaterialView33_FFDE986D9E0F8B76E411F92812C74596LLV AppKit
+swiftStruct 7SwiftUI24AppKitSearchFieldAdaptorV36embedOrUpdateAccessoryViewController_10searchItem05splitlO016preferenceBridgeySo07NSSplitloklM0CSgz_AA14ToolbarStorageV0eO0VSo0slO0CSgAA010PreferenceR0CSgtFZ010NavigationeF0L_V SwiftUI
+swiftStruct 7SwiftUI14_AnimationViewV SwiftUICore
+swiftStruct 7SwiftUI13_ArchivedViewV SwiftUI
+swiftStruct 7SwiftUI29_AsyncImageConditionalContentV SwiftUI
+swiftStruct 7SwiftUI26_BackdropEffectPlaceholderV SwiftUICore
+swiftStruct 7SwiftUI12_CALayerViewV SwiftUICore
+swiftStruct 7SwiftUI29_CompositorContentBodyAdaptorV SwiftUI
+swiftStruct 7SwiftUI19_ConditionalContentV SwiftUICore
+swiftStruct 7SwiftUI45_CornerConfigurationToRoundedRectangularShapeV SwiftUICore
+swiftStruct 7SwiftUI21_DatePickerStyleLabelV SwiftUI
+swiftStruct 7SwiftUI22_DelayedPreferenceViewV SwiftUICore
+swiftStruct 7SwiftUI20_DetachedPlaceholderV SwiftUICore
+swiftStruct 7SwiftUI13_DetachedViewV SwiftUICore
+swiftStruct 7SwiftUI20_DisclosureIndicatorV SwiftUI
+swiftStruct 7SwiftUI11_FocusGuideV SwiftUI
+swiftStruct 7SwiftUI26_GlassContainerStorageViewV SwiftUICore
+swiftStruct 7SwiftUI21_GlassEffectContainerV SwiftUICore
+swiftStruct 7SwiftUI16_GlassEffectViewV SwiftUICore
+swiftStruct 7SwiftUI15_GlassEntryViewV SwiftUICore
+swiftStruct 7SwiftUI8_HSpacerV SwiftUICore
+swiftStruct 7SwiftUI20_IntelligenceSupportO22AnimatingSummarySymbolV SwiftUICore
+swiftStruct 7SwiftUI20_IntelligenceSupportO13AnimatingTextV SwiftUICore
+swiftStruct 7SwiftUI29_MenuButtonStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI29_MenuButtonStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI22_NavigationSplitReader33_F85FC22E89B4B90838177134F16A33DBLLV SwiftUI
+swiftStruct 7SwiftUI34_NavigationStackStyleConfigurationV4ItemV SwiftUI
+swiftStruct 7SwiftUI34_NavigationStackStyleConfigurationV4RootV SwiftUI
+swiftStruct 7SwiftUI33_NavigationViewStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI31_OutlineGenerator_ConfigurationV7SubtreeV SwiftUI
+swiftStruct 7SwiftUI11_PagingViewV SwiftUI
+swiftStruct 7SwiftUI25_PickerContentBodyAdaptorV SwiftUI
+swiftStruct 7SwiftUI22_PreferenceReadingViewV SwiftUICore
+swiftStruct 7SwiftUI15_PullDownButtonV SwiftUI
+swiftStruct 7SwiftUI21_ScrollableLayoutViewV SwiftUI
+swiftStruct 7SwiftUI11_ScrollViewV SwiftUI
+swiftStruct 7SwiftUI11_ScrollViewV4MainV SwiftUI
+swiftStruct 7SwiftUI15_ScrollViewRootV SwiftUI
+swiftStruct 7SwiftUI17_SegmentedControlV SwiftUI
+swiftStruct 7SwiftUI11_ShadowViewV SwiftUI
+swiftStruct 7SwiftUI18_ShapeIntersectionV SwiftUICore
+swiftStruct 7SwiftUI22_ShapeLineIntersectionV SwiftUICore
+swiftStruct 7SwiftUI21_ShapeLineSubtractionV SwiftUICore
+swiftStruct 7SwiftUI9_ShapeSetV7ElementV08ModifiedC0V SwiftUICore
+swiftStruct 7SwiftUI13_ShapeSetViewV SwiftUICore
+swiftStruct 7SwiftUI17_ShapeSubtractionV SwiftUICore
+swiftStruct 7SwiftUI25_ShapeSymmetricDifferenceV SwiftUICore
+swiftStruct 7SwiftUI11_ShapeUnionV SwiftUICore
+swiftStruct 7SwiftUI10_ShapeViewV SwiftUICore
+swiftStruct 7SwiftUI21_SidebarConfigurationV0C0V SwiftUI
+swiftStruct 7SwiftUI11_SizedShapeV SwiftUICore
+swiftStruct 7SwiftUI13_StrokedShapeV SwiftUICore
+swiftStruct 7SwiftUI24_SymmetricallyScaledTextV SwiftUI
+swiftStruct 7SwiftUI17_SystemDatePicker33_68A699C7158037B7D3427CC05B066FE6LLV SwiftUI
+swiftStruct 7SwiftUI22_TabContentBodyAdaptorV SwiftUI
+swiftStruct 7SwiftUI8_TestAppV8RootViewV SwiftUICore
+swiftStruct 7SwiftUI27_TextBaselineRelativeSpacerV SwiftUICore
+swiftStruct 7SwiftUI20_TextFieldStyleLabelV SwiftUI
+swiftStruct 7SwiftUI13_TrimmedShapeV SwiftUICore
+swiftStruct 7SwiftUI17_UnaryViewAdaptorV SwiftUICore
+swiftStruct 7SwiftUI22_VariadicView_ChildrenV SwiftUICore
+swiftStruct 7SwiftUI22_VariadicView_ChildrenV7ElementV SwiftUICore
+swiftStruct 7SwiftUI13_VariadicViewO4TreeV SwiftUICore
+swiftStruct 7SwiftUI010_ViewList_C0V SwiftUICore
+swiftStruct 7SwiftUI21_ViewModifier_ContentV SwiftUICore
+swiftStruct 7SwiftUI8_VSpacerV SwiftUICore
+swiftStruct 7SwiftUI20_WKStoryboardContentV SwiftUI
+swiftStruct 7SwiftUI25AccessibilityControlStyle33_AAF5C5EDB558810623EAFD84FD4E7390LLV SwiftUI
+swiftStruct 7SwiftUI22AccessibilityListStyleV4Body33_AAF5C5EDB558810623EAFD84FD4E7390LLV0cD0V0cdF0V SwiftUI
+swiftStruct 7SwiftUI24AccessibilityPickerStyleV4Body33_AAF5C5EDB558810623EAFD84FD4E7390LLV0cD6ButtonV SwiftUI
+swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV SwiftUI
+swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV7OutlineV SwiftUI
+swiftStruct 7SwiftUI34AccessibilityStyledTextContentViewV SwiftUICore
+swiftStruct 7SwiftUI12AccessoryBar33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+swiftStruct 7SwiftUI22AccessoryBarBackground33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+swiftStruct 7SwiftUI19AccessoryBarContent33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+swiftStruct 7SwiftUI20AccessoryLinearGaugeV SwiftUI
+swiftStruct 7SwiftUI13AccessoryView33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+swiftStruct 7SwiftUI11ActionsList33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+swiftStruct 7SwiftUI25ActiveControlLabelWrapper33_6D19AB0CB7C22FB5CB84A11501DF0C7FLLV SwiftUI
+swiftStruct 7SwiftUI16AdaptableTabViewV SwiftUI
+swiftStruct 7SwiftUI17AlertDialogWriter33_48998106B9B93D6E9B2FD3CA2EE919FDLLV SwiftUI
+swiftStruct 7SwiftUI18AnchoredSizedShape33_BAE08665431AFDAE67866F5A7371415BLLV SwiftUICore
+swiftStruct 7SwiftUI15AngularGradientV SwiftUICore
+swiftStruct 7SwiftUI13AnimatedShapeV SwiftUICore
+swiftStruct 7SwiftUI17AnimatedValueViewV SwiftUI
+swiftStruct 7SwiftUI8AnyShapeV SwiftUICore
+swiftStruct 7SwiftUI7AnyViewV SwiftUICore
+swiftStruct 7SwiftUI23AppearanceAnimationViewV SwiftUICore
+swiftStruct 7SwiftUI23AppearanceAnimationViewV011NormalBody_D5ValueV SwiftUICore
+swiftStruct 7SwiftUI23AppearanceAnimationViewV015NormalBody_WithD0V SwiftUICore
+swiftStruct 7SwiftUI20AppearanceWidgetViewV SwiftUICore
+swiftStruct 7SwiftUI28AppKitAccessoryBarControllerC4Root33_AD2B7B901055957F5DF53C1A628EFE2DLLV SwiftUI
+swiftStruct 7SwiftUI20AppKitBorderedButtonV SwiftUI
+swiftStruct 7SwiftUI12AppKitButton33_9FEBA96B0BC70E1682E82D239F242E73LLV SwiftUI
+swiftStruct 7SwiftUI17AppKitButtonStyleV7ContentV SwiftUI
+swiftStruct 7SwiftUI14AppKitCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+swiftStruct 7SwiftUI14AppKitCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV13RepresentableV SwiftUI
+swiftStruct 7SwiftUI16AppKitDatePicker33_68A699C7158037B7D3427CC05B066FE6LLV SwiftUI
+swiftStruct 7SwiftUI16AppKitHelpButtonV SwiftUI
+swiftStruct 7SwiftUI25AppKitLinearCapacityGaugeV SwiftUI
+swiftStruct 7SwiftUI10AppKitMenuV SwiftUI
+swiftStruct 7SwiftUI14AppKitMenuCore33_B009553D24276A7CF3705E0B5CB0ED32LLV SwiftUI
+swiftStruct 7SwiftUI16AppKitMenuPickerV SwiftUI
+swiftStruct 7SwiftUI18AppKitOutlineTableV SwiftUI
+swiftStruct 7SwiftUI31AppKitOutlineTableRepresentableV SwiftUI
+swiftStruct 7SwiftUI18AppKitPopUpAdaptor33_B009553D24276A7CF3705E0B5CB0ED32LLV SwiftUI
+swiftStruct 7SwiftUI18AppKitPopUpAdaptor33_B009553D24276A7CF3705E0B5CB0ED32LLV12PlatformViewV SwiftUI
+swiftStruct 7SwiftUI18AppKitProgressViewV SwiftUI
+swiftStruct 7SwiftUI17AppKitRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV SwiftUI
+swiftStruct 7SwiftUI17AppKitRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV13RepresentableV SwiftUI
+swiftStruct 7SwiftUI20AppKitRichTextEditorV SwiftUI
+swiftStruct 7SwiftUI27AppKitRichTextEditorAdaptorV SwiftUI
+swiftStruct 7SwiftUI24AppKitSearchFieldAdaptorV SwiftUI
+swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_18A92C8BE33187429F48BEC1C919BC43LLV SwiftUI
+swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_62A8DBD3A37E684D521D6BC97A6F345ALLV SwiftUI
+swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_18A92C8BE33187429F48BEC1C919BC43LLV12PlatformViewV SwiftUI
+swiftStruct 7SwiftUI19AppKitSegmentedMenuV SwiftUI
+swiftStruct 7SwiftUI13AppKitStepper33_7EDEE3BC9F04CB7860AD83774DB90346LLV SwiftUI
+swiftStruct 7SwiftUI11AppKitTableV SwiftUI
+swiftStruct 7SwiftUI13AppKitTabView33_B27CDD93297DF075B76B444ACB0FCB91LLV SwiftUI
+swiftStruct 7SwiftUI16AppKitTextEditorV SwiftUI
+swiftStruct 7SwiftUI23AppKitTextEditorAdaptorV SwiftUI
+swiftStruct 7SwiftUI28AppKitTextSelectionHighlightV SwiftUI
+swiftStruct 7SwiftUI28AppKitTextSelectionHighlightV8Renderer33_3295A461CF58C7D9B54CD05769AF1D5BLLV SwiftUI
+swiftStruct 7SwiftUI38ArchivableCircularPlaybackProgressViewV SwiftUI
+swiftStruct 7SwiftUI30ArchivableCircularProgressViewV SwiftUI
+swiftStruct 7SwiftUI28ArchivableLinearProgressViewV SwiftUI
+swiftStruct 7SwiftUI28ArchivableLinearProgressViewV4BaseV SwiftUI
+swiftStruct 7SwiftUI21ArchivablePlaceholderV SwiftUI
+swiftStruct 7SwiftUI16ArrangedViews_v0V SwiftUICore
+swiftStruct 7SwiftUI15ArrangementViewV SwiftUICore
+swiftStruct 7SwiftUI33ArrangementViewStyleConfigurationV7PrimaryV SwiftUICore
+swiftStruct 7SwiftUI33ArrangementViewStyleConfigurationV9SecondaryV SwiftUICore
+swiftStruct 7SwiftUI10AsOptionalV SwiftUI
+swiftStruct 7SwiftUI10AsyncImageV SwiftUI
+swiftStruct 7SwiftUI10AsyncImageV5Inner33_A80DD7B873FCFB98C142212B419D71F4LLV SwiftUI
+swiftStruct 7SwiftUI29AutomaticBorderTextFieldStyleV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI24AutomaticTextEditorStyleV4BodyV SwiftUI
+swiftStruct 7SwiftUI10BackButton33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI12BackdropViewV SwiftUICore
+swiftStruct 7SwiftUI23BackgroundExtensionViewV SwiftUI
+swiftStruct 7SwiftUI5Badge33_0A5F7979C9DA766F7B4158CF44659544LLV SwiftUI
+swiftStruct 7SwiftUI9Badge_Mac33_0A5F7979C9DA766F7B4158CF44659544LLV SwiftUI
+swiftStruct 7SwiftUI10BadgedViewV SwiftUI
+swiftEnum 7SwiftUI10BadgeLabelO SwiftUI
+swiftStruct 7SwiftUI27BadgeViewStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI11BarItemViewV SwiftUI
+swiftStruct 7SwiftUI9BaseGaugeV SwiftUI
+swiftStruct 7SwiftUI18BorderedButton_Mac33_433C6C2A621E26B6601AA02315388C94LLV SwiftUI
+swiftStruct 7SwiftUI27BorderedButtonMenuStyleBody33_6091EC6F9E09292065F7AA3EC2DB3408LLV SwiftUI
+swiftStruct 7SwiftUI16BorderedListBodyV SwiftUI
+swiftStruct 7SwiftUI16BorderedListBodyV09UnaryViewcD033_AB5D822260A2560C722494FBED5E7294LLV SwiftUI
+swiftStruct 7SwiftUI22BorderedTextFieldStyleV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI15BoundInputsViewV SwiftUI
+swiftStruct 7SwiftUI18BridgedColorPicker33_0B012DB3D42FBF9295A4AA29478C936CLLV SwiftUI
+swiftStruct 7SwiftUI6ButtonV SwiftUI
+swiftStruct 7SwiftUI14ButtonBehaviorV SwiftUI
+swiftStruct 7SwiftUI32ButtonBehaviorStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI17ButtonBorderShapeV SwiftUI
+swiftStruct 7SwiftUI17ButtonBorderShapeV6_InsetV SwiftUI
+swiftStruct 7SwiftUI022ButtonStyleAdaptorMenuD0V11BodyContent33_2AE2E9E730610EDCFE81B1DE50149081LLV SwiftUI
+swiftStruct 7SwiftUI24ButtonStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI6CanvasV SwiftUICore
+swiftStruct 7SwiftUI7CapsuleV SwiftUICore
+swiftStruct 7SwiftUI7CapsuleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI13CapsuleSliderV SwiftUI
+swiftStruct 7SwiftUI6CircleV SwiftUICore
+swiftStruct 7SwiftUI6CircleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI29CirclePlaybackButtonStyleBodyV SwiftUI
+swiftStruct 7SwiftUI23CircularPercentageGaugeV SwiftUI
+swiftStruct 7SwiftUI27CircularPercentageGaugeRingV SwiftUI
+swiftStruct 7SwiftUI27CircularPercentageGaugeRingV6EndCapV SwiftUI
+swiftStruct 7SwiftUI27CircularPercentageGaugeRingV0F3ArcV SwiftUI
+swiftStruct 7SwiftUI27CircularPercentageGaugeRingV8StartCapV SwiftUI
+swiftStruct 7SwiftUI20CircularSwipeActionsV SwiftUICore
+swiftStruct 7SwiftUI5ColorV SwiftUICore
+swiftStruct 7SwiftUI11ColorPickerV SwiftUI
+swiftStruct 7SwiftUI29ColorPickerStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI9ColorViewV SwiftUICore
+swiftStruct 7SwiftUI20ColumnNavigationViewV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI20CombinedContentShape33_6E67AD6866B38627EB183D41FF0BA80ALLV SwiftUICore
+swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV SwiftUI
+swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV0cdeF10CoreUIViewV SwiftUI
+swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV0cdeF17DesignLibraryViewV SwiftUI
+swiftStruct 7SwiftUI19ConcentricRectangleV SwiftUICore
+swiftStruct 7SwiftUI28ConditionalGlassEffectButton33_433C6C2A621E26B6601AA02315388C94LLV SwiftUI
+swiftStruct 7SwiftUI17ConditionalSpacerV SwiftUICore
+swiftStruct 7SwiftUI22ContainerRelativeShapeV SwiftUICore
+swiftStruct 7SwiftUI22ContainerRelativeShapeV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI20ContainerStorageView33_0D94FA50AC33D329AB9E24A7FB1C1182LLV SwiftUICore
+swiftStruct 7SwiftUI20ContentSceneCommandsV15OpenItemComtent33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+swiftStruct 7SwiftUI20ContentSceneCommandsV19WindowGroupMenuItem33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+swiftStruct 7SwiftUI17ContentSidebarRow33_5A2A3351BAD7E264767B475E66E0DB2ALLV SwiftUI
+swiftStruct 7SwiftUI22ContentUnavailableViewV SwiftUI
+swiftStruct 7SwiftUI12ControlGroupV SwiftUI
+swiftStruct 7SwiftUI30ControlGroupStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI30ControlGroupStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI17CoreSceneCommandsV18CloseWindowButtons33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+swiftStruct 7SwiftUI10CountViewsV SwiftUICore
+swiftStruct 7SwiftUI18CurrentWindowState33_CE177B396460A9A8138FD6E20DA195E8LLV SwiftUI
+swiftStruct 7SwiftUI41CustomizableTrackSliderStyleConfigurationV0D0V SwiftUI
+swiftStruct 7SwiftUI18CustomProgressViewV SwiftUI
+swiftStruct 7SwiftUI10DatePickerV SwiftUI
+swiftStruct 7SwiftUI28DatePickerStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI20DebugReplaceableViewV SwiftUICore
+swiftStruct 7SwiftUI18DefaultButtonLabelV SwiftUI
+swiftStruct 7SwiftUI24DefaultDateProgressLabelV SwiftUI
+swiftStruct 7SwiftUI33DefaultDocumentGroupLaunchActionsV SwiftUI
+swiftStruct 7SwiftUI23DefaultGlassEffectShapeV SwiftUICore
+swiftStruct 7SwiftUI30DefaultListNavigationLinkStyle33_8428F01359C10A16BDA2A9049A6F23CELLV0dF0V SwiftUI
+swiftStruct 7SwiftUI29DefaultNewDocumentButtonLabelV SwiftUI
+swiftStruct 7SwiftUI24DefaultSettingsLinkLabelV SwiftUI
+swiftStruct 7SwiftUI21DefaultShareLinkLabelV SwiftUI
+swiftStruct 7SwiftUI15DefaultTabLabelV SwiftUI
+swiftStruct 7SwiftUI21DefaultTextFieldStyleV5_BodyV SwiftUI
+swiftStruct 7SwiftUI34DefaultWindowVisibilityButtonLabelV SwiftUI
+swiftStruct 7SwiftUI34DefaultWindowVisibilityToggleLabelV SwiftUI
+swiftStruct 7SwiftUI21DesignLibraryCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+swiftStruct 7SwiftUI23DesignLibraryMenuButtonV SwiftUI
+swiftStruct 7SwiftUI25DesignLibraryPickerButtonV SwiftUI
+swiftStruct 7SwiftUI24DesignLibraryPopUpButton33_CCD52E2D835492A28F5CB4DAA6D6A3DDLLV SwiftUI
+swiftStruct 7SwiftUI24DesignLibraryRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV SwiftUI
+swiftStruct 7SwiftUI19DesignLibrarySliderV SwiftUI
+swiftStruct 7SwiftUI20DesignLibraryStepperV SwiftUI
+swiftStruct 7SwiftUI16DisclosureButtonV SwiftUI
+swiftStruct 7SwiftUI15DisclosureGroupV SwiftUI
+swiftStruct 7SwiftUI33DisclosureGroupStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI33DisclosureGroupStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI23DisclosureIndicator_Mac33_EDC1D12346EFF10DBAC4180083AF7944LLV SwiftUI
+swiftStruct 7SwiftUI21DisclosureToggleStyleV0cD0V SwiftUI
+swiftStruct 7SwiftUI7DividerV SwiftUI
+swiftStruct 7SwiftUI12DividerShape33_4E7A7B805FC8F5CEEF99A1E333CA7AA7LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV0C9Container33_AE23CD0B6802A665701A540324D95EDDLLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV018EagerEditorManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV018EagerViewerManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV010EditorFileC9Container33_996C58A9152545770EA62AD2DD401CF1LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV019EditorReferenceFileC9Container33_C7622D0ECC2111B7ECDA311606A22CA5LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV017LazyEditorManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV017LazyViewerManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV010ViewerFileC9Container33_996C58A9152545770EA62AD2DD401CF1LLV SwiftUI
+swiftStruct 7SwiftUI26DocumentGroupConfigurationV019ViewerReferenceFileC9Container33_C7622D0ECC2111B7ECDA311606A22CA5LLV SwiftUI
+swiftStruct 7SwiftUI18DocumentLaunchViewV SwiftUI
+swiftStruct 7SwiftUI23DraggingDestinationView33_9FEAD73C8B0BC1AFBEE663AAA2C9BA4CLLV SwiftUI
+swiftStruct 7SwiftUI25DragReorderableLayoutCore33_1B0CD5E46D60A3CA175732DDA089171CLLV SwiftUI
+swiftStruct 7SwiftUI25DragReorderableLayoutViewV SwiftUI
+swiftStruct 7SwiftUI25DragReorderableLazyVStackV SwiftUI
+swiftStruct 7SwiftUI21DragReorderableVStackV SwiftUI
+swiftStruct 7SwiftUI21DSLPlatformItemReaderV SwiftUI
+swiftStruct 7SwiftUI15DynamicTextView33_641995D812913A47B866B20B88782376LLV SwiftUICore
+swiftStruct 7SwiftUI25EditableCollectionContentV SwiftUI
+swiftStruct 7SwiftUI10EditButtonV SwiftUI
+swiftStruct 7SwiftUI7EllipseV SwiftUICore
+swiftStruct 7SwiftUI7EllipseV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI18EllipticalGradientV SwiftUICore
+swiftStruct 7SwiftUI9EmptyViewV SwiftUICore
+swiftStruct 7SwiftUI15EnumeratedViewsV SwiftUICore
+swiftStruct 7SwiftUI17EnvironmentReaderV SwiftUICore
+swiftStruct 7SwiftUI17EnvironmentValuesV21SearchCustomAccessoryV SwiftUI
+swiftStruct 7SwiftUI17EnvironmentValuesV20SearchCustomScopeBarV SwiftUI
+swiftStruct 7SwiftUI17EnvironmentValuesV11SearchFieldV SwiftUI
+swiftStruct 7SwiftUI17EnvironmentValuesV17SearchSuggestionsV SwiftUI
+swiftStruct 7SwiftUI17EnvironmentValuesV20TextInputSuggestionsV SwiftUI
+swiftStruct 7SwiftUI18EquatableProxyViewV SwiftUI
+swiftStruct 7SwiftUI13EquatableViewV SwiftUI
+swiftStruct 7SwiftUI13ExplicitStack33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI29ExternalGestureActionModifierV11ContentViewV SwiftUI
+swiftStruct 7SwiftUI12ExternalMenuV SwiftUI
+swiftStruct 7SwiftUI13FillShapeViewV SwiftUICore
+swiftStruct 7SwiftUI27FlexCoreInteractionModifierV13GlowContainerV SwiftUICore
+swiftStruct 7SwiftUI15FocusEffectViewV SwiftUI
+swiftStruct 7SwiftUI27FocusEnvironmentRestoreView33_5D696E1920975943526C087B57716ECFLLV SwiftUI
+swiftStruct 7SwiftUI11FooterStack33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+swiftStruct 7SwiftUI7ForEachV SwiftUICore
+swiftStruct 7SwiftUI7ForEachVAASkRzSHR_rlE16PlaceholderViewsV SwiftUICore
+swiftStruct 7SwiftUI4FormV SwiftUI
+swiftStruct 7SwiftUI19FormAccessoryReaderV SwiftUI
+swiftStruct 7SwiftUI26FormBoxLabeledContentStyleV5_Body33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+swiftStruct 7SwiftUI8FormCell33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+swiftStruct 7SwiftUI17FormFooterContentV SwiftUI
+swiftStruct 7SwiftUI14FormInfoButtonV SwiftUI
+swiftStruct 7SwiftUI25FormRowHoverableAccessoryV SwiftUI
+swiftStruct 7SwiftUI22FormStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI22FormStyleConfigurationV6FooterV SwiftUI
+swiftStruct 7SwiftUI10FormVStackV SwiftUI
+swiftStruct 7SwiftUI22FoundationProgressViewV SwiftUI
+swiftStruct 7SwiftUI22FoundationProgressViewV4BodyV SwiftUI
+swiftStruct 7SwiftUI22FoundationProgressViewV4BodyV0F9Attribute33_3E94A30D8C602D81EB55934DA2DC2E22LLV5ValueV SwiftUI
+swiftStruct 7SwiftUI29FunctionalAppearanceAssetViewV SwiftUICore
+swiftStruct 7SwiftUI5GaugeV SwiftUI
+swiftStruct 7SwiftUI23GaugeStyleConfigurationV17CurrentValueLabelV SwiftUI
+swiftStruct 7SwiftUI23GaugeStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI23GaugeStyleConfigurationV16MarkedValueLabelV SwiftUI
+swiftStruct 7SwiftUI23GaugeStyleConfigurationV17MaximumValueLabelV SwiftUI
+swiftStruct 7SwiftUI23GaugeStyleConfigurationV17MinimumValueLabelV SwiftUI
+swiftStruct 7SwiftUI14GeometryReaderV SwiftUICore
+swiftStruct 7SwiftUI25GlassContainerEffectsView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI22GlassContainerResolverV SwiftUICore
+swiftStruct 7SwiftUI20GlassEffectContainerV SwiftUICore
+swiftStruct 7SwiftUI15GlassEffectHostV SwiftUICore
+swiftStruct 7SwiftUI17GlassEffectLayout33_D12F2F25A0BD65FFBD3A7636B60067DFLLV8ResolvedV SwiftUICore
+swiftStruct 7SwiftUI16GlassEntryLayout33_D12F2F25A0BD65FFBD3A7636B60067DFLLV8ResolvedV SwiftUICore
+swiftStruct 7SwiftUI17GlassEntryOverlay33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI13GlassItemView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI4GridV SwiftUI
+swiftStruct 7SwiftUI7GridRowV SwiftUI
+swiftStruct 7SwiftUI5GroupV SwiftUICore
+swiftStruct 7SwiftUI8GroupBoxV SwiftUI
+swiftStruct 7SwiftUI26GroupBoxStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI26GroupBoxStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI14GroupedSection33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+swiftStruct 7SwiftUI14GroupedSection33_D4A7D3980E4215E189AC24290B549BBFLLV0D7ContentV SwiftUI
+swiftStruct 7SwiftUI22GroupElementsOfContentV SwiftUICore
+swiftStruct 7SwiftUI22GroupSectionsOfContentV SwiftUICore
+swiftStruct 7SwiftUI21HalfOpenCircularGaugeV SwiftUI
+swiftStruct 7SwiftUI11HeaderStack33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+swiftStruct 7SwiftUI10HelpButtonV SwiftUI
+swiftStruct 7SwiftUI8HelpLinkV SwiftUI
+swiftStruct 7SwiftUI22HelpStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI8HelpViewV SwiftUI
+swiftStruct 7SwiftUI29HorizontalOverlayScrollerKnobV SwiftUI
+swiftStruct 7SwiftUI10HSplitViewV SwiftUI
+swiftStruct 7SwiftUI6HStackV SwiftUICore
+swiftStruct 7SwiftUI6IDViewV SwiftUICore
+swiftStruct 7SwiftUI5ImageV SwiftUICore
+swiftStruct 7SwiftUI5ImageVAAE8ResolvedV SwiftUICore
+swiftStruct 7SwiftUI22ImplicitContainerShapeV SwiftUICore
+swiftStruct 7SwiftUI30InlineAccessoryBarActionPicker33_B6DF7A99919043D183724471FBF08A76LLV SwiftUI
+swiftStruct 7SwiftUI24InlineAccessoryBarPicker33_B6DF7A99919043D183724471FBF08A76LLV SwiftUI
+swiftStruct 7SwiftUI22InlineReorderableViews33_595DB8853B466D6F8F88B36108BD456ALLV SwiftUI
+swiftStruct 7SwiftUI9InsetList33_5789624E212E8B1931B76BE7D47CBDA2LLV SwiftUI
+swiftStruct 7SwiftUI9InsetList33_5789624E212E8B1931B76BE7D47CBDA2LLV09UnaryViewcD0V SwiftUI
+swiftStruct 7SwiftUI27InspectorStyleConfigurationV0C7ContentV SwiftUI
+swiftStruct 7SwiftUI27InspectorStyleConfigurationV11MainContentV SwiftUI
+swiftStruct 7SwiftUI30InternalResolvedNavigationLink33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+swiftStruct 7SwiftUI16KeyframeAnimatorV SwiftUICore
+swiftStruct 7SwiftUI5LabelV SwiftUI
+swiftStruct 7SwiftUI14LabeledContentV SwiftUI
+swiftStruct 7SwiftUI32LabeledContentStyleConfigurationV0D0V SwiftUI
+swiftStruct 7SwiftUI32LabeledContentStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI26LabeledControlGroupContentV SwiftUI
+swiftStruct 7SwiftUI13LabeledSliderV SwiftUI
+swiftStruct 7SwiftUI30LabeledToolbarItemGroupContentV SwiftUI
+swiftStruct 7SwiftUI11LabeledViewV SwiftUI
+swiftStruct 7SwiftUI10LabelGroupV SwiftUI
+swiftStruct 7SwiftUI28LabelGroupStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI23LabelStyleConfigurationV4IconV SwiftUI
+swiftStruct 7SwiftUI23LabelStyleConfigurationV5TitleV SwiftUI
+swiftStruct 7SwiftUI19LazyFixedSizeHStackV SwiftUI
+swiftStruct 7SwiftUI19LazyFixedSizeVStackV SwiftUI
+swiftStruct 7SwiftUI9LazyHGridV SwiftUI
+swiftStruct 7SwiftUI10LazyHStackV SwiftUICore
+swiftStruct 7SwiftUI9LazyVGridV SwiftUI
+swiftStruct 7SwiftUI8LazyViewV SwiftUICore
+swiftStruct 7SwiftUI10LazyVStackV SwiftUICore
+swiftStruct 7SwiftUI22LazyWindowGroupContentV SwiftUI
+swiftStruct 7SwiftUI26LegacyNavigationLinkButton33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+swiftStruct 7SwiftUI24LinearAppKitProgressViewV SwiftUI
+swiftStruct 7SwiftUI24LinearAppKitProgressViewV4BaseV SwiftUI
+swiftStruct 7SwiftUI19LinearCapacityGaugeV SwiftUI
+swiftStruct 7SwiftUI18LinearCapsuleGaugeV SwiftUI
+swiftStruct 7SwiftUI14LinearGradientV SwiftUICore
+swiftStruct 7SwiftUI4LinkV SwiftUI
+swiftStruct 7SwiftUI4ListV SwiftUI
+swiftStruct 7SwiftUI33ListFirstRowHeightTemplateContentV SwiftUI
+swiftStruct 7SwiftUI14ListLabelStyleV20SimpleImplementation33_46E184F179717CA4D1066F6C1EAE4B61LLV SwiftUI
+swiftStruct 7SwiftUI20ListReorderableViews33_938091C3E13E555B01C07707961C1677LLV SwiftUI
+swiftStruct 7SwiftUI28ListRowHeightTemplateContentV SwiftUI
+swiftStruct 7SwiftUI16ListStyleContentV SwiftUI
+swiftStruct 7SwiftUI31ListTemplateFirstRowWrapperViewV SwiftUI
+swiftStruct 7SwiftUI26ListTemplateRowWrapperViewV SwiftUI
+swiftStruct 7SwiftUI12MainMenuItemV7ContentV SwiftUI
+swiftStruct 7SwiftUI16MainMenuItemHostC8RootViewV SwiftUI
+swiftStruct 7SwiftUI22ManagedSecureTextField33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+swiftStruct 7SwiftUI16ManagedTextField33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+swiftStruct 7SwiftUI11MapAnimatorV SwiftUI
+swiftStruct 7SwiftUI24MapKitPlatformItemReaderV SwiftUI
+swiftStruct 7SwiftUI17MappedViewElementV11Placeholder33_0869CE5E72C6BD6754FF980DEA862555LLV SwiftUICore
+swiftStruct 7SwiftUI11MappedViewsV SwiftUICore
+swiftStruct 7SwiftUI26MaterialEffectContainer_V1V SwiftUICore
+swiftStruct 7SwiftUI12MaterialViewV SwiftUICore
+swiftStruct 7SwiftUI15MeasurementViewV SwiftUI
+swiftStruct 7SwiftUI4MenuV SwiftUI
+swiftStruct 7SwiftUI10MenuButtonV SwiftUI
+swiftStruct 7SwiftUI25MenuControlGroupStyleBase33_8997FDEA25EBC830DA380101DD4FFFB3LLV SwiftUI
+swiftStruct 7SwiftUI20MenuSliderStepButton33_E5D5D268FEE11CF3DB9452CCD94331DCLLV SwiftUI
+swiftStruct 7SwiftUI22MenuStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI22MenuStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI22MergePlatformItemsViewV SwiftUI
+swiftStruct 7SwiftUI12MeshGradientV SwiftUICore
+swiftStruct 7SwiftUI9ModalLinkV SwiftUI
+swiftStruct 7SwiftUI15ModifiedContentV SwiftUICore
+swiftStruct 7SwiftUI20MountableViewOutputsV016DisplayListProxyD0V SwiftUICore
+swiftStruct 7SwiftUI15MultiDatePickerV SwiftUI
+swiftStruct 7SwiftUI33MultiDatePickerStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI13NavigationBar33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI16NavigationHeader33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI14NavigationIcon33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI14NavigationLinkV SwiftUI
+swiftStruct 7SwiftUI19NavigationLinkLabelV SwiftUI
+swiftStruct 7SwiftUI32NavigationLinkStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI19NavigationSplitCoreV SwiftUI
+swiftStruct 7SwiftUI19NavigationSplitCoreV0cD11Coordinator33_9C73DFC11E5384B43423D3718DF8FC88LLC10ColumnViewV SwiftUI
+swiftStruct 7SwiftUI19NavigationSplitCoreV0cD13Representable33_9C73DFC11E5384B43423D3718DF8FC88LLV SwiftUI
+swiftStruct 7SwiftUI21NavigationSplitReaderV SwiftUI
+swiftStruct 7SwiftUI22NavigationSplitTabView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+swiftStruct 7SwiftUI19NavigationSplitViewV SwiftUI
+swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV6DetailV SwiftUI
+swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV7SidebarV SwiftUI
+swiftStruct 7SwiftUI15NavigationStackV SwiftUI
+swiftStruct 7SwiftUI23NavigationStackChildren33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI19NavigationStackCoreV SwiftUI
+swiftStruct 7SwiftUI21NavigationStackReaderV SwiftUI
+swiftStruct 7SwiftUI25NavigationStackStyledCore33_B0078B605835F83035D2631C936F773ALLV SwiftUI
+swiftStruct 7SwiftUI25NavigationStackStyledCore33_B0078B605835F83035D2631C936F773ALLV0cD17RepresentableRootV SwiftUI
+swiftStruct 7SwiftUI14NavigationViewV SwiftUI
+swiftStruct 7SwiftUI14NavigationViewV12InternalBodyV SwiftUI
+swiftStruct 7SwiftUI17NewDocumentButtonV SwiftUI
+swiftStruct 7SwiftUI36ObservableObjectDocumentBoxInputViewV SwiftUI
+swiftStruct 7SwiftUI36ObservableObjectDocumentBoxInputViewV5Child33_805BAF87D6F7C51CC56B3F6F1C4664DCLLV0iH0V SwiftUI
+swiftStruct 7SwiftUI31ObservationDocumentBoxInputViewV SwiftUI
+swiftStruct 7SwiftUI31ObservationDocumentBoxInputViewV5Child33_AE23CD0B6802A665701A540324D95EDDLLV0hG0V SwiftUI
+swiftStruct 7SwiftUI11OffsetShapeV SwiftUICore
+swiftStruct 7SwiftUI8OpenRing33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+swiftStruct 7SwiftUI12OptionButtonV SwiftUI
+swiftStruct 7SwiftUI19OptionButtonElement33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+swiftStruct 7SwiftUI16OutlineGeneratorV SwiftUI
+swiftStruct 7SwiftUI12OutlineGroupV SwiftUI
+swiftStruct 7SwiftUI24OutlineListRepresentableV SwiftUI
+swiftStruct 7SwiftUI16OutlinePrimitiveV SwiftUI
+swiftStruct 7SwiftUI23OutlineSubgroupChildrenV SwiftUI
+swiftStruct 7SwiftUI14OverlaySubview33_6F07BB490BC1508395C2A6F93CD19A99LLV SwiftUICore
+swiftStruct 7SwiftUI16PagingScrollViewV SwiftUI
+swiftStruct 7SwiftUI21ParameterizedLazyViewV SwiftUICore
+swiftStruct 7SwiftUI29PartialContainerRelativeShapeV SwiftUICore
+swiftStruct 7SwiftUI11PasteButtonV SwiftUI
+swiftStruct 7SwiftUI4PathV SwiftUICore
+swiftStruct 7SwiftUI13PhaseAnimatorV SwiftUICore
+swiftStruct 7SwiftUI13PhaseAnimatorVAASQRzAA4ViewR_rlE011EmptyPhasesE0V SwiftUICore
+swiftStruct 7SwiftUI13PhaseAnimatorVAASQRzAA4ViewR_rlE27StateTransitioningContainerV SwiftUICore
+swiftStruct 7SwiftUI6PickerV SwiftUI
+swiftStruct 7SwiftUI13PickerBuilderV7ContentV SwiftUI
+swiftStruct 7SwiftUI13PickerBuilderV17ContentWithFooterV SwiftUI
+swiftStruct 7SwiftUI17PickerContentViewV SwiftUI
+swiftStruct 7SwiftUI23PickerCurrentValueLabelV SwiftUI
+swiftStruct 7SwiftUI14PickerItemView33_ADB842091524B5049675078261FD5AE0LLV SwiftUI
+swiftStruct 7SwiftUI24PickerStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI24PickerStyleConfigurationV17CurrentValueLabelV SwiftUI
+swiftStruct 7SwiftUI24PickerStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI27PillPlaybackButtonStyleBodyV SwiftUI
+swiftStruct 7SwiftUI22PlaceholderContentViewV SwiftUICore
+swiftStruct 7SwiftUI13PlainListBodyV SwiftUI
+swiftStruct 7SwiftUI13PlainListBodyV09UnaryViewcD033_CD147F326CE235A01CFE0306CB0CF47DLLV SwiftUI
+swiftStruct 7SwiftUI19PlainTextFieldStyleV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI21PlatformBarBackgroundV SwiftUI
+swiftStruct 7SwiftUI17PlatformItemGroupV SwiftUI
+swiftStruct 7SwiftUI21PlatformItemLabelView33_CE84B1BFBEAEAB6361605407E54625A3LLV SwiftUI
+swiftStruct 7SwiftUI22PlatformItemListReaderV SwiftUI
+swiftStruct 7SwiftUI30PlatformItemListTextFieldStyleV0cdE6Writer33_F5F69C036D71EFF6D6C6B9149A31864CLLV SwiftUI
+swiftStruct 7SwiftUI19PlatformItemsReaderV SwiftUICore
+swiftStruct 7SwiftUI24PlatformSearchFieldStyleV14Implementation33_D9443F70FE5C97B76759DB870ED9BB2BLLV SwiftUI
+swiftStruct 7SwiftUI31PlatformSelectableTextChildViewV SwiftUI
+swiftStruct 7SwiftUI19PlatformSliderStyleV21InteractiveValueLabelV SwiftUI
+swiftStruct 7SwiftUI19PlatformSliderStyleV10ValueLabelV SwiftUI
+swiftStruct 7SwiftUI24PlatformTextFieldAdaptor33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+swiftStruct 7SwiftUI32PlatformViewRepresentableAdaptor33_38FE679A85C91B802D25DB73BF37B09FLLV SwiftUI
+swiftStruct 7SwiftUI32PlatformViewRepresentableAdaptor33_4556D1CD30E6B037F91D6BB837A359A1LLV SwiftUI
+swiftStruct 7SwiftUI14PlaybackButtonV SwiftUI
+swiftStruct 7SwiftUI14PopoverContent33_F5C6F73EFFDEA0EDF05CB3576BC87FD9LLV SwiftUI
+swiftStruct 7SwiftUI11PopUpButtonV SwiftUI
+swiftStruct 7SwiftUI21PreparedCompactColumnV SwiftUI
+swiftEnum 7SwiftUI16PresentedContentO SwiftUI
+swiftStruct 7SwiftUI30PresentedImmersiveSpaceContentV SwiftUI
+swiftStruct 7SwiftUI22PresentedWindowContentV SwiftUI
+swiftStruct 7SwiftUI22PresentedWindowContentV5Child33_16926B370582AC5E886A9B0FCFCEA0EDLLV SwiftUI
+swiftStruct 7SwiftUI22PreviewModifierContentV SwiftUI
+swiftStruct 7SwiftUI25PrimitiveAdaptableTabViewV SwiftUI
+swiftStruct 7SwiftUI25PrimitiveAdaptableTabViewV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI33PrimitiveButtonStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI25PrimitiveGlassItemOverlay33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI32PrimitiveGlassItemOverlayContent33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI32PrimitiveGlassItemOverlayContent33_D12F2F25A0BD65FFBD3A7636B60067DFLLV0F4ViewV SwiftUICore
+swiftStruct 7SwiftUI22PrimitiveGlassItemView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+swiftStruct 7SwiftUI23PrimitiveNavigationLinkV SwiftUI
+swiftStruct 7SwiftUI24PrimitiveSystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+swiftStruct 7SwiftUI12ProgressViewV SwiftUI
+swiftStruct 7SwiftUI17ProgressViewGaugeV SwiftUI
+swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV7ActionsV SwiftUI
+swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV17CurrentValueLabelV SwiftUI
+swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI14RadialGradientV SwiftUICore
+swiftStruct 7SwiftUI16RadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+swiftStruct 7SwiftUI20RadioGroupPickerView33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+swiftStruct 7SwiftUI9RectangleV SwiftUICore
+swiftStruct 7SwiftUI9RectangleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI9RectangleVAAE17AsymmetricalInsetV SwiftUICore
+swiftStruct 7SwiftUI12RenameButtonV SwiftUI
+swiftStruct 7SwiftUI24ResettableLazyLayoutRootV SwiftUICore
+swiftStruct 7SwiftUI26ResolvedArrangedViewsStyleV SwiftUICore
+swiftStruct 7SwiftUI28ResolvedArrangementViewStyleV SwiftUICore
+swiftStruct 7SwiftUI18ResolvedBadgedViewV SwiftUI
+swiftStruct 7SwiftUI22ResolvedBorderedButton33_3B58ACDCE4E26D8F5A1699D1D953246CLLV SwiftUI
+swiftStruct 7SwiftUI19ResolvedBorderShapeV SwiftUI
+swiftStruct 7SwiftUI19ResolvedBorderShapeV6_Inset33_7F5E2B4AB82752C449656AF5FDACFF02LLV SwiftUI
+swiftStruct 7SwiftUI19ResolvedButtonStyleV SwiftUI
+swiftStruct 7SwiftUI23ResolvedButtonStyleBodyV SwiftUI
+swiftStruct 7SwiftUI36ResolvedCircularPlaybackProgressViewV SwiftUI
+swiftStruct 7SwiftUI36ResolvedCircularPlaybackProgressViewV4BaseV SwiftUI
+swiftStruct 7SwiftUI24ResolvedColorPickerStyleV SwiftUI
+swiftStruct 7SwiftUI30ResolvedContentUnavailableViewV SwiftUI
+swiftStruct 7SwiftUI20ResolvedControlGroupV SwiftUI
+swiftStruct 7SwiftUI24ResolvedCustomButtonMenuV SwiftUI
+swiftStruct 7SwiftUI23ResolvedDatePickerStyleV SwiftUI
+swiftStruct 7SwiftUI28ResolvedDisclosureGroupStyleV SwiftUI
+swiftStruct 7SwiftUI15ResolvedDividerV SwiftUI
+swiftStruct 7SwiftUI21ResolvedFallbackLabel33_5F7CFEF27A8C84D7109190C998A5AF5FLLV SwiftUI
+swiftStruct 7SwiftUI17ResolvedFormStyleV SwiftUI
+swiftStruct 7SwiftUI13ResolvedGauge33_E32E1057CBE5FADC5D0032ED0E98877ALLV SwiftUI
+swiftStruct 7SwiftUI18ResolvedGaugeStyleV SwiftUI
+swiftStruct 7SwiftUI21ResolvedGroupBoxStyleV SwiftUI
+swiftStruct 7SwiftUI17ResolvedHelpStyle33_2E9CED02B61F68F209568461F8033B51LLV SwiftUI
+swiftStruct 7SwiftUI17ResolvedInspectorV SwiftUI
+swiftStruct 7SwiftUI22ResolvedLabeledContentV SwiftUI
+swiftStruct 7SwiftUI22ResolvedLabeledContentV5_BodyV SwiftUI
+swiftStruct 7SwiftUI23ResolvedLabelGroupStyleV SwiftUI
+swiftStruct 7SwiftUI18ResolvedLabelStyleV SwiftUI
+swiftStruct 7SwiftUI12ResolvedListV SwiftUI
+swiftStruct 7SwiftUI18ResolvedMenuButtonV SwiftUI
+swiftStruct 7SwiftUI17ResolvedMenuStyleV SwiftUI
+swiftStruct 7SwiftUI23ResolvedMultiDatePickerV SwiftUI
+swiftStruct 7SwiftUI22ResolvedNavigationLinkV SwiftUI
+swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV SwiftUI
+swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV011ContentListG033_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV13DetailContent33_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV0C14SidebarContent33_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+swiftStruct 7SwiftUI28ResolvedNavigationStackStyleV SwiftUI
+swiftStruct 7SwiftUI27ResolvedNavigationViewStyleV SwiftUI
+swiftStruct 7SwiftUI14ResolvedPickerV SwiftUI
+swiftStruct 7SwiftUI22ResolvedPlaybackButtonV SwiftUI
+swiftStruct 7SwiftUI29ResolvedPlaybackButtonContentV SwiftUI
+swiftStruct 7SwiftUI20ResolvedProgressViewV SwiftUI
+swiftStruct 7SwiftUI25ResolvedProgressViewStyleV SwiftUI
+swiftStruct 7SwiftUI24ResolvedRadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+swiftStruct 7SwiftUI24ResolvedRadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV5LabelV SwiftUI
+swiftStruct 7SwiftUI24ResolvedSearchFieldStyleV SwiftUI
+swiftStruct 7SwiftUI20ResolvedSectionStyleV SwiftUI
+swiftStruct 7SwiftUI24ResolvedSegmentedControlV SwiftUI
+swiftStruct 7SwiftUI18ResolvedShadowView33_D43C5002AEDAA35F068AC97972A7820ELLV SwiftUI
+swiftStruct 7SwiftUI19ResolvedSliderStyleV SwiftUI
+swiftStruct 7SwiftUI20ResolvedSwipeActions33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+swiftStruct 7SwiftUI23ResolvedSystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+swiftStruct 7SwiftUI18ResolvedTableStyleV SwiftUI
+swiftStruct 7SwiftUI15ResolvedTabViewV SwiftUI
+swiftStruct 7SwiftUI23ResolvedTextEditorStyleV SwiftUI
+swiftStruct 7SwiftUI22ResolvedTextFieldStyleV SwiftUI
+swiftStruct 7SwiftUI28ResolvedTextInputBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI19ResolvedToggleStyleV SwiftUI
+swiftStruct 7SwiftUI23ResolvedToggleStyleBody33_FB08626C1326F7E32DC674FF8C676196LLV SwiftUI
+swiftStruct 7SwiftUI23ResolvedToggleStyleBody33_FB08626C1326F7E32DC674FF8C676196LLV07ArchiveF0V SwiftUI
+swiftStruct 7SwiftUI23ResolvedTokenFieldStyleV SwiftUI
+swiftStruct 7SwiftUI13ResponderLinkV SwiftUI
+swiftStruct 7SwiftUI11RingOverlay33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV6FooterV SwiftUI
+swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV6HeaderV SwiftUI
+swiftStruct 7SwiftUI12RotatedShapeV SwiftUICore
+swiftStruct 7SwiftUI27RoundedBorderTextFieldStyleV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI16RoundedRectangleV SwiftUICore
+swiftStruct 7SwiftUI16RoundedRectangleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI27RoundedRectangleBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI11ScaledShapeV SwiftUICore
+swiftStruct 7SwiftUI17SceneBridgeReader33_A9714FE7FB47B9EE521B92A735A59E38LLV SwiftUI
+swiftStruct 7SwiftUI16ScrollableHStackV SwiftUI
+swiftStruct 7SwiftUI20ScrollableHStackBaseV SwiftUI
+swiftStruct 7SwiftUI22ScrollEventStateReaderV SwiftUI
+swiftStruct 7SwiftUI17ScrollOverlayViewV SwiftUI
+swiftStruct 7SwiftUI10ScrollViewV SwiftUI
+swiftStruct 7SwiftUI16ScrollViewReaderV SwiftUI
+swiftStruct 7SwiftUI16SearchCompletionV SwiftUI
+swiftStruct 7SwiftUI11SearchFieldV SwiftUI
+swiftStruct 7SwiftUI24SearchFieldConfigurationV7ControlV SwiftUI
+swiftStruct 7SwiftUI24SearchFieldConfigurationV6ScopesV SwiftUI
+swiftStruct 7SwiftUI24SearchFieldConfigurationV11SuggestionsV SwiftUI
+swiftStruct 7SwiftUI30SearchFieldConfigurationReaderV SwiftUI
+swiftStruct 7SwiftUI029SearchFieldConfigurationTokenD5StyleV8BodyView33_C57460DAF6662E0BF26F310238B3B1C0LLV SwiftUI
+swiftStruct 7SwiftUI23SearchFieldTokenControlV SwiftUI
+swiftStruct 7SwiftUI17SearchOverlayViewV SwiftUI
+swiftStruct 7SwiftUI23SearchPrimitiveModifier33_366134F59E114783B313E1ABD2826F8FLLV04BaseC14ImplementationV SwiftUI
+swiftStruct 7SwiftUI24SearchUnavailableContentV7ActionsV SwiftUI
+swiftStruct 7SwiftUI24SearchUnavailableContentV11DescriptionV SwiftUI
+swiftStruct 7SwiftUI24SearchUnavailableContentV5LabelV SwiftUI
+swiftStruct 7SwiftUI7SectionV SwiftUI
+swiftStruct 7SwiftUI22SectionActionContainer33_370C0CB6E6ED314C084E363DD00DF821LLV SwiftUI
+swiftStruct 7SwiftUI20SectionConfigurationV7ActionsV SwiftUI
+swiftStruct 7SwiftUI13SectionPickerV SwiftUI
+swiftStruct 7SwiftUI25SectionStyleConfigurationV7ActionsV SwiftUI
+swiftStruct 7SwiftUI25SectionStyleConfigurationV6FooterV SwiftUI
+swiftStruct 7SwiftUI25SectionStyleConfigurationV6HeaderV SwiftUI
+swiftStruct 7SwiftUI25SectionStyleConfigurationV10RawContentV SwiftUI
+swiftStruct 7SwiftUI11SecureFieldV SwiftUI
+swiftStruct 7SwiftUI18SecureFieldAdaptor33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+swiftStruct 7SwiftUI23SelectableTextChildViewV SwiftUI
+swiftStruct 7SwiftUI16SelectionOverlayV SwiftUI
+swiftStruct 7SwiftUI12SettingsLinkV SwiftUI
+swiftStruct 7SwiftUI20SettingsTabViewStyleV0cdE7Content33_5D7A54A219CB4E77D3745D698379337ALLV SwiftUI
+swiftStruct 7SwiftUI9ShareLinkV SwiftUI
+swiftStruct 7SwiftUI12SheetContent33_7B5508BFB2B0CAF1E28E206F2014E66BLLV SwiftUI
+swiftStruct 7SwiftUI12SheetContent33_E4B4A62E3BB4432947E98801109BC45CLLV SwiftUI
+swiftStruct 7SwiftUI22SheetToolbarBackButton33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI20SheetToolbarModifierV14ModalButtonRowV SwiftUI
+swiftStruct 7SwiftUI15SidebarListBodyV SwiftUI
+swiftStruct 7SwiftUI15SidebarListBodyV09UnaryViewcD033_2B33F4F471A458CB892EED52E43B3545LLV SwiftUI
+swiftStruct 7SwiftUI16SidebarListStyleV11BodyContent33_83E996DD07E588A53C4A03D8DF51FC07LLV SwiftUI
+swiftStruct 7SwiftUI14SidebarRow_Mac33_B72D15B17062C9079E406500D3FD61CCLLV SwiftUI
+swiftStruct 7SwiftUI23SidebarSearchFieldStyleV14Implementation33_3702A27FF53C2AF57E364FC0CD5F653DLLV SwiftUI
+swiftStruct 7SwiftUI14SidebarSection33_5121C456F2956BA1169BD97287CA96C3LLV SwiftUI
+swiftStruct 7SwiftUI19SidebarToggleButton33_9C73DFC11E5384B43423D3718DF8FC88LLV SwiftUI
+swiftStruct 7SwiftUI28SizedCircularPercentageGaugeV SwiftUI
+swiftStruct 7SwiftUI26SizedHalfOpenCircularGaugeV SwiftUI
+swiftStruct 7SwiftUI6SliderV SwiftUI
+swiftStruct 7SwiftUI16SliderMarkLabelsV SwiftUI
+swiftStruct 7SwiftUI24SliderStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI24SliderStyleConfigurationV17MaximumValueLabelV SwiftUI
+swiftStruct 7SwiftUI24SliderStyleConfigurationV17MinimumValueLabelV SwiftUI
+swiftStruct 7SwiftUI24SliderStyleConfigurationV10ValueLabelV SwiftUI
+swiftStruct 7SwiftUI6SpacerV SwiftUICore
+swiftStruct 7SwiftUI12SplitSubview33_F74ADEBC3EF69F6348338544248C92ABLLV SwiftUICore
+swiftStruct 7SwiftUI26SquareBorderTextFieldStyleV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI17StackSubstructure33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI31StatefulNavigationStackChildrenV SwiftUI
+swiftStruct 7SwiftUI20StatefulTabContainerV SwiftUICore
+swiftStruct 7SwiftUI8StaticIfV SwiftUICore
+swiftStruct 7SwiftUI7StepperV SwiftUI
+swiftStruct 7SwiftUI11StepperBodyV SwiftUI
+swiftStruct 7SwiftUI25StepperStyleConfigurationV17CurrentValueFieldV SwiftUI
+swiftStruct 7SwiftUI25StepperStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI21StrokeBorderShapeViewV SwiftUICore
+swiftStruct 7SwiftUI15StrokeShapeViewV SwiftUICore
+swiftStruct 7SwiftUI26StyledNavigationLinkButton33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+swiftStruct 7SwiftUI21StyledTextContentViewV SwiftUICore
+swiftStruct 7SwiftUI10StyledView33_4F6C9EDF4B4BD8C3129AFB2C853C1F78LLV SwiftUI
+swiftStruct 7SwiftUI16SubscriptionViewV SwiftUI
+swiftStruct 7SwiftUI7SubviewV SwiftUICore
+swiftStruct 7SwiftUI17SubviewCollectionV SwiftUI
+swiftStruct 7SwiftUI18SubviewsCollectionV SwiftUICore
+swiftStruct 7SwiftUI23SubviewsCollectionSliceV SwiftUICore
+swiftStruct 7SwiftUI19SuggestedTokensView33_BC4E4238473BB0A402CBE9E736619C86LLV SwiftUI
+swiftStruct 7SwiftUI15SuggestionLabel028_E2C3A599BC4F9553F2FFD5441C0L3E25LLV SwiftUI
+swiftStruct 7SwiftUI17SuggestionSection33_AEF6C9E19E57E80DAC5635ECB92EA543LLV SwiftUI
+swiftStruct 7SwiftUI13SummarySymbol33_5039765D26D33F565D3CDFCA69D19B23LLV SwiftUICore
+swiftStruct 7SwiftUI18SwipeActionPlatter33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+swiftStruct 7SwiftUI20SwipeActionsHostView33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+swiftStruct 7SwiftUI26SwipeTrackpadScrollAdapterV SwiftUI
+swiftStruct 7SwiftUI6Switch33_1246D37251EA3A918B392E2B95F8B7EFLLV SwiftUI
+swiftStruct 7SwiftUI26SystemColumnNavigationViewV SwiftUI
+swiftStruct 7SwiftUI15SystemInspectorV SwiftUI
+swiftStruct 7SwiftUI15SystemInspectorV16SplitWrapperViewV SwiftUI
+swiftStruct 7SwiftUI14SystemListCellV SwiftUI
+swiftStruct 7SwiftUI32SystemPreferencesSidebarListBodyV SwiftUI
+swiftStruct 7SwiftUI32SystemPreferencesSidebarListBodyV016UnaryViewSysPrefeF033_1FA271F1A17414B50E1107EFB1BF820DLLV SwiftUI
+swiftStruct 7SwiftUI16SystemScrollViewV SwiftUI
+swiftStruct 7SwiftUI25SystemScrollViewContainerV SwiftUI
+swiftStruct 7SwiftUI22SystemSegmentedControl33_242265ED812D81FAF68719E51E1464D4LLV SwiftUI
+swiftStruct 7SwiftUI27SystemSegmentedControlStyle33_242265ED812D81FAF68719E51E1464D4LLV4BodyV SwiftUI
+swiftStruct 7SwiftUI12SystemSlider33_A7473CA4D30DB9CE24790738AC72AF8ELLV SwiftUI
+swiftStruct 7SwiftUI15SystemSplitView33_D39D448A3BFCBDEE0C07A5EB8766B707LLV SwiftUI
+swiftStruct 7SwiftUI13SystemTabViewV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI15SystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+swiftStruct 7SwiftUI3TabVA2A4ViewR_AaDR0_rlE0c10IdentifiedD0V SwiftUI
+swiftStruct 7SwiftUI17TabContentBuilderV0D0V SwiftUI
+swiftStruct 7SwiftUI15TabItemLabel_v0V SwiftUI
+swiftStruct 7SwiftUI11TabItemViewV SwiftUI
+swiftStruct 7SwiftUI11TabItemViewV08RenderedE033_818E6160DF5B0207360C0FEFE2753F02LLV SwiftUI
+swiftStruct 7SwiftUI5TableV SwiftUI
+swiftStruct 7SwiftUI21TableRowSpanContainerV SwiftUI
+swiftStruct 7SwiftUI27TableSectionHeaderContainerV SwiftUI
+swiftStruct 7SwiftUI27TableTemplateRowWrapperViewV SwiftUI
+swiftStruct 7SwiftUI17TableViewListRootV SwiftUI
+swiftStruct 7SwiftUI10TabRowView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+swiftStruct 7SwiftUI10TabSectionVA2A4ViewRzAA0C7ContentR_AaDR0_0C5ValueAaEPQy_Rs1_rlE0cdE033_E8A0AE24FC89F318F070BE2DE87D335BLLV SwiftUI
+swiftStruct 7SwiftUI17TabSectionActions33_0EE34EC4BD134E7C46EB4EA03C5FE47ELLV SwiftUI
+swiftStruct 7SwiftUI14TabSectionView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+swiftStruct 7SwiftUI7TabViewV SwiftUI
+swiftStruct 7SwiftUI25TabViewStyleConfigurationV7ContentV SwiftUI
+swiftStruct 7SwiftUI13TemporalStackV SwiftUI
+swiftStruct 7SwiftUI10TestIDViewV SwiftUICore
+swiftStruct 7SwiftUI4TextV SwiftUICore
+swiftStruct 7SwiftUI10TextEditorV SwiftUI
+swiftStruct 7SwiftUI9TextFieldV SwiftUI
+swiftStruct 7SwiftUI16TextFieldAdaptor33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+swiftStruct 7SwiftUI13TextFieldLinkV SwiftUI
+swiftStruct 7SwiftUI20TextInputBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI20TextInputBorderShapeV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI29TextInputSuggestionCompletionV SwiftUI
+swiftStruct 7SwiftUI20TextInputSuggestionsV SwiftUI
+swiftStruct 7SwiftUI28TextInputSuggestionsListBodyV SwiftUI
+swiftStruct 7SwiftUI28TextInputSuggestionsListBodyV09UnaryViewcdeF033_68161B13D686FF4DC8013805F327C4B8LLV SwiftUI
+swiftStruct 7SwiftUI20TimelineProgressViewV SwiftUI
+swiftStruct 7SwiftUI20TimelineProgressViewV010ArchivablecdE0V SwiftUI
+swiftStruct 7SwiftUI20TimelineProgressViewV023ConditionallyArchivablecdE033_E25B5CE50FE780022155187DDAA79ACALLV SwiftUI
+swiftStruct 7SwiftUI20TimelineProgressViewV05FinalcdE033_E25B5CE50FE780022155187DDAA79ACALLV SwiftUI
+swiftStruct 7SwiftUI12TimelineViewV SwiftUI
+swiftStruct 7SwiftUI8TitleBar33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+swiftStruct 7SwiftUI6ToggleV SwiftUI
+swiftStruct 7SwiftUI24ToggleStyleConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI10TokenFieldV SwiftUI
+swiftStruct 7SwiftUI23TokenFieldConfigurationV5LabelV SwiftUI
+swiftStruct 7SwiftUI35ToolbarControlGroupSearchFieldStyle33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV14ImplementationV SwiftUI
+swiftStruct 7SwiftUI18ToolbarPlatterView33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV SwiftUI
+swiftStruct 7SwiftUI13ToolbarReaderV SwiftUI
+swiftStruct 7SwiftUI13ToolbarReaderV09PrimitiveD033_864C91F08DECE231675D1DCFF7AC29A1LLV SwiftUI
+swiftStruct 7SwiftUI23ToolbarSearchFieldStyleV14Implementation33_3E9AA72FAB3621B0CA344F29D43B1E85LLV SwiftUI
+swiftStruct 7SwiftUI23ToolbarSearchFieldStyleV16PrincipalWrapper33_3E9AA72FAB3621B0CA344F29D43B1E85LLV SwiftUI
+swiftStruct 7SwiftUI18ToolbarSearchProxyV SwiftUI
+swiftStruct 7SwiftUI11ToolbarView33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV SwiftUI
+swiftStruct 7SwiftUI16TransformedShapeV SwiftUICore
+swiftStruct 7SwiftUI12TupleContentV SwiftUICore
+swiftStruct 7SwiftUI9TupleViewV SwiftUICore
+swiftStruct 7SwiftUI22UnevenRoundedRectangleV SwiftUICore
+swiftStruct 7SwiftUI22UnevenRoundedRectangleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI9UnitLabel33_915236BEC3B235A37C648EB8A05C77F0LLV SwiftUI
+swiftStruct 7SwiftUI20UniversalGroupedFormV SwiftUI
+swiftStruct 7SwiftUI13UniversalListV11BodyContentV SwiftUI
+swiftStruct 7SwiftUI18VariadicViewForestV SwiftUICore
+swiftStruct 7SwiftUI27VerticalOverlayScrollerKnobV SwiftUI
+swiftStruct 7SwiftUI013ViewBasedHelpC033_7529EF7F24AB68C916419BA46B1AEA8FLLV SwiftUI
+swiftStruct 7SwiftUI17ViewInputsBindingV SwiftUI
+swiftStruct 7SwiftUI08ViewLeafC0V SwiftUICore
+swiftStruct 7SwiftUI12ViewThatFitsV SwiftUI
+swiftStruct 7SwiftUI10VSplitViewV SwiftUI
+swiftStruct 7SwiftUI6VStackV SwiftUICore
+swiftStruct 7SwiftUI10WindowRoot33_8A5B0712A9CA3E8EA68524393480542FLLV SwiftUI
+swiftStruct 7SwiftUI25WindowToolbarTabViewStyleV06Searche4ItemF033_E90CD7C24A09FC08CCE20D17E9AD628FLLV SwiftUI
+swiftStruct 7SwiftUI22WindowVisibilityButtonV SwiftUI
+swiftStruct 7SwiftUI22WindowVisibilityToggleV SwiftUI
+swiftStruct 7SwiftUI22WrappedButtonStyleBody33_AEEDD090E917AC57C12008D974DC6805LLV SwiftUI
+swiftStruct 7SwiftUI22WrappedButtonStyleBody33_AEEDD090E917AC57C12008D974DC6805LLV07ArchiveF0V SwiftUI
+swiftStruct 7SwiftUI6ZStackV SwiftUICore
+
+## conformers | swiftProtocol SwiftUI.View SwiftUICore
+swiftProtocol 7SwiftUI4ViewP SwiftUICore
+  swiftStruct So26NSGlassEffectContainerViewC6AppKitE13MaterialGroup33_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+  swiftStruct So26NSGlassEffectContainerViewC6AppKitE04RootD033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+  swiftStruct So17NSGlassEffectViewC6AppKitE015AdaptiveContentC033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+  swiftStruct So17NSGlassEffectViewC6AppKitE04RootC033_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+  swiftStruct 6AppKit0aB7BoxView33_93D15D7B9B83665EE6A0F7770A55E518LLV AppKit
+  swiftStruct 6AppKit0aB6ButtonV AppKit
+  swiftStruct 6AppKit0aB9ColorWellV AppKit
+  swiftStruct 6AppKit0aB8ComboBoxV AppKit
+  swiftStruct 6AppKit0aB30DesignLibraryBackedPopUpButtonV AppKit
+  swiftStruct 6AppKit0aB19DesignLibraryButtonV AppKit
+  swiftStruct 6AppKit0aB5ImageV AppKit
+  swiftStruct 6AppKit0aB5ImageV08ResolvedC033_F928D6C3156F56C486BAA3331D1ED2B4LLV AppKit
+  swiftStruct 6AppKit0aB11PopUpButtonV AppKit
+  swiftStruct 6AppKit0aB11SearchFieldV AppKit
+  swiftStruct 6AppKit0aB16SegmentedControlV AppKit
+  swiftStruct 6AppKit0aB6Switch33_5842491887E182DE47E10B08B33A53CFLLV AppKit
+  swiftStruct 6AppKit0aB9TextFieldV AppKit
+  swiftStruct 6AppKit28BackgroundExtensionContainer33_008DE14D05E260E002512BEAF831C828LLV AppKit
+  swiftEnum 6AppKit13ButtonContentO AppKit
+  swiftStruct 6AppKit11ButtonImageV AppKit
+  swiftStruct 6AppKit22CheckboxAndRadioButtonV AppKit
+  swiftStruct 6AppKit21ColorSliderHostedView33_A8E8E93F3889E5055164941C02AA11B4LLV AppKit
+  swiftStruct 6AppKit12ControlLabelV AppKit
+  swiftStruct 6AppKit12NSViewPortal33_92F0BB6107B916AA04C9A991F505A164LLV AppKit
+  swiftStruct 6AppKit32PlatformViewRepresentableAdaptorV AppKit
+  swiftStruct 6AppKit26SearchFieldAccessoryButton33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+  swiftStruct 6AppKit26SearchFieldAccessoryButton33_B9FF90858387C4E7C444065A68BFE5A7LLV0cdeF13RepresentableV AppKit
+  swiftStruct 6AppKit27SearchFieldLeadingAccessory33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+  swiftStruct 6AppKit28SearchFieldTrailingAccessory33_B9FF90858387C4E7C444065A68BFE5A7LLV AppKit
+  swiftStruct 6AppKit13SliderWrapper33_28AF8259BF9E480F4FB591C6DA7BE56ALLV AppKit
+  swiftStruct 6AppKit11StepperView33_B0C1E1909616E4B016DA240CC713CD33LLV AppKit
+  swiftStruct 6AppKit15ThemeWidgetViewV AppKit
+  swiftStruct 6AppKit24VisualEffectMaterialView33_FFDE986D9E0F8B76E411F92812C74596LLV AppKit
+  swiftStruct 7SwiftUI24AppKitSearchFieldAdaptorV36embedOrUpdateAccessoryViewController_10searchItem05splitlO016preferenceBridgeySo07NSSplitloklM0CSgz_AA14ToolbarStorageV0eO0VSo0slO0CSgAA010PreferenceR0CSgtFZ010NavigationeF0L_V SwiftUI
+  swiftStruct 7SwiftUI14_AnimationViewV SwiftUICore
+  swiftStruct 7SwiftUI13_ArchivedViewV SwiftUI
+  swiftStruct 7SwiftUI29_AsyncImageConditionalContentV SwiftUI
+  swiftStruct 7SwiftUI26_BackdropEffectPlaceholderV SwiftUICore
+  swiftStruct 7SwiftUI12_CALayerViewV SwiftUICore
+  swiftStruct 7SwiftUI29_CompositorContentBodyAdaptorV SwiftUI
+  swiftStruct 7SwiftUI19_ConditionalContentV SwiftUICore
+  swiftStruct 7SwiftUI45_CornerConfigurationToRoundedRectangularShapeV SwiftUICore
+  swiftStruct 7SwiftUI21_DatePickerStyleLabelV SwiftUI
+  swiftStruct 7SwiftUI22_DelayedPreferenceViewV SwiftUICore
+  swiftStruct 7SwiftUI20_DetachedPlaceholderV SwiftUICore
+  swiftStruct 7SwiftUI13_DetachedViewV SwiftUICore
+  swiftStruct 7SwiftUI20_DisclosureIndicatorV SwiftUI
+  swiftStruct 7SwiftUI11_FocusGuideV SwiftUI
+  swiftStruct 7SwiftUI26_GlassContainerStorageViewV SwiftUICore
+  swiftStruct 7SwiftUI21_GlassEffectContainerV SwiftUICore
+  swiftStruct 7SwiftUI16_GlassEffectViewV SwiftUICore
+  swiftStruct 7SwiftUI15_GlassEntryViewV SwiftUICore
+  swiftStruct 7SwiftUI8_HSpacerV SwiftUICore
+  swiftStruct 7SwiftUI20_IntelligenceSupportO22AnimatingSummarySymbolV SwiftUICore
+  swiftStruct 7SwiftUI20_IntelligenceSupportO13AnimatingTextV SwiftUICore
+  swiftStruct 7SwiftUI29_MenuButtonStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI29_MenuButtonStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI22_NavigationSplitReader33_F85FC22E89B4B90838177134F16A33DBLLV SwiftUI
+  swiftStruct 7SwiftUI34_NavigationStackStyleConfigurationV4ItemV SwiftUI
+  swiftStruct 7SwiftUI34_NavigationStackStyleConfigurationV4RootV SwiftUI
+  swiftStruct 7SwiftUI33_NavigationViewStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI31_OutlineGenerator_ConfigurationV7SubtreeV SwiftUI
+  swiftStruct 7SwiftUI11_PagingViewV SwiftUI
+  swiftStruct 7SwiftUI25_PickerContentBodyAdaptorV SwiftUI
+  swiftStruct 7SwiftUI22_PreferenceReadingViewV SwiftUICore
+  swiftStruct 7SwiftUI15_PullDownButtonV SwiftUI
+  swiftStruct 7SwiftUI21_ScrollableLayoutViewV SwiftUI
+  swiftStruct 7SwiftUI11_ScrollViewV SwiftUI
+  swiftStruct 7SwiftUI11_ScrollViewV4MainV SwiftUI
+  swiftStruct 7SwiftUI15_ScrollViewRootV SwiftUI
+  swiftStruct 7SwiftUI17_SegmentedControlV SwiftUI
+  swiftStruct 7SwiftUI11_ShadowViewV SwiftUI
+  swiftStruct 7SwiftUI18_ShapeIntersectionV SwiftUICore
+  swiftStruct 7SwiftUI22_ShapeLineIntersectionV SwiftUICore
+  swiftStruct 7SwiftUI21_ShapeLineSubtractionV SwiftUICore
+  swiftStruct 7SwiftUI9_ShapeSetV7ElementV08ModifiedC0V SwiftUICore
+  swiftStruct 7SwiftUI13_ShapeSetViewV SwiftUICore
+  swiftStruct 7SwiftUI17_ShapeSubtractionV SwiftUICore
+  swiftStruct 7SwiftUI25_ShapeSymmetricDifferenceV SwiftUICore
+  swiftStruct 7SwiftUI11_ShapeUnionV SwiftUICore
+  swiftStruct 7SwiftUI10_ShapeViewV SwiftUICore
+  swiftStruct 7SwiftUI21_SidebarConfigurationV0C0V SwiftUI
+  swiftStruct 7SwiftUI11_SizedShapeV SwiftUICore
+  swiftStruct 7SwiftUI13_StrokedShapeV SwiftUICore
+  swiftStruct 7SwiftUI24_SymmetricallyScaledTextV SwiftUI
+  swiftStruct 7SwiftUI17_SystemDatePicker33_68A699C7158037B7D3427CC05B066FE6LLV SwiftUI
+  swiftStruct 7SwiftUI22_TabContentBodyAdaptorV SwiftUI
+  swiftStruct 7SwiftUI8_TestAppV8RootViewV SwiftUICore
+  swiftStruct 7SwiftUI27_TextBaselineRelativeSpacerV SwiftUICore
+  swiftStruct 7SwiftUI20_TextFieldStyleLabelV SwiftUI
+  swiftStruct 7SwiftUI13_TrimmedShapeV SwiftUICore
+  swiftStruct 7SwiftUI17_UnaryViewAdaptorV SwiftUICore
+  swiftStruct 7SwiftUI22_VariadicView_ChildrenV SwiftUICore
+  swiftStruct 7SwiftUI22_VariadicView_ChildrenV7ElementV SwiftUICore
+  swiftStruct 7SwiftUI13_VariadicViewO4TreeV SwiftUICore
+  swiftStruct 7SwiftUI010_ViewList_C0V SwiftUICore
+  swiftStruct 7SwiftUI21_ViewModifier_ContentV SwiftUICore
+  swiftStruct 7SwiftUI8_VSpacerV SwiftUICore
+  swiftStruct 7SwiftUI20_WKStoryboardContentV SwiftUI
+  swiftStruct 7SwiftUI25AccessibilityControlStyle33_AAF5C5EDB558810623EAFD84FD4E7390LLV SwiftUI
+  swiftStruct 7SwiftUI22AccessibilityListStyleV4Body33_AAF5C5EDB558810623EAFD84FD4E7390LLV0cD0V0cdF0V SwiftUI
+  swiftStruct 7SwiftUI24AccessibilityPickerStyleV4Body33_AAF5C5EDB558810623EAFD84FD4E7390LLV0cD6ButtonV SwiftUI
+  swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV SwiftUI
+  swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV7OutlineV SwiftUI
+  swiftStruct 7SwiftUI34AccessibilityStyledTextContentViewV SwiftUICore
+  swiftStruct 7SwiftUI12AccessoryBar33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+  swiftStruct 7SwiftUI22AccessoryBarBackground33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+  swiftStruct 7SwiftUI19AccessoryBarContent33_BB72636A869E61428A7FA424F27FA676LLV SwiftUI
+  swiftStruct 7SwiftUI20AccessoryLinearGaugeV SwiftUI
+  swiftStruct 7SwiftUI13AccessoryView33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+  swiftStruct 7SwiftUI11ActionsList33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+  swiftStruct 7SwiftUI25ActiveControlLabelWrapper33_6D19AB0CB7C22FB5CB84A11501DF0C7FLLV SwiftUI
+  swiftStruct 7SwiftUI16AdaptableTabViewV SwiftUI
+  swiftStruct 7SwiftUI17AlertDialogWriter33_48998106B9B93D6E9B2FD3CA2EE919FDLLV SwiftUI
+  swiftStruct 7SwiftUI18AnchoredSizedShape33_BAE08665431AFDAE67866F5A7371415BLLV SwiftUICore
+  swiftStruct 7SwiftUI15AngularGradientV SwiftUICore
+  swiftStruct 7SwiftUI13AnimatedShapeV SwiftUICore
+  swiftStruct 7SwiftUI17AnimatedValueViewV SwiftUI
+  swiftStruct 7SwiftUI8AnyShapeV SwiftUICore
+  swiftStruct 7SwiftUI7AnyViewV SwiftUICore
+  swiftStruct 7SwiftUI23AppearanceAnimationViewV SwiftUICore
+  swiftStruct 7SwiftUI23AppearanceAnimationViewV011NormalBody_D5ValueV SwiftUICore
+  swiftStruct 7SwiftUI23AppearanceAnimationViewV015NormalBody_WithD0V SwiftUICore
+  swiftStruct 7SwiftUI20AppearanceWidgetViewV SwiftUICore
+  swiftStruct 7SwiftUI28AppKitAccessoryBarControllerC4Root33_AD2B7B901055957F5DF53C1A628EFE2DLLV SwiftUI
+  swiftStruct 7SwiftUI20AppKitBorderedButtonV SwiftUI
+  swiftStruct 7SwiftUI12AppKitButton33_9FEBA96B0BC70E1682E82D239F242E73LLV SwiftUI
+  swiftStruct 7SwiftUI17AppKitButtonStyleV7ContentV SwiftUI
+  swiftStruct 7SwiftUI14AppKitCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+  swiftStruct 7SwiftUI14AppKitCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV13RepresentableV SwiftUI
+  swiftStruct 7SwiftUI16AppKitDatePicker33_68A699C7158037B7D3427CC05B066FE6LLV SwiftUI
+  swiftStruct 7SwiftUI16AppKitHelpButtonV SwiftUI
+  swiftStruct 7SwiftUI25AppKitLinearCapacityGaugeV SwiftUI
+  swiftStruct 7SwiftUI10AppKitMenuV SwiftUI
+  swiftStruct 7SwiftUI14AppKitMenuCore33_B009553D24276A7CF3705E0B5CB0ED32LLV SwiftUI
+  swiftStruct 7SwiftUI16AppKitMenuPickerV SwiftUI
+  swiftStruct 7SwiftUI18AppKitOutlineTableV SwiftUI
+  swiftStruct 7SwiftUI31AppKitOutlineTableRepresentableV SwiftUI
+  swiftStruct 7SwiftUI18AppKitPopUpAdaptor33_B009553D24276A7CF3705E0B5CB0ED32LLV SwiftUI
+  swiftStruct 7SwiftUI18AppKitPopUpAdaptor33_B009553D24276A7CF3705E0B5CB0ED32LLV12PlatformViewV SwiftUI
+  swiftStruct 7SwiftUI18AppKitProgressViewV SwiftUI
+  swiftStruct 7SwiftUI17AppKitRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV SwiftUI
+  swiftStruct 7SwiftUI17AppKitRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV13RepresentableV SwiftUI
+  swiftStruct 7SwiftUI20AppKitRichTextEditorV SwiftUI
+  swiftStruct 7SwiftUI27AppKitRichTextEditorAdaptorV SwiftUI
+  swiftStruct 7SwiftUI24AppKitSearchFieldAdaptorV SwiftUI
+  swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_18A92C8BE33187429F48BEC1C919BC43LLV SwiftUI
+  swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_62A8DBD3A37E684D521D6BC97A6F345ALLV SwiftUI
+  swiftStruct 7SwiftUI29AppKitSegmentedControlAdaptor33_18A92C8BE33187429F48BEC1C919BC43LLV12PlatformViewV SwiftUI
+  swiftStruct 7SwiftUI19AppKitSegmentedMenuV SwiftUI
+  swiftStruct 7SwiftUI13AppKitStepper33_7EDEE3BC9F04CB7860AD83774DB90346LLV SwiftUI
+  swiftStruct 7SwiftUI11AppKitTableV SwiftUI
+  swiftStruct 7SwiftUI13AppKitTabView33_B27CDD93297DF075B76B444ACB0FCB91LLV SwiftUI
+  swiftStruct 7SwiftUI16AppKitTextEditorV SwiftUI
+  swiftStruct 7SwiftUI23AppKitTextEditorAdaptorV SwiftUI
+  swiftStruct 7SwiftUI28AppKitTextSelectionHighlightV SwiftUI
+  swiftStruct 7SwiftUI28AppKitTextSelectionHighlightV8Renderer33_3295A461CF58C7D9B54CD05769AF1D5BLLV SwiftUI
+  swiftStruct 7SwiftUI38ArchivableCircularPlaybackProgressViewV SwiftUI
+  swiftStruct 7SwiftUI30ArchivableCircularProgressViewV SwiftUI
+  swiftStruct 7SwiftUI28ArchivableLinearProgressViewV SwiftUI
+  swiftStruct 7SwiftUI28ArchivableLinearProgressViewV4BaseV SwiftUI
+  swiftStruct 7SwiftUI21ArchivablePlaceholderV SwiftUI
+  swiftStruct 7SwiftUI16ArrangedViews_v0V SwiftUICore
+  swiftStruct 7SwiftUI15ArrangementViewV SwiftUICore
+  swiftStruct 7SwiftUI33ArrangementViewStyleConfigurationV7PrimaryV SwiftUICore
+  swiftStruct 7SwiftUI33ArrangementViewStyleConfigurationV9SecondaryV SwiftUICore
+  swiftStruct 7SwiftUI10AsOptionalV SwiftUI
+  swiftStruct 7SwiftUI10AsyncImageV SwiftUI
+  swiftStruct 7SwiftUI10AsyncImageV5Inner33_A80DD7B873FCFB98C142212B419D71F4LLV SwiftUI
+  swiftStruct 7SwiftUI29AutomaticBorderTextFieldStyleV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI24AutomaticTextEditorStyleV4BodyV SwiftUI
+  swiftStruct 7SwiftUI10BackButton33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI12BackdropViewV SwiftUICore
+  swiftStruct 7SwiftUI23BackgroundExtensionViewV SwiftUI
+  swiftStruct 7SwiftUI5Badge33_0A5F7979C9DA766F7B4158CF44659544LLV SwiftUI
+  swiftStruct 7SwiftUI9Badge_Mac33_0A5F7979C9DA766F7B4158CF44659544LLV SwiftUI
+  swiftStruct 7SwiftUI10BadgedViewV SwiftUI
+  swiftEnum 7SwiftUI10BadgeLabelO SwiftUI
+  swiftStruct 7SwiftUI27BadgeViewStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI11BarItemViewV SwiftUI
+  swiftStruct 7SwiftUI9BaseGaugeV SwiftUI
+  swiftStruct 7SwiftUI18BorderedButton_Mac33_433C6C2A621E26B6601AA02315388C94LLV SwiftUI
+  swiftStruct 7SwiftUI27BorderedButtonMenuStyleBody33_6091EC6F9E09292065F7AA3EC2DB3408LLV SwiftUI
+  swiftStruct 7SwiftUI16BorderedListBodyV SwiftUI
+  swiftStruct 7SwiftUI16BorderedListBodyV09UnaryViewcD033_AB5D822260A2560C722494FBED5E7294LLV SwiftUI
+  swiftStruct 7SwiftUI22BorderedTextFieldStyleV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI15BoundInputsViewV SwiftUI
+  swiftStruct 7SwiftUI18BridgedColorPicker33_0B012DB3D42FBF9295A4AA29478C936CLLV SwiftUI
+  swiftStruct 7SwiftUI6ButtonV SwiftUI
+  swiftStruct 7SwiftUI14ButtonBehaviorV SwiftUI
+  swiftStruct 7SwiftUI32ButtonBehaviorStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI17ButtonBorderShapeV SwiftUI
+  swiftStruct 7SwiftUI17ButtonBorderShapeV6_InsetV SwiftUI
+  swiftStruct 7SwiftUI022ButtonStyleAdaptorMenuD0V11BodyContent33_2AE2E9E730610EDCFE81B1DE50149081LLV SwiftUI
+  swiftStruct 7SwiftUI24ButtonStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI6CanvasV SwiftUICore
+  swiftStruct 7SwiftUI7CapsuleV SwiftUICore
+  swiftStruct 7SwiftUI7CapsuleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI13CapsuleSliderV SwiftUI
+  swiftStruct 7SwiftUI6CircleV SwiftUICore
+  swiftStruct 7SwiftUI6CircleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI29CirclePlaybackButtonStyleBodyV SwiftUI
+  swiftStruct 7SwiftUI23CircularPercentageGaugeV SwiftUI
+  swiftStruct 7SwiftUI27CircularPercentageGaugeRingV SwiftUI
+  swiftStruct 7SwiftUI27CircularPercentageGaugeRingV6EndCapV SwiftUI
+  swiftStruct 7SwiftUI27CircularPercentageGaugeRingV0F3ArcV SwiftUI
+  swiftStruct 7SwiftUI27CircularPercentageGaugeRingV8StartCapV SwiftUI
+  swiftStruct 7SwiftUI20CircularSwipeActionsV SwiftUICore
+  swiftStruct 7SwiftUI5ColorV SwiftUICore
+  swiftStruct 7SwiftUI11ColorPickerV SwiftUI
+  swiftStruct 7SwiftUI29ColorPickerStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI9ColorViewV SwiftUICore
+  swiftStruct 7SwiftUI20ColumnNavigationViewV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI20CombinedContentShape33_6E67AD6866B38627EB183D41FF0BA80ALLV SwiftUICore
+  swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV SwiftUI
+  swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV0cdeF10CoreUIViewV SwiftUI
+  swiftStruct 7SwiftUI28ComboBoxMenuIndicatorDrawingV0cdeF17DesignLibraryViewV SwiftUI
+  swiftStruct 7SwiftUI19ConcentricRectangleV SwiftUICore
+  swiftStruct 7SwiftUI28ConditionalGlassEffectButton33_433C6C2A621E26B6601AA02315388C94LLV SwiftUI
+  swiftStruct 7SwiftUI17ConditionalSpacerV SwiftUICore
+  swiftStruct 7SwiftUI22ContainerRelativeShapeV SwiftUICore
+  swiftStruct 7SwiftUI22ContainerRelativeShapeV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI20ContainerStorageView33_0D94FA50AC33D329AB9E24A7FB1C1182LLV SwiftUICore
+  swiftStruct 7SwiftUI20ContentSceneCommandsV15OpenItemComtent33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+  swiftStruct 7SwiftUI20ContentSceneCommandsV19WindowGroupMenuItem33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+  swiftStruct 7SwiftUI17ContentSidebarRow33_5A2A3351BAD7E264767B475E66E0DB2ALLV SwiftUI
+  swiftStruct 7SwiftUI22ContentUnavailableViewV SwiftUI
+  swiftStruct 7SwiftUI12ControlGroupV SwiftUI
+  swiftStruct 7SwiftUI30ControlGroupStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI30ControlGroupStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI17CoreSceneCommandsV18CloseWindowButtons33_2205D40FE6FFBD5049DC4314504EDCE4LLV SwiftUI
+  swiftStruct 7SwiftUI10CountViewsV SwiftUICore
+  swiftStruct 7SwiftUI18CurrentWindowState33_CE177B396460A9A8138FD6E20DA195E8LLV SwiftUI
+  swiftStruct 7SwiftUI41CustomizableTrackSliderStyleConfigurationV0D0V SwiftUI
+  swiftStruct 7SwiftUI18CustomProgressViewV SwiftUI
+  swiftStruct 7SwiftUI10DatePickerV SwiftUI
+  swiftStruct 7SwiftUI28DatePickerStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI20DebugReplaceableViewV SwiftUICore
+  swiftStruct 7SwiftUI18DefaultButtonLabelV SwiftUI
+  swiftStruct 7SwiftUI24DefaultDateProgressLabelV SwiftUI
+  swiftStruct 7SwiftUI33DefaultDocumentGroupLaunchActionsV SwiftUI
+  swiftStruct 7SwiftUI23DefaultGlassEffectShapeV SwiftUICore
+  swiftStruct 7SwiftUI30DefaultListNavigationLinkStyle33_8428F01359C10A16BDA2A9049A6F23CELLV0dF0V SwiftUI
+  swiftStruct 7SwiftUI29DefaultNewDocumentButtonLabelV SwiftUI
+  swiftStruct 7SwiftUI24DefaultSettingsLinkLabelV SwiftUI
+  swiftStruct 7SwiftUI21DefaultShareLinkLabelV SwiftUI
+  swiftStruct 7SwiftUI15DefaultTabLabelV SwiftUI
+  swiftStruct 7SwiftUI21DefaultTextFieldStyleV5_BodyV SwiftUI
+  swiftStruct 7SwiftUI34DefaultWindowVisibilityButtonLabelV SwiftUI
+  swiftStruct 7SwiftUI34DefaultWindowVisibilityToggleLabelV SwiftUI
+  swiftStruct 7SwiftUI21DesignLibraryCheckbox33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+  swiftStruct 7SwiftUI23DesignLibraryMenuButtonV SwiftUI
+  swiftStruct 7SwiftUI25DesignLibraryPickerButtonV SwiftUI
+  swiftStruct 7SwiftUI24DesignLibraryPopUpButton33_CCD52E2D835492A28F5CB4DAA6D6A3DDLLV SwiftUI
+  swiftStruct 7SwiftUI24DesignLibraryRadioButton33_7CAF9A9E3EC5E560AA15EDD14CFFB121LLV SwiftUI
+  swiftStruct 7SwiftUI19DesignLibrarySliderV SwiftUI
+  swiftStruct 7SwiftUI20DesignLibraryStepperV SwiftUI
+  swiftStruct 7SwiftUI16DisclosureButtonV SwiftUI
+  swiftStruct 7SwiftUI15DisclosureGroupV SwiftUI
+  swiftStruct 7SwiftUI33DisclosureGroupStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI33DisclosureGroupStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI23DisclosureIndicator_Mac33_EDC1D12346EFF10DBAC4180083AF7944LLV SwiftUI
+  swiftStruct 7SwiftUI21DisclosureToggleStyleV0cD0V SwiftUI
+  swiftStruct 7SwiftUI7DividerV SwiftUI
+  swiftStruct 7SwiftUI12DividerShape33_4E7A7B805FC8F5CEEF99A1E333CA7AA7LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV0C9Container33_AE23CD0B6802A665701A540324D95EDDLLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV018EagerEditorManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV018EagerViewerManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV010EditorFileC9Container33_996C58A9152545770EA62AD2DD401CF1LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV019EditorReferenceFileC9Container33_C7622D0ECC2111B7ECDA311606A22CA5LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV017LazyEditorManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV017LazyViewerManagedC9Container33_EE310268747B628DD464AC40614E8F24LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV010ViewerFileC9Container33_996C58A9152545770EA62AD2DD401CF1LLV SwiftUI
+  swiftStruct 7SwiftUI26DocumentGroupConfigurationV019ViewerReferenceFileC9Container33_C7622D0ECC2111B7ECDA311606A22CA5LLV SwiftUI
+  swiftStruct 7SwiftUI18DocumentLaunchViewV SwiftUI
+  swiftStruct 7SwiftUI23DraggingDestinationView33_9FEAD73C8B0BC1AFBEE663AAA2C9BA4CLLV SwiftUI
+  swiftStruct 7SwiftUI25DragReorderableLayoutCore33_1B0CD5E46D60A3CA175732DDA089171CLLV SwiftUI
+  swiftStruct 7SwiftUI25DragReorderableLayoutViewV SwiftUI
+  swiftStruct 7SwiftUI25DragReorderableLazyVStackV SwiftUI
+  swiftStruct 7SwiftUI21DragReorderableVStackV SwiftUI
+  swiftStruct 7SwiftUI21DSLPlatformItemReaderV SwiftUI
+  swiftStruct 7SwiftUI15DynamicTextView33_641995D812913A47B866B20B88782376LLV SwiftUICore
+  swiftStruct 7SwiftUI25EditableCollectionContentV SwiftUI
+  swiftStruct 7SwiftUI10EditButtonV SwiftUI
+  swiftStruct 7SwiftUI7EllipseV SwiftUICore
+  swiftStruct 7SwiftUI7EllipseV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI18EllipticalGradientV SwiftUICore
+  swiftStruct 7SwiftUI9EmptyViewV SwiftUICore
+  swiftStruct 7SwiftUI15EnumeratedViewsV SwiftUICore
+  swiftStruct 7SwiftUI17EnvironmentReaderV SwiftUICore
+  swiftStruct 7SwiftUI17EnvironmentValuesV21SearchCustomAccessoryV SwiftUI
+  swiftStruct 7SwiftUI17EnvironmentValuesV20SearchCustomScopeBarV SwiftUI
+  swiftStruct 7SwiftUI17EnvironmentValuesV11SearchFieldV SwiftUI
+  swiftStruct 7SwiftUI17EnvironmentValuesV17SearchSuggestionsV SwiftUI
+  swiftStruct 7SwiftUI17EnvironmentValuesV20TextInputSuggestionsV SwiftUI
+  swiftStruct 7SwiftUI18EquatableProxyViewV SwiftUI
+  swiftStruct 7SwiftUI13EquatableViewV SwiftUI
+  swiftStruct 7SwiftUI13ExplicitStack33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI29ExternalGestureActionModifierV11ContentViewV SwiftUI
+  swiftStruct 7SwiftUI12ExternalMenuV SwiftUI
+  swiftStruct 7SwiftUI13FillShapeViewV SwiftUICore
+  swiftStruct 7SwiftUI27FlexCoreInteractionModifierV13GlowContainerV SwiftUICore
+  swiftStruct 7SwiftUI15FocusEffectViewV SwiftUI
+  swiftStruct 7SwiftUI27FocusEnvironmentRestoreView33_5D696E1920975943526C087B57716ECFLLV SwiftUI
+  swiftStruct 7SwiftUI11FooterStack33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+  swiftStruct 7SwiftUI7ForEachV SwiftUICore
+  swiftStruct 7SwiftUI7ForEachVAASkRzSHR_rlE16PlaceholderViewsV SwiftUICore
+  swiftStruct 7SwiftUI4FormV SwiftUI
+  swiftStruct 7SwiftUI19FormAccessoryReaderV SwiftUI
+  swiftStruct 7SwiftUI26FormBoxLabeledContentStyleV5_Body33_2F20E9A447C60EB3F3088D458F10BC97LLV SwiftUI
+  swiftStruct 7SwiftUI8FormCell33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+  swiftStruct 7SwiftUI17FormFooterContentV SwiftUI
+  swiftStruct 7SwiftUI14FormInfoButtonV SwiftUI
+  swiftStruct 7SwiftUI25FormRowHoverableAccessoryV SwiftUI
+  swiftStruct 7SwiftUI22FormStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI22FormStyleConfigurationV6FooterV SwiftUI
+  swiftStruct 7SwiftUI10FormVStackV SwiftUI
+  swiftStruct 7SwiftUI22FoundationProgressViewV SwiftUI
+  swiftStruct 7SwiftUI22FoundationProgressViewV4BodyV SwiftUI
+  swiftStruct 7SwiftUI22FoundationProgressViewV4BodyV0F9Attribute33_3E94A30D8C602D81EB55934DA2DC2E22LLV5ValueV SwiftUI
+  swiftStruct 7SwiftUI29FunctionalAppearanceAssetViewV SwiftUICore
+  swiftStruct 7SwiftUI5GaugeV SwiftUI
+  swiftStruct 7SwiftUI23GaugeStyleConfigurationV17CurrentValueLabelV SwiftUI
+  swiftStruct 7SwiftUI23GaugeStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI23GaugeStyleConfigurationV16MarkedValueLabelV SwiftUI
+  swiftStruct 7SwiftUI23GaugeStyleConfigurationV17MaximumValueLabelV SwiftUI
+  swiftStruct 7SwiftUI23GaugeStyleConfigurationV17MinimumValueLabelV SwiftUI
+  swiftStruct 7SwiftUI14GeometryReaderV SwiftUICore
+  swiftStruct 7SwiftUI25GlassContainerEffectsView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI22GlassContainerResolverV SwiftUICore
+  swiftStruct 7SwiftUI20GlassEffectContainerV SwiftUICore
+  swiftStruct 7SwiftUI15GlassEffectHostV SwiftUICore
+  swiftStruct 7SwiftUI17GlassEffectLayout33_D12F2F25A0BD65FFBD3A7636B60067DFLLV8ResolvedV SwiftUICore
+  swiftStruct 7SwiftUI16GlassEntryLayout33_D12F2F25A0BD65FFBD3A7636B60067DFLLV8ResolvedV SwiftUICore
+  swiftStruct 7SwiftUI17GlassEntryOverlay33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI13GlassItemView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI4GridV SwiftUI
+  swiftStruct 7SwiftUI7GridRowV SwiftUI
+  swiftStruct 7SwiftUI5GroupV SwiftUICore
+  swiftStruct 7SwiftUI8GroupBoxV SwiftUI
+  swiftStruct 7SwiftUI26GroupBoxStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI26GroupBoxStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI14GroupedSection33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+  swiftStruct 7SwiftUI14GroupedSection33_D4A7D3980E4215E189AC24290B549BBFLLV0D7ContentV SwiftUI
+  swiftStruct 7SwiftUI22GroupElementsOfContentV SwiftUICore
+  swiftStruct 7SwiftUI22GroupSectionsOfContentV SwiftUICore
+  swiftStruct 7SwiftUI21HalfOpenCircularGaugeV SwiftUI
+  swiftStruct 7SwiftUI11HeaderStack33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+  swiftStruct 7SwiftUI10HelpButtonV SwiftUI
+  swiftStruct 7SwiftUI8HelpLinkV SwiftUI
+  swiftStruct 7SwiftUI22HelpStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI8HelpViewV SwiftUI
+  swiftStruct 7SwiftUI29HorizontalOverlayScrollerKnobV SwiftUI
+  swiftStruct 7SwiftUI10HSplitViewV SwiftUI
+  swiftStruct 7SwiftUI6HStackV SwiftUICore
+  swiftStruct 7SwiftUI6IDViewV SwiftUICore
+  swiftStruct 7SwiftUI5ImageV SwiftUICore
+  swiftStruct 7SwiftUI5ImageVAAE8ResolvedV SwiftUICore
+  swiftStruct 7SwiftUI22ImplicitContainerShapeV SwiftUICore
+  swiftStruct 7SwiftUI30InlineAccessoryBarActionPicker33_B6DF7A99919043D183724471FBF08A76LLV SwiftUI
+  swiftStruct 7SwiftUI24InlineAccessoryBarPicker33_B6DF7A99919043D183724471FBF08A76LLV SwiftUI
+  swiftStruct 7SwiftUI22InlineReorderableViews33_595DB8853B466D6F8F88B36108BD456ALLV SwiftUI
+  swiftStruct 7SwiftUI9InsetList33_5789624E212E8B1931B76BE7D47CBDA2LLV SwiftUI
+  swiftStruct 7SwiftUI9InsetList33_5789624E212E8B1931B76BE7D47CBDA2LLV09UnaryViewcD0V SwiftUI
+  swiftStruct 7SwiftUI27InspectorStyleConfigurationV0C7ContentV SwiftUI
+  swiftStruct 7SwiftUI27InspectorStyleConfigurationV11MainContentV SwiftUI
+  swiftStruct 7SwiftUI30InternalResolvedNavigationLink33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+  swiftStruct 7SwiftUI16KeyframeAnimatorV SwiftUICore
+  swiftStruct 7SwiftUI5LabelV SwiftUI
+  swiftStruct 7SwiftUI14LabeledContentV SwiftUI
+  swiftStruct 7SwiftUI32LabeledContentStyleConfigurationV0D0V SwiftUI
+  swiftStruct 7SwiftUI32LabeledContentStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI26LabeledControlGroupContentV SwiftUI
+  swiftStruct 7SwiftUI13LabeledSliderV SwiftUI
+  swiftStruct 7SwiftUI30LabeledToolbarItemGroupContentV SwiftUI
+  swiftStruct 7SwiftUI11LabeledViewV SwiftUI
+  swiftStruct 7SwiftUI10LabelGroupV SwiftUI
+  swiftStruct 7SwiftUI28LabelGroupStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI23LabelStyleConfigurationV4IconV SwiftUI
+  swiftStruct 7SwiftUI23LabelStyleConfigurationV5TitleV SwiftUI
+  swiftStruct 7SwiftUI19LazyFixedSizeHStackV SwiftUI
+  swiftStruct 7SwiftUI19LazyFixedSizeVStackV SwiftUI
+  swiftStruct 7SwiftUI9LazyHGridV SwiftUI
+  swiftStruct 7SwiftUI10LazyHStackV SwiftUICore
+  swiftStruct 7SwiftUI9LazyVGridV SwiftUI
+  swiftStruct 7SwiftUI8LazyViewV SwiftUICore
+  swiftStruct 7SwiftUI10LazyVStackV SwiftUICore
+  swiftStruct 7SwiftUI22LazyWindowGroupContentV SwiftUI
+  swiftStruct 7SwiftUI26LegacyNavigationLinkButton33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+  swiftStruct 7SwiftUI24LinearAppKitProgressViewV SwiftUI
+  swiftStruct 7SwiftUI24LinearAppKitProgressViewV4BaseV SwiftUI
+  swiftStruct 7SwiftUI19LinearCapacityGaugeV SwiftUI
+  swiftStruct 7SwiftUI18LinearCapsuleGaugeV SwiftUI
+  swiftStruct 7SwiftUI14LinearGradientV SwiftUICore
+  swiftStruct 7SwiftUI4LinkV SwiftUI
+  swiftStruct 7SwiftUI4ListV SwiftUI
+  swiftStruct 7SwiftUI33ListFirstRowHeightTemplateContentV SwiftUI
+  swiftStruct 7SwiftUI14ListLabelStyleV20SimpleImplementation33_46E184F179717CA4D1066F6C1EAE4B61LLV SwiftUI
+  swiftStruct 7SwiftUI20ListReorderableViews33_938091C3E13E555B01C07707961C1677LLV SwiftUI
+  swiftStruct 7SwiftUI28ListRowHeightTemplateContentV SwiftUI
+  swiftStruct 7SwiftUI16ListStyleContentV SwiftUI
+  swiftStruct 7SwiftUI31ListTemplateFirstRowWrapperViewV SwiftUI
+  swiftStruct 7SwiftUI26ListTemplateRowWrapperViewV SwiftUI
+  swiftStruct 7SwiftUI12MainMenuItemV7ContentV SwiftUI
+  swiftStruct 7SwiftUI16MainMenuItemHostC8RootViewV SwiftUI
+  swiftStruct 7SwiftUI22ManagedSecureTextField33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+  swiftStruct 7SwiftUI16ManagedTextField33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+  swiftStruct 7SwiftUI11MapAnimatorV SwiftUI
+  swiftStruct 7SwiftUI24MapKitPlatformItemReaderV SwiftUI
+  swiftStruct 7SwiftUI17MappedViewElementV11Placeholder33_0869CE5E72C6BD6754FF980DEA862555LLV SwiftUICore
+  swiftStruct 7SwiftUI11MappedViewsV SwiftUICore
+  swiftStruct 7SwiftUI26MaterialEffectContainer_V1V SwiftUICore
+  swiftStruct 7SwiftUI12MaterialViewV SwiftUICore
+  swiftStruct 7SwiftUI15MeasurementViewV SwiftUI
+  swiftStruct 7SwiftUI4MenuV SwiftUI
+  swiftStruct 7SwiftUI10MenuButtonV SwiftUI
+  swiftStruct 7SwiftUI25MenuControlGroupStyleBase33_8997FDEA25EBC830DA380101DD4FFFB3LLV SwiftUI
+  swiftStruct 7SwiftUI20MenuSliderStepButton33_E5D5D268FEE11CF3DB9452CCD94331DCLLV SwiftUI
+  swiftStruct 7SwiftUI22MenuStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI22MenuStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI22MergePlatformItemsViewV SwiftUI
+  swiftStruct 7SwiftUI12MeshGradientV SwiftUICore
+  swiftStruct 7SwiftUI9ModalLinkV SwiftUI
+  swiftStruct 7SwiftUI15ModifiedContentV SwiftUICore
+  swiftStruct 7SwiftUI20MountableViewOutputsV016DisplayListProxyD0V SwiftUICore
+  swiftStruct 7SwiftUI15MultiDatePickerV SwiftUI
+  swiftStruct 7SwiftUI33MultiDatePickerStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI13NavigationBar33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI16NavigationHeader33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI14NavigationIcon33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI14NavigationLinkV SwiftUI
+  swiftStruct 7SwiftUI19NavigationLinkLabelV SwiftUI
+  swiftStruct 7SwiftUI32NavigationLinkStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI19NavigationSplitCoreV SwiftUI
+  swiftStruct 7SwiftUI19NavigationSplitCoreV0cD11Coordinator33_9C73DFC11E5384B43423D3718DF8FC88LLC10ColumnViewV SwiftUI
+  swiftStruct 7SwiftUI19NavigationSplitCoreV0cD13Representable33_9C73DFC11E5384B43423D3718DF8FC88LLV SwiftUI
+  swiftStruct 7SwiftUI21NavigationSplitReaderV SwiftUI
+  swiftStruct 7SwiftUI22NavigationSplitTabView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+  swiftStruct 7SwiftUI19NavigationSplitViewV SwiftUI
+  swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV6DetailV SwiftUI
+  swiftStruct 7SwiftUI37NavigationSplitViewStyleConfigurationV7SidebarV SwiftUI
+  swiftStruct 7SwiftUI15NavigationStackV SwiftUI
+  swiftStruct 7SwiftUI23NavigationStackChildren33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI19NavigationStackCoreV SwiftUI
+  swiftStruct 7SwiftUI21NavigationStackReaderV SwiftUI
+  swiftStruct 7SwiftUI25NavigationStackStyledCore33_B0078B605835F83035D2631C936F773ALLV SwiftUI
+  swiftStruct 7SwiftUI25NavigationStackStyledCore33_B0078B605835F83035D2631C936F773ALLV0cD17RepresentableRootV SwiftUI
+  swiftStruct 7SwiftUI14NavigationViewV SwiftUI
+  swiftStruct 7SwiftUI14NavigationViewV12InternalBodyV SwiftUI
+  swiftStruct 7SwiftUI17NewDocumentButtonV SwiftUI
+  swiftStruct 7SwiftUI36ObservableObjectDocumentBoxInputViewV SwiftUI
+  swiftStruct 7SwiftUI36ObservableObjectDocumentBoxInputViewV5Child33_805BAF87D6F7C51CC56B3F6F1C4664DCLLV0iH0V SwiftUI
+  swiftStruct 7SwiftUI31ObservationDocumentBoxInputViewV SwiftUI
+  swiftStruct 7SwiftUI31ObservationDocumentBoxInputViewV5Child33_AE23CD0B6802A665701A540324D95EDDLLV0hG0V SwiftUI
+  swiftStruct 7SwiftUI11OffsetShapeV SwiftUICore
+  swiftStruct 7SwiftUI8OpenRing33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+  swiftStruct 7SwiftUI12OptionButtonV SwiftUI
+  swiftStruct 7SwiftUI19OptionButtonElement33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+  swiftStruct 7SwiftUI16OutlineGeneratorV SwiftUI
+  swiftStruct 7SwiftUI12OutlineGroupV SwiftUI
+  swiftStruct 7SwiftUI24OutlineListRepresentableV SwiftUI
+  swiftStruct 7SwiftUI16OutlinePrimitiveV SwiftUI
+  swiftStruct 7SwiftUI23OutlineSubgroupChildrenV SwiftUI
+  swiftStruct 7SwiftUI14OverlaySubview33_6F07BB490BC1508395C2A6F93CD19A99LLV SwiftUICore
+  swiftStruct 7SwiftUI16PagingScrollViewV SwiftUI
+  swiftStruct 7SwiftUI21ParameterizedLazyViewV SwiftUICore
+  swiftStruct 7SwiftUI29PartialContainerRelativeShapeV SwiftUICore
+  swiftStruct 7SwiftUI11PasteButtonV SwiftUI
+  swiftStruct 7SwiftUI4PathV SwiftUICore
+  swiftStruct 7SwiftUI13PhaseAnimatorV SwiftUICore
+  swiftStruct 7SwiftUI13PhaseAnimatorVAASQRzAA4ViewR_rlE011EmptyPhasesE0V SwiftUICore
+  swiftStruct 7SwiftUI13PhaseAnimatorVAASQRzAA4ViewR_rlE27StateTransitioningContainerV SwiftUICore
+  swiftStruct 7SwiftUI6PickerV SwiftUI
+  swiftStruct 7SwiftUI13PickerBuilderV7ContentV SwiftUI
+  swiftStruct 7SwiftUI13PickerBuilderV17ContentWithFooterV SwiftUI
+  swiftStruct 7SwiftUI17PickerContentViewV SwiftUI
+  swiftStruct 7SwiftUI23PickerCurrentValueLabelV SwiftUI
+  swiftStruct 7SwiftUI14PickerItemView33_ADB842091524B5049675078261FD5AE0LLV SwiftUI
+  swiftStruct 7SwiftUI24PickerStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI24PickerStyleConfigurationV17CurrentValueLabelV SwiftUI
+  swiftStruct 7SwiftUI24PickerStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI27PillPlaybackButtonStyleBodyV SwiftUI
+  swiftStruct 7SwiftUI22PlaceholderContentViewV SwiftUICore
+  swiftStruct 7SwiftUI13PlainListBodyV SwiftUI
+  swiftStruct 7SwiftUI13PlainListBodyV09UnaryViewcD033_CD147F326CE235A01CFE0306CB0CF47DLLV SwiftUI
+  swiftStruct 7SwiftUI19PlainTextFieldStyleV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI21PlatformBarBackgroundV SwiftUI
+  swiftStruct 7SwiftUI17PlatformItemGroupV SwiftUI
+  swiftStruct 7SwiftUI21PlatformItemLabelView33_CE84B1BFBEAEAB6361605407E54625A3LLV SwiftUI
+  swiftStruct 7SwiftUI22PlatformItemListReaderV SwiftUI
+  swiftStruct 7SwiftUI30PlatformItemListTextFieldStyleV0cdE6Writer33_F5F69C036D71EFF6D6C6B9149A31864CLLV SwiftUI
+  swiftStruct 7SwiftUI19PlatformItemsReaderV SwiftUICore
+  swiftStruct 7SwiftUI24PlatformSearchFieldStyleV14Implementation33_D9443F70FE5C97B76759DB870ED9BB2BLLV SwiftUI
+  swiftStruct 7SwiftUI31PlatformSelectableTextChildViewV SwiftUI
+  swiftStruct 7SwiftUI19PlatformSliderStyleV21InteractiveValueLabelV SwiftUI
+  swiftStruct 7SwiftUI19PlatformSliderStyleV10ValueLabelV SwiftUI
+  swiftStruct 7SwiftUI24PlatformTextFieldAdaptor33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+  swiftStruct 7SwiftUI32PlatformViewRepresentableAdaptor33_38FE679A85C91B802D25DB73BF37B09FLLV SwiftUI
+  swiftStruct 7SwiftUI32PlatformViewRepresentableAdaptor33_4556D1CD30E6B037F91D6BB837A359A1LLV SwiftUI
+  swiftStruct 7SwiftUI14PlaybackButtonV SwiftUI
+  swiftStruct 7SwiftUI14PopoverContent33_F5C6F73EFFDEA0EDF05CB3576BC87FD9LLV SwiftUI
+  swiftStruct 7SwiftUI11PopUpButtonV SwiftUI
+  swiftStruct 7SwiftUI21PreparedCompactColumnV SwiftUI
+  swiftEnum 7SwiftUI16PresentedContentO SwiftUI
+  swiftStruct 7SwiftUI30PresentedImmersiveSpaceContentV SwiftUI
+  swiftStruct 7SwiftUI22PresentedWindowContentV SwiftUI
+  swiftStruct 7SwiftUI22PresentedWindowContentV5Child33_16926B370582AC5E886A9B0FCFCEA0EDLLV SwiftUI
+  swiftStruct 7SwiftUI22PreviewModifierContentV SwiftUI
+  swiftStruct 7SwiftUI25PrimitiveAdaptableTabViewV SwiftUI
+  swiftStruct 7SwiftUI25PrimitiveAdaptableTabViewV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI33PrimitiveButtonStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI25PrimitiveGlassItemOverlay33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI32PrimitiveGlassItemOverlayContent33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI32PrimitiveGlassItemOverlayContent33_D12F2F25A0BD65FFBD3A7636B60067DFLLV0F4ViewV SwiftUICore
+  swiftStruct 7SwiftUI22PrimitiveGlassItemView33_D12F2F25A0BD65FFBD3A7636B60067DFLLV SwiftUICore
+  swiftStruct 7SwiftUI23PrimitiveNavigationLinkV SwiftUI
+  swiftStruct 7SwiftUI24PrimitiveSystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+  swiftStruct 7SwiftUI12ProgressViewV SwiftUI
+  swiftStruct 7SwiftUI17ProgressViewGaugeV SwiftUI
+  swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV7ActionsV SwiftUI
+  swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV17CurrentValueLabelV SwiftUI
+  swiftStruct 7SwiftUI30ProgressViewStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI14RadialGradientV SwiftUICore
+  swiftStruct 7SwiftUI16RadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+  swiftStruct 7SwiftUI20RadioGroupPickerView33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+  swiftStruct 7SwiftUI9RectangleV SwiftUICore
+  swiftStruct 7SwiftUI9RectangleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI9RectangleVAAE17AsymmetricalInsetV SwiftUICore
+  swiftStruct 7SwiftUI12RenameButtonV SwiftUI
+  swiftStruct 7SwiftUI24ResettableLazyLayoutRootV SwiftUICore
+  swiftStruct 7SwiftUI26ResolvedArrangedViewsStyleV SwiftUICore
+  swiftStruct 7SwiftUI28ResolvedArrangementViewStyleV SwiftUICore
+  swiftStruct 7SwiftUI18ResolvedBadgedViewV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedBorderedButton33_3B58ACDCE4E26D8F5A1699D1D953246CLLV SwiftUI
+  swiftStruct 7SwiftUI19ResolvedBorderShapeV SwiftUI
+  swiftStruct 7SwiftUI19ResolvedBorderShapeV6_Inset33_7F5E2B4AB82752C449656AF5FDACFF02LLV SwiftUI
+  swiftStruct 7SwiftUI19ResolvedButtonStyleV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedButtonStyleBodyV SwiftUI
+  swiftStruct 7SwiftUI36ResolvedCircularPlaybackProgressViewV SwiftUI
+  swiftStruct 7SwiftUI36ResolvedCircularPlaybackProgressViewV4BaseV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedColorPickerStyleV SwiftUI
+  swiftStruct 7SwiftUI30ResolvedContentUnavailableViewV SwiftUI
+  swiftStruct 7SwiftUI20ResolvedControlGroupV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedCustomButtonMenuV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedDatePickerStyleV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedDisclosureGroupStyleV SwiftUI
+  swiftStruct 7SwiftUI15ResolvedDividerV SwiftUI
+  swiftStruct 7SwiftUI21ResolvedFallbackLabel33_5F7CFEF27A8C84D7109190C998A5AF5FLLV SwiftUI
+  swiftStruct 7SwiftUI17ResolvedFormStyleV SwiftUI
+  swiftStruct 7SwiftUI13ResolvedGauge33_E32E1057CBE5FADC5D0032ED0E98877ALLV SwiftUI
+  swiftStruct 7SwiftUI18ResolvedGaugeStyleV SwiftUI
+  swiftStruct 7SwiftUI21ResolvedGroupBoxStyleV SwiftUI
+  swiftStruct 7SwiftUI17ResolvedHelpStyle33_2E9CED02B61F68F209568461F8033B51LLV SwiftUI
+  swiftStruct 7SwiftUI17ResolvedInspectorV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedLabeledContentV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedLabeledContentV5_BodyV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedLabelGroupStyleV SwiftUI
+  swiftStruct 7SwiftUI18ResolvedLabelStyleV SwiftUI
+  swiftStruct 7SwiftUI12ResolvedListV SwiftUI
+  swiftStruct 7SwiftUI18ResolvedMenuButtonV SwiftUI
+  swiftStruct 7SwiftUI17ResolvedMenuStyleV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedMultiDatePickerV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedNavigationLinkV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV011ContentListG033_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV13DetailContent33_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedNavigationSplitStyleV0C14SidebarContent33_24A6F298FDFAF314ABE3A5E64BD72696LLV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedNavigationStackStyleV SwiftUI
+  swiftStruct 7SwiftUI27ResolvedNavigationViewStyleV SwiftUI
+  swiftStruct 7SwiftUI14ResolvedPickerV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedPlaybackButtonV SwiftUI
+  swiftStruct 7SwiftUI29ResolvedPlaybackButtonContentV SwiftUI
+  swiftStruct 7SwiftUI20ResolvedProgressViewV SwiftUI
+  swiftStruct 7SwiftUI25ResolvedProgressViewStyleV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedRadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedRadioGroupPicker33_BE44ACA3C2CA04FDF50C9B05CC2C0476LLV5LabelV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedSearchFieldStyleV SwiftUI
+  swiftStruct 7SwiftUI20ResolvedSectionStyleV SwiftUI
+  swiftStruct 7SwiftUI24ResolvedSegmentedControlV SwiftUI
+  swiftStruct 7SwiftUI18ResolvedShadowView33_D43C5002AEDAA35F068AC97972A7820ELLV SwiftUI
+  swiftStruct 7SwiftUI19ResolvedSliderStyleV SwiftUI
+  swiftStruct 7SwiftUI20ResolvedSwipeActions33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedSystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+  swiftStruct 7SwiftUI18ResolvedTableStyleV SwiftUI
+  swiftStruct 7SwiftUI15ResolvedTabViewV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedTextEditorStyleV SwiftUI
+  swiftStruct 7SwiftUI22ResolvedTextFieldStyleV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedTextInputBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI19ResolvedToggleStyleV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedToggleStyleBody33_FB08626C1326F7E32DC674FF8C676196LLV SwiftUI
+  swiftStruct 7SwiftUI23ResolvedToggleStyleBody33_FB08626C1326F7E32DC674FF8C676196LLV07ArchiveF0V SwiftUI
+  swiftStruct 7SwiftUI23ResolvedTokenFieldStyleV SwiftUI
+  swiftStruct 7SwiftUI13ResponderLinkV SwiftUI
+  swiftStruct 7SwiftUI11RingOverlay33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+  swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV SwiftUI
+  swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV6FooterV SwiftUI
+  swiftStruct 7SwiftUI11RootSection33_D4A7D3980E4215E189AC24290B549BBFLLV6HeaderV SwiftUI
+  swiftStruct 7SwiftUI12RotatedShapeV SwiftUICore
+  swiftStruct 7SwiftUI27RoundedBorderTextFieldStyleV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI16RoundedRectangleV SwiftUICore
+  swiftStruct 7SwiftUI16RoundedRectangleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI27RoundedRectangleBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI11ScaledShapeV SwiftUICore
+  swiftStruct 7SwiftUI17SceneBridgeReader33_A9714FE7FB47B9EE521B92A735A59E38LLV SwiftUI
+  swiftStruct 7SwiftUI16ScrollableHStackV SwiftUI
+  swiftStruct 7SwiftUI20ScrollableHStackBaseV SwiftUI
+  swiftStruct 7SwiftUI22ScrollEventStateReaderV SwiftUI
+  swiftStruct 7SwiftUI17ScrollOverlayViewV SwiftUI
+  swiftStruct 7SwiftUI10ScrollViewV SwiftUI
+  swiftStruct 7SwiftUI16ScrollViewReaderV SwiftUI
+  swiftStruct 7SwiftUI16SearchCompletionV SwiftUI
+  swiftStruct 7SwiftUI11SearchFieldV SwiftUI
+  swiftStruct 7SwiftUI24SearchFieldConfigurationV7ControlV SwiftUI
+  swiftStruct 7SwiftUI24SearchFieldConfigurationV6ScopesV SwiftUI
+  swiftStruct 7SwiftUI24SearchFieldConfigurationV11SuggestionsV SwiftUI
+  swiftStruct 7SwiftUI30SearchFieldConfigurationReaderV SwiftUI
+  swiftStruct 7SwiftUI029SearchFieldConfigurationTokenD5StyleV8BodyView33_C57460DAF6662E0BF26F310238B3B1C0LLV SwiftUI
+  swiftStruct 7SwiftUI23SearchFieldTokenControlV SwiftUI
+  swiftStruct 7SwiftUI17SearchOverlayViewV SwiftUI
+  swiftStruct 7SwiftUI23SearchPrimitiveModifier33_366134F59E114783B313E1ABD2826F8FLLV04BaseC14ImplementationV SwiftUI
+  swiftStruct 7SwiftUI24SearchUnavailableContentV7ActionsV SwiftUI
+  swiftStruct 7SwiftUI24SearchUnavailableContentV11DescriptionV SwiftUI
+  swiftStruct 7SwiftUI24SearchUnavailableContentV5LabelV SwiftUI
+  swiftStruct 7SwiftUI7SectionV SwiftUI
+  swiftStruct 7SwiftUI22SectionActionContainer33_370C0CB6E6ED314C084E363DD00DF821LLV SwiftUI
+  swiftStruct 7SwiftUI20SectionConfigurationV7ActionsV SwiftUI
+  swiftStruct 7SwiftUI13SectionPickerV SwiftUI
+  swiftStruct 7SwiftUI25SectionStyleConfigurationV7ActionsV SwiftUI
+  swiftStruct 7SwiftUI25SectionStyleConfigurationV6FooterV SwiftUI
+  swiftStruct 7SwiftUI25SectionStyleConfigurationV6HeaderV SwiftUI
+  swiftStruct 7SwiftUI25SectionStyleConfigurationV10RawContentV SwiftUI
+  swiftStruct 7SwiftUI11SecureFieldV SwiftUI
+  swiftStruct 7SwiftUI18SecureFieldAdaptor33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+  swiftStruct 7SwiftUI23SelectableTextChildViewV SwiftUI
+  swiftStruct 7SwiftUI16SelectionOverlayV SwiftUI
+  swiftStruct 7SwiftUI12SettingsLinkV SwiftUI
+  swiftStruct 7SwiftUI20SettingsTabViewStyleV0cdE7Content33_5D7A54A219CB4E77D3745D698379337ALLV SwiftUI
+  swiftStruct 7SwiftUI9ShareLinkV SwiftUI
+  swiftStruct 7SwiftUI12SheetContent33_7B5508BFB2B0CAF1E28E206F2014E66BLLV SwiftUI
+  swiftStruct 7SwiftUI12SheetContent33_E4B4A62E3BB4432947E98801109BC45CLLV SwiftUI
+  swiftStruct 7SwiftUI22SheetToolbarBackButton33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI20SheetToolbarModifierV14ModalButtonRowV SwiftUI
+  swiftStruct 7SwiftUI15SidebarListBodyV SwiftUI
+  swiftStruct 7SwiftUI15SidebarListBodyV09UnaryViewcD033_2B33F4F471A458CB892EED52E43B3545LLV SwiftUI
+  swiftStruct 7SwiftUI16SidebarListStyleV11BodyContent33_83E996DD07E588A53C4A03D8DF51FC07LLV SwiftUI
+  swiftStruct 7SwiftUI14SidebarRow_Mac33_B72D15B17062C9079E406500D3FD61CCLLV SwiftUI
+  swiftStruct 7SwiftUI23SidebarSearchFieldStyleV14Implementation33_3702A27FF53C2AF57E364FC0CD5F653DLLV SwiftUI
+  swiftStruct 7SwiftUI14SidebarSection33_5121C456F2956BA1169BD97287CA96C3LLV SwiftUI
+  swiftStruct 7SwiftUI19SidebarToggleButton33_9C73DFC11E5384B43423D3718DF8FC88LLV SwiftUI
+  swiftStruct 7SwiftUI28SizedCircularPercentageGaugeV SwiftUI
+  swiftStruct 7SwiftUI26SizedHalfOpenCircularGaugeV SwiftUI
+  swiftStruct 7SwiftUI6SliderV SwiftUI
+  swiftStruct 7SwiftUI16SliderMarkLabelsV SwiftUI
+  swiftStruct 7SwiftUI24SliderStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI24SliderStyleConfigurationV17MaximumValueLabelV SwiftUI
+  swiftStruct 7SwiftUI24SliderStyleConfigurationV17MinimumValueLabelV SwiftUI
+  swiftStruct 7SwiftUI24SliderStyleConfigurationV10ValueLabelV SwiftUI
+  swiftStruct 7SwiftUI6SpacerV SwiftUICore
+  swiftStruct 7SwiftUI12SplitSubview33_F74ADEBC3EF69F6348338544248C92ABLLV SwiftUICore
+  swiftStruct 7SwiftUI26SquareBorderTextFieldStyleV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI17StackSubstructure33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI31StatefulNavigationStackChildrenV SwiftUI
+  swiftStruct 7SwiftUI20StatefulTabContainerV SwiftUICore
+  swiftStruct 7SwiftUI8StaticIfV SwiftUICore
+  swiftStruct 7SwiftUI7StepperV SwiftUI
+  swiftStruct 7SwiftUI11StepperBodyV SwiftUI
+  swiftStruct 7SwiftUI25StepperStyleConfigurationV17CurrentValueFieldV SwiftUI
+  swiftStruct 7SwiftUI25StepperStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI21StrokeBorderShapeViewV SwiftUICore
+  swiftStruct 7SwiftUI15StrokeShapeViewV SwiftUICore
+  swiftStruct 7SwiftUI26StyledNavigationLinkButton33_29B84DD72A4DD7C138F5E7A98F0957B0LLV SwiftUI
+  swiftStruct 7SwiftUI21StyledTextContentViewV SwiftUICore
+  swiftStruct 7SwiftUI10StyledView33_4F6C9EDF4B4BD8C3129AFB2C853C1F78LLV SwiftUI
+  swiftStruct 7SwiftUI16SubscriptionViewV SwiftUI
+  swiftStruct 7SwiftUI7SubviewV SwiftUICore
+  swiftStruct 7SwiftUI17SubviewCollectionV SwiftUI
+  swiftStruct 7SwiftUI18SubviewsCollectionV SwiftUICore
+  swiftStruct 7SwiftUI23SubviewsCollectionSliceV SwiftUICore
+  swiftStruct 7SwiftUI19SuggestedTokensView33_BC4E4238473BB0A402CBE9E736619C86LLV SwiftUI
+  swiftStruct 7SwiftUI15SuggestionLabel028_E2C3A599BC4F9553F2FFD5441C0L3E25LLV SwiftUI
+  swiftStruct 7SwiftUI17SuggestionSection33_AEF6C9E19E57E80DAC5635ECB92EA543LLV SwiftUI
+  swiftStruct 7SwiftUI13SummarySymbol33_5039765D26D33F565D3CDFCA69D19B23LLV SwiftUICore
+  swiftStruct 7SwiftUI18SwipeActionPlatter33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+  swiftStruct 7SwiftUI20SwipeActionsHostView33_D0EEDDBE2AC70E928C70B0ABA1CD39A4LLV SwiftUI
+  swiftStruct 7SwiftUI26SwipeTrackpadScrollAdapterV SwiftUI
+  swiftStruct 7SwiftUI6Switch33_1246D37251EA3A918B392E2B95F8B7EFLLV SwiftUI
+  swiftStruct 7SwiftUI26SystemColumnNavigationViewV SwiftUI
+  swiftStruct 7SwiftUI15SystemInspectorV SwiftUI
+  swiftStruct 7SwiftUI15SystemInspectorV16SplitWrapperViewV SwiftUI
+  swiftStruct 7SwiftUI14SystemListCellV SwiftUI
+  swiftStruct 7SwiftUI32SystemPreferencesSidebarListBodyV SwiftUI
+  swiftStruct 7SwiftUI32SystemPreferencesSidebarListBodyV016UnaryViewSysPrefeF033_1FA271F1A17414B50E1107EFB1BF820DLLV SwiftUI
+  swiftStruct 7SwiftUI16SystemScrollViewV SwiftUI
+  swiftStruct 7SwiftUI25SystemScrollViewContainerV SwiftUI
+  swiftStruct 7SwiftUI22SystemSegmentedControl33_242265ED812D81FAF68719E51E1464D4LLV SwiftUI
+  swiftStruct 7SwiftUI27SystemSegmentedControlStyle33_242265ED812D81FAF68719E51E1464D4LLV4BodyV SwiftUI
+  swiftStruct 7SwiftUI12SystemSlider33_A7473CA4D30DB9CE24790738AC72AF8ELLV SwiftUI
+  swiftStruct 7SwiftUI15SystemSplitView33_D39D448A3BFCBDEE0C07A5EB8766B707LLV SwiftUI
+  swiftStruct 7SwiftUI13SystemTabViewV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI15SystemTextField33_C58093E7172B0A541A997680E343D0D5LLV SwiftUI
+  swiftStruct 7SwiftUI3TabVA2A4ViewR_AaDR0_rlE0c10IdentifiedD0V SwiftUI
+  swiftStruct 7SwiftUI17TabContentBuilderV0D0V SwiftUI
+  swiftStruct 7SwiftUI15TabItemLabel_v0V SwiftUI
+  swiftStruct 7SwiftUI11TabItemViewV SwiftUI
+  swiftStruct 7SwiftUI11TabItemViewV08RenderedE033_818E6160DF5B0207360C0FEFE2753F02LLV SwiftUI
+  swiftStruct 7SwiftUI5TableV SwiftUI
+  swiftStruct 7SwiftUI21TableRowSpanContainerV SwiftUI
+  swiftStruct 7SwiftUI27TableSectionHeaderContainerV SwiftUI
+  swiftStruct 7SwiftUI27TableTemplateRowWrapperViewV SwiftUI
+  swiftStruct 7SwiftUI17TableViewListRootV SwiftUI
+  swiftStruct 7SwiftUI10TabRowView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+  swiftStruct 7SwiftUI10TabSectionVA2A4ViewRzAA0C7ContentR_AaDR0_0C5ValueAaEPQy_Rs1_rlE0cdE033_E8A0AE24FC89F318F070BE2DE87D335BLLV SwiftUI
+  swiftStruct 7SwiftUI17TabSectionActions33_0EE34EC4BD134E7C46EB4EA03C5FE47ELLV SwiftUI
+  swiftStruct 7SwiftUI14TabSectionView33_EC16DFB8ABD8A51D1670853917D4D6DCLLV SwiftUI
+  swiftStruct 7SwiftUI7TabViewV SwiftUI
+  swiftStruct 7SwiftUI25TabViewStyleConfigurationV7ContentV SwiftUI
+  swiftStruct 7SwiftUI13TemporalStackV SwiftUI
+  swiftStruct 7SwiftUI10TestIDViewV SwiftUICore
+  swiftStruct 7SwiftUI4TextV SwiftUICore
+  swiftStruct 7SwiftUI10TextEditorV SwiftUI
+  swiftStruct 7SwiftUI9TextFieldV SwiftUI
+  swiftStruct 7SwiftUI16TextFieldAdaptor33_85787FCE8406460F68C6E792F6828A8BLLV SwiftUI
+  swiftStruct 7SwiftUI13TextFieldLinkV SwiftUI
+  swiftStruct 7SwiftUI20TextInputBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI20TextInputBorderShapeV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI29TextInputSuggestionCompletionV SwiftUI
+  swiftStruct 7SwiftUI20TextInputSuggestionsV SwiftUI
+  swiftStruct 7SwiftUI28TextInputSuggestionsListBodyV SwiftUI
+  swiftStruct 7SwiftUI28TextInputSuggestionsListBodyV09UnaryViewcdeF033_68161B13D686FF4DC8013805F327C4B8LLV SwiftUI
+  swiftStruct 7SwiftUI20TimelineProgressViewV SwiftUI
+  swiftStruct 7SwiftUI20TimelineProgressViewV010ArchivablecdE0V SwiftUI
+  swiftStruct 7SwiftUI20TimelineProgressViewV023ConditionallyArchivablecdE033_E25B5CE50FE780022155187DDAA79ACALLV SwiftUI
+  swiftStruct 7SwiftUI20TimelineProgressViewV05FinalcdE033_E25B5CE50FE780022155187DDAA79ACALLV SwiftUI
+  swiftStruct 7SwiftUI12TimelineViewV SwiftUI
+  swiftStruct 7SwiftUI8TitleBar33_8B535AAA8A322BCF9579B3D078746D9CLLV SwiftUI
+  swiftStruct 7SwiftUI6ToggleV SwiftUI
+  swiftStruct 7SwiftUI24ToggleStyleConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI10TokenFieldV SwiftUI
+  swiftStruct 7SwiftUI23TokenFieldConfigurationV5LabelV SwiftUI
+  swiftStruct 7SwiftUI35ToolbarControlGroupSearchFieldStyle33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV14ImplementationV SwiftUI
+  swiftStruct 7SwiftUI18ToolbarPlatterView33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV SwiftUI
+  swiftStruct 7SwiftUI13ToolbarReaderV SwiftUI
+  swiftStruct 7SwiftUI13ToolbarReaderV09PrimitiveD033_864C91F08DECE231675D1DCFF7AC29A1LLV SwiftUI
+  swiftStruct 7SwiftUI23ToolbarSearchFieldStyleV14Implementation33_3E9AA72FAB3621B0CA344F29D43B1E85LLV SwiftUI
+  swiftStruct 7SwiftUI23ToolbarSearchFieldStyleV16PrincipalWrapper33_3E9AA72FAB3621B0CA344F29D43B1E85LLV SwiftUI
+  swiftStruct 7SwiftUI18ToolbarSearchProxyV SwiftUI
+  swiftStruct 7SwiftUI11ToolbarView33_88E0B48F86EFD3974E12D4E1E6CEF46FLLV SwiftUI
+  swiftStruct 7SwiftUI16TransformedShapeV SwiftUICore
+  swiftStruct 7SwiftUI12TupleContentV SwiftUICore
+  swiftStruct 7SwiftUI9TupleViewV SwiftUICore
+  swiftStruct 7SwiftUI22UnevenRoundedRectangleV SwiftUICore
+  swiftStruct 7SwiftUI22UnevenRoundedRectangleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI9UnitLabel33_915236BEC3B235A37C648EB8A05C77F0LLV SwiftUI
+  swiftStruct 7SwiftUI20UniversalGroupedFormV SwiftUI
+  swiftStruct 7SwiftUI13UniversalListV11BodyContentV SwiftUI
+  swiftStruct 7SwiftUI18VariadicViewForestV SwiftUICore
+  swiftStruct 7SwiftUI27VerticalOverlayScrollerKnobV SwiftUI
+  swiftStruct 7SwiftUI013ViewBasedHelpC033_7529EF7F24AB68C916419BA46B1AEA8FLLV SwiftUI
+  swiftStruct 7SwiftUI17ViewInputsBindingV SwiftUI
+  swiftStruct 7SwiftUI08ViewLeafC0V SwiftUICore
+  swiftStruct 7SwiftUI12ViewThatFitsV SwiftUI
+  swiftStruct 7SwiftUI10VSplitViewV SwiftUI
+  swiftStruct 7SwiftUI6VStackV SwiftUICore
+  swiftStruct 7SwiftUI10WindowRoot33_8A5B0712A9CA3E8EA68524393480542FLLV SwiftUI
+  swiftStruct 7SwiftUI25WindowToolbarTabViewStyleV06Searche4ItemF033_E90CD7C24A09FC08CCE20D17E9AD628FLLV SwiftUI
+  swiftStruct 7SwiftUI22WindowVisibilityButtonV SwiftUI
+  swiftStruct 7SwiftUI22WindowVisibilityToggleV SwiftUI
+  swiftStruct 7SwiftUI22WrappedButtonStyleBody33_AEEDD090E917AC57C12008D974DC6805LLV SwiftUI
+  swiftStruct 7SwiftUI22WrappedButtonStyleBody33_AEEDD090E917AC57C12008D974DC6805LLV07ArchiveF0V SwiftUI
+  swiftStruct 7SwiftUI6ZStackV SwiftUICore
+
+## refined protocols | swiftProtocol SwiftUI.View SwiftUICore
+
+## counterpart | swiftProtocol SwiftUI.View SwiftUICore
+
+## ancestors | swiftProtocol SwiftUI.Shape SwiftUICore
+swiftProtocol 7SwiftUI5ShapeP SwiftUICore
+  swiftProtocol 7SwiftUI10AnimatableP SwiftUICore
+  swiftProtocol 7SwiftUI4ViewP SwiftUICore
+
+## descendants | swiftProtocol SwiftUI.Shape SwiftUICore
+swiftProtocol 7SwiftUI5ShapeP SwiftUICore
+  swiftProtocol 7SwiftUI27CornerConfigurationShape_v1P SwiftUICore
+  swiftProtocol 7SwiftUI15InsettableShapeP SwiftUICore
+    swiftProtocol 7SwiftUI23RoundedRectangularShapeP SwiftUICore
+
+## conforming types | swiftProtocol SwiftUI.Shape SwiftUICore
+swiftStruct 7SwiftUI45_CornerConfigurationToRoundedRectangularShapeV SwiftUICore
+swiftStruct 7SwiftUI18_ShapeIntersectionV SwiftUICore
+swiftStruct 7SwiftUI22_ShapeLineIntersectionV SwiftUICore
+swiftStruct 7SwiftUI21_ShapeLineSubtractionV SwiftUICore
+swiftStruct 7SwiftUI9_ShapeSetV7ElementV08ModifiedC0V SwiftUICore
+swiftStruct 7SwiftUI17_ShapeSubtractionV SwiftUICore
+swiftStruct 7SwiftUI25_ShapeSymmetricDifferenceV SwiftUICore
+swiftStruct 7SwiftUI11_ShapeUnionV SwiftUICore
+swiftStruct 7SwiftUI11_SizedShapeV SwiftUICore
+swiftStruct 7SwiftUI13_StrokedShapeV SwiftUICore
+swiftStruct 7SwiftUI13_TrimmedShapeV SwiftUICore
+swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV7OutlineV SwiftUI
+swiftStruct 7SwiftUI18AnchoredSizedShape33_BAE08665431AFDAE67866F5A7371415BLLV SwiftUICore
+swiftStruct 7SwiftUI8AnyShapeV SwiftUICore
+swiftStruct 7SwiftUI17ButtonBorderShapeV SwiftUI
+swiftStruct 7SwiftUI17ButtonBorderShapeV6_InsetV SwiftUI
+swiftStruct 7SwiftUI7CapsuleV SwiftUICore
+swiftStruct 7SwiftUI7CapsuleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI6CircleV SwiftUICore
+swiftStruct 7SwiftUI6CircleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI27CircularPercentageGaugeRingV0F3ArcV SwiftUI
+swiftStruct 7SwiftUI20CombinedContentShape33_6E67AD6866B38627EB183D41FF0BA80ALLV SwiftUICore
+swiftStruct 7SwiftUI19ConcentricRectangleV SwiftUICore
+swiftStruct 7SwiftUI22ContainerRelativeShapeV SwiftUICore
+swiftStruct 7SwiftUI22ContainerRelativeShapeV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI23DefaultGlassEffectShapeV SwiftUICore
+swiftStruct 7SwiftUI12DividerShape33_4E7A7B805FC8F5CEEF99A1E333CA7AA7LLV SwiftUI
+swiftStruct 7SwiftUI7EllipseV SwiftUICore
+swiftStruct 7SwiftUI7EllipseV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI22ImplicitContainerShapeV SwiftUICore
+swiftStruct 7SwiftUI11OffsetShapeV SwiftUICore
+swiftStruct 7SwiftUI8OpenRing33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+swiftStruct 7SwiftUI29PartialContainerRelativeShapeV SwiftUICore
+swiftStruct 7SwiftUI4PathV SwiftUICore
+swiftStruct 7SwiftUI9RectangleV SwiftUICore
+swiftStruct 7SwiftUI9RectangleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI9RectangleVAAE17AsymmetricalInsetV SwiftUICore
+swiftStruct 7SwiftUI19ResolvedBorderShapeV SwiftUI
+swiftStruct 7SwiftUI19ResolvedBorderShapeV6_Inset33_7F5E2B4AB82752C449656AF5FDACFF02LLV SwiftUI
+swiftStruct 7SwiftUI28ResolvedTextInputBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI12RotatedShapeV SwiftUICore
+swiftStruct 7SwiftUI16RoundedRectangleV SwiftUICore
+swiftStruct 7SwiftUI16RoundedRectangleV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI27RoundedRectangleBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI11ScaledShapeV SwiftUICore
+swiftStruct 7SwiftUI20TextInputBorderShapeV SwiftUICore
+swiftStruct 7SwiftUI20TextInputBorderShapeV6_InsetV SwiftUICore
+swiftStruct 7SwiftUI16TransformedShapeV SwiftUICore
+swiftStruct 7SwiftUI22UnevenRoundedRectangleV SwiftUICore
+swiftStruct 7SwiftUI22UnevenRoundedRectangleV6_InsetV SwiftUICore
+
+## conformers | swiftProtocol SwiftUI.Shape SwiftUICore
+swiftProtocol 7SwiftUI5ShapeP SwiftUICore
+  swiftStruct 7SwiftUI45_CornerConfigurationToRoundedRectangularShapeV SwiftUICore
+  swiftStruct 7SwiftUI18_ShapeIntersectionV SwiftUICore
+  swiftStruct 7SwiftUI22_ShapeLineIntersectionV SwiftUICore
+  swiftStruct 7SwiftUI21_ShapeLineSubtractionV SwiftUICore
+  swiftStruct 7SwiftUI9_ShapeSetV7ElementV08ModifiedC0V SwiftUICore
+  swiftStruct 7SwiftUI17_ShapeSubtractionV SwiftUICore
+  swiftStruct 7SwiftUI25_ShapeSymmetricDifferenceV SwiftUICore
+  swiftStruct 7SwiftUI11_ShapeUnionV SwiftUICore
+  swiftStruct 7SwiftUI11_SizedShapeV SwiftUICore
+  swiftStruct 7SwiftUI13_StrokedShapeV SwiftUICore
+  swiftStruct 7SwiftUI13_TrimmedShapeV SwiftUICore
+  swiftStruct 7SwiftUI41AccessibilityQuickActionAnimationModifier33_B8D2E4520F2964BB14185EE65411F685LLV9FocusRingV7OutlineV SwiftUI
+  swiftStruct 7SwiftUI18AnchoredSizedShape33_BAE08665431AFDAE67866F5A7371415BLLV SwiftUICore
+  swiftStruct 7SwiftUI8AnyShapeV SwiftUICore
+  swiftStruct 7SwiftUI17ButtonBorderShapeV SwiftUI
+  swiftStruct 7SwiftUI17ButtonBorderShapeV6_InsetV SwiftUI
+  swiftStruct 7SwiftUI7CapsuleV SwiftUICore
+  swiftStruct 7SwiftUI7CapsuleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI6CircleV SwiftUICore
+  swiftStruct 7SwiftUI6CircleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI27CircularPercentageGaugeRingV0F3ArcV SwiftUI
+  swiftStruct 7SwiftUI20CombinedContentShape33_6E67AD6866B38627EB183D41FF0BA80ALLV SwiftUICore
+  swiftStruct 7SwiftUI19ConcentricRectangleV SwiftUICore
+  swiftStruct 7SwiftUI22ContainerRelativeShapeV SwiftUICore
+  swiftStruct 7SwiftUI22ContainerRelativeShapeV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI23DefaultGlassEffectShapeV SwiftUICore
+  swiftStruct 7SwiftUI12DividerShape33_4E7A7B805FC8F5CEEF99A1E333CA7AA7LLV SwiftUI
+  swiftStruct 7SwiftUI7EllipseV SwiftUICore
+  swiftStruct 7SwiftUI7EllipseV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI22ImplicitContainerShapeV SwiftUICore
+  swiftStruct 7SwiftUI11OffsetShapeV SwiftUICore
+  swiftStruct 7SwiftUI8OpenRing33_8F8C08602DC145DEB3F5E691AFD90652LLV SwiftUI
+  swiftStruct 7SwiftUI29PartialContainerRelativeShapeV SwiftUICore
+  swiftStruct 7SwiftUI4PathV SwiftUICore
+  swiftStruct 7SwiftUI9RectangleV SwiftUICore
+  swiftStruct 7SwiftUI9RectangleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI9RectangleVAAE17AsymmetricalInsetV SwiftUICore
+  swiftStruct 7SwiftUI19ResolvedBorderShapeV SwiftUI
+  swiftStruct 7SwiftUI19ResolvedBorderShapeV6_Inset33_7F5E2B4AB82752C449656AF5FDACFF02LLV SwiftUI
+  swiftStruct 7SwiftUI28ResolvedTextInputBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI12RotatedShapeV SwiftUICore
+  swiftStruct 7SwiftUI16RoundedRectangleV SwiftUICore
+  swiftStruct 7SwiftUI16RoundedRectangleV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI27RoundedRectangleBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI11ScaledShapeV SwiftUICore
+  swiftStruct 7SwiftUI20TextInputBorderShapeV SwiftUICore
+  swiftStruct 7SwiftUI20TextInputBorderShapeV6_InsetV SwiftUICore
+  swiftStruct 7SwiftUI16TransformedShapeV SwiftUICore
+  swiftStruct 7SwiftUI22UnevenRoundedRectangleV SwiftUICore
+  swiftStruct 7SwiftUI22UnevenRoundedRectangleV6_InsetV SwiftUICore
+
+## refined protocols | swiftProtocol SwiftUI.Shape SwiftUICore
+swiftProtocol 7SwiftUI10AnimatableP SwiftUICore
+swiftProtocol 7SwiftUI4ViewP SwiftUICore
+
+## counterpart | swiftProtocol SwiftUI.Shape SwiftUICore
+
+## ancestors | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+swiftProtocol 7SwiftUI26TextFieldSelectionDelegate33_3295A461CF58C7D9B54CD05769AF1D5BLLP SwiftUI
+  objcProtocol NSTextFieldDelegate SwiftUI
+    objcProtocol NSControlTextEditingDelegate SwiftUI
+      objcProtocol NSObject SwiftUI
+
+## descendants | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+swiftProtocol 7SwiftUI26TextFieldSelectionDelegate33_3295A461CF58C7D9B54CD05769AF1D5BLLP SwiftUI
+
+## conforming types | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+swiftClass 7SwiftUI16SelectionOverlayV11CoordinatorC SwiftUI
+
+## conformers | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+swiftProtocol 7SwiftUI26TextFieldSelectionDelegate33_3295A461CF58C7D9B54CD05769AF1D5BLLP SwiftUI
+  swiftClass 7SwiftUI16SelectionOverlayV11CoordinatorC SwiftUI
+
+## refined protocols | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+objcProtocol NSTextFieldDelegate SwiftUI
+  objcProtocol NSControlTextEditingDelegate SwiftUI
+    objcProtocol NSObject SwiftUI
+
+## counterpart | swiftProtocol SwiftUI.TextFieldSelectionDelegate SwiftUI
+
+## ancestors | swiftStruct Foundation.Date Foundation
+swiftStruct 10Foundation4DateV Foundation
+  protocol Swift.Comparable -
+  protocol Swift.Hashable -
+  protocol Swift.Equatable -
+  protocol Swift.CustomDebugStringConvertible -
+  protocol Swift.CustomStringConvertible -
+  protocol Swift.CustomReflectable -
+  protocol Swift.Decodable -
+  protocol Swift.Encodable -
+  swiftProtocol 10Foundation20ReferenceConvertibleP Foundation
+    protocol Swift.CustomDebugStringConvertible -
+    protocol Swift.CustomStringConvertible -
+    protocol Swift.Hashable -
+    protocol Swift._ObjectiveCBridgeable -
+  protocol Swift._ObjectiveCBridgeable -
+  protocol Swift._CustomPlaygroundQuickLookable -
+  protocol Swift.Strideable -
+
+## ancestors | swiftStruct SwiftUI.Text SwiftUICore
+swiftStruct 7SwiftUI4TextV SwiftUICore
+  swiftProtocol 7SwiftUI4ViewP SwiftUICore
+  swiftProtocol 7SwiftUI13PrimitiveViewP SwiftUICore
+    swiftProtocol 7SwiftUI4ViewP SwiftUICore
+  protocol Swift.Equatable -
+
+## ancestors | swiftEnum SwiftUI.ColorScheme SwiftUICore
+swiftEnum 7SwiftUI11ColorSchemeO SwiftUICore
+  protocol Swift.Equatable -
+  protocol Swift.Hashable -
+  protocol Swift.CaseIterable -
+  swiftProtocol 7SwiftUI12ProtobufEnumP SwiftUICore
+  swiftProtocol 7SwiftUI30StronglyHashableByProtobufEnumP SwiftUICore
+    swiftProtocol 7SwiftUI12ProtobufEnumP SwiftUICore
+    swiftProtocol 7SwiftUI16StronglyHashableP SwiftUICore
+  swiftProtocol 7SwiftUI16StronglyHashableP SwiftUICore
+
