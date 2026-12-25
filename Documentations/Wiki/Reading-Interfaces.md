@@ -48,7 +48,10 @@ constructors and destructors, its other member functions, its variables and the 
 A namespace prints its functions, variables and what is declared in it. Slot numbers, addresses, and
 whether a slot overrides or inherits its base's function are given in comments; IOKit classes show
 their `metaclass` address, instance `size` and `vtable` in the header comment instead of Itanium
-`typeinfo`. Only what the binary records is printed: C++ binaries do not record access levels,
+`typeinfo`. A class of a kernelcache without symbols says **Method names are inferred** there: the
+names were matched against a macOS kernel's, and a method that could not be matched prints
+`/* unnamed */`. In any C++ class, a destructor without a symbol is printed under the class's own
+name, even when only a base's destructor told what the slot is. Only what the binary records is printed: C++ binaries do not record access levels,
 whether a member is static, or most return types, so these are not shown. ⌘-click a base class to
 open it, even when it is in another image or another kext.
 

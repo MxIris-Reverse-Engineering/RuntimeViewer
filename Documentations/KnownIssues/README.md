@@ -604,3 +604,11 @@ when picking up follow-up work.
   reviewed again: a revert button that could end up at the far end of its row, and a gap in the
   proposal. `FSG.14`, found by the user on screen, fixed: the popover kept the height of the rows it had
   hidden, because a view controller's view never measures smaller once `preferredContentSize` is set.
+- [2026-12-25-kernel-cplusplus-names-review-findings.md](2026-12-25-kernel-cplusplus-names-review-findings.md) —
+  self-review of naming a kernel's C++ functions from the Kernel Debug Kit and from a table of this Mac's
+  kernel (proposal `kernel-cplusplus-names`), over RuntimeViewer, MachOKernelCache and MachOKitExtensions.
+  `KCN.1`–`KCN.10` in the first round, fixed but for one half of `KCN.2`: a table that could not be read is
+  not asked for again in the same process, since every image asks. `KCN.11`–`KCN.20` in the second: a fix of
+  the first round that dropped 80 names, a truncated debug kit that crashed the process, and `KCN.20`, a
+  lock file committed with private packages' pins. `KCN.21`–`KCN.23` in the third and `KCN.25`, found while
+  measuring, are fixed and not reviewed again.

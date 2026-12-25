@@ -133,6 +133,9 @@ struct CPlusPlusInterfacePrinter {
         /// No symbol of the image names the class: only its run-time type
         /// information shows it.
         var isRecoveredFromTypeInfoOnly = false
+        /// Some of the vtables' functions have names the image does not spell
+        /// itself: they were matched against another kernel's.
+        var hasInferredFunctionNames = false
         /// Its typeinfo is a copy each image keeps, compared by name.
         var hasNonUniqueTypeInfo = false
         /// The fields of the struct or union of the image's Objective-C type
@@ -219,6 +222,9 @@ struct CPlusPlusInterfacePrinter {
             appendCommentLine("Recovered from IOKit OSMetaClass metadata.", to: &string)
         case .virtualTableSymbol:
             appendCommentLine("Recovered from virtual table symbol metadata.", to: &string)
+        }
+        if declaration.hasInferredFunctionNames {
+            appendCommentLine("Method names are inferred: the image has no symbols, and they were matched against a macOS kernel.", to: &string)
         }
         if declaration.isKnownFromEncodingsOnly {
             appendCommentLine("Known only from Objective-C type encodings: no symbol or run-time type information of the image names it, and an encoding records no namespace.", to: &string)
