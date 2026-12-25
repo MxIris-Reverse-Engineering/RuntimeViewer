@@ -118,12 +118,12 @@ struct RuntimeInterfaceExportMetadataTests {
     @Test("the dump options describe Break Long Types with its width")
     func exportMetadataDescribesBreakLongTypes() throws {
         var options = RuntimeObjectInterface.GenerationOptions()
-        let offOption = try #require(RuntimeInterfaceExportMetadata.DumpOptionsInfo.describe(options).swiftInterfaceOptions.first { $0.name == "Break long types" })
+        let offOption = try #require(RuntimeInterfaceExportMetadata.DumpOptionsInfo.describe(options, includesCPlusPlusObjects: false).swiftInterfaceOptions.first { $0.name == "Break long types" })
         #expect(offOption.value == "Disabled")
 
         options.swiftInterfaceOptions.breaksLongTypes = true
         options.swiftInterfaceOptions.maximumLineWidth = 120
-        let onOption = try #require(RuntimeInterfaceExportMetadata.DumpOptionsInfo.describe(options).swiftInterfaceOptions.first { $0.name == "Break long types" })
+        let onOption = try #require(RuntimeInterfaceExportMetadata.DumpOptionsInfo.describe(options, includesCPlusPlusObjects: false).swiftInterfaceOptions.first { $0.name == "Break long types" })
         #expect(onOption.value == "Enabled")
         #expect(onOption.description.contains("120 columns"))
     }
@@ -215,7 +215,7 @@ struct RuntimeInterfaceExportMetadataTests {
                 swiftInterfaceCount: 6,
                 succeeded: 10,
                 failed: 1,
-                dumpOptions: .describe(.mcp)
+                dumpOptions: .describe(.mcp, includesCPlusPlusObjects: false)
             ),
             license: .init(
                 runtimeViewerLicense: "MIT License",

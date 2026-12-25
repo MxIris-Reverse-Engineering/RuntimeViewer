@@ -26,6 +26,18 @@ public struct SwiftGenerationOptions: Sendable, Equatable, Hashable {
         case byOffset
     }
 
+    /// Where a requirement about one of a protocol's own associated types prints
+    /// (MachOSwiftSection's `ProtocolRequirementPlacement`; its proposal
+    /// `protocol-requirement-placement`). The binary does not record where the source wrote one,
+    /// and the requirements are the same either way. The raw values are stored in the settings.
+    public enum ProtocolRequirementPlacement: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+        /// In the protocol's `where` clause: `protocol Menu where Self.Item: Swift.Sequence`.
+        case protocolWhereClause
+        /// On the associated type, as the compiler writes a `.swiftinterface`:
+        /// `associatedtype Item: Swift.Sequence`.
+        case associatedTypes
+    }
+
     /// How imported C and Objective-C types are spelled (MachOSwiftSection's
     /// `CImportedTypeNameSpelling`; proposal `c-imported-type-name-spelling` in
     /// MachOSwiftSection). The raw values are stored in the settings.
@@ -102,7 +114,7 @@ public struct SwiftGenerationOptions: Sendable, Equatable, Hashable {
     public var breaksLongTypes: Bool
 
     /// The widest a line may be, not counting its indentation, before `breaksLongTypes` breaks its
-    /// types. The generation options panel has no control for it yet.
+    /// types.
     @Default(100)
     public var maximumLineWidth: Int
 
@@ -123,6 +135,44 @@ public struct SwiftGenerationOptions: Sendable, Equatable, Hashable {
     /// settings saved before it existed.
     @Default(CImportedTypeNameSpelling.swiftName)
     public var cImportedTypeNameSpelling: CImportedTypeNameSpelling
+
+    // The options below change what the display prints and nothing else: the Find corpus, printed once
+    // for every combination of options, keeps their defaults (`RuntimeSwiftSection.corpusPrinter`).
+
+    /// Comment each member the image does not export with `// not exported`. Nothing is said about an
+    /// image that carries no export information. Off in settings saved before it existed.
+    @Default(false)
+    public var printExportStatus: Bool
+
+    /// Comment each declaration whose name carries a private discriminator with the source file the
+    /// discriminator was derived from, or say it could not be recovered. Each discriminator is
+    /// searched for the first time an interface prints it, and one nothing recovers runs through every
+    /// candidate the image offers: seconds for SwiftUI in a debug build. Off in settings saved before it
+    /// existed.
+    @Default(false)
+    public var printPrivateDeclarationSourceFiles: Bool
+
+    /// Print a Swift type the SDK moved to another module (`@_originallyDefinedIn`) under the module
+    /// that declares it now — `CoreFoundation.CGFloat` rather than the `CoreGraphics.CGFloat` its
+    /// mangling keeps — for the SDK the image was built with. Read from the SDK of the Mac serving the
+    /// engine, as `resolvesImportedTypeNames` is, and does nothing where that has no SDK. Off in
+    /// settings saved before it existed.
+    @Default(false)
+    public var resolvesMovedTypeModules: Bool
+
+    /// Qualify names with SE-0491 module selectors, `Swift::Int` rather than `Swift.Int`. Off in
+    /// settings saved before it existed.
+    @Default(false)
+    public var usesModuleSelectors: Bool
+
+    /// Spell existential types with the `any` keyword. On in settings saved before it existed.
+    @Default(true)
+    public var usesExistentialAny: Bool
+
+    /// Where a requirement about one of a protocol's own associated types prints. In the protocol's
+    /// `where` clause in settings saved before it existed.
+    @Default(ProtocolRequirementPlacement.protocolWhereClause)
+    public var protocolRequirementPlacement: ProtocolRequirementPlacement
 
     public static let `default` = Self()
 }

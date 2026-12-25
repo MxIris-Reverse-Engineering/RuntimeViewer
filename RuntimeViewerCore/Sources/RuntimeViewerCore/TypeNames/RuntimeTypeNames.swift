@@ -47,6 +47,19 @@ public enum RuntimeTypeNames {
         #endif
     }
 
+    /// The version of the SDK `machO` was built with: the `sdk` of the
+    /// `LC_BUILD_VERSION` `platformName(of:)` reads. `nil` for an image that
+    /// carries none.
+    static func builtSDKVersion(of machO: some MachORepresentable) -> OperatingSystemVersion? {
+        for loadCommand in machO.loadCommands {
+            if case .buildVersion(let buildVersionCommand) = loadCommand {
+                let version = buildVersionCommand.sdk
+                return OperatingSystemVersion(majorVersion: version.major, minorVersion: version.minor, patchVersion: version.patch)
+            }
+        }
+        return nil
+    }
+
     /// The SDK platform name for a single `LC_BUILD_VERSION` platform, or `nil`
     /// when no Xcode SDK covers it — including all ExclaveCore and ExclaveKit
     /// platforms, which must never trigger SDK type indexing.

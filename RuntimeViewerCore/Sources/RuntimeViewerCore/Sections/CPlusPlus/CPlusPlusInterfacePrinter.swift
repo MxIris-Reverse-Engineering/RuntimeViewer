@@ -177,8 +177,8 @@ struct CPlusPlusInterfacePrinter {
         var declared: [Declared] = []
     }
 
-    /// Whether comments carry addresses, as `ObjCGenerationOptions`'
-    /// `addMethodIMPAddressComments` decides for an Objective-C header.
+    /// Whether comments carry addresses
+    /// (`CPlusPlusGenerationOptions.printMemberAddress`).
     var showsAddresses: Bool
 
     // MARK: - Class

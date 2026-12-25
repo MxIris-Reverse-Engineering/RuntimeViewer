@@ -19,9 +19,12 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
         let view: NSView
         let revertButton: NSButton
 
-        /// The checkbox of a toggle, or the segmented control of a choice with its title.
+        /// The checkbox of a toggle, the segmented control of a choice with its title, or the stepper
+        /// of a number with its title and value.
         let checkbox: CheckboxButton?
         let segmentedControl: NSSegmentedControl?
+        let stepper: NSStepper?
+        let valueLabel: Label?
         let titleLabel: Label?
 
         init(option: RuntimeViewerSettings.Settings.GenerationOption) {
@@ -40,6 +43,8 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
                 let checkbox = CheckboxButton(title: option.title)
                 self.checkbox = checkbox
                 segmentedControl = nil
+                stepper = nil
+                valueLabel = nil
                 titleLabel = nil
                 view = HStackView(spacing: 4) {
                     checkbox
@@ -57,10 +62,37 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
                 }
                 checkbox = nil
                 self.segmentedControl = segmentedControl
+                stepper = nil
+                valueLabel = nil
                 self.titleLabel = titleLabel
                 view = HStackView(spacing: 8) {
                     titleLabel
                     segmentedControl
+                    revertButton
+                }
+            case .number(let number):
+                let titleLabel = Label(option.title)
+                // A label rather than a field: the popover would open with a field focused, and
+                // scrolled to it.
+                let valueLabel = Label().then {
+                    $0.alignment = .right
+                }
+                let stepper = NSStepper().then {
+                    $0.minValue = Double(number.range.lowerBound)
+                    $0.maxValue = Double(number.range.upperBound)
+                    $0.increment = Double(number.step)
+                    $0.valueWraps = false
+                    $0.setAccessibilityLabel(option.title)
+                }
+                checkbox = nil
+                segmentedControl = nil
+                self.stepper = stepper
+                self.valueLabel = valueLabel
+                self.titleLabel = titleLabel
+                view = HStackView(spacing: 8) {
+                    titleLabel
+                    valueLabel
+                    stepper
                     revertButton
                 }
             }
@@ -81,6 +113,11 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
             case .choice(let choice):
                 segmentedControl?.selectedSegment = choice.selectedIndex(options)
                 titleLabel?.font = font
+            case .number(let number):
+                let value = options[keyPath: number.keyPath]
+                stepper?.integerValue = value
+                valueLabel?.stringValue = value.formatted()
+                titleLabel?.font = font
             }
             revertButton.isHidden = !isOverridden
         }
@@ -96,6 +133,10 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
                 guard let segmentedControl else { return nil }
                 let selectedIndex = segmentedControl.selectedSegment
                 return { choice.select(selectedIndex, &$0) }
+            case .number(let number):
+                guard let stepper else { return nil }
+                let value = stepper.integerValue
+                return { number.set(value, in: &$0) }
             }
         }
     }
@@ -170,8 +211,10 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
             })
             for row in rows where row.option.section == section {
                 optionsStack.addArrangedSubview(row.view)
-                row.segmentedControl?.target = self
-                row.segmentedControl?.action = #selector(segmentedControlChanged(_:))
+                for control in [row.segmentedControl, row.stepper].compactMap({ $0 as NSControl? }) {
+                    control.target = self
+                    control.action = #selector(controlChanged(_:))
+                }
             }
         }
 
@@ -231,8 +274,8 @@ final class ImageGenerationOptionsViewController: BaseViewController<ImageGenera
 
     // MARK: - Actions
 
-    @objc private func segmentedControlChanged(_ sender: NSSegmentedControl) {
-        guard let row = rows.first(where: { $0.segmentedControl === sender }), let mutation = row.mutationForCurrentState() else { return }
+    @objc private func controlChanged(_ sender: NSControl) {
+        guard let row = rows.first(where: { $0.segmentedControl === sender || $0.stepper === sender }), let mutation = row.mutationForCurrentState() else { return }
         updateRelay.accept(mutation)
     }
 

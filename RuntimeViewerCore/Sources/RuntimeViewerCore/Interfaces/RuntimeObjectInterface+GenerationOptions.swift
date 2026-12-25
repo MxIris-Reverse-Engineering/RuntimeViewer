@@ -11,6 +11,11 @@ extension RuntimeObjectInterface {
         @Default(SwiftGenerationOptions.default)
         public var swiftInterfaceOptions: SwiftGenerationOptions
 
+        /// A peer that predates it ignores the key and prints C++ addresses as
+        /// `objcHeaderOptions.addMethodIMPAddressComments` says.
+        @Default(CPlusPlusGenerationOptions.default)
+        public var cPlusPlusInterfaceOptions: CPlusPlusGenerationOptions
+
         @Default(Transformer.Configuration.default)
         public var transformer: Transformer.Configuration
 
@@ -75,7 +80,8 @@ extension RuntimeObjectInterface {
         /// Options tuned for MCP usage: all strip options disabled, all add options enabled,
         /// all Swift detail options enabled, every declaration printed, exported or not, and
         /// macro expansions printed as the binary holds them. Provides maximum information to
-        /// LLM clients.
+        /// LLM clients. The Find corpus is printed with its Swift options, so an option that
+        /// changes the text for the display alone keeps its default here.
         public static let mcp = GenerationOptions(
             objcHeaderOptions: ObjCGenerationOptions(
                 stripProtocolConformance: false,
@@ -106,6 +112,7 @@ extension RuntimeObjectInterface {
                 // several lines no longer matches a search for it whole.
                 breaksLongTypes: false
             ),
+            cPlusPlusInterfaceOptions: CPlusPlusGenerationOptions(printMemberAddress: true),
             // An LLM client reads the text once: it waits for the resolved names rather than
             // getting `__C.` ones the index resolves a moment later.
             waitsForTypeIndex: true
