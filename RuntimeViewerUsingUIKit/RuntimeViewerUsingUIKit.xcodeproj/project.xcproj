@@ -159,7 +159,10 @@
         "ENABLE_INCOMING_NETWORK_CONNECTIONS": "YES",
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS": "YES",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
-        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "LookInsideServer* Lookin*",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": [
+          "LookInsideServer*",
+          "Lookin*",
+        ],
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "RuntimeViewerUsingUIKit/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "RuntimeViewer",
@@ -245,7 +248,10 @@
         "ENABLE_APP_SANDBOX": "NO",
         "ENABLE_INCOMING_NETWORK_CONNECTIONS": "YES",
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS": "YES",
-        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "LookInsideServer* Lookin*",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": [
+          "LookInsideServer*",
+          "Lookin*",
+        ],
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "RuntimeViewerUsingUIKit-Jailbroken-Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "RuntimeViewer JB",
