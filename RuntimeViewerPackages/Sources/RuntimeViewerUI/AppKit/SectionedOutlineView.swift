@@ -22,7 +22,7 @@ public final class SectionedOutlineView: StatefulOutlineView {
     /// section headers: the delegate proxy asks the binding's row view provider, which only the objects have.
     public override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
         let reusedView = super.makeView(withIdentifier: identifier, owner: owner)
-        guard identifier == NSTableView.rowViewKey, let sectionHeaderHeight else { return reusedView }
+        guard identifier == NSTableView.rowViewIdentifier, let sectionHeaderHeight else { return reusedView }
         let rowView = reusedView as? SectionHeaderRowView ?? SectionHeaderRowView()
         rowView.identifier = identifier
         rowView.maximumHeight = sectionHeaderHeight
