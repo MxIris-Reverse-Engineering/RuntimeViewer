@@ -378,6 +378,31 @@ struct CrossReferenceFunctionCatalogTests {
         #expect(inferredSendSlot.summary == "globalOffsetTable slot -> send isFlipped to NSView instance")
     }
 
+    @Test("A data object and a protocol are put in words, with no target on the wire", arguments: [
+        (CodeReferenceTarget.dataObject(start: CodeLocation(imageIndex: 0, address: 0x6000), offset: 0), "data at 0x6000"),
+        (.dataObject(start: CodeLocation(imageIndex: 0, address: 0x6000), offset: 0x18), "data at 0x6000+0x18"),
+        (.dataObject(start: CodeLocation(imageIndex: 0, address: 0x6000), offset: nil), "data at 0x6000+?"),
+        (.objectiveCProtocol(name: "NSCopying"), "protocol NSCopying"),
+        (.swiftProtocol(descriptor: CodeLocation(imageIndex: 0, address: 0x7000)), "protocol at 0x7000"),
+    ])
+    func symbolicationNamesDataObjectsAndProtocols(target: CodeReferenceTarget, targetText: String) {
+        var builder = FunctionReferenceBuilder(analyzer: Self.analyzer)
+        let slot = CrossReferenceQuery.symbolication(
+            AddressSymbolication(
+                address: 0x5000,
+                imagePath: Self.foundationPath,
+                segmentName: "__DATA_CONST",
+                sectionName: "__got",
+                meaning: .pointerSlot(.globalOffsetTable, target: target)
+            ),
+            analyzer: Self.analyzer,
+            builder: &builder
+        )
+        #expect(slot.kind == .pointerSlot)
+        #expect(slot.target == nil)
+        #expect(slot.summary == "globalOffsetTable slot -> " + targetText)
+    }
+
     @Test("A name no function has, an address in no function, a name several functions share, and an image nothing maps are errors")
     func disassemblyErrors() async throws {
         let query = Self.makeQuery()
