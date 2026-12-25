@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/capstone",
       "state" : {
-        "revision" : "87df94a0f31c0bb07b7513d6c923927b5d81d790",
-        "version" : "6.0.101"
+        "revision" : "014bd26c754afcbfec4663730b243777814594f5",
+        "version" : "6.0.102"
       }
     },
     {
@@ -133,15 +133,6 @@
       "state" : {
         "revision" : "0ac1dcad81858b6e532f5a0d8590fb9fb71a1024",
         "version" : "1.1.0"
-      }
-    },
-    {
-      "identity" : "lookinside-release",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LookInsideApp/LookInside-Release",
-      "state" : {
-        "revision" : "11167f6117ef01ea4a3d03e27d55f514403071e6",
-        "version" : "1.2.0"
       }
     },
     {
@@ -419,8 +410,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-capstone",
       "state" : {
-        "revision" : "9f892f09452e92f3d5943a7a656299d24ec19c63",
-        "version" : "7.0.0"
+        "revision" : "90f8c5a764a3e119cde67dadbbb48a66aa41f700",
+        "version" : "7.1.0"
       }
     },
     {
@@ -510,7 +501,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
       "state" : {
         "branch" : "main",
-        "revision" : "28ebf04135971558d4840826d40525407d4268e2"
+        "revision" : "a6704c312056deb662a980691988a831c573180d"
       }
     },
     {
