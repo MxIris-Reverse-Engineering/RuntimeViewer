@@ -99,16 +99,29 @@ options.
 | **Print VTable Offset** | Off | A class's vtable offsets. |
 | **Print PWT Offset** | Off | Protocol witness table offsets. |
 | **Print Member Address** | Off | The address of each member. |
+| **Print Export Status** | Off | A `not exported` comment on each member the image does not export. |
+| **Print Private Source Files** | Off | For a private declaration, a comment naming the source file it was declared in, or saying it could not be recovered. The first time an interface prints one, a large framework can take a few seconds to search. |
 | **Print Type Layout** | Off | A type's size, stride and alignment. |
 | **Print Enum Layout** | Off | How an enum's cases are laid out in memory. |
 | **Synthesize Opaque Type** | Off | Spells out opaque types (`some …`) with the constraints the binary records. |
 | **Imported Type Names** | **Swift** | How imported C and Objective-C types are spelled: **Swift**, the name Swift code uses, or **C**, the name the binary records. See [Reading Interfaces](Reading-Interfaces#imported-c-types). |
 | **Resolve Imported Type Names** | On | With **Swift** names, prints a type the binary spells `__C.X` under its module and Swift name, read from the SDK. |
+| **Resolve Moved Type Modules** | Off | Prints a Swift type the SDK moved to another module under the module that declares it now, such as `CoreFoundation.CGFloat` for the `CoreGraphics.CGFloat` the binary records. Read from the SDK. |
+| **Use Module Selectors** | Off | Writes `Swift::Int` instead of `Swift.Int`, as Swift 6.4 writes a `.swiftinterface`. |
+| **Use Existential Any** | On | Writes `any` before a protocol used as a type. |
+| **Protocol Requirements** | **Where Clause** | Where a requirement about a protocol's associated type is written: in the protocol's **Where Clause**, or on the **Associated Types** themselves. The binary does not record which the source used. |
 | **Infers ObjC Overrides From Selector Names** | Off | Prints `@objc override` on a Swift method tied to the Objective-C method it overrides by its name alone, with no symbol to confirm it. |
 | **Print Exported Declarations Only** | Off | Leaves out the types, extensions and members the image does not export. |
 | **Expand Macros** | Off | Shows what an attached macro such as `@Observable` generated instead of the attribute; see [Reading Interfaces](Reading-Interfaces#swift-macros). |
 | **Break Long Types** | Off | Breaks a type too long for one line over several lines at its brackets. |
+| **Maximum Line Width** | 100 | With **Break Long Types** on, how many columns a line may take, not counting its indentation. |
 | **Member Sort Order** | **By Category** | Lists a type's members **By Category** or **By Offset**. |
+
+### C++
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Print Member Address** | Off | The address of each function, virtual function and variable, and of a class's typeinfo and vtable. |
 
 ### Image Overrides
 

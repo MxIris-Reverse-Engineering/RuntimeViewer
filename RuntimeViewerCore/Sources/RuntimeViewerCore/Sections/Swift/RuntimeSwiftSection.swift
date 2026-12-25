@@ -2146,12 +2146,15 @@ extension RuntimeSwiftSection {
     /// Asks the process's type index for this image's platform, the modules
     /// it links and its own Objective-C metadata, and returns the batch that
     /// finishes with them. `nil` where the index does not run.
-    ///
+    @discardableResult
+    func requestTypeIndex() -> Task<Void, Never>? {
+        requestTypeIndex(indexesLinkedModules: true)
+    }
+
     /// Without `indexesLinkedModules` it asks for the platform alone: which
     /// module declares a type the SDK moved comes with the platform's first
     /// batch, and needs no module's generated interface.
-    @discardableResult
-    func requestTypeIndex(indexesLinkedModules: Bool = true) -> Task<Void, Never>? {
+    private func requestTypeIndex(indexesLinkedModules: Bool) -> Task<Void, Never>? {
         #if os(macOS)
         guard #available(macOS 13.0, *),
               let typeIndexPlatformName,

@@ -45,10 +45,11 @@ the template.
 
 A class prints as a pseudo-header: its bases, then the slots of each vtable in order, then its
 constructors and destructors, its other member functions, its variables and the types declared in it.
-A namespace prints its functions, variables and what is declared in it. Slot numbers, addresses, and
-whether a slot overrides or inherits its base's function are given in comments; IOKit classes show
-their `metaclass` address, instance `size` and `vtable` in the header comment instead of Itanium
-`typeinfo`. A class of a kernelcache without symbols says **Method names are inferred** there: the
+A namespace prints its functions, variables and what is declared in it. Slot numbers, and
+whether a slot overrides or inherits its base's function, are given in comments, and so are addresses
+with **Print Member Address** on in the **C++** section of [Generation Options](#generation-options);
+IOKit classes show their `metaclass` address, instance `size` and `vtable` in the header comment instead
+of Itanium `typeinfo`. A class of a kernelcache without symbols says **Method names are inferred** there: the
 names were matched against a macOS kernel's, and a method that could not be matched prints
 `/* unnamed */`. In any C++ class, a destructor without a symbol is printed under the class's own
 name, even when only a base's destructor told what the slot is. Only what the binary records is printed: C++ binaries do not record access levels,
@@ -154,8 +155,8 @@ can select it with **Specialized**.
 
 Generation Options decide what an interface includes. There are two levels:
 
-- **Settings › Generation Options** holds the global options, which every image follows, in an **ObjC**
-  and a **Swift** section.
+- **Settings › Generation Options** holds the global options, which every image follows, in an **ObjC**,
+  a **Swift** and a **C++** section.
 - The **Generation Options** button in the toolbar opens the options of one image — the image of the
   focused tab's object, or of the image page, or else the image the sidebar has open. The button is
   dimmed when there is none. Changing an option here overrides it for that image only; overridden
@@ -176,14 +177,21 @@ Some of the options; [Settings Reference](Settings-Reference#generation-options)
 | **Add Method IMP Address Comments**, **Add Property Accessor Address Comments** | Where each method and accessor is implemented. |
 | **Mark Swift Names From SDK** | Marks in an Objective-C header the `NS_SWIFT_NAME` and `NS_REFINED_FOR_SWIFT` the SDK gives a class, protocol, category or member. |
 | **Print Field Offset**, **Print Type Layout**, **Print Enum Layout** | The offset of each stored property, a type's size, stride and alignment, and how an enum's cases are laid out. |
-| **Print VTable Offset**, **Print PWT Offset**, **Print Member Address** | Vtable and protocol witness table offsets, and each member's address. |
+| **Print VTable Offset**, **Print PWT Offset** | Vtable and protocol witness table offsets. |
+| **Print Member Address** | Each member's address (one option for Swift and one for C++). |
+| **Print Export Status** | Says which members the image does not export. |
+| **Print Private Source Files** | Names the source file of each private declaration, where it can be recovered. |
 | **Print Exported Declarations Only** | Leaves out what the image does not export (one option for Objective-C and one for Swift). An object it leaves empty says so instead of showing nothing. |
 | **Expand Macros** | Shows what attached macros generated instead of the attribute. |
-| **Break Long Types** | Breaks a type too long for one line over several lines at its brackets. |
+| **Break Long Types**, **Maximum Line Width** | Breaks a type too long for one line over several lines at its brackets, and how wide a line may be. |
+| **Use Module Selectors**, **Use Existential Any**, **Protocol Requirements** | How Swift names, protocol types and associated type requirements are written. |
 | **Member Sort Order** | Lists a type's members **By Category** or **By Offset**. |
 | **Imported Type Names**, **Resolve Imported Type Names** | See [Imported C Types](#imported-c-types). |
+| **Resolve Moved Type Modules** | Prints a Swift type the SDK moved to another module under the module that declares it now. |
 
-Saving an interface uses the same options, so what you save is what you see.
+Saving an interface uses the same options, so what you save is what you see. [Find](Find-and-Cross-References)
+searches one form of the text for every image: how names are spelled and laid out here, and the export
+status and source file comments, do not change what a search finds.
 
 ## Transformers
 
