@@ -42,4 +42,4 @@
 
 | ID | 发现 | 严重度 | 复现 | 处理 |
 |---|---|---|---|---|
-| FSG.14 | 弹窗最后一行（Revert All、Global Scope…）上下空出一大截：弹窗的高度按全部属性行算，这个镜像没有的两行藏起来后没有变矮。展开再折叠种类分组、按下 Resume 也一样收不回来 | 一般 | 能：用同结构的视图控制器单独复现。设过 `preferredContentSize` 之后，AppKit 在控制器的视图上留着同样大小的约束（优先级 501），再量 `view.fittingSize` 只会变大、不会变小。`next` 上也有，那时没有按钮行，多出的高度不显眼 | 已修：改量内容本身，`NSView.box.fittingSize(insetBy:)`（RuntimeViewerUI）。回归测试 `FittingSizeTests`。同类两处一并改：MCP 状态弹窗（服务停下后收不回来）、私有声明弹窗 |
+| FSG.14 | 弹窗最后一行（Revert All、Global Scope…）上下空出一大截：弹窗的高度按全部属性行算，这个镜像没有的两行藏起来后没有变矮。展开再折叠种类分组、按下 Resume 也一样收不回来 | 一般 | 能：用同结构的视图控制器单独复现。设过 `preferredContentSize` 之后，AppKit 在控制器的视图上留着同样大小的约束（优先级 501），再量 `view.fittingSize` 只会变大、不会变小。`next` 上也有，那时没有按钮行，多出的高度不显眼 | 已修：改量内容本身，`NSView.box.fittingSize(insetBy:)`（RuntimeViewerUI）。回归测试 `FittingSizeTests`。同类两处一并改：MCP 状态弹窗（服务停下后收不回来）、私有声明弹窗。这次修复提交时没有编译，也没有跑过测试，由用户自己验证 |
