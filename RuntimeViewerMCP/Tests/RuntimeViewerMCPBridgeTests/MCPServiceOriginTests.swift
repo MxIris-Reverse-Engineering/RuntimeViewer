@@ -60,16 +60,22 @@ struct MCPServiceOriginTests {
     @Test("a web page is refused: its preflight, its requests and its event stream", arguments: ["https://example.com", "http://localhost:8080", "null"])
     func webPagesAreRefused(origin: String) async throws {
         try await Self.withRunningServer { port in
-            #expect(try await Self.status(ofRequest: "OPTIONS", path: "/mcp", origin: origin, port: port) == 403)
-            #expect(try await Self.status(ofRequest: "POST", path: "/mcp", body: Self.initializeRequestBody, origin: origin, port: port) == 403)
-            #expect(try await Self.status(ofRequest: "GET", path: "/sse", origin: origin, port: port) == 403)
+            let preflightStatus = try await Self.status(ofRequest: "OPTIONS", path: "/mcp", origin: origin, port: port)
+            let requestStatus = try await Self.status(ofRequest: "POST", path: "/mcp", body: Self.initializeRequestBody, origin: origin, port: port)
+            let eventStreamStatus = try await Self.status(ofRequest: "GET", path: "/sse", origin: origin, port: port)
+
+            #expect(preflightStatus == 403)
+            #expect(requestStatus == 403)
+            #expect(eventStreamStatus == 403)
         }
     }
 
     @Test("a native client, which names no origin, is served")
     func nativeClientsAreServed() async throws {
         try await Self.withRunningServer { port in
-            #expect(try await Self.status(ofRequest: "POST", path: "/mcp", body: Self.initializeRequestBody, origin: nil, port: port) == 200)
+            let requestStatus = try await Self.status(ofRequest: "POST", path: "/mcp", body: Self.initializeRequestBody, origin: nil, port: port)
+
+            #expect(requestStatus == 200)
         }
     }
 }
