@@ -26,7 +26,7 @@
 
 26 条严重 bug 候选经独立复核，17 条过门槛，全部 CONFIRMED；另外 9 条机制属实，但后果太轻或触发窗口太窄，列在「下一轮」。
 
-数量比上一轮（6 条）多，主要因为这一轮第一次整块深审了 Swift 解析、引擎管理和 MCP 这几个大模块：**17 条里 14 条早已存在，只有 3 条（CA.49、CA.51、CA.56）是这期新引入的，都还没有随任何版本发布**。
+数量比上一轮（6 条）多，主要因为这一轮第一次整块深审了 Swift 解析、引擎管理和 MCP 这几个大模块：**17 条里 14 条早已存在，只有 3 条（CA.49、CA.51、CA.56）是这期新引入的，都还没有随任何版本发布**。其中七条（含这三条）已经修复，见「修复与验证」。
 
 最该先处理的：
 
@@ -252,6 +252,34 @@
 - **以前修过吗**: CA.38 给 `settings.json` 修过同样的问题，当时的横向排查认为这个文件「早已隔离坏文件」。那只对解析失败成立，漏了读取失败这个分支。
 - **同类实例**: 书签迁移（`BookmarkScopeMigration.swift:72`、`:106`）读取失败时只是不迁移，不覆盖原文件，没有这个问题。
 
+### 修复与验证
+
+第一批由用户选定七条：CA.47–CA.52 与 CA.56，在分支 `fix/codebase-audit-2026-12-26` 上修。其余十条排在下一批。每条都先写复现测试、亲眼看它在旧代码上变红，再修。测试都在 Ultra 上跑（macOS 27.2，Xcode 27.2）。
+
+| 编号 | 复现测试 | 修复前 | 修法 |
+|------|---------|--------|------|
+| CA.47 | `MCPServiceOriginTests`：带三种 `Origin` 的预检、请求与事件流；另有不带 `Origin` 的原生客户端照常可用 | 三种请求都被接受 | `allowedOrigins` 设成空集。它从 SwiftMCP 1.10.0 才有，清单的下限随之从 1.9.0 抬到 1.10.0，锁文件本来就是 1.14.0 |
+| CA.48 | `FileEngineTests.specializationStaysInTheImagesList` | 再列对象时没有特化 | 特化另记一份，只在给列表用的 `listedObjects()` 里加上；`allObjects()` 保持镜像自己的样子，因为存盘的搜索语料由它生成 |
+| CA.49 | `FileFolderTests` 两条：`.kext` 包、装着 kext 的文件夹 | 包里只列出工具、不列内核扩展；文件夹报「没有二进制」 | 扫描器认 `MH_KEXT_BUNDLE` |
+| CA.50 | `MCPUnnamedImageTests` | 都报「所有已加载镜像里没有」 | 不带镜像时搜全部已索引的镜像，侧栏所在的排第一；`listTypes` 仍只列侧栏所在的那个，改的是工具说明，因为列出全部会大到没法用 |
+| CA.51 | `CrossImageTypeLookupAfterIndexRemovalTests`（真实镜像）、`RuntimeDefiningImageTableTests`（表的规则） | 六个共有类型全部查不到 | 三张表改用 `RuntimeDefiningImageTable`，记下每个名字的后续定义者，代表它的镜像移除后由下一个接替 |
+| CA.52 | `RuntimeProcessAttacherTests` 两条 | 继续去读目标进程并注入 | 已附加且能应答的，直接给出现有引擎；不应答的先拆掉再重新附加，因为进程号可能已归别的进程 |
+| CA.56 | `ContentStartPageViewModelTests` 三条、`FindCrossReferenceNavigationTests` 三条、`DocumentScreenTests` | 后来打开的内容被换掉，换引擎后旧对象打开在新引擎里 | 开始等待时记下窗口显示着什么（`DocumentScreen`），等到结果时窗口已去了别处就不打开；交叉引用的跳转一并改 |
+
+- **回归范围**：
+  - 官方构建配置：Core 全部测试通过（1,574 条，含一处往轮登记的已知问题）；MCP 全部通过（118 条）；引擎管理全部通过（132 条）；AppCore 1,350 条，红 4 处，见下条。
+  - 开源配置：MCP 全部通过（108 条）；Core 与应用层只跑了相关套件，全部通过（38 条、55 条）。
+  - 没跑：AppUI 与设置的测试目标，以及 App 本身的编译。App target 的源码没有改动。
+- **红灯**：
+  - AppCore 的 `BackgroundWorkProcessActivityTests`、`FindSessionCorpusTests`、`FindViewModelCrossReferenceTests` 各一条，都是等语料或扫描超时，往轮已登记为既有红灯或满载才红。三个套件单独重跑，27 条全过。
+  - `OfficialBuildWorkspaceTests` 查锁文件的一条：官方配置把私有包写进了测试用源码副本的锁文件。仓库里的锁文件没有动，也不含私有包。
+  - 命令行工具的 `attachByProcessIdentifier`：各阶段的进度回调各起一个 `Task`，到达顺序没有保证（`EngineManagerSourceResolver.swift:329`，2026-09-07 引入）。测试用的是替身附加器，不经过这次改的代码。整套 180 条里只红这一条，单独重跑通过。
+- **审查**：两轮，每轮换新的审查者。
+  - 第一轮五条，其中两条是这次的修复自己带来的：只凭进程号就认定已附加；别的镜像里的扩展冒充类型本身。都已修，并补了测试。镜像在登记途中被移除的那一条没有测试，时序构造不出来。
+  - 第二轮四条，三条已修（一条编译错误、一条取消时误拆引擎、一条手册措辞），一条登记在「下一轮」。
+- **顺带解决**：往轮的 CA.15（MCP 把成员地址查询的错误报成加载失败）。
+- **裁决的变化**：PR100.1 从「不可达」改为「可达但极窄」，理由写在它的裁决文档里。
+
 ## 规则
 
 ### 新增违规（上次体检以来）
@@ -384,6 +412,9 @@
     - `RuntimeFileEngineParking.swift:93-101`（iPad、Vision Pro）：关掉文件约 30 秒后重开，正好撞上回收时新窗口是空的；
     - `FindCrossReferences.swift:416`：并入 CA.56；
     - `RuntimeKernelCache.swift:41`、`RuntimeExclaveKit.swift:124`：解压出的内核缓存（本机一份 126 MB）按内容留一份，系统每次升级多一份，没有清理入口，手册的数据位置表也没列。
+- **修复时发现、没有改的**：
+  - `EngineManagerSourceResolver.swift:300-313`：命令行 `attach` 遇到已附加的进程直接报成功，不确认引擎还能不能应答。App 一侧随 CA.52 改了，命令行这边基线上就是这样；
+  - `EngineManagerSourceResolver.swift:329`：附加进度的几个阶段可能乱序显示，对应的测试因此偶尔变红。
 - **还没整块深审的**，下轮优先轮转：
   - App：`FrameworkLoadViewController`、`NamingWordCloudViewController`、侧栏与 Inspector 各页、`EditorPaneViewController`、Attach Process；
   - SourceEditor bridge（4,386 行，只审过改动）；
