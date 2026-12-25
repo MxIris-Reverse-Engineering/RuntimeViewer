@@ -135,6 +135,21 @@ struct SidebarRuntimeObjectScopeViewModelTests {
 
     // MARK: - Edits
 
+    /// The group's checkbox is unticked while none of the kinds shown is listed; Class Category, which
+    /// the image has none of and the popover does not show, still is.
+    @Test("ticking a group whose shown kinds are all left out lists them, whatever its other kinds are")
+    func tickingAGroupListsItsShownKinds() {
+        settings.filterScope.global.toggleKind(.objc(.type(.class)))
+        settings.filterScope.global.toggleKind(.objc(.type(.protocol)))
+        let harness = makeHarness(availableKinds: [.objc(.type(.class)), .objc(.type(.protocol))])
+        _ = harness.bind()
+
+        harness.toggleGroup.accept(.objectiveC)
+
+        #expect(harness.viewModel.scope.includes(.objc(.type(.class))))
+        #expect(harness.viewModel.scope.includes(.objc(.type(.protocol))))
+    }
+
     @Test("an edit is the image's override, and the global scope stays")
     func editIsRecordedAsOverride() {
         settings.filterScope.global[.notExported] = .exclude

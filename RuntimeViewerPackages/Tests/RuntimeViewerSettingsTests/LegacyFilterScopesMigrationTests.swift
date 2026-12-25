@@ -148,7 +148,12 @@ struct LegacyFilterScopesMigrationTests {
             ("process:Finder", "Finder"),
             ("scope:v1:local::", "My Mac"),
             ("scope:v1:driverKitCache::", "My Mac (DriverKit)"),
+            ("scope:" + RuntimeBookmarkScope.Identity.kernelCache.rawValue, "My Mac (Kernel)"),
+            ("scope:" + RuntimeBookmarkScope.Identity.exclaveKitCache.rawValue, "My Mac (ExclaveKit)"),
             ("scope:v1:file::/tmp/Folder/Tool", "Tool"),
+            ("scope:" + RuntimeBookmarkScope.Identity.frameworkInstance(path: "/tmp/Sample.framework").rawValue, "Sample.framework"),
+            ("scope:" + RuntimeBookmarkScope.Identity.bonjour(deviceID: "device", processName: "Finder", role: .client).rawValue, "Finder"),
+            ("scope:" + RuntimeBookmarkScope.Identity.directTCP(port: 1, host: "host", role: .client).rawValue, ""),
             ("scope:My Mac (Mac Catalyst)", ""),
             ("somethingElse", ""),
         ]
