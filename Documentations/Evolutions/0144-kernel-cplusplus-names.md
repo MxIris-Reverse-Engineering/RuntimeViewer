@@ -1,13 +1,13 @@
-# Draft - 给内核 C++ 补上缺失的名字（KDK 与 PAC 对照）
+# 0144 - 给内核 C++ 补上缺失的名字（KDK 与 PAC 对照）
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-25
 - **最后更新**: 2026-12-25
 - **所属愿景**: 无
 - **关联提案**: [0138](0138-kernelcache-support.md)（接入 kernelcache）、[0140](0140-kernelcache-plugin-kext-groups.md)（kernelcache 的插件分组）；MachOKitExtensions 仓库的 0009（kernelcache 与无 RTTI 的 C++ 类，本提案接续它的后续项「PAC diversity 辅助恢复」）与 0011（真机缓存的本地符号名，本提案沿用它在符号采集里的接入方式）
-- **实现分支 / PR**: 三个仓库统一用 `feature/kernel-cplusplus-names`
-- **配套文档**: 落地时更新用户手册 [Opening Files](../Wiki/Opening-Files.md)、[Runtime Sources](../Wiki/Runtime-Sources.md)、[Reading Interfaces](../Wiki/Reading-Interfaces.md) 与[文件模式指南](../Guides/FileMode.md)
+- **实现分支 / PR**: 三个仓库统一用 `feature/kernel-cplusplus-names`（已合入各自的集成分支；MachOKitExtensions 随 3.12.0 发布）
+- **配套文档**: 用户手册 [Opening Files](../Wiki/Opening-Files.md)、[Runtime Sources](../Wiki/Runtime-Sources.md)、[Reading Interfaces](../Wiki/Reading-Interfaces.md) 与[文件模式指南](../Guides/FileMode.md)；自审记录见 [`KnownIssues`](../KnownIssues/2026-12-25-kernel-cplusplus-names-review-findings.md)
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -153,11 +153,11 @@
 | MachOKernelCache · `Integration/CPlusPlusClassStoreBridge.swift`、`Analysis/IOKitClassIndexStore.swift` | 修改 | 把声明名填进 `declaredFunctionNames`；构造器多一个提供者登记处参数 | 方案四 | 4 |
 | MachOKernelCache · `Tests/`（新增 `KernelDebugKitTests`、`KernelMethodNameTableTests`、`TestingSupport/SyntheticMachO.swift`、`TemporaryDebugKitDirectory.swift`） | 新增 / 修改 | 合成内核、KDK 与真实缓存的测试 | 锁住行为 | 2、3、4 |
 | MachOKernelCache · `README.md` | 修改 | 写明两种补名字的能力，并致谢 iometa | 对外说明 | 4 |
-| RuntimeViewer · `RuntimeViewerCore/Package.swift`、MachOKernelCache · `Package.swift` | 修改 | MachOKitExtensions 下限升到含步骤 1 的版本；**等它发版后再改**，在那之前只有 `RuntimeViewer-Local.xcworkspace` 编得过 | 用到新 API | 收尾 |
+| RuntimeViewer · `RuntimeViewerCore/Package.swift`、MachOKernelCache · `Package.swift` | 修改 | MachOKitExtensions 下限升到 3.12.0，第一个含步骤 1 的版本 | 用到新 API | 收尾 |
 | RuntimeViewer · `Images/RuntimeKernelCache.swift` | 修改 | 登记时传入解包目录，打开补名字 | 库默认不启用，由使用方决定 | 5 |
 | RuntimeViewer · `Sections/CPlusPlus/RuntimeCPlusPlusSection.swift`、`CPlusPlusInterfacePrinter.swift` | 修改 | 头部说明、析构函数的类名 | 方案五 | 5 |
 | RuntimeViewer · `RuntimeViewerCoreTests/RuntimeKernelCacheCPlusPlusTests.swift` 与打印测试 | 修改 | 对应测试 | 锁住行为 | 5 |
-| RuntimeViewer · 三个 workspace 的 `Package.resolved`、`CLAUDE.md` 的 Dependency floors | 修改 | 新下限与理由 | 发版按锁文件解析 | 收尾 |
+| RuntimeViewer · 受跟踪的 6 份 `Package.resolved`、`AGENTS.md` 的 Dependency floors | 修改 | 新下限与理由；MachOKit 随 MachOKitExtensions 3.11.1 的要求升到 0.55.108 | 发版按锁文件解析 | 收尾 |
 | RuntimeViewer · 用户手册三页与文件模式指南 | 修改 | KDK 与 iOS 内核的说明 | 用户可见变化 | 5 |
 
 ## 架构图
@@ -374,7 +374,7 @@ class IOSurfaceRoot : public IOService {
 
 ### 发布
 
-不需要新权限。`ArchiveScript.sh --verify-kernel-cache` 数的符号会变多，判定不变。发版前 MachOKitExtensions 要先出新版本。
+不需要新权限。`ArchiveScript.sh --verify-kernel-cache` 数的符号会变多，判定不变。RuntimeViewer 要用 MachOKitExtensions 3.12.0 以上。
 
 ## 落地步骤
 
@@ -433,7 +433,7 @@ class IOSurfaceRoot : public IOService {
 
 C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
    - 验收：要你看：用本机编的 App 打开 iOS 内核缓存，点 `com.apple.iokit.IOSurface` 的 `IOSurfaceRoot` → 虚函数有名字，头部有说明；切到 My Mac (Kernel)，`com.apple.kernel` 的类比现在多
-   - 证据：要你看：在 App 里打开 iOS 内核缓存与 My Mac (Kernel)
+   - 证据：用户用 `RuntimeViewer-Local.xcworkspace` 编译运行了合并后的 App，没有提出问题并批准收尾。引擎一侧由步骤 5 的两条测试覆盖
 
 ## 实测结果
 
@@ -450,7 +450,7 @@ C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
 - **耗时**（release 构建）：首次打开 iOS 内核缓存多 5.4 秒，之后多 0.1 秒。
 - **内存**：首次生成对照表时峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。
 - **测试**：MachOKernelCache 全套 65 项、MachOKitExtensions 全套、RuntimeViewerCore 官方配置全套 1,555 项与开源配置相关 151 项都通过。RuntimeViewerCore 有 2 个 known issue，`next` 上就有。
-- **没有单独实跑 CLI**，也没有在 App 里看过界面。
+- **App**：合并后的代码由用户用 Local 工作区编译运行过。
 
 ## 后续项
 
@@ -479,3 +479,6 @@ C1. **检查点：在 App 里看两份内核** —— 依赖：步骤 5
 | 2026-12-25 | 依赖下限留到收尾时改 | MachOKitExtensions 还没发版，提前改会让依赖解析失败。 |
 | 2026-12-25 | 对照表读取失败后，同一进程里不重试 | 每个镜像都会问一次对照表，不记住失败会反复重试几百次；裁决见 `KCN.2`。 |
 | 2026-12-25 | 实现完成，待用户看过后收尾 | 剩检查点 C1 要在 App 里看，以及 MachOKitExtensions 发版后抬依赖下限。 |
+| 2026-12-25 | MachOKitExtensions 发 3.12.0 | 用户批准。只新增接口，按语义化版本升中间一位；MachOKernelCache 与 RuntimeViewerCore 的下限都抬到它。 |
+| 2026-12-25 | swift-disassembler 等不相关的依赖不跟着升 | 它的 `main` 比钉住的版本多一千多个提交，与本提案无关，要单独验证。 |
+| 2026-12-25 | Implemented | 用户批准收尾，落地为 0144。不另写使用指南或实现说明：用法在用户手册，取名规则在 MachOKitExtensions 的 `SymbolIndex.md`、`CPlusPlusClasses.md` 与代码的文档注释里。没有要登记的术语。后续项登记进提案索引的「暂缓的后续项」。 |

@@ -1,6 +1,6 @@
 # 2026-12-25 内核 C++ 名字的自审
 
-来由：提案 [`draft-kernel-cplusplus-names`](../Evolutions/draft-kernel-cplusplus-names.md) 实现完成后，对三个仓库 `feature/kernel-cplusplus-names` 的全部改动做三轮独立审查：RuntimeViewer 相对 `004067d5`，MachOKernelCache 相对 `59b486a`，MachOKitExtensions 相对 `c19cf4d`。每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条都按四问核实。除另外注明的以外，涉及的代码都由本分支引入，基线上没有，此前也没有针对它们的修复。
+来由：提案 [`0144`](../Evolutions/0144-kernel-cplusplus-names.md) 实现完成后，对三个仓库 `feature/kernel-cplusplus-names` 的全部改动做三轮独立审查：RuntimeViewer 相对 `004067d5`，MachOKernelCache 相对 `59b486a`，MachOKitExtensions 相对 `c19cf4d`。每轮新开一个只读审查者，第 2 轮起先盲审全量 diff、交回后再复核上一轮。每条都按四问核实。除另外注明的以外，涉及的代码都由本分支引入，基线上没有，此前也没有针对它们的修复。
 
 **约定**：ID 为 `KCN.<N>`，括号内是审查报告的编号 `R<轮>-<序号>`。修掉一条时在这里注明修复与回归测试名，条目不删。没有写明仓库的代码与测试都在 MachOKernelCache。
 

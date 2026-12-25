@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Draft - 给内核 C++ 补上缺失的名字</title>
+<title>0144 - 给内核 C++ 补上缺失的名字</title>
 <style id="proposal-page-style">
 /* Evolution proposal page, shared style (style A, "Apple documentation").
    The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
@@ -177,13 +177,13 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <div class="page">
 
 <header class="doc-header">
-  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
-  <h1><span class="proposal-number">Draft</span> 给内核 C++ 补上缺失的名字（KDK 与 PAC 对照）</h1>
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0144</span></p>
+  <h1><span class="proposal-number">0144</span> 给内核 C++ 补上缺失的名字（KDK 与 PAC 对照）</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
-    <div><dt>原文</dt><dd><code>draft-kernel-cplusplus-names.md</code></dd></div>
+    <div><dt>原文</dt><dd><code>0144-kernel-cplusplus-names.md</code></dd></div>
   </dl>
 </header>
 
@@ -390,7 +390,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>CPlusPlusClassStoreBridge.swift</code>、<code>IOKitClassIndexStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>把声明名填进虚表；构造器多一个登记处参数</td><td>方案四</td><td class="numeric">4</td></tr>
       <tr><td><code>Tests/</code>、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>各步的测试；写明两种能力</td><td>锁住行为、对外说明</td><td class="numeric">2–4</td></tr>
       <tr><td colspan="5"><strong>RuntimeViewer</strong></td></tr>
-      <tr><td><code>RuntimeViewerCore/Package.swift</code>、三个 workspace 的 <code>Package.resolved</code>、<code>CLAUDE.md</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKitExtensions 新下限与理由；<strong>等它发版后再改</strong></td><td>用到新 API</td><td class="numeric">收尾</td></tr>
+      <tr><td><code>RuntimeViewerCore/Package.swift</code>、受跟踪的 6 份 <code>Package.resolved</code>、<code>AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKitExtensions 下限升到 3.12.0，MachOKit 随之升到 0.55.108</td><td>用到新 API</td><td class="numeric">收尾</td></tr>
       <tr><td><code>Images/RuntimeKernelCache.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>登记时传入解包目录，打开补名字</td><td>库默认不启用</td><td class="numeric">5</td></tr>
       <tr><td><code>RuntimeCPlusPlusSection.swift</code>、<code>CPlusPlusInterfacePrinter.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>头部说明、析构函数的类名</td><td>方案五</td><td class="numeric">5</td></tr>
       <tr><td>RuntimeViewerCore 的测试、用户手册三页、文件模式指南</td><td><span class="tag tag-changed">修改</span></td><td>对应测试与说明</td><td>用户可见变化</td><td class="numeric">5</td></tr>
@@ -538,7 +538,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li>首次打开 iOS 内核缓存时，C++ 列表要多等几秒生成对照表，之后不再有。</li>
     <li>自动生效，没有开关；用户手册写明装哪个版本的 KDK、放在哪、能多看到什么。</li>
     <li>解包目录下新增约 2 MB 的 <code>MethodNames/</code>，删掉只会重新生成。从没看过 My Mac (Kernel) 的机器，首次打开 iOS 内核缓存时还会解包本机内核缓存，约 130 MB。</li>
-    <li>不需要新权限。发版前 MachOKitExtensions 要先出新版本。</li>
+    <li>不需要新权限。RuntimeViewer 要用 MachOKitExtensions 3.12.0 以上。</li>
   </ul>
 </section>
 
@@ -554,7 +554,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">3</td><td>方法名对照表（MachOKernelCache）</td><td>2</td><td>15.5 猜 27.2.1 与真名一致的不低于 99.9%；首次生成不超过 10 秒，再次读取不超过 0.5 秒</td></tr>
       <tr><td class="numeric">4</td><td>给没有符号的内核命名（MachOKernelCache）</td><td>3</td><td>iOS 27.3.1 有名字的槽位不低于 95%；抽查三个类与 Mac 上同名类一致</td></tr>
       <tr><td class="numeric">5</td><td>接进 RuntimeViewer</td><td>4</td><td>CLI 打印本机的 <code>IOSurfaceRoot</code>，除 <code>= 0</code> 与 <code>= delete</code> 外没有 <code>/* unnamed */</code>；两种配置的测试退出码均为 0</td></tr>
-      <tr><td class="numeric">C1</td><td>检查点：在 App 里看两份内核</td><td>5</td><td>要你看：iOS 的 <code>IOSurfaceRoot</code> 虚函数有名字、头部有说明；My Mac (Kernel) 的 <code>com.apple.kernel</code> 类变多</td></tr>
+      <tr><td class="numeric">C1</td><td>检查点：在 App 里看两份内核</td><td>5</td><td>用户在 App 里看：iOS 的 <code>IOSurfaceRoot</code> 虚函数有名字、头部有说明；My Mac (Kernel) 的 <code>com.apple.kernel</code> 类变多</td></tr>
     </tbody>
   </table>
   </div>
@@ -577,7 +577,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <li>对照表里 26,185 个名字，99.4% 的哈希与 PAC 值一致。</li>
     <li>首次生成对照表时内存峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。</li>
     <li>测试：MachOKernelCache 全套 65 项、MachOKitExtensions 全套、RuntimeViewerCore 官方配置全套 1,555 项与开源配置相关 151 项都通过。RuntimeViewerCore 有 2 个 known issue，<code>next</code> 上就有。</li>
-    <li>没有单独实跑 CLI，也没有在 App 里看过界面。</li>
+    <li>App：合并后的代码由用户用 Local 工作区编译运行过。</li>
   </ul>
 </section>
 
@@ -594,7 +594,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>16 条，最近一条：实现完成，待用户看过后收尾</summary>
+    <summary>19 条，最近一条：Implemented</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -616,6 +616,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-25</td><td>依赖下限留到收尾时改</td><td>MachOKitExtensions 还没发版，提前改会让依赖解析失败。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>对照表读取失败后，同一进程里不重试</td><td>每个镜像都会问一次对照表，不记住失败会反复重试几百次；裁决见 <code>KCN.2</code>。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>实现完成，待用户看过后收尾</td><td>剩检查点 C1 要在 App 里看，以及 MachOKitExtensions 发版后抬依赖下限。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>MachOKitExtensions 发 3.12.0</td><td>用户批准。只新增接口，按语义化版本升中间一位；MachOKernelCache 与 RuntimeViewerCore 的下限都抬到它。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>swift-disassembler 等不相关的依赖不跟着升</td><td>它的 <code>main</code> 比钉住的版本多一千多个提交，与本提案无关，要单独验证。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>Implemented</td><td>用户批准收尾，落地为 0144。不另写使用指南或实现说明，没有要登记的术语；后续项登记进提案索引的「暂缓的后续项」。</td></tr>
         </tbody>
       </table>
       </div>
