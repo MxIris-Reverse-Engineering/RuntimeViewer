@@ -1,6 +1,7 @@
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
+import RuntimeViewerSettings
 
 /// View model behind the sidebar scope popover. Edits a working `draft`
 /// copy of the scope and pushes every change back through the relay handed

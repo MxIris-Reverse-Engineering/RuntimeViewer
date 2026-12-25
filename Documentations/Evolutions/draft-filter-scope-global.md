@@ -1,6 +1,6 @@
 # Draft - Filter Scope 的全局设定，镜像可逐项覆盖
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-25
 - **最后更新**: 2026-12-25
@@ -84,11 +84,11 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`LenientlyDecodable` 遵循暂留在 AppCore；步骤 2 删掉这条遵循 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
+| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`LenientlyDecodable` 遵循暂留在 AppCore 的 `RuntimeObjectScope+LenientlyDecodable.swift`；步骤 2 删掉这个文件 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
 | `Settings/RuntimeObjectScope+Titles.swift` | 新增 | `Property.title`、`Property.explanation`、`RuntimeObjectKind.scopeTitle` | 弹窗与设置页用同一套文字，原来私有在弹窗里 | 1 |
 | `Settings/Settings+FilterScopeSettings.swift` · `Settings.FilterScopeSettings` | 新增 | `global`、`imageOverrides` 与解析、更新、还原、删除 | 规则只写一处 | 1 |
 | `Settings/Settings+ImageFilterScopeOverride.swift` · `Settings.ImageFilterScopeOverride` | 新增 | 一条覆盖：engine、镜像路径、覆盖的种类与属性；`entries` 供设置页列出 | 同上 | 1 |
-| `Settings/Settings+IndexingEngineReference.swift` · `EngineReference` | 修改 | 加 `init(key:)`：从键推出可读的 engine 名 | 旧文件只有键，设置页要显示名字 | 1 |
+| `Settings/Settings+IndexingEngineReference.swift` · `EngineReference`；`RuntimeViewerCore/Bookmarks/RuntimeBookmarkScope.swift` · `RuntimeBookmarkScope.Identity` | 修改 | 加 `init(namedAfterKey:)` 与 `displayName`：从键推出可读的 engine 名 | 旧文件只有键，设置页要显示名字；键里的身份由 Core 解析 | 1 |
 | `Settings/Settings.swift` · `Settings`、`SettingsAccess` | 修改 | 加 `filterScope`；`accessPersistedValues()` 读它；`migrateLegacyFilterScopesIfNeeded()`；`init` 加 `legacyFilterScopesFileURL` | 持久化与迁移 | 1 |
 | `Tests/RuntimeViewerSettingsTests/FilterScopeSettingsTests.swift`、`LegacyFilterScopesMigrationTests.swift` | 新增 | 解析、覆盖增删、编码、迁移 | 见步骤 1 | 1 |
 | `Tests/RuntimeViewerSettingsTests/SettingsPersistenceTests.swift` | 修改 | 覆盖清单加 `filterScope` | 守住 `accessPersistedValues()` | 1 |
@@ -374,7 +374,7 @@ private func migrateLegacyFilterScopesIfNeeded()
 - 只有 `SettingsAccess.shared` 传 `legacyFilterScopesFileURL`（`Application Support/AppStorage/runtimeObjectScopesByEngineAndImagePath.json`），测试传自己的临时文件，`preview` 不传。
 - 标记 `didMigrateLegacyFilterScopes` 存在 `legacyUserDefaults`，不论结果只试一次。
 - 逐条解析：一条解不出只丢那一条；对每条调 `updateOverride(…) { $0 = legacyScope }`，已有覆盖的镜像跳过。
-- `EngineReference.init(key:)` 从键推名字：`process:Foo` 得 Foo；`scope:` 后是本机、DriverKit、Kernel、ExclaveKit 的用 `RuntimeSource` 的同名说明；文件与框架取路径最后一段；其余留空，设置页退回显示键（与 Generation Options 相同）。下次在弹窗里改这个镜像时换成 engine 当时的名字。
+- `EngineReference.init(namedAfterKey:)` 从键推名字：`process:Foo` 得 Foo；`scope:` 后是本机、DriverKit、Kernel、ExclaveKit 的用 `RuntimeSource` 的同名说明；文件与框架取路径最后一段；其余留空，设置页退回显示键（与 Generation Options 相同）。下次在弹窗里改这个镜像时换成 engine 当时的名字。
 
 ### 4. 侧栏页面
 

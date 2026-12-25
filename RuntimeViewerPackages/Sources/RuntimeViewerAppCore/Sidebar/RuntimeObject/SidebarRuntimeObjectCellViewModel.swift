@@ -1,6 +1,7 @@
 
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 
 public final class SidebarRuntimeObjectCellViewModel: NSObject, OutlineNodeType, FilterableItem, @unchecked Sendable {

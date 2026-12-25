@@ -2,6 +2,7 @@ import Foundation
 import RxDefaultsPlus
 import RuntimeViewerCommunication
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 import Dependencies
 import DependenciesMacros

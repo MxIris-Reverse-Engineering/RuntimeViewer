@@ -1,6 +1,7 @@
 import Foundation
 import FoundationToolbox
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 
 @AssociatedValue(.public)

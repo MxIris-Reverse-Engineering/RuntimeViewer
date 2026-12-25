@@ -95,6 +95,11 @@ private let persistedProperties: [PersistedProperty] = [
         matches: { $0.generationOptions.global.swiftInterfaceOptions.printFieldOffset }
     ),
     PersistedProperty(
+        encodedKey: "filterScope",
+        apply: { $0.filterScope.global[.notExported] = .exclude },
+        matches: { $0.filterScope.global[.notExported] == .exclude }
+    ),
+    PersistedProperty(
         encodedKey: "mcp",
         apply: { $0.mcp.fixedPort = 12_345 },
         matches: { $0.mcp.fixedPort == 12_345 }

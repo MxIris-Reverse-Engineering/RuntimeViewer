@@ -4,6 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 import RuntimeViewerCore
+import RuntimeViewerSettings
 
 /// Popover host for the sidebar scope picker. Lets the user narrow the
 /// sidebar list by `RuntimeObjectKind` (per-group tristate plus per-kind

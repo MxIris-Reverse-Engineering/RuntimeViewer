@@ -25,6 +25,10 @@ public final class Settings {
     @Default(GenerationOptionsSettings.default)
     public var generationOptions: GenerationOptionsSettings = .init()
 
+    /// The sidebar's Filter Scope, global and per image (proposal `filter-scope-global`).
+    @Default(FilterScopeSettings.default)
+    public var filterScope: FilterScopeSettings = .init()
+
     @Default(MCP.default)
     public var mcp: MCP = .init()
 
@@ -88,6 +92,7 @@ extension Settings: PersistentSettings {
         _ = notifications
         _ = transformer
         _ = generationOptions
+        _ = filterScope
         _ = mcp
         _ = indexing
         _ = search
@@ -109,7 +114,12 @@ extension Settings: PersistentSettings {
 @Loggable
 @dynamicMemberLookup
 public final class SettingsAccess {
-    fileprivate static let shared = SettingsAccess(store: Settings.store, settingsFileURL: Settings.settingsFileURL)
+    fileprivate static let shared = SettingsAccess(
+        store: Settings.store,
+        settingsFileURL: Settings.settingsFileURL,
+        legacyFilterScopesFileURL: URL.applicationSupportDirectory
+            .appending(path: "AppStorage/runtimeObjectScopesByEngineAndImagePath.json")
+    )
 
     private let store: SettingsStore<Settings>
 
@@ -121,10 +131,20 @@ public final class SettingsAccess {
     /// for a store that keeps them elsewhere, such as in memory.
     private let settingsFileURL: URL?
 
-    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard, settingsFileURL: URL? = nil) {
+    /// The file earlier builds kept each image's Filter Scope in, which `load()` turns into image
+    /// overrides once; `nil` for no such file.
+    private let legacyFilterScopesFileURL: URL?
+
+    init(
+        store: SettingsStore<Settings>,
+        legacyUserDefaults: UserDefaults = .standard,
+        settingsFileURL: URL? = nil,
+        legacyFilterScopesFileURL: URL? = nil
+    ) {
         self.store = store
         self.legacyUserDefaults = legacyUserDefaults
         self.settingsFileURL = settingsFileURL
+        self.legacyFilterScopesFileURL = legacyFilterScopesFileURL
     }
 
     /// Whether the last ``load()`` or ``loadSynchronously()`` found stored
@@ -219,6 +239,51 @@ public final class SettingsAccess {
         migrateLegacyThemeProfileIfNeeded()
         migrateResidentLimitDefaultsIfNeeded()
         migrateLegacyGenerationOptionsIfNeeded()
+        migrateLegacyFilterScopesIfNeeded()
+    }
+
+    /// Turns the Filter Scope earlier builds kept for each image, in a file of
+    /// `AppDefaults` (`[engine key: [image path: scope]]`), into the image's override, once
+    /// (proposal `filter-scope-global`).
+    ///
+    /// Such a scope holds only what differs from the empty one, which the global scope starts out
+    /// as, so each list stays filtered as it was. Tried once, whatever comes of it, like the
+    /// migrations beside it; an image that has an override already keeps it. The file stays: a
+    /// build from before still finds its scopes after a downgrade, and a Debug build, which has
+    /// settings of its own but shared this file with the released one, migrates it for itself.
+    private func migrateLegacyFilterScopesIfNeeded() {
+        let migrationFlagKey = "didMigrateLegacyFilterScopes"
+
+        guard let legacyFilterScopesFileURL, !legacyUserDefaults.bool(forKey: migrationFlagKey) else { return }
+        defer { legacyUserDefaults.set(true, forKey: migrationFlagKey) }
+
+        guard let legacyData = try? Data(contentsOf: legacyFilterScopesFileURL) else { return }
+        guard let storedScopesByEngineKey = (try? JSONSerialization.jsonObject(with: legacyData)) as? [String: Any] else {
+            #log(.error, "The Filter Scopes stored in \(legacyFilterScopesFileURL.path, privacy: .public) no longer decode; every image follows the global one")
+            return
+        }
+        var filterScope = store.value.filterScope
+        var migratedImageCount = 0
+        for (engineKey, storedScopes) in storedScopesByEngineKey.sorted(by: { $0.key < $1.key }) {
+            guard let storedScopesByImagePath = storedScopes as? [String: Any] else { continue }
+            let engine = Settings.Indexing.EngineReference(namedAfterKey: engineKey)
+            for (imagePath, storedScope) in storedScopesByImagePath.sorted(by: { $0.key < $1.key }) {
+                guard filterScope.override(forImageAt: imagePath, engineKey: engineKey) == nil else { continue }
+                // One by one, so that a scope that does not decode costs its own image only.
+                guard let scopeObject = storedScope as? [String: Any],
+                      let scopeData = try? JSONSerialization.data(withJSONObject: scopeObject),
+                      let scope = try? JSONDecoder().decode(RuntimeObjectScope.self, from: scopeData)
+                else {
+                    #log(.error, "Dropped the Filter Scope of \(imagePath, privacy: .public), which no longer decodes")
+                    continue
+                }
+                filterScope.updateOverride(forImageAt: imagePath, engine: engine) { $0 = scope }
+                migratedImageCount += 1
+            }
+        }
+        guard migratedImageCount > 0 else { return }
+        store.value.filterScope = filterScope
+        #log(.info, "Turned the Filter Scopes of \(migratedImageCount, privacy: .public) images into overrides of the global one")
     }
 
     /// Moves the Generation Options earlier builds kept in user defaults, under `generationOptions`

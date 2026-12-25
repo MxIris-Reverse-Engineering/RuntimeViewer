@@ -3,14 +3,17 @@ import RuntimeViewerCore
 
 /// User-configured scope applied to the sidebar before text search runs.
 ///
+/// There is one for every image and what an image overrides of it, both in
+/// `Settings.FilterScopeSettings`; the sidebar filters an image's list by the
+/// two put together.
+///
 /// Independent from `FilterMode` (search engine) and the text search field:
 /// the sidebar pipeline narrows nodes by `RuntimeObjectScope` first, then
 /// hands the survivors to `FilterEngine.filter` for fuzzy/contains matching.
 public struct RuntimeObjectScope: Hashable, Sendable {
     /// Tristate constraint applied to one `Property`.
     ///
-    /// The raw values are what a remembered scope stores (see
-    /// `RuntimeObjectScopeMemory`), so never rename one.
+    /// The raw values are stored in `settings.json`, so never rename one.
     public enum PropertyState: String, Hashable, Sendable {
         /// No constraint — objects with or without the property both pass.
         case any
@@ -24,9 +27,8 @@ public struct RuntimeObjectScope: Hashable, Sendable {
     /// A row filters by one or more `RuntimeObject.Properties` flags, and an
     /// object has the property when it carries any of them.
     ///
-    /// The raw values are what a remembered scope stores (see
-    /// `RuntimeObjectScopeMemory`), so never rename one: a scope remembered
-    /// under the old name would quietly lose that constraint.
+    /// The raw values are stored in `settings.json`, so never rename one: a
+    /// scope stored under the old name would quietly lose that constraint.
     public enum Property: String, Hashable, CaseIterable, Sendable {
         case generic
         case specialized
@@ -157,6 +159,14 @@ public struct RuntimeObjectScope: Hashable, Sendable {
         return kinds
     }()
 
+    /// One thing a scope decides, and what an image overrides of the global
+    /// scope: whether objects of a kind are listed, or which state a property
+    /// has to have.
+    public enum Item: Hashable, Sendable {
+        case kind(RuntimeObjectKind)
+        case property(Property)
+    }
+
     /// Kinds the user explicitly included. Empty means "no kind constraint";
     /// every kind is allowed. Non-empty means strict whitelist.
     public var includedKinds: Set<RuntimeObjectKind>
@@ -181,6 +191,22 @@ public struct RuntimeObjectScope: Hashable, Sendable {
         set { propertyStates[property] = newValue == .any ? nil : newValue }
     }
 
+    /// The scope that lists `listedKinds` and no other kind. All of them, or
+    /// none, means no kind constraint, as unticking the last kind in the scope
+    /// popover does: the model has no "nothing at all".
+    init(listing listedKinds: Set<RuntimeObjectKind>, propertyStates: [Property: PropertyState]) {
+        self.init(
+            includedKinds: listedKinds == Self.allRepresentableKinds ? [] : listedKinds,
+            propertyStates: propertyStates
+        )
+    }
+
+    /// Whether objects of `kind` are listed as far as the kinds go; every kind
+    /// is while `includedKinds` is empty.
+    public func includes(_ kind: RuntimeObjectKind) -> Bool {
+        includedKinds.isEmpty || includedKinds.contains(kind)
+    }
+
     /// Whether the scope deviates from the default (everything allowed). The
     /// sidebar uses this to draw an active accent on the scope button.
     public var isActive: Bool {
@@ -189,9 +215,7 @@ public struct RuntimeObjectScope: Hashable, Sendable {
 
     /// True iff `object` itself satisfies every active constraint.
     public func passes(_ object: RuntimeObject) -> Bool {
-        if !includedKinds.isEmpty, !includedKinds.contains(object.kind) {
-            return false
-        }
+        guard includes(object.kind) else { return false }
         for (property, state) in propertyStates {
             let hasProperty = !object.properties.isDisjoint(with: property.flags)
             if !matchesProperty(state, has: hasProperty) {
@@ -275,13 +299,14 @@ public struct RuntimeObjectScope: Hashable, Sendable {
 
 // MARK: - Persistence
 
-/// How a remembered scope is stored (`RuntimeObjectScopeMemory`):
+/// How the global scope is stored (`Settings.FilterScopeSettings.global`), and
+/// how each image's own was before there was a global one:
 /// `{"excludedKinds": [...], "propertyStates": {"notExported": "exclude"}}`,
 /// either key left out when it holds nothing.
 ///
 /// The kinds are stored as the ones the scope leaves out, not the ones it lets
 /// in. `includedKinds` is a whitelist, so a kind a later release adds would be
-/// missing from every whitelist remembered before it, and those scopes would
+/// missing from every whitelist stored before it, and those scopes would
 /// hide objects of a kind the user never saw, let alone chose to hide.
 ///
 /// Reading is lenient: a kind, a property or a state this release does not
@@ -314,30 +339,15 @@ extension RuntimeObjectScope: Codable {
             guard let property = Property(rawValue: propertyName), let state = PropertyState(rawValue: stateName) else { continue }
             propertyStates[property] = state
         }
-        // Every kind left out: the model has no "nothing at all", and an empty
-        // whitelist already means no constraint, which is what unticking every
-        // kind in the popover gives too.
-        let includedKinds = Self.allRepresentableKinds.subtracting(excludedKinds)
-        self.init(
-            includedKinds: includedKinds == Self.allRepresentableKinds ? [] : includedKinds,
-            propertyStates: propertyStates
-        )
+        self.init(listing: Self.allRepresentableKinds.subtracting(excludedKinds), propertyStates: propertyStates)
     }
 
     /// One stored kind, or `nil` for one this release cannot decode.
-    private struct LenientlyDecodedKind: Decodable {
+    struct LenientlyDecodedKind: Decodable {
         let kind: RuntimeObjectKind?
 
         init(from decoder: any Decoder) throws {
             kind = try? RuntimeObjectKind(from: decoder)
         }
-    }
-}
-
-/// Kept whole or dropped whole: under the dictionary of an engine's images, a
-/// scope that does not decode costs its own image and nothing more.
-extension RuntimeObjectScope: LenientlyDecodable {
-    public static func decodedLeniently(from jsonObject: Any, diagnostics: inout [String]) -> RuntimeObjectScope? {
-        try? JSONDecoder.decodeFromJSONObject(RuntimeObjectScope.self, jsonObject)
     }
 }

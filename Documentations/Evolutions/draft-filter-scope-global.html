@@ -180,7 +180,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
   <h1><span class="proposal-number">Draft</span> Filter Scope 的全局设定，镜像可逐项覆盖</h1>
   <dl class="meta">
-    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
     <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
     <div><dt>项目类型</dt><dd>App</dd></div>
     <div><dt>原文</dt><dd><code>draft-filter-scope-global.md</code></dd></div>
@@ -454,7 +454,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Settings/RuntimeObjectScope+Titles.swift</code></td><td><span class="tag tag-added">新增</span></td><td>属性与种类的标题、说明</td><td>弹窗与设置页共用一套文字</td><td class="numeric">1</td></tr>
       <tr><td><code>Settings/Settings+FilterScopeSettings.swift</code></td><td><span class="tag tag-added">新增</span></td><td>全局、覆盖列表与解析、更新、还原、删除</td><td>规则只写一处</td><td class="numeric">1</td></tr>
       <tr><td><code>Settings/Settings+ImageFilterScopeOverride.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一条覆盖，及供设置页列出的 <code>entries</code></td><td>同上</td><td class="numeric">1</td></tr>
-      <tr><td><code>Settings/Settings+IndexingEngineReference.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>EngineReference.init(key:)</code></td><td>旧文件只有键，设置页要显示名字</td><td class="numeric">1</td></tr>
+      <tr><td><code>Settings/Settings+IndexingEngineReference.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>EngineReference.init(namedAfterKey:)</code>，名字由 Core 的 <code>Identity.displayName</code> 给出</td><td>旧文件只有键，设置页要显示名字</td><td class="numeric">1</td></tr>
       <tr><td><code>Settings/Settings.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>filterScope</code>、迁移与旧文件地址</td><td>持久化与迁移</td><td class="numeric">1</td></tr>
       <tr><td><code>Tests/RuntimeViewerSettingsTests/</code></td><td><span class="tag tag-added">新增</span></td><td><code>FilterScopeSettingsTests</code>、<code>LegacyFilterScopesMigrationTests</code>、<code>RuntimeObjectScopePersistenceTests</code>；<code>SettingsPersistenceTests</code> 加一项</td><td>见步骤 1</td><td class="numeric">1</td></tr>
       <tr><td><code>AppCore/…/RuntimeObjectScopeMemory.swift</code> 与它的测试</td><td><span class="tag tag-removed">删除</span></td><td>—</td><td>由 <code>FilterScopeSettings</code> 取代</td><td class="numeric">2</td></tr>
@@ -620,7 +620,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>只有 <code>SettingsAccess.shared</code> 传旧文件地址，测试传自己的临时文件，<code>preview</code> 不传。</li>
         <li>标记 <code>didMigrateLegacyFilterScopes</code> 存在 user defaults，不论结果只试一次。</li>
         <li>逐条解析，一条解不出只丢那一条；已有覆盖的镜像跳过。</li>
-        <li>旧文件只有 engine 键，<code>EngineReference.init(key:)</code> 从键推出名字，推不出的设置页显示键，下次在弹窗里改这个镜像时换成当时的名字。</li>
+        <li>旧文件只有 engine 键，<code>EngineReference.init(namedAfterKey:)</code> 从键推出名字，推不出的设置页显示键，下次在弹窗里改这个镜像时换成当时的名字。</li>
       </ul>
     </div>
   </details>
