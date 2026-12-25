@@ -1,12 +1,12 @@
-# Draft - 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项
+# 0145 - 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-25
 - **最后更新**: 2026-12-25
 - **所属愿景**: 无
 - **关联提案**: [0103](0103-cplusplus-objects.md)（C++ 对象；本提案推翻它「不为 C++ 另加地址开关」的决定）、[0104](0104-multiline-type-formatting.md)（Break Long Types，行宽当时没给界面）、[0111](0111-generation-options-image-overrides.md)（全局选项加镜像覆盖）、[0117](0117-generation-options-toolbar-popover.md)（镜像选项的弹窗）
-- **实现分支 / PR**: `feature/generation-options-completion`
+- **实现分支 / PR**: `feature/generation-options-completion`（已合入 `next`）
 - **配套文档**: 无（用法在 Wiki 的 *Settings Reference* 与 *Reading Interfaces*）
 - **网页版**: 同目录同名的 `.html`
 
@@ -207,3 +207,4 @@ case number(Number)      // keyPath, range, step; set(_:in:) clamps to the range
 | 2026-12-25 | 7 个 Swift 选项全加 | 用户选定；文件头注释与补充 apinotes 不搬，理由见「非目标」。 |
 | 2026-12-25 | 旧设置不把 ObjC 选项的值带给 C++ | 两者从此独立，带过去只对开着 ObjC 选项的人有用，却要为一个布尔值写迁移。 |
 | 2026-12-25 | 可选工序都没用 | 改动小，方案没有技术未知。 |
+| 2026-12-25 | Implemented | 用户批准收尾，随 v3.1.0-beta.1 发布。界面还没有人看过，用户同意有问题在后面的 beta 里修。不另写指南：用法在 Wiki；没有新术语。 |
