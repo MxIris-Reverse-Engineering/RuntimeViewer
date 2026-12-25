@@ -874,6 +874,99 @@ struct ContentStartPageViewModelTests {
         #expect(documentState.selectedRuntimeObject?.children.count == 1)
     }
 
+    // MARK: - Opening after the window has moved on
+
+    /// An interface that comes when the test says so: an image not indexed yet takes seconds to
+    /// give one.
+    @MainActor
+    private final class HeldInterface {
+        private(set) var isAsked = false
+
+        private var continuation: CheckedContinuation<Void, Never>?
+
+        func wait() async {
+            isAsked = true
+            await withCheckedContinuation { continuation = $0 }
+        }
+
+        func arrive() {
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
+    /// Opens the one recent object of the focused pane's page, does `whileWaiting` before its
+    /// interface comes, and lets it come. The codebase audit's CA.56.
+    private func openRecentObject(in environment: ViewModelTestEnvironment, whileWaiting: () throws -> Void) async throws {
+        try enterImage(in: environment)
+        recordRecentObjects([Fixtures.runtimeObject(name: "Awaited")], in: environment)
+        let heldInterface = HeldInterface()
+        let startPage = makeStartPage(
+            in: environment,
+            editorPaneIdentifier: environment.documentState.editorArea.focusedPaneIdentifier,
+            interfaceProvider: { object, options, answersClaimedRecords in
+                await heldInterface.wait()
+                return try await Self.interfaceForEveryObject(object, options, answersClaimedRecords)
+            }
+        )
+        defer { withExtendedLifetime(startPage) {} }
+        let recentItem = try #require(try await nextValue(from: startPage.output.recentItems) { !$0.isEmpty }.first)
+        startPage.recentItemOpenings.accept(.init(item: recentItem, destination: .focusedTab))
+        try await waitUntil { heldInterface.isAsked }
+
+        try whileWaiting()
+        heldInterface.arrive()
+        // The interface reaches the page through a task and the main queue.
+        for _ in 0 ..< 5 {
+            try await settleMainQueue()
+        }
+    }
+
+    @Test("a recent object whose interface comes after the user opened something else leaves that on screen")
+    func lateInterfaceLeavesWhatWasOpenedMeanwhile() async throws {
+        let environment = ViewModelTestEnvironment()
+        let documentState = environment.documentState
+        let openedMeanwhile = Fixtures.runtimeObject(name: "OpenedMeanwhile")
+
+        try await openRecentObject(in: environment) {
+            documentState.selectionRouter.trigger(.open(openedMeanwhile, in: .focusedTab))
+        }
+
+        #expect(documentState.selectedRuntimeObject == openedMeanwhile)
+        #expect(documentState.editorArea.focusedPane.activeTab.history.entries.count == 1)
+    }
+
+    @Test("a recent object whose interface comes after the window moved to another engine opens nothing there")
+    func lateInterfaceOpensNothingOnAnotherEngine() async throws {
+        let environment = ViewModelTestEnvironment()
+        let documentState = environment.documentState
+        let otherEngine = RuntimeEngine(source: .local, engineID: "ContentStartPageViewModelTests.movedTo")
+
+        try await openRecentObject(in: environment) {
+            documentState.selectionRouter.trigger(.switchEngine(otherEngine))
+        }
+
+        #expect(documentState.runtimeEngine === otherEngine)
+        #expect(documentState.selectedRuntimeObject == nil)
+        #expect(documentState.editorArea.hasShownNothing)
+    }
+
+    @Test("a recent object whose interface comes after the focus went to another pane still opens in the page's pane")
+    func lateInterfaceOpensAfterAFocusChange() async throws {
+        let environment = ViewModelTestEnvironment()
+        let documentState = environment.documentState
+        documentState.selectionRouter.trigger(.newEditorPane(.onRight))
+        let pagePaneIdentifier = documentState.editorArea.focusedPaneIdentifier
+        let otherPaneIdentifier = try #require(documentState.editorArea.orderedPanes.map(\.id).first { $0 != pagePaneIdentifier })
+
+        try await openRecentObject(in: environment) {
+            documentState.selectionRouter.trigger(.focusEditorPane(otherPaneIdentifier))
+        }
+
+        #expect(documentState.editorArea[pagePaneIdentifier]?.activeTab.object == Fixtures.runtimeObject(name: "Awaited"))
+        #expect(documentState.editorArea.focusedPaneIdentifier == pagePaneIdentifier)
+    }
+
     // MARK: - Opening an object that is gone
 
     /// Opens the one recent object of the page's pane, whose interface `interfaceProvider` gives,

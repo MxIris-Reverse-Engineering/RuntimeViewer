@@ -9,7 +9,8 @@ client, and the tools it offers.
 
 The server runs inside the app and starts when Runtime Viewer launches.
 **Settings › MCP › Enable MCP Server** turns it on and off; it is on by default. The server listens on the loopback
-address, `127.0.0.1`, so only clients on this Mac can reach it.
+address, `127.0.0.1`, so only clients on this Mac can reach it, and it refuses every request a web page
+sends.
 
 The client works with the windows you have open: with Runtime Viewer not running, or with no window
 open, it has nothing to inspect.
@@ -105,6 +106,10 @@ The last six — `Callers`, `Callees`, `TypeReferences`, `Symbolicate`, `Functio
 are in the official releases only: a copy of Runtime Viewer built from the public sources does not
 offer them, and a client sees neither them in the tool list nor any way to call them. See
 [Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
+
+A tool that takes an image reads that one alone. Named none, `TypeInterface`, `SearchTypes` and
+`MemberAddresses` search every image the window's source has indexed, starting with the one its sidebar
+is in, and `ListTypes` lists the types of the image the sidebar is in.
 
 The server also offers prompts that walk a client through inspecting a type, exploring a framework, and
 comparing two types.

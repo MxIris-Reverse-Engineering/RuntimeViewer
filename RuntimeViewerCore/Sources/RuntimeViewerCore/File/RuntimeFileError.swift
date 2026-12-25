@@ -39,7 +39,7 @@ public enum RuntimeFileError: Error, LocalizedError, Sendable, Equatable {
         case .bundleWithoutExecutable(let url):
             "The bundle “\(url.lastPathComponent)” has no executable."
         case .folderWithoutMachOFiles(let url):
-            "The folder “\(url.lastPathComponent)” holds no executable, library or bundle."
+            "The folder “\(url.lastPathComponent)” holds no executable, library, bundle or kernel extension."
         case .noSupportedSlice(let url):
             "“\(url.lastPathComponent)” has no slice this Mac can read."
         case .unreadableContent(let url, let reason):

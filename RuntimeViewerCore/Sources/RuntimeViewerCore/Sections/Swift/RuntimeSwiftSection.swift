@@ -329,6 +329,24 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         return allObjects
     }
 
+    /// The specializations made of this image's generic types, by the generic type's key, in the
+    /// order they were made. Kept beside `allObjectsCache`, which stays the image's own.
+    private var specializationsByGenericTypeKey: [RuntimeObjectKey: [RuntimeObject]] = [:]
+
+    func listedObjects() async throws -> [RuntimeObject] {
+        let objects = try await allObjects()
+        guard !specializationsByGenericTypeKey.isEmpty else { return objects }
+        return objects.map(listingSpecializations(of:))
+    }
+
+    /// `object` with the specializations made of it, and of the types nested in it, as its last
+    /// children; `object` itself where there are none.
+    private func listingSpecializations(of object: RuntimeObject) -> RuntimeObject {
+        let specializations = specializationsByGenericTypeKey[object.key] ?? []
+        guard !specializations.isEmpty || !object.children.isEmpty else { return object }
+        return object.withChildren(object.children.map(listingSpecializations(of:)) + specializations)
+    }
+
     // MARK: - C-imported types
 
     /// Whether `typeDefinition`'s descriptor sits in the Clang importer's
@@ -1400,8 +1418,8 @@ extension RuntimeSwiftSection {
 
     /// Build the mangledID → indexed type mapping this section contributes
     /// to the factory's cross-image lookup table. Called once per section
-    /// immediately after registration; the factory merges the result with
-    /// first-write-wins semantics. Mangling is inherently throwing — we
+    /// immediately after registration; the factory keeps the image that
+    /// registered an ID first in front of the others. Mangling is inherently throwing — we
     /// silently skip nodes that fail to mangle, matching the prior loop's
     /// `try?` behaviour.
     func candidateIDMapping() -> [String: RuntimeSwiftSectionFactory<Reading>.IndexedTypeEntry] {
@@ -1666,6 +1684,10 @@ extension RuntimeSwiftSection {
         // is requested so that any consumers iterating its
         // `specializedChildren` pick up the newly registered child.
         interfaceByObject.removeValue(forKey: object.key)
+        // The same arguments chosen twice are one specialization, listed once.
+        if specializationsByGenericTypeKey[object.key, default: []].contains(runtimeObject) == false {
+            specializationsByGenericTypeKey[object.key, default: []].append(runtimeObject)
+        }
         return runtimeObject
     }
 

@@ -115,6 +115,11 @@ public final class MCPService {
     func startTransport(on port: UInt16, for documentProvider: some MCPBridgeDocumentProvider) async {
         let mcpServer = MCPBridgeServer(documentProvider: documentProvider)
         let boundTransport = HTTPSSETransport(server: mcpServer, host: "127.0.0.1", port: Int(port))
+        // No web page may use the server. The loopback address keeps other machines out, not the
+        // pages open in this one's browser, which name themselves in `Origin`; the transport
+        // otherwise serves them all and lets them read the answers. A native client sends no
+        // `Origin` and is let through.
+        boundTransport.allowedOrigins = []
         // Assigned before the first suspension point: a start task cancelled
         // while it waits must not overwrite the transport of the task that
         // replaced it. The tools are registered before the listener exists.

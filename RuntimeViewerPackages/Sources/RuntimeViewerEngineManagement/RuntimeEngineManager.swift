@@ -1609,7 +1609,7 @@ public final class RuntimeEngineManager {
     /// on the deadline even then, abandoning (not awaiting) the stuck probe. The socket
     /// transport instead throws `notConnected` immediately while no peer has accepted, which
     /// the retry loop absorbs until the injected client connects.
-    private static func pollUntilPeerAnswers(engine: RuntimeEngine, timeout: TimeInterval) async -> Bool {
+    static func pollUntilPeerAnswers(engine: RuntimeEngine, timeout: TimeInterval) async -> Bool {
         let (stream, continuation) = AsyncStream<Bool>.makeStream()
 
         // `engine` is captured weakly on purpose. As the comment above says, a
