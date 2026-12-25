@@ -147,11 +147,14 @@ struct SwiftDisplayOnlyGenerationOptionsTests {
         #expect(resolved == plain)
     }
 
+    /// Read off a system image, which is built with the SDK of the system it ships in. SwiftPM writes
+    /// this bundle's deployment target where its SDK version belongs.
     @Test("the SDK an image was built with is read from its build version")
-    func builtSDKVersion() throws {
-        let image = try #require(DyldUtilities.machOImage(forPath: Self.testBundlePath))
+    func builtSDKVersion() async throws {
+        try await Self.sharedEngine.value.loadImage(at: Self.foundationPath)
+        let image = try #require(DyldUtilities.machOImage(forPath: Self.foundationPath))
         let version = try #require(RuntimeTypeNames.builtSDKVersion(of: image))
-        #expect(version.majorVersion >= 26)
+        #expect(version.majorVersion == ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     }
 
     // MARK: - The Find corpus
