@@ -22,7 +22,7 @@ struct LegacyFilterScopesMigrationTests {
         let userDefaults: UserDefaults
         let fileURL: URL
 
-        init(storedObject: Any?) throws {
+        init(storedObject: [String: Any]?) throws {
             userDefaults = UserDefaults(suiteName: suiteName)!
             fileURL = FileManager.default.temporaryDirectory.appending(path: "\(suiteName).json")
             if let storedObject {
@@ -81,13 +81,32 @@ struct LegacyFilterScopesMigrationTests {
         #expect(relaunchedSettingsAccess.filterScope.imageOverrides.isEmpty)
     }
 
+    /// A Debug and a Debug-arm64e build keep their settings in one file and their user defaults apart.
+    @Test("a second build on the same settings file does not migrate them again")
+    func secondBuildOnTheSameSettingsDoesNotMigrateAgain() async throws {
+        let storedObject = try [Self.localEngineKey: [Self.libobjcPath: Self.storedObject(for: Self.scopeWithoutCAndNotExported)]]
+        let firstBuildStorage = try LegacyStorage(storedObject: storedObject)
+        defer { withExtendedLifetime(firstBuildStorage) {} }
+        let (firstBuildSettingsAccess, storage) = try firstBuildStorage.settingsAccess()
+        await firstBuildSettingsAccess.load()
+        firstBuildSettingsAccess.filterScope.removeOverride(forImageAt: Self.libobjcPath, engineKey: Self.localEngineKey)
+        firstBuildSettingsAccess.flushSynchronously()
+
+        let secondBuildStorage = try LegacyStorage(storedObject: storedObject)
+        defer { withExtendedLifetime(secondBuildStorage) {} }
+        let (secondBuildSettingsAccess, _) = try secondBuildStorage.settingsAccess(storing: storage.decodedSettings())
+        await secondBuildSettingsAccess.load()
+
+        #expect(secondBuildSettingsAccess.filterScope.imageOverrides.isEmpty, "the override the user removed came back")
+    }
+
     @Test("a stored scope that does not decode costs its image, not the others")
     func undecodableScopeCostsItsImage() async throws {
         let legacyStorage = try LegacyStorage(storedObject: [
             Self.localEngineKey: [
                 Self.libobjcPath: "not a scope",
                 Self.foundationPath: Self.storedObject(for: Self.scopeWithoutCAndNotExported),
-            ],
+            ] as [String: Any],
             "process:Finder": "not a dictionary of images",
         ])
         defer { withExtendedLifetime(legacyStorage) {} }
@@ -147,8 +166,8 @@ struct LegacyFilterScopesMigrationTests {
     )
     func fileOfAnEarlierBuildMigrates() async throws {
         let filePath = try #require(ProcessInfo.processInfo.environment["RUNTIME_VIEWER_LEGACY_FILTER_SCOPES"])
-        let storedObject = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(filePath: filePath)))
-        let storedImageCount = try #require(storedObject as? [String: [String: Any]]).values.reduce(0) { $0 + $1.count }
+        let storedObject = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: URL(filePath: filePath))) as? [String: [String: Any]])
+        let storedImageCount = storedObject.values.reduce(0) { $0 + $1.count }
         let legacyStorage = try LegacyStorage(storedObject: storedObject)
         defer { withExtendedLifetime(legacyStorage) {} }
         let (settingsAccess, _) = try legacyStorage.settingsAccess()

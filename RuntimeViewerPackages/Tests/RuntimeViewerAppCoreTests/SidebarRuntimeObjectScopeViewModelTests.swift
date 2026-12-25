@@ -47,7 +47,12 @@ struct SidebarRuntimeObjectScopeViewModelTests {
         }
     }
 
-    private func makeHarness(imagePath: String = Fixtures.sampleImagePath, isSuspended: Bool = false) -> Harness {
+    private func makeHarness(
+        imagePath: String = Fixtures.sampleImagePath,
+        isSuspended: Bool = false,
+        availableKinds: Set<RuntimeObjectKind> = RuntimeObjectScope.allRepresentableKinds,
+        availableProperties: RuntimeObject.Properties = []
+    ) -> Harness {
         let router = MockRouter<SidebarRuntimeObjectRoute>()
         let appRouter = MockRouter<AppRoute>()
         let isSuspendedRelay = BehaviorRelay(value: isSuspended)
@@ -58,8 +63,8 @@ struct SidebarRuntimeObjectScopeViewModelTests {
                 SidebarRuntimeObjectScopeViewModel(
                     imagePath: imagePath,
                     isSuspended: isSuspendedRelay,
-                    availableKinds: RuntimeObjectScope.allRepresentableKinds,
-                    availableProperties: [],
+                    availableKinds: availableKinds,
+                    availableProperties: availableProperties,
                     documentState: environment.documentState,
                     router: router
                 )
@@ -85,6 +90,50 @@ struct SidebarRuntimeObjectScopeViewModelTests {
         #expect(try await nextValue(from: output.canRevertAll) { _ in true })
         #expect(try await nextValue(from: output.imageName) { _ in true } == NavigationEntry.imageName(ofImageAt: Fixtures.sampleImagePath))
     }
+
+    // MARK: - Rows
+
+    @Test("the popover has the kinds and properties the image carries, and the properties something constrains")
+    func rowsAreWhatTheImageCarries() {
+        settings.filterScope.global[.cImported] = .exclude
+        let viewModel = makeHarness(availableKinds: [.swift(.type(.class)), .swift(.type(.struct))], availableProperties: [.isGeneric]).viewModel
+
+        #expect(viewModel.visibleKinds(in: .swift) == [.swift(.type(.class)), .swift(.type(.struct))])
+        #expect(viewModel.visibleKinds(in: .c).isEmpty)
+        #expect(viewModel.visibleProperties == [.generic, .cImported])
+    }
+
+    @Test("a property overridden to Any keeps its row, though it constrains nothing the image carries")
+    func overriddenPropertyKeepsItsRow() {
+        settings.filterScope.global[.cImported] = .exclude
+        settings.filterScope.updateOverride(
+            forImageAt: Fixtures.sampleImagePath,
+            engine: Settings.Indexing.EngineReference(engine: environment.documentState.runtimeEngine)
+        ) { $0[.cImported] = .any }
+
+        #expect(makeHarness().viewModel.visibleProperties == [.cImported])
+    }
+
+    /// Unticking the last language group lists every kind, so the image overrides the kinds the
+    /// global scope leaves out, none of which it carries.
+    @Test("a language group the image carries nothing of has a row while the image overrides its kinds")
+    func overriddenGroupKeepsItsRow() {
+        settings.filterScope.global.toggleGroup(.c)
+        settings.filterScope.global.toggleGroup(.cPlusPlus)
+        settings.filterScope.global.toggleGroup(.objectiveC)
+        let swiftKinds: Set<RuntimeObjectKind> = [.swift(.type(.class))]
+        let harness = makeHarness(availableKinds: swiftKinds)
+        _ = harness.bind()
+        harness.toggleGroup.accept(.swift)
+        #expect(!harness.viewModel.scope.isActive)
+
+        let reopenedViewModel = makeHarness(availableKinds: swiftKinds).viewModel
+
+        #expect(reopenedViewModel.visibleKinds(in: .c) == [.c(.struct), .c(.union)])
+        #expect(reopenedViewModel.visibleKinds(in: .swift) == swiftKinds, "a group the image carries lists only what it carries")
+    }
+
+    // MARK: - Edits
 
     @Test("an edit is the image's override, and the global scope stays")
     func editIsRecordedAsOverride() {
