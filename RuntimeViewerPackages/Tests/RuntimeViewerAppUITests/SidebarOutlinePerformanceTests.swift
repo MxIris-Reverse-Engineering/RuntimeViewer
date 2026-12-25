@@ -763,7 +763,7 @@ extension SidebarOutlinePerformanceTests {
     /// As `SidebarRuntimeObjectListViewController` does, which leaves room under a section's title.
     final class SectionHeaderHeightDelegate: ForwardDelegate {
         @objc func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-            item is SidebarRuntimeObjectSection ? 27 : outlineView.rowHeight
+            item is SidebarRuntimeObjectCellViewModel ? outlineView.rowHeight : 27
         }
     }
 
