@@ -555,6 +555,12 @@ which asks the view layer, and returns `.none()` when the anchor is not on scree
 
 Background: `Documentations/Evolutions/0048-routes-carry-no-views.md`.
 
+**A popover that sizes itself measures its content, never `view.fittingSize`**: set
+`preferredContentSize = contentStack.box.fittingSize(insetBy: Self.contentInsets)` (RuntimeViewerUI). Once
+`preferredContentSize` has been set, AppKit keeps constraints of that size on the controller's view, so the
+view's own fitting size still grows but never shrinks, and the popover keeps the room of every row hidden
+since (`FittingSizeTests`).
+
 <important if="you are changing AppDelegate, or adding app-wide behaviour at launch or quit, a menu, an app-level observer or alert">
 
 ## AppDelegate and the Lifecycle Controllers
