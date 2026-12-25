@@ -53,14 +53,13 @@ public final class SidebarRuntimeObjectScopeViewModel: ViewModel<SidebarRuntimeO
     /// The items the image overrides now.
     @RxObserved public private(set) var overriddenItems: Set<RuntimeObjectScope.Item> = []
 
-    /// Snapshot of which kinds appear in the current image. The popover
-    /// uses this to hide rows for kinds nothing carries; the model itself
-    /// stays agnostic.
-    public let availableKinds: Set<RuntimeObjectKind>
+    /// Snapshot of which kinds appear in the current image; see
+    /// `visibleKinds(in:)`.
+    private let availableKinds: Set<RuntimeObjectKind>
 
     /// Snapshot of which `RuntimeObject.Properties` bits actually occur in
-    /// the current image. Drives row visibility in the Properties section.
-    public let availableProperties: RuntimeObject.Properties
+    /// the current image; see `visibleProperties`.
+    private let availableProperties: RuntimeObject.Properties
 
     public init(
         imagePath: String,
@@ -84,6 +83,38 @@ public final class SidebarRuntimeObjectScopeViewModel: ViewModel<SidebarRuntimeO
                 readSettings()
             }
             .disposed(by: rx.disposeBag)
+    }
+
+    /// The kinds of a language group the popover has a checkbox for: those the
+    /// image carries. A group it carries nothing of is left out, unless the
+    /// image overrides some of its kinds — unticking the last group ticked
+    /// lists every kind, so it can override kinds the global scope leaves out
+    /// and the image has none of. Then it has the overridden ones: without a
+    /// row there would be nothing to revert them by but Revert All.
+    ///
+    /// The popover asks once, as it binds, so no row comes or goes under the
+    /// pointer.
+    public func visibleKinds(in group: RuntimeObjectScope.KindGroup) -> Set<RuntimeObjectKind> {
+        let carriedKinds = availableKinds.intersection(group.kinds)
+        guard carriedKinds.isEmpty else { return carriedKinds }
+        return Set(group.kinds.filter { overriddenItems.contains(.kind($0)) })
+    }
+
+    /// The properties the popover has a row for: those an object of the image
+    /// carries, those the scope constrains and those the image overrides. A
+    /// scope can constrain a property no object carries yet, such as Not
+    /// Exported before background indexing has ruled on the image's types;
+    /// hidden, that row would empty the list with nothing on screen to say why,
+    /// and nothing to undo it with. And a property the image overrides to Any
+    /// constrains nothing, but only its row can revert it.
+    ///
+    /// Asked once, like `visibleKinds(in:)`.
+    public var visibleProperties: Set<RuntimeObjectScope.Property> {
+        Set(RuntimeObjectScope.Property.allCases.filter { property in
+            !availableProperties.isDisjoint(with: property.flags)
+                || scope[property] != .any
+                || overriddenItems.contains(.property(property))
+        })
     }
 
     public func transform(_ input: Input) -> Output {

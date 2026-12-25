@@ -24,6 +24,12 @@ extension Settings {
         @Default([Settings.ImageFilterScopeOverride]())
         public var imageOverrides: [Settings.ImageFilterScopeOverride]
 
+        /// Whether `SettingsAccess` has turned the scopes earlier builds kept into overrides. Kept
+        /// here rather than in the user defaults: a Debug and a Debug-arm64e build share this file
+        /// and not those, and a second migration would bring back overrides the user removed.
+        @Default(false)
+        public internal(set) var hasMigratedLegacyScopes: Bool
+
         public static let `default` = Self()
 
         /// The override of the image at `imagePath` of the engine with `engineKey`.

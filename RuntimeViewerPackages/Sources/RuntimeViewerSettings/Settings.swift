@@ -247,15 +247,13 @@ public final class SettingsAccess {
     /// (proposal `filter-scope-global`).
     ///
     /// Such a scope holds only what differs from the empty one, which the global scope starts out
-    /// as, so each list stays filtered as it was. Tried once, whatever comes of it, like the
-    /// migrations beside it; an image that has an override already keeps it. The file stays: a
-    /// build from before still finds its scopes after a downgrade, and a Debug build, which has
-    /// settings of its own but shared this file with the released one, migrates it for itself.
+    /// as, so each list stays filtered as it was. Tried once for each settings file, whatever comes
+    /// of it; an image that has an override already keeps it. The file stays: a build from before
+    /// still finds its scopes after a downgrade, and the Debug builds, which have settings of their
+    /// own but shared this file with the released one, migrate it for themselves.
     private func migrateLegacyFilterScopesIfNeeded() {
-        let migrationFlagKey = "didMigrateLegacyFilterScopes"
-
-        guard let legacyFilterScopesFileURL, !legacyUserDefaults.bool(forKey: migrationFlagKey) else { return }
-        defer { legacyUserDefaults.set(true, forKey: migrationFlagKey) }
+        guard let legacyFilterScopesFileURL, !store.value.filterScope.hasMigratedLegacyScopes else { return }
+        defer { store.value.filterScope.hasMigratedLegacyScopes = true }
 
         guard let legacyData = try? Data(contentsOf: legacyFilterScopesFileURL) else { return }
         guard let storedScopesByEngineKey = (try? JSONSerialization.jsonObject(with: legacyData)) as? [String: Any] else {

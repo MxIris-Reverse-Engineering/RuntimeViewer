@@ -221,7 +221,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>覆盖可以比全局更宽：全局 Exclude 的属性，镜像可以覆盖成 Any。</li>
       </ul>
     </li>
-    <li><strong>侧栏弹窗</strong>：显示这个镜像生效的 Scope。被覆盖的行加粗并带还原按钮；分组里任一种类被覆盖，组标题也加粗，可还原整组。Reset 换成 Revert All 与 Global Scope…。有约束或被覆盖的属性行一律显示。</li>
+    <li><strong>侧栏弹窗</strong>：显示这个镜像生效的 Scope。被覆盖的行加粗并带还原按钮；分组里任一种类被覆盖，组标题也加粗，可还原整组。Reset 换成 Revert All 与 Global Scope…。有约束或被覆盖的属性行、有种类被覆盖的分组一律显示。</li>
     <li><strong>按钮高亮</strong>：只要列表此刻被 Scope 收窄就用强调色，不分来自全局还是覆盖。</li>
     <li><strong>Reveal 只临时放开</strong>：要显示的对象被过滤框或 Scope 挡住时，过滤框照旧清空，这一页的 Scope 暂停、列出全部对象，全局与覆盖都不动。点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了、或重新进入镜像，过滤都恢复。</li>
     <li><strong>书签页不过滤</strong>：去掉 Filter Scope 按钮，只有过滤框里有内容时才不能拖动排序。</li>
@@ -470,6 +470,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>Tests/RuntimeViewerAppCoreTests/</code></td><td><span class="tag tag-changed">修改</span></td><td><code>SidebarRuntimeObjectFilterScopeTests</code>（改名）、<code>SidebarRuntimeObjectScopeViewModelTests</code>（新增），其余套件跟着类型搬家</td><td>见步骤 2</td><td class="numeric">1、2</td></tr>
       <tr><td><code>SidebarRuntimeObjectScopeViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>标题区、暂停说明、加粗与还原按钮、底部两个按钮</td><td>见界面原型图</td><td class="numeric">3</td></tr>
       <tr><td><code>SettingsUI/Components/FilterScopeSettingsView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>Kind、Properties、Image Overrides 三部分</td><td>设置页</td><td class="numeric">4</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppUITests/SettingsWindowPagesTests.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>每个 <code>PageIdentifier</code> 都要有对应的页面</td><td>打开没注册的页面不会报错</td><td class="numeric">4</td></tr>
       <tr><td><code>SettingsUI/SettingsWindowController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>注册新页，图标 <code>slider.horizontal.3</code></td><td>图标与侧栏按钮一致</td><td class="numeric">4</td></tr>
       <tr><td>根 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
     </tbody>
@@ -491,7 +492,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <h3>数据与配置兼容</h3>
   <ul>
     <li>旧文件的每条 Scope 转成覆盖，生效结果不变；读不出的条目丢弃，那个镜像回到全局。</li>
-    <li>旧文件留着。降级后旧版本保存设置会丢掉 <code>filterScope</code>，再升级时不会重新迁移，要重设。</li>
+    <li>旧文件留着。降级后旧版本保存设置会丢掉 <code>filterScope</code>，再升级时从旧文件重新迁移，全局值要重设。</li>
     <li>Debug 版与正式版原来共用一份 Scope，此后各存各的，各自迁移一次。</li>
   </ul>
   <h3>平台</h3>
@@ -524,7 +525,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>还原一组种类只动这一组</li>
         <li>分组的种类全部覆盖成同一个值时，<code>entries</code> 合成一条</li>
         <li>认不出的种类、属性或状态只丢那一项</li>
-        <li>旧文件的 Scope 迁移后生效结果不变，只迁移一次，旧文件还在</li>
+        <li>旧文件的 Scope 迁移后生效结果不变，每份设置只迁移一次，旧文件还在</li>
         <li>旧文件里坏掉的一条不影响其余条目</li>
         <li>只改 <code>filterScope</code> 也会存盘</li>
       </ul>
@@ -544,7 +545,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <ul>
         <li>被覆盖的行加粗并显示还原按钮，还原后变回常规</li>
         <li>分组里任一种类被覆盖，组标题加粗，还原按钮还原整组</li>
-        <li>被约束或被覆盖的属性行，即使镜像里没有对象带它也显示</li>
+        <li>被约束或被覆盖的属性行，以及有种类被覆盖的分组，即使镜像里没有对象带它也显示</li>
         <li>没有覆盖时 Revert All 不可点</li>
         <li>暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变</li>
       </ul>
@@ -619,7 +620,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <div class="details-body">
       <ul>
         <li>只有 <code>SettingsAccess.shared</code> 传旧文件地址，测试传自己的临时文件，<code>preview</code> 不传。</li>
-        <li>标记 <code>didMigrateLegacyFilterScopes</code> 存在 user defaults，不论结果只试一次。</li>
+        <li>标记 <code>hasMigratedLegacyScopes</code> 存在 <code>filterScope</code> 分支里，每份设置只试一次。不放 user defaults：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。</li>
         <li>逐条解析，一条解不出只丢那一条；已有覆盖的镜像跳过。</li>
         <li>旧文件只有 engine 键，<code>EngineReference.init(namedAfterKey:)</code> 从键推出名字，推不出的设置页显示键，下次在弹窗里改这个镜像时换成当时的名字。</li>
       </ul>
@@ -632,7 +633,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>页面初始化时同步算一次 <code>scope</code>，第一次加载就按它过滤；之后订阅设置，生效的 Scope 变了就清掉暂停、更新 <code>scope</code>。</li>
         <li><code>suspendFiltering()</code> 返回时列表必须已经没有过滤，所以在同一个调用里设暂停与空 Scope，不等订阅回调。Scope 本来不起作用时不进入暂停。</li>
         <li>弹窗的每个改动都写 <code>settings.filterScope</code>，并结束暂停。</li>
-        <li>行的显隐在弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。</li>
+        <li>显示哪些行由 ViewModel 决定，弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。</li>
       </ul>
 <pre><code><span class="token-comment">// SidebarRuntimeObjectRoute</span>
 <span class="token-keyword">case</span> scope(
@@ -697,6 +698,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">2026-12-25</td><td>暂停时在弹窗里说明并给 Resume</td><td>暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>Accepted</td><td>用户批准，开始实现。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>实现时的可选工序：带验收；不交给 subagent，不并行</td><td>只有五步，改动都在已读过的代码里。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>迁移标记存进设置，不放 user defaults</td><td>审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的</td><td>Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。</td></tr>
     </tbody>
   </table>

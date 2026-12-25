@@ -11,7 +11,6 @@ import UIFoundationSettings
 @Suite("Legacy Filter Scopes migration")
 @MainActor
 struct LegacyFilterScopesMigrationTests {
-    private static let migrationFlagKey = "didMigrateLegacyFilterScopes"
     private static let localEngineKey = "scope:v1:local::"
     private static let libobjcPath = "/usr/lib/libobjc.A.dylib"
     private static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
@@ -129,7 +128,7 @@ struct LegacyFilterScopesMigrationTests {
 
         await settingsAccess.load()
 
-        #expect(settingsAccess.filterScope == storedSettings.filterScope)
+        #expect(settingsAccess.filterScope.imageOverrides == storedSettings.filterScope.imageOverrides)
     }
 
     @Test("nothing stored leaves the settings alone, and is not looked for again")
@@ -140,8 +139,7 @@ struct LegacyFilterScopesMigrationTests {
 
         await settingsAccess.load()
 
-        #expect(settingsAccess.filterScope == Settings.FilterScopeSettings())
-        #expect(legacyStorage.userDefaults.bool(forKey: Self.migrationFlagKey))
+        #expect(settingsAccess.filterScope == Settings.FilterScopeSettings(hasMigratedLegacyScopes: true))
     }
 
     @Test(

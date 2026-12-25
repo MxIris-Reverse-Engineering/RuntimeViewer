@@ -22,8 +22,9 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
     @RxObserved public private(set) var nodes: [SidebarRuntimeObjectCellViewModel] = []
     @RxObserved public private(set) var filteredNodes: [SidebarRuntimeObjectCellViewModel] = []
     /// Whether anything narrows the list: the filter field's text or tokens,
-    /// or the Filter Scope. While it holds, the bookmarks cannot be moved and
-    /// every filtered list reloads the outline (`Output.didChangeFiltering`).
+    /// or the Filter Scope, which the bookmark page takes none of. While it
+    /// holds, the bookmarks cannot be moved and every filtered list reloads the
+    /// outline (`Output.didChangeFiltering`).
     @RxObserved public private(set) var isFiltering: Bool = false
     /// Whether the filter field narrows the list with text or tokens — the
     /// filtering that has the outline expand every row so that each match

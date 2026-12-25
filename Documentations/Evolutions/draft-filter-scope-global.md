@@ -36,7 +36,7 @@
 
 - `Settings.GenerationOptionsSettings`（`global` + `imageOverrides`）的 `effectiveOptions`、`updateOverride`、`revert`、`removeOverride`，以及 `ImageGenerationOptionsOverride` 手写的宽松解码。
 - 设置页 `GenerationOptionsSettingsView` 的 Image Overrides 一组；弹窗 `ImageGenerationOptionsViewController` 的加粗、还原按钮、Revert All 与 Global Options…。
-- 一次性迁移的写法：`SettingsAccess.migrateLegacyGenerationOptionsIfNeeded()`，标记存在 user defaults，旧数据留着不删。
+- 一次性迁移的写法：`SettingsAccess.migrateLegacyGenerationOptionsIfNeeded()`（标记存在 user defaults，旧数据留着不删）与 `migrateResidentLimitDefaultsIfNeeded()`（标记存在设置里）。
 - 模块依赖允许：`RuntimeViewerSettings` 已依赖 `RuntimeViewerCore`，`RuntimeViewerAppCore` 与 `RuntimeViewerSettingsUI` 都依赖 `RuntimeViewerSettings`（`RuntimeViewerPackages/Package.swift:522-552`），所以模型要从 AppCore 移到 `RuntimeViewerSettings`，设置页才用得到。
 
 ### 验证过什么
@@ -54,7 +54,7 @@
 3. **侧栏弹窗**：显示这个镜像生效的 Scope。
    - 被覆盖的行标题加粗，旁边有还原按钮；一个语言分组里有任何种类被覆盖，组标题也加粗，它的还原按钮还原整组。
    - 标题下写镜像名。原来的 Reset 按钮去掉，底部换成 **Revert All**（全部跟回全局）与 **Global Scope…**（关掉弹窗，打开设置页）。
-   - 镜像里没有对象带的属性照旧隐藏，但有约束或被覆盖的行一律显示，否则看不出列表为什么空，也无从还原。
+   - 镜像里没有对象带的种类与属性照旧隐藏，但有约束的属性、被覆盖的属性，以及有种类被覆盖的分组一律显示，否则看不出列表为什么空，也无从单独还原。
 4. **按钮高亮**：只要列表此刻被 Scope 收窄就用强调色，不分约束来自全局还是覆盖。
 5. **Reveal 只临时放开**：要显示的对象被过滤框或 Scope 挡住时，过滤框照旧清空，这一页的 Scope 暂停、列出全部对象，存下来的全局与覆盖都不动。
    - 暂停期间按钮不高亮；打开弹窗，顶部有一行说明和 **Resume** 按钮。
@@ -373,7 +373,7 @@ private func migrateLegacyFilterScopesIfNeeded()
 ```
 
 - 只有 `SettingsAccess.shared` 传 `legacyFilterScopesFileURL`（`Application Support/AppStorage/runtimeObjectScopesByEngineAndImagePath.json`），测试传自己的临时文件，`preview` 不传。
-- 标记 `didMigrateLegacyFilterScopes` 存在 `legacyUserDefaults`，不论结果只试一次。
+- 标记是 `FilterScopeSettings.hasMigratedLegacyScopes`，存在 `settings.json` 的 `filterScope` 分支里，不论结果每份设置只试一次。不放 user defaults：Debug 与 Debug-arm64e 共用一份设置、各有各的 user defaults，会各迁移一次，把删掉的覆盖带回来。
 - 逐条解析：一条解不出只丢那一条；对每条调 `updateOverride(…) { $0 = legacyScope }`，已有覆盖的镜像跳过。
 - `EngineReference.init(namedAfterKey:)` 从键推名字：`process:Foo` 得 Foo；`scope:` 后是本机、DriverKit、Kernel、ExclaveKit 的用 `RuntimeSource` 的同名说明；文件与框架取路径最后一段；其余留空，设置页退回显示键（与 Generation Options 相同）。下次在弹窗里改这个镜像时换成 engine 当时的名字。
 
@@ -442,7 +442,7 @@ case dismissScope
 
 - 每个改动都写 `settings.filterScope`，并把 `isSuspended` 置回 `false`。
 - `showGlobalScope` 先 `router.trigger(.dismissScope)`，再 `appRouter.trigger(.settingsPage(.filterScope))`。
-- 行的显隐在弹窗打开时定一次，条件加上「被覆盖」；弹窗开着时还原一行，这一行留到关闭。
+- 显示哪些行由 ViewModel 的 `visibleKinds(in:)` 与 `visibleProperties` 决定，弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。
 
 ## 影响
 
@@ -463,7 +463,7 @@ case dismissScope
 ### 数据与配置兼容
 
 - 旧文件的每条 Scope 转成覆盖，生效结果不变。读不出的条目丢弃，那个镜像回到全局，用户看到的是没有过滤。
-- 旧文件留着：降级后旧版本还能读到迁移前的 Scope；旧版本保存设置时会丢掉它不认识的 `filterScope`，再升级时因为已有标记不会重新迁移，要重设。
+- 旧文件留着：降级后旧版本还能读到迁移前的 Scope；旧版本保存设置时会丢掉它不认识的 `filterScope`，连同迁移标记，再升级时从旧文件重新迁移，全局值要重设。
 - Debug 版与正式版原来共用一份 Scope，此后各存各的，各自从旧文件迁移一次。
 
 ### 平台与最低版本
@@ -483,7 +483,7 @@ case dismissScope
      - 还原一组种类只动这一组
      - 分组的种类全部覆盖成同一个值时，`entries` 合成一条
      - 认不出的种类、属性或状态只丢那一项
-     - 旧文件的 Scope 迁移后生效结果不变，只迁移一次，旧文件还在
+     - 旧文件的 Scope 迁移后生效结果不变，每份设置只迁移一次，旧文件还在
      - 旧文件里坏掉的一条不影响其余条目
      - 只改 `filterScope` 也会存盘
    - 验收：`queued-build swift test … --filter RuntimeViewerSettingsTests` → 退出码 0；另用本机那份旧文件的副本跑迁移测试 → 得到 1 条覆盖，含 Defined in Swift 的 Exclude
@@ -507,7 +507,7 @@ case dismissScope
    - 行为：
      - 被覆盖的行加粗并显示还原按钮，还原后变回常规
      - 分组里任一种类被覆盖，组标题加粗，还原按钮还原整组
-     - 被约束或被覆盖的属性行，即使镜像里没有对象带它也显示
+     - 被约束或被覆盖的属性行，以及有种类被覆盖的分组，即使镜像里没有对象带它也显示
      - 没有覆盖时 Revert All 不可点
      - 暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变
    - 验收：macOS App 编过；要你看：弹窗的平时、有覆盖、暂停三种状态
@@ -552,4 +552,5 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | 暂停时在弹窗里说明并给 Resume | 暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。 |
 | 2026-12-25 | Accepted | 用户批准，开始实现。 |
 | 2026-12-25 | 实现时的可选工序：带验收；不交给 subagent，不并行 | 只有五步，改动都在已读过的代码里。 |
+| 2026-12-25 | 迁移标记存进设置，不放 user defaults | 审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。 |
 | 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |
