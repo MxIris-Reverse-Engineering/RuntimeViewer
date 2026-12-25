@@ -425,6 +425,10 @@ extension SidebarRuntimeObjectScopeViewController {
                     revertButton
                 }
                 rowView.translatesAutoresizingMaskIntoConstraints = false
+                // A stack view's own horizontal hugging (~250) ties with the body
+                // stack's pull on its rows' trailing edges, which would leave the
+                // width ambiguous and could put the button at the row's far end.
+                rowView.setHuggingPriority(.defaultHigh, for: .horizontal)
                 kindRows[kind] = KindRow(checkbox: checkbox, revertButton: revertButton, view: rowView)
             }
         }

@@ -595,3 +595,11 @@ when picking up follow-up work.
   `IWS.12`–`IWS.18` in the third: documents that trailed the change; `IWS.15` — no test notices the app
   leaving out the picker's accessibility name — and `IWS.18` — the direction of an iOS page's animation,
   not looked at yet — are left as they are.
+- [2026-12-25-filter-scope-global-review-findings.md](2026-12-25-filter-scope-global-review-findings.md) —
+  self-review of the global Filter Scope and the images' overrides of it (proposal
+  `filter-scope-global`). `FSG.1`–`FSG.6` in the first round, all fixed: a second build on the same
+  settings file migrated the old scopes again, and the popover had no row for an overridden language
+  group the image carries nothing of. `FSG.7`–`FSG.11` in the second, all fixed: ticking a language
+  group went by kinds the popover does not show. `FSG.12` and `FSG.13` in the third, fixed and not
+  reviewed again: a revert button that could end up at the far end of its row, and a gap in the
+  proposal.

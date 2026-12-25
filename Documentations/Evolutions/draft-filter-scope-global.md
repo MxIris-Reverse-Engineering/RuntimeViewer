@@ -111,6 +111,7 @@
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeMemoryTests.swift` → `SidebarRuntimeObjectFilterScopeTests.swift` | 移动、修改 | 改测全局、覆盖、暂停、书签页；Match Case 两条保留 | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeViewModelTests.swift` | 新增 | 弹窗的读写、还原、Resume、Global Scope… | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/` 其余用到 Scope 的套件（`SidebarRuntimeObjectViewModelTests`、`SidebarRuntimeObjectListViewModelTests`、`RuntimeObjectScopeTests`、`SidebarFilter*Tests`、`SidebarRuntimeObject*Tests`、`CPlusPlusPresentationTests`） | 修改 | 加 `import RuntimeViewerSettings`；写 `$scope` 的改为写设置 | 类型搬家；`scope` 不再由外部写 | 1、2 |
+| `RuntimeViewerUsingAppKit/AGENTS.md`（*Routes carry no views*） | 修改 | 按弹出方式区分两种关弹窗的写法 | 原文只写了 `.closePopover()`，侧栏的弹窗要用 `.dismiss()` | 5 |
 | 根 `AGENTS.md` 开发规则第 9 条、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
 | `Documentations/Wiki/Browsing-Images-and-Objects.md`、`Settings-Reference.md`、`Troubleshooting.md`、`README.md` | 修改 | 弹窗、设置页、Reveal 与书签页的新行为 | 用户手册 | 5 |
 
