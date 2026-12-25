@@ -1,13 +1,13 @@
-# Draft - Filter Scope 的全局设定，镜像可逐项覆盖
+# 0143 - Filter Scope 的全局设定，镜像可逐项覆盖
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-25
 - **最后更新**: 2026-12-25
 - **所属愿景**: 无
 - **关联提案**: [0085](0085-filter-scope-memory.md)（按 engine + 镜像记住 Filter Scope，本提案取代它的存储与 Reveal 清除规则）、[0111](0111-generation-options-image-overrides.md)（Generation Options 的全局 + 逐项覆盖，本提案照搬其模型）、[0117](0117-generation-options-toolbar-popover.md)（覆盖在弹窗里改）、[0049](0049-scope-filter-all-object-properties.md)（Filter Scope 的属性行）、[0022](0022-reveal-in-sidebar-navigator.md)（Reveal in Sidebar Navigator）
-- **实现分支 / PR**: `feature/filter-scope-global`
-- **配套文档**: 待定 —— 落地时判断
+- **实现分支 / PR**: `feature/filter-scope-global`（已合入 `next`）
+- **配套文档**: 无（用法在 Wiki 的 *Browsing Images and Objects* 与 *Settings Reference*；自审记录见 [`KnownIssues`](../KnownIssues/2026-12-25-filter-scope-global-review-findings.md)）
 - **网页版**: 同目录同名的 `.html`
 
 ## 摘要
@@ -546,11 +546,12 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | `RuntimeViewer macOS`、`RuntimeViewer iOS`（开源 workspace，Debug） | 都编过 |
 | 本机旧文件的副本迁移 | AppKit 一条：C = Hidden、Defined in Swift = Exclude，与旧文件一致 |
 
-审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。用户看过弹窗，发现最后一行上下太空，已修（自审记录 FSG.14），这次修复没有编译、没有跑测试，由用户自己验证。没做的验证：设置页没有在屏幕上看过；官方配置（带私有包）的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
+审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。用户看过弹窗，发现最后一行上下太空，已修（自审记录 FSG.14），用户用 Local 工作区（官方配置，依赖取本地检出）编译运行后确认收尾。没做的验证：这次修复的回归测试 `FittingSizeTests` 还没有跑过；按锁文件取依赖的官方工作区（Debug、Distribution）没有编，锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
 
 ## 后续项
 
 - iOS / visionOS 的 Filter Scope：对象列表先要有按钮与弹窗，再开放设置页。
+- 弹窗内容太高时可以滚动：四个语言分组全部展开、属性行都显示时估计约 1000 点高，小屏幕上可能放不下；标题与按钮行固定，中间滚动，做法同 Generation Options 的弹窗。没有实测过。
 
 ## 决策日志
 
@@ -568,3 +569,4 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |
 | 2026-12-25 | 实现完成，待用户看过后收尾 | 文档同批更新：Wiki 三页、术语表「镜像覆盖」、两份 `AGENTS.md`、`README.md`、自审记录。不另写使用指南或实现说明：用法在 Wiki，解析规则在 `Settings.FilterScopeSettings` 的文档注释里。 |
 | 2026-12-25 | 弹窗大小改按内容本身量 | 用户看界面时发现最后一行太空：多出的是藏掉的两行的高度。否了「只让按钮行贴紧」：多出的高度会挪到别的行。 |
+| 2026-12-25 | Implemented | 用户确认收尾，落地为 0143。没有要新登记的术语：「镜像覆盖」已扩到 Filter Scope。弹窗滚动登记进提案索引的「暂缓的后续项」。 |
