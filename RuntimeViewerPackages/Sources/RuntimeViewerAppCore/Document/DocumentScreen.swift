@@ -10,28 +10,36 @@ import RuntimeViewerCore
 /// on screen (codebase audit CA.56).
 struct DocumentScreen {
     /// One pane's active tab and what it shows; no entry for an empty tab.
-    private struct PaneStep: Hashable {
+    private struct PaneStep {
         let tabIdentifier: DocumentTabIdentifier
         let entry: NavigationEntry?
     }
 
     private let engineIdentifier: ObjectIdentifier
 
-    private let paneSteps: Set<PaneStep>
+    private let paneSteps: [PaneStep]
 
     @MainActor
     fileprivate init(of documentState: DocumentState) {
         engineIdentifier = ObjectIdentifier(documentState.runtimeEngine)
-        paneSteps = Set(documentState.editorArea.panes.values.map { pane in
+        paneSteps = documentState.editorArea.panes.values.map { pane in
             PaneStep(tabIdentifier: pane.activeTab.id, entry: pane.activeTab.currentEntry)
-        })
+        }
     }
 
-    /// Whether `other` shows something this one does not: another engine, or a pane on another tab
-    /// or another step of its tab. A pane that was closed, and the focus going from one pane to
-    /// another, show nothing new.
+    /// Whether `other` shows something this one does not: another engine, another step in a tab that
+    /// was on screen, or a tab that was not, showing a step no pane showed. A new empty tab, a pane
+    /// split off with what the pane it came from shows, a pane closed and the focus going from one
+    /// pane to another are nothing new.
     fileprivate func hasMovedOn(to other: DocumentScreen) -> Bool {
-        engineIdentifier != other.engineIdentifier || !other.paneSteps.isSubset(of: paneSteps)
+        guard engineIdentifier == other.engineIdentifier else { return true }
+        return other.paneSteps.contains { otherStep in
+            if let step = paneSteps.first(where: { $0.tabIdentifier == otherStep.tabIdentifier }) {
+                return step.entry != otherStep.entry
+            }
+            guard let entry = otherStep.entry else { return false }
+            return !paneSteps.contains { $0.entry == entry }
+        }
     }
 }
 

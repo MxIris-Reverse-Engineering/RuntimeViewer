@@ -215,8 +215,24 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         sections[imagePath] = section
         sectionBuilds[imagePath] = nil
         await section.setupForFactory(self)
-        await registerCandidateIDs(from: section)
-        for runtimeName in await section.objcProtocolRuntimeNames() {
+        let indexedTypes = await section.candidateIDMapping()
+        let indexedProtocols = await section.protocolCandidateIDMapping()
+        let objcProtocolRuntimeNames = await section.objcProtocolRuntimeNames()
+        // The image can lose its section while the section is asked: its names
+        // must not go into the tables after its entries were taken out, where
+        // they would stand for an image that is no longer indexed.
+        guard sections[imagePath] === section else {
+            indexer.removeSubIndexer(section.indexer)
+            #log(.debug, "Swift section removed while it was being registered")
+            return
+        }
+        for (candidateID, indexedType) in indexedTypes {
+            indexedTypesByCandidateID.register(indexedType, for: candidateID)
+        }
+        for (candidateID, indexedProtocol) in indexedProtocols {
+            indexedProtocolsByCandidateID.register(indexedProtocol, for: candidateID)
+        }
+        for runtimeName in objcProtocolRuntimeNames {
             declaringImagePathsByObjCProtocolName.register(imagePath, for: runtimeName)
         }
         #log(.debug, "Swift section created and cached")
@@ -251,17 +267,6 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         indexedTypesByCandidateID.removeAll()
         indexedProtocolsByCandidateID.removeAll()
         declaringImagePathsByObjCProtocolName.removeAll()
-    }
-
-    private func registerCandidateIDs(from section: RuntimeSwiftSection<Reading>) async {
-        let mapping = await section.candidateIDMapping()
-        for (candidateID, indexedType) in mapping {
-            indexedTypesByCandidateID.register(indexedType, for: candidateID)
-        }
-        let protocolMapping = await section.protocolCandidateIDMapping()
-        for (candidateID, indexedProtocol) in protocolMapping {
-            indexedProtocolsByCandidateID.register(indexedProtocol, for: candidateID)
-        }
     }
 }
 

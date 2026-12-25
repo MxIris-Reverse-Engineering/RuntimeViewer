@@ -18,11 +18,12 @@ struct MCPUnnamedImageTests {
 
     private static let otherImagePath = "/usr/lib/libobjc.A.dylib"
 
-    private static func makeServer(engineID: String) async throws -> MCPBridgeServer {
+    private static func makeServer(engineID: String, indexing otherImagePaths: [String] = [otherImagePath]) async throws -> MCPBridgeServer {
         let engine = RuntimeEngine(source: .local, engineID: "MCPUnnamedImageTests.\(engineID)")
         try await engine.connect()
-        try await engine.loadImage(at: selectedImagePath)
-        try await engine.loadImage(at: otherImagePath)
+        for imagePath in [selectedImagePath] + otherImagePaths {
+            try await engine.loadImage(at: imagePath)
+        }
         let provider = MockMCPBridgeDocumentProvider()
         provider.contexts = [
             MCPBridgeDocumentContext(
@@ -60,6 +61,38 @@ struct MCPUnnamedImageTests {
 
         #expect(response.imagePath == Self.otherImagePath)
         #expect(response.interfaceText?.contains("NSObject") == true)
+    }
+
+    /// `libswiftAccelerate` extends `Float` and comes before `libswiftCore`, which declares it.
+    private static let extendingImagePath = "/usr/lib/swift/libswiftAccelerate.dylib"
+
+    private static let declaringImagePath = "/usr/lib/swift/libswiftCore.dylib"
+
+    @Test("an image that only extends a type never stands for the type while an indexed image holds it")
+    func imageHoldingTheTypeComesBeforeOneExtendingIt() async throws {
+        let server = try await Self.makeServer(engineID: "extended", indexing: [Self.extendingImagePath, Self.declaringImagePath])
+
+        let response = try await withDependencies {
+            $0.context = .preview
+        } operation: {
+            try await server.typeInterface(windowIdentifier: "window", typeName: "Swift.Float")
+        }
+
+        #expect(response.imagePath == Self.declaringImagePath)
+        #expect(response.interfaceText?.contains("struct Float") == true)
+    }
+
+    @Test("an image that only extends a type answers for it while no indexed image holds the type")
+    func imageExtendingTheTypeAnswersWhenNoneHoldsIt() async throws {
+        let server = try await Self.makeServer(engineID: "extendedOnly", indexing: [Self.extendingImagePath])
+
+        let response = try await withDependencies {
+            $0.context = .preview
+        } operation: {
+            try await server.typeInterface(windowIdentifier: "window", typeName: "Swift.Float")
+        }
+
+        #expect(response.imagePath == Self.extendingImagePath)
     }
 
     @Test("memberAddresses finds a type of an indexed image other than the one the sidebar is in")

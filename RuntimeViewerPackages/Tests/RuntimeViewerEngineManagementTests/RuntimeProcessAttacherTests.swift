@@ -2,6 +2,7 @@
 
 import Dependencies
 import Foundation
+import RuntimeViewerCommunication
 import RuntimeViewerCore
 import Testing
 import RuntimeViewerHelperClient
@@ -85,48 +86,89 @@ struct RuntimeProcessAttacherTests {
         }
     }
 
+    /// A manager with `engines` attached that starts nothing of its own.
+    private static func manager(withAttached engines: [RuntimeEngine]) -> RuntimeEngineManager {
+        let manager = RuntimeEngineManager(
+            configuration: .deviceApplication,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: .unavailable,
+            kernelCacheLaunching: .unavailable,
+            exclaveKitCacheLaunching: .unavailable,
+            sharedCacheEligibility: .unavailable
+        )
+        manager.attachedRuntimeEngines = engines
+        return manager
+    }
+
+    /// Past the largest process identifier the system hands out: an attach that goes on to the
+    /// process fails reading it, and never installs anything or injects into one.
+    private static let unusedProcessIdentifier: pid_t = 999_999
+
+    private static func engine(attachedTo processIdentifier: pid_t, isSandbox: Bool) -> RuntimeEngine {
+        let identifier = RuntimeSource.Identifier(rawValue: processIdentifier.description)
+        return RuntimeEngine(source: isSandbox
+            ? .localSocket(name: "Attached", identifier: identifier, role: .client)
+            : .remote(name: "Attached", identifier: identifier, role: .client))
+    }
+
     /// A payload is injected into a process once: loading it again runs none of its code, so a
     /// second engine for the process would never be connected to, while the first one answered the
     /// check for it and the attach reported success. The codebase audit's CA.52.
-    ///
-    /// The process identifier is past the largest one the system hands out, so an attach that
-    /// does not stop at the engine there is fails reading the process instead of injecting into one.
     @Test("Attaching to a process attached already gives the engine there is, and adds none", arguments: [false, true])
     func attachingAgainGivesTheEngineThereIs(isSandbox: Bool) async throws {
         try await withDependencies {
             $0.context = .live
         } operation: {
             @Dependency(\.runtimeInjectClient) var runtimeInjectClient
-            let manager = RuntimeEngineManager(
-                configuration: .deviceApplication,
-                startupHandler: { _ in },
-                macCatalystLaunching: nil,
-                driverKitCacheLaunching: .unavailable,
-                kernelCacheLaunching: .unavailable,
-                exclaveKitCacheLaunching: .unavailable,
-                sharedCacheEligibility: .unavailable
-            )
-            let attachedTarget = RuntimeProcessAttacher.Target(name: "Attached", processIdentifier: 999_999)
-            let attachedEngine = RuntimeEngine(source: isSandbox
-                ? .localSocket(name: "Attached", identifier: "999999", role: .client)
-                : .remote(name: "Attached", identifier: "999999", role: .client))
-            let otherEngine = RuntimeEngine(source: .remote(name: "Other", identifier: "999998", role: .client))
-            manager.attachedRuntimeEngines = [otherEngine, attachedEngine]
+            let attachedEngine = Self.engine(attachedTo: Self.unusedProcessIdentifier, isSandbox: isSandbox)
+            let otherEngine = Self.engine(attachedTo: Self.unusedProcessIdentifier - 1, isSandbox: isSandbox)
+            let manager = Self.manager(withAttached: [otherEngine, attachedEngine])
             let attacher = RuntimeProcessAttacher(
                 engineManager: manager,
                 injectClient: runtimeInjectClient,
                 sandboxProbe: { _ in isSandbox },
-                environmentProbe: { _ in nil }
+                environmentProbe: { _ in nil },
+                peerAnswerProbe: { $0 === attachedEngine }
             )
             var phases: [RuntimeProcessAttacher.Phase] = []
 
-            let outcome = try await attacher.attach(attachedTarget) { phases.append($0) }
+            let outcome = try await attacher.attach(.init(name: "Attached", processIdentifier: Self.unusedProcessIdentifier)) { phases.append($0) }
 
             #expect(outcome.engine === attachedEngine)
             #expect(outcome.transport == (isSandbox ? .localSocket : .xpc))
             #expect(outcome.payloadPlatform == .macOS)
             #expect(phases.isEmpty, "nothing is installed or injected")
             #expect(manager.attachedRuntimeEngines.count == 2)
+        }
+    }
+
+    /// The process an engine was attached to can be gone and its identifier another process's, as
+    /// with a record of a sandboxed process read back at launch. The engine here is no sandboxed
+    /// process's: taking one of those down rewrites the user's own records.
+    @Test("An engine whose process does not answer is taken down, and the attach goes on to the process")
+    func attachingPastAnEngineThatDoesNotAnswer() async throws {
+        try await withDependencies {
+            $0.context = .live
+        } operation: {
+            @Dependency(\.runtimeInjectClient) var runtimeInjectClient
+            let staleEngine = Self.engine(attachedTo: Self.unusedProcessIdentifier, isSandbox: false)
+            let otherEngine = Self.engine(attachedTo: Self.unusedProcessIdentifier - 1, isSandbox: false)
+            let manager = Self.manager(withAttached: [staleEngine, otherEngine])
+            let attacher = RuntimeProcessAttacher(
+                engineManager: manager,
+                injectClient: runtimeInjectClient,
+                sandboxProbe: { _ in false },
+                environmentProbe: { _ in nil },
+                peerAnswerProbe: { _ in false }
+            )
+
+            await #expect(throws: RuntimeInjectClient.Error.self) {
+                _ = try await attacher.attach(.init(name: "Attached", processIdentifier: Self.unusedProcessIdentifier))
+            }
+
+            #expect(manager.attachedRuntimeEngines.count == 1)
+            #expect(manager.attachedRuntimeEngines.first === otherEngine)
         }
     }
 

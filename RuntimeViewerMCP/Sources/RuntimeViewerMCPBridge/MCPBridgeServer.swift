@@ -210,49 +210,29 @@ public actor MCPBridgeServer {
         let options = await generationOptions()
         let resolvedPaths = try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: context.selectedImageNode?.path, engine: engine)
 
-        var objectLoadErrors: [(path: String, error: String)] = []
-
-        for path in resolvedPaths {
+        let entries = try await objectEntries(named: typeName, inImagesAt: resolvedPaths, engine: engine)
+        guard let runtimeObject = entries.first else {
+            throw MCPBridgeError.typeNotFound(name: typeName, scope: imagePath ?? imageName ?? "all loaded images")
+        }
+        var interfaceTexts: [String] = []
+        for entry in entries {
             do {
-                let objects = try await engine.objects(in: path)
-                let entries = objectEntries(named: typeName, in: objects)
-                if let runtimeObject = entries.first {
-                    var interfaceTexts: [String] = []
-                    for entry in entries {
-                        do {
-                            if let interfaceText = try await engine.interface(for: entry, options: options)?.interfaceString.string {
-                                interfaceTexts.append(interfaceText)
-                            }
-                        } catch {
-                            throw MCPBridgeError.interfaceGenerationFailed(typeName: entry.displayName, reason: error.localizedDescription)
-                        }
-                    }
-                    return MCPTypeInterfaceResponse(
-                        imagePath: runtimeObject.imagePath,
-                        imageName: runtimeObject.imageName,
-                        typeName: runtimeObject.name,
-                        displayName: runtimeObject.displayName,
-                        typeKind: runtimeObject.kind.description,
-                        interfaceText: Self.joinedInterfaceText(interfaceTexts),
-                        error: nil
-                    )
+                if let interfaceText = try await engine.interface(for: entry, options: options)?.interfaceString.string {
+                    interfaceTexts.append(interfaceText)
                 }
-            } catch let error as MCPBridgeError {
-                throw error
             } catch {
-                #log(.default,"Failed to load objects from image \(path): \(error)")
-                objectLoadErrors.append((path: path, error: error.localizedDescription))
-                continue
+                throw MCPBridgeError.interfaceGenerationFailed(typeName: entry.displayName, reason: error.localizedDescription)
             }
         }
-
-        // If all paths failed to load objects, report that instead of "type not found"
-        if !objectLoadErrors.isEmpty && objectLoadErrors.count == resolvedPaths.count {
-            let details = objectLoadErrors.map { "'\($0.path)': \($0.error)" }.joined(separator: "; ")
-            throw MCPBridgeError.operationFailed("Failed to load objects from all resolved images. Details: \(details). Try calling loadObjects for the target image first.")
-        }
-
-        throw MCPBridgeError.typeNotFound(name: typeName, scope: imagePath ?? imageName ?? "all loaded images")
+        return MCPTypeInterfaceResponse(
+            imagePath: runtimeObject.imagePath,
+            imageName: runtimeObject.imageName,
+            typeName: runtimeObject.name,
+            displayName: runtimeObject.displayName,
+            typeKind: runtimeObject.kind.description,
+            interfaceText: Self.joinedInterfaceText(interfaceTexts),
+            error: nil
+        )
     }
 
     /// Lists all runtime types in an image.
@@ -418,33 +398,19 @@ public actor MCPBridgeServer {
         let engine = context.runtimeEngine
         let resolvedPaths = try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: context.selectedImageNode?.path, engine: engine)
 
-        var objectLoadErrors: [(path: String, error: String)] = []
-
-        for path in resolvedPaths {
+        let entries = try await objectEntries(named: typeName, inImagesAt: resolvedPaths, engine: engine)
+        guard let runtimeObject = entries.first else {
+            throw MCPBridgeError.typeNotFound(name: typeName, scope: imagePath ?? imageName ?? "all loaded images")
+        }
+        var members: [RuntimeMemberAddress] = []
+        for entry in entries {
             do {
-                let objects = try await engine.objects(in: path)
-                let entries = objectEntries(named: typeName, in: objects)
-                if let runtimeObject = entries.first {
-                    var members: [RuntimeMemberAddress] = []
-                    for entry in entries {
-                        members += try await engine.memberAddresses(for: entry, memberName: memberName)
-                    }
-                    return MCPMemberAddressesResponse(typeName: runtimeObject.displayName, members: members.map { MCPMemberAddressInfo(from: $0) }, error: nil)
-                }
+                members += try await engine.memberAddresses(for: entry, memberName: memberName)
             } catch {
-                #log(.default,"Failed to load objects from image \(path): \(error)")
-                objectLoadErrors.append((path: path, error: error.localizedDescription))
-                continue
+                throw MCPBridgeError.operationFailed("Failed to read the member addresses of '\(entry.displayName)': \(error.localizedDescription)")
             }
         }
-
-        // If all paths failed to load objects, report that instead of "type not found"
-        if !objectLoadErrors.isEmpty && objectLoadErrors.count == resolvedPaths.count {
-            let details = objectLoadErrors.map { "'\($0.path)': \($0.error)" }.joined(separator: "; ")
-            throw MCPBridgeError.operationFailed("Failed to load objects from all resolved images. Details: \(details). Try calling loadObjects for the target image first.")
-        }
-
-        throw MCPBridgeError.typeNotFound(name: typeName, scope: imagePath ?? imageName ?? "all loaded images")
+        return MCPMemberAddressesResponse(typeName: runtimeObject.displayName, members: members.map { MCPMemberAddressInfo(from: $0) }, error: nil)
     }
 
     // MARK: - Image Loading Tools
@@ -715,19 +681,44 @@ public actor MCPBridgeServer {
         var entries = [object]
         func collect(_ candidates: [RuntimeObject]) {
             for candidate in candidates {
-                switch candidate.kind {
-                case .swift(.extension), .swift(.conformance):
-                    if candidate.name == object.name, candidate != object {
-                        entries.append(candidate)
-                    }
-                default:
-                    break
+                if candidate.kind.isSwiftExtensionOrConformance, candidate.name == object.name, candidate != object {
+                    entries.append(candidate)
                 }
                 collect(candidate.children)
             }
         }
         collect(objects)
         return entries
+    }
+
+    /// The entries `name` has in the first of the images that has the type itself, or, when none
+    /// has, in the first that names it at all: an image that only extends the type, or only conforms
+    /// it to something, lists an entry of the type's name too, and must not stand for the type while
+    /// another of the images holds it. An image whose objects cannot be read is passed over; it is an
+    /// error only when none can be read.
+    func objectEntries(named name: String, inImagesAt imagePaths: [String], engine: RuntimeEngine) async throws -> [RuntimeObject] {
+        var extendingEntries: [RuntimeObject] = []
+        var objectLoadErrors: [(path: String, error: String)] = []
+        for path in imagePaths {
+            do {
+                let entries = objectEntries(named: name, in: try await engine.objects(in: path))
+                if entries.contains(where: { !$0.kind.isSwiftExtensionOrConformance }) {
+                    return entries
+                }
+                if extendingEntries.isEmpty {
+                    extendingEntries = entries
+                }
+            } catch {
+                #log(.default,"Failed to load objects from image \(path): \(error)")
+                objectLoadErrors.append((path: path, error: error.localizedDescription))
+            }
+        }
+        // If all paths failed to load objects, report that instead of "type not found"
+        if !objectLoadErrors.isEmpty && objectLoadErrors.count == imagePaths.count {
+            let details = objectLoadErrors.map { "'\($0.path)': \($0.error)" }.joined(separator: "; ")
+            throw MCPBridgeError.operationFailed("Failed to load objects from all resolved images. Details: \(details). Try calling loadObjects for the target image first.")
+        }
+        return extendingEntries
     }
 
     /// One entry's text as it is, several entries' texts with a blank line between them, and `nil`
@@ -737,5 +728,16 @@ public actor MCPBridgeServer {
         return interfaceTexts
             .map { $0.trimmingCharacters(in: .newlines) }
             .joined(separator: "\n\n") + "\n"
+    }
+}
+
+extension RuntimeObjectKind {
+    /// Whether an object of this kind is what an image adds to a type rather than the type: an
+    /// extension of it, or a conformance.
+    fileprivate var isSwiftExtensionOrConformance: Bool {
+        switch self {
+        case .swift(.extension), .swift(.conformance): true
+        default: false
+        }
     }
 }

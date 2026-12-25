@@ -29,8 +29,8 @@ what works differently for a file.
   `sharedcache`, and so on) — and reconstructed compartment binaries are cached on disk under
   `~/Library/Caches/com.JH.RuntimeViewer/ExclaveBundles/` so reopening the same bundle reuses them.
 
-A bundle or a folder lists every executable, library and plug-in inside it and in all its
-subfolders, the apps and frameworks within included, sorted by path. It leaves out object files
+A bundle or a folder lists every executable, library, plug-in and kernel extension inside it and in
+all its subfolders, the apps and frameworks within included, sorted by path. It leaves out object files
 (`.o`), the debug-symbol files inside dSYMs, symbolic links, and files too small to be a binary.
 
 ## How to Open a File
