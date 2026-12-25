@@ -576,6 +576,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li>对照表里 26,185 个名字，99.4% 的哈希与 PAC 值一致。</li>
     <li>首次生成对照表时内存峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。</li>
+    <li>测试：MachOKernelCache 全套 65 项、MachOKitExtensions 全套、RuntimeViewerCore 官方配置全套 1,555 项与开源配置相关 151 项都通过。RuntimeViewerCore 有 2 个 known issue，<code>next</code> 上就有。</li>
     <li>没有单独实跑 CLI，也没有在 App 里看过界面。</li>
   </ul>
 </section>
@@ -593,7 +594,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>14 条，最近一条：依赖下限留到收尾时改</summary>
+    <summary>16 条，最近一条：实现完成，待用户看过后收尾</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -613,6 +614,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-25</td><td><code>OSMetaClass</code> 的纯虚方法从各个 <code>MetaClass</code> 借名</td><td>现在的内核里 <code>OSMetaClass</code> 自己是普通的 IOKit 类，而各个 <code>MetaClass</code> 没有 <code>gMetaClass</code>，按父类关系找不到它们。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>跳过不完整的 KDK 文件</td><td>MachOKit 读到超出文件末尾的内容会直接崩溃，一个没装完的 KDK 会让每次打开内核都失败。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>依赖下限留到收尾时改</td><td>MachOKitExtensions 还没发版，提前改会让依赖解析失败。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>对照表读取失败后，同一进程里不重试</td><td>每个镜像都会问一次对照表，不记住失败会反复重试几百次；裁决见 <code>KCN.2</code>。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>实现完成，待用户看过后收尾</td><td>剩检查点 C1 要在 App 里看，以及 MachOKitExtensions 发版后抬依赖下限。</td></tr>
         </tbody>
       </table>
       </div>
