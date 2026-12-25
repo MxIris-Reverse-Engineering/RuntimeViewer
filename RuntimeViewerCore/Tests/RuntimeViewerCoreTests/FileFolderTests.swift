@@ -98,6 +98,45 @@ struct FileFolderTests {
         ], "listed: \(imageList)")
     }
 
+    /// A kernel extension's binary is an `MH_KEXT_BUNDLE`, a file type no other
+    /// bundle has. File mode opens `.kext` bundles, so it has to list one. The
+    /// codebase audit's CA.49.
+    @Test("a kernel extension opened as a bundle lists its binary first, then the tools in it")
+    func kernelExtensionBundleListsItsBinary() async throws {
+        let bundleURL = try Self.makeTemporaryDirectory(named: "Fixture.kext")
+        defer { try? FileManager.default.removeItem(at: bundleURL.deletingLastPathComponent()) }
+        try Self.writePropertyList(["CFBundleExecutable": "Fixture", "CFBundlePackageType": "KEXT"], to: bundleURL.appendingPathComponent("Contents/Info.plist"))
+        try Self.writeHeaderOnlyMachO(fileType: Self.kernelExtensionFileType, to: bundleURL.appendingPathComponent("Contents/MacOS/Fixture"))
+        try Self.copyTrue(to: bundleURL.appendingPathComponent("Contents/Helpers/diagnose"))
+        let file = try RuntimeFile(contentsOf: bundleURL)
+        #expect(file.content == .bundle)
+        #expect(file.isKernelExtension)
+
+        let engine = try RuntimeEngine(reading: file, engineID: "FileFolderTests.kernelExtension")
+        try await engine.connect()
+
+        let imageList = await engine.imageList
+        #expect(imageList == [
+            file.url.path + "/Contents/MacOS/Fixture",
+            file.url.path + "/Contents/Helpers/diagnose",
+        ], "listed: \(imageList)")
+    }
+
+    @Test("a folder of kernel extensions lists each one's binary")
+    func folderListsKernelExtensions() async throws {
+        let folderURL = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folderURL) }
+        for name in ["First", "Second"] {
+            try Self.writeHeaderOnlyMachO(fileType: Self.kernelExtensionFileType, to: folderURL.appendingPathComponent("\(name).kext/Contents/MacOS/\(name)"))
+        }
+        let file = try RuntimeFile(contentsOf: folderURL)
+
+        let engine = try RuntimeEngine(reading: file, engineID: "FileFolderTests.kernelExtensionFolder")
+        try await engine.connect()
+
+        #expect(await engine.imageList == ["First", "Second"].map { "\(file.url.path)/\($0).kext/Contents/MacOS/\($0)" })
+    }
+
     @Test("a folder holding no executable, library or bundle is refused before anything opens it")
     func folderWithoutImagesIsRefused() throws {
         let folderURL = try Self.makeTemporaryDirectory()
@@ -360,13 +399,14 @@ struct FileFolderTests {
         return URL(fileURLWithPath: String(cString: fileName)).standardizedFileURL.resolvingSymlinksInPath().path
     }()
 
-    /// `MH_OBJECT`, `MH_EXECUTE`, `MH_DYLIB`, `MH_BUNDLE` and `MH_DSYM` from
-    /// `<mach-o/loader.h>`.
+    /// `MH_OBJECT`, `MH_EXECUTE`, `MH_DYLIB`, `MH_BUNDLE`, `MH_DSYM` and
+    /// `MH_KEXT_BUNDLE` from `<mach-o/loader.h>`.
     static let objectFileType: UInt32 = 0x1
     static let executableFileType: UInt32 = 0x2
     static let dynamicLibraryFileType: UInt32 = 0x6
     static let bundleFileType: UInt32 = 0x8
     static let debugSymbolsFileType: UInt32 = 0xA
+    static let kernelExtensionFileType: UInt32 = 0xB
 
     /// A new, empty directory of its own under the temporary directory — or,
     /// with `name`, a directory of that name inside one.

@@ -1,6 +1,8 @@
 #if os(macOS)
 
+import Dependencies
 import Foundation
+import RuntimeViewerCore
 import Testing
 import RuntimeViewerHelperClient
 @testable import RuntimeViewerEngineManagement
@@ -80,6 +82,51 @@ struct RuntimeProcessAttacherTests {
                 return false
             }
             return name == target.name && processIdentifier == target.processIdentifier
+        }
+    }
+
+    /// A payload is injected into a process once: loading it again runs none of its code, so a
+    /// second engine for the process would never be connected to, while the first one answered the
+    /// check for it and the attach reported success. The codebase audit's CA.52.
+    ///
+    /// The process identifier is past the largest one the system hands out, so an attach that
+    /// does not stop at the engine there is fails reading the process instead of injecting into one.
+    @Test("Attaching to a process attached already gives the engine there is, and adds none", arguments: [false, true])
+    func attachingAgainGivesTheEngineThereIs(isSandbox: Bool) async throws {
+        try await withDependencies {
+            $0.context = .live
+        } operation: {
+            @Dependency(\.runtimeInjectClient) var runtimeInjectClient
+            let manager = RuntimeEngineManager(
+                configuration: .deviceApplication,
+                startupHandler: { _ in },
+                macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
+                sharedCacheEligibility: .unavailable
+            )
+            let attachedTarget = RuntimeProcessAttacher.Target(name: "Attached", processIdentifier: 999_999)
+            let attachedEngine = RuntimeEngine(source: isSandbox
+                ? .localSocket(name: "Attached", identifier: "999999", role: .client)
+                : .remote(name: "Attached", identifier: "999999", role: .client))
+            let otherEngine = RuntimeEngine(source: .remote(name: "Other", identifier: "999998", role: .client))
+            manager.attachedRuntimeEngines = [otherEngine, attachedEngine]
+            let attacher = RuntimeProcessAttacher(
+                engineManager: manager,
+                injectClient: runtimeInjectClient,
+                sandboxProbe: { _ in isSandbox },
+                environmentProbe: { _ in nil }
+            )
+            var phases: [RuntimeProcessAttacher.Phase] = []
+
+            let outcome = try await attacher.attach(attachedTarget) { phases.append($0) }
+
+            #expect(outcome.engine === attachedEngine)
+            #expect(outcome.transport == (isSandbox ? .localSocket : .xpc))
+            #expect(outcome.payloadPlatform == .macOS)
+            #expect(phases.isEmpty, "nothing is installed or injected")
+            #expect(manager.attachedRuntimeEngines.count == 2)
         }
     }
 
