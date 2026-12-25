@@ -177,7 +177,19 @@ case number(Number)      // keyPath, range, step; set(_:in:) clamps to the range
 
 ## 实测结果
 
-实现后填写。
+端到端核对用独立运行的 `runtime-viewer-cli … --options app`，从单独目录里的 `settings.json` 读选项（macOS 27.2）：
+
+| 选项 | 在哪核对 | 看到什么 |
+|---|---|---|
+| C++ Print Member Address | libc++abi 的 `std::bad_array_new_length`，ObjC 的 IMP 地址关着 | typeinfo、vtable、虚函数与构造函数都带地址 |
+| Resolve Moved Type Modules | `Charts.MarkDimension`，Resolve Imported Type Names 关着 | `CoreGraphics.CGFloat` 变成 `CoreFoundation.CGFloat` |
+| Use Module Selectors | `Charts.MarkDimension` | `CoreGraphics::CGFloat` |
+| Use Existential Any 关掉 | Charts 的 160 个类型 | 17 个类型的 `any` 去掉 |
+| Protocol Requirements | `Charts.ChartContent` | `where Self.Body: Charts.ChartContent` 变成 `associatedtype Body: Charts.ChartContent` |
+| Print Export Status、Print Private Source Files | `Foundation.__JSONEncoder` | 未导出成员带 `not exported`；类型上方写着 `JSONEncoder.swift` |
+
+- **shared cache 里的框架常常没有 `not exported`**：Charts 的 160 个类型一处都没有，`swift-section interface --emit-export-status` 印整个 Charts 也是 0 处。
+- **界面没有截图核对**：设置页与弹窗只验证编得过。
 
 ## 后续项
 
