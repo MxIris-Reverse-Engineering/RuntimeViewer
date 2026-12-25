@@ -7,5 +7,8 @@ extension Settings {
         /// Settings › Generation Options (proposal `generation-options-image-overrides`), which an
         /// image's Generation Options sheet opens for the global options.
         case generationOptions
+        /// Settings › Filter Scope (proposal `filter-scope-global`), which the scope popover of an
+        /// image's object list opens for the global scope.
+        case filterScope
     }
 }

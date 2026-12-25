@@ -56,10 +56,9 @@
    - 标题下写镜像名。原来的 Reset 按钮去掉，底部换成 **Revert All**（全部跟回全局）与 **Global Scope…**（关掉弹窗，打开设置页）。
    - 镜像里没有对象带的属性照旧隐藏，但有约束或被覆盖的行一律显示，否则看不出列表为什么空，也无从还原。
 4. **按钮高亮**：只要列表此刻被 Scope 收窄就用强调色，不分约束来自全局还是覆盖。
-5. **Reveal 只临时放开**：要显示的对象被 Scope 挡住时，这一页暂停过滤、列出全部对象，存下来的全局与覆盖都不动。
+5. **Reveal 只临时放开**：要显示的对象被过滤框或 Scope 挡住时，过滤框照旧清空，这一页的 Scope 暂停、列出全部对象，存下来的全局与覆盖都不动。
    - 暂停期间按钮不高亮；打开弹窗，顶部有一行说明和 **Resume** 按钮。
    - 以下任一情况恢复过滤：点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了（例如改了全局）、重新进入这个镜像。
-   - 过滤框里的文字照旧清空。
 6. **书签页不过滤**：书签页始终列出全部书签，过滤栏上去掉 Filter Scope 按钮，只有过滤框里有内容时才不能拖动排序。
 7. **设置页的 Image Overrides**：每条覆盖一行（镜像名、engine 名、几项覆盖），展开后逐项列出并可还原，整条可删除。一个语言分组的种类全部被覆盖成同一个值时合成一行。
 8. **存储与迁移**：全局与覆盖存进 `settings.json` 的新分支 `filterScope`。首次启动把旧文件里的每条 Scope 转成覆盖，旧文件留着不删。
@@ -96,7 +95,7 @@
 | `AppCore/Sidebar/RuntimeObject/RuntimeObjectScopeMemory.swift` · `RuntimeObjectScopeMemory` | 删除 | — | 由 `FilterScopeSettings` 取代 | 2 |
 | `AppCore/Storage/AppDefaults.swift` · `AppDefaults` | 修改 | 删 `runtimeObjectScopesByEngineAndImagePath` 及其初始化 | 存储搬走 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SettingsAccess+FilterScope.swift` | 新增 | `filterScopeSettingsObservable()` | 侧栏页面与弹窗都订阅它 | 2 |
-| `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `SidebarRuntimeObjectViewModel` | 修改 | `scope` 改为由设置算出；加 `isScopeSuspended`、`appliesFilterScope`；`clearFilter()` 改为暂停；删 `rememberScopeChanges()` | 列表按生效的 Scope 过滤；Reveal 不改设定 | 2 |
+| `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `SidebarRuntimeObjectViewModel` | 修改 | `scope` 改为由设置算出；加 `isScopeSuspended`、`appliesFilterScope`；`clearFilter()` 改名 `suspendFiltering()`，只暂停；删 `rememberScopeChanges()` | 列表按生效的 Scope 过滤；Reveal 不改设定 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectBookmarkViewModel.swift` · `SidebarRuntimeObjectBookmarkViewModel` | 修改 | `appliesFilterScope` 返回 `false` | 书签页不过滤 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectScopeViewModel.swift` · `SidebarRuntimeObjectScopeViewModel` | 修改 | 不再泛型；读写 `settings.filterScope`；输出生效 Scope、被覆盖的项、是否暂停；输入加还原、Resume、Global Scope… | 弹窗编辑的是覆盖 | 2 |
 | `AppCore/Sidebar/SidebarRoutes.swift` · `SidebarRuntimeObjectRoute` | 修改 | `.scope` 改带 `imagePath` 与暂停状态的 relay；加 `.dismissScope` | 弹窗自己从设置取值；Global Scope… 要先关弹窗 | 2 |
@@ -394,7 +393,7 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
 ```
 
 - 初始化时先同步算一次 `scope`，第一次加载就按它过滤；之后订阅 `filterScopeSettingsObservable()`，生效的 Scope 变了就清掉暂停、更新 `scope`。
-- `clearFilter()` 返回时列表必须已经没有过滤（Reveal 紧接着就找那一行），所以在同一个调用里设 `isScopeSuspended = true`、`scope = RuntimeObjectScope()`，再走 `scheduleRefilter()` 的同步路径，不等订阅回调。Scope 本来就不起作用时不进入暂停。
+- `suspendFiltering()` 返回时列表必须已经没有过滤（Reveal 紧接着就找那一行），所以在同一个调用里设 `isScopeSuspended = true`、`scope = RuntimeObjectScope()`，再走 `scheduleRefilter()` 的同步路径，不等订阅回调。Scope 本来就不起作用时不进入暂停。
 
 ### 5. 弹窗
 
@@ -550,3 +549,4 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | 暂停时在弹窗里说明并给 Resume | 暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。 |
 | 2026-12-25 | Accepted | 用户批准，开始实现。 |
 | 2026-12-25 | 实现时的可选工序：带验收；不交给 subagent，不并行 | 只有五步，改动都在已读过的代码里。 |
+| 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |

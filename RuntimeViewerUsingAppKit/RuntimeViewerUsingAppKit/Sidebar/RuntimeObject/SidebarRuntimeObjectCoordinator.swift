@@ -17,8 +17,8 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
     private var listViewModel: SidebarRuntimeObjectListViewModel?
 
     /// The two lists whose rows carry tags, asked for the tag a popover
-    /// anchors at, and for the scope button the scope popover anchors at. The
-    /// tab view controller owns them.
+    /// anchors at; the object list also for the scope button the scope popover
+    /// anchors at. The tab view controller owns them.
     private weak var listViewController: SidebarRuntimeObjectListViewController?
 
     private weak var bookmarkViewController: SidebarRuntimeObjectBookmarkViewController?
@@ -95,14 +95,13 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
                     completion?()
                 }
             )
-        case .scope(let relay, let availableKinds, let availableProperties):
-            // Only the list on screen answers: the two are tabs of one view.
-            guard let anchorView = listViewController?.filterScopeAnchorView
-                ?? bookmarkViewController?.filterScopeAnchorView
-            else { return .none() }
+        case .scope(let imagePath, let isSuspended, let availableKinds, let availableProperties):
+            // The object list's alone: the bookmark page has no scope button.
+            guard let anchorView = listViewController?.filterScopeAnchorView else { return .none() }
             let viewController = SidebarRuntimeObjectScopeViewController()
-            let viewModel = SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>(
-                relay: relay,
+            let viewModel = SidebarRuntimeObjectScopeViewModel(
+                imagePath: imagePath,
+                isSuspended: isSuspended,
                 availableKinds: availableKinds,
                 availableProperties: availableProperties,
                 documentState: documentState,
@@ -110,6 +109,8 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
             )
             viewController.setupBindings(for: viewModel)
             return .presentOnRoot(viewController, mode: .asPopover(relativeToRect: anchorView.bounds, ofView: anchorView, preferredEdge: .maxY, behavior: .transient))
+        case .dismissScope:
+            return .dismiss()
         case .privateDeclaration(let cellViewModel):
             // The row's own list answers; the other one does not hold it.
             guard let anchorView = listViewController?.anchorView(forTag: .privateDeclaration, of: cellViewModel)

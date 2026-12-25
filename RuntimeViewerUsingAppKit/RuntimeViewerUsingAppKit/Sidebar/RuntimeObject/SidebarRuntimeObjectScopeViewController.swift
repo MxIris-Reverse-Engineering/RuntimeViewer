@@ -19,7 +19,7 @@ import RuntimeViewerSettings
 /// property was animated — producing the "popover collapses to zero before
 /// growing" glitch during disclosure expansion. AppKitPlus's navigation stack
 /// takes plain `NSViewController`s, so that bridge is gone.
-final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>> {
+final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarRuntimeObjectScopeViewModel> {
     // MARK: - Header
 
     private let titleLabel = Label("Filter Scope")
@@ -130,13 +130,13 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
 
     // MARK: - Bindings
 
-    override func setupBindings(for viewModel: SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>) {
+    override func setupBindings(for viewModel: SidebarRuntimeObjectScopeViewModel) {
         super.setupBindings(for: viewModel)
 
         applyAvailability(
             kinds: viewModel.availableKinds,
             properties: viewModel.availableProperties,
-            constrainedBy: viewModel.draft
+            constrainedBy: viewModel.scope
         )
 
         let rowEntries = groupRows.values
@@ -144,16 +144,19 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
         let toggleGroupStream = Observable.merge(rowEntries.map { $0.toggleGroup })
         let disclosureChangedStream = Observable.merge(rowEntries.map { $0.disclosureChanged })
 
-        let input = SidebarRuntimeObjectScopeViewModel<SidebarRuntimeObjectRoute>.Input(
+        let input = SidebarRuntimeObjectScopeViewModel.Input(
             toggleKind: toggleKindStream.asSignal(onErrorSignalWith: .empty()),
             toggleGroup: toggleGroupStream.asSignal(onErrorSignalWith: .empty()),
             setPropertyState: Observable.merge(propertyRows.map(\.stateChanged)).asSignal(onErrorSignalWith: .empty()),
-            reset: resetButton.rx.click.asSignal()
+            revert: .empty(),
+            revertAll: resetButton.rx.click.asSignal(),
+            resume: .empty(),
+            showGlobalScope: .empty()
         )
 
         let output = viewModel.transform(input)
 
-        output.draft.driveOnNextMainActor { [weak self] scope in
+        output.scope.driveOnNextMainActor { [weak self] scope in
             guard let self else { return }
             apply(scope)
         }

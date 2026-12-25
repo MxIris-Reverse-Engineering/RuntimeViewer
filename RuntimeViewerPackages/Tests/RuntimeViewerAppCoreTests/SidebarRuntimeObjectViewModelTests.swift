@@ -163,10 +163,11 @@ struct SidebarRuntimeObjectViewModelTests {
     // MARK: - Scope
 
     /// The route carries no view: the coordinator finds the button to anchor
-    /// at. What it does carry is the view model's own scope relay, which the
-    /// popover writes into, and what the image has to offer.
-    @Test("a press on the scope button opens the scope popover over the view model's own scope")
-    func scopeButtonOpensPopoverOverOwnScope() async throws {
+    /// at. What it does carry is the image whose scope the popover edits, the
+    /// view model's own relay of whether a reveal suspended it, which the
+    /// popover ends, and what the image has to offer.
+    @Test("a press on the scope button opens the scope popover of the page's image")
+    func scopeButtonOpensPopoverOfTheImage() async throws {
         let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
         let filterScopeClickedRelay = PublishRelay<Void>()
         let (viewModel, _) = try makeViewModel(imagePath: TestImages.libobjc, filterScopeClicked: filterScopeClickedRelay.asSignal(), in: environment)
@@ -175,11 +176,12 @@ struct SidebarRuntimeObjectViewModelTests {
         filterScopeClickedRelay.accept(())
 
         let routes = try await triggeredRoutes { !$0.isEmpty }
-        guard routes.count == 1, case .scope(let relay, let availableKinds, let availableProperties) = routes[0] else {
+        guard routes.count == 1, case .scope(let imagePath, let isSuspended, let availableKinds, let availableProperties) = routes[0] else {
             Issue.record("expected one scope route, got \(routes)")
             return
         }
-        #expect(relay === viewModel.$scope)
+        #expect(imagePath == TestImages.libobjc)
+        #expect(isSuspended === viewModel.$isScopeSuspended)
         #expect(availableKinds == viewModel.availableKinds)
         #expect(availableProperties == viewModel.availableProperties)
     }

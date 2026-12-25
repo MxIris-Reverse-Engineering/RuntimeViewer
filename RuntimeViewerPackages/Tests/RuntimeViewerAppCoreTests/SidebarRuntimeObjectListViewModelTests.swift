@@ -81,7 +81,7 @@ struct SidebarRuntimeObjectListViewModelTests {
 
         var protocolsOnly = RuntimeObjectScope()
         protocolsOnly.includedKinds = [.objc(.type(.protocol))]
-        harness.viewModel.$scope.accept(protocolsOnly)
+        harness.environment.settings.filterScope.global = protocolsOnly
 
         let scoped = try await nextValue(from: harness.baseOutput.runtimeObjects) { rows in
             !rows.isEmpty && rows.allSatisfy { $0.runtimeObject.kind == .objc(.type(.protocol)) }
@@ -100,7 +100,7 @@ struct SidebarRuntimeObjectListViewModelTests {
         async let reload: Void = nextValue(from: harness.baseOutput.didChangeFiltering)
         try await settleMainQueue()
 
-        harness.viewModel.$scope.accept(Self.protocolsOnlyScope)
+        harness.environment.settings.filterScope.global = Self.protocolsOnlyScope
 
         try await reload
         #expect(try await expansionRequests.isEmpty)
@@ -112,7 +112,7 @@ struct SidebarRuntimeObjectListViewModelTests {
         let harness = try await makeHarness()
         defer { withExtendedLifetime(harness.viewModel) {} }
         _ = try await harness.loadedRows()
-        harness.viewModel.$scope.accept(Self.protocolsOnlyScope)
+        harness.environment.settings.filterScope.global = Self.protocolsOnlyScope
         _ = try await nextValue(from: harness.baseOutput.runtimeObjects) { rows in
             !rows.isEmpty && rows.allSatisfy { $0.runtimeObject.kind == .objc(.type(.protocol)) }
         }
@@ -125,7 +125,7 @@ struct SidebarRuntimeObjectListViewModelTests {
         }
         try await settleMainQueue()
 
-        harness.viewModel.$scope.accept(RuntimeObjectScope())
+        harness.environment.settings.filterScope.global = RuntimeObjectScope()
 
         try await reloadOfUnfilteredList
     }
@@ -137,7 +137,7 @@ struct SidebarRuntimeObjectListViewModelTests {
         _ = try await harness.loadedRows()
         var classesOnly = RuntimeObjectScope()
         classesOnly.includedKinds = [.objc(.type(.class))]
-        harness.viewModel.$scope.accept(classesOnly)
+        harness.environment.settings.filterScope.global = classesOnly
         let scopedRows = try await nextValue(from: harness.baseOutput.runtimeObjects) { rows in
             !rows.isEmpty && rows.allSatisfy { $0.runtimeObject.kind == .objc(.type(.class)) }
         }
@@ -260,15 +260,23 @@ struct SidebarRuntimeObjectListViewModelTests {
         #expect(harness.viewModel.filteredNodes.contains { $0.runtimeObject == nsObject })
     }
 
-    @Test("a scope that hides the row is reset before the reveal")
-    func revealResetsHidingScope() async throws {
+    @Test("a scope that hides the row is suspended before the reveal, and stays as it was in the settings", arguments: [true, false])
+    func revealSuspendsHidingScope(isGlobal: Bool) async throws {
         let harness = try await makeHarness()
         defer { withExtendedLifetime(harness.viewModel) {} }
         let nsObject = try await harness.nsObject()
         harness.environment.documentState.selectionRouter.trigger(.open(nsObject, in: .focusedTab))
         var protocolsOnly = RuntimeObjectScope()
         protocolsOnly.includedKinds = [.objc(.type(.protocol))]
-        harness.viewModel.$scope.accept(protocolsOnly)
+        if isGlobal {
+            harness.environment.settings.filterScope.global = protocolsOnly
+        } else {
+            harness.environment.settings.filterScope.updateOverride(
+                forImageAt: TestImages.libobjc,
+                engine: Settings.Indexing.EngineReference(engine: harness.environment.documentState.runtimeEngine)
+            ) { $0 = protocolsOnly }
+        }
+        let filterScopeBeforeReveal = harness.environment.settings.filterScope
         _ = try await nextValue(from: harness.baseOutput.runtimeObjects) { rows in
             !rows.isEmpty && rows.allSatisfy { $0.runtimeObject.kind == .objc(.type(.protocol)) }
         }
@@ -281,7 +289,9 @@ struct SidebarRuntimeObjectListViewModelTests {
         let lookup = try await revealed
         #expect(lookup.cell.runtimeObject == nsObject)
         #expect(harness.viewModel.scope.isActive == false)
+        #expect(harness.viewModel.isScopeSuspended)
         #expect(harness.viewModel.isFiltering == false)
+        #expect(harness.environment.settings.filterScope == filterScopeBeforeReveal)
     }
 
     @Test("a request made before the list has loaded is answered once it has")

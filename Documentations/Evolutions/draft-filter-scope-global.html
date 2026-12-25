@@ -223,7 +223,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     </li>
     <li><strong>侧栏弹窗</strong>：显示这个镜像生效的 Scope。被覆盖的行加粗并带还原按钮；分组里任一种类被覆盖，组标题也加粗，可还原整组。Reset 换成 Revert All 与 Global Scope…。有约束或被覆盖的属性行一律显示。</li>
     <li><strong>按钮高亮</strong>：只要列表此刻被 Scope 收窄就用强调色，不分来自全局还是覆盖。</li>
-    <li><strong>Reveal 只临时放开</strong>：这一页暂停过滤、列出全部对象，全局与覆盖都不动。点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了、或重新进入镜像，过滤都恢复。</li>
+    <li><strong>Reveal 只临时放开</strong>：要显示的对象被过滤框或 Scope 挡住时，过滤框照旧清空，这一页的 Scope 暂停、列出全部对象，全局与覆盖都不动。点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了、或重新进入镜像，过滤都恢复。</li>
     <li><strong>书签页不过滤</strong>：去掉 Filter Scope 按钮，只有过滤框里有内容时才不能拖动排序。</li>
     <li><strong>Image Overrides</strong>：设置页列出每条覆盖，可逐项还原或整条删除；一个分组的种类全部覆盖成同一个值时合成一行。</li>
     <li><strong>存储与迁移</strong>：存进 <code>settings.json</code> 的新分支 <code>filterScope</code>。首次启动把旧文件里的每条 Scope 转成覆盖，旧文件留着不删。</li>
@@ -460,7 +460,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>AppCore/…/RuntimeObjectScopeMemory.swift</code> 与它的测试</td><td><span class="tag tag-removed">删除</span></td><td>—</td><td>由 <code>FilterScopeSettings</code> 取代</td><td class="numeric">2</td></tr>
       <tr><td><code>AppCore/Storage/AppDefaults.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 <code>runtimeObjectScopesByEngineAndImagePath</code></td><td>存储搬走</td><td class="numeric">2</td></tr>
       <tr><td><code>AppCore/…/SettingsAccess+FilterScope.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>filterScopeSettingsObservable()</code></td><td>页面与弹窗都订阅它</td><td class="numeric">2</td></tr>
-      <tr><td><code>SidebarRuntimeObjectViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>scope</code> 由设置算出；加 <code>isScopeSuspended</code>、<code>appliesFilterScope</code>；<code>clearFilter()</code> 改为暂停</td><td>按生效的 Scope 过滤；Reveal 不改设定</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>scope</code> 由设置算出；加 <code>isScopeSuspended</code>、<code>appliesFilterScope</code>；<code>clearFilter()</code> 改名 <code>suspendFiltering()</code>，只暂停</td><td>按生效的 Scope 过滤；Reveal 不改设定</td><td class="numeric">2</td></tr>
       <tr><td><code>SidebarRuntimeObjectBookmarkViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>appliesFilterScope</code> 返回 <code>false</code></td><td>书签页不过滤</td><td class="numeric">2</td></tr>
       <tr><td><code>SidebarRuntimeObjectScopeViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>不再泛型；读写 <code>settings.filterScope</code>；加还原、Resume、Global Scope…</td><td>弹窗编辑的是覆盖</td><td class="numeric">2</td></tr>
       <tr><td><code>SidebarRuntimeObjectRoute</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.scope</code> 改带镜像路径与暂停状态；加 <code>.dismissScope</code></td><td>弹窗自己取值；先关弹窗再开设置</td><td class="numeric">2</td></tr>
@@ -629,7 +629,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
     <div class="details-body">
       <ul>
         <li>页面初始化时同步算一次 <code>scope</code>，第一次加载就按它过滤；之后订阅设置，生效的 Scope 变了就清掉暂停、更新 <code>scope</code>。</li>
-        <li><code>clearFilter()</code> 返回时列表必须已经没有过滤，所以在同一个调用里设暂停与空 Scope，不等订阅回调。Scope 本来不起作用时不进入暂停。</li>
+        <li><code>suspendFiltering()</code> 返回时列表必须已经没有过滤，所以在同一个调用里设暂停与空 Scope，不等订阅回调。Scope 本来不起作用时不进入暂停。</li>
         <li>弹窗的每个改动都写 <code>settings.filterScope</code>，并结束暂停。</li>
         <li>行的显隐在弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。</li>
       </ul>
@@ -696,6 +696,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td class="numeric">2026-12-25</td><td>暂停时在弹窗里说明并给 Resume</td><td>暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>Accepted</td><td>用户批准，开始实现。</td></tr>
       <tr><td class="numeric">2026-12-25</td><td>实现时的可选工序：带验收；不交给 subagent，不并行</td><td>只有五步，改动都在已读过的代码里。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的</td><td>Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。</td></tr>
     </tbody>
   </table>
   </div>
