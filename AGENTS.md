@@ -357,8 +357,11 @@ the whole `TypeIndexing` product and finds the module a Swift type the SDK moved
 each module interface it generates once it has read it and generates two at a time: with `0.1.0` each service's
 SourceKitService grew to tens of GB, keeping every interface open. `0.1.0` was the first release; it needs
 swift-apinotes `0.3.0`, the first release whose Objective-C members are public.
-MachOKitExtensions is declared `from: "3.10.0"` in `RuntimeViewerCore`: `3.10.0` adds section-based
-`__chain_fixups` and cross-BSS relative offset resolution for ExclaveCore compartments, `3.9.0` adds
+MachOKitExtensions is declared `from: "3.12.0"` in `RuntimeViewerCore`: `3.12.0` is the first that marks the
+C++ method names another package inferred (`CPlusPlusVirtualFunction.isNameInferred`), which MachOKernelCache
+gives a kernel without symbols and the interface's header notes; `3.11.1` and later need MachOKit `0.55.108`.
+`3.10.0` adds section-based `__chain_fixups` and cross-BSS relative offset resolution for ExclaveCore
+compartments, `3.9.0` adds
 high-half kernel addresses, `FilesetImageLocator` and `CPlusPlusClassProviderRegistry` for kernelcache
 support, and `3.8.0` freezes a swept symbol table's offset index into the flat `SymbolRowOffsetTable` and keeps a
 single-row symbol table in one allocation, which MachOSwiftSection's compact symbol index reads (proposal 0127,
@@ -384,7 +387,8 @@ removed modules had, so it needs a MachOSwiftSection `next` from after their rem
 (`MxIris-Reverse-Engineering`, private) likewise follows `branch: "main"` in `RuntimeViewerCore` until its
 first tag, behind the independent `MachOKernelCache` trait: it unpacks Apple kernelcaches (`IMG4` / `IM4P` /
 `LZFSE` / `complzss` / `MH_FILESET`), locates this Mac's active Preboot kernelcache and recovers non-RTTI
-IOKit `OSMetaClass` hierarchies and virtual tables. MachOExclaveKit (`MxIris-Reverse-Engineering`, private)
+IOKit `OSMetaClass` hierarchies and virtual tables, naming what a kernel leaves unnamed from an installed Kernel
+Debug Kit or this Mac's own kernel (proposal `kernel-cplusplus-names`). MachOExclaveKit (`MxIris-Reverse-Engineering`, private)
 likewise follows `branch: "main"` in `RuntimeViewerCore` until its first tag, behind the independent
 `MachOExclaveKit` trait: it unpacks ExclaveCore bundles (`IMG4` / `IM4P(excl)` / `BUND`), locates host or
 offline ExclaveKit shared caches and detects encrypted `AEA1` archives. The official workspaces' lock files pin the private
