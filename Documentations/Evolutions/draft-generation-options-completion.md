@@ -189,6 +189,8 @@ case number(Number)      // keyPath, range, step; set(_:in:) clamps to the range
 | Print Export Status、Print Private Source Files | `Foundation.__JSONEncoder` | 未导出成员带 `not exported`；类型上方写着 `JSONEncoder.swift` |
 
 - **shared cache 里的框架常常没有 `not exported`**：Charts 的 160 个类型一处都没有，`swift-section interface --emit-export-status` 印整个 Charts 也是 0 处。
+- **测试**（相关套件，没有跑全套）：RuntimeViewerCore 开源配置 279 项、官方配置 194 项，RuntimeViewerPackages 40 项，命令行工具 145 项，都通过。iOS 编了共用的设置页。
+- **App 用换过版本的 swift-disassembler 编过**：官方 Debug 工作区锁着的 `28ebf041` 太旧，`next` 的交叉引用代码编不过（见 0144 的决策日志），在源码副本里换成 `a6704c31` 后通过，仓库的锁文件没动。
 - **界面没有截图核对**：设置页与弹窗只验证编得过。
 
 ## 后续项
