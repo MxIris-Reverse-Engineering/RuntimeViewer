@@ -243,11 +243,11 @@ extension MCPBridgeServer {
     /// names none.
     private func crossReferenceImagePath(imagePath: String?, imageName: String?, engine: RuntimeEngine) async throws -> String? {
         guard imagePath != nil || imageName != nil else { return nil }
-        return try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: nil, engine: engine).sorted().first
+        return try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: nil, engine: engine).first
     }
 
     private func crossReferenceType(named typeName: String, imagePath: String?, selectedImagePath: String?, engine: RuntimeEngine) async throws -> RuntimeObject? {
-        for path in try await resolveImagePaths(requestImagePath: imagePath, requestImageName: nil, selectedImagePath: selectedImagePath, engine: engine).sorted() {
+        for path in try await resolveImagePaths(requestImagePath: imagePath, requestImageName: nil, selectedImagePath: selectedImagePath, engine: engine) {
             if let object = findObject(named: typeName, in: try await engine.objects(in: path)) { return object }
         }
         return nil

@@ -96,7 +96,9 @@ let package = Package(
             ]
         ),
         .package(path: "../RuntimeViewerPackages"),
-        .package(url: "https://github.com/Cocoanetics/SwiftMCP", from: "1.9.0", traits: ["Server", "Client", "OpenAPI"]),
+        // 1.10.0 is the first release with `HTTPSSETransport.allowedOrigins`, which keeps web pages
+        // off the server (`MCPService.startTransport(on:for:)`).
+        .package(url: "https://github.com/Cocoanetics/SwiftMCP", from: "1.10.0", traits: ["Server", "Client", "OpenAPI"]),
         // Private: only the SwiftDisassembler trait reaches it, the same
         // dependency RuntimeViewerCore declares.
         .package(

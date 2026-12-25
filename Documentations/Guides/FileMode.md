@@ -9,7 +9,7 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 Excl
 - **能打开**：薄或胖的 Mach-O 文件（胖文件按 arm64e、arm64、x86_64 的顺序取本机优先的切片）；`.app`、
   `.framework`、`.kext` 等包（主程序排第一）；文件夹，即不是包的目录，`.xcframework`、`.xcarchive` 与没有主程序的包也按文件夹
   打开；dyld shared cache 的主文件（选子缓存或符号文件也行，会换成主文件，子缓存自动带上）；官方构建还支持压缩（`IMG4` / `IM4P` / `LZFSE` / `complzss`）或未压缩的 `MH_FILESET` kernelcache（`com.apple.kernel` 置顶，然后是带插件的扩展，如 `IOUSBHostFamily.kext` 下是它自己的镜像与插件，其余按 kext bundle ID 平铺；文件没记扩展原路径时全部平铺），以及未加密的 ExclaveCore 固件包（`exclavecore_bundle.*.im4p` / `IMG4` / `IM4P` 或裸 `BUND`，侧栏按 `SYSTEM`（如 `kernel`）与 `APP`（`hib_server`、`pmm_exclave`、`roottask`、`sharedcache` 等）两层展示各隔室并按需懒加载）。
-- **包和文件夹列出什么**：它和所有子目录里——包括其中的 App 与框架——的可执行文件、动态库与插件，按路径排序。不列
+- **包和文件夹列出什么**：它和所有子目录里——包括其中的 App 与框架——的可执行文件、动态库、插件与内核扩展，按路径排序。不列
   `.o` 目标文件和 dSYM 里的调试符号文件（读不出类），也不列小于 4 KB 的文件和符号链接（框架的 `Versions/Current`
   因此不会重复）。隐藏目录照样进去，SwiftPM 的 `.build` 里就是产物。
 - **从哪打开**：File › Open…、Open Recent、把文件或文件夹拖到 Dock 图标上，以及工具栏来源选择器弹出列表底部的
@@ -22,7 +22,7 @@ dyld shared cache，或（在官方构建中）一份 Apple kernelcache 或 Excl
 - **路径从打开的那一层开始**：侧栏和编辑区的 jump bar 里，文件那一组就代表打开的包或文件夹，往下列它里面的目录；
   单个二进制直接列在组下。上层目录（如 `/Volumes/…`）不显示：右键菜单的 Copy Path 拷界面上显示的这段路径，Copy Full Path 与 Show in Finder 用完整路径。侧栏的文件夹行与编辑栏路径栏的每一段也有这两项。
 - 打不开时弹出原因：认不出的文件（不是 Mach-O 文件、包、dyld cache、kernelcache 或 ExclaveCore 固件包，包里没有主程序，胖文件里没有能读的切片，
-  文件夹里一个可执行文件、动态库或插件都没有）在开窗口之前就报错；拖入未解密的 `AEA1` 加密镜像（如 IPSW 里的 `.dmg.aea`）会直接报错并提示先用 `ipsw fw aea` 解密后再打开；开源构建打开 ExclaveCore 固件包也会报错提示仅官方构建支持；后台读失败的（文件读不了、配对的 cache 打不开）
+  文件夹里一个可执行文件、动态库、插件或内核扩展都没有）在开窗口之前就报错；拖入未解密的 `AEA1` 加密镜像（如 IPSW 里的 `.dmg.aea`）会直接报错并提示先用 `ipsw fw aea` 解密后再打开；开源构建打开 ExclaveCore 固件包也会报错提示仅官方构建支持；后台读失败的（文件读不了、配对的 cache 打不开）
   在窗口上弹提示，点 OK 后窗口关掉。判断一个文件夹里有没有二进制，要遍历到第一个为止，一个很大、又一个二进制都没有的
   文件夹要走完才知道。
 

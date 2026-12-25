@@ -891,7 +891,7 @@ public actor RuntimeEngine {
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image)
-        let swiftObjects = try await swiftSection.allObjects()
+        let swiftObjects = try await swiftSection.listedObjects()
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
@@ -1735,7 +1735,7 @@ extension RuntimeEngine {
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image, progressContinuation: continuation)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image, progressContinuation: continuation)
-        let swiftObjects = try await swiftSection.allObjects()
+        let swiftObjects = try await swiftSection.listedObjects()
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }

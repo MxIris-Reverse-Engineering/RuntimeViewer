@@ -197,7 +197,7 @@ public actor MCPBridgeServer {
     /// another module — the interface of each Swift extension and conformance entry of that name
     /// follows the first entry's.
     /// Providing imagePath or imageName restricts the search and is significantly faster;
-    /// omitting both searches all previously loaded images.
+    /// omitting both searches the image open in the window first, then every other loaded image.
     /// Use searchTypes first if you are unsure of the exact type name or image.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter typeName: Exact type name — matches against both internal name and display name
@@ -256,7 +256,8 @@ public actor MCPBridgeServer {
     }
 
     /// Lists all runtime types in an image.
-    /// WARNING: omitting both imagePath and imageName enumerates every type across all loaded images —
+    /// Omitting both imagePath and imageName lists the image open in the window.
+    /// WARNING: with no image open in the window either, it enumerates every type across all loaded images —
     /// this can produce an extremely large response. Always provide imagePath or imageName when possible.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter imagePath: Full path of the image to list types from. Mutually exclusive with imageName.
@@ -265,7 +266,7 @@ public actor MCPBridgeServer {
     func listTypes(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil) async throws -> MCPListTypesResponse {
         let context = try await documentProvider.documentContext(forIdentifier: windowIdentifier)
         let engine = context.runtimeEngine
-        let resolvedPaths = try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: context.selectedImageNode?.path, engine: engine)
+        let resolvedPaths = try await resolveImagePaths(requestImagePath: imagePath, requestImageName: imageName, selectedImagePath: context.selectedImageNode?.path, unnamedImageScope: .selectedImage, engine: engine)
 
         var objectLoadErrors: [(path: String, error: String)] = []
 
@@ -300,7 +301,7 @@ public actor MCPBridgeServer {
         }
 
         if allTypes.isEmpty {
-            let scope = imagePath ?? imageName ?? "all loaded images"
+            let scope = imagePath ?? imageName ?? context.selectedImageNode?.path ?? "all loaded images"
             throw MCPBridgeError.noTypesFound(scope: scope)
         }
 
@@ -309,7 +310,8 @@ public actor MCPBridgeServer {
 
     /// Searches for runtime types by name using case-insensitive substring matching.
     /// Returns each match with its display name, kind, full image path, and image name.
-    /// This is the preferred way to locate a type when you do not know its exact name or image.
+    /// This is the preferred way to locate a type when you do not know its exact name or image:
+    /// omitting both imagePath and imageName searches all loaded images.
     /// Throws an error if the specified image is not loaded or if no types match the query.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter query: Case-insensitive substring to match against type names
@@ -535,12 +537,22 @@ public actor MCPBridgeServer {
 
     // MARK: - Private Helpers
 
+    /// What a call that names no image reads.
+    enum UnnamedImageScope {
+        /// Every image the engine has indexed, the one the window's sidebar is in first.
+        case everyIndexedImage
+        /// The image the window's sidebar is in; every indexed image while it is in none.
+        case selectedImage
+    }
+
+    /// The images a call reads, in the order it reads them.
     func resolveImagePaths(
         requestImagePath: String?,
         requestImageName: String?,
         selectedImagePath: String?,
+        unnamedImageScope: UnnamedImageScope = .everyIndexedImage,
         engine: RuntimeEngine
-    ) async throws -> Set<String> {
+    ) async throws -> [String] {
         if let imagePath = requestImagePath {
             let isLoaded: Bool
             do {
@@ -562,7 +574,7 @@ public actor MCPBridgeServer {
             // First check already-loaded images by short name
             let paths = await resolveImageName(imageName, engine: engine)
             if !paths.isEmpty {
-                return paths
+                return paths.sorted()
             }
             // Resolve full path from dyld image list
             let fullPath = await resolveImageNameFromImageList(imageName, engine: engine)
@@ -594,16 +606,29 @@ public actor MCPBridgeServer {
             if retryPaths.isEmpty {
                 throw MCPBridgeError.imageNotFound(name: imageName)
             }
-            return retryPaths
+            return retryPaths.sorted()
         }
-        if let selectedImagePath {
+        if let selectedImagePath, unnamedImageScope == .selectedImage {
             return [selectedImagePath]
         }
-        let loadedPaths = await engine.loadedImagePaths
-        if loadedPaths.isEmpty {
-            throw MCPBridgeError.noImagesLoaded
+        let indexedPaths = await Self.indexedImagePaths(of: engine)
+        guard let selectedImagePath else {
+            guard !indexedPaths.isEmpty else { throw MCPBridgeError.noImagesLoaded }
+            return indexedPaths
         }
-        return loadedPaths
+        // The engine spells an iOS Simulator's image with the simulator's root, the sidebar without.
+        let canonicalSelectedImagePath = engine.canonicalImagePath(selectedImagePath)
+        return [selectedImagePath] + indexedPaths.filter { $0 != canonicalSelectedImagePath }
+    }
+
+    /// Every image the engine has indexed, by path. The process serving the engine is asked:
+    /// `loadedImagePaths` is what this process loaded itself, which is nothing for an engine served
+    /// by another one, My Mac's included. It stands in where the other process cannot say.
+    private static func indexedImagePaths(of engine: RuntimeEngine) async -> [String] {
+        if let indexedPaths = try? await engine.indexedImagePathList() {
+            return indexedPaths.sorted()
+        }
+        return await engine.loadedImagePaths.sorted()
     }
 
     private func resolveImageNameFromImageList(_ imageName: String, engine: RuntimeEngine) async -> String? {

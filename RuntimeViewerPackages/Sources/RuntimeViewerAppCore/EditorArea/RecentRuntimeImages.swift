@@ -179,9 +179,9 @@ struct RecentRuntimeImages: Hashable, Sendable {
         }
 
         /// Whether the image may still hold `object`: `false` only when its tree does not name it.
-        /// A specialization of a generic type always may: the engine lists the specializations made
-        /// before it first listed the image and none made since, so its tree cannot tell. One made
-        /// in an earlier run is gone, which opening it finds out.
+        /// A specialization of a generic type always may: the page reads an image's objects once, and
+        /// one made since is not among them. One made in an earlier run is gone, which opening it
+        /// finds out.
         func mayHold(_ object: RuntimeObject) -> Bool {
             object.properties.contains(.isSpecialized) || identities.contains(Identity(object))
         }

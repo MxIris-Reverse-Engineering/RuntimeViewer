@@ -42,6 +42,8 @@ When it succeeds, the sheet closes and the process appears in the runtime source
 the app; a process of this Mac is listed under this Mac's name. Switch a window to it to browse what
 it has loaded; see [Runtime Sources](Runtime-Sources).
 
+Attaching to a process of this Mac that is attached already changes nothing: it keeps the one source it has.
+
 What you can attach to:
 
 - macOS apps and processes, system apps included.
