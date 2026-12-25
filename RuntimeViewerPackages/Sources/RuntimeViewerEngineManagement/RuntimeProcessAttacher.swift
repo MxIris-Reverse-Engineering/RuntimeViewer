@@ -90,7 +90,8 @@ public final class RuntimeProcessAttacher {
     ///     (rapportd and friends) that deny mach-lookup without carrying
     ///     `com.apple.security.app-sandbox`.
     ///   - environmentProbe: The target's environment, read for `SIMULATOR_UDID`.
-    ///   - peerAnswerProbe: Whether the process an engine is attached to answers it.
+    ///   - peerAnswerProbe: Whether the process an engine is attached to answers it; asks the
+    ///     process when `nil`.
     public init(
         engineManager: RuntimeEngineManager,
         injectClient: RuntimeInjectClient,
@@ -100,15 +101,15 @@ public final class RuntimeProcessAttacher {
         environmentProbe: @escaping @Sendable (pid_t) -> [String: String]? = { processIdentifier in
             ProcessEnvironmentProbe.environment(ofProcess: processIdentifier)
         },
-        peerAnswerProbe: @escaping @MainActor (RuntimeEngine) async -> Bool = { engine in
-            await RuntimeEngineManager.pollUntilPeerAnswers(engine: engine, timeout: 10)
-        }
+        peerAnswerProbe: (@MainActor (RuntimeEngine) async -> Bool)? = nil
     ) {
         self.engineManager = engineManager
         self.injectClient = injectClient
         self.sandboxProbe = sandboxProbe
         self.environmentProbe = environmentProbe
-        self.peerAnswerProbe = peerAnswerProbe
+        self.peerAnswerProbe = peerAnswerProbe ?? { engine in
+            await RuntimeEngineManager.pollUntilPeerAnswers(engine: engine, timeout: 10)
+        }
     }
 
     // MARK: - Attach
@@ -130,6 +131,8 @@ public final class RuntimeProcessAttacher {
     public func attach(_ target: Target, progress: (@MainActor (Phase) -> Void)? = nil) async throws -> Outcome {
         for attachedEngine in attachedEngines(for: target) {
             guard await peerAnswerProbe(attachedEngine) else {
+                // A cancelled probe says no as well, of an engine nothing is wrong with.
+                try Task.checkCancellation()
                 #log(.info, "The engine attached to process \(target.processIdentifier, privacy: .public) does not answer; attaching anew")
                 engineManager.terminateRuntimeEngine(for: attachedEngine.source)
                 // Awaited: a socket engine listens on a port worked out from the process identifier,
