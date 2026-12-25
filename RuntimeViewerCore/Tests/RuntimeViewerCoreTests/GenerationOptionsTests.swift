@@ -294,6 +294,9 @@ struct GenerationOptionsTests {
         #expect(mcp.swiftInterfaceOptions.printEnumLayout == true)
         #expect(mcp.swiftInterfaceOptions.synthesizeOpaqueType == true)
 
+        // C++ addresses, which nothing but this option prints
+        #expect(mcp.cPlusPlusInterfaceOptions.printMemberAddress == true)
+
         // Every declaration, exported or not
         #expect(mcp.objcHeaderOptions.printExportedDeclarationsOnly == false)
         #expect(mcp.swiftInterfaceOptions.printExportedDeclarationsOnly == false)
@@ -304,9 +307,29 @@ struct GenerationOptionsTests {
         let options = RuntimeObjectInterface.GenerationOptions()
         #expect(options.objcHeaderOptions == .default)
         #expect(options.swiftInterfaceOptions == .default)
+        #expect(options.cPlusPlusInterfaceOptions == .default)
         #expect(options.transformer == .default)
         #expect(options.marksCommentStructure == false)
         #expect(RuntimeObjectInterface.GenerationOptions.mcp.marksCommentStructure == false)
+    }
+
+    /// Options saved, or sent by a peer, from before the C++ options and the Swift options that came
+    /// with them (proposal `generation-options-completion`). The Objective-C IMP address option used
+    /// to decide the C++ addresses; it does not carry over.
+    @Test("options from before the C++ options decode with every one of them printing as it did, and C++ addresses off")
+    func optionsFromBeforeTheCPlusPlusOptionsDecodeWithDefaults() throws {
+        let olderOptions = Data(#"{"objcHeaderOptions":{"addMethodIMPAddressComments":true},"swiftInterfaceOptions":{"breaksLongTypes":true,"maximumLineWidth":120}}"#.utf8)
+        let decodedOptions = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: olderOptions)
+        #expect(decodedOptions.cPlusPlusInterfaceOptions.printMemberAddress == false)
+        #expect(decodedOptions.objcHeaderOptions.addMethodIMPAddressComments == true)
+        let swiftOptions = decodedOptions.swiftInterfaceOptions
+        #expect(swiftOptions.maximumLineWidth == 120)
+        #expect(swiftOptions.printExportStatus == false)
+        #expect(swiftOptions.printPrivateDeclarationSourceFiles == false)
+        #expect(swiftOptions.resolvesMovedTypeModules == false)
+        #expect(swiftOptions.usesModuleSelectors == false)
+        #expect(swiftOptions.usesExistentialAny == true)
+        #expect(swiftOptions.protocolRequirementPlacement == .protocolWhereClause)
     }
 
     /// The options a peer that predates the comment structure sends with its
@@ -332,5 +355,6 @@ struct GenerationOptionsTests {
         let decoded = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: data)
         #expect(decoded.objcHeaderOptions == original.objcHeaderOptions)
         #expect(decoded.swiftInterfaceOptions == original.swiftInterfaceOptions)
+        #expect(decoded.cPlusPlusInterfaceOptions == original.cPlusPlusInterfaceOptions)
     }
 }

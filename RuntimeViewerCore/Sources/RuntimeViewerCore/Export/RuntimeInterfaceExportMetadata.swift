@@ -44,6 +44,8 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
     struct DumpOptionsInfo: Codable, Sendable {
         let objcHeaderOptions: [DumpOptionInfo]
         let swiftInterfaceOptions: [DumpOptionInfo]
+        /// `nil` when the export did not ask for C++ objects.
+        var cPlusPlusInterfaceOptions: [DumpOptionInfo]? = nil
         let transformerOptions: [DumpOptionInfo]
     }
 
@@ -86,7 +88,7 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
                 cPlusPlusInterfaceCount: configuration.includesCPlusPlusObjects ? cPlusPlusInterfaceCount : nil,
                 succeeded: succeeded,
                 failed: failed,
-                dumpOptions: .describe(configuration.generationOptions)
+                dumpOptions: .describe(configuration.generationOptions, includesCPlusPlusObjects: configuration.includesCPlusPlusObjects)
             ),
             license: .standard
         )
@@ -152,6 +154,9 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
 
         appendOptionSection("Objective-C Header Options", export.dumpOptions.objcHeaderOptions, to: &lines)
         appendOptionSection("Swift Interface Options", export.dumpOptions.swiftInterfaceOptions, to: &lines)
+        if let cPlusPlusInterfaceOptions = export.dumpOptions.cPlusPlusInterfaceOptions {
+            appendOptionSection("C++ Interface Options", cPlusPlusInterfaceOptions, to: &lines)
+        }
         appendOptionSection("Transformer Options", export.dumpOptions.transformerOptions, to: &lines)
 
         lines += [
@@ -167,10 +172,11 @@ struct RuntimeInterfaceExportMetadata: Codable, Sendable {
 }
 
 extension RuntimeInterfaceExportMetadata.DumpOptionsInfo {
-    static func describe(_ options: RuntimeObjectInterface.GenerationOptions) -> Self {
+    static func describe(_ options: RuntimeObjectInterface.GenerationOptions, includesCPlusPlusObjects: Bool) -> Self {
         .init(
             objcHeaderOptions: describe(options.objcHeaderOptions),
             swiftInterfaceOptions: describe(options.swiftInterfaceOptions),
+            cPlusPlusInterfaceOptions: includesCPlusPlusObjects ? describe(options.cPlusPlusInterfaceOptions) : nil,
             transformerOptions: describe(options.transformer)
         )
     }
@@ -282,10 +288,50 @@ extension RuntimeInterfaceExportMetadata.DumpOptionsInfo {
                 options.breaksLongTypes,
                 "Breaks a type that runs past \(options.maximumLineWidth) columns, not counting indentation, over several lines at its brackets."
             ),
+            option(
+                "Print export status",
+                options.printExportStatus,
+                "Adds a comment to generated Swift members the image does not export."
+            ),
+            option(
+                "Print private source files",
+                options.printPrivateDeclarationSourceFiles,
+                "Adds a comment naming the source file of each private Swift declaration, where it can be recovered."
+            ),
+            option(
+                "Resolve moved type modules",
+                options.resolvesMovedTypeModules,
+                "Prints a Swift type the SDK moved between modules under the module that declares it now."
+            ),
+            option(
+                "Use module selectors",
+                options.usesModuleSelectors,
+                "Qualifies names with module selectors (`Swift::Int`) in generated Swift interfaces."
+            ),
+            option(
+                "Use existential any",
+                options.usesExistentialAny,
+                "Spells existential types with the `any` keyword in generated Swift interfaces."
+            ),
+            .init(
+                name: "Protocol requirements",
+                value: options.protocolRequirementPlacement.displayName,
+                description: "Controls where requirements about a protocol's associated types are printed."
+            ),
             .init(
                 name: "Member sort order",
                 value: options.memberSortOrder.displayName,
                 description: "Controls how members are ordered in generated Swift interfaces."
+            )
+        ]
+    }
+
+    private static func describe(_ options: CPlusPlusGenerationOptions) -> [RuntimeInterfaceExportMetadata.DumpOptionInfo] {
+        [
+            option(
+                "Print member addresses",
+                options.printMemberAddress,
+                "Adds address comments to generated C++ functions, variables and virtual functions, and to each class's typeinfo and vtable."
             )
         ]
     }
@@ -577,6 +623,17 @@ private extension SwiftGenerationOptions.MemberSortOrder {
             return "By category"
         case .byOffset:
             return "By offset"
+        }
+    }
+}
+
+private extension SwiftGenerationOptions.ProtocolRequirementPlacement {
+    var displayName: String {
+        switch self {
+        case .protocolWhereClause:
+            return "In the protocol's where clause"
+        case .associatedTypes:
+            return "On the associated types"
         }
     }
 }

@@ -120,6 +120,9 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `updateConfiguration(using:transformer:marksCommentStructure:)`.
     private var isOpaqueTypeResolverRegistered = false
 
+    /// Whether `printer` names the source files of private declarations.
+    private var isPrivateDeclarationSourceFileProviderInstalled = false
+
     /// How many times `updateConfiguration` has handed `printer` a new
     /// configuration, and registered the opaque type resolver with it. Read
     /// by tests: an update that changes nothing does neither.
@@ -144,6 +147,11 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// platform an SDK covers.
     private nonisolated let typeIndexPlatformName: String?
 
+    /// The version of the SDK this image was built with
+    /// (`RuntimeTypeNames.builtSDKVersion(of:)`), which decides whether a type
+    /// the SDK moved had moved already.
+    private nonisolated let builtSDKVersion: OperatingSystemVersion?
+
     /// The install paths of the images this one links, whose SDK modules the
     /// type index indexes for it.
     private nonisolated let linkedImagePaths: [String]
@@ -153,6 +161,10 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// generation re-registers it and drops the printed interfaces, which
     /// carry the names the old one resolved.
     private var registeredTypeNameResolverGeneration: Int?
+
+    /// The type index generation `printer` holds a moved-type module resolver
+    /// of; `nil` without one.
+    private var registeredMovedTypeModuleResolverGeneration: Int?
 
     /// The same for `corpusPrinter`, which is rebuilt for a new generation.
     private var corpusPrinterTypeNameResolverGeneration: Int?
@@ -268,6 +280,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         self.privateDiscriminatorSourceFileIndex = Reading.makePrivateDiscriminatorSourceFileIndex(indexer: indexer.upstream)
         self.printer = .init(configuration: .init(), eventHandlers: [], in: machO)
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
+        self.builtSDKVersion = RuntimeTypeNames.builtSDKVersion(of: machO)
         self.linkedImagePaths = machO.dependencies.map(\.dylib.name)
         // `prepare()` runs the upstream extraction and then builds the
         // relationship reverse tables — that work now lives in
@@ -2013,6 +2026,12 @@ extension RuntimeSwiftSection {
             if options.waitsForTypeIndex {
                 await typeIndexBatch?.value
             }
+        } else if options.swiftInterfaceOptions.resolvesMovedTypeModules {
+            // The modules' declarations are in the SDK's text, so no module's interface is generated.
+            let typeIndexBatch = requestTypeIndex(indexesLinkedModules: false)
+            if options.waitsForTypeIndex {
+                await typeIndexBatch?.value
+            }
         }
         try await updateConfiguration(
             using: options.swiftInterfaceOptions,
@@ -2073,17 +2092,32 @@ extension RuntimeSwiftSection {
             importedInterfaceByObject.removeAll()
         }
 
+        if options.printPrivateDeclarationSourceFiles != isPrivateDeclarationSourceFileProviderInstalled {
+            // Asked while printing, one declaration at a time, rather than searching the whole image
+            // first as `swift-section interface` does: an interface shows a few of its discriminators,
+            // and searching all of SwiftUI's takes most of a minute.
+            printer.setPrivateDeclarationSourceFileProvider(options.printPrivateDeclarationSourceFiles ? privateDiscriminatorSourceFileIndex : nil)
+            isPrivateDeclarationSourceFileProviderInstalled = options.printPrivateDeclarationSourceFiles
+            #log(.debug, "Private declaration source files changed, clearing interface cache")
+            interfaceByObject.removeAll()
+            importedInterfaceByObject.removeAll()
+        }
+
         // The printer keeps every resolver it is given and asks each in turn,
         // and can only drop them all at once. So the list is rebuilt whole
         // when what it should hold changes — the opaque type resolver when
-        // its option turns on or off, the type-name resolver when its option
-        // does or the type index finishes a batch — and left alone otherwise:
+        // its option turns on or off, the type-name and moved-type resolvers
+        // when their options do or the type index finishes a batch — and left alone otherwise:
         // registering once per update stacked a copy for every interface
         // printed, and dropping all for the opaque option took the type-name
         // resolver with it.
         let typeNameResolution = await currentTypeNameResolution(isEnabled: options.resolvesImportedTypeNames)
         let typeNameResolverGeneration = typeNameResolution?.generation
-        if options.resolvesOpaqueTypes != isOpaqueTypeResolverRegistered || typeNameResolverGeneration != registeredTypeNameResolverGeneration {
+        let movedTypeModuleResolution = await currentMovedTypeModuleResolution(isEnabled: options.resolvesMovedTypeModules)
+        let movedTypeModuleResolverGeneration = movedTypeModuleResolution?.generation
+        if options.resolvesOpaqueTypes != isOpaqueTypeResolverRegistered
+            || typeNameResolverGeneration != registeredTypeNameResolverGeneration
+            || movedTypeModuleResolverGeneration != registeredMovedTypeModuleResolverGeneration {
             printer.removeAllTypeNameResolvers()
             if options.resolvesOpaqueTypes {
                 printer.addTypeNameResolver(SwiftInterfaceBuilderOpaqueTypeProvider(machO: machO))
@@ -2092,9 +2126,14 @@ extension RuntimeSwiftSection {
             if let typeNameResolution {
                 printer.addTypeNameResolver(typeNameResolution.resolver)
             }
+            if let movedTypeModuleResolution {
+                printer.addTypeNameResolver(movedTypeModuleResolution.resolver)
+            }
             isOpaqueTypeResolverRegistered = options.resolvesOpaqueTypes
-            if typeNameResolverGeneration != registeredTypeNameResolverGeneration {
+            if typeNameResolverGeneration != registeredTypeNameResolverGeneration
+                || movedTypeModuleResolverGeneration != registeredMovedTypeModuleResolverGeneration {
                 registeredTypeNameResolverGeneration = typeNameResolverGeneration
+                registeredMovedTypeModuleResolverGeneration = movedTypeModuleResolverGeneration
                 #log(.debug, "Type-name resolution changed, clearing interface cache")
                 interfaceByObject.removeAll()
                 importedInterfaceByObject.removeAll()
@@ -2107,8 +2146,12 @@ extension RuntimeSwiftSection {
     /// Asks the process's type index for this image's platform, the modules
     /// it links and its own Objective-C metadata, and returns the batch that
     /// finishes with them. `nil` where the index does not run.
+    ///
+    /// Without `indexesLinkedModules` it asks for the platform alone: which
+    /// module declares a type the SDK moved comes with the platform's first
+    /// batch, and needs no module's generated interface.
     @discardableResult
-    func requestTypeIndex() -> Task<Void, Never>? {
+    func requestTypeIndex(indexesLinkedModules: Bool = true) -> Task<Void, Never>? {
         #if os(macOS)
         guard #available(macOS 13.0, *),
               let typeIndexPlatformName,
@@ -2116,8 +2159,8 @@ extension RuntimeSwiftSection {
         else { return nil }
         let request = RuntimeTypeIndexRequest(
             platform: platform,
-            moduleNames: Set(linkedImagePaths.map(TypeDatabase.moduleName(forImagePath:))),
-            metadataSources: [ObjCDeclaredTypeNames(machO: machO, imagePath: imagePath)]
+            moduleNames: indexesLinkedModules ? Set(linkedImagePaths.map(TypeDatabase.moduleName(forImagePath:))) : [],
+            metadataSources: indexesLinkedModules ? [ObjCDeclaredTypeNames(machO: machO, imagePath: imagePath)] : []
         )
         let requestedBatch = Task { await RuntimeTypeIndex.process.request(request) }
         return Task { await requestedBatch.value?.value }
@@ -2136,6 +2179,25 @@ extension RuntimeSwiftSection {
               let typeIndexPlatformName,
               let platform = SDKPlatform(rawValue: typeIndexPlatformName),
               let resolution = await RuntimeTypeIndex.process.resolution(for: platform)
+        else { return nil }
+        return (resolution.resolver, resolution.generation)
+        #else
+        return nil
+        #endif
+    }
+
+    /// The resolver that says which module declares a type the SDK moved now,
+    /// and the generation it stands for; `nil` when `isEnabled` is off, the
+    /// type index has nothing for this image's platform yet, or the image does
+    /// not say which SDK it was built with.
+    private func currentMovedTypeModuleResolution(isEnabled: Bool) async -> (resolver: any TypeNameResolving, generation: Int)? {
+        #if os(macOS)
+        guard isEnabled,
+              #available(macOS 13.0, *),
+              let typeIndexPlatformName,
+              let platform = SDKPlatform(rawValue: typeIndexPlatformName),
+              let builtSDKVersion,
+              let resolution = await RuntimeTypeIndex.process.movedTypeModuleResolution(for: platform, builtSDKVersion: builtSDKVersion)
         else { return nil }
         return (resolution.resolver, resolution.generation)
         #else
@@ -2167,10 +2229,17 @@ extension RuntimeSwiftSection {
             enumLayoutCaseTransformer: oldConfiguration.enumLayoutCaseTransformer,
         )
         newConfiguration.applySwitches(of: options)
-        // The display's alone: the Find corpus prints Swift names whatever this option says.
+        // The display's alone: the Find corpus prints the default form whatever these options say.
         newConfiguration.cImportedTypeNameSpelling = switch options.cImportedTypeNameSpelling {
         case .swiftName: .swiftName
         case .cName: .cName
+        }
+        newConfiguration.printExportStatus = options.printExportStatus
+        newConfiguration.usesModuleSelectors = options.usesModuleSelectors
+        newConfiguration.usesExistentialAny = options.usesExistentialAny
+        newConfiguration.protocolRequirementPlacement = switch options.protocolRequirementPlacement {
+        case .protocolWhereClause: .protocolWhereClause
+        case .associatedTypes: .associatedTypes
         }
         newConfiguration.staticLayoutDependencyResolution = factory.staticLayoutDependencyResolution(forImageAt: imagePath)
 

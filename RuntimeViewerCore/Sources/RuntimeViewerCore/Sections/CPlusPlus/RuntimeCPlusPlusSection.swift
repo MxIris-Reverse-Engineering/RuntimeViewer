@@ -381,7 +381,7 @@ actor RuntimeCPlusPlusSection<Reading: RuntimeImageReading>: RuntimeCPlusPlusSec
             #log(.default, "No C++ object named \(object.name, privacy: .public) in \(self.imagePath, privacy: .public)")
             throw Error.invalidRuntimeObject
         }
-        let printer = CPlusPlusInterfacePrinter(showsAddresses: options.objcHeaderOptions.addMethodIMPAddressComments)
+        let printer = CPlusPlusInterfacePrinter(showsAddresses: options.cPlusPlusInterfaceOptions.printMemberAddress)
         let interfaceString: SemanticString = switch listedObject.kind {
         case .cPlusPlus(.class):
             printer.interface(of: classDeclaration(of: listedObject, dataMembers: dataMembers))
