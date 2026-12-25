@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - Filter Scope 的全局设定，镜像可逐项覆盖</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> Filter Scope 的全局设定，镜像可逐项覆盖</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-accepted">Accepted</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-filter-scope-global.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">动机与调研</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>侧栏对象列表的 Filter Scope 多出一份全局设定，在设置窗口新的 Filter Scope 页里改，默认什么都不过滤。每个镜像可以逐项覆盖它：没动过的项跟着全局走，覆盖过的项在侧栏弹窗里加粗并带还原按钮，设置页列出所有覆盖。Reveal in Sidebar Navigator 遇到被 Scope 挡住的对象时只临时放开这一页，不再改存下来的设定。书签页不再按 Filter Scope 过滤。</p>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <ol>
+    <li><strong>全局设定</strong>：设置窗口在 Generation Options 之后加一页 Filter Scope（仅 macOS），内容与侧栏弹窗相同。默认什么都不过滤，升级后没有变化。</li>
+    <li><strong>逐项覆盖</strong>：一项是一个种类要不要列出，或一个属性取 Any / Only / Exclude。镜像生效的 Scope = 全局，再把它覆盖的项换成自己的值。
+      <ul>
+        <li>改一项，值与全局不同就记成覆盖，改回相同就去掉，一项不剩就删掉整条。</li>
+        <li>全局改了，没覆盖的项跟着变，覆盖过的项不动，即使两者恰好同值。</li>
+        <li>覆盖可以比全局更宽：全局 Exclude 的属性，镜像可以覆盖成 Any。</li>
+      </ul>
+    </li>
+    <li><strong>侧栏弹窗</strong>：显示这个镜像生效的 Scope。被覆盖的行加粗并带还原按钮；分组里任一种类被覆盖，组标题也加粗，可还原整组。Reset 换成 Revert All 与 Global Scope…。有约束或被覆盖的属性行一律显示。</li>
+    <li><strong>按钮高亮</strong>：只要列表此刻被 Scope 收窄就用强调色，不分来自全局还是覆盖。</li>
+    <li><strong>Reveal 只临时放开</strong>：这一页暂停过滤、列出全部对象，全局与覆盖都不动。点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了、或重新进入镜像，过滤都恢复。</li>
+    <li><strong>书签页不过滤</strong>：去掉 Filter Scope 按钮，只有过滤框里有内容时才不能拖动排序。</li>
+    <li><strong>Image Overrides</strong>：设置页列出每条覆盖，可逐项还原或整条删除；一个分组的种类全部覆盖成同一个值时合成一行。</li>
+    <li><strong>存储与迁移</strong>：存进 <code>settings.json</code> 的新分支 <code>filterScope</code>。首次启动把旧文件里的每条 Scope 转成覆盖，旧文件留着不删。</li>
+  </ol>
+  <h3>非目标</h3>
+  <ul>
+    <li>iOS / visionOS 的设置页：那边的对象列表没有 Scope 按钮，过滤后既看不出也解不开。</li>
+    <li>Scope 作用到侧栏以外（Find、Open Quickly、jump bar、导出、MCP、CLI）：它是列表过滤器。</li>
+    <li>按 engine 设一层默认：三层的来源难以在弹窗里说清。</li>
+    <li>Filter Mode 与 Match Case：它们本来就对所有镜像生效。</li>
+    <li>在设置页里新建或修改覆盖的值：与 Generation Options 一致，只有窗口知道是哪个镜像。</li>
+    <li>「一个种类都不列」：模型里没有这个状态，勾掉最后一个种类照旧等于全部勾上。</li>
+  </ul>
+  <h3>没问就定的假设</h3>
+  <ul>
+    <li>镜像路径沿用侧栏节点的写法，不做规范化：只有侧栏读写 Scope，旧条目也按这个写法存。</li>
+    <li>engine 键不变，「镜像过来的同类 engine 共用一份」的缺口照旧。</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-moved"></i>移动</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 420" role="img" aria-label="What changes: before and after">
+    <rect class="group" x="10" y="10" width="400" height="400" rx="10"/>
+    <text class="group-label" x="22" y="30">Before</text>
+    <rect class="box-kept" x="30" y="46" width="360" height="44" rx="6"/><text x="40" y="64">SidebarRuntimeObjectScopeViewModel</text><text class="caption" x="40" y="81">writes the page's relay</text>
+    <rect class="box-kept" x="30" y="130" width="360" height="44" rx="6"/><text x="40" y="148">SidebarRuntimeObjectViewModel.$scope</text><text class="caption" x="40" y="165">two-way sync with the store</text>
+    <rect class="box-removed" x="30" y="214" width="360" height="44" rx="6"/><text class="strike" x="40" y="232">RuntimeObjectScopeMemory</text><text class="caption" x="40" y="249">one whole scope per engine and image</text>
+    <rect class="box-removed" x="30" y="298" width="360" height="44" rx="6"/><text class="strike" x="40" y="316">AppDefaults.runtimeObjectScopes…</text><text class="caption" x="40" y="333">AppStorage/….json, kept only for the migration</text>
+    <path class="arrow" d="M 210 90 L 210 130"/>
+    <path class="arrow" d="M 210 174 L 210 214"/>
+    <path class="arrow" d="M 210 258 L 210 298"/>
+
+    <rect class="group" x="430" y="10" width="560" height="400" rx="10"/>
+    <text class="group-label" x="442" y="30">After</text>
+    <rect class="box-changed" x="450" y="46" width="270" height="44" rx="6"/><text x="460" y="64">…ScopeViewModel (popover)</text><text class="caption" x="460" y="81">updateOverride / revert</text>
+    <rect class="box-added" x="740" y="46" width="235" height="44" rx="6"/><text x="750" y="64">FilterScopeSettingsView</text><text class="caption" x="750" y="81">edits global, lists overrides</text>
+    <rect class="box-added" x="450" y="130" width="525" height="62" rx="6"/><text x="460" y="149">Settings.filterScope (settings.json)</text><text class="caption" x="460" y="166">global: RuntimeObjectScope</text><text class="caption" x="460" y="182">imageOverrides: [ImageFilterScopeOverride]</text>
+    <rect class="box-moved" x="450" y="354" width="525" height="40" rx="6"/><text x="460" y="371">RuntimeObjectScope</text><text class="caption" x="460" y="387">RuntimeViewerAppCore to RuntimeViewerSettings</text>
+    <rect class="box-changed" x="450" y="232" width="525" height="44" rx="6"/><text x="460" y="250">SidebarRuntimeObjectViewModel.scope</text><text class="caption" x="460" y="267">derived: the image's effective scope, empty while suspended</text>
+    <rect class="box-kept" x="450" y="304" width="525" height="32" rx="6"/><text x="460" y="325">SidebarRuntimeObjectFilterPipeline</text>
+    <path class="arrow" d="M 585 90 L 585 130"/>
+    <path class="arrow" d="M 857 90 L 857 130"/>
+    <path class="arrow" d="M 712 192 L 712 232"/><text class="caption" x="722" y="216">effectiveScope(forImageAt:engineKey:)</text>
+    <path class="arrow" d="M 712 276 L 712 304"/>
+  </svg>
+  </div>
+  <p class="figure-caption">改了什么：弹窗不再写页面的 relay，改写设置里的覆盖；页面的 Scope 由设置算出。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 250" role="img" aria-label="Where the list's scope comes from">
+    <rect class="box-added" x="20" y="30" width="250" height="44" rx="6"/><text x="30" y="48">settings.filterScope</text><text class="caption" x="30" y="65">effective scope of the image</text>
+    <rect class="box-changed" x="380" y="30" width="270" height="44" rx="6"/><text x="390" y="48">scope</text><text class="caption" x="390" y="65">suspended ? empty : effective</text>
+    <rect class="box-kept" x="760" y="30" width="220" height="44" rx="6"/><text x="770" y="57">scheduleRefilter()</text>
+    <rect class="box-added" x="380" y="130" width="270" height="34" rx="6"/><text x="390" y="152">isScopeSuspended</text>
+    <rect class="box-changed" x="20" y="125" width="250" height="44" rx="6"/><text x="30" y="143">Reveal of a hidden row</text><text class="caption" x="30" y="160">sets true, stores nothing</text>
+    <rect class="box-added" x="760" y="125" width="220" height="44" rx="6"/><text x="770" y="143">Popover</text><text class="caption" x="770" y="160">Resume or any edit: false</text>
+    <rect class="box-changed" x="380" y="200" width="600" height="34" rx="6"/><text x="390" y="222">Bookmark page: appliesFilterScope is false, scope stays empty</text>
+    <path class="arrow" d="M 270 52 L 380 52"/>
+    <path class="arrow" d="M 650 52 L 760 52"/>
+    <path class="arrow" d="M 515 130 L 515 74"/>
+    <path class="arrow" d="M 270 147 L 380 147"/>
+    <path class="arrow" d="M 760 147 L 650 147"/>
+    <path class="arrow arrow-weak" d="M 200 74 L 400 130"/><text class="caption" x="312" y="98">changed: false</text>
+  </svg>
+  </div>
+  <p class="figure-caption">一页列表用的 Scope 从哪来，以及暂停怎么开始和结束。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-removed"></i>删除</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+
+  <h3>侧栏弹窗</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 480" role="img" aria-label="Scope popover, normal and suspended">
+    <rect class="group" x="10" y="10" width="485" height="460" rx="10"/>
+    <text class="group-label" x="22" y="30">Normal: two items overridden</text>
+    <rect class="box-kept" x="25" y="42" width="455" height="26" rx="6"/><text x="35" y="60">Filter Scope</text>
+    <rect class="box-added" x="25" y="74" width="455" height="26" rx="6"/><text x="35" y="92">AppKit</text><text class="caption" x="300" y="92">imageNameLabel : Label</text>
+    <text class="caption" x="25" y="122">Kind</text>
+    <rect class="box-kept" x="25" y="130" width="455" height="30" rx="6"/><text x="35" y="150">▸ ☑ Objective-C</text>
+    <rect class="box-changed" x="25" y="166" width="455" height="30" rx="6"/><text x="35" y="186" font-weight="700">▾ ⊟ Swift</text>
+    <rect class="box-added" x="440" y="170" width="34" height="22" rx="5"/><text x="450" y="186">↩</text>
+    <rect class="box-kept" x="50" y="202" width="430" height="28" rx="6"/><text x="60" y="221">☑ Class</text>
+    <rect class="box-changed" x="50" y="236" width="430" height="28" rx="6"/><text x="60" y="255" font-weight="700">☐ Class Extension</text>
+    <rect class="box-added" x="440" y="239" width="34" height="22" rx="5"/><text x="450" y="255">↩</text>
+    <text class="caption" x="25" y="286">Properties</text>
+    <rect class="box-kept" x="25" y="294" width="455" height="30" rx="6"/><text x="35" y="314">Generic</text><text class="caption" x="250" y="314">Any | Only | Exclude</text>
+    <rect class="box-changed" x="25" y="330" width="455" height="30" rx="6"/><text x="35" y="350" font-weight="700">Not Exported</text><text class="caption" x="250" y="350">Any | Only | Exclude</text>
+    <rect class="box-added" x="440" y="334" width="34" height="22" rx="5"/><text x="450" y="350">↩</text>
+    <rect class="box-added" x="25" y="384" width="120" height="32" rx="6"/><text x="45" y="405">Revert All</text>
+    <rect class="box-added" x="330" y="384" width="150" height="32" rx="6"/><text x="345" y="405">Global Scope…</text>
+    <rect class="box-removed" x="25" y="428" width="120" height="30" rx="6"/><text class="strike" x="55" y="448">Reset</text>
+
+    <rect class="group" x="505" y="10" width="485" height="190" rx="10"/>
+    <text class="group-label" x="517" y="30">Suspended by a reveal</text>
+    <rect class="box-kept" x="520" y="42" width="455" height="26" rx="6"/><text x="530" y="60">Filter Scope</text>
+    <rect class="box-added" x="520" y="74" width="455" height="26" rx="6"/><text x="530" y="92">AppKit</text>
+    <rect class="box-added" x="520" y="106" width="455" height="36" rx="6"/><text x="530" y="129">Paused to show the revealed object.</text>
+    <rect class="box-added" x="885" y="112" width="82" height="24" rx="5"/><text x="897" y="129">Resume</text>
+    <text class="caption" x="520" y="168">The rest as on the left. The scope button is not highlighted meanwhile.</text>
+
+    <rect class="group" x="505" y="215" width="485" height="150" rx="10"/>
+    <text class="group-label" x="517" y="235">Bookmark page's filter bar</text>
+    <rect class="box-kept" x="520" y="250" width="120" height="40" rx="6"/><text x="532" y="275">Filter Mode</text>
+    <rect class="box-removed" x="650" y="250" width="120" height="40" rx="6"/><text class="strike" x="662" y="275">Filter Scope</text>
+    <rect class="box-kept" x="780" y="250" width="195" height="40" rx="6"/><text x="792" y="275">filterField</text>
+    <text class="caption" x="520" y="318">Reordering is off only while the field holds a filter.</text>
+  </svg>
+  </div>
+  <p class="figure-caption">弹窗宽 300 点加边距。↩ 是还原按钮，只在被覆盖的行上出现。</p>
+
+  <div class="tree">
+  <ul>
+    <li><span class="node node-changed">SidebarRuntimeObjectScopeViewController <span class="type">: BaseViewController</span></span>
+      <ul>
+        <li><span class="node">headerStack <span class="type">: VStackView</span></span>
+          <ul>
+            <li><span class="node">titleLabel <span class="type">: Label</span></span></li>
+            <li><span class="node node-added">imageNameLabel <span class="type">: Label</span></span><span class="note">value: Output.imageName</span></li>
+            <li><span class="node node-removed">resetButton <span class="type">: NSButton</span></span></li>
+          </ul>
+        </li>
+        <li><span class="node node-added">suspensionRow <span class="type">: HStackView</span></span><span class="note">hidden unless Output.isSuspended</span>
+          <ul>
+            <li><span class="node node-added">suspensionLabel <span class="type">: Label</span></span></li>
+            <li><span class="node node-added">resumeButton <span class="type">: NSButton</span></span><span class="note">action: Input.resume</span></li>
+          </ul>
+        </li>
+        <li><span class="node">kindStack <span class="type">: VStackView</span></span>
+          <ul>
+            <li><span class="node node-changed">KindGroupRow <span class="type">: NSView</span></span><span class="note">one per KindGroup, title bold when any of its kinds is overridden</span>
+              <ul>
+                <li><span class="node">disclosureButton, headerCheckbox <span class="type">: NSButton</span></span><span class="note">action: Input.toggleGroup</span></li>
+                <li><span class="node node-added">revertButton <span class="type">: NSButton</span></span><span class="note">action: Input.revert, every kind of the group</span></li>
+                <li><span class="node node-changed">checkbox <span class="type">: NSButton</span></span><span class="note">one per kind, action: Input.toggleKind</span></li>
+                <li><span class="node node-added">revertButton <span class="type">: NSButton</span></span><span class="note">one per kind, action: Input.revert</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li><span class="node">propertyStack <span class="type">: VStackView</span></span>
+          <ul>
+            <li><span class="node node-changed">PropertyRow <span class="type">: NSView</span></span><span class="note">one per Property, action: Input.setPropertyState</span>
+              <ul>
+                <li><span class="node node-added">revertButton <span class="type">: NSButton</span></span><span class="note">action: Input.revert</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li><span class="node node-added">buttonBar <span class="type">: HStackView</span></span>
+          <ul>
+            <li><span class="node node-added">revertAllButton <span class="type">: PushButton</span></span><span class="note">enabled: Output.canRevertAll</span></li>
+            <li><span class="node node-added">globalScopeButton <span class="type">: PushButton</span></span><span class="note">action: Input.showGlobalScope</span></li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  </div>
+  <p class="figure-caption">弹窗的层级树，颜色同图例。</p>
+
+  <h3>设置窗口的 Filter Scope 页</h3>
+  <div class="figure">
+  <svg viewBox="0 0 1000 430" role="img" aria-label="Settings window, Filter Scope page">
+    <rect class="group" x="10" y="10" width="980" height="410" rx="10"/>
+    <text class="group-label" x="22" y="30">SettingsWindowController</text>
+    <rect class="box-kept" x="25" y="44" width="200" height="32" rx="6"/><text x="37" y="65">Theme</text>
+    <rect class="box-kept" x="25" y="82" width="200" height="32" rx="6"/><text x="37" y="103">Generation Options</text>
+    <rect class="box-added" x="25" y="120" width="200" height="32" rx="6"/><text x="37" y="141">Filter Scope</text>
+    <rect class="box-kept" x="25" y="158" width="200" height="32" rx="6"/><text x="37" y="179">Notifications</text>
+    <rect class="group" x="245" y="44" width="730" height="362" rx="8"/>
+    <text class="group-label" x="257" y="62">FilterScopeSettingsView : View, @AppSettings(\.filterScope)</text>
+    <text class="caption" x="260" y="86">Kind</text>
+    <rect class="box-added" x="260" y="94" width="700" height="28" rx="6"/><text x="272" y="113">▸ Objective-C</text><text x="925" y="113">☑</text>
+    <rect class="box-added" x="260" y="128" width="700" height="28" rx="6"/><text x="272" y="147">▾ Swift</text><text x="925" y="147">⊟</text>
+    <rect class="box-added" x="285" y="162" width="675" height="28" rx="6"/><text x="297" y="181">Class Extension</text><text x="925" y="181">☐</text>
+    <text class="caption" x="260" y="212">Properties</text>
+    <rect class="box-added" x="260" y="220" width="700" height="28" rx="6"/><text x="272" y="239">Not Exported</text><text class="caption" x="800" y="239">Any | Only | Exclude</text>
+    <text class="caption" x="260" y="270">Image Overrides</text>
+    <rect class="box-added" x="260" y="278" width="700" height="38" rx="6"/><text x="272" y="294">▾ AppKit</text><text class="caption" x="285" y="309">My Mac</text><text class="caption" x="770" y="301">2 overrides</text><text x="880" y="302">Remove</text>
+    <rect class="box-added" x="285" y="322" width="675" height="28" rx="6"/><text x="297" y="341">Swift Class Extension</text><text class="caption" x="810" y="341">Hidden</text><text x="925" y="341">↩</text>
+    <rect class="box-added" x="285" y="356" width="675" height="28" rx="6"/><text x="297" y="375">Not Exported</text><text class="caption" x="810" y="375">Any</text><text x="925" y="375">↩</text>
+  </svg>
+  </div>
+  <p class="figure-caption">没有覆盖时 Image Overrides 只有一行 “No image overrides the global scope.”。</p>
+  <div class="tree">
+  <ul>
+    <li><span class="node node-added">FilterScopeSettingsView <span class="type">: View</span></span><span class="note">SettingsForm</span>
+      <ul>
+        <li><span class="node node-added">Section "Kind"</span>
+          <ul><li><span class="node node-added">KindGroupRow <span class="type">: View</span></span><span class="note">DisclosureGroup + Toggle(sources:), one per KindGroup</span></li></ul>
+        </li>
+        <li><span class="node node-added">Section "Properties"</span>
+          <ul><li><span class="node node-added">Picker (.segmented)</span><span class="note">one per Property, value: global[property]</span></li></ul>
+        </li>
+        <li><span class="node node-added">Section "Image Overrides"</span>
+          <ul><li><span class="node node-added">DisclosureGroup</span><span class="note">one per ImageFilterScopeOverride, rows: entries</span></li></ul>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  </div>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <p>路径前缀：<code>Settings/</code>、<code>SettingsUI/</code>、<code>AppCore/</code> 是 <code>RuntimeViewerPackages/Sources/</code> 下的三个 target；<code>App/</code> 是 macOS App 的源码目录；<code>Tests/</code> 是 <code>RuntimeViewerPackages/Tests/</code>。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>Settings/RuntimeObjectScope.swift</code></td><td><span class="tag tag-moved">移动</span></td><td>从 AppCore 移来，加 <code>Item</code>、<code>includes(_:)</code>；步骤 2 删 <code>LenientlyDecodable</code> 遵循</td><td>设置页与存储要用它</td><td class="numeric">1、2</td></tr>
+      <tr><td><code>Settings/RuntimeObjectScope+Titles.swift</code></td><td><span class="tag tag-added">新增</span></td><td>属性与种类的标题、说明</td><td>弹窗与设置页共用一套文字</td><td class="numeric">1</td></tr>
+      <tr><td><code>Settings/Settings+FilterScopeSettings.swift</code></td><td><span class="tag tag-added">新增</span></td><td>全局、覆盖列表与解析、更新、还原、删除</td><td>规则只写一处</td><td class="numeric">1</td></tr>
+      <tr><td><code>Settings/Settings+ImageFilterScopeOverride.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一条覆盖，及供设置页列出的 <code>entries</code></td><td>同上</td><td class="numeric">1</td></tr>
+      <tr><td><code>Settings/Settings+IndexingEngineReference.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>EngineReference.init(key:)</code></td><td>旧文件只有键，设置页要显示名字</td><td class="numeric">1</td></tr>
+      <tr><td><code>Settings/Settings.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>filterScope</code>、迁移与旧文件地址</td><td>持久化与迁移</td><td class="numeric">1</td></tr>
+      <tr><td><code>Tests/RuntimeViewerSettingsTests/</code></td><td><span class="tag tag-added">新增</span></td><td><code>FilterScopeSettingsTests</code>、<code>LegacyFilterScopesMigrationTests</code>、<code>RuntimeObjectScopePersistenceTests</code>；<code>SettingsPersistenceTests</code> 加一项</td><td>见步骤 1</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/…/RuntimeObjectScopeMemory.swift</code> 与它的测试</td><td><span class="tag tag-removed">删除</span></td><td>—</td><td>由 <code>FilterScopeSettings</code> 取代</td><td class="numeric">2</td></tr>
+      <tr><td><code>AppCore/Storage/AppDefaults.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>删 <code>runtimeObjectScopesByEngineAndImagePath</code></td><td>存储搬走</td><td class="numeric">2</td></tr>
+      <tr><td><code>AppCore/…/SettingsAccess+FilterScope.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>filterScopeSettingsObservable()</code></td><td>页面与弹窗都订阅它</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>scope</code> 由设置算出；加 <code>isScopeSuspended</code>、<code>appliesFilterScope</code>；<code>clearFilter()</code> 改为暂停</td><td>按生效的 Scope 过滤；Reveal 不改设定</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectBookmarkViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td><code>appliesFilterScope</code> 返回 <code>false</code></td><td>书签页不过滤</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectScopeViewModel</code></td><td><span class="tag tag-changed">修改</span></td><td>不再泛型；读写 <code>settings.filterScope</code>；加还原、Resume、Global Scope…</td><td>弹窗编辑的是覆盖</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectRoute</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.scope</code> 改带镜像路径与暂停状态；加 <code>.dismissScope</code></td><td>弹窗自己取值；先关弹窗再开设置</td><td class="numeric">2</td></tr>
+      <tr><td><code>Settings.PageIdentifier</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>filterScope</code></td><td>弹窗要能打开这一页</td><td class="numeric">2</td></tr>
+      <tr><td>两个 App 的 <code>SidebarRuntimeObjectCoordinator</code></td><td><span class="tag tag-changed">修改</span></td><td>macOS 按新路由建弹窗与关弹窗；iOS 返回 <code>.none()</code></td><td>路由变了</td><td class="numeric">2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectViewController</code> 与书签页子类</td><td><span class="tag tag-changed">修改</span></td><td><code>showsFilterScopeItem</code></td><td>书签页去掉按钮</td><td class="numeric">2</td></tr>
+      <tr><td><code>Tests/RuntimeViewerAppCoreTests/</code></td><td><span class="tag tag-changed">修改</span></td><td><code>SidebarRuntimeObjectFilterScopeTests</code>（改名）、<code>SidebarRuntimeObjectScopeViewModelTests</code>（新增），其余套件跟着类型搬家</td><td>见步骤 2</td><td class="numeric">1、2</td></tr>
+      <tr><td><code>SidebarRuntimeObjectScopeViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>标题区、暂停说明、加粗与还原按钮、底部两个按钮</td><td>见界面原型图</td><td class="numeric">3</td></tr>
+      <tr><td><code>SettingsUI/Components/FilterScopeSettingsView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>Kind、Properties、Image Overrides 三部分</td><td>设置页</td><td class="numeric">4</td></tr>
+      <tr><td><code>SettingsUI/SettingsWindowController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>注册新页，图标 <code>slider.horizontal.3</code></td><td>图标与侧栏按钮一致</td><td class="numeric">4</td></tr>
+      <tr><td>根 <code>AGENTS.md</code>、iOS 的 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <h3>用户可见变化</h3>
+  <ul>
+    <li>新增 Settings › Filter Scope 一页，以及弹窗里的加粗、还原、镜像名、Revert All、Global Scope…、暂停说明与 Resume。</li>
+    <li>Reset 换成 Revert All：全局为空时效果相同；全局不为空时它回到全局，不是「全部列出」。想全部列出，把有约束的项改成 Any 或勾上。</li>
+    <li>Reveal 不再清掉存下来的 Scope，重新进入镜像后过滤恢复。</li>
+    <li>书签页过滤栏的 Filter Scope 按钮移除，过滤框与 Filter Mode 仍可用。</li>
+  </ul>
+  <h3>可发现性</h3>
+  <p>全局默认为空，升级后不改变任何列表。入口是设置页与弹窗底部的 Global Scope…。全局生效时每个镜像的按钮都会高亮，对象不见了能看出原因。</p>
+  <h3>数据与配置兼容</h3>
+  <ul>
+    <li>旧文件的每条 Scope 转成覆盖，生效结果不变；读不出的条目丢弃，那个镜像回到全局。</li>
+    <li>旧文件留着。降级后旧版本保存设置会丢掉 <code>filterScope</code>，再升级时不会重新迁移，要重设。</li>
+    <li>Debug 版与正式版原来共用一份 Scope，此后各存各的，各自迁移一次。</li>
+  </ul>
+  <h3>平台</h3>
+  <p>最低版本不变。iOS / visionOS 编译同一份代码，但没有入口，行为不变。</p>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>模型、存储与迁移</strong>（依赖：无）。验收：<code>RuntimeViewerSettingsTests</code> 退出码 0；用本机旧文件的副本迁移，得到 1 条覆盖，含 Defined in Swift 的 Exclude。</li>
+    <li><strong>侧栏页面、弹窗 ViewModel 与路由</strong>（依赖：1）。验收：侧栏与 Scope 相关套件退出码 0；macOS App 编过。</li>
+    <li><strong>弹窗界面</strong>（依赖：2）。验收：macOS App 编过；要你看弹窗的平时、有覆盖、暂停三种状态。</li>
+    <li><strong>设置页</strong>（依赖：1）。验收：macOS App 编过；要你看改一项全局，侧栏列表立即跟着变。</li>
+    <li><strong>文档</strong>（依赖：检查点）。验收：全仓搜索旧类型名与旧存储名，只剩提案、迁移代码与它的测试。</li>
+  </ol>
+  <div class="callout callout-note">
+    <p class="callout-title">检查点 C1（步骤 2、3、4 之后，步骤 5 之前）</p>
+    <p>Settings、AppCore、AppUI 三个测试 target 跑完，红的只有已知清单里的；macOS 与 iOS App 都编过。要你看：全局排除 Not Exported，换几个镜像都生效；其中一个覆盖成 Any；设置页列出它；删除后恢复过滤。</p>
+  </div>
+  <details>
+    <summary>每步的行为清单</summary>
+    <div class="details-body">
+      <h4>步骤 1</h4>
+      <ul>
+        <li>没有覆盖的镜像用全局 Scope</li>
+        <li>覆盖的项用镜像自己的值，其余项跟着全局变</li>
+        <li>镜像可以把全局 Exclude 的属性覆盖成 Any</li>
+        <li>改成与全局相同的值就去掉这一项，最后一项去掉时整条删除</li>
+        <li>全局变得与覆盖同值时，覆盖仍在</li>
+        <li>还原一组种类只动这一组</li>
+        <li>分组的种类全部覆盖成同一个值时，<code>entries</code> 合成一条</li>
+        <li>认不出的种类、属性或状态只丢那一项</li>
+        <li>旧文件的 Scope 迁移后生效结果不变，只迁移一次，旧文件还在</li>
+        <li>旧文件里坏掉的一条不影响其余条目</li>
+        <li>只改 <code>filterScope</code> 也会存盘</li>
+      </ul>
+      <h4>步骤 2</h4>
+      <ul>
+        <li>打开没有覆盖的镜像，第一次加载就按全局 Scope 过滤</li>
+        <li>改全局后，已打开的列表跟着变；有覆盖的项不变</li>
+        <li>弹窗里改一项记成这个镜像的覆盖，另一个窗口的同一镜像跟着变，别的镜像不变</li>
+        <li>Reveal 一个被 Scope 挡住的对象：那一行被选中，设置里的全局与覆盖都没变</li>
+        <li>暂停后点 Resume、在弹窗里改一项、或改全局影响到这个镜像，过滤都恢复</li>
+        <li>Scope 没有起作用时 Reveal 不进入暂停</li>
+        <li>书签页不受全局与覆盖影响，Scope 起作用时仍能拖动排序</li>
+        <li>Global Scope… 先关弹窗再触发打开设置页的路由（页面在步骤 4 注册）</li>
+        <li>Match Case 照旧对所有镜像记住</li>
+      </ul>
+      <h4>步骤 3</h4>
+      <ul>
+        <li>被覆盖的行加粗并显示还原按钮，还原后变回常规</li>
+        <li>分组里任一种类被覆盖，组标题加粗，还原按钮还原整组</li>
+        <li>被约束或被覆盖的属性行，即使镜像里没有对象带它也显示</li>
+        <li>没有覆盖时 Revert All 不可点</li>
+        <li>暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变</li>
+      </ul>
+      <h4>步骤 4</h4>
+      <ul>
+        <li>分组复选框在部分勾选时显示混合状态，点一下整组切换</li>
+        <li>Image Overrides 按 engine、再按镜像名排序，可逐项还原或整条删除</li>
+        <li>从弹窗点 Global Scope… 落在这一页</li>
+      </ul>
+      <h4>步骤 5</h4>
+      <ul>
+        <li>Wiki、术语表与规则里不再出现旧类型与旧文件；Troubleshooting 说明全局 Scope 也会挡住对象</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>模型：RuntimeObjectScope.Item、FilterScopeSettings、ImageFilterScopeOverride</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">RuntimeObjectScope</span> {
+    <span class="token-keyword">public enum</span> <span class="token-type">Item</span>: Hashable, Sendable {
+        <span class="token-keyword">case</span> kind(<span class="token-type">RuntimeObjectKind</span>)
+        <span class="token-keyword">case</span> property(<span class="token-type">Property</span>)
+    }
+    <span class="token-keyword">public func</span> includes(<span class="token-keyword">_</span> kind: <span class="token-type">RuntimeObjectKind</span>) -&gt; <span class="token-type">Bool</span>
+}
+
+<span class="token-keyword">public struct</span> <span class="token-type">FilterScopeSettings</span>: Hashable, Sendable {
+    <span class="token-keyword">public var</span> global: <span class="token-type">RuntimeObjectScope</span>
+    <span class="token-keyword">public var</span> imageOverrides: [<span class="token-type">Settings.ImageFilterScopeOverride</span>]
+
+    <span class="token-keyword">public func</span> override(forImageAt imagePath: <span class="token-type">String</span>, engineKey: <span class="token-type">String</span>) -&gt; <span class="token-type">ImageFilterScopeOverride</span>?
+    <span class="token-keyword">public func</span> effectiveScope(forImageAt imagePath: <span class="token-type">String</span>, engineKey: <span class="token-type">String</span>) -&gt; <span class="token-type">RuntimeObjectScope</span>
+    <span class="token-keyword">public mutating func</span> updateOverride(forImageAt imagePath: <span class="token-type">String</span>, engine: <span class="token-type">Indexing.EngineReference</span>, <span class="token-keyword">_</span> body: (<span class="token-keyword">inout</span> <span class="token-type">RuntimeObjectScope</span>) -&gt; <span class="token-type">Void</span>)
+    <span class="token-keyword">public mutating func</span> revert(<span class="token-keyword">_</span> items: <span class="token-type">Set</span>&lt;<span class="token-type">RuntimeObjectScope.Item</span>&gt;, forImageAt imagePath: <span class="token-type">String</span>, engineKey: <span class="token-type">String</span>)
+    <span class="token-keyword">public mutating func</span> removeOverride(forImageAt imagePath: <span class="token-type">String</span>, engineKey: <span class="token-type">String</span>)
+}
+
+<span class="token-keyword">public struct</span> <span class="token-type">ImageFilterScopeOverride</span>: Codable, Hashable, Sendable, Identifiable {
+    <span class="token-keyword">public var</span> engine: <span class="token-type">Indexing.EngineReference</span>
+    <span class="token-keyword">public var</span> imagePath: <span class="token-type">String</span>
+    <span class="token-keyword">public internal</span>(set) <span class="token-keyword">var</span> kindInclusions: [<span class="token-type">RuntimeObjectKind</span>: <span class="token-type">Bool</span>]
+    <span class="token-keyword">public internal</span>(set) <span class="token-keyword">var</span> propertyStates: [<span class="token-type">RuntimeObjectScope.Property</span>: <span class="token-type">RuntimeObjectScope.PropertyState</span>]
+    <span class="token-keyword">public var</span> overriddenItems: <span class="token-type">Set</span>&lt;<span class="token-type">RuntimeObjectScope.Item</span>&gt; { <span class="token-keyword">get</span> }
+    <span class="token-keyword">public var</span> entries: [<span class="token-type">Entry</span>] { <span class="token-keyword">get</span> }
+}</code></pre>
+      <ul>
+        <li>覆盖直接存值：<code>RuntimeObjectScope</code> 不存 <code>.any</code>，借它当值容器会分不清「覆盖成 Any」与「没覆盖」。</li>
+        <li><code>effectiveScope</code> 的结果是全集或空集时都写回空集，与 <code>toggleKind(_:)</code> 的规则一致。</li>
+        <li>解码手写，认不出的种类、属性或状态只丢那一项。<code>Property</code> 与 <code>PropertyState</code> 的原始值仍是存盘格式，不得改名。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>存盘样子</summary>
+    <div class="details-body">
+<pre><code>{
+  <span class="token-string">"engine"</span>: { <span class="token-string">"key"</span>: <span class="token-string">"scope:v1:local::"</span>, <span class="token-string">"name"</span>: <span class="token-string">"My Mac"</span>, <span class="token-string">"hostName"</span>: <span class="token-string">"…"</span> },
+  <span class="token-string">"imagePath"</span>: <span class="token-string">"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"</span>,
+  <span class="token-string">"excludedKinds"</span>: [{ <span class="token-string">"swift"</span>: { <span class="token-string">"_0"</span>: { <span class="token-string">"extension"</span>: { <span class="token-string">"_0"</span>: { <span class="token-string">"class"</span>: {} } } } } }],
+  <span class="token-string">"propertyStates"</span>: { <span class="token-string">"notExported"</span>: <span class="token-string">"any"</span> }
+}</code></pre>
+      <p>另有 <code>includedKinds</code>，记全局排除、这个镜像要列出的种类。没有内容的键不写。</p>
+    </div>
+  </details>
+  <details>
+    <summary>迁移</summary>
+    <div class="details-body">
+      <ul>
+        <li>只有 <code>SettingsAccess.shared</code> 传旧文件地址，测试传自己的临时文件，<code>preview</code> 不传。</li>
+        <li>标记 <code>didMigrateLegacyFilterScopes</code> 存在 user defaults，不论结果只试一次。</li>
+        <li>逐条解析，一条解不出只丢那一条；已有覆盖的镜像跳过。</li>
+        <li>旧文件只有 engine 键，<code>EngineReference.init(key:)</code> 从键推出名字，推不出的设置页显示键，下次在弹窗里改这个镜像时换成当时的名字。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>侧栏页面与弹窗</summary>
+    <div class="details-body">
+      <ul>
+        <li>页面初始化时同步算一次 <code>scope</code>，第一次加载就按它过滤；之后订阅设置，生效的 Scope 变了就清掉暂停、更新 <code>scope</code>。</li>
+        <li><code>clearFilter()</code> 返回时列表必须已经没有过滤，所以在同一个调用里设暂停与空 Scope，不等订阅回调。Scope 本来不起作用时不进入暂停。</li>
+        <li>弹窗的每个改动都写 <code>settings.filterScope</code>，并结束暂停。</li>
+        <li>行的显隐在弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。</li>
+      </ul>
+<pre><code><span class="token-comment">// SidebarRuntimeObjectRoute</span>
+<span class="token-keyword">case</span> scope(
+    imagePath: <span class="token-type">String</span>,
+    isSuspended: <span class="token-type">BehaviorRelay</span>&lt;<span class="token-type">Bool</span>&gt;,
+    availableKinds: <span class="token-type">Set</span>&lt;<span class="token-type">RuntimeObjectKind</span>&gt;,
+    availableProperties: <span class="token-type">RuntimeObject.Properties</span>
+)
+<span class="token-keyword">case</span> dismissScope</code></pre>
+      <p>弹窗 ViewModel 的完整输入输出见原文「详细设计」第 5 节。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>动机与调研</h2>
+  <details>
+    <summary>动机</summary>
+    <div class="details-body">
+      <ul>
+        <li>同样的过滤要在每个镜像里重设一遍：没设过的镜像从空 Scope 开始（<code>RuntimeObjectScopeMemory.swift:39</code>）。</li>
+        <li>没有地方能看到哪些镜像设过 Scope，只有重新进入那个镜像才知道。</li>
+        <li>Generation Options 已经是「全局 + 镜像逐项覆盖」，两个按镜像设的选项规则不同，用户要记两套。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>前期调研</summary>
+    <div class="details-body">
+      <ul>
+        <li>模型 <code>RuntimeObjectScope</code> 只依赖 <code>RuntimeViewerCore</code>，而 <code>RuntimeViewerSettings</code> 已依赖它，可以直接移过去。</li>
+        <li>旧文件在 <code>~/Library/Application Support/AppStorage/</code>，Debug 与正式版共用；<code>settings.json</code> 分开。</li>
+        <li>旧格式只存被排除的种类和非 Any 的属性，本来就是「与空全局的差异」，每条都能原样变成覆盖。</li>
+        <li>Reveal 现在经 <code>clearFilter()</code> 把 Scope 设回空，存储里的那条随之删掉（<code>SidebarRuntimeObjectViewModel.swift:809-821</code>）。</li>
+        <li>书签能否拖动排序取决于 <code>isFiltering</code>，它把 Scope 也算在内。</li>
+        <li>弹窗是 presented view controller，能用 <code>.dismiss()</code> 关。</li>
+        <li>iOS / visionOS 对 <code>.scope</code> 返回 <code>.none()</code>，没有入口。</li>
+        <li>推测（未验证）：<code>Observable.tracking</code> 订阅时会同步发出初值。方案不依赖它。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <p>实现后填写。</p>
+  <h3>后续项</h3>
+  <p>iOS / visionOS 的 Filter Scope：对象列表先要有按钮与弹窗，再开放设置页。</p>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="numeric">2026-12-25</td><td>Created as Draft</td><td>Filter Scope 要有一份全局设定，镜像在它之上覆盖，做法比照 Generation Options。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>可选工序：用了带验收，没用独立方案对比</td><td>做小实验不适用：没有查不清的技术事实。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>Reveal 只临时放开，不改设定</td><td>用户选定。否了「记成这个镜像的覆盖」：Reveal 用多了，全局会在越来越多的镜像上失效。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>书签页不按 Filter Scope 过滤</td><td>用户选定。否了「与对象列表共用」：全局一开，所有镜像的书签都被过滤，也都不能拖动排序。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>存进 <code>settings.json</code>，模型移到 <code>RuntimeViewerSettings</code></td><td>设置页要读写全局、列出覆盖。否了「覆盖留在 <code>AppDefaults</code> 的文件里」：设置页够不到，也没有 engine 名可显示。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>暂停时在弹窗里说明并给 Resume</td><td>暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>Accepted</td><td>用户批准，开始实现。</td></tr>
+      <tr><td class="numeric">2026-12-25</td><td>实现时的可选工序：带验收；不交给 subagent，不并行</td><td>只有五步，改动都在已读过的代码里。</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</main>
+</div>
+</body>
+</html>
