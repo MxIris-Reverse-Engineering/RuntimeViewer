@@ -77,6 +77,13 @@ final class SidebarRuntimeObjectListViewController: SidebarRuntimeObjectViewCont
         return nil
     }
 
+    /// Here rather than in the base class, whose flat list has no section headers and keeps one height for
+    /// every row. `@objc` is mandatory: the base class declares the conformance, so without it AppKit never
+    /// finds this optional method, and the headers keep their standard height without a word.
+    @objc func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+        item is SidebarRuntimeObjectSection ? SectionHeaderView.rowHeight : outlineView.rowHeight
+    }
+
     override func contextMenuItems(for cellViewModel: SidebarRuntimeObjectCellViewModel, clickedRow: Int) -> [ContextMenuItem] {
         super.contextMenuItems(for: cellViewModel, clickedRow: clickedRow) + [
             ContextMenuItem(title: "Add Item to Bookmark", image: SFSymbols(systemName: .bookmark).nsuiImage) { [weak self] in
