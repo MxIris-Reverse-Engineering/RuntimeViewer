@@ -16,7 +16,7 @@ import RuntimeViewerUI
 /// 120 Hz).
 ///
 /// The fixture is built like the sidebar's object list (`SidebarRuntimeObjectViewController` with
-/// `supportsSections`): a `StatefulOutlineView` in the source list style bound through RxAppKit's
+/// `supportsSections`): a `SectionedOutlineView` in the source list style bound through RxAppKit's
 /// sections adapter to `SidebarRuntimeObjectSection`s of real `SidebarRuntimeObjectCellViewModel`s,
 /// with a selection predicate and a forward delegate on the delegate proxy, and cells laid out and
 /// bound as `RuntimeObjectCellView` is — that view lives in the app target, so this suite carries a
@@ -556,12 +556,13 @@ extension SidebarOutlinePerformanceTests {
             allNodes = Self.makeNodes(rowCount: rowCount)
             allSections = SidebarRuntimeObjectViewModel.makeSections(from: allNodes)
 
-            let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+            let (scrollView, outlineView): (ScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
             self.scrollView = scrollView
             self.outlineView = outlineView
             // The style the sidebar's outline takes on inside the sidebar.
             outlineView.style = .sourceList
             outlineView.preservesSelectedItemAcrossReloads = true
+            outlineView.sectionHeaderHeight = variant == .standardSectionHeaders ? nil : 22
             outlineView.floatsGroupRows = variant != .groupRowsNotFloating
             scrollView.autohidesScrollers = true
             scrollView.hidesVisualEffectView = true
