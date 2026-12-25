@@ -265,8 +265,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li>内容是「类名 → 按槽位顺序排列的（PAC 值，mangled name）」，只收每个类比父类多出来的槽位。</li>
     <li>首次需要时从本机的内核缓存现场生成（装了 KDK 就一并用上）并存盘，系统升级或装上 KDK 后自动重新生成。</li>
-    <li>纯虚函数没有符号，名字取自子类的覆写，把类名换回声明它的类。</li>
-    <li>几个相同的函数被合并到一个地址时，取哈希等于 PAC 值的那个名字；分不清就留空。</li>
+    <li>纯虚函数没有符号，名字取自任一子类的覆写，优先取换回类名后能对上 PAC 值的那个。</li>
+    <li>几个相同的函数被合并到一个地址时，取哈希等于 PAC 值的那个名字，其次是本类与基类的；只剩别的类的名字就留空。</li>
     <li><code>OSMetaClass</code> 也作为一个类收进去，给每个 <code>&lt;类&gt;::MetaClass</code> 的虚表用。</li>
     <li>不随 App 附带任何从 Apple 内核取出的名字。</li>
   </ul>
@@ -461,7 +461,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <ul>
         <li>不调用登记入口时库的行为与现在一样，其余类型都是 internal。</li>
         <li>生成用一个独立的 <code>IOKitClassIndexStore</code>，完成后释放，不把本机全部内核镜像的分析结果留在内存里。</li>
-        <li>存为 <code>&lt;cacheDirectory&gt;/MethodNames/&lt;kernel UUID&gt;-v1.plist</code>，原子写入；读不出来就重新生成。</li>
+        <li>存为 <code>&lt;cacheDirectory&gt;/MethodNames/&lt;kernel UUID&gt;-v&lt;格式版本&gt;.plist</code>，原子写入；读不出来就重新生成。</li>
         <li>本机没有可读的内核缓存、或它是 x86_64 时，改从已装 KDK 里最新的一份 release 内核生成；也没有就不命名。</li>
       </ul>
     </div>
@@ -534,17 +534,17 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <ul>
     <li>打开 iOS 内核缓存，C++ 接口里的虚函数大多有了名字和参数，类头部多一行说明。CLI 与导出的文本相同。</li>
     <li>装了匹配的 KDK 时，My Mac (Kernel) 的 <code>com.apple.kernel</code> 多出 C++ 函数、变量和不属于 IOKit 的类。</li>
-    <li>析构函数在子类里显示子类自己的名字，对有符号的内核同样生效。</li>
+    <li>自己没有符号的析构函数，在子类里显示子类自己的名字；对所有 C++ 类生效。</li>
     <li>首次打开 iOS 内核缓存时，C++ 列表要多等几秒生成对照表，之后不再有。</li>
     <li>自动生效，没有开关；用户手册写明装哪个版本的 KDK、放在哪、能多看到什么。</li>
-    <li>解包目录下新增约 2 MB 的 <code>MethodNames/</code>，删掉只会重新生成。</li>
+    <li>解包目录下新增约 2 MB 的 <code>MethodNames/</code>，删掉只会重新生成。从没看过 My Mac (Kernel) 的机器，首次打开 iOS 内核缓存时还会解包本机内核缓存，约 130 MB。</li>
     <li>不需要新权限。发版前 MachOKitExtensions 要先出新版本。</li>
   </ul>
 </section>
 
 <section id="steps">
   <h2>落地步骤</h2>
-  <p>前四步已完成并实测，第 5 步待验证。</p>
+  <p>五步都已完成并实测；检查点「在 App 里看两份内核」要用户看。</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>步骤</th><th>做什么</th><th>依赖</th><th>验收</th></tr></thead>
@@ -564,14 +564,20 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>内核缓存</th><th>量什么</th><th>之前</th><th>之后</th></tr></thead>
     <tbody>
-      <tr><td>iOS 27.3.1</td><td>有名字的虚表槽位（共 386,401）</td><td class="numeric">0</td><td class="numeric">380,999（98.6%）</td></tr>
-      <tr><td>iOS 27.3.1</td><td>有名字的虚函数（共 48,730）</td><td class="numeric">0</td><td class="numeric">45,280（92.9%）</td></tr>
+      <tr><td>iOS 27.3.1</td><td>有名字的虚表槽位（共 386,401）</td><td class="numeric">0</td><td class="numeric">381,000（98.6%）</td></tr>
+      <tr><td>iOS 27.3.1</td><td>有名字的虚函数（共 48,730）</td><td class="numeric">0</td><td class="numeric">45,281（92.9%）</td></tr>
+      <tr><td>iOS 27.3.1</td><td><code>&lt;类&gt;::MetaClass</code> 有名字的槽位（共 45,766）</td><td class="numeric">0</td><td class="numeric">45,766</td></tr>
       <tr><td>macOS 27.2.1 内核本体</td><td>有名字的函数（共 23,022）</td><td class="numeric">6,018</td><td class="numeric">22,709（98.6%）</td></tr>
       <tr><td>macOS 27.2.1 内核本体</td><td>无名的虚表槽位（不计纯虚与已删除）</td><td class="numeric">655</td><td class="numeric">0</td></tr>
       <tr><td>iOS 27.3.1</td><td>首次打开多花的时间 / 之后</td><td class="numeric">—</td><td class="numeric">5.4 秒 / 0.1 秒</td></tr>
     </tbody>
   </table>
   </div>
+  <ul>
+    <li>对照表里 26,185 个名字，99.4% 的哈希与 PAC 值一致。</li>
+    <li>首次生成对照表时内存峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。</li>
+    <li>没有单独实跑 CLI，也没有在 App 里看过界面。</li>
+  </ul>
 </section>
 
 <section id="follow-ups">
@@ -587,7 +593,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
 <section id="log">
   <h2>决策日志</h2>
   <details>
-    <summary>11 条，最近一条：依赖下限留到收尾时改</summary>
+    <summary>14 条，最近一条：依赖下限留到收尾时改</summary>
     <div class="details-body">
       <div class="table-wrap">
       <table>
@@ -603,6 +609,9 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
           <tr><td class="numeric">2026-12-25</td><td>额外符号先登记、已有名字的地址不补</td><td>一个名字以最后登记的地址为准，KDK 的同名静态符号会挤掉镜像自己的。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>基类命名越过没有虚表的基类</td><td>合成测试发现抽象父类的虚表被省掉时，子类继承来的槽位全部断了名字；修在 MachOKitExtensions，Mac 内核同样受益。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>纯虚函数借用覆写的名字</td><td>首次声明处没有符号；子类同一槽位、同一 PAC 值，必是同一个方法。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>地址上只剩别的类的名字时留空</td><td>相同的函数会被合并到一个地址；宁可没有名字，也不给错名字。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td><code>OSMetaClass</code> 的纯虚方法从各个 <code>MetaClass</code> 借名</td><td>现在的内核里 <code>OSMetaClass</code> 自己是普通的 IOKit 类，而各个 <code>MetaClass</code> 没有 <code>gMetaClass</code>，按父类关系找不到它们。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>跳过不完整的 KDK 文件</td><td>MachOKit 读到超出文件末尾的内容会直接崩溃，一个没装完的 KDK 会让每次打开内核都失败。</td></tr>
           <tr><td class="numeric">2026-12-25</td><td>依赖下限留到收尾时改</td><td>MachOKitExtensions 还没发版，提前改会让依赖解析失败。</td></tr>
         </tbody>
       </table>
