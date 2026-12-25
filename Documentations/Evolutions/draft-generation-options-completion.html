@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Draft - 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+<!-- Page-specific rules (only for elements ProposalPage.css lacks, e.g. UI mockups) go in a separate <style> block here. -->
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">Draft</span></p>
+  <h1><span class="proposal-number">Draft</span> 补齐 Generation Options：C++ 自己的地址选项与 swift-section 已有的 Swift 选项</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-in-progress">In Progress</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>draft-generation-options-completion.md</code></dd></div>
+  </dl>
+</header>
+<nav class="toc" aria-label="目录"><ol><li><a href="#summary">摘要</a></li><li><a href="#motivation">动机</a></li><li><a href="#proposal">提议方案</a></li><li><a href="#architecture">架构图</a></li><li><a href="#interface">界面原型图</a></li><li><a href="#map">改动地图</a></li><li><a href="#impact">影响</a></li><li><a href="#steps">落地步骤</a></li><li><a href="#results">实测结果</a></li><li><a href="#follow-ups">后续项</a></li><li><a href="#design">详细设计</a></li><li><a href="#research">前期调研</a></li><li><a href="#log">决策日志</a></li></ol></nav>
+<main class="content">
+<section id="summary">
+<h2>摘要</h2>
+<p>Generation Options 多一组 <strong>C++</strong>，里面一个 <strong>Print Member Address</strong>，C++ 页面的地址从此由它决定，不再借用 ObjC 的 IMP 地址选项。<strong>Swift</strong> 一组补上 7 个 <code>swift-section interface</code> 有而这里没有的选项：导出状态、私有声明的源文件、搬过家的类型、模块选择器、<code>any</code> 关键字、协议约束的位置、换行宽度。除 C++ 地址的归属外，默认值都保持现在的输出。</p>
+</section>
+<section id="motivation">
+<h2>动机</h2>
+<ul><li><strong>C++ 地址开着也找不到开关。</strong> C++ 页面的函数、虚函数、变量、typeinfo 与 vtable 早就能带地址，但只在 ObjC 组的 <strong>Add Method IMP Address Comments</strong> 打开时才印。选项名、所在分组和 Wiki 都没提到 C++，实际用的时候会以为 C++ 成员没有地址。</li><li><strong>Swift 选项不全。</strong> <code>swift-section interface</code> 的打印开关里有 6 个在 App 里没有对应的选项，另有换行宽度存进了选项却没有控件（0104 有意暂缓）。要看导出状态、源文件名或 <code>Swift::Int</code> 写法，只能退回命令行。</li></ul>
+</section>
+<section id="proposal">
+<h2>提议方案</h2>
+<ol><li><strong>C++ 选项</strong>：<code>GenerationOptions</code> 加 <code>cPlusPlusInterfaceOptions</code>，目前只有 <code>printMemberAddress</code>，默认关。它管函数、虚函数、变量的地址，以及类头注释里的 typeinfo、metaclass 与 vtable；槽位号与「overrides / inherited」照旧总是印。类里取自 ObjC 类型编码的数据成员由 ObjC 一侧打印，照旧跟 ObjC 选项。</li><li><strong>Swift 选项</strong>：加导出状态、私有源文件、搬过家的类型、模块选择器、<code>any</code>、协议约束位置六项；换行宽度给出控件，40–500 列，一步 10 列。</li><li><strong>只作用于显示</strong>：六项都不进 Find 语料。语料用的 <code>GenerationOptions.mcp</code> 让它们保持默认，MCP 与 <code>runtime-viewer-cli --full</code> 的 Swift 输出因此不变；<code>mcp</code> 的 C++ 地址打开，<code>--full</code> 的 C++ 输出也不变。</li><li><strong>私有源文件边印边问</strong>：打印器遇到一个 discriminator 问一次，答案记住，不像 <code>swift-section</code> 那样先还原整个镜像——一个界面只用到其中几个。</li><li><strong>搬过家的类型共用类型索引</strong>：与 Resolve Imported Type Names 同一个数据库。单独打开它时，只为镜像的平台排一个不带模块的批次，不生成任何模块接口。</li><li><strong>选项的第三种控件</strong>：<code>GenerationOption.Control</code> 加 <code>number</code>（字段、范围、步长）。设置页是带输入框的步进器；镜像弹窗是数字加步进器，不放输入框，否则弹窗一打开焦点就落进去并滚动到那一行。</li></ol>
+<h3>非目标</h3>
+<ul><li><strong>文件头注释（<code>--emit-header</code>）</strong>：它说的是整个镜像，而这里一页是一个对象；导出时的 README 已经写了镜像信息。</li><li><strong>补充 apinotes（<code>--supplementary-apinotes</code>）</strong>：要在设置里做选文件的列表，不是一个打印开关。</li><li><strong>C++ 地址画成标签（Comment Tags）</strong>：要给 C++ 打印器加注释结构，另做。</li><li><strong>MCP 与 <code>--full</code> 打开新的 Swift 选项</strong>：会改变已有调用方拿到的文本。</li></ul>
+</section>
+<section id="architecture">
+<h2>架构图</h2>
+<ul class="legend"><li><i class="swatch swatch-added"></i>新增</li><li><i class="swatch swatch-changed"></i>修改</li><li><i class="swatch swatch-kept"></i>不变</li></ul>
+<div class="figure"><svg viewBox="0 0 1000 420" role="img" aria-label="Architecture">
+<rect class="group" x="10" y="10" width="290" height="400" rx="10"/><text class="group-label" x="22" y="30">RuntimeViewerSettings</text><rect class="box-changed" x="25" y="44" width="260" height="44" rx="6"/><text x="35" y="62">GenerationOption</text><text class="caption" x="35" y="79">one case per option</text><rect class="box-added" x="25" y="104" width="260" height="32" rx="6"/><text x="35" y="125">Section.cPlusPlus</text><rect class="box-added" x="25" y="150" width="260" height="44" rx="6"/><text x="35" y="168">Control.number</text><text class="caption" x="35" y="185">keyPath, range, step</text><rect class="group" x="350" y="10" width="290" height="400" rx="10"/><text class="group-label" x="362" y="30">GenerationOptions</text><rect class="box-kept" x="365" y="44" width="260" height="32" rx="6"/><text x="375" y="65">objcHeaderOptions</text><rect class="box-changed" x="365" y="150" width="260" height="44" rx="6"/><text x="375" y="168">swiftInterfaceOptions</text><text class="caption" x="375" y="185">+ 6 display-only fields</text><rect class="box-added" x="365" y="104" width="260" height="32" rx="6"/><text x="375" y="125">cPlusPlusInterfaceOptions</text><rect class="box-kept" x="365" y="330" width="260" height="44" rx="6"/><text x="375" y="348">GenerationOptions.mcp</text><text class="caption" x="375" y="365">Swift fields at their defaults</text><rect class="group" x="690" y="10" width="300" height="400" rx="10"/><text class="group-label" x="702" y="30">RuntimeViewerCore sections</text><rect class="box-changed" x="705" y="44" width="270" height="44" rx="6"/><text x="715" y="62">RuntimeCPlusPlusSection</text><text class="caption" x="715" y="79">showsAddresses: printMemberAddress</text><rect class="box-changed" x="705" y="150" width="270" height="44" rx="6"/><text x="715" y="168">RuntimeSwiftSection</text><text class="caption" x="715" y="185">display printer</text><rect class="box-added" x="705" y="210" width="270" height="44" rx="6"/><text x="715" y="228">moved type resolver</text><text class="caption" x="715" y="245">RuntimeTypeIndex</text><rect class="box-added" x="705" y="264" width="270" height="44" rx="6"/><text x="715" y="282">source file provider</text><text class="caption" x="715" y="299">PrivateDiscriminatorSourceFileIndex</text><rect class="box-kept" x="705" y="330" width="270" height="44" rx="6"/><text x="715" y="348">corpusPrinter</text><text class="caption" x="715" y="365">Find corpus, unchanged</text><path class="arrow" d="M 285 66 L 365 120"/><path class="arrow" d="M 285 66 L 365 172"/><path class="arrow" d="M 625 120 L 705 66"/><path class="arrow" d="M 625 172 L 705 172"/><path class="arrow" d="M 840 194 L 840 210"/><path class="arrow" d="M 625 352 L 705 352"/>
+</svg></div><p class="figure-caption">C++ 地址从 ObjC 选项改由自己的选项决定；新的 Swift 选项只到显示用的打印器，Find 语料照旧按默认值印。</p>
+</section>
+<section id="interface">
+<h2>界面原型图</h2>
+<div class="figure"><svg viewBox="0 0 750 390" role="img" aria-label="Interface wireframe"><rect class="group" x="10" y="10" width="730" height="280" rx="10"/><text class="group-label" x="22" y="30">Swift</text><rect class="box-added" x="25" y="40" width="700" height="30" rx="6"/><text x="35" y="60">Print Export Status</text><text class="caption" x="715" y="60" text-anchor="end">off</text><rect class="box-added" x="25" y="75" width="700" height="30" rx="6"/><text x="35" y="95">Print Private Source Files</text><text class="caption" x="715" y="95" text-anchor="end">off</text><rect class="box-added" x="25" y="110" width="700" height="30" rx="6"/><text x="35" y="130">Resolve Moved Type Modules</text><text class="caption" x="715" y="130" text-anchor="end">off</text><rect class="box-added" x="25" y="145" width="700" height="30" rx="6"/><text x="35" y="165">Use Module Selectors</text><text class="caption" x="715" y="165" text-anchor="end">off</text><rect class="box-added" x="25" y="180" width="700" height="30" rx="6"/><text x="35" y="200">Use Existential Any</text><text class="caption" x="715" y="200" text-anchor="end">on</text><rect class="box-added" x="25" y="215" width="700" height="30" rx="6"/><text x="35" y="235">Protocol Requirements</text><text class="caption" x="715" y="235" text-anchor="end">Where Clause | Associated Types</text><rect class="box-added" x="25" y="250" width="700" height="30" rx="6"/><text x="35" y="270">Maximum Line Width</text><text class="caption" x="715" y="270" text-anchor="end">100, stepper</text><rect class="group" x="10" y="305" width="730" height="75" rx="10"/><text class="group-label" x="22" y="325">C++</text><rect class="box-added" x="25" y="337" width="700" height="30" rx="6"/><text x="35" y="357">Print Member Address</text><text class="caption" x="715" y="357" text-anchor="end">off</text></svg></div><p class="figure-caption">GenerationOptionsSettingsView : View，只画新增的行；镜像弹窗用同一份清单。</p><div class="tree"><ul><li><span class="node">ImageGenerationOptionsViewController <span class="type">: BaseViewController</span></span><ul><li><span class="node">ScrollView</span><ul><li><span class="node">VStackView</span><span class="note">options</span><ul><li><span class="node node-changed">OptionRow.view <span class="type">: HStackView</span></span><ul>
+<li><span class="node node-added">titleLabel <span class="type">: Label</span></span></li><li><span class="node node-added">valueLabel <span class="type">: Label</span></span><span class="note">value: options[keyPath: number.keyPath]</span></li><li><span class="node node-added">stepper <span class="type">: NSStepper</span></span><span class="note">action: controlChanged(_:)</span></li><li><span class="node">revertButton <span class="type">: NSButton</span></span></li>
+</ul></li></ul></li></ul></li></ul></li></ul></div><p class="figure-caption">层级树：镜像弹窗里数字选项的一行。</p>
+</section>
+<section id="map">
+<h2>改动地图</h2>
+<p>路径省略 <code>RuntimeViewerCore/Sources/RuntimeViewerCore/</code>（记作 <code>Core/</code>）与 <code>RuntimeViewerPackages/Sources/</code>（记作 <code>Packages/</code>）。</p>
+<div class="table-wrap"><table><thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead><tbody><tr><td><code>Core/Interfaces/CPlusPlusGenerationOptions.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>printMemberAddress</code>，默认关</td><td>C++ 自己的选项组</td><td class="numeric">1</td></tr><tr><td><code>Core/Interfaces/RuntimeObjectInterface+GenerationOptions.swift</code> · <code>GenerationOptions</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>cPlusPlusInterfaceOptions</code>；<code>mcp</code> 打开 C++ 地址</td><td>线上与设置共用这个类型</td><td class="numeric">1</td></tr><tr><td><code>Core/Sections/CPlusPlus/RuntimeCPlusPlusSection.swift</code>、<code>CPlusPlusInterfacePrinter.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>地址看新选项</td><td>不再借用 ObjC 选项</td><td class="numeric">1</td></tr><tr><td><code>Core/Interfaces/SwiftGenerationOptions.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>六个新字段与 <code>ProtocolRequirementPlacement</code></td><td>新的 Swift 选项</td><td class="numeric">2</td></tr><tr><td><code>Core/Sections/Swift/RuntimeSwiftSection.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>四个开关进 <code>buildPrintConfiguration</code>；装卸源文件 provider；登记搬家解析器</td><td>接到打印器</td><td class="numeric">2</td></tr><tr><td><code>Core/TypeNames/RuntimeTypeIndex.swift</code>、<code>RuntimeTypeNames.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>movedTypeModuleResolution(for:builtSDKVersion:)</code>、<code>builtSDKVersion(of:)</code></td><td>按镜像编译时的 SDK 判断类型搬没搬</td><td class="numeric">2</td></tr><tr><td><code>Core/Export/RuntimeInterfaceExportMetadata.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>导出 README 列出新选项；导出 C++ 时多一节 C++ Interface Options</td><td>README 写明按什么选项印的</td><td class="numeric">1、2</td></tr><tr><td><code>Packages/RuntimeViewerSettings/Settings+GenerationOption.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>8 个新 case、<code>Section.cPlusPlus</code>、<code>Control.number</code></td><td>设置页与弹窗都从这里生成</td><td class="numeric">3</td></tr><tr><td><code>Packages/RuntimeViewerSettingsUI/Components/GenerationOptionsSettingsView.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>数字选项的一行</td><td>换行宽度</td><td class="numeric">3</td></tr><tr><td><code>RuntimeViewerUsingAppKit/…/ImageGenerationOptionsViewController.swift</code> · <code>OptionRow</code></td><td><span class="tag tag-changed">修改</span></td><td>数字选项的一行；分段与步进控件共用一个 action</td><td>换行宽度</td><td class="numeric">3</td></tr><tr><td><code>RuntimeViewerCoreTests</code>、<code>RuntimeViewerSettingsTests</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>见「落地步骤」的行为清单</td><td>—</td><td class="numeric">1–3</td></tr><tr><td><code>Documentations/Wiki/Settings-Reference.md</code>、<code>Reading-Interfaces.md</code>、<code>ModuleMaps/…/RuntimeViewerCore.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新选项、C++ 地址归谁管、只改显示的选项加在哪</td><td>用户手册与代码同批</td><td class="numeric">3</td></tr></tbody></table></div>
+</section>
+<section id="impact">
+<h2>影响</h2>
+<h3>用户可见变化</h3>
+<ul><li>C++ 页面的地址改由 C++ 组的 <strong>Print Member Address</strong> 控制。<strong>原来靠打开 Add Method IMP Address Comments 看 C++ 地址的，要再打开这一项。</strong></li><li>Swift 组多 7 行，C++ 组 1 行；镜像弹窗同样多出这些行，都能单独覆盖。</li><li>导出的 README 多出新选项；导出 C++ 时多一节 C++ Interface Options。</li></ul>
+<h3>可发现性</h3>
+<p>在 Settings › Generation Options 与工具栏的 Generation Options 弹窗里。除 Use Existential Any 外默认关闭，默认输出不变。</p>
+<h3>数据与配置兼容</h3>
+<ul><li>旧的 <code>settings.json</code> 缺新键时取默认值，不迁移：C++ 地址不从 ObjC 选项继承。</li><li>旧版本的设备或注入载荷忽略新键，C++ 地址仍按 ObjC 选项印，新的 Swift 选项不起作用。</li></ul>
+<h3>平台与最低版本</h3>
+<p>搬过家的类型要读 SDK，只在 Mac 上、且装了 Xcode 或 Command Line Tools 时有效；引擎在设备或注入进程里时不起作用。</p>
+</section>
+<section id="steps">
+<h2>落地步骤</h2>
+<ol><li><strong>C++ 选项</strong> —— 改动地图标 1 的各行<ul><li>行为：C++ 地址只看 <code>printMemberAddress</code>；只开 ObjC 的 IMP 地址时 C++ 页面没有地址；<code>mcp</code> 打开 C++ 地址；旧设置解码后 C++ 地址为关；只有导出 C++ 时 README 才有 C++ 一节</li></ul></li><li><strong>Swift 选项</strong> —— 标 2 的各行<ul><li>行为：模块选择器只在打开时写 <code>::</code>；<code>any</code> 关掉后消失；约束能放在协议或 associatedtype 上；未导出成员带 <code>not exported</code>，注释结构里能认出；私有声明带源文件名，关掉后恢复原文；没有类型索引的进程里搬家选项不改文本；读得出镜像编译时的 SDK 版本；<code>mcp</code> 里六项都是默认值</li></ul></li><li><strong>设置与文档</strong> —— 标 3 的各行<ul><li>行为：每个选项恰好对应一个编码字段，没有字段缺选项；数字选项不越界、默认值在范围内；三组列出全部选项</li></ul></li></ol>
+</section>
+<section id="results">
+<h2>实测结果</h2>
+<p>实现后填写。</p>
+</section>
+<section id="follow-ups">
+<h2>后续项</h2>
+<ul><li><strong>C++ 地址画成标签</strong>：Comment Tags 打开时 ObjC 与 Swift 的地址是彩色标签，C++ 仍是注释文字；要先给 <code>CPlusPlusInterfacePrinter</code> 加注释结构。</li><li><strong>私有源文件一次问完</strong>：边印边问时，每个还原不出的 discriminator 都要搜一遍全部候选；先收齐一个对象用到的再问，可以合成一遍。等实际用起来觉得慢再做。</li></ul>
+</section>
+<section id="design">
+<h2>详细设计</h2>
+<details><summary>签名与两处细节</summary><div class="details-body">
+<pre><code>public struct CPlusPlusGenerationOptions: Sendable, Equatable, Hashable {   // @Codable
+    public var printMemberAddress: Bool                                      // false
+}
+
+// SwiftGenerationOptions
+public enum ProtocolRequirementPlacement: String { case protocolWhereClause, associatedTypes }
+public var printExportStatus: Bool                                           // false
+public var printPrivateDeclarationSourceFiles: Bool                          // false
+public var resolvesMovedTypeModules: Bool                                    // false
+public var usesModuleSelectors: Bool                                         // false
+public var usesExistentialAny: Bool                                          // true
+public var protocolRequirementPlacement: ProtocolRequirementPlacement        // .protocolWhereClause
+
+// Settings.GenerationOption.Control
+case number(Number)      // keyPath, range, step; set(_:in:) clamps to the range</code></pre>
+<ul><li><strong>清缓存</strong>：四个打印开关进打印配置，配置变了自然清掉已印好的界面。源文件 provider 与搬家解析器不在配置里，<code>updateConfiguration</code> 各自记下装没装、是类型索引的第几代，变了才重装并清缓存，与已有的类型名解析器同一做法。</li><li><strong>等不等类型索引</strong>：搬家解析与 Resolve Imported Type Names 一样，显示不等，批次做完后引擎广播 <code>.typeNamesResolved</code>，页面重印；<code>waitsForTypeIndex</code> 的调用方等到批次做完。</li></ul>
+</div></details>
+</section>
+<section id="research">
+<h2>前期调研</h2>
+<details><summary>动手前查到的事实</summary><div class="details-body">
+<ul><li><strong>C++ 地址现状</strong>：<code>RuntimeCPlusPlusSection.interface(for:options:dataMembers:)</code> 用 <code>options.objcHeaderOptions.addMethodIMPAddressComments</code> 建 <code>CPlusPlusInterfacePrinter(showsAddresses:)</code>。用 <code>runtime-viewer-cli interface std::bad_array_new_length --image /usr/lib/libc++abi.dylib</code> 实测：<code>--options full</code> 每个成员都带地址，按 App 当前设置（ObjC 选项关着）一个都没有。</li><li><strong>上游的开关</strong>：MachOSwiftSection 在本仓库钉住的 <code>435f5ef8</code> 上，<code>SwiftDeclarationPrintConfiguration</code> 有 <code>printExportStatus</code>、<code>usesModuleSelectors</code>、<code>usesExistentialAny</code>（默认开）、<code>protocolRequirementPlacement</code>；<code>SwiftDeclarationPrinter.setPrivateDeclarationSourceFileProvider(_:)</code> 接源文件名，<code>TypeDatabaseMovedTypeModuleResolver</code> 接搬过家的类型。都是公开接口，不用改上游。</li><li><strong>ObjC 与注释模板已经齐全</strong>：<code>ObjCGenerationOptions</code> 的 11 个开关都有选项；<code>swift-section</code> 的注释模板都在 Settings › Transformer 里。</li><li><strong>Find 语料只印一次</strong>：<code>RuntimeSwiftSection.corpusPrinter(for:typeNameResolution:)</code> 用 <code>GenerationOptions.mcp</code> 的 Swift 选项印，所有选项组合共用；能用区间标出来的选项（<code>SwiftVisibilityOption</code>）搜索时再投影，其余只作用于显示。新增的 6 个开关都不在 <code>SwiftVisibilityOption</code> 里。</li><li><strong>源文件名的代价</strong>：MachOSwiftSection 0074 实测，一次还原整个镜像在 release 里要 14 秒（SwiftUICore）到 46 秒（SwiftUI），Debug 里 30–144 秒；逐个问时，还原不出的每个在 Debug 里 3–4 秒，答案都会记住。</li><li><strong>搬过家的类型只读 SDK 文本</strong>：MachOSwiftSection 0107 与 swift-type-indexing 0.2.0，搬家记录随平台的第一个批次读入，不经 sourcekitd，也不需要指定模块。</li></ul>
+</div></details>
+</section>
+<section id="log">
+<h2>决策日志</h2>
+<details><summary>按日期</summary><div class="details-body">
+<div class="table-wrap"><table><thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead><tbody><tr><td class="numeric">2026-12-25</td><td>Created as Draft</td><td>查看 C++ 成员地址时发现开关藏在 ObjC 组里，并要求把 swift-section 的选项补齐；两件事改同一处，合成一份。</td></tr><tr><td class="numeric">2026-12-25</td><td>C++ 地址用独立选项，不再跟 ObjC</td><td>用户在「独立选项」「独立选项加标签样式」「不改代码」里选定；推翻 0103「共用 <code>addMethodIMPAddressComments</code> 足够」的判断，因为实际用时找不到它。</td></tr><tr><td class="numeric">2026-12-25</td><td>7 个 Swift 选项全加</td><td>用户选定；文件头注释与补充 apinotes 不搬，理由见「非目标」。</td></tr><tr><td class="numeric">2026-12-25</td><td>旧设置不把 ObjC 选项的值带给 C++</td><td>两者从此独立，带过去只对开着 ObjC 选项的人有用，却要为一个布尔值写迁移。</td></tr><tr><td class="numeric">2026-12-25</td><td>可选工序都没用</td><td>改动小，方案没有技术未知。</td></tr></tbody></table></div>
+</div></details>
+</section>
+</main>
+</div>
+</body>
+</html>
