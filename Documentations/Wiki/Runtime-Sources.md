@@ -70,6 +70,13 @@ dedicated file service process on demand, and thirty seconds after the last wind
 Runtime Viewer stops that process to free the memory while keeping the source in the list. A kext
 that contains others, such as `IOUSBHostFamily.kext`, expands to its own image and its plug-ins.
 
+`com.apple.kernel` itself keeps only a quarter of its symbols in a kernelcache. Install the
+**Kernel Debug Kit** of your macOS build (a free download from
+[developer.apple.com](https://developer.apple.com/download/all/?q=Kernel%20Debug%20Kit) with a
+developer account; its installer puts it in `/Library/Developer/KDKs`) and the rest of its C++
+functions, variables and classes are named from it, with nothing to switch on. Runtime Viewer looks
+for a kit made for exactly the kernel it reads, so a kit for another build changes nothing.
+
 Kernel C++ classes (recovered from IOKit `OSMetaClass` metadata and virtual tables) support cross-kext
 base-class jumps, full superclass hierarchies, loaded-kext subclasses, member addresses, and `.hpp`
 export. **Attach Process** and **Load Frameworks** are dimmed, Find's cross references report **Not
