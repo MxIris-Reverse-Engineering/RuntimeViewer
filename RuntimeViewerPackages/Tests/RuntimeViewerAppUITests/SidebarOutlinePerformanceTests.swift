@@ -433,6 +433,9 @@ extension SidebarOutlinePerformanceTests {
         case groupRowsNotFloating
         /// AppKit's row height estimation left on, which `StatefulOutlineView` turns off.
         case rowHeightEstimation
+        /// Section headers at AppKit's own height, with a delegate that is not asked for the height
+        /// of every row.
+        case standardSectionHeaders
 
         var testDescription: String { rawValue }
     }
@@ -544,11 +547,12 @@ extension SidebarOutlinePerformanceTests {
         private let allNodes: [SidebarRuntimeObjectCellViewModel]
         private let sectionsRelay = BehaviorRelay<[SidebarRuntimeObjectSection]>(value: [])
         private let tagClickedRelay = PublishRelay<SidebarRuntimeObjectViewModel.TagClick>()
-        private let forwardDelegate = ForwardDelegate()
+        private let forwardDelegate: ForwardDelegate
         private var dataSourceWithoutRxAppKit: SectionsDataSource?
         private let disposeBag = DisposeBag()
 
         init(variant: Variant, rowCount: Int, cellKind: CellKind = .sidebar) {
+            forwardDelegate = variant == .standardSectionHeaders ? ForwardDelegate() : SectionHeaderHeightDelegate()
             allNodes = Self.makeNodes(rowCount: rowCount)
             allSections = SidebarRuntimeObjectViewModel.makeSections(from: allNodes)
 
@@ -750,9 +754,16 @@ extension SidebarOutlinePerformanceTests {
     }
 
     /// Stands in for the sidebar view controller, which the delegate proxy forwards to.
-    final class ForwardDelegate: NSObject, NSOutlineViewDelegate {
+    class ForwardDelegate: NSObject, NSOutlineViewDelegate {
         func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
             (item as? SidebarRuntimeObjectCellViewModel)?.appearance.title.string
+        }
+    }
+
+    /// As `SidebarRuntimeObjectListViewController` does, which leaves room under a section's title.
+    final class SectionHeaderHeightDelegate: ForwardDelegate {
+        @objc func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+            item is SidebarRuntimeObjectCellViewModel ? outlineView.rowHeight : 27
         }
     }
 
@@ -1141,7 +1152,7 @@ extension SidebarOutlinePerformanceTests {
 
             titleLabel.snp.makeConstraints { make in
                 make.leading.trailing.equalToSuperview()
-                make.top.bottom.equalToSuperview().inset(2)
+                make.top.equalToSuperview().inset(2)
             }
 
             titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
