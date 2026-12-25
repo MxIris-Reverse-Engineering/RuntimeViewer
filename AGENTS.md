@@ -790,19 +790,22 @@ When adding new features, you **MUST** follow these rules:
    format, so never renumber or reuse one — and build its static from that case, never from
    `init(rawValue:)`. `RuntimeObjectScope.Property.rows(filtering:)` switches over `Flag`
    exhaustively, so the build fails until the flag has a row: a new `Property` case, with its title
-   and tooltip in `SidebarRuntimeObjectScopeViewController`, or an existing case when the flag is
+   and tooltip in `RuntimeObjectScope+Titles.swift` (RuntimeViewerSettings; the scope popover and
+   Settings › Filter Scope both read them), or an existing case when the flag is
    another face of the same thing (`isSwiftClass` and `isObjCClass` share `bridgedSwiftClass`,
    `isSwiftProtocol` and `isObjCProtocol` share `bridgedSwiftProtocol`). A flag belongs to at least
    one row, and to more than one when two rows overlap: `isSwiftClass` and `isSwiftProtocol` are
    also in `swiftDefined`, which takes the Objective-C entries of Swift-defined classes and
    protocols and leaves their Swift entries alone. **A `Property` case's raw value is stored**: the
-   scope of every image is remembered per engine and image (`RuntimeObjectScopeMemory`, in
-   `AppDefaults.runtimeObjectScopesByEngineAndImagePath`), so never rename a raw value of
-   `Property` or `PropertyState` — a remembered scope would quietly drop that constraint.
+   global scope and what each image overrides of it are in `settings.json`
+   (`Settings.FilterScopeSettings`), so never rename a raw value of `Property` or `PropertyState` — a
+   stored scope would quietly drop that constraint. An object list is filtered by
+   `effectiveScope(forImageAt:engineKey:)` alone, and only the object list: the bookmark page takes no
+   scope, and a reveal suspends the page's scope without changing the settings.
    Background: `Documentations/Evolutions/0049-scope-filter-all-object-properties.md`, for
    `swiftDefined` `Documentations/Evolutions/0062-swift-defined-objc-protocol-mark-and-filter.md`,
    for the protocol pair `Documentations/Evolutions/0063-swift-declared-objc-protocols-in-swift-list.md`,
-   and for the memory `Documentations/Evolutions/0085-filter-scope-memory.md`.
+   and for the global scope and its overrides `Documentations/Evolutions/draft-filter-scope-global.md`.
 
 ## Injection commands
 

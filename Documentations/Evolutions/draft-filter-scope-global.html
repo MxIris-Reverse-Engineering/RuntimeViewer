@@ -471,7 +471,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       <tr><td><code>SidebarRuntimeObjectScopeViewController</code></td><td><span class="tag tag-changed">修改</span></td><td>标题区、暂停说明、加粗与还原按钮、底部两个按钮</td><td>见界面原型图</td><td class="numeric">3</td></tr>
       <tr><td><code>SettingsUI/Components/FilterScopeSettingsView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>Kind、Properties、Image Overrides 三部分</td><td>设置页</td><td class="numeric">4</td></tr>
       <tr><td><code>SettingsUI/SettingsWindowController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>注册新页，图标 <code>slider.horizontal.3</code></td><td>图标与侧栏按钮一致</td><td class="numeric">4</td></tr>
-      <tr><td>根 <code>AGENTS.md</code>、iOS 的 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
+      <tr><td>根 <code>AGENTS.md</code>、术语表、Wiki 三页、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新的存储位置、弹窗、设置页、Reveal 与书签页的行为</td><td>文档与代码同批</td><td class="numeric">5</td></tr>
     </tbody>
   </table>
   </div>
@@ -550,7 +550,8 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
       </ul>
       <h4>步骤 4</h4>
       <ul>
-        <li>分组复选框在部分勾选时显示混合状态，点一下整组切换</li>
+        <li>分组复选框在部分勾选时显示混合状态，点一下整组切换（混合时点一下是全勾上，这是 SwiftUI 的行为；弹窗里是全去掉）</li>
+        <li>弹窗能打开的每个设置页都在设置窗口里</li>
         <li>Image Overrides 按 engine、再按镜像名排序，可逐项还原或整条删除</li>
         <li>从弹窗点 Global Scope… 落在这一页</li>
       </ul>

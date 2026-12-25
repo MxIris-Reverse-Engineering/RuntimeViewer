@@ -104,13 +104,14 @@
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift` · `SidebarRuntimeObjectViewController`、`ImageLoadedView` | 修改 | 加 `showsFilterScopeItem`，为 `false` 时过滤栏只放 Filter Mode | 书签页去掉按钮 | 2 |
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectBookmarkViewController.swift` | 修改 | `showsFilterScopeItem` 返回 `false` | 同上 | 2 |
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectScopeViewController.swift` · `SidebarRuntimeObjectScopeViewController`、`KindGroupRow`、`PropertyRow` | 修改 | 标题区、暂停说明、行的加粗与还原按钮、底部两个按钮；文字改用步骤 1 的 | 见界面原型图 | 3 |
-| `Settings/Settings+PageIdentifier.swift` · `Settings.PageIdentifier` | 修改 | 加 `filterScope` | 弹窗要能打开这一页 | 2 |
+| `Settings/Settings+PageIdentifier.swift` · `Settings.PageIdentifier` | 修改 | 加 `filterScope`；步骤 4 加 `CaseIterable` | 弹窗要能打开这一页；测试核对每个标识都有页面 | 2、4 |
 | `SettingsUI/Components/FilterScopeSettingsView.swift` · `FilterScopeSettingsView` | 新增 | 全局的 Kind、Properties 与 Image Overrides 三部分 | 设置页 | 4 |
 | `SettingsUI/SettingsWindowController.swift` · `SettingsWindowController` | 修改 | 在 Generation Options 之后注册 Filter Scope 页，图标 `slider.horizontal.3`，`tint: .primary` | 同上；图标与侧栏按钮一致 | 4 |
+| `Tests/RuntimeViewerAppUITests/SettingsWindowPagesTests.swift` | 修改 | 每个 `PageIdentifier` 都要有对应的页面 | 打开没注册的页面不会报错 | 4 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeMemoryTests.swift` → `SidebarRuntimeObjectFilterScopeTests.swift` | 移动、修改 | 改测全局、覆盖、暂停、书签页；Match Case 两条保留 | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeViewModelTests.swift` | 新增 | 弹窗的读写、还原、Resume、Global Scope… | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/` 其余用到 Scope 的套件（`SidebarRuntimeObjectViewModelTests`、`SidebarRuntimeObjectListViewModelTests`、`RuntimeObjectScopeTests`、`SidebarFilter*Tests`、`SidebarRuntimeObject*Tests`、`CPlusPlusPresentationTests`） | 修改 | 加 `import RuntimeViewerSettings`；写 `$scope` 的改为写设置 | 类型搬家；`scope` 不再由外部写 | 1、2 |
-| 根 `AGENTS.md` 开发规则第 9 条、`RuntimeViewerUsingUIKit/AGENTS.md`、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
+| 根 `AGENTS.md` 开发规则第 9 条、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
 | `Documentations/Wiki/Browsing-Images-and-Objects.md`、`Settings-Reference.md`、`Troubleshooting.md`、`README.md` | 修改 | 弹窗、设置页、Reveal 与书签页的新行为 | 用户手册 | 5 |
 
 ## 架构图
@@ -514,7 +515,8 @@ case dismissScope
 4. **设置页** —— 标步骤 4 的行
    - 依赖：步骤 1
    - 行为：
-     - 分组复选框在部分勾选时显示混合状态，点一下整组切换
+     - 分组复选框在部分勾选时显示混合状态，点一下整组切换（混合时点一下是全勾上，这是 SwiftUI 的行为；弹窗里是全去掉）
+     - 弹窗能打开的每个设置页都在设置窗口里
      - Image Overrides 按 engine、再按镜像名排序，可逐项还原或整条删除
      - 从弹窗点 Global Scope… 落在这一页
    - 验收：macOS App 编过；要你看：设置页改一项全局，侧栏列表立即跟着变

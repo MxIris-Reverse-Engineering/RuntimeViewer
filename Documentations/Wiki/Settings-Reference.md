@@ -3,10 +3,10 @@
 This page lists every page of the Settings window and every setting on it, with its default and what
 it does. Where another page of this manual covers a setting in depth, the entry links there.
 
-Open the Settings window with **RuntimeViewer › Settings…** (⌘,). Its sidebar lists twelve pages:
-**General**, **Editor**, **Theme**, **Generation Options**, **Notifications**, **Transformer**,
-**Indexing**, **Search**, **Files**, **MCP**, **Updates** and **Helper**. Changes take effect at once;
-there is no Save or Apply button. The settings are kept in
+Open the Settings window with **RuntimeViewer › Settings…** (⌘,). Its sidebar lists thirteen
+pages: **General**, **Editor**, **Theme**, **Generation Options**, **Filter Scope**,
+**Notifications**, **Transformer**, **Indexing**, **Search**, **Files**, **MCP**, **Updates** and
+**Helper**. Changes take effect at once; there is no Save or Apply button. The settings are kept in
 `~/Library/Application Support/RuntimeViewer/settings.json`; see
 [Installation and Updates](Installation-and-Updates#where-runtime-viewer-keeps-its-data).
 
@@ -116,6 +116,24 @@ Lists every image with options of its own, by name and source, with how many opt
 *No image overrides any option.* while there is none. Expand an image to see each overridden option
 and its value, with a button beside each that puts it back on the global value. **Remove** puts every
 option of the image back on the global options.
+
+## Filter Scope
+
+The global Filter Scope: what the sidebar's object lists leave out for every image, unless the image
+overrides an item. The **Filter Scope** button below an image's object list sets that image's own; see
+[Browsing Images and Objects](Browsing-Images-and-Objects#filter-scope), which also says what each
+property selects.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **C**, **C++**, **Objective-C**, **Swift** (under **Kind**) | On | Whether objects of the group's kinds are listed. Open a group to choose single kinds, such as Swift extensions. |
+| The rows under **Properties** | **Any** | **Only** lists nothing but objects with the property, **Exclude** leaves them out, **Any** ignores it. |
+
+### Image Overrides
+
+The images that override some of the global scope, with their source. Open one to see each item and
+the value the image has; the arrow beside an item puts it back on the global scope, and **Remove** puts
+back every item of the image.
 
 ## Notifications
 
