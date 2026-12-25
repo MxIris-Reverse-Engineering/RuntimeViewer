@@ -379,7 +379,10 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `tableView(_:rowViewForRow:)` / `outlineView(_:rowViewForItem:)` from the adapter alone, so a delegate's
    implementation is never called and the rows silently get plain `NSTableRowView`s. Hand a custom row
    view to the binding as its row view provider instead — `rx.items(source)(cellProvider, rowProvider)`,
-   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do.
+   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do. The row view
+   provider of `rx.sections` is asked for the objects only, never for the section headers; a header's row
+   view comes from the outline itself (`SectionedOutlineView`, which keeps room between the line AppKit
+   draws under a pinned header and the first object).
 8. **Context menus** — `tableView.installContextMenu(items:)` with `ContextMenuItem` entries. Commands on
    a runtime object come from `RuntimeObjectAction` and run in `ViewModel.perform(_:on:)`, titled only by
    RuntimeViewerAppUI's `RuntimeObjectAction+Menu` (the iOS family's menus too), so every list offers them alike (`Documentations/Evolutions/0086-context-menus.md`).

@@ -93,9 +93,12 @@ struct StatefulOutlineViewRowGeometryTests {
         #expect(outlineView.rect(ofRow: 1).minY == outlineView.rect(ofRow: 0).maxY)
     }
 
-    @Test("a reload far down a list with taller section headers draws no row over another")
-    func reloadFarDownWithTallerSectionHeadersDrawsNoRowOverAnother() {
-        let fixture = Fixture(sectionHeaderHeight: 27)
+    @Test(
+        "a reload far down a list with taller section headers draws no row over another",
+        arguments: [nil, 22] as [CGFloat?]
+    )
+    func reloadFarDownWithTallerSectionHeadersDrawsNoRowOverAnother(sectionHeaderViewHeight: CGFloat?) {
+        let fixture = Fixture(sectionHeaderHeight: 27, sectionHeaderViewHeight: sectionHeaderViewHeight)
         defer { fixture.tearDown() }
 
         var overlaps: [String] = []
@@ -114,27 +117,35 @@ struct StatefulOutlineViewRowGeometryTests {
 
 extension StatefulOutlineViewRowGeometryTests {
     /// Nine kind sections over 1,183 rows, the proportions of an image's list, bound the way the
-    /// sidebar binds them, in a window outside every display.
+    /// sidebar binds them, in a window outside every display. The outline is the sidebar's
+    /// `SectionedOutlineView`, which is its superclass and no more until it is given a header height.
     @MainActor
     final class Fixture {
         let window: NSWindow
         let scrollView: NSScrollView
-        let outlineView: StatefulOutlineView
+        let outlineView: SectionedOutlineView
         let sections: [Section]
 
         private let sectionsRelay = BehaviorRelay<[Section]>(value: [])
         private let forwardDelegate: ForwardDelegate
         private let disposeBag = DisposeBag()
+        private var navigatorScrollViewLayout: NavigatorScrollViewLayout?
 
-        /// - Parameter sectionHeaderHeight: What the forward delegate answers for a section's row;
-        ///   `nil` leaves every height to AppKit, with a delegate that has no such method.
-        init(sectionHeaderHeight: CGFloat? = nil) {
+        /// - Parameters:
+        ///   - sectionHeaderHeight: What the forward delegate answers for a section's row; `nil` leaves
+        ///     every height to AppKit, with a delegate that has no such method.
+        ///   - sectionHeaderViewHeight: The outline's `sectionHeaderHeight`, how much of its row a
+        ///     section's header takes.
+        ///   - topBarDepth: The depth of a bar over the top of the list, which then runs under it as a
+        ///     sidebar page's list does; `nil` for a list on its own.
+        init(sectionHeaderHeight: CGFloat? = nil, sectionHeaderViewHeight: CGFloat? = nil, topBarDepth: CGFloat? = nil) {
             forwardDelegate = sectionHeaderHeight.map(SectionHeaderHeightDelegate.init(sectionHeaderHeight:)) ?? ForwardDelegate()
-            let (scrollView, outlineView): (NSScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+            let (scrollView, outlineView): (NSScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
             self.scrollView = scrollView
             self.outlineView = outlineView
             outlineView.style = .sourceList
             outlineView.rowHeight = 24
+            outlineView.sectionHeaderHeight = sectionHeaderViewHeight
             scrollView.frame = NSRect(x: 0, y: 0, width: 300, height: 680)
 
             window = NSWindow(
@@ -144,7 +155,16 @@ extension StatefulOutlineViewRowGeometryTests {
                 defer: false
             )
             window.isReleasedWhenClosed = false
-            window.contentView = scrollView
+            if let topBarDepth {
+                let containerView = NSView(frame: scrollView.frame)
+                let topBarView = NSView(frame: NSRect(x: 0, y: containerView.bounds.maxY - topBarDepth, width: containerView.bounds.width, height: topBarDepth))
+                containerView.addSubview(scrollView)
+                containerView.addSubview(topBarView)
+                window.contentView = containerView
+                navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, topOverlayViews: [topBarView])
+            } else {
+                window.contentView = scrollView
+            }
             window.orderFrontRegardless()
 
             sections = Self.makeSections()

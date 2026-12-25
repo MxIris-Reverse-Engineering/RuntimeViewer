@@ -262,6 +262,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 headerView.configure(title: section.title)
                 return headerView
             }
+            imageLoadedView.outlineView.sectionHeaderHeight = SectionHeaderView.height
             imageLoadedView.outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider, rowProvider).disposed(by: rx.disposeBag)
         } else {
             imageLoadedView.outlineView.rx.nodes(source: output.runtimeObjects.asObservable(), options: isReorderable ? [.reorderable] : [])(cellProvider, rowProvider).disposed(by: rx.disposeBag)
@@ -451,10 +452,13 @@ extension SidebarRuntimeObjectViewController {
     /// standard group-row styling, so this only supplies the title text and
     /// the height of its row.
     final class SectionHeaderView: LayerBackedView {
-        /// The 19 points AppKit gives a source list's group row, and 8 more under the title: as much as the
-        /// list leaves between the bar and its first row, so a title pinned under the bar sits midway between
-        /// the bar and the line at the row's bottom edge.
+        /// The 19 points AppKit gives a source list's group row, and 8 more under the title.
         static var rowHeight: CGFloat { 27 }
+
+        /// How far down its row the header reaches (`SectionedOutlineView.sectionHeaderHeight`), and with it the
+        /// line the scroll pocket draws under a pinned header: midway between the title and the first object's
+        /// icon, about 8.5 points from either.
+        static var height: CGFloat { 22 }
 
         private let titleLabel = Label()
 
@@ -463,7 +467,7 @@ extension SidebarRuntimeObjectViewController {
 
             addSubview(titleLabel)
 
-            // At the top of the row, which leaves the rest of its height between the title and the first object.
+            // At the top of the header, which leaves the rest of its height between the title and the line.
             titleLabel.snp.makeConstraints { make in
                 make.leading.trailing.equalToSuperview()
                 make.top.equalToSuperview().inset(2)
@@ -485,7 +489,7 @@ extension SidebarRuntimeObjectViewController {
     final class ImageUnknownView: XiblessView {}
 
     final class ImageLoadedView: XiblessView {
-        let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+        let (scrollView, outlineView): (ScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
 
         let emptyLabel = Label()
 
