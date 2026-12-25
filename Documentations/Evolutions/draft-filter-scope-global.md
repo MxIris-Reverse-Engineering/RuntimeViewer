@@ -52,7 +52,7 @@
    - 全局改了，没覆盖的项跟着变，覆盖过的项不动，即使两者恰好变成同值。
    - 覆盖可以比全局更宽：全局 Exclude 的属性，镜像可以覆盖成 Any。
 3. **侧栏弹窗**：显示这个镜像生效的 Scope。
-   - 被覆盖的行标题加粗，行尾有还原按钮；一个语言分组里有任何种类被覆盖，组标题也加粗，它的还原按钮还原整组。
+   - 被覆盖的行标题加粗，旁边有还原按钮；一个语言分组里有任何种类被覆盖，组标题也加粗，它的还原按钮还原整组。
    - 标题下写镜像名。原来的 Reset 按钮去掉，底部换成 **Revert All**（全部跟回全局）与 **Global Scope…**（关掉弹窗，打开设置页）。
    - 镜像里没有对象带的属性照旧隐藏，但有约束或被覆盖的行一律显示，否则看不出列表为什么空，也无从还原。
 4. **按钮高亮**：只要列表此刻被 Scope 收窄就用强调色，不分约束来自全局还是覆盖。
@@ -159,25 +159,25 @@ bookmark page: appliesFilterScope == false ──▶ scope stays empty
 平时（Not Exported 被这个镜像覆盖，Swift 组里有一个种类被覆盖）：
 
 ```text
-┌─ ~ SidebarRuntimeObjectScopeViewController (NSPopover, width 300 + insets) ─┐
+┌─ ~ SidebarRuntimeObjectScopeViewController (NSPopover, width 340 + insets) ─┐
 │ titleLabel "Filter Scope"                                                   │
 │ + imageNameLabel "AppKit" (secondary)                                       │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ Kind                                                                        │
 │ ▸ [x] Objective-C                                                           │
-│ ▾ [-] **Swift**                                               + [revert]    │
+│ ▾ [-] **Swift** + [r]                                                       │
 │       [x] Class                                                             │
-│       [ ] **Class Extension**                                 + [revert]    │
+│       [ ] **Class Extension** + [r]                                         │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ Properties                                                                  │
 │ Generic                                      [ Any | Only | Exclude ]       │
-│ **Not Exported**                             [ Any | Only | Exclude ] + [r] │
+│ **Not Exported** + [r]                       [ Any | Only | Exclude ]       │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ + [Revert All]                                          + [Global Scope…]   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Reveal 暂停过滤之后，标题区下面多一行，其余相同：
+`[r]` 是还原按钮，放在标题旁边，右侧的分段控件才能逐行对齐。Reveal 暂停过滤之后，标题区下面多一行，其余相同：
 
 ```text
 │ titleLabel "Filter Scope"                                                   │
@@ -201,8 +201,9 @@ Reveal 暂停过滤之后，标题区下面多一行，其余相同：
 ~         titleLabel : Label                     bold when any kind of the group is overridden
 +         revertButton : NSButton                action: Input.revert(kinds of the group)
           bodyStack : NSStackView
-~           checkbox : NSButton                  action: Input.toggleKind; bold when overridden
-+           revertButton : NSButton              action: Input.revert(kind)
+~           KindRow.view : HStackView            one per kind in the image
+~             checkbox : NSButton                action: Input.toggleKind; bold when overridden
++             revertButton : NSButton            action: Input.revert(kind)
       propertyStack : VStackView
 ~       PropertyRow : NSView                     one per RuntimeObjectScope.Property
 ~         titleLabel : Label                     bold when overridden
