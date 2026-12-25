@@ -450,7 +450,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
   <table>
     <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
     <tbody>
-      <tr><td><code>Settings/RuntimeObjectScope.swift</code></td><td><span class="tag tag-moved">移动</span></td><td>从 AppCore 移来，加 <code>Item</code>、<code>includes(_:)</code>；步骤 2 删 <code>LenientlyDecodable</code> 遵循</td><td>设置页与存储要用它</td><td class="numeric">1、2</td></tr>
+      <tr><td><code>Settings/RuntimeObjectScope.swift</code></td><td><span class="tag tag-moved">移动</span></td><td>从 AppCore 移来，加 <code>Item</code>、<code>includes(_:)</code>，<code>toggleGroup(_:showing:)</code> 按看得见的种类判断方向；步骤 2 删 <code>LenientlyDecodable</code> 遵循</td><td>设置页与存储要用它</td><td class="numeric">1、2</td></tr>
       <tr><td><code>Settings/RuntimeObjectScope+Titles.swift</code></td><td><span class="tag tag-added">新增</span></td><td>属性与种类的标题、说明</td><td>弹窗与设置页共用一套文字</td><td class="numeric">1</td></tr>
       <tr><td><code>Settings/Settings+FilterScopeSettings.swift</code></td><td><span class="tag tag-added">新增</span></td><td>全局、覆盖列表与解析、更新、还原、删除</td><td>规则只写一处</td><td class="numeric">1</td></tr>
       <tr><td><code>Settings/Settings+ImageFilterScopeOverride.swift</code></td><td><span class="tag tag-added">新增</span></td><td>一条覆盖，及供设置页列出的 <code>entries</code></td><td>同上</td><td class="numeric">1</td></tr>
@@ -546,6 +546,7 @@ details[open] > summary { border-bottom: 1px solid var(--separator); }
         <li>被覆盖的行加粗并显示还原按钮，还原后变回常规</li>
         <li>分组里任一种类被覆盖，组标题加粗，还原按钮还原整组</li>
         <li>被约束或被覆盖的属性行，以及有种类被覆盖的分组，即使镜像里没有对象带它也显示</li>
+        <li>组复选框没勾时点一下，看得见的种类全部列出，不受看不见的种类影响</li>
         <li>没有覆盖时 Revert All 不可点</li>
         <li>暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变</li>
       </ul>

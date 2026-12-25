@@ -83,7 +83,7 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`LenientlyDecodable` 遵循暂留在 AppCore 的 `RuntimeObjectScope+LenientlyDecodable.swift`；步骤 2 删掉这个文件 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
+| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`toggleGroup(_:showing:)` 按看得见的种类判断整组是勾上还是去掉，`LenientlyDecodable` 遵循暂留在 AppCore 的 `RuntimeObjectScope+LenientlyDecodable.swift`；步骤 2 删掉这个文件 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
 | `Settings/RuntimeObjectScope+Titles.swift` | 新增 | `Property.title`、`Property.explanation`、`RuntimeObjectKind.scopeTitle` | 弹窗与设置页用同一套文字，原来私有在弹窗里 | 1 |
 | `Settings/Settings+FilterScopeSettings.swift` · `Settings.FilterScopeSettings` | 新增 | `global`、`imageOverrides` 与解析、更新、还原、删除 | 规则只写一处 | 1 |
 | `Settings/Settings+ImageFilterScopeOverride.swift` · `Settings.ImageFilterScopeOverride` | 新增 | 一条覆盖：engine、镜像路径、覆盖的种类与属性；`entries` 供设置页列出 | 同上 | 1 |
@@ -442,7 +442,7 @@ case dismissScope
 
 - 每个改动都写 `settings.filterScope`，并把 `isSuspended` 置回 `false`。
 - `showGlobalScope` 先 `router.trigger(.dismissScope)`，再 `appRouter.trigger(.settingsPage(.filterScope))`。
-- 显示哪些行由 ViewModel 的 `visibleKinds(in:)` 与 `visibleProperties` 决定，弹窗打开时定一次；弹窗开着时还原一行，这一行留到关闭。
+- 显示哪些行由 ViewModel 的 `visibleKinds(in:)` 与 `visibleProperties` 决定，弹窗打开时定一次；点组复选框也按看得见的种类判断方向，与它显示的状态一致；弹窗开着时还原一行，这一行留到关闭。
 
 ## 影响
 
@@ -508,6 +508,7 @@ case dismissScope
      - 被覆盖的行加粗并显示还原按钮，还原后变回常规
      - 分组里任一种类被覆盖，组标题加粗，还原按钮还原整组
      - 被约束或被覆盖的属性行，以及有种类被覆盖的分组，即使镜像里没有对象带它也显示
+     - 组复选框没勾时点一下，看得见的种类全部列出，不受看不见的种类影响
      - 没有覆盖时 Revert All 不可点
      - 暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变
    - 验收：macOS App 编过；要你看：弹窗的平时、有覆盖、暂停三种状态

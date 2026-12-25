@@ -53,7 +53,8 @@ extension Settings {
 
         /// The items the image overrides.
         public var overriddenItems: Set<RuntimeObjectScope.Item> {
-            Set(kindInclusions.keys.map { .kind($0) } + propertyStates.keys.map { .property($0) })
+            Set(kindInclusions.keys.map(RuntimeObjectScope.Item.kind))
+                .union(propertyStates.keys.map(RuntimeObjectScope.Item.property))
         }
 
         var isEmpty: Bool {

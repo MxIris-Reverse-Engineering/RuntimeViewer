@@ -261,7 +261,7 @@ public final class SettingsAccess {
             return
         }
         var filterScope = store.value.filterScope
-        var migratedImageCount = 0
+        let previousOverrideCount = filterScope.imageOverrides.count
         for (engineKey, storedScopes) in storedScopesByEngineKey.sorted(by: { $0.key < $1.key }) {
             guard let storedScopesByImagePath = storedScopes as? [String: Any] else { continue }
             let engine = Settings.Indexing.EngineReference(namedAfterKey: engineKey)
@@ -276,9 +276,9 @@ public final class SettingsAccess {
                     continue
                 }
                 filterScope.updateOverride(forImageAt: imagePath, engine: engine) { $0 = scope }
-                migratedImageCount += 1
             }
         }
+        let migratedImageCount = filterScope.imageOverrides.count - previousOverrideCount
         guard migratedImageCount > 0 else { return }
         store.value.filterScope = filterScope
         #log(.info, "Turned the Filter Scopes of \(migratedImageCount, privacy: .public) images into overrides of the global one")

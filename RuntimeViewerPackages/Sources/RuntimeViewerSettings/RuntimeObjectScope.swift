@@ -279,13 +279,18 @@ public struct RuntimeObjectScope: Hashable, Sendable {
     /// toggle treats it as "selected" and strips the whole group out —
     /// matching the NSButton tristate semantics where a mixed click is
     /// expected to commit to a definite off state.
-    public mutating func toggleGroup(_ group: KindGroup) {
+    ///
+    /// `shownKinds` are the kinds of the group the user sees, all of them by
+    /// default. Whether the group counts as selected is theirs to say, as it is
+    /// for its checkbox: a kind out of sight that is still included must not
+    /// turn the tick the user gives an empty checkbox into another untick.
+    public mutating func toggleGroup(_ group: KindGroup, showing shownKinds: Set<RuntimeObjectKind>? = nil) {
         let allKinds = Self.allRepresentableKinds
         if includedKinds.isEmpty {
             includedKinds = allKinds
         }
         let groupKinds = Set(group.kinds)
-        let selectedInGroup = includedKinds.intersection(groupKinds)
+        let selectedInGroup = includedKinds.intersection(shownKinds ?? groupKinds)
         if selectedInGroup.isEmpty {
             includedKinds.formUnion(groupKinds)
         } else {

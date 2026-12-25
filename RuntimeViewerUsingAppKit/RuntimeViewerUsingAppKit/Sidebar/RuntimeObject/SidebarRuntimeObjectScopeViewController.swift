@@ -453,7 +453,7 @@ extension SidebarRuntimeObjectScopeViewController {
         private func wireActions() {
             // Header click → emit group identifier (model handles the
             // tristate semantics; the checkbox state is reconciled in
-            // `apply(scope:group:)`).
+            // `apply(scope:group:overriddenItems:)`).
             headerCheckbox.rx.click
                 .map { [group] in group }
                 .bind(to: toggleGroupRelay)
