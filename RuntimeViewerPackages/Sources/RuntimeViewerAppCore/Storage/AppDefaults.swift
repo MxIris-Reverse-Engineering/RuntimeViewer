@@ -84,14 +84,12 @@ public final class AppDefaults: @unchecked Sendable {
             _objectBookmarksByScopeAndImagePath = ResilientFileStorage(wrappedValue: [:], "objectBookmarksByScopeAndImagePath", directoryURL: storageDirectoryURL)
             _findRecentQueriesByScope = ResilientFileStorage(wrappedValue: [:], "findRecentQueriesByScope", directoryURL: storageDirectoryURL)
             _navigatorFilterFieldStates = ResilientFileStorage(wrappedValue: [:], "navigatorFilterFieldStates", directoryURL: storageDirectoryURL)
-            _runtimeObjectScopesByEngineAndImagePath = ResilientFileStorage(wrappedValue: [:], "runtimeObjectScopesByEngineAndImagePath", directoryURL: storageDirectoryURL)
             _recentRuntimeImagesByEngine = ResilientFileStorage(wrappedValue: [:], "recentRuntimeImagesByEngine", directoryURL: storageDirectoryURL)
         } else {
             _imageBookmarksByScope = ResilientFileStorage(wrappedValue: [:], "imageBookmarksByScope", directory: .applicationSupportDirectory)
             _objectBookmarksByScopeAndImagePath = ResilientFileStorage(wrappedValue: [:], "objectBookmarksByScopeAndImagePath", directory: .applicationSupportDirectory)
             _findRecentQueriesByScope = ResilientFileStorage(wrappedValue: [:], "findRecentQueriesByScope", directory: .applicationSupportDirectory)
             _navigatorFilterFieldStates = ResilientFileStorage(wrappedValue: [:], "navigatorFilterFieldStates", directory: .applicationSupportDirectory)
-            _runtimeObjectScopesByEngineAndImagePath = ResilientFileStorage(wrappedValue: [:], "runtimeObjectScopesByEngineAndImagePath", directory: .applicationSupportDirectory)
             _recentRuntimeImagesByEngine = ResilientFileStorage(wrappedValue: [:], "recentRuntimeImagesByEngine", directory: .applicationSupportDirectory)
         }
 
@@ -182,13 +180,6 @@ public final class AppDefaults: @unchecked Sendable {
     /// `AppDefaultsFilterFieldStateStore`.
     @ResilientFileStorage
     public var navigatorFilterFieldStates: [String: Data]
-
-    /// The object lists' Filter Scope of each image, keyed by
-    /// `Settings.Indexing.EngineReference.key(for:)` and then by image path.
-    /// Only scopes that narrow the list are kept. Read and written through
-    /// `RuntimeObjectScopeMemory`.
-    @ResilientFileStorage
-    public var runtimeObjectScopesByEngineAndImagePath: [String: [String: RuntimeObjectScope]]
 
     /// The images each engine's windows used, most recent first, each with the objects of it their
     /// editor panes showed, keyed by `Settings.Indexing.EngineReference.key(for:)`: what an empty

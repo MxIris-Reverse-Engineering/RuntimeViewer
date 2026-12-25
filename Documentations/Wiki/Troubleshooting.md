@@ -188,12 +188,14 @@ on an image page the button is **Try Again**. See
 
 ### An Object Is Missing from the Object List
 
-*Why:* The filter field or the **Filter Scope** hides it. While a scope is set, its button is drawn in
-the accent color.
+*Why:* The filter field or the **Filter Scope** hides it, either the image's own scope or the global
+one. While a scope narrows the list, its button is drawn in the accent color.
 
-*What to do:* Clear the filter field, and click **Reset** in the **Filter Scope** popover. With the
-object open in an editor tab, **Navigate › Reveal in Sidebar Navigator** clears both for you, as long
-as the sidebar has the object's image open. See
+*What to do:* Clear the filter field, and open the **Filter Scope** popover: check the kinds that are
+unchecked and set the properties back to **Any**. That changes this image alone; the global scope is in
+**Settings › Filter Scope**. With the object open in an editor tab, **Navigate › Reveal in Sidebar
+Navigator** clears the field and pauses the scope for you, as long as the sidebar has the object's
+image open. See
 [Filtering a List](Browsing-Images-and-Objects#filtering-a-list).
 
 ### Expanding a Folder Pauses the App

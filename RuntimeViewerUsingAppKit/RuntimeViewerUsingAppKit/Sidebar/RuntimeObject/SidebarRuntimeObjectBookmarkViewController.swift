@@ -7,7 +7,9 @@ import RuntimeViewerApplication
 final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectViewController<SidebarRuntimeObjectBookmarkViewModel> {
     
     override var isReorderable: Bool { true }
-    
+
+    override var showsFilterScopeItem: Bool { false }
+
     private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
 
     /// Edit ▸ Copy (⌘C): the selected row's name.

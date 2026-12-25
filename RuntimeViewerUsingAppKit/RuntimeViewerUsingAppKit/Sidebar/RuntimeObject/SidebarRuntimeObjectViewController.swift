@@ -19,6 +19,13 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         false
     }
 
+    /// Whether the filter bar has the Filter Scope button: a page whose list
+    /// takes no scope (`SidebarRuntimeObjectViewModel.appliesFilterScope`)
+    /// answers `false`.
+    var showsFilterScopeItem: Bool {
+        true
+    }
+
     @ViewLoading
     private var tabView: NSTabView
 
@@ -137,6 +144,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             }
         }
 
+        imageLoadedView.showsFilterScopeItem = showsFilterScopeItem
         imageLoadedView.filterScopeItem.do {
             $0.target = self
             $0.action = #selector(filterScopeItemPressed(_:))
@@ -510,6 +518,20 @@ extension SidebarRuntimeObjectViewController {
             set { navigatorScrollViewLayout?.inheritedTopOverlayViews = newValue }
         }
 
+        /// Whether the bar has the scope item beside the filter mode's.
+        var showsFilterScopeItem = true {
+            didSet {
+                guard showsFilterScopeItem != oldValue else { return }
+                layoutLeadingItems()
+            }
+        }
+
+        private func layoutLeadingItems() {
+            filterControlBar.leadingItems = showsFilterScopeItem
+                ? [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
+                : [filterModeItem]
+        }
+
         /// Shows the scope item in the accent colour while a scope narrows the list.
         var isFilterScopeActive = false {
             didSet {
@@ -599,9 +621,9 @@ extension SidebarRuntimeObjectViewController {
             // The bar sizes the field and the items together; it sets the field's control size, so the size goes here.
             filterControlBar.do {
                 $0.filterField = filterField
-                $0.leadingItems = [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
                 $0.controlSize = .large
             }
+            layoutLeadingItems()
 
             navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, bottomOverlayViews: [filterControlBar])
         }

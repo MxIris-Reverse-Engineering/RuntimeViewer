@@ -1,6 +1,6 @@
 # Draft - Filter Scope 的全局设定，镜像可逐项覆盖
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-25
 - **最后更新**: 2026-12-25
@@ -36,7 +36,7 @@
 
 - `Settings.GenerationOptionsSettings`（`global` + `imageOverrides`）的 `effectiveOptions`、`updateOverride`、`revert`、`removeOverride`，以及 `ImageGenerationOptionsOverride` 手写的宽松解码。
 - 设置页 `GenerationOptionsSettingsView` 的 Image Overrides 一组；弹窗 `ImageGenerationOptionsViewController` 的加粗、还原按钮、Revert All 与 Global Options…。
-- 一次性迁移的写法：`SettingsAccess.migrateLegacyGenerationOptionsIfNeeded()`，标记存在 user defaults，旧数据留着不删。
+- 一次性迁移的写法：`SettingsAccess.migrateLegacyGenerationOptionsIfNeeded()`（标记存在 user defaults，旧数据留着不删）与 `migrateResidentLimitDefaultsIfNeeded()`（标记存在设置里）。
 - 模块依赖允许：`RuntimeViewerSettings` 已依赖 `RuntimeViewerCore`，`RuntimeViewerAppCore` 与 `RuntimeViewerSettingsUI` 都依赖 `RuntimeViewerSettings`（`RuntimeViewerPackages/Package.swift:522-552`），所以模型要从 AppCore 移到 `RuntimeViewerSettings`，设置页才用得到。
 
 ### 验证过什么
@@ -52,14 +52,13 @@
    - 全局改了，没覆盖的项跟着变，覆盖过的项不动，即使两者恰好变成同值。
    - 覆盖可以比全局更宽：全局 Exclude 的属性，镜像可以覆盖成 Any。
 3. **侧栏弹窗**：显示这个镜像生效的 Scope。
-   - 被覆盖的行标题加粗，行尾有还原按钮；一个语言分组里有任何种类被覆盖，组标题也加粗，它的还原按钮还原整组。
+   - 被覆盖的行标题加粗，旁边有还原按钮；一个语言分组里有任何种类被覆盖，组标题也加粗，它的还原按钮还原整组。
    - 标题下写镜像名。原来的 Reset 按钮去掉，底部换成 **Revert All**（全部跟回全局）与 **Global Scope…**（关掉弹窗，打开设置页）。
-   - 镜像里没有对象带的属性照旧隐藏，但有约束或被覆盖的行一律显示，否则看不出列表为什么空，也无从还原。
+   - 镜像里没有对象带的种类与属性照旧隐藏，但有约束的属性、被覆盖的属性，以及有种类被覆盖的分组一律显示，否则看不出列表为什么空，也无从单独还原。
 4. **按钮高亮**：只要列表此刻被 Scope 收窄就用强调色，不分约束来自全局还是覆盖。
-5. **Reveal 只临时放开**：要显示的对象被 Scope 挡住时，这一页暂停过滤、列出全部对象，存下来的全局与覆盖都不动。
+5. **Reveal 只临时放开**：要显示的对象被过滤框或 Scope 挡住时，过滤框照旧清空，这一页的 Scope 暂停、列出全部对象，存下来的全局与覆盖都不动。
    - 暂停期间按钮不高亮；打开弹窗，顶部有一行说明和 **Resume** 按钮。
    - 以下任一情况恢复过滤：点 Resume、在弹窗里改任何一项、这个镜像生效的 Scope 变了（例如改了全局）、重新进入这个镜像。
-   - 过滤框里的文字照旧清空。
 6. **书签页不过滤**：书签页始终列出全部书签，过滤栏上去掉 Filter Scope 按钮，只有过滤框里有内容时才不能拖动排序。
 7. **设置页的 Image Overrides**：每条覆盖一行（镜像名、engine 名、几项覆盖），展开后逐项列出并可还原，整条可删除。一个语言分组的种类全部被覆盖成同一个值时合成一行。
 8. **存储与迁移**：全局与覆盖存进 `settings.json` 的新分支 `filterScope`。首次启动把旧文件里的每条 Scope 转成覆盖，旧文件留着不删。
@@ -84,11 +83,11 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`LenientlyDecodable` 遵循暂留在 AppCore；步骤 2 删掉这条遵循 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
+| `AppCore/Sidebar/RuntimeObject/RuntimeObjectScope.swift` → `Settings/RuntimeObjectScope.swift` · `RuntimeObjectScope` | 移动、修改 | 步骤 1 移到 `RuntimeViewerSettings`，加 `Item`、`includes(_:)`，`toggleGroup(_:showing:)` 按看得见的种类判断整组是勾上还是去掉，`LenientlyDecodable` 遵循暂留在 AppCore 的 `RuntimeObjectScope+LenientlyDecodable.swift`；步骤 2 删掉这个文件 | 设置页与存储要用它；步骤 2 起旧文件不再经 `ResilientFileStorage` 读 | 1、2 |
 | `Settings/RuntimeObjectScope+Titles.swift` | 新增 | `Property.title`、`Property.explanation`、`RuntimeObjectKind.scopeTitle` | 弹窗与设置页用同一套文字，原来私有在弹窗里 | 1 |
 | `Settings/Settings+FilterScopeSettings.swift` · `Settings.FilterScopeSettings` | 新增 | `global`、`imageOverrides` 与解析、更新、还原、删除 | 规则只写一处 | 1 |
 | `Settings/Settings+ImageFilterScopeOverride.swift` · `Settings.ImageFilterScopeOverride` | 新增 | 一条覆盖：engine、镜像路径、覆盖的种类与属性；`entries` 供设置页列出 | 同上 | 1 |
-| `Settings/Settings+IndexingEngineReference.swift` · `EngineReference` | 修改 | 加 `init(key:)`：从键推出可读的 engine 名 | 旧文件只有键，设置页要显示名字 | 1 |
+| `Settings/Settings+IndexingEngineReference.swift` · `EngineReference`；`RuntimeViewerCore/Bookmarks/RuntimeBookmarkScope.swift` · `RuntimeBookmarkScope.Identity` | 修改 | 加 `init(namedAfterKey:)` 与 `displayName`：从键推出可读的 engine 名 | 旧文件只有键，设置页要显示名字；键里的身份由 Core 解析 | 1 |
 | `Settings/Settings.swift` · `Settings`、`SettingsAccess` | 修改 | 加 `filterScope`；`accessPersistedValues()` 读它；`migrateLegacyFilterScopesIfNeeded()`；`init` 加 `legacyFilterScopesFileURL` | 持久化与迁移 | 1 |
 | `Tests/RuntimeViewerSettingsTests/FilterScopeSettingsTests.swift`、`LegacyFilterScopesMigrationTests.swift` | 新增 | 解析、覆盖增删、编码、迁移 | 见步骤 1 | 1 |
 | `Tests/RuntimeViewerSettingsTests/SettingsPersistenceTests.swift` | 修改 | 覆盖清单加 `filterScope` | 守住 `accessPersistedValues()` | 1 |
@@ -96,7 +95,7 @@
 | `AppCore/Sidebar/RuntimeObject/RuntimeObjectScopeMemory.swift` · `RuntimeObjectScopeMemory` | 删除 | — | 由 `FilterScopeSettings` 取代 | 2 |
 | `AppCore/Storage/AppDefaults.swift` · `AppDefaults` | 修改 | 删 `runtimeObjectScopesByEngineAndImagePath` 及其初始化 | 存储搬走 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SettingsAccess+FilterScope.swift` | 新增 | `filterScopeSettingsObservable()` | 侧栏页面与弹窗都订阅它 | 2 |
-| `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `SidebarRuntimeObjectViewModel` | 修改 | `scope` 改为由设置算出；加 `isScopeSuspended`、`appliesFilterScope`；`clearFilter()` 改为暂停；删 `rememberScopeChanges()` | 列表按生效的 Scope 过滤；Reveal 不改设定 | 2 |
+| `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectViewModel.swift` · `SidebarRuntimeObjectViewModel` | 修改 | `scope` 改为由设置算出；加 `isScopeSuspended`、`appliesFilterScope`；`clearFilter()` 改名 `suspendFiltering()`，只暂停；删 `rememberScopeChanges()` | 列表按生效的 Scope 过滤；Reveal 不改设定 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectBookmarkViewModel.swift` · `SidebarRuntimeObjectBookmarkViewModel` | 修改 | `appliesFilterScope` 返回 `false` | 书签页不过滤 | 2 |
 | `AppCore/Sidebar/RuntimeObject/SidebarRuntimeObjectScopeViewModel.swift` · `SidebarRuntimeObjectScopeViewModel` | 修改 | 不再泛型；读写 `settings.filterScope`；输出生效 Scope、被覆盖的项、是否暂停；输入加还原、Resume、Global Scope… | 弹窗编辑的是覆盖 | 2 |
 | `AppCore/Sidebar/SidebarRoutes.swift` · `SidebarRuntimeObjectRoute` | 修改 | `.scope` 改带 `imagePath` 与暂停状态的 relay；加 `.dismissScope` | 弹窗自己从设置取值；Global Scope… 要先关弹窗 | 2 |
@@ -105,13 +104,15 @@
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectViewController.swift` · `SidebarRuntimeObjectViewController`、`ImageLoadedView` | 修改 | 加 `showsFilterScopeItem`，为 `false` 时过滤栏只放 Filter Mode | 书签页去掉按钮 | 2 |
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectBookmarkViewController.swift` | 修改 | `showsFilterScopeItem` 返回 `false` | 同上 | 2 |
 | `App/Sidebar/RuntimeObject/SidebarRuntimeObjectScopeViewController.swift` · `SidebarRuntimeObjectScopeViewController`、`KindGroupRow`、`PropertyRow` | 修改 | 标题区、暂停说明、行的加粗与还原按钮、底部两个按钮；文字改用步骤 1 的 | 见界面原型图 | 3 |
-| `Settings/Settings+PageIdentifier.swift` · `Settings.PageIdentifier` | 修改 | 加 `filterScope` | 弹窗要能打开这一页 | 2 |
+| `Settings/Settings+PageIdentifier.swift` · `Settings.PageIdentifier` | 修改 | 加 `filterScope`；步骤 4 加 `CaseIterable` | 弹窗要能打开这一页；测试核对每个标识都有页面 | 2、4 |
 | `SettingsUI/Components/FilterScopeSettingsView.swift` · `FilterScopeSettingsView` | 新增 | 全局的 Kind、Properties 与 Image Overrides 三部分 | 设置页 | 4 |
 | `SettingsUI/SettingsWindowController.swift` · `SettingsWindowController` | 修改 | 在 Generation Options 之后注册 Filter Scope 页，图标 `slider.horizontal.3`，`tint: .primary` | 同上；图标与侧栏按钮一致 | 4 |
+| `Tests/RuntimeViewerAppUITests/SettingsWindowPagesTests.swift` | 修改 | 每个 `PageIdentifier` 都要有对应的页面 | 打开没注册的页面不会报错 | 4 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeMemoryTests.swift` → `SidebarRuntimeObjectFilterScopeTests.swift` | 移动、修改 | 改测全局、覆盖、暂停、书签页；Match Case 两条保留 | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/SidebarRuntimeObjectScopeViewModelTests.swift` | 新增 | 弹窗的读写、还原、Resume、Global Scope… | 见步骤 2 | 2 |
 | `Tests/RuntimeViewerAppCoreTests/` 其余用到 Scope 的套件（`SidebarRuntimeObjectViewModelTests`、`SidebarRuntimeObjectListViewModelTests`、`RuntimeObjectScopeTests`、`SidebarFilter*Tests`、`SidebarRuntimeObject*Tests`、`CPlusPlusPresentationTests`） | 修改 | 加 `import RuntimeViewerSettings`；写 `$scope` 的改为写设置 | 类型搬家；`scope` 不再由外部写 | 1、2 |
-| 根 `AGENTS.md` 开发规则第 9 条、`RuntimeViewerUsingUIKit/AGENTS.md`、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
+| `RuntimeViewerUsingAppKit/AGENTS.md`（*Routes carry no views*） | 修改 | 按弹出方式区分两种关弹窗的写法 | 原文只写了 `.closePopover()`，侧栏的弹窗要用 `.dismiss()` | 5 |
+| 根 `AGENTS.md` 开发规则第 9 条、`Documentations/Glossary.md`「镜像覆盖」 | 修改 | 新的存储位置与文字所在文件；术语扩到 Filter Scope | 文档与代码同批 | 5 |
 | `Documentations/Wiki/Browsing-Images-and-Objects.md`、`Settings-Reference.md`、`Troubleshooting.md`、`README.md` | 修改 | 弹窗、设置页、Reveal 与书签页的新行为 | 用户手册 | 5 |
 
 ## 架构图
@@ -160,25 +161,25 @@ bookmark page: appliesFilterScope == false ──▶ scope stays empty
 平时（Not Exported 被这个镜像覆盖，Swift 组里有一个种类被覆盖）：
 
 ```text
-┌─ ~ SidebarRuntimeObjectScopeViewController (NSPopover, width 300 + insets) ─┐
+┌─ ~ SidebarRuntimeObjectScopeViewController (NSPopover, width 340 + insets) ─┐
 │ titleLabel "Filter Scope"                                                   │
 │ + imageNameLabel "AppKit" (secondary)                                       │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ Kind                                                                        │
 │ ▸ [x] Objective-C                                                           │
-│ ▾ [-] **Swift**                                               + [revert]    │
+│ ▾ [-] **Swift** + [r]                                                       │
 │       [x] Class                                                             │
-│       [ ] **Class Extension**                                 + [revert]    │
+│       [ ] **Class Extension** + [r]                                         │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ Properties                                                                  │
 │ Generic                                      [ Any | Only | Exclude ]       │
-│ **Not Exported**                             [ Any | Only | Exclude ] + [r] │
+│ **Not Exported** + [r]                       [ Any | Only | Exclude ]       │
 │ ─────────────────────────────────────────────────────────────────────────── │
 │ + [Revert All]                                          + [Global Scope…]   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Reveal 暂停过滤之后，标题区下面多一行，其余相同：
+`[r]` 是还原按钮，放在标题旁边，右侧的分段控件才能逐行对齐。Reveal 暂停过滤之后，标题区下面多一行，其余相同：
 
 ```text
 │ titleLabel "Filter Scope"                                                   │
@@ -202,8 +203,9 @@ Reveal 暂停过滤之后，标题区下面多一行，其余相同：
 ~         titleLabel : Label                     bold when any kind of the group is overridden
 +         revertButton : NSButton                action: Input.revert(kinds of the group)
           bodyStack : NSStackView
-~           checkbox : NSButton                  action: Input.toggleKind; bold when overridden
-+           revertButton : NSButton              action: Input.revert(kind)
+~           KindRow.view : HStackView            one per kind in the image
+~             checkbox : NSButton                action: Input.toggleKind; bold when overridden
++             revertButton : NSButton            action: Input.revert(kind)
       propertyStack : VStackView
 ~       PropertyRow : NSView                     one per RuntimeObjectScope.Property
 ~         titleLabel : Label                     bold when overridden
@@ -372,9 +374,9 @@ private func migrateLegacyFilterScopesIfNeeded()
 ```
 
 - 只有 `SettingsAccess.shared` 传 `legacyFilterScopesFileURL`（`Application Support/AppStorage/runtimeObjectScopesByEngineAndImagePath.json`），测试传自己的临时文件，`preview` 不传。
-- 标记 `didMigrateLegacyFilterScopes` 存在 `legacyUserDefaults`，不论结果只试一次。
+- 标记是 `FilterScopeSettings.hasMigratedLegacyScopes`，存在 `settings.json` 的 `filterScope` 分支里，不论结果每份设置只试一次。不放 user defaults：Debug 与 Debug-arm64e 共用一份设置、各有各的 user defaults，会各迁移一次，把删掉的覆盖带回来。
 - 逐条解析：一条解不出只丢那一条；对每条调 `updateOverride(…) { $0 = legacyScope }`，已有覆盖的镜像跳过。
-- `EngineReference.init(key:)` 从键推名字：`process:Foo` 得 Foo；`scope:` 后是本机、DriverKit、Kernel、ExclaveKit 的用 `RuntimeSource` 的同名说明；文件与框架取路径最后一段；其余留空，设置页退回显示键（与 Generation Options 相同）。下次在弹窗里改这个镜像时换成 engine 当时的名字。
+- `EngineReference.init(namedAfterKey:)` 从键推名字：`process:Foo` 得 Foo；`scope:` 后是本机、DriverKit、Kernel、ExclaveKit 的用 `RuntimeSource` 的同名说明；文件与框架取路径最后一段；其余留空，设置页退回显示键（与 Generation Options 相同）。下次在弹窗里改这个镜像时换成 engine 当时的名字。
 
 ### 4. 侧栏页面
 
@@ -394,7 +396,7 @@ public class SidebarRuntimeObjectViewModel: ViewModel<SidebarRuntimeObjectRoute>
 ```
 
 - 初始化时先同步算一次 `scope`，第一次加载就按它过滤；之后订阅 `filterScopeSettingsObservable()`，生效的 Scope 变了就清掉暂停、更新 `scope`。
-- `clearFilter()` 返回时列表必须已经没有过滤（Reveal 紧接着就找那一行），所以在同一个调用里设 `isScopeSuspended = true`、`scope = RuntimeObjectScope()`，再走 `scheduleRefilter()` 的同步路径，不等订阅回调。Scope 本来就不起作用时不进入暂停。
+- `suspendFiltering()` 返回时列表必须已经没有过滤（Reveal 紧接着就找那一行），所以在同一个调用里设 `isScopeSuspended = true`、`scope = RuntimeObjectScope()`，再走 `scheduleRefilter()` 的同步路径，不等订阅回调。Scope 本来就不起作用时不进入暂停。
 
 ### 5. 弹窗
 
@@ -441,7 +443,7 @@ case dismissScope
 
 - 每个改动都写 `settings.filterScope`，并把 `isSuspended` 置回 `false`。
 - `showGlobalScope` 先 `router.trigger(.dismissScope)`，再 `appRouter.trigger(.settingsPage(.filterScope))`。
-- 行的显隐在弹窗打开时定一次，条件加上「被覆盖」；弹窗开着时还原一行，这一行留到关闭。
+- 显示哪些行由 ViewModel 的 `visibleKinds(in:)` 与 `visibleProperties` 决定，弹窗打开时定一次；点组复选框也按看得见的种类判断方向，与它显示的状态一致；弹窗开着时还原一行，这一行留到关闭。
 
 ## 影响
 
@@ -462,7 +464,7 @@ case dismissScope
 ### 数据与配置兼容
 
 - 旧文件的每条 Scope 转成覆盖，生效结果不变。读不出的条目丢弃，那个镜像回到全局，用户看到的是没有过滤。
-- 旧文件留着：降级后旧版本还能读到迁移前的 Scope；旧版本保存设置时会丢掉它不认识的 `filterScope`，再升级时因为已有标记不会重新迁移，要重设。
+- 旧文件留着：降级后旧版本还能读到迁移前的 Scope；旧版本保存设置时会丢掉它不认识的 `filterScope`，连同迁移标记，再升级时从旧文件重新迁移，全局值要重设。
 - Debug 版与正式版原来共用一份 Scope，此后各存各的，各自从旧文件迁移一次。
 
 ### 平台与最低版本
@@ -482,11 +484,11 @@ case dismissScope
      - 还原一组种类只动这一组
      - 分组的种类全部覆盖成同一个值时，`entries` 合成一条
      - 认不出的种类、属性或状态只丢那一项
-     - 旧文件的 Scope 迁移后生效结果不变，只迁移一次，旧文件还在
+     - 旧文件的 Scope 迁移后生效结果不变，每份设置只迁移一次，旧文件还在
      - 旧文件里坏掉的一条不影响其余条目
      - 只改 `filterScope` 也会存盘
    - 验收：`queued-build swift test … --filter RuntimeViewerSettingsTests` → 退出码 0；另用本机那份旧文件的副本跑迁移测试 → 得到 1 条覆盖，含 Defined in Swift 的 Exclude
-   - 证据：（实现时填）
+   - 证据：`swift test --filter RuntimeViewerSettingsTests` 退出码 0，144 条通过。用本机旧文件的副本跑 `fileOfAnEarlierBuildMigrates`，得到 `migrated My Mac AppKit: ["C = Hidden", "Defined in Swift = Exclude"]`，与旧文件内容一致。
 2. **侧栏页面、弹窗 ViewModel 与路由** —— 标步骤 2 的行。弹窗界面这一步只做能编过的最小改动：Reset 接到 `revertAll`
    - 依赖：步骤 1
    - 行为：
@@ -500,39 +502,49 @@ case dismissScope
      - Global Scope… 先关弹窗再触发打开设置页的路由（页面在步骤 4 注册）
      - Match Case 照旧对所有镜像记住
    - 验收：`queued-build swift test … --filter RuntimeViewerAppCoreTests` 中侧栏与 Scope 相关套件 → 退出码 0；macOS App 编过
-   - 证据：（实现时填）
+   - 证据：侧栏、弹窗 ViewModel 与 Scope 相关套件在 AppCore 全量里全部通过。`RuntimeViewer macOS`（开源 workspace，Debug）编译退出码 0。
 3. **弹窗界面** —— 标步骤 3 的行
    - 依赖：步骤 2
    - 行为：
      - 被覆盖的行加粗并显示还原按钮，还原后变回常规
      - 分组里任一种类被覆盖，组标题加粗，还原按钮还原整组
-     - 被约束或被覆盖的属性行，即使镜像里没有对象带它也显示
+     - 被约束或被覆盖的属性行，以及有种类被覆盖的分组，即使镜像里没有对象带它也显示
+     - 组复选框没勾时点一下，看得见的种类全部列出，不受看不见的种类影响
      - 没有覆盖时 Revert All 不可点
      - 暂停时显示说明与 Resume，恢复后消失，弹窗高度跟着变
    - 验收：macOS App 编过；要你看：弹窗的平时、有覆盖、暂停三种状态
-   - 证据：（实现时填）
+   - 证据：`RuntimeViewer macOS` 编译退出码 0。要你看：弹窗平时、有覆盖、暂停三种状态，以及还原按钮是否紧跟在种类标题后面。
 4. **设置页** —— 标步骤 4 的行
    - 依赖：步骤 1
    - 行为：
-     - 分组复选框在部分勾选时显示混合状态，点一下整组切换
+     - 分组复选框在部分勾选时显示混合状态，点一下整组切换（混合时点一下是全勾上，这是 SwiftUI 的行为；弹窗里是全去掉）
+     - 弹窗能打开的每个设置页都在设置窗口里
      - Image Overrides 按 engine、再按镜像名排序，可逐项还原或整条删除
      - 从弹窗点 Global Scope… 落在这一页
    - 验收：macOS App 编过；要你看：设置页改一项全局，侧栏列表立即跟着变
-   - 证据：（实现时填）
+   - 证据：`RuntimeViewer macOS` 编译退出码 0；`SettingsWindowPagesTests` 通过。要你看：混合状态的复选框、Image Overrides 列表，改一项全局后侧栏列表立即变化。
 
 C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— 依赖：步骤 2、3、4
    - 验收：`RuntimeViewerPackages` 的 Settings、AppCore、AppUI 三个测试 target 跑完，红的只有已知清单里的；macOS 与 iOS App 都编过；要你看：全局排除 Not Exported → 换几个镜像都生效 → 其中一个覆盖成 Any → 设置页列出它 → 删除后恢复过滤
-   - 证据：（实现时填）
+   - 证据：Settings 144 条、AppCore 1339 条、AppUI 337 条跑完。AppCore 全量有 6 条等待超时，所在的 5 个套件单独跑全过；AppUI 只红 `TitleActivityIndicatorTests` 悬停副标题一条，改动前就红。`RuntimeViewer macOS` 与 `RuntimeViewer iOS` 编译退出码 0。要你看：上面那串操作。
 
 5. **文档** —— 标步骤 5 的行
    - 依赖：C1
    - 行为：Wiki、术语表与规则里不再出现 `RuntimeObjectScopeMemory` 与旧文件；Troubleshooting 说明全局 Scope 也会挡住对象
    - 验收：全仓搜索 `RuntimeObjectScopeMemory`、`runtimeObjectScopesByEngineAndImagePath` → 只剩提案、迁移代码与它的测试
-   - 证据：（实现时填）
+   - 证据：全仓搜索两个旧名字，只命中提案（本份与已落地的几份）、`Settings+FilterScopeSettings.swift` 的说明与 `Settings.swift` 的迁移代码。
 
 ## 实测结果
 
-实现后填写。
+| 验证 | 结果 |
+|---|---|
+| `RuntimeViewerSettingsTests` | 144 条全过 |
+| `RuntimeViewerAppCoreTests` 全量 | 1339 条，6 条等待超时；所在的 5 个套件单独跑全过 |
+| `RuntimeViewerAppUITests` 全量 | 337 条，1 条失败：`TitleActivityIndicatorTests` 悬停副标题，改动前就红 |
+| `RuntimeViewer macOS`、`RuntimeViewer iOS`（开源 workspace，Debug） | 都编过 |
+| 本机旧文件的副本迁移 | AppKit 一条：C = Hidden、Defined in Swift = Exclude，与旧文件一致 |
+
+审查发现的两处行为问题（重复迁移、点语言分组不起作用）都看过测试修前失败、修后通过。没做的验证：弹窗与设置页没有在屏幕上看过；官方配置（带私有包）的 App 没有编，它的锁文件要先更新才编得过，与本提案无关；没有测过全局 Scope 一直开着时打开大镜像的耗时，走的是原来按镜像设 Scope 的同一条路径。
 
 ## 后续项
 
@@ -550,3 +562,6 @@ C1. **检查点：设全局、按镜像覆盖、还原，三处一致** —— �
 | 2026-12-25 | 暂停时在弹窗里说明并给 Resume | 暂停期间存着的约束与列表对不上，不说明会让人以为过滤坏了。 |
 | 2026-12-25 | Accepted | 用户批准，开始实现。 |
 | 2026-12-25 | 实现时的可选工序：带验收；不交给 subagent，不并行 | 只有五步，改动都在已读过的代码里。 |
+| 2026-12-25 | 迁移标记存进设置，不放 user defaults | 审查后改：Debug 与 Debug-arm64e 共用设置、不共用 user defaults，会重复迁移。 |
+| 2026-12-25 | Reveal 时过滤框与 Scope 一起放开，不判断是哪一个挡住的 | Reveal 要在同一次调用里找到那一行，而 Scope 起作用时过滤在后台算；沿用原来两样一起清的做法。 |
+| 2026-12-25 | 实现完成，待用户看过后收尾 | 文档同批更新：Wiki 三页、术语表「镜像覆盖」、两份 `AGENTS.md`、`README.md`、自审记录。不另写使用指南或实现说明：用法在 Wiki，解析规则在 `Settings.FilterScopeSettings` 的文档注释里。 |

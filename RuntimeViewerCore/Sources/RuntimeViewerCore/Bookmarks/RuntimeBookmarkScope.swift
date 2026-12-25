@@ -176,6 +176,20 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
 
     public var description: String { rawValue }
 
+    /// What a list calls the peer when it has nothing but the identity to go
+    /// by, or `nil` where the identity names nobody: an identifier, a port.
+    public var displayName: String? {
+        switch self {
+        case .local: RuntimeSource.local.description
+        case .driverKitCache: RuntimeSource.driverKitCache.description
+        case .kernelCache: RuntimeSource.kernelCache.description
+        case .exclaveKitCache: RuntimeSource.exclaveKitCache.description
+        case .bonjour(_, let processName, _): processName
+        case .file(let path), .frameworkInstance(let path): (path as NSString).lastPathComponent
+        case .remote, .localSocket, .injectedTCP, .directTCP: nil
+        }
+    }
+
     /// The kind-specific tail of ``rawValue``.
     private var remainder: String {
         switch self {

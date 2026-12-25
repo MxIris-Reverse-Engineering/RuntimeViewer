@@ -68,7 +68,7 @@ final class SidebarRuntimeObjectCoordinator: BaseCoordinator<SidebarRuntimeObjec
             return .dismiss()
         case .reports:
             return .selectNavigator(at: SidebarNavigatorItems.reportsIndex)
-        case .revealSelectedRuntimeObject, .scope, .privateDeclaration:
+        case .revealSelectedRuntimeObject, .scope, .dismissScope, .privateDeclaration:
             return .none()
         }
     }

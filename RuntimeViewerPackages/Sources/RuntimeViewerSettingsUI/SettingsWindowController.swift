@@ -28,6 +28,9 @@ package final class SettingsWindowController: UIFoundationSettingsUI.SettingsWin
         SettingsPage("Generation Options", id: RuntimeViewerSettings.Settings.PageIdentifier.generationOptions.rawValue, plainSymbol: "ellipsis.curlybraces", tint: .primary) {
             GenerationOptionsSettingsView()
         }
+        SettingsPage("Filter Scope", id: RuntimeViewerSettings.Settings.PageIdentifier.filterScope.rawValue, plainSymbol: "slider.horizontal.3", tint: .primary) {
+            FilterScopeSettingsView()
+        }
         SettingsPage("Notifications", id: "notifications", plainSymbol: "bell.badge", tint: .primary) {
             NotificationSettingsView()
         }

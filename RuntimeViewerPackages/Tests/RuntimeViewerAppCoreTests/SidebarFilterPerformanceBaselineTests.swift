@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import RuntimeViewerArchitectures
 import Testing
 @testable import RuntimeViewerAppCore
@@ -282,12 +283,14 @@ struct SidebarFilterPerformanceBaselineTests {
 
         let reloadClock = ContinuousClock()
         let reloadStart = reloadClock.now
-        let viewModel = SeededSidebarRuntimeObjectViewModel(
-            seededRuntimeObjects: seededRuntimeObjects,
-            imageNode: imageNode,
-            documentState: documentState,
-            router: mockRouter
-        )
+        let viewModel = ViewModelTestEnvironment().make {
+            SeededSidebarRuntimeObjectViewModel(
+                seededRuntimeObjects: seededRuntimeObjects,
+                imageNode: imageNode,
+                documentState: documentState,
+                router: mockRouter
+            )
+        }
         let reloadFinished = try await pollUntil(timeout: .seconds(30)) {
             viewModel.loadState == .loaded
         }

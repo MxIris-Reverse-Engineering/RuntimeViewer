@@ -18,7 +18,7 @@ import RuntimeViewerSettings
 /// every change. An image dropped from the list takes its objects with it, so an engine's list
 /// holds at most `maximumImageCount` times `maximumObjectCountPerImage` objects.
 ///
-/// The key is the one Always Index and the Filter Scope memory match engines by
+/// The key is the one Always Index and the image overrides in Settings match engines by
 /// (`Settings.Indexing.EngineReference.key(for:)`): a process attached on this Mac by its name, so
 /// its list survives the process relaunching; any other engine by its bookmark scope.
 struct RecentRuntimeImages: Hashable, Sendable {
