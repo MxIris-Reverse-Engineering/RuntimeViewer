@@ -206,6 +206,10 @@ UIFoundation's `Documentations/StatefulOutlineView.md`, `Documentations/ScrollPo
 comments say why; what undoing the kept cells and the one update costs, with the measurements, is in
 `Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md`. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
 
+**A row of a settings page that opens is a `RowDisclosureGroup`** (RuntimeViewerSettingsUI, macOS), never a bare
+`DisclosureGroup`, which on macOS opens from its chevron alone and takes 0.7 seconds over it. A checkbox in its
+label hides its own title and leaves the text to a `Text` beside it, or the title takes the click that opens the row.
+
 This file sits here rather than in a target's folder because SwiftPM reports any file it has no rule for
 inside a target as unhandled — keep `AGENTS.md` and `CLAUDE.md` out of `Sources/<Target>/` and
 `Tests/<Target>/`.
