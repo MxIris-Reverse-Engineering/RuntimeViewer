@@ -294,7 +294,8 @@ public actor RuntimeEngine {
     let relationshipsResolver: any RuntimeRelationshipsResolving
 
     /// The Find navigator's relationship trees (ancestors, descendants,
-    /// conformers), built over the same section factories.
+    /// conformers) and the Inspector's hierarchies, from the same relationship
+    /// graph.
     let typeRelationshipsResolver: any RuntimeTypeRelationshipsResolving
 
     private let communicator = RuntimeCommunicator()
@@ -1824,10 +1825,10 @@ extension RuntimeEngine {
     /// subclass (for classes) or conforming type (for protocols), unioned
     /// across all indexed images.
     ///
-    /// The cross-image union itself lives in `RuntimeRelationshipsResolver`,
-    /// which derives the indexed-image set straight from the section
-    /// factories; this method keeps only the thin local/remote dispatch.
-    /// The remote arm forwards the query to the connected server.
+    /// The answer comes from `RuntimeRelationshipsResolver`, out of the
+    /// relationship graph the section factories keep; this method keeps only
+    /// the thin local/remote dispatch. The remote arm forwards the query to the
+    /// connected server.
     public func relationships(for object: RuntimeObject) async throws -> RuntimeRelationships {
         try await dispatch(RelationshipsCommand(object: object))
     }

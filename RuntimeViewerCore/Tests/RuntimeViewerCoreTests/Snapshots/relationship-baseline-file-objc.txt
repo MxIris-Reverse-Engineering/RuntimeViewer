@@ -4,6 +4,9 @@
 # macOS build: 26B131
 
 ## direct subclasses | objcClass NSObject libobjc.A.dylib
+swiftClass So8FBSSceneC6AppKitE29_NSPendingClientSettingsState33_CF7F9CCC685B582F5DCF428ADC4C3A05LLC AppKit
+swiftClass So17NSAnimationEffectV6AppKitE27__CompletionHandlerDelegate33_9E6F1C1DB126EBCC5B18B8BAC8A387CCLLC AppKit
+swiftClass So20NSNotificationCenterC10FoundationE22NotificationMessageKeyC Foundation
 objcClass __IncompleteProtocol libobjc.A.dylib
 objcClass __NSAppKitThreadSpecificData AppKit
 objcClass __NSBundleTables Foundation
@@ -481,6 +484,94 @@ objcClass _NSXPCRemoteTransport Foundation
 objcClass _SwiftUILayerDelegate SwiftUICore
 objcClass _SwiftUIProxyImage SwiftUICore
 objcClass _SwiftUISDFLayerDelegate SwiftUICore
+swiftClass 6AppKit34_CampoTextSuggestionsDelegateProxy33_0F4B99639A0A7EF85314A5058FAA5ADCLLC AppKit
+swiftClass 6AppKit35_NSAttributedStringFallbackFontInfoC AppKit
+swiftClass 6AppKit22_NSBlockBasedAssertionC AppKit
+swiftClass 6AppKit32_NSBlockBasedCAAnimationDelegate33_4BAC9360D8F7B867E92F16C3D6F4533ELLC AppKit
+swiftClass 6AppKit20_NSCacheSearchResultC AppKit
+swiftClass 6AppKit23_NSCampoSearchPresenterC AppKit
+swiftClass 6AppKit17_NSMenuCacheEntryC AppKit
+swiftClass 6AppKit17_NSMenuKeyResultsC AppKit
+swiftClass 6AppKit25_NSMorphableSourceContext33_F4F2CFCF78A264A399072F28037ACCC9LLC AppKit
+swiftClass 6AppKit35_NSPersistentUIStoreDirectoryMapperC AppKit
+swiftClass 6AppKit31_NSRefreshControlScrollViewHostC AppKit
+swiftClass 6AppKit29_NSRefreshControlStateMachineC AppKit
+swiftClass 6AppKit35_NSSuggestionListTouchBarControllerC AppKit
+swiftClass 6AppKit50_NSTextFormattingCompactTextAlignmentComponentView33_B20AA1257E16D4018E27D921D92487C8LLC15MenuItemHandlerC AppKit
+swiftClass 6AppKit42_NSTextFormattingViewControllerDelegateBox33_0F4B99639A0A7EF85314A5058FAA5ADCLLC AppKit
+swiftClass 6AppKit33_NSTextSuggestionsControllerStateC AppKit
+swiftClass 6AppKit45_NSTextSuggestionsDelegateBridgedToObjectiveC33_AB78188947B5FA0A1E29B6B9E6654874LLC AppKit
+swiftClass 6AppKit32_NSTextSuggestionsImplementationC AppKit
+swiftClass 6AppKit27_NSTouchScrollWheelEmulatorC AppKit
+swiftClass 6AppKit28_NSTouchVisualizerWindowDataC AppKit
+swiftClass 6AppKit30_NSViewMaterialBackdropContextC AppKit
+swiftClass 6AppKit29_NSViewRevealStateInteractionC AppKit
+swiftClass 6AppKit32_NSWMWindowTilingStateControllerC AppKit
+swiftClass 6AppKit32_UIScrollEdgeEffectLayerDelegateC AppKit
+swiftClass 6AppKit32CustomConfirmationDialogSettingsC AppKit
+swiftClass 6AppKit23DocumentLifecycleHelperC AppKit
+swiftClass 6AppKit20ExpansionInteraction33_6AE80ED8D3559ED7E75319759B337E94LLC AppKit
+swiftClass 6AppKit22FamiliesViewController33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC6FamilyC AppKit
+swiftClass 6AppKit18FluidAnimationBaseC AppKit
+swiftClass 6AppKit21FluidAnimationManagerC9PrototypeC AppKit
+swiftClass 6AppKit15GLPSearchResult33_7579BF436A6FD7EF648D1E2C744338ADLLC AppKit
+swiftClass 6AppKit09GLPShowInA6Action33_7579BF436A6FD7EF648D1E2C744338ADLLC AppKit
+swiftClass 6AppKit44ImplicitBasicAnimationProvidingLayerDelegate33_9E5FBB021283D8EEE7DDE8E7C944D01DLLC AppKit
+swiftClass 6AppKit27NSBoxAquaduckVisualProviderC AppKit
+swiftClass 6AppKit25NSBoxCoreUIVisualProviderC AppKit
+swiftClass 6AppKit25NSBoxCustomVisualProviderC AppKit
+swiftClass 6AppKit27NSBoxOldStyleVisualProviderC AppKit
+swiftClass 6AppKit28NSBoxSeparatorVisualProviderC AppKit
+swiftClass 6AppKit30NSButtonAquaduckVisualProviderC AppKit
+swiftClass 6AppKit26NSColorAttributeCompositorC AppKit
+swiftClass 6AppKit26NSColorAttributeCompositorC11FlattenInfo33_E1D15EF5DAE0C93790587E8A66CA638FLLC AppKit
+swiftClass 6AppKit26NSColorAttributeCompositorC18FlattenMutableInfo33_E1D15EF5DAE0C93790587E8A66CA638FLLC AppKit
+swiftClass 6AppKit12NSColorModelC AppKit
+swiftClass 6AppKit33NSColorWellAquaduckVisualProviderC AppKit
+swiftClass 6AppKit32NSComboBoxAquaduckVisualProviderC AppKit
+swiftClass 6AppKit21NSCoreHostingViewBaseC AppKit
+swiftClass 6AppKit25NSDebugMenuAGDumpProviderC AppKit
+swiftClass 6AppKit24NSDebugMenuBreakProviderC AppKit
+swiftClass 6AppKit33NSDebugMenuDumpHitTestMapProviderC AppKit
+swiftClass 6AppKit015NSDebugMenuDumpD8ProviderC AppKit
+swiftClass 6AppKit29NSDebugTDInspectorResultsDataC AppKit
+swiftClass 6AppKit38NSDebugTDInspectorResultsTableLineItemC AppKit
+swiftClass 6AppKit26NSDebugTDViewHierarchyItemC AppKit
+swiftClass 6AppKit37NSDebugTDViewHierarchyOutlineTreeNodeC AppKit
+swiftClass 6AppKit26NSHostedViewSceneExtension33_39344A6E7C802D8D6525393A63EEBC75LLC13HostComponentC AppKit
+swiftClass 6AppKit17NSHostingViewBaseC AppKit
+swiftClass 6AppKit10NSMaterialC AppKit
+swiftClass 6AppKit33NSMenuBarNavigationSceneExtensionC13HostComponentC AppKit
+swiftClass 6AppKit13NSMenuContextC AppKit
+swiftClass 6AppKit33NSMenuFixedVisibleIndexDictionaryC AppKit
+swiftClass 6AppKit37NSMenuIdenticalVisibleIndexDictionaryC AppKit
+swiftClass 6AppKit14NSMenuKeyCacheC AppKit
+swiftClass 6AppKit37NSMenuMonotonicVisibleIndexDictionaryC AppKit
+swiftClass 6AppKit19NSMenuProfileFilterC AppKit
+swiftClass 6AppKit35NSPopUpButtonAquaduckVisualProviderC AppKit
+swiftClass 6AppKit41NSProgressIndicatorSolariumVisualProviderC AppKit
+swiftClass 6AppKit9NSRectSetC AppKit
+swiftClass 6AppKit8NSRegionC AppKit
+swiftClass 6AppKit14NSScrollPocketC0D12ElementModelC AppKit
+swiftClass 6AppKit35NSSearchFieldAquaduckVisualProviderC AppKit
+swiftClass 6AppKit40NSSegmentedControlAquaduckVisualProviderC AppKit
+swiftClass 6AppKit30NSSliderAquaduckVisualProviderC AppKit
+swiftClass 6AppKit33NSStepperAppearanceVisualProviderC AppKit
+swiftClass 6AppKit31NSStepperAquaduckVisualProviderC AppKit
+swiftClass 6AppKit17NSSuggestionsMenuC AppKit
+swiftClass 6AppKit30NSSwitchAquaduckVisualProviderC AppKit
+swiftClass 6AppKit33NSTextFieldAquaduckVisualProviderC AppKit
+swiftClass 6AppKit35NSThemeWidgetAquaduckVisualProviderC AppKit
+swiftClass 6AppKit17NSTouchVisualizerC AppKit
+swiftClass 6AppKit26NSViewBackingLayerContentsC AppKit
+swiftClass 6AppKit35NSVisualEffectViewDesignLibraryImplC AppKit
+swiftClass 6AppKit35NSWindowPocketAppearanceCoordinator33_AC11E6D80E8F29D0F38A4234F2D641ADLLC AppKit
+swiftClass 6AppKit33NSWMDeferrableWMWindowTransactionC AppKit
+swiftClass 6AppKit28NSWMDeferredTransactionQueueC AppKit
+swiftClass 6AppKit34PlaceholderTrackingSessionDelegateC AppKit
+swiftClass 6AppKit20ReportAConcernAction33_7579BF436A6FD7EF648D1E2C744338ADLLC AppKit
+swiftClass 6AppKit36TransientElementDismissalInteractionC AppKit
+swiftClass 6AppKit24UnbridgedMenuBarSettingsC AppKit
 objcClass BaseDateProvider SwiftUICore
 objcClass CoreColor SwiftUICore
 objcClass CoreGraphicsContext SwiftUICore
@@ -488,6 +579,19 @@ objcClass CoreTextGraphicsContextProvider SwiftUICore
 objcClass DataDetectorsHighlightDelegate SwiftUI
 objcClass DataDetectorsUIBridge SwiftUI
 objcClass DateFormattingContext SwiftUICore
+swiftClass 10Foundation27__KVOKeyPathBridgeMachinery33_6DA0945A07226B3278459E9368612FF4LLC Foundation
+swiftClass 10Foundation27__KVOKeyPathBridgeMachinery33_6DA0945A07226B3278459E9368612FF4LLC0D3KeyC Foundation
+swiftClass 10Foundation11_BridgedURLC Foundation
+swiftClass 10Foundation21_CombineRunLoopAction33_AE6BD10245B422606B9EE93C01570D8FLLC Foundation
+swiftClass 10Foundation51_NotificationCenterActorQueueManagerNSObjectWrapperC Foundation
+swiftClass 10Foundation20_NSFileManagerBridgeC Foundation
+swiftClass 10Foundation38_NSLocalizedStringResourceSwiftWrapperC Foundation
+swiftClass 10Foundation16AttributedStringV7SwiftUIE15PasteboardOwnerC SwiftUI
+swiftClass 10Foundation16AttributedStringV7SwiftUIE15PasteboardOwnerC13InProcessItemC SwiftUI
+swiftClass 10Foundation15AttributeScopesO25_DefaultScopeRegistrationC Foundation
+swiftClass 10Foundation21NSKeyValueObservationC Foundation
+swiftClass 10Foundation21NSKeyValueObservationC6Helper33_6DA0945A07226B3278459E9368612FF4LLC Foundation
+swiftClass 10Foundation28URLSessionAsyncBytesDelegate33_1935C07EE287982D980AA89BB85ACEFALLC Foundation
 objcClass NSAccessibilityActionEntry AppKit
 objcClass NSAccessibilityAttributeAccessorInfo AppKit
 objcClass NSAccessibilityAttributeValueContainer AppKit
@@ -1361,6 +1465,76 @@ objcClass NSXPCSpellServerProxyClient AppKit
 objcClass NSZipFileArchive Foundation
 objcClass Protocol libobjc.A.dylib
 objcClass SUINSStringImplementation SwiftUI
+swiftClass 7SwiftUI35AccessibilityAttachmentsPlaceholderC SwiftUICore
+swiftClass 7SwiftUI17AccessibilityNodeC SwiftUI
+swiftClass 7SwiftUI38AccessibilityRepresentationPlaceholderC SwiftUICore
+swiftClass 7SwiftUI29AppKitBridgedSceneCoordinatorC SwiftUI
+swiftClass 7SwiftUI16AppKitHelpButtonV11CoordinatorC SwiftUI
+swiftClass 7SwiftUI23AppKitServicesRequestorC SwiftUI
+swiftClass 7SwiftUI16AppSceneDelegateC SwiftUI
+swiftClass 7SwiftUI20AppWindowsControllerC SwiftUI
+swiftClass 7SwiftUI16AsyncDisplayLinkC SwiftUI
+swiftClass 7SwiftUI20AsyncImageDownloader33_A80DD7B873FCFB98C142212B419D71F4LLC SwiftUI
+swiftClass 7SwiftUI19BarAppearanceBridgeC SwiftUI
+swiftClass 7SwiftUI18BridgedColorPicker33_0B012DB3D42FBF9295A4AA29478C936CLLV11CoordinatorC SwiftUI
+swiftClass 7SwiftUI20ContextMenuResponderC06AppKitD8DelegateC SwiftUI
+swiftClass 7SwiftUI8CoreGlueC SwiftUICore
+swiftClass 7SwiftUI9CoreGlue2C SwiftUICore
+swiftClass 7SwiftUI17CorePlatformImageC SwiftUICore
+swiftClass 7SwiftUI11DisplayListV20AnimationPlaceholderC SwiftUICore
+swiftClass 7SwiftUI11DisplayListV21PropertiesPlaceholderC SwiftUICore
+swiftClass 7SwiftUI11DisplayListV17StatesPlaceholderC SwiftUICore
+swiftClass 7SwiftUI26DragLiftGestureCoordinatorC SwiftUI
+swiftClass 7SwiftUI22DynamicTextPlaceholderC SwiftUICore
+swiftClass 7SwiftUI18FactoryPlaceholderC SwiftUICore
+swiftClass 7SwiftUI22FileImportExportBridgeC SwiftUI
+swiftClass 7SwiftUI20FilePresenterWrapperC SwiftUI
+swiftClass 7SwiftUI22FirstResponderObserver33_C46338C7764E4E02DFE8CA9F275E0662LLC SwiftUI
+swiftClass 7SwiftUI34FlexiGlassSettingsOverrideObserverC SwiftUICore
+swiftClass 7SwiftUI15InspectorBridgeC SwiftUI
+swiftClass 7SwiftUI16InteropResponderC SwiftUI
+swiftClass 7SwiftUI19ItemProviderWrapperC SwiftUI
+swiftClass 7SwiftUI22KeyboardShortcutBridgeC SwiftUI
+swiftClass 7SwiftUI15LinkPlaceholder33_023B31A23503E81FAC648BF2A81A01F9LLC SwiftUI
+swiftClass 7SwiftUI15ListOutlineItemC SwiftUI
+swiftClass 7SwiftUI12LoadingToken33_F9F3632E7F7BE116C99E79BEEDA2329BLLC SwiftUI
+swiftClass 7SwiftUI24MainMenuNavigationBridgeC SwiftUI
+swiftClass 7SwiftUI20MenuBarExtraBehaviorC SwiftUI
+swiftClass 7SwiftUI22MenuBarExtraControllerC SwiftUI
+swiftClass 7SwiftUI17MenuHoverDelegateC SwiftUI
+swiftClass 7SwiftUI32NonPopoverBlockingWindowDelegate33_8A5B0712A9CA3E8EA68524393480542FLLC SwiftUI
+swiftClass 7SwiftUI24NSPasteboardWritingUnionC SwiftUI
+swiftClass 7SwiftUI9ObjcColorC SwiftUICore
+swiftClass 7SwiftUI22PasteboardDataProvider33_0BC2519238CC4854E8BA774CC855AC9ALLC SwiftUI
+swiftClass 7SwiftUI18PickerOptionTargetC SwiftUI
+swiftClass 7SwiftUI23PlatformViewCoordinatorC SwiftUI
+swiftClass 7SwiftUI28RBDisplayListDecoderDelegateC SwiftUICore
+swiftClass 7SwiftUI28RBDisplayListEncoderDelegateC SwiftUICore
+swiftClass 7SwiftUI18ResolvedStyledTextC0E13LayoutManagerC8DelegateC SwiftUICore
+swiftClass 7SwiftUI40RevealInteractionBackgroundTouchObserver33_F709F465FF56DBCC05E32926DB19CBB8LLC SwiftUI
+swiftClass 7SwiftUI35RevealInteractionMouseMovedListener33_F709F465FF56DBCC05E32926DB19CBB8LLC SwiftUI
+swiftClass 7SwiftUI18RotorEntryResolver33_F9F3632E7F7BE116C99E79BEEDA2329BLLC SwiftUI
+swiftClass 7SwiftUI16ScrollViewHelperC SwiftUI
+swiftClass 7SwiftUI18SharedMenuDelegateC SwiftUI
+swiftClass 7SwiftUI11SheetBridgeC SwiftUI
+swiftClass 7SwiftUI28SimplePasteboardDataProvider33_0BC2519238CC4854E8BA774CC855AC9ALLC SwiftUI
+swiftClass 7SwiftUI0A7UIClass33_7CAAF8CB17093C835B3EA3980BA79FD8LLC SwiftUI
+swiftClass 7SwiftUI0A11UICoreClass33_7800CE2E251A218329C9998E1C3194FDLLC SwiftUICore
+swiftClass 7SwiftUI0A22UISharingServicePickerC13InnerDelegateC SwiftUI
+swiftClass 7SwiftUI0A22UISharingServicePickerC24MenuPresentationDelegateC SwiftUI
+swiftClass 7SwiftUI33SynthesizedListDragPasteboardItemC SwiftUI
+swiftClass 7SwiftUI16TableOutlineItemC SwiftUI
+swiftClass 7SwiftUI20TestRunnerClosureBox33_8B2331944A0E360DD7B213C98BB0C64CLLC SwiftUI
+swiftClass 7SwiftUI28TextSelectionGroupDataSourceC SwiftUI
+swiftClass 7SwiftUI32TextSelectionGroupItemDataSourceC SwiftUI
+swiftClass 7SwiftUI23ToolbarPlatformDelegateC SwiftUI
+swiftClass 7SwiftUI19TouchBarCoordinatorC SwiftUI
+swiftClass 7SwiftUI24UserActivityTrackingInfoC SwiftUI
+swiftClass 7SwiftUI19UserDefaultObserver33_F2BB00CEA25D2617C18DE8984EB64B53LLC SwiftUI
+swiftClass 7SwiftUI20ViewGraphDisplayLinkC SwiftUICore
+swiftClass 7SwiftUI31ViewGraphHostEnvironmentWrapperC SwiftUICore
+swiftClass 7SwiftUI27WindowAccessibilityDelegate33_F9F3632E7F7BE116C99E79BEEDA2329BLLC SwiftUI
+swiftClass 7SwiftUI22WindowAppearanceBridgeC SwiftUI
 objcClass SwiftUIFirstResponder SwiftUI
 objcClass UIKit_PKSubsystem Foundation
 objcClass UIKitContainerFocusResponderItemBase SwiftUI
@@ -1424,6 +1598,8 @@ objcClass NSView AppKit
 
 ## descendants | objcClass NSView AppKit
 objcClass NSView AppKit
+  swiftClass So26NSGlassEffectContainerViewC6AppKitE014ContentOverlayD033_92F0BB6107B916AA04C9A991F505A164LLC AppKit
+  swiftClass So17NSGlassEffectViewC6AppKitE013ContentHolderC033_92F0BB6107B916AA04C9A991F505A164LLC AppKit
   objcClass _NSAlertContentView AppKit
   objcClass _NSBannerDecorationView AppKit
   objcClass _NSBoxCustomView AppKit
@@ -1527,6 +1703,69 @@ objcClass NSView AppKit
   objcClass _NSWTUIView AppKit
     objcClass _NSWTUIDirectionalLightEffectView AppKit
     objcClass _NSWTUITextEffectView AppKit
+  swiftClass 6AppKit25_MultiShadowReportingViewC AppKit
+  swiftClass 6AppKit36_NSCampoTextFormattingBackgroundViewC AppKit
+  swiftClass 6AppKit18_NSDebugTDLineViewC AppKit
+  swiftClass 6AppKit27_NSIntelligenceUISymbolViewC AppKit
+  swiftClass 6AppKit34_NSIntelligenceUIWashAnimationViewC AppKit
+  swiftClass 6AppKit19_NSLatencyLightViewC011EmitterMaskE033_947886466EE83D7BFF59989814F857BDLLC AppKit
+  swiftClass 6AppKit19_NSLatencyLightViewC09PulseMaskE033_947886466EE83D7BFF59989814F857BDLLC AppKit
+  swiftClass 6AppKit26_NSLayerBasedFillColorView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit30_NSLiquidMorphingContainerView33_4BAC9360D8F7B867E92F16C3D6F4533ELLC AppKit
+  swiftClass 6AppKit20_NSPlatformLayerView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+  swiftClass 6AppKit17_NSProjectionView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+  swiftClass 6AppKit28_NSRefreshControlContentViewC AppKit
+  swiftClass 6AppKit34_NSRefreshControlProgressIndicatorC AppKit
+  swiftClass 6AppKit18_NSSoftOutlineViewC AppKit
+    swiftClass 6AppKit19_NSLatencyLightViewC AppKit
+  swiftClass 6AppKit35_NSSuggestionsMenuSectionHeaderViewC AppKit
+  swiftClass 6AppKit31_NSSuggestionsMenuSeparatorViewC AppKit
+  swiftClass 6AppKit36_NSTextFormattingCustomComponentViewC AppKit
+  swiftClass 6AppKit40_NSTextFormattingFontPickerComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+  swiftClass 6AppKit21_NSTextFormattingViewC AppKit
+  swiftClass 6AppKit41AnimatableContentReplacementContainerViewC AppKit
+  swiftClass 6AppKit13CGDrawingView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+  swiftClass 6AppKit11FlippedView33_E3BE69A1D0752DFBDC66591C7A604CDFLLC AppKit
+  swiftClass 6AppKit14IntelligenceUIO15PromptEntryViewC AppKit
+  swiftClass 6AppKit14IntelligenceUIO15PromptEntryViewC010BackgroundG0C AppKit
+  swiftClass 6AppKit12IrisMaskViewC AppKit
+  swiftClass 6AppKit28MenuClickSourceHighlightViewC AppKit
+  swiftClass 6AppKit20NSBlurryAlleywayViewC AppKit
+  swiftClass 6AppKit17NSCampoPromptViewC AppKit
+  swiftClass 6AppKit35NSDebugTDInspectorResultsHeaderViewC AppKit
+  swiftClass 6AppKit29NSDebugTDInspectorResultsViewC AppKit
+  swiftClass 6AppKit30NSDebugTDViewHierarchyListViewC AppKit
+  swiftClass 6AppKit16NSHardPocketViewC AppKit
+  swiftClass 6AppKit32NSIntelligenceUIExteriorGlowView33_3D641B2843142AA8DCCE043DDCE6387BLLC AppKit
+  swiftClass 6AppKit33NSIntelligenceUIInteriorLightView33_3D641B2843142AA8DCCE043DDCE6387BLLC AppKit
+  swiftClass 6AppKit17NSLivingColorViewC AppKit
+  swiftClass 6AppKit21NSPaletteMenuItemViewC AppKit
+  swiftClass 6AppKit29NSScrollEdgeEffectTagReceiverC12BarContainerC AppKit
+    swiftClass 7SwiftUI23AppKitPocketContainerV833_2144E363A5C573328950F48844B228C4LLV0F4ViewC SwiftUI
+  swiftClass 6AppKit14NSScrollPocketC AppKit
+  swiftClass 6AppKit14NSScrollPocketC21AdditionalDimmingView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit14NSScrollPocketC12BackdropView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+    swiftClass 6AppKit14NSScrollPocketC0D4Blur33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit14NSScrollPocketC9DebugView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit14NSScrollPocketC9DebugView33_EC3F85FAB7755D56E669206D2B17725BLLC05ShapeF0C AppKit
+  swiftClass 6AppKit14NSScrollPocketC19LuminanceAdjustment33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit14NSScrollPocketC0D4Mask33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit14NSScrollPocketC10PortalView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+  swiftClass 6AppKit13NSSimpleLabelC AppKit
+    swiftClass 6AppKit22NSTextFieldSimpleLabel33_72EBFCF981BE77E1C6F26FD717D08939LLC AppKit
+  swiftClass 6AppKit23NSStaticLivingColorView33_94CD9C654273D2530C10CAAB53C2FA54LLC AppKit
+  swiftClass 6AppKit38NSStatusItemVariantDebugOutlineOverlayC AppKit
+  swiftClass 6AppKit35NSStatusItemVariantPresentationViewC AppKit
+  swiftClass 6AppKit24NSSubduedGlassEffectView33_C7B8466D3EAE829EF20F43530A1CD21CLLC AppKit
+  swiftClass 6AppKit26NSTabBarTrackInversionViewC AppKit
+  swiftClass 6AppKit17NSTabBarTrackViewC AppKit
+  swiftClass 6AppKit47NSWindowSharingRecipientIndicatorAquaduckWidgetC AppKit
+  swiftClass 6AppKit16OrbitalColorViewC AppKit
+  swiftClass 6AppKit21PortalDestinationView33_6AE80ED8D3559ED7E75319759B337E94LLC AppKit
+  swiftClass 6AppKit42ReplacementAnimationCapableSingleLineLabelC AppKit
+  swiftClass 6AppKit42ReplacementAnimationCapableSingleLineLabelC11SegmentView33_CBBF89358F961DC662EFF89579A8C308LLC AppKit
+  swiftClass 6AppKit21RotarySingleLineLabelC AppKit
+  swiftClass 6AppKit14ShadowEdgeMaskC AppKit
   objcClass NSBackgroundColorView AppKit
   objcClass NSBackgroundExtensionView AppKit
   objcClass NSBannerView AppKit
@@ -1543,8 +1782,11 @@ objcClass NSView AppKit
     objcClass _NSBrowserFlippedClipView AppKit
     objcClass _NSBrowserHeaderClipView AppKit
     objcClass _NSKeyboardFocusClipView AppKit
+    swiftClass 6AppKit15FlippedClipViewC AppKit
     objcClass NSTabBarClipView AppKit
     objcClass NSTableRowsClipView AppKit
+    swiftClass 7SwiftUI15HostingClipViewC SwiftUI
+    swiftClass 7SwiftUI16ListCoreClipViewC SwiftUI
   objcClass NSCollectionView AppKit
     objcClass _NSItemFocusingCollectionView AppKit
     objcClass _NSQuickActionTouchBarCollectionView AppKit
@@ -1563,6 +1805,7 @@ objcClass NSView AppKit
   objcClass NSContentMaskingView AppKit
   objcClass NSControl AppKit
     objcClass _NSToolbarItemViewerLabelView AppKit
+    swiftClass 6AppKit13NSColorSliderC AppKit
     objcClass NSBrowser AppKit
     objcClass NSButton AppKit
       objcClass _NSAlertButton AppKit
@@ -1575,6 +1818,25 @@ objcClass NSView AppKit
         objcClass _NSThemeCloseWidget AppKit
         objcClass _NSThemeZoomWidget AppKit
       objcClass _NSTouchBarGroupButton AppKit
+      swiftClass 6AppKit33_CampoTextFormattingTogglerButton33_0F4B99639A0A7EF85314A5058FAA5ADCLLC AppKit
+      swiftClass 6AppKit37_NSPossibleTitlesSpaceReservingButtonC AppKit
+        swiftClass 6AppKit20_NSSheetActionButtonC AppKit
+      swiftClass 6AppKit38_NSSuggestionsMenuTrailingHeaderButton33_0FCCBDF51EABB35BDDF8CE9B532A7554LLC AppKit
+      swiftClass 6AppKit27_NSTextFormattingBaseButton33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit40_NSTextFormattingBlockquoteComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit34_NSTextFormattingCompactBaseButton33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit51_NSTextFormattingCompactFontAttributesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit41_NSTextFormattingCompactFontComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit45_NSTextFormattingCompactFontSizeComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit024_NSTextFormattingCompactD19StylesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit47_NSTextFormattingCompactListStylesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit34_NSTextFormattingCompactMenuButton33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit45_NSTextFormattingCompactOverflowComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit50_NSTextFormattingCompactTextAlignmentComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit52_NSTextFormattingCompactTextIndentationComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit39_NSTextFormattingHighlightComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+      swiftClass 6AppKit20BezelRenderingButton33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+      swiftClass 6AppKit15FavoritesButton33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
       objcClass NSColorWellEndcapButton AppKit
       objcClass NSConfirmableButton AppKit
       objcClass NSDocumentAutosaveButton AppKit
@@ -1585,6 +1847,16 @@ objcClass NSView AppKit
       objcClass NSOVWrapperButton AppKit
       objcClass NSPopoverTouchBarItemButton AppKit
       objcClass NSPopUpButton AppKit
+        swiftClass 6AppKit32_NSTextFormattingBasePopUpButton33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit42_NSTextFormattingFontPickerBasePopUpButton33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+            swiftClass 6AppKit44_NSTextFormattingFontPickerFaceComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+            swiftClass 6AppKit46_NSTextFormattingFontPickerFamilyComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit38_NSTextFormattingFontSizeComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit017_NSTextFormattingD19StylesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit40_NSTextFormattingLineHeightComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit44_NSTextFormattingListStylesMiniComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit40_NSTextFormattingTextStylesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit24FontPanelBIUSPopUpButton33_05EA0EB8E781FFE22747790FC22932B1LLC AppKit
         objcClass NSColorPickerColorSpacePopUp AppKit
         objcClass NSRuleEditorPopupButton AppKit
         objcClass NSToolbarClippedItemsIndicator AppKit
@@ -1599,20 +1871,28 @@ objcClass NSView AppKit
       objcClass NSThemeAutosaveButton AppKit
       objcClass NSToolbarButton AppKit
       objcClass NSWindowSharingSessionHostButton AppKit
+      swiftClass 7SwiftUI16AppKitHelpButtonV08PlatformF0C SwiftUI
+      swiftClass 7SwiftUI17FocusRingNSButtonC SwiftUI
+      swiftClass 7SwiftUI0A14UIAppKitButton33_9FEBA96B0BC70E1682E82D239F242E73LLC SwiftUI
     objcClass NSCachedTableCellView AppKit
     objcClass NSCellView AppKit
     objcClass NSColorWell AppKit
+      swiftClass 6AppKit35_NSTextFormattingColorComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit42_NSTextFormattingCompactColorComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
       objcClass NSColorPanelColorWell AppKit
         objcClass NSColorPanelGreyPickerWell AppKit
       objcClass NSFontOptionsColorWell AppKit
       objcClass NSFontPanelColorWell AppKit
       objcClass NSPopoverColorWell AppKit
+      swiftClass 7SwiftUI18BridgedColorPicker33_0B012DB3D42FBF9295A4AA29478C936CLLV08PlatformD4WellC SwiftUI
     objcClass NSComboButton AppKit
     objcClass NSDatePicker AppKit
+      swiftClass 7SwiftUI16AppKitDatePicker33_68A699C7158037B7D3427CC05B066FE6LLV08PlatformeF0C SwiftUI
     objcClass NSImageView AppKit
       objcClass _NSDocumentConflictImageView AppKit
       objcClass _NSMenuItemImageView AppKit
       objcClass _NSPageControllerImageView AppKit
+      swiftClass 6AppKit17_NSAlertImageViewC AppKit
       objcClass NSToolbarImageView AppKit
       objcClass NSToolbarItemImageRepresentationView AppKit
     objcClass NSLabelView AppKit
@@ -1626,19 +1906,35 @@ objcClass NSView AppKit
     objcClass NSScroller AppKit
       objcClass _NSInvisibleScroller AppKit
     objcClass NSSegmentedControl AppKit
+      swiftClass 6AppKit37_NSTextFormattingBaseSegmentedControl33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit44_NSTextFormattingFontAttributesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit45_NSTextFormattingHighlightPickerComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit40_NSTextFormattingListStylesComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit40_NSTextFormattingQuoteLevelComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit43_NSTextFormattingTextAlignmentComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit45_NSTextFormattingTextIndentationComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
       objcClass NSComboButtonSegmentedControl AppKit
       objcClass NSTabViewSegmentedControl AppKit
       objcClass NSToolbarItemGroupPickerExpandedView AppKit
       objcClass NSToolbarPullDownButtonWithAction AppKit
+      swiftClass 7SwiftUI0A18UISegmentedControlC SwiftUI
     objcClass NSSlider AppKit
       objcClass NSColorScaleSlider AppKit
+      swiftClass 7SwiftUI18CustomMarkedSlider33_A7473CA4D30DB9CE24790738AC72AF8ELLC SwiftUI
     objcClass NSStepper AppKit
+      swiftClass 7SwiftUI19EditTrackingStepper33_7EDEE3BC9F04CB7860AD83774DB90346LLC SwiftUI
     objcClass NSSwitch AppKit
+      swiftClass 7SwiftUI14PlatformSwitch33_1246D37251EA3A918B392E2B95F8B7EFLLC SwiftUI
     objcClass NSTableView AppKit
+      swiftClass 6AppKit27_NSSuggestionsMenuTableViewC AppKit
+      swiftClass 6AppKit18FontPanelTableView33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
       objcClass NSBrowserTableView AppKit
       objcClass NSComboTableView AppKit
       objcClass NSFontPanelTableView AppKit
       objcClass NSOutlineView AppKit
+        swiftClass 6AppKit20FontPanelOutlineView33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+        swiftClass 7SwiftUI0A17UIOutlineListViewC SwiftUI
+        swiftClass 7SwiftUI0A18UIOutlineTableView020_4F4C0C8303607BBE8C1J11E1FC76AA7FBLLC SwiftUI
       objcClass NSPageableTableView AppKit
       objcClass NSSpellingLanguageTableView AppKit
       objcClass NSTableViewBackedMenuRepresentation AppKit
@@ -1648,10 +1944,14 @@ objcClass NSView AppKit
       objcClass _NSAlertTextField AppKit
       objcClass _NSMenuItemTextField AppKit
       objcClass _NSToolbarTitleField AppKit
+      swiftClass 6AppKit14IntelligenceUIO9TextFieldC AppKit
       objcClass NSButtonTextField AppKit
       objcClass NSCandidateTextField AppKit
       objcClass NSColorPickerSelectingTextField AppKit
       objcClass NSComboBox AppKit
+        swiftClass 6AppKit29_NSTextFormattingBaseComboBox33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+          swiftClass 6AppKit43_NSTextFormattingFontPointSizeComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+        swiftClass 6AppKit09FontPanelC15SizeComboButton33_05EA0EB8E781FFE22747790FC22932B1LLC AppKit
         objcClass NSFindPatternComboBox AppKit
       objcClass NSRuleEditorTextField AppKit
       objcClass NSSavePanelNameField AppKit
@@ -1660,13 +1960,17 @@ objcClass NSView AppKit
         objcClass NSTextFinderBarSearchField AppKit
           objcClass NSFindPatternSearchField AppKit
         objcClass NSVisualTabPickerSearchField AppKit
+        swiftClass 7SwiftUI17AppKitSearchFieldC SwiftUI
       objcClass NSSecureTextField AppKit
         objcClass _NSAlertSecureTextField AppKit
+        swiftClass 7SwiftUI21AppKitSecureTextFieldC SwiftUI
       objcClass NSSegmentItemLabelView AppKit
       objcClass NSTextFinderBarTextField AppKit
         objcClass NSFindPatternTextField AppKit
       objcClass NSTokenField AppKit
       objcClass NSToolbarLabel AppKit
+      swiftClass 7SwiftUI15AppKitTextFieldC SwiftUI
+      swiftClass 7SwiftUI18SelectionTextFieldC SwiftUI
     objcClass NSTouchBarColorListPicker AppKit
     objcClass NSTouchBarColorPickerFavorites AppKit
     objcClass NSTouchBarColorPickerSlider AppKit
@@ -1696,6 +2000,7 @@ objcClass NSView AppKit
     objcClass NSDrawerFrame AppKit
     objcClass NSTitledFrame AppKit
       objcClass NSThemeFrame AppKit
+        swiftClass 6AppKit23NSGlassContentFrameViewC AppKit
   objcClass NSFunctionRowBackgroundBlurView AppKit
   objcClass NSFunctionRowBackgroundColorView AppKit
     objcClass _NSFunctionRowRootView AppKit
@@ -1723,6 +2028,8 @@ objcClass NSView AppKit
   objcClass NSMultiplePagePDFImageView AppKit
   objcClass NSNavFlippedView AppKit
   objcClass NSNextStepFrame AppKit
+    swiftClass 6AppKit24NSGlassEffectWindowFrame33_1000D58E68E3645B307D42088FFA59FBLLC AppKit
+    swiftClass 6AppKit022NSHostedViewSceneFrameD033_43A8C8C9DD2BB5F9CDA93F8407E7C22DLLC AppKit
     objcClass NSMenuBarReplicantWindowFrame AppKit
   objcClass NSOcclusionDetectionView AppKit
     objcClass NSOpenAndSavePanelContentView AppKit
@@ -1734,7 +2041,9 @@ objcClass NSView AppKit
   objcClass NSPortalView AppKit
   objcClass NSPrivacyIndicatorView AppKit
   objcClass NSProgressIndicator AppKit
+    swiftClass 6AppKit26NSDelayedProgressIndicatorC AppKit
   objcClass NSRefreshControl AppKit
+    swiftClass 7SwiftUI27PlatformRefreshControlProxyC SwiftUI
   objcClass NSRemoteFieldPlaceholderView AppKit
   objcClass NSRemoteFinderSavePanelAccessoryView AppKit
   objcClass NSRoundedDashStrokeView AppKit
@@ -1759,11 +2068,17 @@ objcClass NSView AppKit
     objcClass _NSBrowserColumnView AppKit
     objcClass _NSBrowserScrollView AppKit
     objcClass _NSCollectionScrollView AppKit
+    swiftClass 6AppKit18TopInsetScrollView33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
     objcClass NSColorPickerPageableNameListScrollView AppKit
     objcClass NSDocumentTextAttachmentScrollView AppKit
     objcClass NSMenuScrollView AppKit
     objcClass NSTabBarScrollView AppKit
     objcClass NSToolbarPaletteScrollView AppKit
+    swiftClass 7SwiftUI16AppKitScrollViewC SwiftUI
+      swiftClass 7SwiftUI17HostingScrollViewC SwiftUI
+        swiftClass 7SwiftUI40HostingScrollViewWithResponsiveScrollingC SwiftUI
+      swiftClass 7SwiftUI18ListCoreScrollViewC SwiftUI
+      swiftClass 7SwiftUI20TextEditorScrollViewC SwiftUI
   objcClass NSScrollViewMirrorView AppKit
   objcClass NSScrubber AppKit
   objcClass NSScrubberArrangedView AppKit
@@ -1813,13 +2128,32 @@ objcClass NSView AppKit
     objcClass _NSDebugResponderChainTableCellView AppKit
     objcClass _NSDebugTouchBarTableCellView AppKit
     objcClass _NSDocumentConflictTableCellView AppKit
+    swiftClass 6AppKit25_NSSuggestionMenuItemViewC AppKit
+      swiftClass 6AppKit43__NSSuggestionsMenuItemView_Regular_OneLine33_2D926487E98455FD31B71A74F0385B93LLC AppKit
+      swiftClass 6AppKit45__NSSuggestionsMenuItemView_Regular_ThreeLine33_2D926487E98455FD31B71A74F0385B93LLC AppKit
+      swiftClass 6AppKit43__NSSuggestionsMenuItemView_Regular_TwoLine33_2D926487E98455FD31B71A74F0385B93LLC AppKit
+      swiftClass 6AppKit41__NSSuggestionsMenuItemView_Small_OneLine33_2D926487E98455FD31B71A74F0385B93LLC AppKit
+      swiftClass 6AppKit41__NSSuggestionsMenuItemView_Small_TwoLine33_2D926487E98455FD31B71A74F0385B93LLC AppKit
+    swiftClass 6AppKit8FaceCell33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+    swiftClass 6AppKit10FamilyCell33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+    swiftClass 6AppKit10HeaderCell33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+    swiftClass 6AppKit38NSDebugTDInspectorResultsTableCellViewC AppKit
+    swiftClass 6AppKit38NSDebugTDSuggestedVHItemsTableCellViewC AppKit
+    swiftClass 6AppKit37NSDebugTDViewHierarchyOutlineCellViewC AppKit
+    swiftClass 7SwiftUI17ListTableCellViewC SwiftUI
+    swiftClass 7SwiftUI19ListTableHeaderViewC SwiftUI
   objcClass NSTableDeleteScanLineView AppKit
   objcClass NSTableHeaderCellView AppKit
   objcClass NSTableHeaderView AppKit
   objcClass NSTableRowView AppKit
     objcClass _NSDebugResponderChainTableRowView AppKit
     objcClass _NSDebugTouchBarTableRowView AppKit
+    swiftClass 6AppKit37NSDebugTDSuggestedVHItemsTableRowViewC AppKit
     objcClass NSCachedTableRowView AppKit
+    swiftClass 7SwiftUI16ListTableRowViewC SwiftUI
+      swiftClass 7SwiftUI24UnemphasizedTableRowViewC SwiftUI
+    swiftClass 7SwiftUI18SearchTableRowViewC SwiftUI
+    swiftClass 7SwiftUI0A14UITableRowViewC SwiftUI
   objcClass NSTableViewActionButtonsGroupView AppKit
   objcClass NSTabSeparator AppKit
   objcClass NSTabView AppKit
@@ -1829,9 +2163,15 @@ objcClass NSView AppKit
     objcClass NSTextView AppKit
       objcClass __NSDelegateObservingTextView AppKit
       objcClass _NSSavePanelTextView AppKit
+      swiftClass 6AppKit09FontPanelC15SizeComboButton33_05EA0EB8E781FFE22747790FC22932B1LLC11FieldEditorC AppKit
+      swiftClass 6AppKit14IntelligenceUIO8TextViewC AppKit
       objcClass NSFindPatternFieldEditor AppKit
       objcClass NSSecureTextView AppKit
       objcClass NSTokenTextView AppKit
+        swiftClass 7SwiftUI14SearchTextView33_9328C7AF9E3B9BEAB98B79BF5FE94662LLC SwiftUI
+      swiftClass 7SwiftUI016_SystemTextFieldE6Editor33_C58093E7172B0A541A997680E343D0D5LLC SwiftUI
+      swiftClass 7SwiftUI16PlatformTextViewC SwiftUI
+        swiftClass 7SwiftUI26AttributedPlatformTextViewC SwiftUI
   objcClass NSTextFinderBarView AppKit
   objcClass NSTextIndicatorOverlay AppKit
   objcClass NSTextInsertionIndicator AppKit
@@ -1882,12 +2222,15 @@ objcClass NSView AppKit
   objcClass NSTypeSelectBackgroundView AppKit
   objcClass NSViewHostingContextRootView AppKit
   objcClass NSVisualEffectView AppKit
+    swiftClass 6AppKit34_NSAppearanceBasedVisualEffectView33_3D641B2843142AA8DCCE043DDCE6387BLLC AppKit
     objcClass NSFakePopoverBackgroundView AppKit
     objcClass NSMenuWindowManagerBackgroundView AppKit
     objcClass NSPopoverFrame AppKit
       objcClass _NSPopupMenuWindowPopoverFrame AppKit
     objcClass NSRootMenuWindowBackgroundView AppKit
       objcClass NSMenuRemoteView AppKit
+        swiftClass 6AppKit21ContextMenuRemoteViewC AppKit
+        swiftClass 6AppKit26PasteAccessAlertRemoteViewC AppKit
     objcClass NSSheetEffectDimmingMaskingView AppKit
   objcClass NSVisualTabPickerGridView AppKit
   objcClass NSVisualTabPickerRootView AppKit
@@ -1904,8 +2247,34 @@ objcClass NSView AppKit
   objcClass NSWindowSharingSessionRecipientIndicator AppKit
   objcClass NSWrapperCellView AppKit
   objcClass NSWritingToolsUnderlineView AppKit
+  swiftClass 7SwiftUI14_FocusRingView33_B9E8471D77A01696E0731B43A95A9346LLC SwiftUI
+  swiftClass 7SwiftUI15_NSGraphicsViewC SwiftUI
+    swiftClass 7SwiftUI20_NSPlatformLayerView33_33EEAA67E0460DA84AE814EA027152BALLC SwiftUI
+    swiftClass 7SwiftUI17_NSProjectionView33_33EEAA67E0460DA84AE814EA027152BALLC SwiftUI
+    swiftClass 7SwiftUI13CGDrawingViewC SwiftUI
+    swiftClass 7SwiftUI13RenderBoxViewC SwiftUI
+      swiftClass 7SwiftUI13RBDrawingViewC SwiftUI
+  swiftClass 7SwiftUI32_PlatformDraggingDestinationView33_9FEAD73C8B0BC1AFBEE663AAA2C9BA4CLLC SwiftUI
+  swiftClass 7SwiftUI21AppKitPocketContainer33_2144E363A5C573328950F48844B228C4LLV0F4ViewC SwiftUI
+  swiftClass 7SwiftUI19AppKitPocketElementV13ContainerViewC SwiftUI
+  swiftClass 7SwiftUI12DocumentView33_6B9589E2B2301F373BAB5CF17408C384LLC SwiftUI
+    swiftClass 7SwiftUI31ResponsiveScrollingDocumentView33_6B9589E2B2301F373BAB5CF17408C384LLC SwiftUI
+  swiftClass 7SwiftUI20EmptyToolbarItemView33_AD2B7B901055957F5DF53C1A628EFE2DLLC SwiftUI
+  swiftClass 7SwiftUI17HostingScrollViewC17PlatformContainerC SwiftUI
+  swiftClass 7SwiftUI17HostingScrollViewC22PlatformGroupContainerC SwiftUI
+  swiftClass 7SwiftUI12KeyViewProxyC SwiftUI
+    swiftClass 7SwiftUI17KeyViewGroupProxyC SwiftUI
+  swiftClass 7SwiftUI20PinnedBarElementView33_65E53626E488C0F5B0A214D0D6D5D9C6LLC SwiftUI
+  swiftClass 7SwiftUI19PinnedBarPortalViewC SwiftUI
+  swiftClass 7SwiftUI13PinnedBarViewC SwiftUI
+  swiftClass 7SwiftUI33PlatformGroupFocusSectionModifier33_96B0FDB8101CA4B64D25EA023C3F4AF2LLV0E9GuideViewC SwiftUI
+  swiftClass 7SwiftUI28PrintingDrawingContainerViewC SwiftUI
+  swiftClass 7SwiftUI0A14UIAppKitButton33_9FEBA96B0BC70E1682E82D239F242E73LLC15ContentViewHostC SwiftUI
+  swiftClass 7SwiftUI19SwipeScrollHostViewC SwiftUI
 
 ## direct subclasses | objcClass NSView AppKit
+swiftClass So26NSGlassEffectContainerViewC6AppKitE014ContentOverlayD033_92F0BB6107B916AA04C9A991F505A164LLC AppKit
+swiftClass So17NSGlassEffectViewC6AppKitE013ContentHolderC033_92F0BB6107B916AA04C9A991F505A164LLC AppKit
 objcClass _NSAlertContentView AppKit
 objcClass _NSBannerDecorationView AppKit
 objcClass _NSBoxCustomView AppKit
@@ -1995,6 +2364,65 @@ objcClass _NSTouchBarItemOverlayTouchInterceptionView AppKit
 objcClass _NSTouchBarSpacePreviewView AppKit
 objcClass _NSVisualizedConstraintsView AppKit
 objcClass _NSWTUIView AppKit
+swiftClass 6AppKit25_MultiShadowReportingViewC AppKit
+swiftClass 6AppKit36_NSCampoTextFormattingBackgroundViewC AppKit
+swiftClass 6AppKit18_NSDebugTDLineViewC AppKit
+swiftClass 6AppKit27_NSIntelligenceUISymbolViewC AppKit
+swiftClass 6AppKit34_NSIntelligenceUIWashAnimationViewC AppKit
+swiftClass 6AppKit19_NSLatencyLightViewC011EmitterMaskE033_947886466EE83D7BFF59989814F857BDLLC AppKit
+swiftClass 6AppKit19_NSLatencyLightViewC09PulseMaskE033_947886466EE83D7BFF59989814F857BDLLC AppKit
+swiftClass 6AppKit26_NSLayerBasedFillColorView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit30_NSLiquidMorphingContainerView33_4BAC9360D8F7B867E92F16C3D6F4533ELLC AppKit
+swiftClass 6AppKit20_NSPlatformLayerView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+swiftClass 6AppKit17_NSProjectionView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+swiftClass 6AppKit28_NSRefreshControlContentViewC AppKit
+swiftClass 6AppKit34_NSRefreshControlProgressIndicatorC AppKit
+swiftClass 6AppKit18_NSSoftOutlineViewC AppKit
+swiftClass 6AppKit35_NSSuggestionsMenuSectionHeaderViewC AppKit
+swiftClass 6AppKit31_NSSuggestionsMenuSeparatorViewC AppKit
+swiftClass 6AppKit36_NSTextFormattingCustomComponentViewC AppKit
+swiftClass 6AppKit40_NSTextFormattingFontPickerComponentView33_B20AA1257E16D4018E27D921D92487C8LLC AppKit
+swiftClass 6AppKit21_NSTextFormattingViewC AppKit
+swiftClass 6AppKit41AnimatableContentReplacementContainerViewC AppKit
+swiftClass 6AppKit13CGDrawingView33_4264F0FA4F5914213D544C8B5ACAF40ALLC AppKit
+swiftClass 6AppKit11FlippedView33_E3BE69A1D0752DFBDC66591C7A604CDFLLC AppKit
+swiftClass 6AppKit14IntelligenceUIO15PromptEntryViewC AppKit
+swiftClass 6AppKit14IntelligenceUIO15PromptEntryViewC010BackgroundG0C AppKit
+swiftClass 6AppKit12IrisMaskViewC AppKit
+swiftClass 6AppKit28MenuClickSourceHighlightViewC AppKit
+swiftClass 6AppKit20NSBlurryAlleywayViewC AppKit
+swiftClass 6AppKit17NSCampoPromptViewC AppKit
+swiftClass 6AppKit35NSDebugTDInspectorResultsHeaderViewC AppKit
+swiftClass 6AppKit29NSDebugTDInspectorResultsViewC AppKit
+swiftClass 6AppKit30NSDebugTDViewHierarchyListViewC AppKit
+swiftClass 6AppKit16NSHardPocketViewC AppKit
+swiftClass 6AppKit32NSIntelligenceUIExteriorGlowView33_3D641B2843142AA8DCCE043DDCE6387BLLC AppKit
+swiftClass 6AppKit33NSIntelligenceUIInteriorLightView33_3D641B2843142AA8DCCE043DDCE6387BLLC AppKit
+swiftClass 6AppKit17NSLivingColorViewC AppKit
+swiftClass 6AppKit21NSPaletteMenuItemViewC AppKit
+swiftClass 6AppKit29NSScrollEdgeEffectTagReceiverC12BarContainerC AppKit
+swiftClass 6AppKit14NSScrollPocketC AppKit
+swiftClass 6AppKit14NSScrollPocketC21AdditionalDimmingView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit14NSScrollPocketC12BackdropView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit14NSScrollPocketC9DebugView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit14NSScrollPocketC9DebugView33_EC3F85FAB7755D56E669206D2B17725BLLC05ShapeF0C AppKit
+swiftClass 6AppKit14NSScrollPocketC19LuminanceAdjustment33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit14NSScrollPocketC0D4Mask33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit14NSScrollPocketC10PortalView33_EC3F85FAB7755D56E669206D2B17725BLLC AppKit
+swiftClass 6AppKit13NSSimpleLabelC AppKit
+swiftClass 6AppKit23NSStaticLivingColorView33_94CD9C654273D2530C10CAAB53C2FA54LLC AppKit
+swiftClass 6AppKit38NSStatusItemVariantDebugOutlineOverlayC AppKit
+swiftClass 6AppKit35NSStatusItemVariantPresentationViewC AppKit
+swiftClass 6AppKit24NSSubduedGlassEffectView33_C7B8466D3EAE829EF20F43530A1CD21CLLC AppKit
+swiftClass 6AppKit26NSTabBarTrackInversionViewC AppKit
+swiftClass 6AppKit17NSTabBarTrackViewC AppKit
+swiftClass 6AppKit47NSWindowSharingRecipientIndicatorAquaduckWidgetC AppKit
+swiftClass 6AppKit16OrbitalColorViewC AppKit
+swiftClass 6AppKit21PortalDestinationView33_6AE80ED8D3559ED7E75319759B337E94LLC AppKit
+swiftClass 6AppKit42ReplacementAnimationCapableSingleLineLabelC AppKit
+swiftClass 6AppKit42ReplacementAnimationCapableSingleLineLabelC11SegmentView33_CBBF89358F961DC662EFF89579A8C308LLC AppKit
+swiftClass 6AppKit21RotarySingleLineLabelC AppKit
+swiftClass 6AppKit14ShadowEdgeMaskC AppKit
 objcClass NSBackgroundColorView AppKit
 objcClass NSBackgroundExtensionView AppKit
 objcClass NSBannerView AppKit
@@ -2171,6 +2599,23 @@ objcClass NSWindowSharingRequestHostView AppKit
 objcClass NSWindowSharingSessionRecipientIndicator AppKit
 objcClass NSWrapperCellView AppKit
 objcClass NSWritingToolsUnderlineView AppKit
+swiftClass 7SwiftUI14_FocusRingView33_B9E8471D77A01696E0731B43A95A9346LLC SwiftUI
+swiftClass 7SwiftUI15_NSGraphicsViewC SwiftUI
+swiftClass 7SwiftUI32_PlatformDraggingDestinationView33_9FEAD73C8B0BC1AFBEE663AAA2C9BA4CLLC SwiftUI
+swiftClass 7SwiftUI21AppKitPocketContainer33_2144E363A5C573328950F48844B228C4LLV0F4ViewC SwiftUI
+swiftClass 7SwiftUI19AppKitPocketElementV13ContainerViewC SwiftUI
+swiftClass 7SwiftUI12DocumentView33_6B9589E2B2301F373BAB5CF17408C384LLC SwiftUI
+swiftClass 7SwiftUI20EmptyToolbarItemView33_AD2B7B901055957F5DF53C1A628EFE2DLLC SwiftUI
+swiftClass 7SwiftUI17HostingScrollViewC17PlatformContainerC SwiftUI
+swiftClass 7SwiftUI17HostingScrollViewC22PlatformGroupContainerC SwiftUI
+swiftClass 7SwiftUI12KeyViewProxyC SwiftUI
+swiftClass 7SwiftUI20PinnedBarElementView33_65E53626E488C0F5B0A214D0D6D5D9C6LLC SwiftUI
+swiftClass 7SwiftUI19PinnedBarPortalViewC SwiftUI
+swiftClass 7SwiftUI13PinnedBarViewC SwiftUI
+swiftClass 7SwiftUI33PlatformGroupFocusSectionModifier33_96B0FDB8101CA4B64D25EA023C3F4AF2LLV0E9GuideViewC SwiftUI
+swiftClass 7SwiftUI28PrintingDrawingContainerViewC SwiftUI
+swiftClass 7SwiftUI0A14UIAppKitButton33_9FEBA96B0BC70E1682E82D239F242E73LLC15ContentViewHostC SwiftUI
+swiftClass 7SwiftUI19SwipeScrollHostViewC SwiftUI
 
 ## superclass chain | objcClass NSView AppKit
 objcClass NSResponder AppKit
@@ -2455,6 +2900,11 @@ objcProtocol NSTableViewDelegate AppKit
 
 ## conforming types | objcProtocol NSTableViewDelegate AppKit
 objcClass _NSBrowserTableColumnViewController AppKit
+swiftClass 6AppKit32_NSSuggestionsMenuViewControllerC AppKit
+swiftClass 6AppKit19FacesViewController33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+swiftClass 6AppKit38NSDebugTDInspectorResultsTableCellViewC AppKit
+swiftClass 6AppKit39NSDebugTDInspectorResultsViewControllerC AppKit
+swiftClass 6AppKit40NSDebugTDViewHierarchyListViewControllerC AppKit
 objcClass NSColorPickerPageableNameList AppKit
 objcClass NSDebugMenuActionRecorderProvider AppKit
 objcClass NSDebugResponderChainViewController AppKit
@@ -2467,6 +2917,11 @@ objcClass NSTextViewCompletionController AppKit
 ## conformers | objcProtocol NSTableViewDelegate AppKit
 objcProtocol NSTableViewDelegate AppKit
   objcClass _NSBrowserTableColumnViewController AppKit
+  swiftClass 6AppKit32_NSSuggestionsMenuViewControllerC AppKit
+  swiftClass 6AppKit19FacesViewController33_3E10BF4A3CE530F1247E8FB13C5F4FD5LLC AppKit
+  swiftClass 6AppKit38NSDebugTDInspectorResultsTableCellViewC AppKit
+  swiftClass 6AppKit39NSDebugTDInspectorResultsViewControllerC AppKit
+  swiftClass 6AppKit40NSDebugTDViewHierarchyListViewControllerC AppKit
   objcClass NSColorPickerPageableNameList AppKit
   objcClass NSDebugMenuActionRecorderProvider AppKit
   objcClass NSDebugResponderChainViewController AppKit
@@ -2496,6 +2951,8 @@ objcClass NSFilePromiseProvider AppKit
 objcClass NSImage AppKit
 objcClass NSPasteboardItem AppKit
 objcClass NSSound AppKit
+swiftClass 7SwiftUI24NSPasteboardWritingUnionC SwiftUI
+swiftClass 7SwiftUI33SynthesizedListDragPasteboardItemC SwiftUI
 
 ## conformers | objcProtocol NSPasteboardWriting AppKit
 objcProtocol NSPasteboardWriting AppKit
@@ -2504,6 +2961,8 @@ objcProtocol NSPasteboardWriting AppKit
   objcClass NSImage AppKit
   objcClass NSPasteboardItem AppKit
   objcClass NSSound AppKit
+  swiftClass 7SwiftUI24NSPasteboardWritingUnionC SwiftUI
+  swiftClass 7SwiftUI33SynthesizedListDragPasteboardItemC SwiftUI
 
 ## refined protocols | objcProtocol NSPasteboardWriting AppKit
 objcProtocol NSObject AppKit
@@ -2528,11 +2987,17 @@ objcProtocol NSTextFieldDelegate AppKit
 ## conforming types | objcProtocol NSTextFieldDelegate AppKit
 objcClass _NSLocalTitlebarToolbarRenameSession AppKit
 objcClass NSDebugResponderChainPanel AppKit
+swiftClass 7SwiftUI28AppKitSearchFieldCoordinatorC SwiftUI
+swiftClass 7SwiftUI28PlatformTextFieldCoordinatorC SwiftUI
+swiftClass 7SwiftUI16SelectionOverlayV11CoordinatorC SwiftUI
 
 ## conformers | objcProtocol NSTextFieldDelegate AppKit
 objcProtocol NSTextFieldDelegate AppKit
   objcClass _NSLocalTitlebarToolbarRenameSession AppKit
   objcClass NSDebugResponderChainPanel AppKit
+  swiftClass 7SwiftUI28AppKitSearchFieldCoordinatorC SwiftUI
+  swiftClass 7SwiftUI28PlatformTextFieldCoordinatorC SwiftUI
+  swiftClass 7SwiftUI16SelectionOverlayV11CoordinatorC SwiftUI
 
 ## refined protocols | objcProtocol NSTextFieldDelegate AppKit
 objcProtocol NSControlTextEditingDelegate AppKit

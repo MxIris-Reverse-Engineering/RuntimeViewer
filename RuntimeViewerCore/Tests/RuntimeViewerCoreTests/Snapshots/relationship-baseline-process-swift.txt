@@ -151,7 +151,7 @@ objcClass _TtC7SwiftUI12AppKitWindow SwiftUI
 
 ## ancestors | swiftClass AppKit._MultiShadowLayer AppKit
 swiftClass 6AppKit17_MultiShadowLayerC AppKit
-  class __C.CALayer -
+  class CALayer -
 
 ## descendants | swiftClass AppKit._MultiShadowLayer AppKit
 swiftClass 6AppKit17_MultiShadowLayerC AppKit

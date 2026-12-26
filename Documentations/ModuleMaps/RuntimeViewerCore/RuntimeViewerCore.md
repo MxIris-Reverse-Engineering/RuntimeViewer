@@ -20,8 +20,8 @@
 | 上游（产品） | 它提供什么 | RuntimeViewer 自己做什么 |
 |------|------|------|
 | MachOKit | 读 Mach-O 与 dyld shared cache | 镜像目录、路径规范化、dlopen（`Images/`） |
-| MachOObjCSection（`ObjCIndexing`、`ObjCDeclarationRendering`、`ObjCInterface`、`ObjCOutputTransformer`…） | 解析 ObjC 元数据；整段 `@interface` 的拼装与渲染（`ObjCInterfaceBuilder`）；`ObjCGenerationOptions` | 翻译成 `RuntimeObject`；反向关系表 `RuntimeObjCRelationshipTables`；每个进程对每份 shared cache 在后台串行收集一次结构体字段名，同一份 cache 上的引擎共用（`ObjCFieldNameIndex` 在上游） |
-| MachOSwiftSection（`SwiftIndexing`、`SwiftPrinting`、`SwiftSpecialization`、`SwiftObjCInterop`、`SwiftPrivateDiscriminators`…） | Swift 元数据索引、声明打印、泛型特化、ObjC 与 Swift 两面配对、私有鉴别器 | 选项映射、对象树、按对象缓存接口、长类型拆行 |
+| MachOObjCSection（`ObjCIndexing`、`ObjCDeclarationRendering`、`ObjCInterface`、`ObjCOutputTransformer`…） | 解析 ObjC 元数据，连同一个镜像的关系表（`ObjCRelationshipTable`）；整段 `@interface` 的拼装与渲染（`ObjCInterfaceBuilder`）；`ObjCGenerationOptions` | 翻译成 `RuntimeObject`；每个进程对每份 shared cache 在后台串行收集一次结构体字段名，同一份 cache 上的引擎共用（`ObjCFieldNameIndex` 在上游） |
+| MachOSwiftSection（`SwiftIndexing`、`SwiftPrinting`、`SwiftSpecialization`、`SwiftObjCInterop`、`SwiftPrivateDiscriminators`、`TypeRelationships`…） | Swift 元数据索引、声明打印、泛型特化、ObjC 与 Swift 两面配对、私有鉴别器；类型关系的表与图（`RelationshipGraph`）：继承链、子类、遵循者，跨镜像、跨两种语言 | 选项映射、对象树、按对象缓存接口、长类型拆行 |
 | MachOKitExtensions（`CPlusPlusSymbols`、`MachODependencies`） | 按作用域归类的 C++ 符号、从 RTTI 与 vtable 恢复的类；依赖与 rpath | C++ 对象树与打印器（`Sections/CPlusPlus/`，全在 RuntimeViewer） |
 | swift-semantic-string（`OutputTransformer`、`Semantic`） | 带语义标注的文本、Transformer 模块 | `Transformer.Configuration` 把三个 Transformer 模块的设置合成一份 |
 | swift-demangling | demangle | Catalyst 进程里的运行时开关 |
@@ -151,8 +151,10 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 ### 7. Inspector 的关系
 
 1. `relationships(for:)` 是跨镜像命令，各方结果合并去重 — `RuntimeEngine.swift:1663`
-2. C++ 只问本镜像的派生类；ObjC 与 Swift 的类和协议走 `RuntimeRelationshipsResolver`，同步读 factory 上跨镜像的聚合索引 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipsResolver.swift:46`
-3. 父类链与协议继承树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeTypeRelationshipsResolver.swift:45`
+2. C++ 只问本镜像的派生类；ObjC 与 Swift 的类和协议走 `RuntimeRelationshipsResolver`：从 `RuntimeRelationshipGraphStore` 取一份关系图，问图，再把答案换成 `RuntimeObject` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipsResolver.swift:35`
+3. 父类链、协议继承树与 Find 的关系树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeTypeRelationshipsResolver.swift:27`。它自己只做两件事：按侧边栏的名字找候选类型，把图给的类型换成对象（`RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelatedTypeObjects.swift`）
+   - 图是值：查询开始时取一份副本走到底，不持锁，期间载入或移除镜像不影响答案。走查规则（拷贝选哪份、哪一面代表、走到哪为止、怎么裁剪）都在 MachOSwiftSection 的 `Documentations/Internal/Modules/TypeRelationships.md`，这里不另写一份
+   - 一个引擎一份 store，两个 factory 各自登记、移除自己那种语言的表 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipGraphStore.swift`
 4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1690`
 
 ### 地标
@@ -246,7 +248,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
 - **认领本身从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：列表、层级与关系查询为认领建 ObjC section，等于给用户没打开的镜像建索引。只有用户打开的页面建：打印 C++ 页面先建 ObjC section，带标志的 C 记录请求先建 C++ section——App 的接口缓存只在数据变化时清空，第一次答的必须是最终答案。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
 - **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1960`）。
-- **关系只算已建好 section 的镜像**（`RuntimeRelationshipsResolver.swift:33`）：只加载、还没索引的镜像什么也不贡献。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
+- **关系只算已建好 section 的镜像**：表随 section 登记进关系图、随它移除，只加载、还没索引的镜像什么也不贡献。两个 factory 必须共用一份 `RuntimeRelationshipGraphStore`（`RuntimeImageIndex.init` 里造）：各拿各的不报错，只是 Swift 子类从列表里消失、父类链断在语言边界。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。
 - **dlopen 之后要清字段偏移的缓存**（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/DyldUtilities.swift:217` 的 `loadImage`）：否则新镜像里的类型一直显示解析不了。
 

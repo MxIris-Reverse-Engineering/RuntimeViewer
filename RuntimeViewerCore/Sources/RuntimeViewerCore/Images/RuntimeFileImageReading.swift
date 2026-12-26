@@ -8,40 +8,27 @@ import Demangling
 @_spi(Support) import SwiftSpecialization
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
+import TypeRelationships
 
 /// File mode: images read from a file on disk. Nothing in an image runs,
 /// so every answer comes from what the file holds.
 enum RuntimeFileImageReading: RuntimeImageReading {
     typealias MachO = MachOFile
 
-    /// Walks the superclass names the aggregate indexer recorded while it
-    /// indexed each image. The walk stops at the first superclass it cannot
-    /// follow: an Objective-C class — named by its runtime name, without the
-    /// Objective-C ancestors above it — or a Swift class in an image not
-    /// indexed yet, named as the subclass prints it.
+    /// The superclasses the relationship graph records, up to the first one
+    /// the walk does not follow: an Objective-C class, listed without the
+    /// Objective-C ancestors above it, or a Swift class in an image not indexed
+    /// yet.
     static func classHierarchy(
         of classDescriptor: ClassDescriptor,
-        mangledTypeName: String,
+        type: RelatedType,
         in machO: MachOFile,
-        across aggregate: RuntimeSwiftInterfaceIndexer<Self>
+        across graph: RelationshipGraph
     ) throws -> [String] {
         var names = [try classDescriptor.name(in: machO.context)]
-        var currentMangledName = mangledTypeName
-        var visitedMangledNames: Set<String> = [mangledTypeName]
-        while let superclassMangledName = aggregate.superclassMangledName(forMangledTypeName: currentMangledName) {
-            if let objcClassName = aggregate.superclassObjCClassName(forMangledTypeName: currentMangledName) {
-                names.append(objcClassName)
-                break
-            }
-            guard let superclassTypeName = aggregate.typeName(forMangledName: superclassMangledName) else {
-                if let displayName = aggregate.superclassDisplayName(forMangledTypeName: currentMangledName) {
-                    names.append(displayName)
-                }
-                break
-            }
-            guard visitedMangledNames.insert(superclassMangledName).inserted else { break }
-            names.append(superclassTypeName.name)
-            currentMangledName = superclassMangledName
+        for superclass in try graph.superclassChain(of: type) {
+            names.append(superclass.qualifiedName)
+            if superclass.kind == .objcClass || superclass.imagePath == nil { break }
         }
         return names
     }

@@ -11,6 +11,7 @@ import Demangling
 @_spi(Support) import SwiftSpecialization
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
+import TypeRelationships
 
 /// A way an engine reads an image: what dyld mapped into this process
 /// (`RuntimeLoadedImageReading`, over `MachOImage`), or a file on disk
@@ -33,14 +34,14 @@ protocol RuntimeImageReading: Sendable {
     /// The names of a Swift class and of its superclasses, the class itself
     /// first — what `RuntimeEngine.hierarchy(for:)` answers for a Swift class.
     ///
-    /// `aggregate` is the factory's aggregate indexer, which spans every image
-    /// indexed so far: a reader that cannot run the class's metadata accessor
-    /// walks the superclass names recorded there.
+    /// `type` is the class as `graph`, the engine's relationship graph, knows
+    /// it: a reader that cannot run the class's metadata accessor walks the
+    /// superclasses recorded there.
     static func classHierarchy(
         of classDescriptor: ClassDescriptor,
-        mangledTypeName: String,
+        type: RelatedType,
         in machO: MachO,
-        across aggregate: RuntimeSwiftInterfaceIndexer<Self>
+        across graph: RelationshipGraph
     ) throws -> [String]
 
     /// The name in an Objective-C class's read-only data.

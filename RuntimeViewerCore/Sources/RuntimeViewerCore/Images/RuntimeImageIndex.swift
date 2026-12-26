@@ -7,7 +7,8 @@ import MachOKit
 /// through the protocols it holds them by.
 ///
 /// The only place the six are put together, so an engine cannot end up with
-/// a factory over one catalog and a resolver over another.
+/// a factory over one catalog and a resolver over another, or with resolvers
+/// reading another relationship graph than the factories fill.
 struct RuntimeImageIndex: Sendable {
     let catalog: any RuntimeImageCatalog
 
@@ -21,21 +22,25 @@ struct RuntimeImageIndex: Sendable {
 
     let typeRelationshipsResolver: any RuntimeTypeRelationshipsResolving
 
-    /// `placeholderImage` stands behind the factories' aggregate indexers,
-    /// which parse no image of their own.
+    /// `placeholderImage` stands behind the Swift factory's aggregate indexer,
+    /// which parses no image of its own.
     init<Catalog: RuntimeImageCatalog>(catalog: Catalog, placeholderImage: Catalog.MachO) {
-        let objcSectionFactory = RuntimeObjCSectionFactory<Catalog.Reading>(catalog: catalog, placeholderImage: placeholderImage)
-        let swiftSectionFactory = RuntimeSwiftSectionFactory<Catalog.Reading>(catalog: catalog, placeholderImage: placeholderImage)
-        let relationshipsResolver = RuntimeRelationshipsResolver(objcSectionFactory: objcSectionFactory, swiftSectionFactory: swiftSectionFactory)
+        let relationshipGraphStore = RuntimeRelationshipGraphStore()
+        let objcSectionFactory = RuntimeObjCSectionFactory<Catalog.Reading>(catalog: catalog, relationshipGraphStore: relationshipGraphStore)
+        let swiftSectionFactory = RuntimeSwiftSectionFactory<Catalog.Reading>(catalog: catalog, placeholderImage: placeholderImage, relationshipGraphStore: relationshipGraphStore)
         self.catalog = catalog
         self.objcSectionFactory = objcSectionFactory
         self.swiftSectionFactory = swiftSectionFactory
         self.cPlusPlusSectionFactory = RuntimeCPlusPlusSectionFactory<Catalog.Reading>(catalog: catalog)
-        self.relationshipsResolver = relationshipsResolver
-        self.typeRelationshipsResolver = RuntimeTypeRelationshipsResolver(
+        self.relationshipsResolver = RuntimeRelationshipsResolver(
+            relationshipGraphStore: relationshipGraphStore,
             objcSectionFactory: objcSectionFactory,
             swiftSectionFactory: swiftSectionFactory,
-            relationshipsResolver: relationshipsResolver,
+        )
+        self.typeRelationshipsResolver = RuntimeTypeRelationshipsResolver(
+            relationshipGraphStore: relationshipGraphStore,
+            objcSectionFactory: objcSectionFactory,
+            swiftSectionFactory: swiftSectionFactory,
         )
     }
 

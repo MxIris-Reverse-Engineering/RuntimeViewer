@@ -48,11 +48,17 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         imagePath: String,
     )
 
+    /// Cross-image aggregate for generic specialization: every per-image
+    /// indexer registers here. It parses no image of its own.
     let indexer: RuntimeSwiftInterfaceIndexer<Reading>
+
+    /// The engine's relationship graph, which holds the Swift table of every
+    /// image with a section here: filed when the section is registered, taken
+    /// out when it is dropped.
+    let relationshipGraphStore: RuntimeRelationshipGraphStore
 
     /// Where the images behind the sections come from.
     let catalog: any RuntimeImageCatalog<Reading>
-
 
     private var sections: [String: RuntimeSwiftSection<Reading>] = [:]
 
@@ -90,8 +96,12 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
 
     /// `placeholderImage` stands behind the aggregate indexer, which parses no
     /// image of its own; any image of the catalog will do.
-    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO) {
+    ///
+    /// `relationshipGraphStore` is the one the engine's Objective-C factory and
+    /// relationship resolvers are given too.
+    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO, relationshipGraphStore: RuntimeRelationshipGraphStore) {
         self.catalog = catalog
+        self.relationshipGraphStore = relationshipGraphStore
         // The aggregate is never prepared, so it never resolves a dependency
         // closure; it gets what no image's dependencies are looked for in.
         self.indexer = RuntimeSwiftInterfaceIndexer<Reading>(
@@ -125,8 +135,7 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
 
     /// Every image path with a cached `RuntimeSwiftSection` — the canonical
     /// (dyld-patched) keys under which `section(for:)` registered them.
-    /// See `RuntimeObjCSectionFactory.cachedImagePaths`; the resolver
-    /// intersects the two to obtain every fully-indexed image.
+    /// See `RuntimeObjCSectionFactory.cachedImagePaths`.
     var cachedImagePaths: Set<String> {
         Set(sections.keys)
     }
@@ -214,6 +223,11 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
     private func registerBuiltSection(_ section: RuntimeSwiftSection<Reading>, for imagePath: String) async {
         sections[imagePath] = section
         sectionBuilds[imagePath] = nil
+        // Before the first suspension, so that a removal arriving in one finds
+        // the table and takes it out.
+        if let relationshipTable = section.indexer.relationshipTable {
+            relationshipGraphStore.insert(relationshipTable)
+        }
         await section.setupForFactory(self)
         let indexedTypes = await section.candidateIDMapping()
         let indexedProtocols = await section.protocolCandidateIDMapping()
@@ -242,16 +256,19 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         sectionBuilds[imagePath] = nil
     }
 
-    /// Drop an image's section, detaching its indexer from the aggregate first.
+    /// Drop an image's section, detaching its indexer from the aggregate and
+    /// taking its table out of the relationship graph.
     ///
     /// The detach is what actually frees memory: `indexer` outlives every
     /// section, so dropping the `sections` entry alone leaves the image's whole
     /// declaration graph reachable through `indexer.subIndexers`. See
-    /// `RuntimeSwiftInterfaceIndexer.removeSubIndexer(_:)`.
+    /// `RuntimeSwiftInterfaceIndexer.removeSubIndexer(_:)`. The graph outlives
+    /// the section too.
     func removeSection(for imagePath: String) {
         if let section = sections.removeValue(forKey: imagePath) {
             indexer.removeSubIndexer(section.indexer)
         }
+        relationshipGraphStore.removeSwiftTable(forImagePath: imagePath)
         // The names this image stood for go to the next image still indexed
         // that defines them.
         indexedTypesByCandidateID.removeEntries(ofImageAt: imagePath)
@@ -260,8 +277,9 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
     }
 
     func removeAllSections() {
-        for section in sections.values {
+        for (imagePath, section) in sections {
             indexer.removeSubIndexer(section.indexer)
+            relationshipGraphStore.removeSwiftTable(forImagePath: imagePath)
         }
         sections.removeAll()
         indexedTypesByCandidateID.removeAll()
@@ -271,8 +289,9 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
 }
 
 extension RuntimeSwiftSectionFactory where Reading == RuntimeLoadedImageReading {
-    /// The factory over the images dyld loaded into this process.
+    /// A factory over the images dyld loaded into this process, on its own:
+    /// with a relationship graph no other factory files tables in.
     init() {
-        self.init(catalog: RuntimeProcessImageCatalog(), placeholderImage: .current())
+        self.init(catalog: RuntimeProcessImageCatalog(), placeholderImage: .current(), relationshipGraphStore: RuntimeRelationshipGraphStore())
     }
 }

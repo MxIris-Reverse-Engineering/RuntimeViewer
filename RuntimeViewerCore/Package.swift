@@ -399,6 +399,7 @@ let package = Package(
                 .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "SwiftPrinting", package: "MachOSwiftSection"),
                 .product(name: "SwiftSpecialization", package: "MachOSwiftSection"),
+                .product(name: "TypeRelationships", package: "MachOSwiftSection"),
                 .product(name: "SwiftInterface", package: "MachOSwiftSection"),
                 .product(name: "SwiftPrivateDiscriminators", package: "MachOSwiftSection"),
                 .product(name: "TypeIndexing", package: "swift-type-indexing", condition: .when(platforms: [.macOS])),

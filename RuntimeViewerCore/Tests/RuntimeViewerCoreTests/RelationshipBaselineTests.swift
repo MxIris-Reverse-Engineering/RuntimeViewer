@@ -111,9 +111,8 @@ struct RelationshipBaselineTests {
         let subclasses = try await engine.relationships(for: view).subclasses
         let descendantTree = try #require(try await Self.tree(.descendants, of: view, in: engine))
 
-        // A Swift class that is not generic is there, but for the file reader,
-        // which pairs none (`fileReaderPairsNoSwiftClass`).
-        #expect(subclasses.contains { $0.displayName == "AppKit.NSScrollPocket" } == (reader == .process))
+        // A Swift class that is not generic is there.
+        #expect(subclasses.contains { $0.displayName == "AppKit.NSScrollPocket" })
         // The defect: neither list has the generic one.
         #expect(!subclasses.contains(hostingView))
         #expect(!descendantTree.nodes.contains { $0.object == hostingView })
@@ -155,13 +154,14 @@ struct RelationshipBaselineTests {
         }
     }
 
-    /// Wrong today, and not among the defects the proposal lists: read from a
-    /// dyld shared cache file, a Swift class registered with the Objective-C
-    /// runtime is paired with no Objective-C class. The pairing reads the
-    /// descriptor pointer out of the class object as the file stores it, not yet
-    /// decoded (`RuntimeSwiftSection.makeObjCClassPairs()`). So `counterpart(for:)`
-    /// has no answer, and every such class drops out of the subclasses and the
-    /// conformers. In process the same questions are answered.
+    /// Wrong today, and changed by step 8 of the proposal: read from a dyld
+    /// shared cache file, a Swift class registered with the Objective-C runtime
+    /// is paired with no Objective-C class by `RuntimeSwiftSection
+    /// .makeObjCClassPairs()`, which reads the descriptor pointer out of the
+    /// class object as the file stores it, not yet decoded. So
+    /// `counterpart(for:)` has no answer. The relationship queries take their
+    /// pairs from MachOSwiftSection's table, which pairs the class with either
+    /// reader.
     @Test("the file reader pairs no Swift class with the Objective-C class it is registered as", arguments: Reader.allCases)
     func fileReaderPairsNoSwiftClass(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
@@ -175,15 +175,35 @@ struct RelationshipBaselineTests {
         // Adopted by the Swift class AppKit._NSRefreshControlScrollViewHost.
         let conformerTree = try #require(try await Self.tree(.conformers, of: refreshControlHosting, in: engine))
 
-        switch reader {
-        case .process:
-            #expect(counterpart == registeredClass)
-            #expect(swiftSubclassCount > 0)
-            #expect(conformerTree.nodes.map(\.name) == ["AppKit._NSRefreshControlScrollViewHost"])
-        case .file:
-            #expect(counterpart == nil)
-            #expect(swiftSubclassCount == 0)
-            #expect(conformerTree.nodes.isEmpty)
+        #expect(swiftSubclassCount > 0)
+        #expect(conformerTree.nodes.map(\.name) == ["AppKit._NSRefreshControlScrollViewHost"])
+        #expect(counterpart == (reader == .process ? registeredClass : nil))
+    }
+
+    // MARK: - Readers
+
+    /// What a class derives from and who conforms to a protocol does not depend
+    /// on how the image is read. Compares the recorded files, which
+    /// `matchesBaseline(reader:group:)` compares with the answers.
+    ///
+    /// Two questions are still answered per reader, and steps 8 and 10 of the
+    /// proposal take them out of `questionsAnsweredPerReader`.
+    @Test("both readers were recorded with the same answers", arguments: AnchorGroup.allCases)
+    func readersAnswerAlike(group: AnchorGroup) throws {
+        let questionsAnsweredPerReader = ["counterpart", "hierarchy"]
+        func comparedSections(of reader: Reader) throws -> [String] {
+            let snapshot = RelationshipBaselineSnapshot(fileName: "relationship-baseline-\(reader.rawValue)-\(group.rawValue).txt")
+            return try snapshot.recordedSections().filter { section in
+                !questionsAnsweredPerReader.contains { section.hasPrefix($0 + " | ") }
+            }
+        }
+
+        let processSections = try comparedSections(of: .process)
+        let fileSections = try comparedSections(of: .file)
+        #expect(!processSections.isEmpty)
+        #expect(processSections.count == fileSections.count)
+        for (processSection, fileSection) in zip(processSections, fileSections) where processSection != fileSection {
+            Issue.record("In process:\n\(processSection)\nFrom a file:\n\(fileSection)")
         }
     }
 
@@ -542,6 +562,12 @@ private struct RelationshipBaselineSnapshot {
     var recordedMacOSBuild: String? {
         guard let recorded = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         return recorded.split(separator: "\n").first { $0.hasPrefix(Self.macOSBuildPrefix) }.map { String($0.dropFirst(Self.macOSBuildPrefix.count)) }
+    }
+
+    /// The recorded sections, each beginning with its title, without the
+    /// header, which names the reader.
+    func recordedSections() throws -> [String] {
+        try Array(String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n## ").dropFirst())
     }
 
     /// Writes `report` when nothing is recorded yet, and fails; otherwise fails

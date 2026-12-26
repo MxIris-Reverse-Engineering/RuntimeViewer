@@ -145,7 +145,7 @@ NSWindow
 
 ## ancestors | swiftClass AppKit._MultiShadowLayer AppKit
 swiftClass 6AppKit17_MultiShadowLayerC AppKit
-  class __C.CALayer -
+  class CALayer -
 
 ## descendants | swiftClass AppKit._MultiShadowLayer AppKit
 swiftClass 6AppKit17_MultiShadowLayerC AppKit
@@ -154,6 +154,7 @@ swiftClass 6AppKit17_MultiShadowLayerC AppKit
 
 ## superclass chain | swiftClass AppKit._MultiShadowLayer AppKit
 class CALayer -
+objcClass NSObject libobjc.A.dylib
 
 ## hierarchy | swiftClass AppKit._MultiShadowLayer AppKit
 _MultiShadowLayer
@@ -496,6 +497,7 @@ objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
 
 ## conformers | swiftProtocol AppKit.NSRefreshControlHosting AppKit
 objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
+  swiftClass 6AppKit31_NSRefreshControlScrollViewHostC AppKit
 
 ## refined protocols | swiftProtocol AppKit.NSRefreshControlHosting AppKit
 

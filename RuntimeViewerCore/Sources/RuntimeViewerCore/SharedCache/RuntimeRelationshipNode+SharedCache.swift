@@ -25,8 +25,8 @@ extension Array where Element == RuntimeRelationshipNode {
     }
 
     /// The nodes for types of the images `isIncluded` accepts, and those
-    /// leading to one — the cut `RuntimeTypeRelationshipsResolver` makes for a
-    /// query's images, with the images given by a predicate.
+    /// leading to one — the cut `RelationshipGraph.nodes(_:leadingInto:)` makes
+    /// for a query's images, with the images given by a predicate.
     func leading(intoImagesWhere isIncluded: (String) -> Bool) -> [RuntimeRelationshipNode] {
         compactMap { node in
             let children = node.children.leading(intoImagesWhere: isIncluded)

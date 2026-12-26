@@ -19,6 +19,7 @@ import OrderedCollections
 import Semantic
 import Semaphore
 import MetaCodable
+import TypeRelationships
 #if os(macOS)
 import ObjCTypeIndexing
 import SwiftTypeNameResolution
@@ -43,7 +44,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// each section's own and the factory's aggregate.
     ///
     /// Fixed for the indexer's lifetime: `allObjects()`, the object-to-definition
-    /// map and the relationship tables are all built once from what the indexer
+    /// map and the relationship table are all built once from what the indexer
     /// found, so changing what it indexes afterwards strands them. Applying a
     /// different configuration at interface time once emptied the map, and every
     /// Swift object then failed with `invalidRuntimeObject`.
@@ -57,11 +58,11 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `RuntimeObjCSection.objcIndexer`. Interface generation reads
     /// upstream-indexer properties (`allTypeDefinitions`, `rootTypeDefinitions`,
     /// …) straight off it via `RuntimeSwiftInterfaceIndexer`'s
-    /// `@dynamicMemberLookup`; relationship indexing is encapsulated inside it.
+    /// `@dynamicMemberLookup`.
     ///
-    /// `nonisolated let` so `RuntimeRelationshipsResolver` can call its query
-    /// methods without an actor hop — `RuntimeSwiftInterfaceIndexer` is
-    /// `Sendable` and guards its own state.
+    /// `nonisolated let` so the factory can register it and file its
+    /// relationship table without an actor hop — `RuntimeSwiftInterfaceIndexer`
+    /// is `Sendable` and guards its own state.
     nonisolated let indexer: RuntimeSwiftInterfaceIndexer<Reading>
 
     /// The source files of this image's private discriminators, recovered from
@@ -282,9 +283,6 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
         self.builtSDKVersion = RuntimeTypeNames.builtSDKVersion(of: machO)
         self.linkedImagePaths = machO.dependencies.map(\.dylib.name)
-        // `prepare()` runs the upstream extraction and then builds the
-        // relationship reverse tables — that work now lives in
-        // `RuntimeSwiftInterfaceIndexer`, not inline here.
         try await indexer.prepare(progressContinuation: progressContinuation)
         Self.installExportFilterScope(on: printer, from: indexer)
         _ = try await allObjects()
@@ -1174,12 +1172,13 @@ extension RuntimeSwiftSection {
         guard case .swift(.type(.class)) = object.kind,
               let classDefinitionName = interfaceDefinitionNameByObject[object.key]?.typeName,
               let classDefinition = indexer.allTypeDefinitions[classDefinitionName],
-              case .class(let classDescriptor) = classDefinition.typeContextDescriptorWrapper
+              case .class(let classDescriptor) = classDefinition.typeContextDescriptorWrapper,
+              let type = RelatedType(object)
         else {
             #log(.debug, "No class hierarchy found")
             return []
         }
-        let hierarchy = try Reading.classHierarchy(of: classDescriptor, mangledTypeName: object.name, in: machO, across: factory.indexer)
+        let hierarchy = try Reading.classHierarchy(of: classDescriptor, type: type, in: machO, across: factory.relationshipGraphStore.currentGraph)
         #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
         return hierarchy
     }

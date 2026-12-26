@@ -12,6 +12,7 @@ import Demangling
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
 @_spi(Internals) import SwiftObjCInterop
+import TypeRelationships
 
 /// What every engine read before file mode: the images dyld loaded into
 /// this process, whose metadata can be instantiated.
@@ -23,9 +24,9 @@ enum RuntimeLoadedImageReading: RuntimeImageReading {
     /// instantiate without arguments, and answers with nothing.
     static func classHierarchy(
         of classDescriptor: ClassDescriptor,
-        mangledTypeName: String,
+        type: RelatedType,
         in machO: MachOImage,
-        across aggregate: RuntimeSwiftInterfaceIndexer<Self>
+        across graph: RelationshipGraph
     ) throws -> [String] {
         try ClassHierarchyDumper(machO: machO).dump(for: classDescriptor)
     }
