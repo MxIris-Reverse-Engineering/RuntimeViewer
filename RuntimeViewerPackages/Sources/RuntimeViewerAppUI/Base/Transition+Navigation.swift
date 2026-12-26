@@ -2,9 +2,9 @@
 
 import AppKit
 import AppKitPlus
-import CocoaCoordinator
+import AppKitCoordinator
 
-/// Drives AppKitPlus's `NSNavigationController` from a CocoaCoordinator route.
+/// Drives AppKitPlus's `NSNavigationController` from an AppKitCoordinator route.
 ///
 /// Replaces the equivalent extension `UXKitCoordinator` provided for `UXNavigationController`.
 /// Same five operations, same call sites; the stack now takes plain `NSViewController`s, so the
@@ -23,10 +23,11 @@ import CocoaCoordinator
 /// revisit this.
 extension Transition where ViewController: NSNavigationController {
     public static func push(_ presentable: ViewPresentable, animated: Bool) -> Self {
-        Self(presentables: [presentable]) { _, navigationController, _, completion in
+        Self(presentables: [presentable]) { context, completion in
+            let navigationController = context.viewController
             navigationController?.pushViewController(presentable.viewController, animated: animated)
             presentable.notifyPresented(from: navigationController)
-            completion?()
+            completion()
         }
     }
 
@@ -35,43 +36,45 @@ extension Transition where ViewController: NSNavigationController {
     /// transition, so Back still leads to the root. The sidebar goes into an image this way: Open
     /// Quickly and the start page can take it into an image while it shows another's.
     public static func pushAboveRoot(_ presentable: ViewPresentable, animated: Bool) -> Self {
-        Self(presentables: [presentable]) { _, navigationController, _, completion in
+        Self(presentables: [presentable]) { context, completion in
+            let navigationController = context.viewController
             if let navigationController, navigationController.viewControllers.count > 1, let rootViewController = navigationController.viewControllers.first {
                 navigationController.setViewControllers([rootViewController, presentable.viewController], animated: animated)
             } else {
                 navigationController?.pushViewController(presentable.viewController, animated: animated)
             }
             presentable.notifyPresented(from: navigationController)
-            completion?()
+            completion()
         }
     }
 
     public static func pop(animated: Bool) -> Self {
-        Self(presentables: []) { _, navigationController, _, completion in
-            navigationController?.popViewController(animated: animated)
-            completion?()
+        Self(presentables: []) { context, completion in
+            context.viewController?.popViewController(animated: animated)
+            completion()
         }
     }
 
     public static func pop(to presentable: ViewPresentable, animated: Bool) -> Self {
-        Self(presentables: [presentable]) { _, navigationController, _, completion in
-            navigationController?.popToViewController(presentable.viewController, animated: animated)
-            completion?()
+        Self(presentables: [presentable]) { context, completion in
+            context.viewController?.popToViewController(presentable.viewController, animated: animated)
+            completion()
         }
     }
 
     public static func popToRoot(animated: Bool) -> Self {
-        Self(presentables: []) { _, navigationController, _, completion in
-            navigationController?.popToRootViewController(animated: animated)
-            completion?()
+        Self(presentables: []) { context, completion in
+            context.viewController?.popToRootViewController(animated: animated)
+            completion()
         }
     }
 
     public static func set(_ presentables: [ViewPresentable], animated: Bool) -> Self {
-        Self(presentables: presentables) { _, navigationController, _, completion in
+        Self(presentables: presentables) { context, completion in
+            let navigationController = context.viewController
             navigationController?.setViewControllers(presentables.map(\.viewController), animated: animated)
             presentables.forEach { $0.notifyPresented(from: navigationController) }
-            completion?()
+            completion()
         }
     }
 }

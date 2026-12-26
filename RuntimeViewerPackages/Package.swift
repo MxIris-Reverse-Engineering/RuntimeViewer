@@ -216,20 +216,11 @@ let package = Package(
             ),
         ),
 
+        // The coordinators of both platforms. On its feature branch until its first release, 0.1.0.
         .package(
             remote: .package(
-                url: "https://github.com/MxIris-Library-Forks/XCoordinator",
-                from: "3.0.0-beta.1",
-            ),
-        ),
-
-        // 0.6.0 is the first release whose transitions tell a presentable it is shown through
-        // `notifyPresented(from:)`, which `Transition+Navigation.swift` calls; it took
-        // `presented(from:)` off `Presentable`, so neither release builds with the other's call.
-        .package(
-            remote: .package(
-                url: "https://github.com/Mx-Iris/CocoaCoordinator",
-                from: "0.6.0",
+                url: "https://github.com/Mx-Iris/swift-coordinator",
+                branch: "feature/uikit-support",
             ),
         ),
         
@@ -490,10 +481,10 @@ let package = Package(
                 .product(name: "RxEnumKit", package: "RxEnumKit"),
                 .product(name: "RxConcurrency", package: "RxConcurrency"),
                 .product(name: "DifferenceKit", package: "DifferenceKit"),
-                .product(name: "XCoordinator", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
-                .product(name: "XCoordinatorRx", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
-                .product(name: "CocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "RxCocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "SwiftCoordinator", package: "swift-coordinator"),
+                .product(name: "RxCoordinator", package: "swift-coordinator"),
+                .product(name: "AppKitCoordinator", package: "swift-coordinator", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "UIKitCoordinator", package: "swift-coordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
                 .product(name: "SwiftNavigation", package: "swift-navigation"),

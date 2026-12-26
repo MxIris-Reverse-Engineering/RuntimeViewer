@@ -2,17 +2,12 @@
 
 import AppKit
 import Dependencies
-import CocoaCoordinator
+import AppKitCoordinator
 import RuntimeViewerSettingsUI
 import RuntimeViewerAppCore
 import RuntimeViewerSettings
 
-/// `@unchecked` because `Coordinator` descends from `NSResponder`, which is not
-/// `Sendable`. Every member of `Router` is `@MainActor`, and the sole instance
-/// is built under `MainActor.assumeIsolated`, so nothing here is ever touched
-/// off the main thread — the compiler just cannot derive that through the
-/// AppKit base class.
-private final class AppCoordinator: Coordinator<AppRoute, AppTransition>, @unchecked Sendable {
+private final class AppCoordinator: Coordinator<AppRoute, AppTransition> {
     static let shared = AppCoordinator(initialRoute: nil)
 
     @Dependency(\.settingsWindowController)
@@ -33,7 +28,7 @@ private final class AppCoordinator: Coordinator<AppRoute, AppTransition>, @unche
 /// The live value of RuntimeViewerAppCore's `appRouter`, which declares only the interface and the
 /// value tests get.
 extension AppRouterKey: DependencyKey {
-    package static var liveValue: any Router<AppRoute> & Sendable {
+    package static var liveValue: any Router<AppRoute> {
         MainActor.assumeIsolated { AppCoordinator.shared }
     }
 }

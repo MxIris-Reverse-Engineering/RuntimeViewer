@@ -9,8 +9,8 @@ import Testing
 /// family) and reports, file and line, any of
 ///
 /// 1. an import of a UI library;
-/// 2. a type that inherits from a UI component — `NSResponder`, `UIResponder`, a CocoaCoordinator or
-///    XCoordinator coordinator base class, or an `NS` / `UI` class whose name ends as a component's
+/// 2. a type that inherits from a UI component — `NSResponder`, `UIResponder`, a swift-coordinator
+///    coordinator base class, or an `NS` / `UI` class whose name ends as a component's
 ///    does — or conforms to an `NS` / `UI` delegate or data source protocol;
 /// 3. a UI component made: one of those classes' initializers called;
 /// 4. an import of AppKit, UIKit or Cocoa themselves;
@@ -171,32 +171,7 @@ struct AppCoreBoundaryTests {
 
     /// Lines the rules report that are inside the boundary all the same: a file's path and a piece of
     /// the line, with the reason.
-    private static let allowedLines: [(relativePath: String, code: String, reason: String)] = [
-        (
-            "RuntimeViewerAppCore/Document/DocumentState.swift", "import UIKit",
-            "XCoordinator's `Presentable` and `TransitionProtocol`, which the private selection router conforms to on iOS, name `UIViewController`"
-        ),
-        (
-            "RuntimeViewerAppCore/Document/DocumentState.swift", "var viewController: UIViewController!",
-            "the selection router's `Presentable` requirement; it owns no view controller and returns nil"
-        ),
-        (
-            "RuntimeViewerAppCore/Document/DocumentState.swift", "typealias RootViewController = UIViewController",
-            "the empty transition's `TransitionProtocol` requirement"
-        ),
-        (
-            "RuntimeViewerAppCore/Document/DocumentState.swift", "func perform(on rootViewController: UIViewController",
-            "the empty transition's `TransitionProtocol` requirement; it does nothing"
-        ),
-        (
-            "RuntimeViewerAppCore/App/AppRoute.swift", "import UIKit",
-            "XCoordinator's `Presentable`, which the unimplemented router conforms to on iOS, names `UIViewController`"
-        ),
-        (
-            "RuntimeViewerAppCore/App/AppRoute.swift", "var viewController: UIViewController!",
-            "the unimplemented router's `Presentable` requirement; it owns no view controller and returns nil"
-        ),
-    ]
+    private static let allowedLines: [(relativePath: String, code: String, reason: String)] = []
 
     private static func isAllowed(relativePath: String, code: String) -> Bool {
         allowedLines.contains { allowedLine in
@@ -228,15 +203,13 @@ enum AppCoreBoundary {
         return moduleName.hasPrefix("UIFoundation") && moduleName != "UIFoundationSettings"
     }
 
-    /// CocoaCoordinator's and XCoordinator's coordinator classes: CocoaCoordinator's `Coordinator`
-    /// is an `NSResponder`.
+    /// The coordinator classes of swift-coordinator's two platform modules, `AppKitCoordinator` and
+    /// `UIKitCoordinator`: on macOS a coordinator is an `NSResponder`.
     private static let coordinatorClassNames: Set<String> = [
         "Coordinator",
         "AppCoordinator",
         "SceneCoordinator",
         "ViewCoordinator",
-        "BaseCoordinator",
-        "BasicCoordinator",
         "NavigationCoordinator",
         "PageCoordinator",
         "SplitCoordinator",

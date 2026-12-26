@@ -15,24 +15,16 @@ import RuntimeViewerArchitectures
 /// an iPad's windows.
 @MainActor
 private final class AppRouter: Router {
-    typealias RouteType = AppRoute
-
     static let shared = AppRouter()
 
-    // XCoordinator's `Router` is a `Presentable`; this router presents over whichever window is in
-    // front and has no view controller of its own.
-    var viewController: UIViewController! { nil }
-
-    func router<RequestedRoute: XCoordinator.Route>(for route: RequestedRoute) -> (any Router<RequestedRoute>)? { nil }
-
-    func contextTrigger(_ route: AppRoute, with options: TransitionOptions, completion: ContextPresentationHandler?) {
+    func trigger(_ route: AppRoute, with options: TransitionOptions, completion: PresentationHandler?) {
         switch route {
         // UIFoundation's iOS settings controller cannot open on a page: a page asked for opens the
         // settings at their list.
         case .settings, .settingsPage:
             presentSettings(animated: options.animated)
         }
-        completion?(Transition<UIViewController>.none())
+        completion?()
     }
 
     private func presentSettings(animated: Bool) {
@@ -63,7 +55,7 @@ private final class AppRouter: Router {
 /// The live value of RuntimeViewerAppCore's `appRouter` on iOS and visionOS; the Mac's is the app
 /// coordinator (`AppCoordinator.swift`).
 extension AppRouterKey: DependencyKey {
-    package static var liveValue: any Router<AppRoute> & Sendable {
+    package static var liveValue: any Router<AppRoute> {
         MainActor.assumeIsolated { AppRouter.shared }
     }
 }

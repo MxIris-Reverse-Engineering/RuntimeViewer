@@ -1,5 +1,5 @@
 {
-  "originHash" : "20e59cb3ce79ae51f0085b745bb4ffc78b0b9bc2a6584a591d9f07150b3ba212",
+  "originHash" : "5f8d32c76974747d9b0314416e59879e438cc20147f1b65d89ccfac60b190b93",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -26,15 +26,6 @@
       "state" : {
         "revision" : "87df94a0f31c0bb07b7513d6c923927b5d81d790",
         "version" : "6.0.101"
-      }
-    },
-    {
-      "identity" : "cocoacoordinator",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Mx-Iris/CocoaCoordinator",
-      "state" : {
-        "revision" : "f3b934c914439aea805a2824070ece694fcd8060",
-        "version" : "0.6.0"
       }
     },
     {
@@ -398,6 +389,15 @@
       }
     },
     {
+      "identity" : "swift-coordinator",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mx-Iris/swift-coordinator",
+      "state" : {
+        "branch" : "feature/uikit-support",
+        "revision" : "40a839765a2bdf45689f90bce6efc1441cd5f2c2"
+      }
+    },
+    {
       "identity" : "swift-crypto",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
@@ -593,15 +593,6 @@
       "state" : {
         "revision" : "aa7ba52d69ae292e8eac8ba01a6384fe318a8a4a",
         "version" : "0.56.2"
-      }
-    },
-    {
-      "identity" : "xcoordinator",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Library-Forks/XCoordinator",
-      "state" : {
-        "revision" : "1d35f8bf10b9cf0ab49736493d2d8b6c27fc63c0",
-        "version" : "3.0.0-beta.1"
       }
     },
     {
