@@ -99,14 +99,22 @@ struct RuntimeObjectCounterpartReaderTests {
     func relationshipRowsCarryTheMark(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
         let view = try #require(try await Self.objects(of: .appKit, with: reader).first { $0.kind == .objc(.type(.class)) && $0.name == "NSView" })
+        let marks: RuntimeObject.Properties = [.isObjCClass, .isObjCProtocol]
+        var listedMarks: [Identity: RuntimeObject.Properties] = [:]
+        for image in Image.allCases {
+            for object in try await Self.objects(of: image, with: reader) {
+                listedMarks[Identity(object)] = object.properties.intersection(marks)
+            }
+        }
 
         let swiftRows = try await engine.relationships(for: view).subclasses.filter { $0.kind == .swift(.type(.class)) }
 
-        // Found through NSView's Objective-C metadata, so each has a class
-        // object and none is generic.
-        #expect(swiftRows.contains { $0.displayName == "AppKit.NSScrollPocket" })
-        let unmarkedRows = swiftRows.filter { !$0.properties.contains(.isObjCClass) }
-        #expect(unmarkedRows.isEmpty, "\(unmarkedRows.map(\.displayName))")
+        // One of each: a class with a class object carries the mark, and a
+        // generic one, which has none, does not.
+        #expect(swiftRows.first { $0.displayName == "AppKit.NSScrollPocket" }?.properties.contains(.isObjCClass) == true)
+        #expect(swiftRows.first { $0.displayName.hasPrefix("SwiftUI.NSHostingView") }?.properties.contains(.isObjCClass) == false)
+        let differingRows = swiftRows.filter { $0.properties.intersection(marks) != listedMarks[Identity($0)] }
+        #expect(differingRows.isEmpty, "\(differingRows.map(\.displayName))")
     }
 
     /// Find shows the objects of the corpus with the icons and menus of the

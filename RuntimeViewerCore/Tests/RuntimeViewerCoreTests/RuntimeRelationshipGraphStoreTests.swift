@@ -115,7 +115,10 @@ struct RuntimeRelationshipGraphStoreTests {
         #expect(store.currentGraph.directSubclasses(of: Self.rootClass) == subclasses)
 
         await factories.objcSectionFactory.removeAllSections()
-        #expect(store.currentGraph.directSubclasses(of: Self.rootClass).isEmpty)
+        // The Swift table names an Objective-C superclass by itself.
+        let swiftOnlySubclasses = store.currentGraph.directSubclasses(of: Self.rootClass)
+        #expect(!swiftOnlySubclasses.isEmpty)
+        #expect(swiftOnlySubclasses.allSatisfy { $0.kind == .swiftClass })
         #expect(!store.currentGraph.directSubclasses(of: swiftSuperclass).isEmpty)
 
         await factories.swiftSectionFactory.removeAllSections()

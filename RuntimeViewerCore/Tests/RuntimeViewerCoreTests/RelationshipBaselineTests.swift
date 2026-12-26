@@ -5,14 +5,14 @@ import MachOKitExtensions
 import Testing
 @testable import RuntimeViewerCore
 
-/// What the relationship queries answer today, recorded before they move into
-/// MachOObjCSection and MachOSwiftSection (MachOSwiftSection's proposal
-/// `type-relationship-queries`): the move has to reproduce every line.
+/// What the relationship queries answer about real frameworks. The answers come
+/// from MachOObjCSection's and MachOSwiftSection's relationship tables
+/// (MachOSwiftSection's proposal `type-relationship-queries`), so a change there
+/// shows here line by line.
 ///
 /// Both ways of reading an image are recorded, over the same five images: the
 /// ones loaded in this process, and this Mac's dyld shared cache read as a
-/// file. Everything goes through `RuntimeEngine`'s public queries, which exist
-/// before and after the move.
+/// file. Everything goes through `RuntimeEngine`'s public queries.
 ///
 /// ## The snapshot format
 ///
@@ -69,40 +69,55 @@ struct RelationshipBaselineTests {
         try snapshot.compare(with: report)
     }
 
-    // MARK: - Known Defects
+    // MARK: - Relatives
 
-    /// Wrong today, and changed by step 9 of the proposal: a category's adoption
-    /// is recorded under the category's image, where the class itself is then
-    /// looked for and not found, so the class drops out of the conformers.
-    /// AppKit's categories make Foundation's `NSString` and `NSAttributedString`
-    /// adopt `NSPasteboardWriting`.
-    @Test("a class another image's category makes adopt a protocol is missing from its conformers", arguments: Reader.allCases)
-    func conformersMissClassesAdoptingThroughAnotherImagesCategory(reader: Reader) async throws {
+    /// A category's adoption is recorded in the category's image, and the class
+    /// in its own. AppKit's categories make Foundation's `NSString` and
+    /// `NSAttributedString` adopt `NSPasteboardWriting`.
+    @Test("a class another image's category makes adopt a protocol is one of its conformers", arguments: Reader.allCases)
+    func conformersIncludeClassesAdoptingThroughAnotherImagesCategory(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
         let pasteboardWriting = try await Anchor(.objcProtocol, "NSPasteboardWriting", in: .appKit).object(in: engine)
         let conformingTypes = try await engine.relationships(for: pasteboardWriting).conformingTypes
         let conformerTree = try #require(try await Self.tree(.conformers, of: pasteboardWriting, in: engine))
 
-        // A class of AppKit's own is there, so the query itself works.
+        // One of AppKit's own, for comparison.
         #expect(conformingTypes.contains { $0.name == "NSImage" })
         for className in ["NSString", "NSAttributedString"] {
-            // The class is indexed, and so is a category saying it adopts the
-            // protocol.
-            _ = try await Anchor(.objcClass, className, in: .foundation).object(in: engine)
+            let adoptingClass = try await Anchor(.objcClass, className, in: .foundation).object(in: engine)
             #expect(try await Self.appKitCategories(of: className, adopting: "NSPasteboardWriting", in: engine).isEmpty == false)
 
-            // The defect: neither list has the class.
-            #expect(!conformingTypes.contains { $0.name == className })
-            #expect(!conformerTree.nodes.contains { $0.object?.name == className })
+            // Once each, under the image declaring the class.
+            #expect(conformingTypes.filter { $0.name == className } == [adoptingClass])
+            #expect(conformerTree.nodes.filter { $0.name == className }.map(\.object) == [adoptingClass])
         }
     }
 
-    /// Wrong today, and changed by step 9 of the proposal: the subclasses of an
-    /// Objective-C class are read from Objective-C metadata alone, and a generic
-    /// Swift class has no class object there. `SwiftUI.NSHostingView<Content>`
-    /// derives from `NSView`, and its own superclass chain says so.
-    @Test("a generic Swift subclass is missing from its Objective-C superclass's subclasses", arguments: Reader.allCases)
-    func subclassesMissGenericSwiftClasses(reader: Reader) async throws {
+    /// With Foundation not indexed, AppKit's categories still name `NSString`
+    /// as adopting `NSPasteboardWriting`, and the relationship graph answers
+    /// with the name alone. A list shows objects, and there is none to build.
+    @Test("a conformer whose image is not indexed is left out of the list", arguments: Reader.allCases)
+    func conformersOfAnImageNotIndexedAreLeftOut(reader: Reader) async throws {
+        let engine = try await reader.makeEngine(indexing: [.appKit], engineID: "RelationshipBaselineTests.\(reader.rawValue).appKit")
+        let pasteboardWriting = try await Anchor(.objcProtocol, "NSPasteboardWriting", in: .appKit).object(in: engine)
+        #expect(try await Self.appKitCategories(of: "NSString", adopting: "NSPasteboardWriting", in: engine).isEmpty == false)
+
+        let conformingTypes = try await engine.relationships(for: pasteboardWriting).conformingTypes
+        let conformerTree = try #require(try await Self.tree(.conformers, of: pasteboardWriting, in: engine))
+
+        #expect(conformingTypes.contains { $0.name == "NSImage" })
+        #expect(!conformingTypes.contains { $0.name == "NSString" })
+        // No row without a name, and none from an image that is not there.
+        #expect(conformingTypes.allSatisfy { !$0.displayName.isEmpty && $0.imagePath == Image.appKit.path })
+        #expect(conformerTree.nodes.allSatisfy { $0.isResolved })
+        #expect(conformerTree.nodes.compactMap(\.object) == conformingTypes)
+    }
+
+    /// A generic Swift class has no class object, so only its Swift metadata
+    /// says what it derives from. `SwiftUI.NSHostingView<Content>` derives from
+    /// `NSView`.
+    @Test("a generic Swift class is one of its Objective-C superclass's subclasses", arguments: Reader.allCases)
+    func subclassesIncludeGenericSwiftClasses(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
         let view = try await Anchor(.objcClass, "NSView", in: .appKit).object(in: engine)
         let hostingView = try await Anchor(.swiftClass, "SwiftUI.NSHostingView", in: .swiftUI).object(in: engine)
@@ -111,12 +126,80 @@ struct RelationshipBaselineTests {
         let subclasses = try await engine.relationships(for: view).subclasses
         let descendantTree = try #require(try await Self.tree(.descendants, of: view, in: engine))
 
-        // A Swift class that is not generic is there.
-        #expect(subclasses.contains { $0.displayName == "AppKit.NSScrollPocket" })
-        // The defect: neither list has the generic one.
-        #expect(!subclasses.contains(hostingView))
-        #expect(!descendantTree.nodes.contains { $0.object == hostingView })
+        #expect(subclasses.filter { $0 == hostingView }.count == 1)
+        #expect(descendantTree.nodes.filter { $0.object == hostingView }.count == 1)
+        // A class both kinds of metadata record is listed once.
+        #expect(subclasses.filter { $0.displayName == "AppKit.NSScrollPocket" }.count == 1)
     }
+
+    /// `AppKit._NSBlockBasedAssertion` is a Swift class registered with the
+    /// Objective-C runtime, and `_NSWindowDeferredStyleMaskAssertion` derives
+    /// from it in Objective-C, which Objective-C metadata alone records.
+    @Test("a class has the same subclasses from its Swift face and its Objective-C one", arguments: Reader.allCases)
+    func bothFacesOfAClassHaveTheSameSubclasses(reader: Reader) async throws {
+        let engine = try await reader.sharedEngine()
+        let blockBasedAssertion = try await Anchor(.swiftClass, "AppKit._NSBlockBasedAssertion", in: .appKit).object(in: engine)
+        let registeredClass = try #require(try await engine.counterpart(for: blockBasedAssertion))
+        let subclass = try await Anchor(.objcClass, "_NSWindowDeferredStyleMaskAssertion", in: .appKit).object(in: engine)
+
+        #expect(try await engine.relationships(for: blockBasedAssertion).subclasses == [subclass])
+        #expect(try await engine.relationships(for: registeredClass).subclasses == [subclass])
+        let descendantTree = try #require(try await Self.tree(.descendants, of: blockBasedAssertion, in: engine))
+        #expect(descendantTree.nodes.map(\.object) == [subclass])
+    }
+
+    /// Who adopts an `@objc` protocol and what it refines is recorded in
+    /// Objective-C metadata alone, under its runtime name.
+    @Test("an @objc protocol answers the same from its Swift face and its Objective-C one", arguments: Reader.allCases)
+    func bothFacesOfAnObjCProtocolAnswerAlike(reader: Reader) async throws {
+        let engine = try await reader.sharedEngine()
+        struct Answers: Equatable {
+            let conformingTypes: [String]
+            let refinedProtocols: [String]
+        }
+        func answers(for protocolObject: RuntimeObject) async throws -> Answers {
+            Answers(
+                conformingTypes: try await engine.relationships(for: protocolObject).conformingTypes.map(\.displayName),
+                refinedProtocols: Self.lines(for: try await engine.refinedProtocolTree(for: protocolObject))
+            )
+        }
+
+        // Adopted by a Swift class.
+        let refreshControlHosting = try await Anchor(.swiftProtocol, "AppKit.NSRefreshControlHosting", in: .appKit).object(in: engine)
+        let refreshControlHostingRecord = try #require(try await engine.counterpart(for: refreshControlHosting))
+        let refreshControlHostingAnswers = try await answers(for: refreshControlHosting)
+        #expect(refreshControlHostingAnswers == Answers(conformingTypes: ["AppKit._NSRefreshControlScrollViewHost"], refinedProtocols: []))
+        #expect(try await answers(for: refreshControlHostingRecord) == refreshControlHostingAnswers)
+
+        // Adopted by a category on NSObject, and refines a protocol.
+        let accessibilityElement = try await Anchor(.swiftProtocol, "SwiftUI.PlatformAccessibilityElementProtocol", in: .swiftUICore).object(in: engine)
+        let accessibilityElementRecord = try #require(try await engine.counterpart(for: accessibilityElement))
+        let accessibilityElementAnswers = try await answers(for: accessibilityElement)
+        #expect(accessibilityElementAnswers == Answers(conformingTypes: ["NSObject"], refinedProtocols: ["objcProtocol NSObject SwiftUICore"]))
+        #expect(try await answers(for: accessibilityElementRecord) == accessibilityElementAnswers)
+    }
+
+    /// Two source files of SwiftUI each declare a private `RootRendererHost`,
+    /// and the discriminator in the mangled name is all that tells them apart.
+    /// `NSHostingView` conforms to both.
+    @Test("two private protocols of one qualified name are told apart", arguments: Reader.allCases)
+    func privateProtocolsOfOneNameAreToldApart(reader: Reader) async throws {
+        let engine = try await reader.sharedEngine()
+        let hostingView = try await Anchor(.swiftClass, "SwiftUI.NSHostingView", in: .swiftUI).object(in: engine)
+        let rootRendererHosts = try await engine.objects(in: Image.swiftUI.path).filter {
+            $0.kind == .swift(.type(.protocol)) && $0.displayName == "SwiftUI.RootRendererHost"
+        }
+        try #require(Set(rootRendererHosts.map(\.name)).count == 2, "SwiftUI no longer has two protocols of this name")
+
+        let ancestorTree = try #require(try await Self.tree(.ancestors, of: hostingView, in: engine))
+        let conformedProtocolNames = ancestorTree.nodes.compactMap(\.object).filter { $0.displayName == "SwiftUI.RootRendererHost" }.map(\.name)
+        #expect(conformedProtocolNames.sorted() == rootRendererHosts.map(\.name).sorted())
+        for rootRendererHost in rootRendererHosts {
+            #expect(try await engine.relationships(for: rootRendererHost).conformingTypes == [hostingView], "\(rootRendererHost.name)")
+        }
+    }
+
+    // MARK: - Known Defects
 
     /// Wrong today, and changed by step 10 of the proposal: `hierarchy(for:)` and
     /// `superclassChain(for:)` answer the same question through different code,
@@ -346,18 +429,25 @@ extension RelationshipBaselineTests {
         }
 
         private static let processEngine = Task<RuntimeEngine, any Error> {
-            try await indexingEveryImage(RuntimeEngine(source: .local, engineID: "RelationshipBaselineTests.process"))
+            try await Reader.process.makeEngine(indexing: Image.allCases, engineID: "RelationshipBaselineTests.process")
         }
 
         private static let fileEngine = Task<RuntimeEngine, any Error> {
-            let cacheURL = try #require(FullDyldCache.cachedHost?.url)
-            return try await indexingEveryImage(RuntimeEngine(reading: RuntimeFile(contentsOf: cacheURL), engineID: "RelationshipBaselineTests.file"))
+            try await Reader.file.makeEngine(indexing: Image.allCases, engineID: "RelationshipBaselineTests.file")
         }
 
-        /// One image after another, always in the same order.
-        private static func indexingEveryImage(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        /// A new engine with `images` indexed one after another, in that order.
+        func makeEngine(indexing images: [Image], engineID: String) async throws -> RuntimeEngine {
+            let engine: RuntimeEngine
+            switch self {
+            case .process:
+                engine = RuntimeEngine(source: .local, engineID: engineID)
+            case .file:
+                let cacheURL = try #require(FullDyldCache.cachedHost?.url)
+                engine = try RuntimeEngine(reading: RuntimeFile(contentsOf: cacheURL), engineID: engineID)
+            }
             try await engine.connect()
-            for image in Image.allCases {
+            for image in images {
                 try await engine.loadImage(at: image.path)
             }
             return engine

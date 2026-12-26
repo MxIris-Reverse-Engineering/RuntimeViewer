@@ -7,6 +7,9 @@
 swiftClass 6AppKit14NSScrollPocketC AppKit
   swiftProtocol 6AppKit35NSScrollPocketViewAppearanceManagerC0D0P AppKit
   objcClass NSView AppKit
+    swiftProtocol 6AppKit26_NSDisplayLinkableProtocolP AppKit
+    swiftProtocol 6AppKit15_NSViewProtocolP AppKit
+    protocol Swift.__DefaultCustomPlaygroundQuickLookable -
     objcProtocol NSAppearanceCustomizationInternal AppKit
       objcProtocol NSAppearanceCustomization AppKit
         objcProtocol NSObject AppKit
@@ -36,6 +39,7 @@ swiftClass 6AppKit14NSScrollPocketC AppKit
       objcProtocol NSObject AppKit
     objcProtocol NSAccessibility AppKit
       objcProtocol NSObject AppKit
+    swiftProtocol 7SwiftUI14HitTestTracing33_DB5E6F06E13FF0259F656B4E03BE4F79LLP SwiftUI
     objcClass NSResponder AppKit
       objcProtocol _NSQuickActionItemSource AppKit
         objcProtocol NSObject AppKit
@@ -53,6 +57,14 @@ swiftClass 6AppKit14NSScrollPocketC AppKit
       objcProtocol NSCoding AppKit
       objcClass NSObject libobjc.A.dylib
         objcProtocol NSObject libobjc.A.dylib
+        swiftProtocol 6AppKit13ObjectLoggingP AppKit
+        swiftProtocol 10Foundation37_KeyValueCodingAndObservingPublishingP Foundation
+        swiftProtocol 10Foundation27_KeyValueCodingAndObservingP Foundation
+        protocol Swift.CustomStringConvertible -
+        protocol Swift.CustomDebugStringConvertible -
+        swiftProtocol 10Foundation35_KeyValueCodingAndObservingSequenceP Foundation
+        objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+          objcProtocol NSObject SwiftUICore
 
 ## descendants | swiftClass AppKit.NSScrollPocket AppKit
 swiftClass 6AppKit14NSScrollPocketC AppKit
@@ -76,6 +88,7 @@ swiftClass 7SwiftUI12AppKitWindowC SwiftUI
   swiftProtocol 7SwiftUI21PlatformManagedWindowP SwiftUI
   swiftProtocol 7SwiftUI25PlatformBarBackgroundHostP SwiftUI
   objcClass NSWindow AppKit
+    swiftProtocol 6AppKit26_NSDisplayLinkableProtocolP AppKit
     objcProtocol NSAppearanceCustomizationInternal AppKit
       objcProtocol NSAppearanceCustomization AppKit
         objcProtocol NSObject AppKit
@@ -108,6 +121,7 @@ swiftClass 7SwiftUI12AppKitWindowC SwiftUI
       objcProtocol NSObject AppKit
     objcProtocol NSAccessibility AppKit
       objcProtocol NSObject AppKit
+    swiftProtocol 7SwiftUI15SheetBridgeHostP SwiftUI
     objcClass NSResponder AppKit
       objcProtocol _NSQuickActionItemSource AppKit
         objcProtocol NSObject AppKit
@@ -125,6 +139,14 @@ swiftClass 7SwiftUI12AppKitWindowC SwiftUI
       objcProtocol NSCoding AppKit
       objcClass NSObject libobjc.A.dylib
         objcProtocol NSObject libobjc.A.dylib
+        swiftProtocol 6AppKit13ObjectLoggingP AppKit
+        swiftProtocol 10Foundation37_KeyValueCodingAndObservingPublishingP Foundation
+        swiftProtocol 10Foundation27_KeyValueCodingAndObservingP Foundation
+        protocol Swift.CustomStringConvertible -
+        protocol Swift.CustomDebugStringConvertible -
+        swiftProtocol 10Foundation35_KeyValueCodingAndObservingSequenceP Foundation
+        objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+          objcProtocol NSObject SwiftUICore
 
 ## descendants | swiftClass SwiftUI.AppKitWindow SwiftUI
 swiftClass 7SwiftUI12AppKitWindowC SwiftUI
@@ -171,6 +193,7 @@ swiftClass 7SwiftUI26DefaultLayoutViewResponderC SwiftUICore
     swiftClass 7SwiftUI13ViewResponderC SwiftUICore
       protocol Swift.CustomStringConvertible -
       swiftProtocol 7SwiftUI32CustomRecursiveStringConvertibleP SwiftUICore
+      swiftProtocol 7SwiftUI14HitTestTracing33_DB5E6F06E13FF0259F656B4E03BE4F79LLP SwiftUI
       swiftClass 7SwiftUI13ResponderNodeC SwiftUICore
 
 ## descendants | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
@@ -343,7 +366,7 @@ swiftClass 7SwiftUI13NSHostingViewC SwiftUI
   swiftProtocol 7SwiftUI11PPTTestHostP SwiftUI
   swiftProtocol 7SwiftUI19HostingViewProtocolP SwiftUI
   swiftProtocol 7SwiftUI15SheetBridgeHostP SwiftUI
-  swiftProtocol 7SwiftUI16RootRendererHost33_72F61A03E62F0A97E0761B990CF02152LLP SwiftUI
+  swiftProtocol 7SwiftUI16RootRendererHost33_0B3444ED7F5EBFCCBDFED7E40C841391LLP SwiftUI
     swiftProtocol 7SwiftUI16ViewRendererHostP SwiftUICore
       swiftProtocol 7SwiftUI14ViewGraphOwnerP SwiftUICore
       swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
@@ -408,6 +431,9 @@ swiftClass 7SwiftUI13NSHostingViewC SwiftUI
         swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
           swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
   objcClass NSView AppKit
+    swiftProtocol 6AppKit26_NSDisplayLinkableProtocolP AppKit
+    swiftProtocol 6AppKit15_NSViewProtocolP AppKit
+    protocol Swift.__DefaultCustomPlaygroundQuickLookable -
     objcProtocol NSAppearanceCustomizationInternal AppKit
       objcProtocol NSAppearanceCustomization AppKit
         objcProtocol NSObject AppKit
@@ -437,6 +463,7 @@ swiftClass 7SwiftUI13NSHostingViewC SwiftUI
       objcProtocol NSObject AppKit
     objcProtocol NSAccessibility AppKit
       objcProtocol NSObject AppKit
+    swiftProtocol 7SwiftUI14HitTestTracing33_DB5E6F06E13FF0259F656B4E03BE4F79LLP SwiftUI
     objcClass NSResponder AppKit
       objcProtocol _NSQuickActionItemSource AppKit
         objcProtocol NSObject AppKit
@@ -454,6 +481,14 @@ swiftClass 7SwiftUI13NSHostingViewC SwiftUI
       objcProtocol NSCoding AppKit
       objcClass NSObject libobjc.A.dylib
         objcProtocol NSObject libobjc.A.dylib
+        swiftProtocol 6AppKit13ObjectLoggingP AppKit
+        swiftProtocol 10Foundation37_KeyValueCodingAndObservingPublishingP Foundation
+        swiftProtocol 10Foundation27_KeyValueCodingAndObservingP Foundation
+        protocol Swift.CustomStringConvertible -
+        protocol Swift.CustomDebugStringConvertible -
+        swiftProtocol 10Foundation35_KeyValueCodingAndObservingSequenceP Foundation
+        objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+          objcProtocol NSObject SwiftUICore
 
 ## descendants | swiftClass SwiftUI.NSHostingView SwiftUI
 swiftClass 7SwiftUI13NSHostingViewC SwiftUI
@@ -498,6 +533,7 @@ objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
 objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
 
 ## conforming types | swiftProtocol AppKit.NSRefreshControlHosting AppKit
+swiftClass 6AppKit31_NSRefreshControlScrollViewHostC AppKit
 
 ## conformers | swiftProtocol AppKit.NSRefreshControlHosting AppKit
 objcProtocol _TtP6AppKit23NSRefreshControlHosting_ AppKit
@@ -516,11 +552,14 @@ objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
 objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
 
 ## conforming types | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcClass NSObject libobjc.A.dylib
 
 ## conformers | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
 objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
+  objcClass NSObject libobjc.A.dylib
 
 ## refined protocols | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
+objcProtocol NSObject SwiftUICore
 
 ## counterpart | swiftProtocol SwiftUI.PlatformAccessibilityElementProtocol SwiftUICore
 objcProtocol _TtP7SwiftUI36PlatformAccessibilityElementProtocol_ SwiftUICore
