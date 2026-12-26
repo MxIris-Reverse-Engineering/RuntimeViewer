@@ -65,9 +65,8 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
         case .find:
             return .multiple(
                 .select(index: 2),
-                SidebarRuntimeObjectTransition(presentables: []) { [documentState] _, _, _, completion in
+                .perform { [documentState] in
                     documentState.findSession.focusSearchFieldRelay.accept(())
-                    completion?()
                 }
             )
         case .findResults:
@@ -76,7 +75,7 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
             let viewController = FindScopeChooserViewController<SidebarRuntimeObjectRoute>()
             let viewModel = FindScopeChooserViewModel<SidebarRuntimeObjectRoute>(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .presentOnRoot(viewController, mode: .sheet)
         case .dismissFindScopeChooser:
             return .dismiss()
         case .reports:
@@ -85,14 +84,13 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
             // Revealing always happens in the object list, never among the
             // bookmarks, so its tab comes first. The request itself is sent
             // when the transition is performed, not while it is prepared:
-            // `.route(on:to:)` prepares a child's transition as soon as the
+            // `.route(_:on:)` prepares a child's transition as soon as the
             // parent's is built, which can be before the steps ahead of it —
             // expanding a collapsed sidebar — have run.
             return .multiple(
                 .select(index: 0),
-                SidebarRuntimeObjectTransition(presentables: []) { [weak self] _, _, _, completion in
+                .perform { [weak self] in
                     self?.listViewModel?.revealSelectedRuntimeObject()
-                    completion?()
                 }
             )
         case .scope(let imagePath, let isSuspended, let availableKinds, let availableProperties):
@@ -108,7 +106,7 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
                 router: self
             )
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asPopover(relativeToRect: anchorView.bounds, ofView: anchorView, preferredEdge: .maxY, behavior: .transient))
+            return .presentOnRoot(viewController, mode: .popover(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxY, behavior: .transient))
         case .dismissScope:
             return .dismiss()
         case .privateDeclaration(let cellViewModel):
@@ -123,7 +121,7 @@ final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjec
                 router: self
             )
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asPopover(relativeToRect: anchorView.bounds, ofView: anchorView, preferredEdge: .maxX, behavior: .transient))
+            return .presentOnRoot(viewController, mode: .popover(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .maxX, behavior: .transient))
         }
     }
 }

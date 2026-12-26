@@ -44,29 +44,29 @@ final class SidebarCoordinator: ViewCoordinator<SidebarRoute, SidebarTransition>
             // the command is disabled whenever the object belongs to another
             // image, which also means a page is always open here.
             guard let runtimeObjectCoordinator else { return .none() }
-            return .route(on: runtimeObjectCoordinator, to: .revealSelectedRuntimeObject)
+            return .route(.revealSelectedRuntimeObject, on: runtimeObjectCoordinator)
         case .showFind:
             // Whichever level is on screen carries a Find tab; both bind the
             // same session, so the search survives a push or a pop.
             if let runtimeObjectCoordinator {
-                return .route(on: runtimeObjectCoordinator, to: .find)
+                return .route(.find, on: runtimeObjectCoordinator)
             }
             guard let rootCoordinator else { return .none() }
-            return .route(on: rootCoordinator, to: .find)
+            return .route(.find, on: rootCoordinator)
         case .showFindResults:
             if let runtimeObjectCoordinator {
-                return .route(on: runtimeObjectCoordinator, to: .findResults)
+                return .route(.findResults, on: runtimeObjectCoordinator)
             }
             guard let rootCoordinator else { return .none() }
-            return .route(on: rootCoordinator, to: .findResults)
+            return .route(.findResults, on: rootCoordinator)
         case .showReports:
             // Both levels carry a Report navigator tab, bound to the same
             // coordinators, so either shows the same reports.
             if let runtimeObjectCoordinator {
-                return .route(on: runtimeObjectCoordinator, to: .reports)
+                return .route(.reports, on: runtimeObjectCoordinator)
             }
             guard let rootCoordinator else { return .none() }
-            return .route(on: rootCoordinator, to: .reports)
+            return .route(.reports, on: rootCoordinator)
         case .selectedObject, .selectedNode:
             // iOS-only cases; on macOS the runtime-object list scrolls to
             // and highlights the root selection by observing

@@ -102,8 +102,8 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             return .multiple(
                 .show(rootWindowController.splitViewController),
                 .set(sidebar: sidebarCoordinator, content: editorAreaCoordinator, inspector: inspectorCoordinator),
-                .route(on: sidebarCoordinator, to: .root),
-                .route(on: inspectorCoordinator, to: .placeholder),
+                .route(.root, on: sidebarCoordinator),
+                .route(.placeholder, on: inspectorCoordinator),
             )
         case .imageGenerationOptions(let imagePath):
             guard let anchor = popoverAnchor(of: rootWindowController.toolbarController.generationOptionsItem) else { return .none() }
@@ -145,7 +145,7 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             )
             viewController.setupBindings(for: viewModel)
             viewController.preferredContentSize = .init(width: 800, height: 600)
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .presentOnRoot(viewController, mode: .sheet)
         case .dismiss:
             return .dismiss()
         case .exportInterfaces:
@@ -169,22 +169,22 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             // once the expansion has finished, and `.trigger` prepares the
             // sidebar's transition only then, against the sidebar on screen.
             return .multiple(
-                .expand(itemAt: 0),
+                .expandItem(at: 0),
                 .trigger(.revealSelectedRuntimeObject, on: sidebarCoordinator)
             )
         case .find:
             return .multiple(
-                .expand(itemAt: 0),
+                .expandItem(at: 0),
                 .trigger(.showFind, on: sidebarCoordinator)
             )
         case .showFindResults:
             return .multiple(
-                .expand(itemAt: 0),
+                .expandItem(at: 0),
                 .trigger(.showFindResults, on: sidebarCoordinator)
             )
         case .reports:
             return .multiple(
-                .expand(itemAt: 0),
+                .expandItem(at: 0),
                 .trigger(.showReports, on: sidebarCoordinator)
             )
         case .resetEditorSizes:
@@ -203,7 +203,7 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             viewController.setupBindings(for: viewModel)
             viewController.preferredContentSize = .init(width: 720, height: 560)
             frameworkLoadSheetViewController = viewController
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .presentOnRoot(viewController, mode: .sheet)
         }
     }
 
@@ -304,9 +304,9 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             // Only the sidebar moves: what the editor area shows stays, and so
             // does the Inspector, which follows it.
             if let node {
-                sidebarCoordinator.contextTrigger(.clickedNode(node))
+                sidebarCoordinator.trigger(.clickedNode(node))
             } else {
-                sidebarCoordinator.contextTrigger(.back)
+                sidebarCoordinator.trigger(.back)
             }
         case .open, .openImage, .selectAtRoot, .backward, .forward, .jump, .newTab, .switchTab, .closeTab, .moveTab,
              .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
@@ -316,11 +316,11 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             // screen did not change. Sidebar visual sync is handled inside
             // `SidebarRuntimeObjectListViewModel` by observing
             // `documentState.$selectedRuntimeObject` directly.
-            editorAreaCoordinator.contextTrigger(.apply(route))
+            editorAreaCoordinator.trigger(.apply(route))
             if documentState.selectedRuntimeObject != nil {
-                inspectorCoordinator.contextTrigger(.back)
+                inspectorCoordinator.trigger(.back)
             } else {
-                inspectorCoordinator.contextTrigger(.placeholder)
+                inspectorCoordinator.trigger(.placeholder)
             }
         }
     }
@@ -338,7 +338,7 @@ extension MainCoordinator: InspectorCoordinator.Delegate {
         _: InspectorCoordinator,
         requestSpecializationSheetFor object: RuntimeObject
     ) {
-        contextTrigger(.beginSpecializationSheet(object))
+        trigger(.beginSpecializationSheet(object))
     }
 }
 

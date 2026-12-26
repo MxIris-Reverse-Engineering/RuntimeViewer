@@ -49,9 +49,8 @@ final class SidebarRootCoordinator: ViewCoordinator<SidebarRootRoute, SidebarRoo
             // `SidebarRuntimeObjectCoordinator` for why not during preparation.
             return .multiple(
                 .select(index: 2),
-                SidebarRootTransition(presentables: []) { [documentState] _, _, _, completion in
+                .perform { [documentState] in
                     documentState.findSession.focusSearchFieldRelay.accept(())
-                    completion?()
                 }
             )
         case .findResults:
@@ -60,7 +59,7 @@ final class SidebarRootCoordinator: ViewCoordinator<SidebarRootRoute, SidebarRoo
             let viewController = FindScopeChooserViewController<SidebarRootRoute>()
             let viewModel = FindScopeChooserViewModel<SidebarRootRoute>(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .presentOnRoot(viewController, mode: .sheet)
         case .dismissFindScopeChooser:
             return .dismiss()
         case .reports:
