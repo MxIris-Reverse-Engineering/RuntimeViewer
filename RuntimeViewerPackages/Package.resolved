@@ -1,5 +1,5 @@
 {
-  "originHash" : "5f8d32c76974747d9b0314416e59879e438cc20147f1b65d89ccfac60b190b93",
+  "originHash" : "56021f5220abf3c9970613455a02bb26d3cdfd1f4e3a341d2b7195decdb0a8e1",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -393,8 +393,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/swift-coordinator",
       "state" : {
-        "branch" : "feature/uikit-support",
-        "revision" : "40a839765a2bdf45689f90bce6efc1441cd5f2c2"
+        "revision" : "02c12b84a84f640d415361d43870b21f50054cee"
       }
     },
     {

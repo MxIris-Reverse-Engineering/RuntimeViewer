@@ -220,7 +220,7 @@ let package = Package(
         .package(
             remote: .package(
                 url: "https://github.com/Mx-Iris/swift-coordinator",
-                branch: "feature/uikit-support",
+                revision: "02c12b84a84f640d415361d43870b21f50054cee",
             ),
         ),
         
