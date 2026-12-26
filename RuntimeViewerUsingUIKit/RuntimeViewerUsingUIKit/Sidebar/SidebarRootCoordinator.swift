@@ -9,7 +9,7 @@ import RuntimeViewerApplication
 /// The sidebar's first level, the image list with its navigators, the counterpart of the Mac's
 /// coordinator of the same name (proposal `ios-sidebar-navigators`): the images, the bookmarks, Find
 /// and the Report, each a page of a `SidebarNavigatorViewController`, routed by `SidebarRootRoute`.
-final class SidebarRootCoordinator: BaseCoordinator<SidebarRootRoute, SidebarNavigatorTransition> {
+final class SidebarRootCoordinator: ViewCoordinator<SidebarRootRoute, SidebarNavigatorTransition> {
     let documentState: DocumentState
 
     init(documentState: DocumentState) {

@@ -7,7 +7,7 @@ import RuntimeViewerApplication
 
 typealias InspectorTransition = Transition<InspectorViewController>
 
-class InspectorCoordinator: BaseCoordinator<InspectorRoute, InspectorTransition> {
+class InspectorCoordinator: ViewCoordinator<InspectorRoute, InspectorTransition> {
     let documentState: DocumentState
     init(documentState: DocumentState) {
         self.documentState = documentState

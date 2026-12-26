@@ -15,7 +15,7 @@ typealias EditorAreaTransition = Transition<ContentNavigationController>
 /// editor area is replaced only by `.switchEngine`, which this window does not send yet. Its root is
 /// the content coordinator's — the content column's navigation controller — which is what the
 /// window's split view shows.
-final class EditorAreaCoordinator: BaseCoordinator<EditorAreaRoute, EditorAreaTransition> {
+final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTransition> {
     let documentState: DocumentState
 
     let contentCoordinator: ContentCoordinator

@@ -223,8 +223,8 @@ class ContentCoordinator: NavigationCoordinator<ContentRoute> {
             pageDidLeaveNavigationStack()
         }
         #if RUNTIME_VIEWER_SOURCE_EDITOR
-        // The factory rather than the provider: this coordinator is not main-actor isolated, and
-        // whether the bridge was compiled with SourceEditor is a constant of the build.
+        // The factory rather than the provider: whether the bridge was compiled with SourceEditor is a
+        // constant of the build.
         if SourceEditorBridgeFactory.isAvailable {
             let contentSourceEditorViewController = ContentSourceEditorViewController(navigationStackStep: step)
             contentSourceEditorViewController.bindWhenFirstShown(makeViewModel)

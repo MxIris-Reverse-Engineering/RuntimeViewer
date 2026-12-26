@@ -136,29 +136,20 @@ final class SidebarNavigatorViewController: UIViewController {
 
 typealias SidebarNavigatorTransition = Transition<SidebarNavigatorViewController>
 
-@MainActor
-extension Transition where RootViewController == SidebarNavigatorViewController {
+extension Transition where ViewController == SidebarNavigatorViewController {
     /// Gives the level its navigators, the first on screen.
-    static func setNavigatorPages(_ pages: [SidebarNavigatorViewController.Page]) -> Transition {
-        Transition(presentables: [], animationInUse: nil) { rootViewController, _, completion in
-            rootViewController.setPages(pages)
-            completion?()
+    static func setNavigatorPages(_ pages: [SidebarNavigatorViewController.Page]) -> Self {
+        Self { context, completion in
+            context.viewController.setPages(pages)
+            completion()
         }
     }
 
     /// Shows the navigator at `index`.
-    static func selectNavigator(at index: Int) -> Transition {
-        Transition(presentables: [], animationInUse: nil) { rootViewController, _, completion in
-            rootViewController.select(index: index)
-            completion?()
-        }
-    }
-
-    /// Runs `action` once the transitions before it in a `.multiple` have.
-    static func perform(_ action: @escaping @MainActor () -> Void) -> Transition {
-        Transition(presentables: [], animationInUse: nil) { _, _, completion in
-            action()
-            completion?()
+    static func selectNavigator(at index: Int) -> Self {
+        Self { context, completion in
+            context.viewController.select(index: index)
+            completion()
         }
     }
 }
