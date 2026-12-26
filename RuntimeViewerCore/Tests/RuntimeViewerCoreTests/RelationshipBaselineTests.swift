@@ -154,43 +154,39 @@ struct RelationshipBaselineTests {
         }
     }
 
-    /// Wrong today, and changed by step 8 of the proposal: read from a dyld
-    /// shared cache file, a Swift class registered with the Objective-C runtime
-    /// is paired with no Objective-C class by `RuntimeSwiftSection
-    /// .makeObjCClassPairs()`, which reads the descriptor pointer out of the
-    /// class object as the file stores it, not yet decoded. So
-    /// `counterpart(for:)` has no answer. The relationship queries take their
-    /// pairs from MachOSwiftSection's table, which pairs the class with either
-    /// reader.
-    @Test("the file reader pairs no Swift class with the Objective-C class it is registered as", arguments: Reader.allCases)
-    func fileReaderPairsNoSwiftClass(reader: Reader) async throws {
+    // MARK: - Readers
+
+    /// A Swift class's class object leads to its type descriptor whichever way
+    /// the image is read, so a file pairs the class with the Objective-C class
+    /// it is registered as, `@objc(NSScrollPocket)` here, as a loaded image
+    /// does.
+    @Test("a Swift class is paired with the Objective-C class it is registered as", arguments: Reader.allCases)
+    func swiftClassIsPairedWithItsObjCClass(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
         let scrollPocket = try await Anchor(.swiftClass, "AppKit.NSScrollPocket", in: .appKit).object(in: engine)
         let registeredClass = try await Anchor(.objcClass, "NSScrollPocket", in: .appKit).object(in: engine)
         let rootClass = try await Anchor(.objcClass, "NSObject", in: .libobjc).object(in: engine)
         let refreshControlHosting = try await Anchor(.swiftProtocol, "AppKit.NSRefreshControlHosting", in: .appKit).object(in: engine)
 
-        let counterpart = try await engine.counterpart(for: scrollPocket)
         let swiftSubclassCount = try await engine.relationships(for: rootClass).subclasses.count { $0.kind == .swift(.type(.class)) }
         // Adopted by the Swift class AppKit._NSRefreshControlScrollViewHost.
         let conformerTree = try #require(try await Self.tree(.conformers, of: refreshControlHosting, in: engine))
 
         #expect(swiftSubclassCount > 0)
         #expect(conformerTree.nodes.map(\.name) == ["AppKit._NSRefreshControlScrollViewHost"])
-        #expect(counterpart == (reader == .process ? registeredClass : nil))
+        #expect(try await engine.counterpart(for: scrollPocket) == registeredClass)
+        #expect(try await engine.counterpart(for: registeredClass) == scrollPocket)
     }
-
-    // MARK: - Readers
 
     /// What a class derives from and who conforms to a protocol does not depend
     /// on how the image is read. Compares the recorded files, which
     /// `matchesBaseline(reader:group:)` compares with the answers.
     ///
-    /// Two questions are still answered per reader, and steps 8 and 10 of the
-    /// proposal take them out of `questionsAnsweredPerReader`.
+    /// One question is still answered per reader, and step 10 of the proposal
+    /// takes it out of `questionsAnsweredPerReader`.
     @Test("both readers were recorded with the same answers", arguments: AnchorGroup.allCases)
     func readersAnswerAlike(group: AnchorGroup) throws {
-        let questionsAnsweredPerReader = ["counterpart", "hierarchy"]
+        let questionsAnsweredPerReader = ["hierarchy"]
         func comparedSections(of reader: Reader) throws -> [String] {
             let snapshot = RelationshipBaselineSnapshot(fileName: "relationship-baseline-\(reader.rawValue)-\(group.rawValue).txt")
             return try snapshot.recordedSections().filter { section in

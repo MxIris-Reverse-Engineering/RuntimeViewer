@@ -12,7 +12,6 @@ import FoundationToolbox
 import FrameworkToolbox
 import MachOKit
 import MachODependencies
-import MachOObjCSection
 import ObjCDeclarationRendering
 import MachOSwiftSection
 import OrderedCollections
@@ -172,16 +171,6 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
 
     private var interfaceDefinitionNameByObject: [RuntimeObjectKey: InterfaceDefinitionName] = [:]
 
-    /// Every Swift class this image registers with the Objective-C runtime,
-    /// paired with its Objective-C runtime name both ways round. One table
-    /// answers the `isObjCClass` mark, the jump between a class's two faces
-    /// and the Inspector's rows for bridged subclasses; `makeObjCClassPairs()`
-    /// says how a class is matched to its Swift type.
-    ///
-    /// Lazy, but `allObjects()` reads it while `init` runs — after
-    /// `indexer.prepare()`, whose type definitions it is matched against.
-    private lazy var objcClassPairs: ObjCClassPairs = makeObjCClassPairs()
-
     /// The `@objc @implementation` extensions `allObjects()` listed, by the
     /// Objective-C class each one implements, and the way back.
     private var objcImplementationExtensionObjectByClassName: [String: RuntimeObject] = [:]
@@ -201,25 +190,6 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         }
         return conformancesByExtensionName
     }()
-
-    private struct ObjCClassPairs {
-        var objcClassNameByMangledTypeName: [String: String] = [:]
-        var mangledTypeNameByObjCClassName: [String: String] = [:]
-    }
-
-    /// Every `@objc` protocol this image declares in Swift that
-    /// MachOSwiftSection paired with the image's Objective-C record of it,
-    /// with the record's runtime name, both ways round. One table answers the
-    /// `isObjCProtocol` mark and the jump between a protocol's two faces.
-    ///
-    /// Lazy, but `allObjects()` reads it while `init` runs — after
-    /// `indexer.prepare()`, which lists the protocols.
-    private lazy var objcProtocolPairs: ObjCProtocolPairs = makeObjCProtocolPairs()
-
-    private struct ObjCProtocolPairs {
-        var objcProtocolNameByMangledProtocolName: [String: String] = [:]
-        var mangledProtocolNameByObjCProtocolName: [String: String] = [:]
-    }
 
     private enum InterfaceDefinitionName {
         case rootType(SwiftDeclaration.TypeName)
@@ -283,6 +253,8 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
         self.builtSDKVersion = RuntimeTypeNames.builtSDKVersion(of: machO)
         self.linkedImagePaths = machO.dependencies.map(\.dylib.name)
+        // Builds the relationship table too, from which `allObjects()` marks
+        // the types that have an Objective-C face.
         try await indexer.prepare(progressContinuation: progressContinuation)
         Self.installExportFilterScope(on: printer, from: indexer)
         _ = try await allObjects()
@@ -474,7 +446,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     private func makeRuntimeObject(for objcProtocolDefinition: ObjCProtocolDefinition) throws -> RuntimeObject {
         let protocolName = objcProtocolDefinition.protocolName
         let mangledName = try mangleAsString(protocolName.node)
-        var properties: RuntimeObject.Properties = objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledName] == nil ? [] : [.isObjCProtocol]
+        var properties: RuntimeObject.Properties = indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: mangledName) == nil ? [] : [.isObjCProtocol]
         properties.formUnion(objcProtocolDefinition.exportStatus.runtimeObjectProperties)
         let runtimeObject = RuntimeObject(
             name: mangledName,
@@ -533,7 +505,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         if isSpecialized {
             properties.insert(.isSpecialized)
         }
-        if objcClassPairs.objcClassNameByMangledTypeName[mangledName] != nil {
+        if indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: mangledName) != nil {
             properties.insert(.isObjCClass)
         }
         properties.formUnion(typeDefinition.typeName.localTypeProperties)
@@ -1364,7 +1336,7 @@ extension RuntimeSwiftSection {
         if isSpecialized {
             properties.insert(.isSpecialized)
         }
-        if objcClassPairs.objcClassNameByMangledTypeName[mangledName] != nil {
+        if indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: mangledName) != nil {
             properties.insert(.isObjCClass)
         }
         properties.formUnion(typeName.localTypeProperties)
@@ -1396,7 +1368,7 @@ extension RuntimeSwiftSection {
     /// registration regardless of whether it was a root or nested protocol.
     func makeRuntimeObject(forMangledProtocolName mangledName: String) -> RuntimeObject? {
         guard let protocolName = indexer.protocolName(forMangledName: mangledName) else { return nil }
-        var properties: RuntimeObject.Properties = objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledName] == nil ? [] : [.isObjCProtocol]
+        var properties: RuntimeObject.Properties = indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: mangledName) == nil ? [] : [.isObjCProtocol]
         // An `@objc` protocol declared in Swift has no `ProtocolDefinition`:
         // its `ObjCProtocolDefinition` carries the verdict its name gives.
         if let protocolDefinition = indexer.allProtocolDefinitions[protocolName] {
@@ -1448,15 +1420,19 @@ extension RuntimeSwiftSection {
 extension RuntimeSwiftSection {
     // MARK: - Objective-C Counterparts
 
+    // Which Swift type is which Objective-C one is in the image's relationship
+    // table, whichever way the image is read. The `isObjCClass` and
+    // `isObjCProtocol` marks, the jumps below and the engine's relationship
+    // graph all go by that table, so an entry is marked exactly when it has
+    // another face to jump to, and the Inspector's rows and trees take the same
+    // two entries for one type.
+
     /// The Swift class that an Objective-C class of this image is the other
     /// face of, found by the class's runtime name — a Swift mangling
     /// (`_TtC6AppKit…`) and a name spelled in `@objc(…)` (`NSColorModel`)
     /// alike. `nil` for a class that is no Swift class of this image.
-    ///
-    /// The Inspector's relationship rows reach bridged subclasses through this
-    /// too, so the sidebar's jump and those rows cannot disagree.
     func makeRuntimeObject(forObjCRuntimeClassName className: String) -> RuntimeObject? {
-        guard let mangledTypeName = objcClassPairs.mangledTypeNameByObjCClassName[className] else { return nil }
+        guard let mangledTypeName = indexer.relationshipTable?.swiftClassName(ofObjCClassNamed: className) else { return nil }
         return makeRuntimeObject(forMangledTypeName: mangledTypeName)
     }
 
@@ -1472,7 +1448,7 @@ extension RuntimeSwiftSection {
     func objcClassName(forCounterpartOf object: RuntimeObject) -> String? {
         switch object.kind {
         case .swift(.type(.class)):
-            return objcClassPairs.objcClassNameByMangledTypeName[object.name]
+            return indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: object.name)
         case .swift(.extension):
             return objcImplementationClassNameByExtensionMangledName[object.name]
         default:
@@ -1486,7 +1462,7 @@ extension RuntimeSwiftSection {
     /// declare in Swift — one written in Objective-C, or the copy an image
     /// holds of another module's.
     func makeRuntimeObject(forObjCRuntimeProtocolName protocolName: String) -> RuntimeObject? {
-        guard let mangledProtocolName = objcProtocolPairs.mangledProtocolNameByObjCProtocolName[protocolName] else { return nil }
+        guard let mangledProtocolName = indexer.relationshipTable?.swiftProtocolName(ofObjCProtocolNamed: protocolName) else { return nil }
         return makeRuntimeObject(forMangledProtocolName: mangledProtocolName)
     }
 
@@ -1495,67 +1471,7 @@ extension RuntimeSwiftSection {
     /// else.
     func objcProtocolName(forCounterpartOf object: RuntimeObject) -> String? {
         guard case .swift(.type(.protocol)) = object.kind else { return nil }
-        return objcProtocolPairs.objcProtocolNameByMangledProtocolName[object.name]
-    }
-
-    /// The runtime names `objcProtocolPairs` holds, for the factory's table of
-    /// the images that declare them.
-    func objcProtocolRuntimeNames() -> [String] {
-        Array(objcProtocolPairs.mangledProtocolNameByObjCProtocolName.keys)
-    }
-
-    /// Pairs every `@objc` protocol this image declares in Swift with the
-    /// Objective-C protocol record MachOSwiftSection matched its declaration
-    /// to, by the runtime name the record carries. A protocol renamed with
-    /// `@objc(Name)` to a name other than its Swift name matches no record and
-    /// is left out.
-    private func makeObjCProtocolPairs() -> ObjCProtocolPairs {
-        var objcProtocolPairs = ObjCProtocolPairs()
-        for (protocolName, definition) in indexer.objcProtocolDefinitions {
-            guard let objcProtocolName = definition.objcRuntimeName,
-                  let mangledProtocolName = try? mangleAsString(protocolName.node)
-            else { continue }
-            objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledProtocolName] = objcProtocolName
-            objcProtocolPairs.mangledProtocolNameByObjCProtocolName[objcProtocolName] = mangledProtocolName
-        }
-        return objcProtocolPairs
-    }
-
-    /// Pairs every Swift class this image registers with the Objective-C
-    /// runtime — the `__objc_classlist` entries with the Swift bit set — with
-    /// its Swift type, through the class object rather than through names.
-    ///
-    /// A Swift class's class object is its Swift class metadata, which points
-    /// at the class's nominal type descriptor: the record the indexer built the
-    /// class's `TypeDefinition`, and so its `RuntimeObject`, from. The runtime
-    /// name cannot stand in for that pointer. A class declared
-    /// `@objc(NSColorModel)` is registered under exactly that name, which
-    /// carries neither its module nor its enclosing types, and until
-    /// 2026-09-27 such a class found no Swift face and dropped out of the
-    /// Inspector's relationship rows.
-    ///
-    /// A class object that points at a generic descriptor is left out: a
-    /// generic class has no class object of its own, and the type the sidebar
-    /// lists must not be marked by one of its specializations.
-    private func makeObjCClassPairs() -> ObjCClassPairs {
-        var objcClassNameByDescriptorOffset: [Int: String] = [:]
-        for objcClass in machO.objc.classes64 ?? [] where objcClass.isSwiftStable {
-            guard let classDescriptor = try? ClassMetadataObjCInterop.resolve(at: objcClass.offset, in: machO.context).descriptor(in: machO.context),
-                  let className = Reading.objcRuntimeName(of: objcClass, in: machO)
-            else { continue }
-            objcClassNameByDescriptorOffset[classDescriptor.offset] = className
-        }
-        var objcClassPairs = ObjCClassPairs()
-        for (typeName, typeDefinition) in indexer.allTypeDefinitions {
-            guard case .class(let classDescriptor) = typeDefinition.typeContextDescriptorWrapper,
-                  !classDescriptor.layout.flags.isGeneric,
-                  let className = objcClassNameByDescriptorOffset[classDescriptor.offset],
-                  let mangledTypeName = try? mangleAsString(typeName.node)
-            else { continue }
-            objcClassPairs.objcClassNameByMangledTypeName[mangledTypeName] = className
-            objcClassPairs.mangledTypeNameByObjCClassName[className] = mangledTypeName
-        }
-        return objcClassPairs
+        return indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: object.name)
     }
 }
 

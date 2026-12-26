@@ -33,12 +33,6 @@ enum RuntimeFileImageReading: RuntimeImageReading {
         return names
     }
 
-    /// A file holds only the read-only data the compiler wrote; the runtime
-    /// never realized the class.
-    static func objcRuntimeName(of objcClass: ObjCClass64, in machO: MachOFile) -> String? {
-        objcClass.classROData(in: machO)?.name(in: machO)
-    }
-
     static func objcProtocolRecords(in machO: MachOFile) -> [(name: String, flags: UInt32)] {
         var records: [(name: String, flags: UInt32)] = []
         for objcProtocol in machO.objc.protocols64 ?? [] {

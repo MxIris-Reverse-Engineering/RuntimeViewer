@@ -155,7 +155,8 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 3. 父类链、协议继承树与 Find 的关系树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeTypeRelationshipsResolver.swift:27`。它自己只做两件事：按侧边栏的名字找候选类型，把图给的类型换成对象（`RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelatedTypeObjects.swift`）
    - 图是值：查询开始时取一份副本走到底，不持锁，期间载入或移除镜像不影响答案。走查规则（拷贝选哪份、哪一面代表、走到哪为止、怎么裁剪）都在 MachOSwiftSection 的 `Documentations/Internal/Modules/TypeRelationships.md`，这里不另写一份
    - 一个引擎一份 store，两个 factory 各自登记、移除自己那种语言的表 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipGraphStore.swift`
-4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1690`
+4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1885`
+   - 谁是谁的另一面由 MachOSwiftSection 的 `SwiftRelationshipTable` 配对，每个镜像一张，读进程里的镜像和读文件答案相同；`isObjCClass`、`isObjCProtocol` 两个标志、跳转与关系图查的是同一张 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftInterfaceIndexer.swift:68`
 
 ### 地标
 
@@ -163,7 +164,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - `RuntimeObjectKey`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Objects/RuntimeObjectKey.swift:15`）：身份是镜像路径、名字、种类。当字典键用它：拿对象当键会把整棵 `children` 一直留在内存里。
 - `RuntimeObject.Properties.Flag`（`RuntimeObject.swift:21`）：11 个标志，位置即线上格式。
 - `RuntimeImageIndex`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageIndex.swift:11`）：factory 与 resolver 只在这里组装，保证用同一个镜像目录。
-- `RuntimeObjCSection`、`RuntimeSwiftSection`、`RuntimeCPlusPlusSection`：每张镜像一个 actor。`RuntimeSwiftSection.swift` 有 2,578 行，是这个 target 最大的文件。
+- `RuntimeObjCSection`、`RuntimeSwiftSection`、`RuntimeCPlusPlusSection`：每张镜像一个 actor。`RuntimeSwiftSection.swift` 有 2,680 行，是这个 target 最大的文件。
 - `RuntimeObjectInterface` 与 `GenerationOptions`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface.swift:4`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface+GenerationOptions.swift:7`）。
 
 ## 三、搜索、后台工作与存盘

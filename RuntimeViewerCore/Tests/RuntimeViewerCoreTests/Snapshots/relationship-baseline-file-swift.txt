@@ -69,6 +69,7 @@ NSScrollPocket
 NSView
 
 ## counterpart | swiftClass AppKit.NSScrollPocket AppKit
+objcClass NSScrollPocket AppKit
 
 ## ancestors | swiftClass SwiftUI.AppKitWindow SwiftUI
 swiftClass 7SwiftUI12AppKitWindowC SwiftUI
@@ -142,6 +143,7 @@ AppKitWindow
 NSWindow
 
 ## counterpart | swiftClass SwiftUI.AppKitWindow SwiftUI
+objcClass _TtC7SwiftUI12AppKitWindow SwiftUI
 
 ## ancestors | swiftClass AppKit._MultiShadowLayer AppKit
 swiftClass 6AppKit17_MultiShadowLayerC AppKit
@@ -161,6 +163,7 @@ _MultiShadowLayer
 CALayer
 
 ## counterpart | swiftClass AppKit._MultiShadowLayer AppKit
+objcClass _TtC6AppKit17_MultiShadowLayer AppKit
 
 ## ancestors | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
 swiftClass 7SwiftUI26DefaultLayoutViewResponderC SwiftUICore
@@ -249,6 +252,7 @@ SwiftUI.ViewResponder
 SwiftUI.ResponderNode
 
 ## counterpart | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
+objcClass _TtC7SwiftUI26DefaultLayoutViewResponder SwiftUICore
 
 ## ancestors | swiftClass AppKit.IncrementalUpdateAction AppKit
 swiftClass 6AppKit23IncrementalUpdateActionC AppKit

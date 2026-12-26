@@ -225,13 +225,13 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         sectionBuilds[imagePath] = nil
         // Before the first suspension, so that a removal arriving in one finds
         // the table and takes it out.
-        if let relationshipTable = section.indexer.relationshipTable {
+        let relationshipTable = section.indexer.relationshipTable
+        if let relationshipTable {
             relationshipGraphStore.insert(relationshipTable)
         }
         await section.setupForFactory(self)
         let indexedTypes = await section.candidateIDMapping()
         let indexedProtocols = await section.protocolCandidateIDMapping()
-        let objcProtocolRuntimeNames = await section.objcProtocolRuntimeNames()
         // The image can lose its section while the section is asked: its names
         // must not go into the tables after its entries were taken out, where
         // they would stand for an image that is no longer indexed.
@@ -246,7 +246,7 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         for (candidateID, indexedProtocol) in indexedProtocols {
             indexedProtocolsByCandidateID.register(indexedProtocol, for: candidateID)
         }
-        for runtimeName in objcProtocolRuntimeNames {
+        for runtimeName in relationshipTable?.objcProtocolNames ?? [] {
             declaringImagePathsByObjCProtocolName.register(imagePath, for: runtimeName)
         }
         #log(.debug, "Swift section created and cached")

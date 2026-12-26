@@ -2,7 +2,6 @@ import Foundation
 import MachOKit
 import MachOObjCSection
 import MachOSwiftSection
-import ObjCIndexing
 import ObjCMetadataSource
 import Demangling
 @_spi(Support) import SwiftDeclaration
@@ -29,20 +28,6 @@ enum RuntimeLoadedImageReading: RuntimeImageReading {
         across graph: RelationshipGraph
     ) throws -> [String] {
         try ClassHierarchyDumper(machO: machO).dump(for: classDescriptor)
-    }
-
-    /// Once the runtime has realized a class — as it has most classes of an
-    /// image in use — its data pointer leads to `class_rw_t` instead, which
-    /// holds the read-only data either directly or through its extension.
-    static func objcRuntimeName(of objcClass: ObjCClass64, in machO: MachOImage) -> String? {
-        if let readOnlyData = objcClass.classROData(in: machO) {
-            return readOnlyData.name(in: machO)
-        }
-        guard let readWriteData = objcClass.classRWData(in: machO) else { return nil }
-        if let readOnlyData = readWriteData.classROData(in: machO) {
-            return readOnlyData.name(in: machO)
-        }
-        return readWriteData.ext(in: machO)?.classROData(in: machO)?.name(in: machO)
     }
 
     static func objcProtocolRecords(in machO: MachOImage) -> [(name: String, flags: UInt32)] {
