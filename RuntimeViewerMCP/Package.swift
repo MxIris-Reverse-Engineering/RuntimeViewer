@@ -99,6 +99,12 @@ let package = Package(
         // 1.10.0 is the first release with `HTTPSSETransport.allowedOrigins`, which keeps web pages
         // off the server (`MCPService.startTransport(on:for:)`).
         .package(url: "https://github.com/Cocoanetics/SwiftMCP", from: "1.10.0", traits: ["Server", "Client", "OpenAPI"]),
+        // No target here uses it. The range keeps swift-asn1, which SwiftMCP and MachOKit bring in, below
+        // 1.8.0: from there its manifest asks for `-Werror StrictMemorySafety`, which Xcode's old package PIF
+        // builder, the one archives and CI use (`-IDEEnableNewPackagePIFBuilder=NO`), passes on beside
+        // `-suppress-warnings`, and the compiler rejects the pair.
+        // Documentations/ResolvedIssues/2026-12-26-swift-asn1-1-8-breaks-xcode-build.md
+        .package(url: "https://github.com/apple/swift-asn1.git", "1.2.0"..<"1.8.0"),
         // Private: only the SwiftDisassembler trait reaches it, the same
         // dependency RuntimeViewerCore declares.
         .package(
