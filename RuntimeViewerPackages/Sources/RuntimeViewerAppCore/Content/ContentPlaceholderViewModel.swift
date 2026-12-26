@@ -773,13 +773,15 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
         // A recent object opens only once its interface is found, as a link in the text does: one
         // gone from its image since it was recorded would open an empty page. Asking warms the
         // document's interface cache, which the pane that shows it then reads. A newer opening
-        // supersedes one still being asked about.
+        // supersedes one still being asked about, and so does anything else the user goes to: an
+        // image that is not indexed yet takes a while to give its first interface.
         input.recentItemOpened
             .flatMapLatest { [weak self] opening -> Signal<ContentStartPageItemOpening?> in
                 guard let self else { return .empty() }
                 guard case .object(let object) = opening.item.item else { return .just(opening) }
                 let interfaceProvider = interfaceProvider
                 let options = mergedGenerationOptions(for: object)
+                let screen = documentState.screen
                 // Asked as the pane that shows it asks: a recent object opens as itself.
                 return Observable.async {
                     try await interfaceProvider(object, options, false)
@@ -787,6 +789,10 @@ public final class ContentPlaceholderViewModel: ViewModel<ContentRoute> {
                 .trackActivity(_commonLoading)
                 .map { interface in interface == nil ? nil : opening }
                 .asSignal(onErrorJustReturn: nil)
+                .filter { [weak self] _ in
+                    guard let self else { return false }
+                    return !documentState.hasMovedOn(from: screen)
+                }
             }
             .emitOnNext { [weak self] opening in
                 guard let self else { return }

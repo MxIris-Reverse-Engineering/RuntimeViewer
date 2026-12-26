@@ -404,7 +404,8 @@ enum FindCrossReferenceNavigation {
     /// Goes to the member's declaration. A row that found a function knows its
     /// member but not where the interface declares it; the corpus of its image
     /// knows, and the click waits for it — the task returned, which the next
-    /// click cancels. Without a corpus the click reaches the type, as a member
+    /// click cancels, and which opens nothing once the user has gone to
+    /// something else. Without a corpus the click reaches the type, as a member
     /// search's row with no line does.
     static func open(_ member: RuntimeMemberReference, declaration: RuntimeMemberDeclaration?, placement: FindResultPlacement, in documentState: DocumentState, generationOptions: RuntimeObjectInterface.GenerationOptions) -> Task<Void, Never>? {
         if let declaration, declaration.lineNumber != nil {
@@ -412,9 +413,10 @@ enum FindCrossReferenceNavigation {
             return nil
         }
         let engine = documentState.runtimeEngine
+        let screen = documentState.screen
         return Task { [weak documentState] in
             let declaration = try? await FindCrossReferenceRootResolver.declaration(of: member, engine: engine, generationOptions: generationOptions)
-            guard let documentState, !Task.isCancelled else { return }
+            guard let documentState, !Task.isCancelled, !documentState.hasMovedOn(from: screen) else { return }
             open(member.object, highlighting: declaration.flatMap { highlight(for: member, declaration: $0) }, placement: placement, in: documentState)
         }
     }
