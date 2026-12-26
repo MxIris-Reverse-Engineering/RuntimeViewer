@@ -551,19 +551,4 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     private func properties(forProtocolNamed protocolName: String) -> RuntimeObject.Properties {
         swiftDefinedProtocolNames.contains(protocolName) ? [.isSwiftProtocol] : []
     }
-
-    /// The names along the class's superclass chain, the class first, read
-    /// from the superclass pointers without parsing any member.
-    func classHierarchy(for object: RuntimeObject) async throws -> [String] {
-        #log(.debug, "Getting class hierarchy for: \(object.name, privacy: .public)")
-        guard case .objc(.type(.class)) = object.kind,
-              objcIndexer.classRecord(forName: object.name) != nil
-        else {
-            #log(.debug, "No class hierarchy found")
-            return []
-        }
-        let hierarchy = objcIndexer.superclassNames(ofClassNamed: object.name)
-        #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
-        return hierarchy
-    }
 }

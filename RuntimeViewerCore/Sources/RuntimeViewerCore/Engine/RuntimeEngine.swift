@@ -1754,22 +1754,29 @@ extension RuntimeEngine {
         )
     }
 
+    /// The names of a class and of its superclasses, nearest first. The class
+    /// goes by its own name, a Swift one without its module; the superclasses
+    /// by the names `superclassChain(for:)` lists. Empty for anything but a
+    /// class, and for a class of an image that is not indexed.
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {
         try await dispatch(HierarchyCommand(object: object))
     }
 
     func _hierarchy(for object: RuntimeObject) async throws -> [String] {
+        let className: String?
         switch object.kind {
-        case .c, .cPlusPlus(.namespace), .cPlusPlus(.classTemplate):
-            return []
         case .cPlusPlus(.class):
             // Like the other two, the names start with the class itself.
             return [object.name] + (await cPlusPlusPrimaryBaseChain(of: object)).map(\.qualifiedName)
-        case .objc:
-            return try await objcSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
-        case .swift:
-            return try await swiftSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
+        case .objc(.type(.class)):
+            className = await objcSectionFactory.existingSection(for: object.imagePath)?.makeRuntimeObject(forClassName: object.name)?.name
+        case .swift(.type(.class)):
+            className = try await swiftSectionFactory.existingSection(for: object.imagePath)?.descriptorName(ofClassNamed: object.name)
+        case .c, .cPlusPlus, .objc, .swift:
+            return []
         }
+        guard let className else { return [] }
+        return [className] + (try await typeRelationshipsResolver.superclassChain(of: object)).map(\.name)
     }
 
     /// `object`'s superclasses as runtime objects, nearest first: what the

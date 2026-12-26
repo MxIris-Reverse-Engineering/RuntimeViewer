@@ -275,10 +275,9 @@ swiftClass 7SwiftUI13ResponderNodeC SwiftUICore
 
 ## hierarchy | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
 DefaultLayoutViewResponder
-MultiViewResponder
-ViewResponder
-ResponderNode
-Swift._SwiftObject
+SwiftUI.MultiViewResponder
+SwiftUI.ViewResponder
+SwiftUI.ResponderNode
 
 ## counterpart | swiftClass SwiftUI.DefaultLayoutViewResponder SwiftUICore
 objcClass _TtC7SwiftUI26DefaultLayoutViewResponder SwiftUICore
@@ -307,6 +306,7 @@ swiftClass 6AppKit22UpdateMenuRecordActionC AppKit
 ## superclass chain | swiftClass AppKit.IncrementalUpdateAction AppKit
 
 ## hierarchy | swiftClass AppKit.IncrementalUpdateAction AppKit
+IncrementalUpdateAction
 
 ## counterpart | swiftClass AppKit.IncrementalUpdateAction AppKit
 
@@ -333,8 +333,7 @@ swiftClass 6AppKit23IncrementalUpdateActionC AppKit
 
 ## hierarchy | swiftClass AppKit.UpdateMenuAction AppKit
 UpdateMenuAction
-IncrementalUpdateAction
-Swift._SwiftObject
+AppKit.IncrementalUpdateAction
 
 ## counterpart | swiftClass AppKit.UpdateMenuAction AppKit
 
@@ -362,6 +361,8 @@ swiftClass 7SwiftUI18StoredLocationBaseC SwiftUICore
 swiftClass 7SwiftUI15AnyLocationBaseC SwiftUICore
 
 ## hierarchy | swiftClass SwiftUI.AnyLocation SwiftUICore
+AnyLocation
+SwiftUI.AnyLocationBase
 
 ## counterpart | swiftClass SwiftUI.AnyLocation SwiftUICore
 
@@ -525,6 +526,10 @@ objcClass NSResponder AppKit
 objcClass NSObject libobjc.A.dylib
 
 ## hierarchy | swiftClass SwiftUI.NSHostingView SwiftUI
+NSHostingView
+NSView
+NSResponder
+NSObject
 
 ## counterpart | swiftClass SwiftUI.NSHostingView SwiftUI
 

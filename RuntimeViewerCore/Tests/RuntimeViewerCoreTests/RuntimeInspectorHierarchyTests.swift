@@ -136,6 +136,25 @@ struct RuntimeInspectorHierarchyTests {
         #expect(try await engine.superclassChain(for: object).isEmpty)
     }
 
+    @Test("hierarchy(for:) is empty for a class of an image not indexed, and for anything but a class")
+    func hierarchyIsEmptyWithoutAnIndexedClass() async throws {
+        let engine = try await Self.indexedEngine.value
+        let formatter = RuntimeObject(
+            name: "NSFormatter",
+            displayName: "NSFormatter",
+            kind: .objc(.type(.class)),
+            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            children: []
+        )
+        #expect(try await engine.hierarchy(for: formatter).isEmpty)
+
+        let appKitObjects = Self.everyObject(of: try await engine.objects(in: Self.appKitPath))
+        for kind in [RuntimeObjectKind.objc(.type(.protocol)), .objc(.category(.class)), .swift(.type(.struct)), .swift(.type(.protocol))] {
+            let object = try #require(appKitObjects.first { $0.kind == kind }, "AppKit has no \(kind)")
+            #expect(try await engine.hierarchy(for: object).isEmpty, "\(kind) \(object.name)")
+        }
+    }
+
     // MARK: - Refined Protocol Tree
 
     private static func objcProtocol(named name: String, in imagePath: String, of engine: RuntimeEngine) async throws -> RuntimeObject {

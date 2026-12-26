@@ -120,13 +120,6 @@ final class RuntimeObjCInterfaceIndexer<Reading: RuntimeImageReading>: Sendable 
         upstream.categoryInfo(forName: uniqueName, in: session)
     }
 
-    /// The names along the class's superclass chain, the class first, as
-    /// `classInfoChain(forName:in:)` lists them, read without parsing any
-    /// member.
-    func superclassNames(ofClassNamed name: String) -> [String] {
-        upstream.superclassNames(ofClassNamed: name)
-    }
-
     /// Whether this image provably does not export the class named
     /// `className`: no exported symbol publishes its class object, as
     /// `prepare()` read it. `false` is no evidence either way — the class may

@@ -79,6 +79,8 @@ objcClass NSObject libobjc.A.dylib
 ## hierarchy | swiftClass AppKit.NSScrollPocket AppKit
 NSScrollPocket
 NSView
+NSResponder
+NSObject
 
 ## counterpart | swiftClass AppKit.NSScrollPocket AppKit
 objcClass NSScrollPocket AppKit
@@ -163,6 +165,8 @@ objcClass NSObject libobjc.A.dylib
 ## hierarchy | swiftClass SwiftUI.AppKitWindow SwiftUI
 AppKitWindow
 NSWindow
+NSResponder
+NSObject
 
 ## counterpart | swiftClass SwiftUI.AppKitWindow SwiftUI
 objcClass _TtC7SwiftUI12AppKitWindow SwiftUI
@@ -183,6 +187,7 @@ objcClass NSObject libobjc.A.dylib
 ## hierarchy | swiftClass AppKit._MultiShadowLayer AppKit
 _MultiShadowLayer
 CALayer
+NSObject
 
 ## counterpart | swiftClass AppKit._MultiShadowLayer AppKit
 objcClass _TtC6AppKit17_MultiShadowLayer AppKit
@@ -523,6 +528,8 @@ objcClass NSObject libobjc.A.dylib
 ## hierarchy | swiftClass SwiftUI.NSHostingView SwiftUI
 NSHostingView
 NSView
+NSResponder
+NSObject
 
 ## counterpart | swiftClass SwiftUI.NSHostingView SwiftUI
 

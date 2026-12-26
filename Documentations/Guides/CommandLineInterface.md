@@ -74,6 +74,10 @@ git checkout -- Package.resolved
   再印同一 `name` 的每条 Swift 扩展与一致性条目，`members` 列出它们全部的成员；`hierarchy`、
   `relationships`、`references`、`specialize` 只取第一条。Objective-C 类与同名的协议（`NSObject`）不算，
   照旧只取第一条（提案 `c-imported-type-filter`）。
+- **`hierarchy` 列的名字**：第一行是类自身的短名（ObjC 类是 runtime 名），往上每层是侧边栏里的名字，Swift
+  父类带模块；Swift 运行时的根类 `Swift._SwiftObject` 不算 Swift 类的父类。声明父类的镜像没建索引时，没有
+  ObjC class object 的 Swift 类只列到那个父类为止（`hierarchy SwiftUI.HoverResponder --image SwiftUI` 停在
+  SwiftUICore 的 `DefaultLayoutViewResponder`），先 `load` 那个镜像就能列全。
 
 ### 来源怎么解析
 

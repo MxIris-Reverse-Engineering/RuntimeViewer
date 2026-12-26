@@ -8,7 +8,7 @@ import Testing
 /// members (proposal `index-memory-slimming`): each print parses its object,
 /// the build shares one `ObjCResolutionSession` among its prints, and the
 /// session goes with the build. The class hierarchy is read off the
-/// superclass pointers instead of a parsed chain.
+/// relationship table instead of a parsed chain.
 ///
 /// CoreData is the fixture: classes descending from Foundation's, protocols
 /// adopting other protocols, and categories, in an image small enough to
@@ -107,13 +107,19 @@ struct ObjCCorpusResolutionSessionTests {
         }
     }
 
+    /// Of the classes written in Objective-C: one written in Swift lists its
+    /// Swift superclasses by their Swift names, where the parsed chain has
+    /// runtime names (`RelationshipBaselineTests`).
     @Test("the class hierarchy is the parsed superclass chain's names")
     func classHierarchyMatchesTheParsedChain() async throws {
         let (section, objects) = try await Self.sharedSection.value
-        let classes = objects.filter { $0.kind == .objc(.type(.class)) }
+        let engine = RuntimeEngine(source: .local, engineID: "ObjCCorpusResolutionSessionTests.hierarchy")
+        try await engine.connect()
+        try await engine.loadImage(at: Self.coreDataPath)
+        let classes = objects.filter { $0.kind == .objc(.type(.class)) && !$0.properties.contains(.isSwiftClass) }
         try #require(!classes.isEmpty)
         for object in classes {
-            let hierarchy = try await section.classHierarchy(for: object)
+            let hierarchy = try await engine.hierarchy(for: object)
             let parsedChain = try #require(section.objcIndexer.classInfoChain(forName: object.name), "\(object.name)")
             #expect(hierarchy == parsedChain.map(\.name), "\(object.name)")
         }

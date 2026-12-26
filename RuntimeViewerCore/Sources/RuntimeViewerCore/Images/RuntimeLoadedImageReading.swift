@@ -10,25 +10,11 @@ import Demangling
 @_spi(Support) import SwiftSpecialization
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
-@_spi(Internals) import SwiftObjCInterop
-import TypeRelationships
 
 /// What every engine read before file mode: the images dyld loaded into
 /// this process, whose metadata can be instantiated.
 enum RuntimeLoadedImageReading: RuntimeImageReading {
     typealias MachO = MachOImage
-
-    /// Instantiates the class's metadata and follows its superclass pointers,
-    /// Objective-C ancestors included. A generic class has no metadata to
-    /// instantiate without arguments, and answers with nothing.
-    static func classHierarchy(
-        of classDescriptor: ClassDescriptor,
-        type: RelatedType,
-        in machO: MachOImage,
-        across graph: RelationshipGraph
-    ) throws -> [String] {
-        try ClassHierarchyDumper(machO: machO).dump(for: classDescriptor)
-    }
 
     static func objcProtocolRecords(in machO: MachOImage) -> [(name: String, flags: UInt32)] {
         var records: [(name: String, flags: UInt32)] = []

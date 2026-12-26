@@ -199,42 +199,65 @@ struct RelationshipBaselineTests {
         }
     }
 
-    // MARK: - Known Defects
+    // MARK: - Superclasses
 
-    /// Wrong today, and changed by step 10 of the proposal: `hierarchy(for:)` and
-    /// `superclassChain(for:)` answer the same question through different code,
-    /// and `hierarchy(for:)` answers it differently per reader as well.
-    @Test("hierarchy(for:) and superclassChain(for:) disagree about one class", arguments: Reader.allCases)
-    func hierarchyDisagreesWithTheSuperclassChain(reader: Reader) async throws {
+    /// `hierarchy(for:)` is the superclass chain in names, after the class's
+    /// own.
+    @Test("hierarchy(for:) begins with the class itself and goes on as superclassChain(for:)", arguments: Reader.allCases)
+    func hierarchyFollowsTheSuperclassChain(reader: Reader) async throws {
         let engine = try await reader.sharedEngine()
-        func names(of anchor: Anchor) async throws -> (hierarchy: [String], superclassChain: [String]) {
+        let expectedHierarchies: [(anchor: Anchor, hierarchy: [String])] = [
+            (Anchor(.objcClass, "NSFormatter", in: .foundation), ["NSFormatter", "NSObject"]),
+            // Past the first Objective-C superclass, up to the root.
+            (Anchor(.swiftClass, "AppKit.NSScrollPocket", in: .appKit), ["NSScrollPocket", "NSView", "NSResponder", "NSObject"]),
+            // Generic: no metadata exists without arguments.
+            (Anchor(.swiftClass, "SwiftUI.NSHostingView", in: .swiftUI), ["NSHostingView", "NSView", "NSResponder", "NSObject"]),
+            // A class of Swift alone ends at its last Swift superclass: the
+            // runtime's root class, `Swift._SwiftObject`, is not one of them.
+            (Anchor(.swiftClass, "AppKit.UpdateMenuAction", in: .appKit), ["UpdateMenuAction", "AppKit.IncrementalUpdateAction"]),
+            // The same from both faces of a class: only its own name differs.
+            (Anchor(.swiftClass, "Foundation.ICUNumberFormatter", in: .foundation), ["ICUNumberFormatter", "Foundation.ICUNumberFormatterBase"]),
+            (Anchor(.objcClass, "_TtC10Foundation18ICUNumberFormatter", in: .foundation), ["_TtC10Foundation18ICUNumberFormatter", "Foundation.ICUNumberFormatterBase"]),
+            // A Core Foundation type, whose descriptor drops the `Ref`.
+            (Anchor(.swiftClass, "__C.CFErrorRef", in: .foundation), ["CFError"]),
+        ]
+        for (anchor, expectedHierarchy) in expectedHierarchies {
             let object = try await anchor.object(in: engine)
-            return try await (engine.hierarchy(for: object), engine.superclassChain(for: object).map(\.name))
+            #expect(try await engine.hierarchy(for: object) == expectedHierarchy, "\(anchor)")
         }
 
-        // For these three classes the chain is the same with both readers.
-        let scrollPocket = try await names(of: Anchor(.swiftClass, "AppKit.NSScrollPocket", in: .appKit))
-        #expect(scrollPocket.superclassChain == ["NSView", "NSResponder", "NSObject"])
-        let updateMenuAction = try await names(of: Anchor(.swiftClass, "AppKit.UpdateMenuAction", in: .appKit))
-        #expect(updateMenuAction.superclassChain == ["AppKit.IncrementalUpdateAction"])
-        let hostingView = try await names(of: Anchor(.swiftClass, "SwiftUI.NSHostingView", in: .swiftUI))
-        #expect(hostingView.superclassChain == ["NSView", "NSResponder", "NSObject"])
-
-        switch reader {
-        case .process:
-            #expect(scrollPocket.hierarchy == ["NSScrollPocket", "NSView", "NSResponder", "NSObject"])
-            // A Swift superclass goes by its short name, and the runtime's own
-            // root class is listed above it.
-            #expect(updateMenuAction.hierarchy == ["UpdateMenuAction", "IncrementalUpdateAction", "Swift._SwiftObject"])
-            // A generic class has no hierarchy at all.
-            #expect(hostingView.hierarchy == [])
-        case .file:
-            // The walk ends at the first Objective-C superclass.
-            #expect(scrollPocket.hierarchy == ["NSScrollPocket", "NSView"])
-            // A Swift superclass goes by its qualified name.
-            #expect(updateMenuAction.hierarchy == ["UpdateMenuAction", "AppKit.IncrementalUpdateAction"])
-            #expect(hostingView.hierarchy == ["NSHostingView", "NSView"])
+        var differingClasses: [String] = []
+        for image in Image.allCases {
+            for object in try await Self.everyObject(of: engine.objects(in: image.path)) where AnchorKind(object.kind)?.isClass == true {
+                let hierarchy = try await engine.hierarchy(for: object)
+                let superclassNames = try await engine.superclassChain(for: object).map(\.name)
+                if hierarchy.isEmpty || Array(hierarchy.dropFirst()) != superclassNames {
+                    differingClasses.append(object.name)
+                }
+            }
         }
+        #expect(differingClasses.isEmpty, "\(differingClasses.count) classes, such as \(differingClasses.prefix(5))")
+    }
+
+    /// `SwiftUI.HoverResponder` derives from SwiftUICore's
+    /// `DefaultLayoutViewResponder`, which has three superclasses of its own.
+    /// With SwiftUICore not indexed, nothing says so: a class object would lead
+    /// past the image, and `HoverResponder` has none.
+    @Test("the hierarchy of a class without a class object ends at the first superclass no indexed image declares", arguments: Reader.allCases)
+    func hierarchyEndsAtASuperclassOfAnImageNotIndexed(reader: Reader) async throws {
+        let engine = try await reader.makeEngine(indexing: [.appKit, .swiftUI], engineID: "RelationshipBaselineTests.\(reader.rawValue).appKitAndSwiftUI")
+        let hoverResponder = try await Anchor(.swiftClass, "SwiftUI.HoverResponder", in: .swiftUI).object(in: engine)
+        #expect(!hoverResponder.properties.contains(.isObjCClass))
+
+        let superclassChain = try await engine.superclassChain(for: hoverResponder)
+
+        #expect(superclassChain.map(\.name) == ["SwiftUI.DefaultLayoutViewResponder"])
+        #expect(superclassChain.last?.isResolved == false)
+        #expect(try await engine.hierarchy(for: hoverResponder) == ["HoverResponder"] + superclassChain.map(\.name))
+    }
+
+    private static func everyObject(of objects: [RuntimeObject]) -> [RuntimeObject] {
+        objects.flatMap { [$0] + everyObject(of: $0.children) }
     }
 
     // MARK: - Readers
@@ -264,21 +287,14 @@ struct RelationshipBaselineTests {
     /// What a class derives from and who conforms to a protocol does not depend
     /// on how the image is read. Compares the recorded files, which
     /// `matchesBaseline(reader:group:)` compares with the answers.
-    ///
-    /// One question is still answered per reader, and step 10 of the proposal
-    /// takes it out of `questionsAnsweredPerReader`.
     @Test("both readers were recorded with the same answers", arguments: AnchorGroup.allCases)
     func readersAnswerAlike(group: AnchorGroup) throws {
-        let questionsAnsweredPerReader = ["hierarchy"]
-        func comparedSections(of reader: Reader) throws -> [String] {
-            let snapshot = RelationshipBaselineSnapshot(fileName: "relationship-baseline-\(reader.rawValue)-\(group.rawValue).txt")
-            return try snapshot.recordedSections().filter { section in
-                !questionsAnsweredPerReader.contains { section.hasPrefix($0 + " | ") }
-            }
+        func recordedSections(of reader: Reader) throws -> [String] {
+            try RelationshipBaselineSnapshot(fileName: "relationship-baseline-\(reader.rawValue)-\(group.rawValue).txt").recordedSections()
         }
 
-        let processSections = try comparedSections(of: .process)
-        let fileSections = try comparedSections(of: .file)
+        let processSections = try recordedSections(of: .process)
+        let fileSections = try recordedSections(of: .file)
         #expect(!processSections.isEmpty)
         #expect(processSections.count == fileSections.count)
         for (processSection, fileSection) in zip(processSections, fileSections) where processSection != fileSection {

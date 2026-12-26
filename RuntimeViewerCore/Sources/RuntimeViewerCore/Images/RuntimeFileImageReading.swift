@@ -8,30 +8,11 @@ import Demangling
 @_spi(Support) import SwiftSpecialization
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
-import TypeRelationships
 
 /// File mode: images read from a file on disk. Nothing in an image runs,
 /// so every answer comes from what the file holds.
 enum RuntimeFileImageReading: RuntimeImageReading {
     typealias MachO = MachOFile
-
-    /// The superclasses the relationship graph records, up to the first one
-    /// the walk does not follow: an Objective-C class, listed without the
-    /// Objective-C ancestors above it, or a Swift class in an image not indexed
-    /// yet.
-    static func classHierarchy(
-        of classDescriptor: ClassDescriptor,
-        type: RelatedType,
-        in machO: MachOFile,
-        across graph: RelationshipGraph
-    ) throws -> [String] {
-        var names = [try classDescriptor.name(in: machO.context)]
-        for superclass in try graph.superclassChain(of: type) {
-            names.append(superclass.qualifiedName)
-            if superclass.kind == .objcClass || superclass.imagePath == nil { break }
-        }
-        return names
-    }
 
     static func objcProtocolRecords(in machO: MachOFile) -> [(name: String, flags: UInt32)] {
         var records: [(name: String, flags: UInt32)] = []

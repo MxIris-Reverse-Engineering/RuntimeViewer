@@ -1139,20 +1139,11 @@ extension RuntimeSwiftSection {
 }
 
 extension RuntimeSwiftSection {
-    func classHierarchy(for object: RuntimeObject) async throws -> [String] {
-        #log(.debug, "Getting Swift class hierarchy for: \(object.displayName, privacy: .public)")
-        guard case .swift(.type(.class)) = object.kind,
-              let classDefinitionName = interfaceDefinitionNameByObject[object.key]?.typeName,
-              let classDefinition = indexer.allTypeDefinitions[classDefinitionName],
-              case .class(let classDescriptor) = classDefinition.typeContextDescriptorWrapper,
-              let type = RelatedType(object)
-        else {
-            #log(.debug, "No class hierarchy found")
-            return []
-        }
-        let hierarchy = try Reading.classHierarchy(of: classDescriptor, type: type, in: machO, across: factory.relationshipGraphStore.currentGraph)
-        #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
-        return hierarchy
+    func descriptorName(ofClassNamed mangledName: String) throws -> String? {
+        guard let typeName = indexer.typeName(forMangledName: mangledName),
+              case .class(let classDescriptor)? = indexer.allTypeDefinitions[typeName]?.typeContextDescriptorWrapper
+        else { return nil }
+        return try classDescriptor.name(in: machO.context)
     }
 }
 

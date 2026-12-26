@@ -153,9 +153,10 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 1. `relationships(for:)` 是跨镜像命令，各方结果合并去重 — `RuntimeEngine.swift:1663`
 2. C++ 只问本镜像的派生类；ObjC 与 Swift 的类和协议走 `RuntimeRelationshipsResolver`：从 `RuntimeRelationshipGraphStore` 取一份关系图，问图，再把答案换成 `RuntimeObject` — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipsResolver.swift:35`
 3. 父类链、协议继承树与 Find 的关系树 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeTypeRelationshipsResolver.swift:27`。它自己只做两件事：按侧边栏的名字找候选类型，把图给的类型换成对象（`RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelatedTypeObjects.swift`）
+   - `hierarchy(for:)`（CLI 的 `hierarchy`，以及 Inspector 面对旧版对端时的回退）给的是同一条父类链的名字，前面多一个类自身的短名
    - 图是值：查询开始时取一份副本走到底，不持锁，期间载入或移除镜像不影响答案。走查规则（拷贝选哪份、哪一面代表、走到哪为止、怎么裁剪）都在 MachOSwiftSection 的 `Documentations/Internal/Modules/TypeRelationships.md`，这里不另写一份
    - 一个引擎一份 store，两个 factory 各自登记、移除自己那种语言的表 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Relationships/RuntimeRelationshipGraphStore.swift`
-4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1885`
+4. 同一类型的 ObjC 面与 Swift 面 — `counterpart(for:)`，`RuntimeEngine.swift:1892`
    - 谁是谁的另一面由 MachOSwiftSection 的 `SwiftRelationshipTable` 配对，每个镜像一张，读进程里的镜像和读文件答案相同；`isObjCClass`、`isObjCProtocol` 两个标志、跳转与关系图查的是同一张 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftInterfaceIndexer.swift:68`
 
 ### 地标
@@ -248,7 +249,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **标志位是线上格式**：不重排、不复用。提案 0049。
 - **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
 - **认领本身从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：列表、层级与关系查询为认领建 ObjC section，等于给用户没打开的镜像建索引。只有用户打开的页面建：打印 C++ 页面先建 ObjC section，带标志的 C 记录请求先建 C++ section——App 的接口缓存只在数据变化时清空，第一次答的必须是最终答案。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
-- **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1960`）。
+- **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1951`）。
 - **关系只算已建好 section 的镜像**：表随 section 登记进关系图、随它移除，只加载、还没索引的镜像什么也不贡献。两个 factory 必须共用一份 `RuntimeRelationshipGraphStore`（`RuntimeImageIndex.init` 里造）：各拿各的不报错，只是 Swift 子类从列表里消失、父类链断在语言边界。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。
 - **dlopen 之后要清字段偏移的缓存**（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/DyldUtilities.swift:217` 的 `loadImage`）：否则新镜像里的类型一直显示解析不了。

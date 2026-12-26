@@ -9,7 +9,6 @@ import Demangling
 @_spi(Support) import SwiftSpecialization
 @_spi(Support) import SwiftPrivateDiscriminators
 @_spi(Internals) import SwiftInspection
-import TypeRelationships
 
 /// A way an engine reads an image: what dyld mapped into this process
 /// (`RuntimeLoadedImageReading`, over `MachOImage`), or a file on disk
@@ -18,29 +17,15 @@ import TypeRelationships
 /// The sections, their indexers, the factories and the relationship resolvers
 /// are generic over this, and everything that differs between the two ways of
 /// reading is a requirement here — so the generic code never asks which one it
-/// holds: where a Swift class's superclass chain is read from, where an
-/// Objective-C protocol keeps its name, how the private discriminator index is
-/// built, and how a generic type is specialized (by instantiating metadata in
-/// this process, or statically).
+/// holds: where an Objective-C protocol keeps its name, how the private
+/// discriminator index is built, and how a generic type is specialized (by
+/// instantiating metadata in this process, or statically).
 ///
 /// A strategy type rather than a protocol the two readers adopt: `MachOFile`
 /// is a class that is not final, which cannot satisfy a requirement naming
 /// `Self` inside another generic type, such as `GenericSpecializer<Self>`.
 protocol RuntimeImageReading: Sendable {
     associatedtype MachO: MachOFieldLayoutRenderable, ObjCMetadataSource, Sendable
-
-    /// The names of a Swift class and of its superclasses, the class itself
-    /// first — what `RuntimeEngine.hierarchy(for:)` answers for a Swift class.
-    ///
-    /// `type` is the class as `graph`, the engine's relationship graph, knows
-    /// it: a reader that cannot run the class's metadata accessor walks the
-    /// superclasses recorded there.
-    static func classHierarchy(
-        of classDescriptor: ClassDescriptor,
-        type: RelatedType,
-        in machO: MachO,
-        across graph: RelationshipGraph
-    ) throws -> [String]
 
     /// The runtime name and flags of every Objective-C protocol record the
     /// image lists. MachOObjCSection reads a record's name through an overload
