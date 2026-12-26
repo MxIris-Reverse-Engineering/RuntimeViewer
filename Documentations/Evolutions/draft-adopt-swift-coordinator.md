@@ -1,6 +1,6 @@
 # Draft - 迁移到 swift-coordinator
 
-- **状态**: Accepted
+- **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-26
 - **最后更新**: 2026-12-26
@@ -40,7 +40,7 @@
 - 用一个依赖换掉两个：macOS 用 `AppKitCoordinator`，iOS、tvOS、visionOS 用 `UIKitCoordinator`，全平台用 `SwiftCoordinator` 与 `RxCoordinator`。`RuntimeViewerArchitectures` 照旧再导出，上层文件不需要新的 import。
 - 改名照 swift-coordinator 提案「源码兼容性」的对照表做，不改变任何路由的行为，不调整协调器的分工。
 - AppCore 的路由器去掉全部平台分支与 UIKit，边界测试的例外清单清空。
-- 先用本地路径试迁；两端跑通之后，新库才发 0.1.0，本仓库再改成按版本依赖。
+- 先依赖新库的功能分支试迁；两端跑通之后，新库才发 0.1.0，本仓库再改成按版本依赖。
 
 ### 非目标
 
@@ -52,7 +52,7 @@
 
 | 文件 / 类型 | 动作 | 改什么 | 为什么 | 步骤 |
 |---|---|---|---|---|
-| `RuntimeViewerPackages/Package.swift` | 改 | 删两个旧依赖，加 `swift-coordinator`；试迁时本地路径，之后 `from: "0.1.0"` | 换库 | 1、4 |
+| `RuntimeViewerPackages/Package.swift` | 改 | 删两个旧依赖，加 `swift-coordinator`；试迁时依赖新库的功能分支，之后 `from: "0.1.0"` | 换库 | 1、4 |
 | `RuntimeViewerArchitectures/RuntimeViewerArchitectures.swift` | 改 | 再导出新模块；删 `typealias Routable = Route` | 两端同名 | 1 |
 | `RuntimeViewerAppCore/Document/DocumentState.swift` · `SelectionRouter` | 改 | 实现 `trigger(_:with:completion:)`；删平台分支、`viewController`、`import UIKit` | 不再需要 | 1 |
 | 同上 · `EmptyRouteTransitionContext`（两份） | 删 | completion 不再带上下文 | 不再需要 | 1 |
@@ -159,7 +159,7 @@ extension Transition where ViewController == SidebarNavigatorViewController {
 
 ## 落地步骤
 
-1. **包：换依赖（本地路径），改 AppCore、AppUI 与测试** —— 改动地图标步骤 1 的各行
+1. **包：换依赖（新库的功能分支），改 AppCore、AppUI 与测试** —— 改动地图标步骤 1 的各行
    - 依赖：swift-coordinator 提案的 C1
    - 行为：
      - AppCore 在 iOS 与 macOS 上编译同一份路由器代码，没有 `import UIKit`
@@ -215,4 +215,5 @@ C1. **检查点：两端试迁通过** —— 依赖：步骤 2、3
 | 2026-12-26 | 可选工序 | 用了带验收；独立方案对比与小实验在 swift-coordinator 提案里做过，这里不重做 |
 | 2026-12-26 | 迁移方式 | 两端在一个分支里一次改完，先用本地路径试迁，再发版；否了先保留弃用 API 分两次迁 |
 | 2026-12-26 | iOS 验收 | 用户同意为这次迁移启动 iOS 模拟器并点击验收 |
+| 2026-12-26 | 试迁用分支依赖 | 新库的功能分支已推送，按分支依赖在每台机器上都能直接编，不必在各台建本地路径链接 |
 | 2026-12-26 | Accepted | 用户批准，排在 swift-coordinator 的检查点 C1 之后开始；每步交给 subagent |
