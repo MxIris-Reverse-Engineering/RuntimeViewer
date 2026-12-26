@@ -85,7 +85,9 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
         imageNameLabel
     }
 
-    private lazy var kindStack = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
+    /// No spacing: the group rows bring the room between them, so that a click
+    /// there opens one too.
+    private lazy var kindStack = VStackView(distribution: .fill, alignment: .fill, spacing: 0) {
         kindHeaderLabel
         for group in RuntimeObjectScope.KindGroup.allCases {
             groupRows[group]!
@@ -172,6 +174,7 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
             $0.font = .systemFont(ofSize: 11, weight: .medium)
             $0.textColor = .secondaryLabelColor
         }
+        kindStack.setCustomSpacing(3, after: kindHeaderLabel)
     }
 
     private func configurePropertySection() {
@@ -315,8 +318,8 @@ final class SidebarRuntimeObjectScopeViewController: BaseViewController<SidebarR
 extension SidebarRuntimeObjectScopeViewController {
     /// Header + collapsible body for one of the three coarse kind groups.
     /// The header carries a tristate checkbox; clicking the disclosure
-    /// chevron expands the body where every individual kind has its own
-    /// checkbox.
+    /// chevron, or anywhere in the header beside its controls, expands the
+    /// body where every individual kind has its own checkbox.
     ///
     /// Click events are forwarded as Observables (`toggleGroup`,
     /// `toggleKind`, `revert`, `disclosureChanged`). The aggregation through internal
@@ -352,9 +355,27 @@ extension SidebarRuntimeObjectScopeViewController {
         private let headerCheckbox = NSButton()
         private let disclosureButton = NSButton()
         private let titleLabel = Label()
+        /// Fills the header under its controls and holds the title: a click on
+        /// it opens and closes the body. The controls are its siblings, not its
+        /// subviews, because a click recognizer above them would hold back
+        /// their mouse-down.
+        private let headerClickArea = HeaderClickArea()
+        private let headerClickGestureRecognizer = NSClickGestureRecognizer()
         private let revertButton = SidebarRuntimeObjectScopeViewController.makeRevertButton()
         private let bodyStack = NSStackView()
         private var contentStackView: NSStackView?
+
+        /// Takes the clicks on the title for itself, and the click that makes
+        /// the popover's window key, as the buttons beside it do.
+        private final class HeaderClickArea: NSView {
+            override func hitTest(_ point: NSPoint) -> NSView? {
+                super.hitTest(point) == nil ? nil : self
+            }
+
+            override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+                true
+            }
+        }
 
         /// One kind's checkbox, the button that reverts it, and the row of both.
         private struct KindRow {
@@ -416,7 +437,7 @@ extension SidebarRuntimeObjectScopeViewController {
                 $0.orientation = .vertical
                 $0.alignment = .leading
                 $0.spacing = 6
-                $0.edgeInsets = NSEdgeInsets(top: 2, left: 28, bottom: 4, right: 0)
+                $0.edgeInsets = NSEdgeInsets(top: 2, left: 28, bottom: 7, right: 0)
             }
 
             for kind in group.kinds {
@@ -442,15 +463,20 @@ extension SidebarRuntimeObjectScopeViewController {
         }
 
         private func buildLayout() {
-            let headerRow = HStackView(distribution: .fill, alignment: .center, spacing: 6) {
-                disclosureButton
-                headerCheckbox
+            headerClickArea.addGestureRecognizer(headerClickGestureRecognizer)
+            headerClickArea.hierarchy {
                 titleLabel
-                revertButton
-                NSView()
             }
 
-            let contentStackView = VStackView(distribution: .fill, alignment: .fill, spacing: 6) {
+            let headerRow = NSView()
+            headerRow.hierarchy {
+                headerClickArea
+                disclosureButton
+                headerCheckbox
+                revertButton
+            }
+
+            let contentStackView = VStackView(distribution: .fill, alignment: .fill, spacing: 3) {
                 headerRow
                 bodyStack
             }
@@ -459,6 +485,28 @@ extension SidebarRuntimeObjectScopeViewController {
             addSubview(contentStackView)
             contentStackView.snp.makeConstraints { make in
                 make.edges.equalToSuperview()
+            }
+            headerRow.snp.makeConstraints { make in
+                make.height.equalTo(Self.headerHeight)
+            }
+            headerClickArea.snp.makeConstraints { make in
+                make.edges.equalToSuperview()
+            }
+            disclosureButton.snp.makeConstraints { make in
+                make.leading.centerY.equalToSuperview()
+            }
+            headerCheckbox.snp.makeConstraints { make in
+                make.leading.equalTo(disclosureButton.snp.trailing).offset(Self.headerSpacing)
+                make.centerY.equalToSuperview()
+            }
+            titleLabel.snp.makeConstraints { make in
+                make.leading.equalTo(headerCheckbox.snp.trailing).offset(Self.headerSpacing)
+                make.centerY.equalToSuperview()
+            }
+            revertButton.snp.makeConstraints { make in
+                make.leading.equalTo(titleLabel.snp.trailing).offset(Self.headerSpacing)
+                make.centerY.equalToSuperview()
+                make.trailing.lessThanOrEqualToSuperview()
             }
         }
 
@@ -498,6 +546,15 @@ extension SidebarRuntimeObjectScopeViewController {
                 .bind(to: disclosureChangedRelay)
                 .disposed(by: rx.disposeBag)
 
+            headerClickGestureRecognizer.rx.event
+                .asSignal()
+                .emitOnNextMainActor { [weak self] _ in
+                    guard let self else { return }
+                    disclosureButton.setNextState()
+                    disclosureChangedRelay.accept(())
+                }
+                .disposed(by: rx.disposeBag)
+
             // Initial state: collapsed.
             applyDisclosureState()
         }
@@ -517,6 +574,11 @@ extension SidebarRuntimeObjectScopeViewController {
         }
 
         fileprivate static let disclosureAnimationDuration: TimeInterval = 0.2
+
+        /// The controls' 16 points and the room to the rows above and below.
+        private static let headerHeight: CGFloat = 22
+
+        private static let headerSpacing: CGFloat = 6
 
         /// Hide every child checkbox whose kind isn't in `kinds`. Called
         /// once by the parent VC at popover-open time so the row only
