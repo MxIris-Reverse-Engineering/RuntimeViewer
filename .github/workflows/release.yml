@@ -191,7 +191,10 @@ jobs:
 
       - name: Check that the private packages can be read
         # A token that lacks one of the repositories, or that the organization has not approved yet,
-        # otherwise only shows as a failed package resolution.
+        # otherwise only shows as a failed package resolution. Outside the checkout, whose configuration
+        # holds the job's own token as a header: `ls-remote` would send that one instead. SwiftPM's
+        # clones do not read that configuration.
+        working-directory: ${{ runner.temp }}
         env:
           GIT_TERMINAL_PROMPT: '0'
         run: |
