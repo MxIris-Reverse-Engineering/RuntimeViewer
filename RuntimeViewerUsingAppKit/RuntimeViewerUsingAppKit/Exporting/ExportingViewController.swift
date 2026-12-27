@@ -112,24 +112,25 @@ final class ExportingViewController: XiblessViewController<NSView> {
 
 extension Transition where ViewController: ExportingViewController {
     static func select(index: Int) -> Self {
-        Self(presentables: []) { windowController, viewController, options, completion in
+        Self(presentables: []) { context, completion in
+            let viewController = context.viewController
             viewController?.tabViewController.selectedTabViewItemIndex = index
             if let stepViewController = viewController?.tabViewController.tabViewItems[index].viewController as? (any ExportingStepViewController), let viewModel = stepViewController.viewModel {
                 viewController?.setupBinding(for: viewModel)
             }
-            completion?()
+            completion()
         }
     }
 
     static func set(_ presentables: [ViewPresentable]) -> Self {
-        Self(presentables: presentables) { windowController, viewController, options, completion in
-            guard let viewController = viewController ?? ((windowController as? NSWindowController)?.contentViewController as? ViewController) else {
-                completion?()
+        Self(presentables: presentables) { context, completion in
+            guard let viewController = context.viewController else {
+                completion()
                 return
             }
             viewController.tabViewController.tabViewItems.forEach { viewController.tabViewController.removeTabViewItem($0) }
             presentables.compactMap { $0.viewController }.forEach { viewController.tabViewController.addTabViewItem(NSTabViewItem(viewController: $0)) }
-            completion?()
+            completion()
         }
     }
 }

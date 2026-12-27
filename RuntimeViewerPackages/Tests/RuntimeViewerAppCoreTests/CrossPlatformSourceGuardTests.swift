@@ -60,7 +60,7 @@ struct CrossPlatformSourceGuardTests {
     @Test("the scan knows the modules and dependency keys it looks for, and reads every target")
     func scanKnowsWhatItLooksFor() throws {
         let packageScan = try Self.packageScan.get()
-        #expect(packageScan.macOSOnlyModuleNames.isSuperset(of: ["AppKit", "RxAppKit", "CocoaCoordinator", "RuntimeViewerHelperClient"]))
+        #expect(packageScan.macOSOnlyModuleNames.isSuperset(of: ["AppKit", "RxAppKit", "AppKitCoordinator", "RuntimeViewerHelperClient"]))
         #expect(try Self.macOSOnlyDependencyKeyNames.get().contains("mcpServerClient"))
         for targetName in Self.crossPlatformTargetNames {
             #expect(!packageScan.sourceFiles(inTargetNamed: targetName).isEmpty, "no sources read for \(targetName)")

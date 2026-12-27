@@ -105,7 +105,7 @@ final class InspectorRuntimeObjectCoordinator: ViewCoordinator<InspectorRuntimeO
         updateTabViewControllers(for: runtimeObject)
 
         if configurationChanged {
-            contextTrigger(.initial)
+            trigger(.initial)
         } else if let preferredIndex = preferredTabKind.flatMap({ newConfiguration.index(for: $0) }),
                   rootViewController.isViewLoaded,
                   rootViewController.selectedTabIndex != preferredIndex {

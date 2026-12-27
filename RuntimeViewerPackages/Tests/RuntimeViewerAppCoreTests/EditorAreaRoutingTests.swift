@@ -22,6 +22,20 @@ struct EditorAreaRoutingTests {
         return documentState
     }
 
+    // MARK: - Completion
+
+    @Test("a route that changed the document calls its completion once, after the route was sent")
+    func completionFollowsTheRoute() {
+        let documentState = documentShowingFirstObject()
+        var events: [String] = []
+        let subscription = documentState.routeSignal.emit(onNext: { _ in events.append("route") })
+        defer { subscription.dispose() }
+
+        documentState.selectionRouter.trigger(.newTab) { events.append("completion") }
+
+        #expect(events == ["route", "completion"])
+    }
+
     // MARK: - Opening
 
     @Test("opening in the focused tab records the object on that tab's history")

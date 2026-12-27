@@ -69,9 +69,9 @@ final class ExportingCompletionViewController: BaseViewController<ExportingCompl
 final class MockRouter<Route: Routable>: NSObject, Router {
     var triggeredRoutes: [Route] = []
 
-    func contextTrigger(_ route: Route, with options: TransitionOptions, completion: ContextPresentationHandler?) {
+    func trigger(_ route: Route, with options: TransitionOptions, completion: PresentationHandler?) {
         triggeredRoutes.append(route)
-        completion?(AppTransition.none())
+        completion?()
     }
 }
 

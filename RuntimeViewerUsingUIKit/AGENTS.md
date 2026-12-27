@@ -110,7 +110,7 @@ yourself**: change the history with a route, and the screen follows it.
   `ios-editor-tab-strip`): RuntimeViewerUI's `TabStripView`, set up by RuntimeViewerAppUI's
   `EditorTabStripAdapter` and measured by IDEKitCore's `EditorTabStripMetrics`. It shows by the Mac's rule —
   some pane has a second tab (`isTabBarHidden`) — and then every page's `additionalSafeAreaInsets.top` is
-  its height, which `ContentNavigationController` sets as pages are pushed or replaced (XCoordinator holds
+  its height, which `ContentNavigationController` sets as pages are pushed or replaced (UIKitCoordinator holds
   the navigation controller's delegate, so the controller overrides `pushViewController` and
   `setViewControllers` instead). **The strip is a subview of the content navigation controller's view,
   laid out under the navigation bar on screen**: its own, or the sidebar's while a collapsed split view

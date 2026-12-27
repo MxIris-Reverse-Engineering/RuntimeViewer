@@ -15,7 +15,7 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
         self.documentState = documentState
         super.init(windowController: .init(), initialRoute: nil)
         windowController.contentViewController = ExportingViewController(router: self)
-        contextTrigger(.initial)
+        trigger(.initial)
         loadAvailableImages()
     }
 
@@ -72,7 +72,7 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
                 exportingState.currentStep = .configuration
             case .configuration:
                 if exportingState.destinationURL == nil {
-                    contextTrigger(.directoryPicker)
+                    trigger(.directoryPicker)
                     return .none()
                 } else {
                     exportingState.currentStep = .progress
@@ -96,7 +96,7 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
             panel.beginSheetModal(for: rootWindowController.contentWindow) { [weak self, weak panel] result in
                 guard result == .OK, let self, let panel, let url = panel.url else { return }
                 exportingState.destinationURL = url
-                contextTrigger(.next)
+                trigger(.next)
             }
             return .none()
         }
