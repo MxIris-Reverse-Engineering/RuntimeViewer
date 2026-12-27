@@ -188,11 +188,11 @@ C1. **检查点：两端试迁通过（完成）** —— 依赖：步骤 2、3
    - 验收：全部包测试 → 退出码 0；试迁中发现的接口问题已改回 swift-coordinator 并重跑通过。到这里新库可以发 0.1.0
    - 证据：同步骤 1–3，用的是新库发布前最后一个代码提交。带三个私有 trait 的包测试编不过：没钉版本的私有依赖要求比锁定文件更新的 `MachOKit`，`next` 的锁定文件相同；留到步骤 4 更新依赖后再跑
 
-4. **改成按版本依赖** —— 改动地图标步骤 4 的各行
+4. **改成按版本依赖（完成）** —— 改动地图标步骤 4 的各行
    - 依赖：C1、swift-coordinator 0.1.0
    - 行为：干净检出不带本地路径也能解析和编译；命令行工具照常构建
    - 验收：`./UpdatePackagesScript.sh` 后三个 workspace 都解析到 0.1.0；重编 macOS 与 iOS scheme、`swift build` 命令行工具 → 退出码 0；五份 `Package.resolved` 里没有 `CocoaCoordinator` 与 `XCoordinator`
-   - 证据：
+   - 证据：三个 workspace 以「只认锁定文件」的方式解析到 0.1.0；`RuntimeViewer macOS`、`RuntimeViewer iOS`、`RuntimeViewer iOS Jailbroken`、`swift build` 命令行工具 → 退出码全为 0；锁定文件里没有两个旧库。带三个私有 trait 的包测试能编过，失败 7 条：5 条与 `next` 相同，2 条等后台索引超时，单独跑通过
 5. **文档（完成）** —— 改动地图标步骤 5 的一行
    - 依赖：步骤 4
    - 行为：agent 指令里的库名与约束和代码一致
@@ -201,10 +201,22 @@ C1. **检查点：两端试迁通过（完成）** —— 依赖：步骤 2、3
 
 ## 实测结果
 
-实现后填写。
+swift-coordinator 0.1.0，Xcode 27.2：
+
+| 验证 | 结果 |
+|---|---|
+| macOS、iOS、visionOS、越狱版、命令行工具编译 | 退出码全为 0 |
+| `RuntimeViewerAppUITests` | 345 条，5 条失败，与 `next` 相同 |
+| `RuntimeViewerAppCoreTests` | 1351 条；满载时有 2 到 5 条等后台索引超时，单独跑所在套件全部通过 |
+| 其余 6 个包测试目标 | 395 条全部通过 |
+| iPhone 模拟器（iOS 26.5、27.2）、iPad 模拟器 | 导航、侧滑返回、分栏收展、横竖屏、sheet 正常 |
+
+macOS 只看过欢迎窗口，主窗口与弹出层由用户过一遍。没有在真机上跑。
 
 ## 后续项
 
+- **换用 `SceneCoordinator`**：swift-coordinator 0.2.0 会在 UIKit 端提供管 `UIWindowScene` 的协调器，`SceneDelegate` 与 `FileController` 开新窗口的代码可以换过去。另起提案。
+- **等后台索引的测试满载时会超时**：`BackgroundWorkProcessActivityTests` 等 5 个套件的时限是 120 或 180 秒，全部测试并行、机器又忙时不够用。与换库无关。
 - **`SelectionRouter` 在路由没有改变任何东西时不调用 completion**：现状如此，没有调用方依赖它；新库的 `triggerAndWait` 遇到这种路由器会一直等。换库时不改行为，另行处理。
 
 ## 决策日志
@@ -218,3 +230,4 @@ C1. **检查点：两端试迁通过（完成）** —— 依赖：步骤 2、3
 | 2026-12-26 | 试迁用分支依赖 | 新库的功能分支已推送，按分支依赖在每台机器上都能直接编，不必在各台建本地路径链接 |
 | 2026-12-26 | Accepted | 用户批准，排在 swift-coordinator 的检查点 C1 之后开始；每步交给 subagent |
 | 2026-12-27 | 试迁通过 | 步骤 5 的文档随试迁一起改完；步骤 4 等新库 0.1.0 发布 |
+| 2026-12-27 | 锁定文件只换协调器库 | 更新脚本会连带升 30 多个无关依赖；混在一起，出了问题分不清来源 |
