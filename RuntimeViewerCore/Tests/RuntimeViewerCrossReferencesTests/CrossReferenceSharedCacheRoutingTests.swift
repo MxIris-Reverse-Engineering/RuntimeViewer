@@ -66,10 +66,8 @@ struct CrossReferenceSharedCacheRoutingTests {
         Declaration(RuntimeCrossReferences.SymbolicateCommand(addresses: [0x1000], imagePath: imagePath), .subjectImageOwner),
         Declaration(RuntimeCrossReferences.SymbolicateCommand(addresses: [0x1000], imagePath: nil), .servingEngine),
         Declaration(RuntimeCrossReferences.LocateSymbolCommand(name: "_objc_release"), .servingEngine),
-        // Listing an image's functions and disassembling one of them are the
-        // image's owner's work.
+        // Listing an image's functions is the image's owner's work.
         Declaration(RuntimeCrossReferences.FunctionsCommand(imagePath: imagePath, options: .init()), .subjectImageOwner),
-        Declaration(RuntimeCrossReferences.DisassembleCommand(function: .name("_objc_release"), imagePath: imagePath), .subjectImageOwner),
     ]
 
     @Test(

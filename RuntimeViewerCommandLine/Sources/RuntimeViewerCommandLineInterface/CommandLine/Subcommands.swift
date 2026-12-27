@@ -379,66 +379,6 @@ extension RuntimeViewerCommandLineTool {
         }
     }
 
-    public struct Disassemble: AsyncParsableCommand {
-        public static let configuration = CommandConfiguration(
-            abstract: "Print a function's annotated disassembly: Capstone's operands, addresses included, and a comment at the end of each line naming what a call or a branch reaches and every other address an instruction makes.",
-            discussion: """
-                Pick the function with --address, any unslid address in it, or with --name, its name as \
-                the image spells it (-[NSOperation start], _CFRelease, a mangled Swift name) or demangled — \
-                the whole name, not part of it. A function nothing names is headed with who calls it, which \
-                scans the whole image's code.
-                """,
-            shouldDisplay: RuntimeCrossReferences.isAvailable
-        )
-
-        @OptionGroup public var globalOptions: GlobalOptions
-
-        @Option(name: .long, help: ArgumentHelp("Image path or short name the function is in.", valueName: "image"))
-        public var image: String
-
-        @Option(name: .long, help: ArgumentHelp("An unslid address in the function, 0x… or decimal.", valueName: "address"))
-        public var address: String?
-
-        // A name may start with `-`: `-[NSOperation start]`.
-        @Option(name: .long, parsing: .unconditional, help: ArgumentHelp("The function's name, as its image spells it or demangled.", valueName: "name"))
-        public var name: String?
-
-        @Flag(name: .long, help: "Print the compact text: each line starts with the instruction's offset into the function (+0x1c) and no column is padded; a branch inside the function goes to its offset, and a message send's comment names the method alone. Every other name the aligned text prints stays.")
-        public var compact = false
-
-        public init() {}
-
-        public func validate() throws {
-            switch (address, name) {
-            case (nil, nil):
-                throw ValidationError("Pick the function with --address or --name.")
-            case (_?, _?):
-                throw ValidationError("Pick the function with --address or --name, not both.")
-            case (let address?, nil):
-                _ = try Symbolicate.parseAddress(address)
-            case (nil, _?):
-                break
-            }
-        }
-
-        var selection: RuntimeFunctionSelector {
-            get throws {
-                if let address { return .address(try Symbolicate.parseAddress(address)) }
-                return .name(name ?? "")
-            }
-        }
-
-        var command: DisassembleCommand {
-            get throws {
-                DisassembleCommand(source: globalOptions.source, image: imageArgument(image), function: try selection, textStyle: compact ? .compact : .aligned)
-            }
-        }
-
-        public func run() async throws {
-            try await CommandRunner(globalOptions: globalOptions).run(.disassemble(try command))
-        }
-    }
-
     public struct Specialize: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
             abstract: "Specialize a generic Swift type and print the resulting interface.",

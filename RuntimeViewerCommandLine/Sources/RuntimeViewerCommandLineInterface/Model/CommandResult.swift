@@ -20,7 +20,6 @@ public enum CommandResult: Codable, Sendable, Hashable {
     case crossReferences(CrossReferencesResult)
     case symbolications(SymbolicationsResult)
     case functionList(FunctionListResult)
-    case disassembly(DisassemblyResult)
     case sources(SourcesResult)
     case attached(AttachResult)
     case detached(DetachResult)
@@ -43,7 +42,6 @@ public enum CommandResult: Codable, Sendable, Hashable {
         case .crossReferences(let result): return result
         case .symbolications(let result): return result
         case .functionList(let result): return result
-        case .disassembly(let result): return result
         case .sources(let result): return result
         case .attached(let result): return result
         case .detached(let result): return result
@@ -456,17 +454,5 @@ public struct FunctionListResult: Codable, Sendable, Hashable {
         self.functions = functions
         self.matchedCount = matchedCount
         self.isComplete = isComplete
-    }
-}
-
-/// `disassemble`: the function's heading, as `functions` lists it, and its
-/// annotated disassembly.
-public struct DisassemblyResult: Codable, Sendable, Hashable {
-    public let function: RuntimeFunctionRow
-    public let text: String
-
-    public init(function: RuntimeFunctionRow, text: String) {
-        self.function = function
-        self.text = text
     }
 }

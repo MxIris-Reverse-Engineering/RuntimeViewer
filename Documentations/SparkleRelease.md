@@ -202,7 +202,7 @@ Things that bite when dispatching by hand:
 
   ```bash
   gh workflow run release.yml --ref next \
-      -f tag=v3.0.0-beta.5 -f ref=next -f create_release=false -f runner=self-hosted
+      -f tag=v3.0.0-beta.5 -f ref=next -f create_release=false
   ```
 
   Never combine a branch `ref` with `create_release=true`. `gh release create`
@@ -210,16 +210,26 @@ Things that bite when dispatching by hand:
   default branch; and a branch checkout is not a detached HEAD, so the appcast
   commit is pushed to that branch instead of going to `main` through a pull
   request. Publish from a pushed tag.
-- **Tag pushes run on the `xcode-27` GitHub image.** Only a dispatch can pick
-  `runner=self-hosted`. On 2026-12-15 that image left two jobs of the
-  open-source build unassigned until they were cancelled; if a tag push waits
-  the same way, dispatch the release to the self-hosted runner instead.
-- **The self-hosted runner is the maintainer's MacBook Pro** (`JHs-MacBook-Pro`),
-  registered to this repository with the labels `self-hosted` and
-  `rv-open-source`, installed in `~/actions-runner` and started at login as a
-  launchd agent (`./svc.sh status` there). The open-source build
-  (`open-source-build.yml`) runs on it on every push to `next`, so a release
-  dispatched to it may wait for that job; jobs queue while the MacBook sleeps.
+- **Releases run on the maintainer's Mac Studio Ultra**, a self-hosted runner
+  (`JHs-Mac-Studio-Ultra`) registered to this repository with the single label
+  `rv-release`, which only `release.yml` asks for. It is installed in
+  `~/actions-runner-runtimeviewer`, works in
+  `/Volumes/DerivedData/Agents.noindex/actions-runner/RuntimeViewer` and starts
+  at login as a launchd agent (`./svc.sh status` there). The archive takes 16
+  cores and does not wait in line with that Mac's other builds
+  (`QUEUED_BUILD_ALLOW_LOCAL`); a job queues while the Mac is off or nobody is
+  logged in.
+- **Fall back to GitHub's image by hand**: a tag push always asks for
+  `rv-release`, so cancel that run and dispatch the tag with
+  `-f runner=xcode-27`. A release took that image 65 to 110 minutes, and on
+  2026-12-15 it left two jobs unassigned until they were cancelled.
+- **The repository is public, so never let a workflow that runs for pull
+  requests use a self-hosted runner**: it would run a stranger's code as the
+  maintainer. Every run of an outside contributor needs an approval (Settings ›
+  Actions › General); read what its workflow files ask for before approving one.
+- **The open-source build has a runner of its own**, the maintainer's MacBook Pro
+  (`JHs-MacBook-Pro`, label `rv-open-source`, `~/actions-runner`).
+  `open-source-build.yml` runs on it on every push to `next`.
 - **On a self-hosted runner the Xcode switch is skipped** when `xcodebuild
   -version` already reports the wanted version. `setup-xcode` otherwise runs
   `sudo xcode-select -s` unconditionally, and without passwordless sudo the job

@@ -111,7 +111,7 @@ let package = Package(
         // take it with `--traits SwiftDisassembler`.
         .trait(
             name: "SwiftDisassembler",
-            description: "Builds cross references and disassembly on the private swift-disassembler package. Only official builds enable it."
+            description: "Builds cross references on the private swift-disassembler package. Only official builds enable it."
         ),
         // Off by default, so that the public sources resolve and build without
         // the private MachOKernelCache package. The official workspaces turn
@@ -161,9 +161,8 @@ let package = Package(
         // its accessor-thunk reader looks bound names up through, and 3.7.1
         // reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which
         // every stub of a binary linked for macOS 11 or earlier stays unnamed.
-        // 3.6.0 brought `MachODisassembly`, which the disassembler of the
-        // Functions and Disassemble commands came from; swift-disassembler,
-        // which holds it now, needs 3.8.0 as well. 3.4.0 was
+        // 3.6.0 brought `MachODisassembly`; swift-disassembler, which reads
+        // machine code for the cross references, needs 3.8.0 as well. 3.4.0 was
         // the first release that records the
         // functions whose address is taken (`recordsFunctionAddressReferences`)
         // and reads a reference slot whose address is built as that slot, which
@@ -246,8 +245,8 @@ let package = Package(
                 branch: "next"
             ),
         ),
-        // `CrossReferenceAnalysis` and `AnnotatedDisassembly`, which moved here
-        // out of MachOSwiftSection; private, so only the `SwiftDisassembler`
+        // `CrossReferenceAnalysis`, which moved here out of
+        // MachOSwiftSection; private, so only the `SwiftDisassembler`
         // trait reaches it, and SwiftPM resolves it for no other build. Follows
         // `main` until its first tag. It declares targets of the names the
         // removed MachOSwiftSection modules had, so it needs a MachOSwiftSection
@@ -453,7 +452,6 @@ let package = Package(
                 "RuntimeViewerCore",
                 // The analysis layer (`Analysis/`), compiled only with the trait.
                 .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
-                .product(name: "AnnotatedDisassembly", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
                 .product(name: "Demangling", package: "swift-demangling"),
                 .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
             ],
@@ -520,7 +518,6 @@ let package = Package(
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
                 .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
-                .product(name: "AnnotatedDisassembly", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
             ],
         ),
     ],

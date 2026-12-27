@@ -22,7 +22,6 @@ struct CrossReferenceWireFormatTests {
         (.crossReferenceSymbolicate, "crossReferenceSymbolicate"),
         (.crossReferenceLocateSymbol, "crossReferenceLocateSymbol"),
         (.crossReferenceFunctions, "crossReferenceFunctions"),
-        (.crossReferenceDisassemble, "crossReferenceDisassemble"),
     ]
 
     @Test("Command names are the documented strings")
@@ -43,11 +42,10 @@ struct CrossReferenceWireFormatTests {
         #expect(RuntimeCrossReferences.TypeReferencesCommand.commandName == RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName)
         #expect(RuntimeCrossReferences.TypeReferencesCommand.cancelsAcrossConnections)
         #expect(RuntimeCrossReferences.FunctionsCommand.commandName == RuntimeEngine.CommandName.crossReferenceFunctions.commandName)
-        #expect(RuntimeCrossReferences.DisassembleCommand.commandName == RuntimeEngine.CommandName.crossReferenceDisassemble.commandName)
     }
 
-    @Test("A function list request and a disassembly request survive a round trip")
-    func functionRequestsRoundTrip() throws {
+    @Test("A function list request survives a round trip")
+    func functionListRequestRoundTrips() throws {
         let functions = RuntimeCrossReferences.FunctionsCommand(
             imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
             options: RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", resultLimit: 20)
@@ -55,53 +53,9 @@ struct CrossReferenceWireFormatTests {
         let decodedFunctions = try roundTrip(functions)
         #expect(decodedFunctions.imagePath == functions.imagePath)
         #expect(decodedFunctions.options == functions.options)
-
-        for selector: RuntimeFunctionSelector in [.address(0x1_80BF_F334), .name("-[NSOperation start]")] {
-            let disassemble = RuntimeCrossReferences.DisassembleCommand(function: selector, imagePath: functions.imagePath)
-            let decodedDisassemble = try roundTrip(disassemble)
-            #expect(decodedDisassemble.function == selector)
-            #expect(decodedDisassemble.imagePath == disassemble.imagePath)
-        }
     }
 
-    @Test("A disassembly request's text style survives a round trip", arguments: [
-        (RuntimeDisassemblyTextStyle.aligned, "aligned"),
-        (.compact, "compact"),
-    ])
-    func theStyleRoundTrips(style: RuntimeDisassemblyTextStyle, wireName: String) throws {
-        let command = RuntimeCrossReferences.DisassembleCommand(
-            function: .name("-[NSOperation start]"),
-            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
-            style: style
-        )
-        let decoded = try roundTrip(command)
-        #expect(decoded.style == style)
-        #expect(decoded.function == command.function)
-        #expect(decoded.imagePath == command.imagePath)
-        // The raw values are the wire form.
-        #expect(try JSONEncoder().encode(style) == Data("\"\(wireName)\"".utf8))
-    }
-
-    @Test("A disassembly request from a peer that predates the text style decodes as aligned")
-    func aDisassembleCommandWithoutAStyleDecodesAsAligned() throws {
-        let command = RuntimeCrossReferences.DisassembleCommand(
-            function: .address(0x1_80BF_F334),
-            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
-            style: .compact
-        )
-        // What an earlier build sends: the same request without the field.
-        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(command)) as? [String: Any])
-        try #require(fields.removeValue(forKey: "style") != nil)
-        let earlierRequest = try JSONSerialization.data(withJSONObject: fields)
-
-        let decoded = try JSONDecoder().decode(RuntimeCrossReferences.DisassembleCommand.self, from: earlierRequest)
-
-        #expect(decoded.style == .aligned)
-        #expect(decoded.function == command.function)
-        #expect(decoded.imagePath == command.imagePath)
-    }
-
-    @Test("A function list and a disassembly survive a round trip, a context and every optional field included")
+    @Test("A function list survives a round trip, a context and every optional field included")
     func functionResultsRoundTrip() throws {
         let imagePath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
         let named = RuntimeFunctionRow(imagePath: imagePath, address: "0x180bff334", size: 1344, name: "-[NSOperation start]", nameSource: "symbol", displayName: "-[NSOperation start]", context: nil)
@@ -121,8 +75,6 @@ struct CrossReferenceWireFormatTests {
         #expect(named.imageName == "Foundation")
         let list = RuntimeFunctionList(functions: [named, unnamed], matchedCount: 2279, isComplete: false)
         #expect(try roundTrip(list) == list)
-        let disassembly = RuntimeFunctionDisassembly(function: unnamed, text: "0x180bcf260  Foundation  76 bytes  (no name; only called from -[NSOperation start])\n0x180bcf260  ret\n")
-        #expect(try roundTrip(disassembly) == disassembly)
     }
 
     @Test("A type references request survives a round trip")
@@ -216,8 +168,6 @@ struct CrossReferenceWireFormatTests {
             (.addressNeedsImage(address: 0x1880a1000), ["0x1880a1000", "image"]),
             (.targetNotFound("_nowhere"), ["_nowhere"]),
             (.ambiguousTarget("_twice", imagePaths: ["/usr/lib/libA.dylib", "/usr/lib/libB.dylib"]), ["_twice", "libA", "libB"]),
-            (.functionNameNotFound(name: "-[NSNothing nothing]", imagePath: "/usr/lib/libA.dylib"), ["-[NSNothing nothing]", "libA"]),
-            (.ambiguousFunctionName(name: "Foundation.Data.init(_:)", imagePath: "/usr/lib/libA.dylib", addresses: [0x3f00, 0x3f80]), ["Foundation.Data.init(_:)", "libA", "0x3f00", "0x3f80", "address"]),
             (.unavailableInThisBuild, ["build", "official releases"]),
         ]
         for (error, mentions) in errors {

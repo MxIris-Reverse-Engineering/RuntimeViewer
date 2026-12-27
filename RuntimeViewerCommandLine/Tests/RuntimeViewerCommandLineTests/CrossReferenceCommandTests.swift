@@ -18,13 +18,8 @@ struct CrossReferenceCommandTests {
         return CommandExecutor(sourceResolver: LocalSourceResolver(engine: try await TestLocalEngine.shared()))
     }
 
-    @Test("disassemble's text style arrived in protocol version 5; a version 4 host would drop it and print the aligned text")
-    func commandLineProtocolVersionAtLeastFive() {
-        #expect(CommandLineProtocol.version >= 5)
-    }
-
-    @Test("functions and disassemble parse their options; disassemble takes exactly one of --address and --name, and a name starting with a dash")
-    func functionsAndDisassembleParse() throws {
+    @Test("functions parses its options")
+    func functionsParses() throws {
         let functions = try RuntimeViewerCommandLineTool.Functions.parse(["--image", "Foundation", "--unnamed-only", "--matching", "NSOperation", "--limit", "20", "--json"])
         #expect(functions.image == "Foundation")
         #expect(functions.unnamedOnly)
@@ -33,27 +28,6 @@ struct CrossReferenceCommandTests {
         #expect(functions.globalOptions.json)
         #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Functions.parse(["--limit", "20"]) }
         #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Functions.parse(["--image", "Foundation", "--limit", "0"]) }
-
-        let byName = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--name", "-[NSOperation start]"])
-        #expect(try byName.selection == .name("-[NSOperation start]"))
-        let byAddress = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x180bff334"])
-        #expect(try byAddress.selection == .address(0x1_80BF_F334))
-        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation"]) }
-        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x10", "--name", "_objc_release"]) }
-        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "start"]) }
-        #expect(throws: (any Error).self) { try RuntimeViewerCommandLineTool.Disassemble.parse(["--name", "_objc_release"]) }
-    }
-
-    @Test("disassemble --compact asks for the compact text; without it the command asks for the aligned text")
-    func disassembleCompactParses() throws {
-        let compact = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--name", "-[NSOperation start]", "--compact"])
-        #expect(compact.compact)
-        #expect(try compact.command == DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: .compact))
-
-        let aligned = try RuntimeViewerCommandLineTool.Disassemble.parse(["--image", "Foundation", "--address", "0x180bff334"])
-        #expect(!aligned.compact)
-        #expect(try aligned.command == DisassembleCommand(image: "Foundation", function: .address(0x1_80BF_F334)))
-        #expect(try aligned.command.textStyle == .aligned)
     }
 
     @Test("A function list prints its columns in address order, and its JSON rows the fields RuntimeFunctionRow spells", .enabled(if: RuntimeCrossReferences.isAvailable))
@@ -88,96 +62,14 @@ struct CrossReferenceCommandTests {
         #expect(document["isComplete"] as? Bool == false)
     }
 
-    @Test("A function picked by name prints its annotated text as the engine gave it; an address picks the same function", .enabled(if: RuntimeCrossReferences.isAvailable))
-    func disassembleByNameAndByAddress() async throws {
-        let executor = try await executor()
-        let result = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"))))
-        guard case .disassembly(let disassembly) = result else {
-            Issue.record("expected a disassembly, got \(result)")
-            return
-        }
-        #expect(disassembly.function.name == "_objc_storeStrong")
-        #expect(disassembly.function.nameSource == "symbol")
-        #expect(disassembly.text.hasPrefix("_objc_storeStrong  libobjc.A.dylib  \(disassembly.function.address)  \(disassembly.function.size) bytes  (symbol)\n"))
-        let rendered = TextRenderer.render(result).output
-        #expect(rendered.hasPrefix(disassembly.text) && rendered.hasSuffix("\n") && !rendered.hasSuffix("\n\n"))
-
-        let address = try #require(UInt64(disassembly.function.address.dropFirst(2), radix: 16))
-        let byAddress = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .address(address + 4))))
-        #expect(byAddress == result)
-
-        let document = try #require(try JSONSerialization.jsonObject(with: Data(JSONRenderer.render(result).utf8)) as? [String: Any])
-        #expect(document["text"] as? String == disassembly.text)
-        #expect((document["function"] as? [String: Any])?["address"] as? String == disassembly.function.address)
-    }
-
-    @Test("A compact disassemble prints the engine's compact text for the function, the aligned text's header first", .enabled(if: RuntimeCrossReferences.isAvailable))
-    func disassembleCompactPrintsTheEnginesCompactText() async throws {
-        let executor = try await executor()
-        let compactResult = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"), textStyle: .compact)))
-        let alignedResult = try await executor.execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_objc_storeStrong"))))
-        guard case .disassembly(let compact) = compactResult, case .disassembly(let aligned) = alignedResult else {
-            Issue.record("expected two disassemblies, got \(compactResult) and \(alignedResult)")
-            return
-        }
-        let engine = try await TestLocalEngine.shared()
-        let expected = try await engine.disassembly(of: .name("_objc_storeStrong"), inImageAt: Self.libobjcPath, style: .compact)
-        #expect(compact.text == expected.text)
-        #expect(compact.function == aligned.function)
-        #expect(compact.text != aligned.text)
-        let compactLines = compact.text.split(separator: "\n", omittingEmptySubsequences: false)
-        let alignedLines = aligned.text.split(separator: "\n", omittingEmptySubsequences: false)
-        #expect(compactLines.first == alignedLines.first)
-        #expect(compactLines.dropFirst().first?.hasPrefix("+0x0 ") == true)
-    }
-
-    @Test("A name no function of the image has is targetNotFound", .enabled(if: RuntimeCrossReferences.isAvailable))
-    func disassembleUnknownNameFails() async throws {
+    @Test("functions needs an image: an empty one is invalidArgument, not the first loaded image", .enabled(if: RuntimeCrossReferences.isAvailable))
+    func functionsRejectsAnEmptyImage() async throws {
         do {
-            _ = try await executor().execute(.disassemble(DisassembleCommand(image: Self.libobjcPath, function: .name("_NoSuchFunctionAnywhereAtAll"))))
-            Issue.record("a name nothing has resolved")
-        } catch let failure as CommandFailure {
-            #expect(failure.code == .targetNotFound)
-            #expect(failure.message.contains("_NoSuchFunctionAnywhereAtAll"))
-        }
-    }
-
-    @Test("A name several functions of the image share is invalidArgument, and the message points at --address", .enabled(if: RuntimeCrossReferences.isAvailable))
-    func disassembleSharedNameFails() async throws {
-        // libobjc's names are all distinct; Swift overloads print alike.
-        // Resolving the image loads it, so the shared engine stays out.
-        let concurrencyPath = "/usr/lib/swift/libswift_Concurrency.dylib"
-        RuntimeCrossReferences.install()
-        let engine = RuntimeEngine(source: .local, engineID: "RuntimeViewerCommandLineTests.sharedFunctionName")
-        try await engine.connect()
-        let list = try await engine.functions(inImageAt: concurrencyPath)
-        let rowsByDisplayName = Dictionary(grouping: list.functions.filter { $0.displayName != nil }, by: { $0.displayName! })
-        let sharedName = try #require(rowsByDisplayName.filter { $0.value.count > 1 }.keys.min())
-        let executor = CommandExecutor(sourceResolver: LocalSourceResolver(engine: engine))
-        do {
-            _ = try await executor.execute(.disassemble(DisassembleCommand(image: concurrencyPath, function: .name(sharedName))))
-            Issue.record("a name several functions share resolved")
+            _ = try await executor().execute(.functions(FunctionsCommand(image: "", limit: 1)))
+            Issue.record("functions resolved an empty image")
         } catch let failure as CommandFailure {
             #expect(failure.code == .invalidArgument)
-            #expect(failure.message.hasSuffix(" Pass --address."))
-        }
-    }
-
-    @Test("functions and disassemble need an image: an empty one is invalidArgument, not the first loaded image", .enabled(if: RuntimeCrossReferences.isAvailable))
-    func functionCommandsRejectAnEmptyImage() async throws {
-        let executor = try await executor()
-        let commands: [Command] = [
-            .functions(FunctionsCommand(image: "", limit: 1)),
-            .disassemble(DisassembleCommand(image: "", function: .name("_objc_storeStrong"))),
-        ]
-        for command in commands {
-            do {
-                _ = try await executor.execute(command)
-                Issue.record("\(command) resolved an empty image")
-            } catch let failure as CommandFailure {
-                #expect(failure.code == .invalidArgument)
-                #expect(failure.message.contains("--image"))
-            }
+            #expect(failure.message.contains("--image"))
         }
     }
 

@@ -5,7 +5,7 @@ import RuntimeViewerCrossReferences
 import Testing
 @testable import RuntimeViewerCommandLineInterface
 
-/// The six cross-reference subcommands in the two builds: an official build
+/// The five cross-reference subcommands in the two builds: an official build
 /// lists them in its help, a build from the public sources leaves them out
 /// and fails each one with `crossReferencesUnavailable` (proposal
 /// `cross-references-official-builds-only`).
@@ -17,10 +17,9 @@ struct CrossReferenceAvailabilityCommandTests {
         RuntimeViewerCommandLineTool.References.self,
         RuntimeViewerCommandLineTool.Symbolicate.self,
         RuntimeViewerCommandLineTool.Functions.self,
-        RuntimeViewerCommandLineTool.Disassemble.self,
     ]
 
-    private static let crossReferenceSubcommandNames = ["callers", "callees", "references", "symbolicate", "functions", "disassemble"]
+    private static let crossReferenceSubcommandNames = ["callers", "callees", "references", "symbolicate", "functions"]
 
     /// The first word of every line of the root help's subcommand list.
     private static func listedSubcommandNames() -> Set<String> {
@@ -32,7 +31,7 @@ struct CrossReferenceAvailabilityCommandTests {
         })
     }
 
-    @Test("A build without the analysis leaves the six cross-reference subcommands out of the help, and keeps the others", .enabled(if: !RuntimeCrossReferences.isAvailable))
+    @Test("A build without the analysis leaves the five cross-reference subcommands out of the help, and keeps the others", .enabled(if: !RuntimeCrossReferences.isAvailable))
     func crossReferenceSubcommandsAreHiddenFromHelpWhenUnavailable() {
         #expect(Self.crossReferenceSubcommandNames == Self.crossReferenceSubcommands.map { $0._commandName })
         for subcommand in Self.crossReferenceSubcommands {
@@ -43,7 +42,7 @@ struct CrossReferenceAvailabilityCommandTests {
         #expect(listed.isSuperset(of: ["interface", "members", "export", "sources"]), "listed: \(listed.sorted())")
     }
 
-    @Test("An official build lists the six cross-reference subcommands in its help", .enabled(if: RuntimeCrossReferences.isAvailable))
+    @Test("An official build lists the five cross-reference subcommands in its help", .enabled(if: RuntimeCrossReferences.isAvailable))
     func crossReferenceSubcommandsAreListedInOfficialBuilds() {
         for subcommand in Self.crossReferenceSubcommands {
             #expect(subcommand.configuration.shouldDisplay, "\(subcommand._commandName) is hidden")
@@ -65,7 +64,6 @@ struct CrossReferenceAvailabilityCommandTests {
             .typeReferences(TypeReferencesCommand(typeName: "NSView")),
             .symbolicate(SymbolicateCommand(addresses: [0x10], image: TestLocalEngine.libobjcPath)),
             .functions(FunctionsCommand(image: TestLocalEngine.libobjcPath, limit: 1)),
-            .disassemble(DisassembleCommand(image: "", function: .name("_objc_storeStrong"))),
         ]
         for command in commands {
             do {

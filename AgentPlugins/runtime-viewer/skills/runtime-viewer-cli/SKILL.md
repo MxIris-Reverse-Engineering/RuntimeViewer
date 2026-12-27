@@ -5,10 +5,9 @@ description: >-
   runtime or this Mac's DriverKit / Kernel / ExclaveKit cache — this Mac, Mac Catalyst, DriverKit,
   Kernel, ExclaveKit (official releases), an attached process, a Bonjour peer — with
   runtime-viewer-cli, RuntimeViewer's command-line tool: images, types, search, interface, members,
-  specialize, export, callers, callees, references, symbolicate, functions, disassemble, sources,
+  specialize, export, callers, callees, references, symbolicate, functions, sources,
   attach and its background host. Read before running it. Triggers on runtime-viewer-cli,
-  RuntimeViewer CLI, "export this framework's headers", "who calls this method", "disassemble this
-  method".
+  RuntimeViewer CLI, "export this framework's headers", "who calls this method".
 ---
 
 # runtime-viewer-cli
@@ -71,7 +70,6 @@ flag. For the `host` subcommands write `runtime-viewer-cli host <subcommand> --h
 | Who uses a class or a Swift type | `references <type> [--image <image>] [--scope image\|indexed] [--limit <n>]` |
 | What an address is: a function and the offset into it, a stub, a slot, a string | `symbolicate <address>... [--image <image>]` |
 | An image's functions, named or not; who calls one nothing names | `functions --image <image> [--unnamed-only] [--matching <text>] [--limit <n>]` |
-| A function's code, every address named in a comment | `disassemble --image <image> (--address <address> \| --name <name>) [--compact]` |
 | A running process as a source | `attach <pid \| name>`, later `detach` (§6) |
 | The background host | `host [status]`, `host stop`, `host restart`, `host run` (§5) |
 
@@ -102,7 +100,7 @@ addresses and the same fields as the MCP tools; `isComplete: false` means `--lim
 result short. A file source, `--source driverkit`, `--source kernel` or `--source exclavekit` cannot
 answer (`crossReferencesUnavailable`).
 
-**`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` exist in
+**`callers`, `callees`, `references`, `symbolicate` and `functions` exist in
 official builds only** — the tool inside a released app. A tool built from the public sources
 leaves them out of `--help` and fails every one of them with `crossReferencesUnavailable`
 (*This build of RuntimeViewer does not include cross references; official releases do.*). The
@@ -116,46 +114,17 @@ runtime-viewer-cli callees _objc_storeStrong --image libobjc --include-runtime
 runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
 ```
 
-`functions` and `disassemble` print a Swift name demangled with its module, and a C name with its
+`functions` prints a Swift name demangled with its module, and a C name with its
 leading underscore — unlike `callers` / `callees`, which drop it. When nothing matches,
-`functions` prints `No functions matched in <image>.`; each reports its count on stderr. Both need
-`--image`; the image need not be indexed. A function nothing names is listed and headed with
+it prints `No functions matched in <image>.`; it reports its count on stderr. It needs
+`--image`; the image need not be indexed. A function nothing names is listed with
 who calls it and where its address is taken (`(only called from …)`, `(no caller found)`),
-which takes a scan of the whole image. `--name` must equal the whole name, as spelled
-(`-[NSOperation start]`, `_CFRelease`, `_$s…`; a Swift name rebuilt from metadata is `$s…`) or demangled; a name several functions share fails
-with their addresses — use `--address`, any address inside the function. `--matching` is a
-case-sensitive substring of the printed name.
+which takes a scan of the whole image. `--matching` is a case-sensitive substring of the
+printed name.
 
 ```bash
 runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
-runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
-runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' --compact
 ```
-
-`disassemble --compact` prints the same heading and every name but a repeated selector stub's, in about 30% fewer characters. Use it for a long
-function, or whenever the text is for you to read rather than for a person to line up against
-IDA. What changes, and nothing else does:
-
-- Each line starts with the instruction's **offset into the function** (`+0x1c`, the first one
-  `+0x0`) instead of its address; the heading's start address plus the offset is the address
-  `callers`, `symbolicate` and the default layout print. No column is padded.
-- A branch to an instruction of the function is written as that offset (`cbz x0, +0x40`,
-  `b.eq +0x468`) — the only operand rewritten. A target outside the function keeps its address,
-  which `disassemble --address` and `symbolicate` take as it is, with its name in the comment.
-- A message send's comment names the method alone (`bl 0x18800edd0 ; -[NSOperation isReady]`),
-  without the `_objc_msgSend$isReady` stub the default layout puts before it; a send nothing
-  recognized keeps the stub's name.
-
-```text
-+0x6c tbnz w0, #0, +0xb0
-+0x7c ldr x20, [x8, #0x9f8] ; class NSString (GOT slot)
-+0x8c bl 0x180d82f80 ; __NSMethodExceptionProem
-```
-
-`--compact` goes with `--json`: the result's `text` is the compact text.
-The MCP tool `Disassemble` takes the same choice as `compact: true`. A source running an older
-RuntimeViewer (a process attached before an update, an older Bonjour peer) answers with the
-default layout instead.
 
 ## 2. How names resolve
 
@@ -328,7 +297,7 @@ start costs a few seconds of indexing.
   answer — so it is a real upper bound for a script.
 - When the connection drops, a read-only command is retried once; `export`, `attach` and
   `detach` never are.
-- Current protocol version is 8 (adding `--source exclavekit`). A standalone host speaking a
+- Current protocol version is 9 (`disassemble` taken out). A standalone host speaking a
   different protocol version is replaced automatically. An app that does is an error: update the app
   or the tool.
 

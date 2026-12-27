@@ -365,10 +365,9 @@ final class CrossReferenceSession: Sendable {
     }
 
     /// What `work` returns, run on the session's queue like an image scan:
-    /// the function list and a disassembly scan a whole image for the
-    /// contexts of the functions nothing names, which on the Swift
-    /// concurrency pool would hold a thread the engine's other work is
-    /// waiting for. Not shared with another query, and run to its end once
+    /// the function list scans a whole image for the contexts of the
+    /// functions nothing names, which on the Swift concurrency pool would
+    /// hold a thread the engine's other work is waiting for. Not shared with another query, and run to its end once
     /// started.
     func perform<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
         try await withCheckedThrowingContinuation { continuation in

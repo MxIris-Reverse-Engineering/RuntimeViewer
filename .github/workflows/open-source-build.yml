@@ -19,8 +19,7 @@ jobs:
   build:
     # A self-hosted runner on the maintainer's MacBook Pro (macOS 27, Xcode 27.2), registered to
     # this repository with the label rv-open-source, which no other workflow asks for. GitHub's
-    # xcode-27 image, which release.yml defaults to, left this job unassigned twice on 2026-12-15
-    # until it was cancelled. A job queues while the MacBook is asleep or away.
+    # xcode-27 image left this job unassigned twice on 2026-12-15 until it was cancelled. A job queues while the MacBook is asleep or away.
     runs-on: [self-hosted, rv-open-source]
     permissions:
       contents: read

@@ -321,22 +321,4 @@ struct MCPBridgeProtocolCodableTests {
         #expect(decoded.note == original.note)
         #expect(decoded.error == nil)
     }
-
-    // MARK: - MCPDisassembleResponse
-
-    @Test("MCPDisassembleResponse Codable round-trip")
-    func disassembleResponseCodable() throws {
-        let text = "_objc_storeStrong  libobjc.A  0x180000000  96 bytes  (symbol)\n0x180000000  ret\n"
-        let original = MCPDisassembleResponse(RuntimeFunctionDisassembly(
-            function: RuntimeFunctionRow(imagePath: "/usr/lib/libobjc.A.dylib", address: "0x180000000", size: 96, name: "_objc_storeStrong", nameSource: "symbol", displayName: "_objc_storeStrong", context: nil),
-            text: text
-        ))
-        let data = try JSONEncoder().encode(original)
-        let decoded = try JSONDecoder().decode(MCPDisassembleResponse.self, from: data)
-        #expect(decoded.function.address == "0x180000000")
-        #expect(decoded.function.size == 96)
-        #expect(decoded.function.displayName == "_objc_storeStrong")
-        #expect(decoded.text == text)
-        #expect(decoded.error == nil)
-    }
 }

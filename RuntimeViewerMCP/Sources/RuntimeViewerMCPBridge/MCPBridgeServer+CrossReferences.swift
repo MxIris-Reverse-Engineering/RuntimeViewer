@@ -5,8 +5,8 @@ import SwiftMCP
 
 // MARK: - Cross Reference Tools
 
-/// The Callers, Callees, TypeReferences, Symbolicate, Functions and
-/// Disassemble tools. They live in an extension of their own so that only a
+/// The Callers, Callees, TypeReferences, Symbolicate and Functions tools.
+/// They live in an extension of their own so that only a
 /// build with the cross-reference analysis offers them:
 /// ``registerCrossReferenceToolsIfAvailable()`` installs them when
 /// `RuntimeCrossReferences.isAvailable`, and a build from the public sources
@@ -108,7 +108,7 @@ extension MCPBridgeServer {
     // MARK: - Function Tools
 
     /// Lists an image's functions in address order, read from its arm64 machine code: where each starts, its size, what names it and where the name came from — symbol (the symbol table or the export trie), objc (an Objective-C method list) or swift (Swift metadata). A function nothing names has a context instead of a name: the functions that call it and the functions that take its address, found in its own image, which takes a scan of the whole image's code.
-    /// A Swift name is spelled demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: without limit the first 200 are listed, with isComplete false and a note giving how many matched when there are more — narrow the list with nameContains or unnamedOnly, or raise limit. Pass an address or a displayName to disassemble.
+    /// A Swift name is spelled demangled with its module, a C symbol with its leading underscore. A framework has tens of thousands of functions: without limit the first 200 are listed, with isComplete false and a note giving how many matched when there are more — narrow the list with nameContains or unnamedOnly, or raise limit.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter imagePath: Full path of the image to list. Give it or imageName.
     /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
@@ -132,35 +132,6 @@ extension MCPBridgeServer {
             note: note,
             error: nil
         )
-    }
-
-    /// Disassembles one function of an image, read from its arm64 machine code, into annotated text.
-    /// The first line is the heading: the function's name, its image, start address, size and where the name came from. A function nothing names is headed by its address, image and size and by who calls it or where its address is taken — (no name; only called from -[NSCache initWithName:]), (no name; address taken in -[NSOperation start]). Then one line per instruction: address, mnemonic, operands.
-    /// The operands stay as Capstone prints them, every address included; names go into a comment after ';' at the end of the line. A call's or a branch's target is named first: a function's name, or name+0x10 inside it, or the function a stub leads to. A branch inside this function, or into a function nothing names, adds no comment: its address, which can be passed back as address, is in the operands. Every other address an instruction makes — a class, a selector, a string, a pointer slot, a variable — is explained in the comment too, as is an Objective-C message send's method. Data inside the code prints as .long.
-    /// Pass compact true for a text about 30% shorter that keeps every name but a repeated selector stub's: each line starts with the instruction's offset into the function (+0x1c) instead of its address, no column is padded, a branch inside the function goes to its offset, and a message send's comment names the method without repeating the stub's name. An offset is not an address: to pass one back as address, add it to the heading's start.
-    /// - Parameter windowIdentifier: The window identifier obtained from listWindows
-    /// - Parameter imagePath: Full path of the image the function is in. Give it or imageName.
-    /// - Parameter imageName: Short name of that image (Foundation, libobjc.A). Give it or imagePath.
-    /// - Parameter address: An unslid address anywhere in the function, hexadecimal (0x…). Give it or name, not both.
-    /// - Parameter name: The function's whole name, equal to it as the image spells it (-[NSOperation start], _CFRelease, a mangled Swift name) or as it prints demangled (Foundation.Data.init(_:)) — containing it is not enough. When several functions share the name, the error lists their addresses: pick one with address. Give it or address, not both.
-    /// - Parameter compact: Print the compact text: each line starts with the instruction's offset into the function (+0x1c), one space between the fields, a branch inside the function goes to its offset and a target outside it keeps its address, and a message send's comment names the method alone. Every other name the aligned text prints stays. False when not given.
-    @MCPTool(name: "Disassemble", hints: [.readOnly])
-    func disassemble(windowIdentifier: String, imagePath: String? = nil, imageName: String? = nil, address: String? = nil, name: String? = nil, compact: Bool? = nil) async throws -> MCPDisassembleResponse {
-        let engine = try await documentProvider.documentContext(forIdentifier: windowIdentifier).runtimeEngine
-        let selector: RuntimeFunctionSelector
-        switch (address, name) {
-        case (let address?, nil):
-            selector = .address(try Self.parseAddress(address))
-        case (nil, let name?):
-            selector = .name(name)
-        case (nil, nil):
-            throw MCPBridgeError.operationFailed("Pick the function with address or name.")
-        case (_?, _?):
-            throw MCPBridgeError.operationFailed("Pick the function with address or name, not both.")
-        }
-        let functionImagePath = try await functionImagePath(imagePath: imagePath, imageName: imageName, engine: engine)
-        let style: RuntimeDisassemblyTextStyle = compact == true ? .compact : .aligned
-        return MCPDisassembleResponse(try await engine.disassembly(of: selector, inImageAt: functionImagePath, style: style))
     }
 
     /// The one image a function tool names, loaded.

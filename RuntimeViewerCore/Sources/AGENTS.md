@@ -110,7 +110,7 @@ daemon's request protocols, its mach service name and the protocol version.
 
 `RuntimeViewerCrossReferences`: the commands and the engine interface at the root, the wire types in
 `Models/`, scanning and querying in `Analysis/`. **Only `Analysis/` may import swift-disassembler's
-`CrossReferenceAnalysis` or `AnnotatedDisassembly`**, and each of its files is wrapped whole in
+`CrossReferenceAnalysis`**, and each of its files is wrapped whole in
 `#if SwiftDisassembler`: the package's trait of that name, off by default, is what official builds turn on,
 and the public sources must build without it. Everything else in the module compiles in both builds —
 the wire types, the command structs (the request's wire format), the client methods, `install()`, and the

@@ -51,13 +51,11 @@ runtime-viewer-cli --help
 | `references <type-name>` | Lists the code that uses an Objective-C class or a Swift struct, enum or class. |
 | `symbolicate <addresses>...` | Says what each address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
 | `functions --image <image>` | Lists an image's functions in address order, with their size and name — or, for a function nothing names, who calls it. |
-| `disassemble --image <image> (--address <address> \| --name <name>) [--compact]` | Prints a function's annotated disassembly. |
 | `sources [--wait <seconds>]` | Lists the sources the tool can reach and the selector for each. |
 | `attach <target>` / `detach [<target>]` | Attaches to a running process to make it a source, or drops one. |
 | `host [status]`, `host stop`, `host restart`, `host run` | Manages the background host; see [The Background Host](#the-background-host). |
 
-`callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble` are in the official
-releases only. The tool in a copy of Runtime Viewer built from the public sources leaves them out of its
+`callers`, `callees`, `references`, `symbolicate` and `functions` are in the official releases only. The tool in a copy of Runtime Viewer built from the public sources leaves them out of its
 help, and fails them with `crossReferencesUnavailable` and the message *This build of RuntimeViewer does
 not include cross references; official releases do.* Whether a call succeeds depends on the copy that
 answers it: the running app, or else the background host the tool starts from itself.
@@ -197,51 +195,23 @@ runtime-viewer-cli symbolicate 0x18a403a08 --image AppKit
 
 Quote a target that contains spaces, brackets or other characters your shell treats specially.
 
-## Functions and Disassembly
+## An Image's Functions
 
 `functions` lists the functions of the image `--image` names, in address order: where each starts,
 its size, where its name came from — `symbol` (the symbol table), `objc` (an Objective-C method
 list), `swift` (Swift metadata) or `-` (nothing) — and the name. A function nothing names shows who
 calls it and where its address is taken instead, such as `(only called from -[NSCache initWithName:])`.
 
-`disassemble` prints one function, decoded instruction by instruction, its operands as Capstone prints
-them — a call's or a branch's target included, as an address. A comment at the end of each line names
-what a call or a branch reaches, then every other address an instruction uses — a class, a
-selector, a string, a variable.
-
 ```bash
 runtime-viewer-cli functions --image Foundation --matching 'NSOperation '
 runtime-viewer-cli functions --image Foundation --unnamed-only --limit 20
-runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]'
-runtime-viewer-cli disassemble --image Foundation --address 0x180bcf260
-runtime-viewer-cli disassemble --image Foundation --name '-[NSOperation start]' --compact
 ```
 
 - `--matching <text>` keeps the named functions whose name, as printed, contains the text; the case
   must match.
 - `--unnamed-only` lists only the functions nothing names. Finding who calls them reads the whole
   image's code, which takes a few seconds for a large framework.
-- `--name` must equal the function's whole name, as the image spells it (`-[NSOperation start]`,
-  `_CFRelease`) or demangled (`Foundation.Data.init(_:)`). When several functions share the name, the
-  error lists their addresses: pick one with `--address`, which takes any address inside the function.
 - Names here keep a C function's leading underscore and print a Swift name with its module.
-- `--compact` prints the same heading and the same names in about 30% fewer characters — for a
-  long function, or text handed to an agent. Each line starts with the instruction's offset into
-  the function (`+0x1c`) instead of its address, and no column is padded. A branch to an
-  instruction of the function goes to that offset (`cbz x0, +0x40`); a target outside it keeps
-  its address, with its name in the comment. A message send's comment names the method alone
-  (`-[NSOperation isReady]`), without the `_objc_msgSend$isReady` stub before it. With `--json`, the
-  `text` field holds the compact text.
-
-  ```text
-  +0x34 cbz x0, +0x40
-  +0x38 add x8, sp, #0x30
-  +0x3c bl 0x1900375a0 ; -[NSView _transformToView:]
-  +0x40 ldp q0, q1, [sp, #0x30]
-  ```
-
-  A source running an older RuntimeViewer — a process attached before an update, a Bonjour peer
-  on an older version — answers with the default layout rather than an error.
 
 ## Exporting an Image
 
@@ -454,8 +424,7 @@ An installed plugin picks up a new revision only when its version changes. To up
   available through `--source driverkit`, and in official releases this Mac's active boot kernelcache
   (`--source kernel`) and ExclaveKit dyld shared cache on Exclave-capable Macs (`--source exclavekit`)
   are available too — all without cross references.
-- *The tool and the app must speak the same protocol.* The current protocol version is 8 (adding
-  `--source exclavekit`). When the app that answers speaks another
+- *The tool and the app must speak the same protocol.* The current protocol version is 9. When the app that answers speaks another
   protocol version, commands fail with `internalError` and a message that says so; update the app, or
   use the tool inside it. A background host that speaks another protocol version is replaced on its
   own, unless you pass `--no-spawn`.

@@ -44,8 +44,6 @@ public enum TextRenderer {
             return render(result)
         case .functionList(let result):
             return render(result)
-        case .disassembly(let result):
-            return RenderedOutput(output: terminated(result.text))
         case .sources(let result):
             return render(result)
         case .attached(let result):

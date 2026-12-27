@@ -368,9 +368,8 @@ single-row symbol table in one allocation, which MachOSwiftSection's compact sym
 `Documentations/Evolutions/0127-index-memory-slimming.md`). `3.7.2` answers the slots an `LC_DYLD_INFO` rebase
 stream rebases. `3.7.0` added `DependencyTraversal.directAndReexported`, which its accessor-thunk reader looks bound
 names up through, and `3.7.1` reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which every stub of a
-binary linked for macOS 11 or earlier stays unnamed. `3.6.0` was the first release with `MachODisassembly`,
-which the `Functions` / `Disassemble` engine commands, CLI subcommands and MCP tools decode a function with
-(through swift-disassembler now, which needs `3.8.0` too); `3.5.0` added nothing this app uses. `3.4.0` was the first that records functions
+binary linked for macOS 11 or earlier stays unnamed. `3.6.0` was the first release with `MachODisassembly`
+(swift-disassembler needs `3.8.0` too); `3.5.0` added nothing this app uses. `3.4.0` was the first that records functions
 whose address is taken, which MachOSwiftSection `0.28.0` and MachOObjCSection `0.10.102` require (on `3.3.0`
 selector references go unrecognised). `3.3.0` was the first that says where a C++ signature spells each named
 type (`CPlusPlusSymbolName.parameterTypeReferences`), which the C++ interface prints as class names, and that
@@ -381,8 +380,8 @@ libc++ listed a `std::exception` of its own with members at string-table indexes
 `CPlusPlusClassIndexStore`, the C++ classes, vtables and slot names the C++ section reads, and `3.0.0` the
 scope tree, the floor MachOSwiftSection and MachOObjCSection require.
 swift-disassembler (`MxIris-Reverse-Engineering`, private) follows `branch: "main"` in `RuntimeViewerCore` until
-its first tag, and only the `SwiftDisassembler` trait reaches it: it holds `CrossReferenceAnalysis` and
-`AnnotatedDisassembly`, which moved there out of MachOSwiftSection, and declares targets of the names the
+its first tag, and only the `SwiftDisassembler` trait reaches it: it holds `CrossReferenceAnalysis`,
+which moved there out of MachOSwiftSection, and declares targets of the names the
 removed modules had, so it needs a MachOSwiftSection `next` from after their removal. MachOKernelCache
 (`MxIris-Reverse-Engineering`, private) likewise follows `branch: "main"` in `RuntimeViewerCore` until its
 first tag, behind the independent `MachOKernelCache` trait: it unpacks Apple kernelcaches (`IMG4` / `IM4P` /
@@ -479,10 +478,9 @@ The project uses three Swift Package Manager packages:
   see *Injection commands* below
 - `RuntimeViewerCrossReferences` — cross references (callers, callees and type references) read
   from arm64 machine code, as a RuntimeEngine command extension over swift-disassembler's
-  `CrossReferenceAnalysis` (the disassembly command over its `AnnotatedDisassembly`, which a file
-  disassembling imports beside it): the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
-  …), its ten commands (the three queries, preparation, symbolication, symbol lookup, function list,
-  disassembly) and the engine-side on-demand scan. **Two layers**: the wire types, commands, client methods
+  `CrossReferenceAnalysis`: the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
+  …), its nine commands (the three queries, preparation, symbolication, symbol lookup, function list)
+  and the engine-side on-demand scan. **Two layers**: the wire types, commands, client methods
   and `install()` always compile; `Analysis/` and the commands' `perform(on:)` compile only under the
   `SwiftDisassembler` trait (*Official and open-source builds* above). `RuntimeCrossReferences.isAvailable`
   says which build this is, and every entry the app, CLI and MCP offer reads it. Same obligation as the

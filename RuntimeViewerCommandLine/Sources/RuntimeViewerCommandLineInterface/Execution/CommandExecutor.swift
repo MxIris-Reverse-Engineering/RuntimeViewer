@@ -91,8 +91,6 @@ public actor CommandExecutor {
             return .symbolications(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.symbolicate(command, engine: $0) } })
         case .functions(let command):
             return .functionList(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.functions(command, engine: $0) } })
-        case .disassemble(let command):
-            return .disassembly(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.disassemble(command, engine: $0) } })
         case .listSources(let command):
             return .sources(try await listSources(command))
         case .attach(let command):
@@ -302,17 +300,11 @@ public actor CommandExecutor {
         return FunctionListResult(imagePath: imagePath, functions: list.functions, matchedCount: list.matchedCount, isComplete: list.isComplete)
     }
 
-    private func disassemble(_ command: DisassembleCommand, engine: RuntimeEngine) async throws -> DisassemblyResult {
-        let imagePath = try await functionImagePath(command.image, engine: engine)
-        let disassembly = try await engine.disassembly(of: command.function, inImageAt: imagePath, style: command.textStyle)
-        return DisassemblyResult(function: disassembly.function, text: disassembly.text)
-    }
-
     /// The one image `--image` names, loaded. An empty name is a mistake,
     /// not every loaded image, as it is for the type commands.
     private func functionImagePath(_ image: String, engine: RuntimeEngine) async throws -> String {
         guard !image.isEmpty else {
-            throw CommandFailure(code: .invalidArgument, message: "--image names the image the function is in; it cannot be empty.")
+            throw CommandFailure(code: .invalidArgument, message: "--image names the image to list; it cannot be empty.")
         }
         return try await ImageResolver(engine: engine).resolveImagePaths(image)[0]
     }
@@ -370,11 +362,11 @@ public actor CommandExecutor {
                 throw CommandFailure(code: .crossReferencesUnavailable, message: error.localizedDescription)
             case .imageNotFound, .imageNotIndexed:
                 throw CommandFailure(code: .imageNotFound, message: error.localizedDescription)
-            case .functionNotFound, .memberNotFound, .targetNotFound, .functionNameNotFound:
+            case .functionNotFound, .memberNotFound, .targetNotFound:
                 throw CommandFailure(code: .targetNotFound, message: error.localizedDescription)
             case .typeNotFound:
                 throw CommandFailure(code: .typeNotFound, message: error.localizedDescription)
-            case .selectorHasNoCallees, .addressNeedsImage, .ambiguousTarget, .ambiguousFunctionName:
+            case .selectorHasNoCallees, .addressNeedsImage, .ambiguousTarget:
                 throw CommandFailure(code: .invalidArgument, message: error.localizedDescription + Self.imageHint(for: error))
             }
         } catch let error as RuntimeNetworkRequestError where error.isUnknownCommand {
@@ -385,7 +377,6 @@ public actor CommandExecutor {
     private static func imageHint(for error: RuntimeCrossReferenceError) -> String {
         switch error {
         case .addressNeedsImage, .ambiguousTarget: " Pass --image."
-        case .ambiguousFunctionName: " Pass --address."
         default: ""
         }
     }

@@ -15,7 +15,7 @@ RuntimeViewer 的引擎。它读 Mach-O 镜像——进程内存里的、dyld sh
 |--------|------------------|--------|------|
 | `RuntimeViewerCore` | 238 / 28,827 | `RuntimeEngine` 与它的命令表；从镜像到对象、接口、关系；后台索引、Find 语料、派生数据、导出；本地 / 文件 / 框架 service 的服务端 | [RuntimeViewerCore.md](RuntimeViewerCore.md) |
 | `RuntimeViewerCommunication` | 68 / 7,726 | 进程之间的连接与消息通道；`RuntimeSource` 是「连到哪」的身份；helper daemon 的请求类型 | [RuntimeViewerCommunication.md](RuntimeViewerCommunication.md) |
-| `RuntimeViewerCrossReferences` | 41 / 3,851 | 交叉引用（谁调了谁、类型引用、函数清单、反汇编），装进引擎的命令扩展 | [RuntimeViewerCrossReferences.md](RuntimeViewerCrossReferences.md) |
+| `RuntimeViewerCrossReferences` | 41 / 3,895 | 交叉引用（谁调了谁、类型引用、函数清单），装进引擎的命令扩展 | [RuntimeViewerCrossReferences.md](RuntimeViewerCrossReferences.md) |
 | `RuntimeViewerInjection` | 9 / 941 | 进程注入的五个命令，装进引擎的命令扩展 | [RuntimeViewerInjection.md](RuntimeViewerInjection.md) |
 | `RuntimeViewerUtilities` | 2 / 117 | 设备标识、沙盒探测之类的小工具 | [RuntimeViewerUtilities.md](RuntimeViewerUtilities.md) |
 | `RuntimeViewerObjC` | 2 / 59 | Swift 发不出、只能用 C 写的几个调用 | [RuntimeViewerObjC.md](RuntimeViewerObjC.md) |

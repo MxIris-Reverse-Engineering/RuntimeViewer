@@ -1,11 +1,11 @@
 import Foundation
 
-/// One function of an image as the function list, a disassembly's heading,
-/// the command line's `--json` and the MCP tools report it: flat, every
+/// One function of an image as the function list, the command line's
+/// `--json` and the MCP tools report it: flat, every
 /// address a hexadecimal string, like ``RuntimeCrossReferenceRow``.
 ///
 /// The one place these field names are spelled. The names and the context
-/// are spelled as swift-disassembler's annotated disassembly spells them
+/// are spelled as swift-disassembler spells them
 /// (`CodeFunction.Name.displayName` and `UnnamedFunctionContext.summary`),
 /// so a Swift name is demangled with its module and a C symbol keeps its
 /// leading underscore. A row made from the

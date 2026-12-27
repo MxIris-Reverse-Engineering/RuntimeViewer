@@ -21,12 +21,13 @@ on:
       runner:
         description: 'Runner to use'
         type: choice
-        default: 'xcode-27'
-        # xcode-27 is GitHub's macOS 27 + Xcode 27 image. It is still marked preview, so it can
-        # queue longer than the GA images; fall back to self-hosted if that becomes a problem.
+        default: 'rv-release'
+        # rv-release is the self-hosted runner on the maintainer's Mac Studio Ultra, which only
+        # this workflow asks for. xcode-27 is GitHub's macOS 27 + Xcode 27 image, the one to fall
+        # back to while that Mac is off: a release took it 65 to 110 minutes.
         # macos-26 cannot build this project any more — the code carries #available(macOS 27.0, *)
         # and is adapted to Xcode 27 API changes.
-        options: [xcode-27, macos-26, macos-latest, self-hosted]
+        options: [rv-release, xcode-27, macos-26, macos-latest]
       create_release:
         description: 'Create GitHub Release and update appcast'
         type: boolean
@@ -34,7 +35,10 @@ on:
 
 jobs:
   release:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: ${{ inputs.runner || 'rv-release' }}
+    # Longer than the default limit of six hours: on the maintainer's Mac the archive shares the
+    # machine with other builds.
+    timeout-minutes: 720
     permissions:
       contents: write
       pull-requests: write
@@ -50,6 +54,20 @@ jobs:
         with:
           ref: ${{ inputs.ref || inputs.tag || github.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Give the job git and gh configurations of its own
+        # `git config --global` below writes read tokens. On a self-hosted runner that would be the
+        # maintainer's own ~/.gitconfig, which every other git on the machine reads meanwhile.
+        # gh checks the accounts stored in its configuration beside the token a step gives it, and a
+        # runner's session cannot read the maintainer's from the keychain, so `gh auth status` fails.
+        run: |
+          job_git_configuration="$RUNNER_TEMP/release.gitconfig"
+          rm -f "$job_git_configuration"
+          git config --file "$job_git_configuration" include.path "$HOME/.gitconfig"
+          chmod 600 "$job_git_configuration"
+          echo "GIT_CONFIG_GLOBAL=$job_git_configuration" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/gh"
+          echo "GH_CONFIG_DIR=$RUNNER_TEMP/gh" >> "$GITHUB_ENV"
 
       - name: Check the selected Xcode
         id: selected-xcode
@@ -79,8 +97,8 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           # No -l: a keychain that locks on sleep stays locked after a self-hosted runner wakes,
           # and codesign then asks for this random password in a dialog nobody can answer. The
-          # keychain is deleted when the job ends; the six-hour timeout still applies.
-          security set-keychain-settings -ut 21600 "$KEYCHAIN_PATH"
+          # keychain is deleted when the job ends; the timeout matches the job's own.
+          security set-keychain-settings -ut 43200 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           echo "$DEVELOPER_ID_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/developer_id.p12"
           chmod 600 "$RUNNER_TEMP/developer_id.p12"
@@ -119,16 +137,18 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Install xcbeautify
-        run: brew install xcbeautify
+        # `brew install` upgrades an installed formula, which is not this job's to do on a
+        # self-hosted runner.
+        run: command -v xcbeautify > /dev/null || brew install xcbeautify
 
       - name: Install Sparkle tools
         run: |
           # Keep the CLI tool version aligned with the Sparkle SPM dependency
           # pinned in RuntimeViewerUsingAppKit.xcodeproj (currently 2.9.1).
-          curl -L -o /tmp/Sparkle.tar.xz \
+          curl -fL -o "$RUNNER_TEMP/Sparkle.tar.xz" \
             "https://github.com/sparkle-project/Sparkle/releases/download/2.9.1/Sparkle-2.9.1.tar.xz"
           mkdir -p "$RUNNER_TEMP/Sparkle"
-          tar -xf /tmp/Sparkle.tar.xz -C "$RUNNER_TEMP/Sparkle"
+          tar -xf "$RUNNER_TEMP/Sparkle.tar.xz" -C "$RUNNER_TEMP/Sparkle"
           echo "$RUNNER_TEMP/Sparkle/bin" >> $GITHUB_PATH
 
       - name: Fetch SourceEditor frameworks
@@ -146,7 +166,7 @@ jobs:
         # references. The job's own token cannot read that repository, so a git `insteadOf` rule
         # hands the system's git a fine-grained token with read access to it alone; ArchiveScript.sh
         # resolves and builds with `-scmProvider system`, which is the git that reads this rule.
-        # Clean up secrets removes the rule again, which matters on a self-hosted runner.
+        # The rule goes in the job's own git configuration, which Clean up secrets deletes.
         env:
           TOKEN: ${{ secrets.SWIFT_DISASSEMBLER_READ_TOKEN }}
         run: |
@@ -189,6 +209,26 @@ jobs:
             url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/MachOExclaveKit".insteadOf \
             "https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
 
+      - name: Check that the private packages can be read
+        # A token that lacks one of the repositories, or that the organization has not approved yet,
+        # otherwise only shows as a failed package resolution. Outside the checkout, whose configuration
+        # holds the job's own token as a header: `ls-remote` would send that one instead. SwiftPM's
+        # clones do not read that configuration.
+        working-directory: ${{ runner.temp }}
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          unreadable=0
+          for private_repo in swift-disassembler MachOKernelCache MachOExclaveKit; do
+            if git ls-remote --exit-code "https://github.com/MxIris-Reverse-Engineering/$private_repo" HEAD > /dev/null; then
+              echo "$private_repo can be read"
+            else
+              echo "::error::The read token cannot read MxIris-Reverse-Engineering/$private_repo. Give the fine-grained token behind SWIFT_DISASSEMBLER_READ_TOKEN that repository with Contents: Read-only, and approve the token in the organization's settings if it is pending."
+              unreadable=1
+            fi
+          done
+          exit $unreadable
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
@@ -207,8 +247,20 @@ jobs:
             CREATE_FLAGS=(--update-appcast --upload-to-github --commit-push)
           fi
 
-          # caffeinate keeps a self-hosted runner from idling into sleep mid-archive.
-          caffeinate -i ./ArchiveScript.sh \
+          # The maintainer's Mac runs its builds through a queue that shares out the cores;
+          # GitHub's images have no such command. A release starts at once instead of waiting in
+          # line, as the maintainer decided; the builds after it count its cores as taken.
+          QUEUE=()
+          if command -v queued-build > /dev/null; then
+            export QUEUED_BUILD_SEATS=16 QUEUED_BUILD_ALLOW_LOCAL=1
+            QUEUE=(queued-build)
+          fi
+
+          # caffeinate keeps a self-hosted runner from idling into sleep mid-archive. The derived
+          # data goes in the job's temporary directory: a release builds from nothing, and leaves
+          # the maintainer's own archive cache alone.
+          caffeinate -i "${QUEUE[@]}" ./ArchiveScript.sh \
+            --derived-data "$RUNNER_TEMP/DerivedData" \
             --notary-api-key "$NOTARY_KEY_FILE" \
             --notary-key-id "${{ secrets.NOTARY_KEY_IDENTIFIER }}" \
             --notary-issuer-id "${{ secrets.NOTARY_ISSUER_IDENTIFIER }}" \
@@ -252,13 +304,5 @@ jobs:
           rm -f "$RUNNER_TEMP/developer_id.p12" \
                 "$RUNNER_TEMP/sparkle_ed25519_priv.pem"
           rm -rf "$RUNNER_TEMP/notary_keys"
-          # Drop the git rules that carry private-package read tokens. Each rule's name holds the
-          # token, so find it by what it rewrites instead of rebuilding it from the secret.
-          for private_repo in swift-disassembler MachOKernelCache MachOExclaveKit; do
-            git config --global --name-only --get-regexp \
-              "^url\..*@github\.com/MxIris-Reverse-Engineering/${private_repo}\.insteadof$" \
-              | sed 's/\.insteadof$//' \
-              | while IFS= read -r section; do
-                  git config --global --remove-section "$section"
-                done || true
-          done
+          # The job's git configuration, whose rules carry the private packages' read tokens.
+          rm -f "$RUNNER_TEMP/release.gitconfig"

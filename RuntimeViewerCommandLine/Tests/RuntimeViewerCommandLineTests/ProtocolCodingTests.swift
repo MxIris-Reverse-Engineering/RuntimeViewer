@@ -28,9 +28,6 @@ struct ProtocolCodingTests {
         .symbolicate(SymbolicateCommand(addresses: [0x1880a1000, 0x10], image: "AppKit")),
         .functions(FunctionsCommand(source: .local, image: "Foundation", listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", limit: 20)),
         .functions(FunctionsCommand(image: "/usr/lib/libobjc.A.dylib")),
-        .disassemble(DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"))),
-        .disassemble(DisassembleCommand(source: .attachedProcess(processIdentifier: 42), image: "Foundation", function: .address(0x1_80BF_F334))),
-        .disassemble(DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: .compact)),
         .listSources(ListSourcesCommand(waitSeconds: 5)),
         .attach(AttachCommand(target: .processIdentifier(550))),
         .attach(AttachCommand(target: .processName("Finder"))),
@@ -71,10 +68,6 @@ struct ProtocolCodingTests {
                 addressTakers: [RuntimeFunctionRow.Mention(address: "0x180bc0000", name: "___NSMapTableCallback")]
             )),
         ], matchedCount: 2279, isComplete: false)),
-        .disassembly(DisassemblyResult(
-            function: RuntimeFunctionRow(imagePath: "/usr/lib/libobjc.A.dylib", address: "0x1800010", size: 8, name: "_objc_storeStrong", nameSource: "symbol", displayName: "_objc_storeStrong", context: nil),
-            text: "_objc_storeStrong  libobjc.A.dylib  0x1800010  8 bytes  (symbol)\n0x1800010  ret\n"
-        )),
         .sources(SourcesResult(hosts: [
             SourceHost(hostIdentifier: "host.local", hostName: "This Mac", sources: [
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),
@@ -133,31 +126,19 @@ struct ProtocolCodingTests {
         #expect(decodedFailure == failure)
     }
 
-    /// The protocol version that first carries it: `CrossReferenceCommandTests`.
-    @Test("A disassemble command carries its text style on the wire by the style's raw value")
-    func disassembleTextStyleIsOnTheWire() throws {
-        for style in [RuntimeDisassemblyTextStyle.aligned, .compact] {
-            let command = DisassembleCommand(image: "Foundation", function: .name("-[NSOperation start]"), textStyle: style)
-            let document = try #require(try JSONSerialization.jsonObject(with: WireCoding.makeEncoder().encode(command)) as? [String: Any])
-            #expect(document["textStyle"] as? String == style.rawValue)
-            #expect(try WireCoding.decode(DisassembleCommand.self, from: WireCoding.makeEncoder().encode(command)) == command)
-        }
-    }
-
     @Test("Hello and welcome carry the protocol version")
     func handshakeMessages() throws {
         let hello = Hello()
         #expect(hello.protocolVersion == CommandLineProtocol.version)
-        // Which version this is: `CrossReferenceCommandTests`.
         let welcome = Welcome(hostKind: .application, processIdentifier: 7)
         let data = try WireCoding.makeEncoder().encode(HostMessage.welcome(welcome))
         let decoded = try WireCoding.decode(HostMessage.self, from: data)
         #expect(decoded == .welcome(welcome))
     }
 
-    @Test("ExclaveKit source bumped the CLI protocol version to 8")
-    func protocolVersionIsEight() {
-        #expect(CommandLineProtocol.version == 8)
+    @Test("Taking disassemble out bumped the CLI protocol version to 9")
+    func protocolVersionIsNine() {
+        #expect(CommandLineProtocol.version == 9)
     }
 
     @Test("Source selectors parse from and print to their textual form", arguments: [
