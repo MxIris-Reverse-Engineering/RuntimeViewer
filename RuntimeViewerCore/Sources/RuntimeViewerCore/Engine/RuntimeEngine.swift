@@ -294,7 +294,8 @@ public actor RuntimeEngine {
     let relationshipsResolver: any RuntimeRelationshipsResolving
 
     /// The Find navigator's relationship trees (ancestors, descendants,
-    /// conformers), built over the same section factories.
+    /// conformers) and the Inspector's hierarchies, from the same relationship
+    /// graph.
     let typeRelationshipsResolver: any RuntimeTypeRelationshipsResolving
 
     private let communicator = RuntimeCommunicator()
@@ -1753,22 +1754,42 @@ extension RuntimeEngine {
         )
     }
 
+    /// The names of a class and of its superclasses, nearest first. The class
+    /// goes by its own name, a Swift one without its module; the superclasses
+    /// by the names `superclassChain(for:)` lists. Empty for anything but a
+    /// class, and for a class of an image that is not indexed.
+    ///
+    /// On an engine that borrows shared cache images the serving process has a
+    /// name for each level it can read and no more, so the superclasses are
+    /// taken from the chain the owners complete, and the owner indexes an image
+    /// for it as for `superclassChain(for:)`. When the chain cannot be had — a
+    /// peer older than its command — the serving process's names stand.
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {
-        try await dispatch(HierarchyCommand(object: object))
+        let servedNames = try await dispatch(HierarchyCommand(object: object))
+        guard let className = servedNames.first, let participants = participantsCompletingSuperclassChain(of: object) else { return servedNames }
+        do {
+            return [className] + (try await superclassChainAcrossOwners(for: object, participants: participants)).map(\.name)
+        } catch {
+            try Task.checkCancellation()
+            return servedNames
+        }
     }
 
     func _hierarchy(for object: RuntimeObject) async throws -> [String] {
+        let className: String?
         switch object.kind {
-        case .c, .cPlusPlus(.namespace), .cPlusPlus(.classTemplate):
-            return []
         case .cPlusPlus(.class):
             // Like the other two, the names start with the class itself.
             return [object.name] + (await cPlusPlusPrimaryBaseChain(of: object)).map(\.qualifiedName)
-        case .objc:
-            return try await objcSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
-        case .swift:
-            return try await swiftSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
+        case .objc(.type(.class)):
+            className = await objcSectionFactory.existingSection(for: object.imagePath)?.makeRuntimeObject(forClassName: object.name)?.name
+        case .swift(.type(.class)):
+            className = try await swiftSectionFactory.existingSection(for: object.imagePath)?.descriptorName(ofClassNamed: object.name)
+        case .c, .cPlusPlus, .objc, .swift:
+            return []
         }
+        guard let className else { return [] }
+        return [className] + (try await typeRelationshipsResolver.superclassChain(of: object)).map(\.name)
     }
 
     /// `object`'s superclasses as runtime objects, nearest first: what the
@@ -1785,13 +1806,22 @@ extension RuntimeEngine {
     /// answers with `RuntimeNetworkRequestError.isUnknownCommand` — and only
     /// the names `hierarchy(for:)` returns to offer.
     public func superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
-        // A C++ class's chain is answered where its image is read, and never
-        // across owners: no C++ base of one image is looked for in another
-        // engine's images.
-        if !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil, let participants = spanningParticipants() {
+        if let participants = participantsCompletingSuperclassChain(of: object) {
             return try await superclassChainAcrossOwners(for: object, participants: participants)
         }
         return try await dispatch(SuperclassChainCommand(object: object))
+    }
+
+    /// The engines that answer for `object`'s superclasses together, when it is
+    /// a class of one of this engine's own images and some superclass may be of
+    /// an image it borrows; `nil` when one engine answers alone.
+    ///
+    /// A C++ class's chain is answered where its image is read, and never across
+    /// owners: no C++ base of one image is looked for in another engine's
+    /// images.
+    private func participantsCompletingSuperclassChain(of object: RuntimeObject) -> [RuntimeSharedCacheParticipant]? {
+        guard !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil else { return nil }
+        return spanningParticipants()
     }
 
     func _superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
@@ -1824,10 +1854,10 @@ extension RuntimeEngine {
     /// subclass (for classes) or conforming type (for protocols), unioned
     /// across all indexed images.
     ///
-    /// The cross-image union itself lives in `RuntimeRelationshipsResolver`,
-    /// which derives the indexed-image set straight from the section
-    /// factories; this method keeps only the thin local/remote dispatch.
-    /// The remote arm forwards the query to the connected server.
+    /// The answer comes from `RuntimeRelationshipsResolver`, out of the
+    /// relationship graph the section factories keep; this method keeps only
+    /// the thin local/remote dispatch. The remote arm forwards the query to the
+    /// connected server.
     public func relationships(for object: RuntimeObject) async throws -> RuntimeRelationships {
         try await dispatch(RelationshipsCommand(object: object))
     }

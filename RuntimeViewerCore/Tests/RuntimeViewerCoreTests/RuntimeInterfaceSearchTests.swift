@@ -353,10 +353,11 @@ struct RuntimeInterfaceSearchTests {
         let engine = RuntimeEngine(source: .local, engineID: "test-search-relationships-budget")
         try await engine.connect()
         try await engine.loadImage(at: Anchors.libobjcPath)
+        let objcSectionFactory = try #require(await engine.objcSectionFactory as? RuntimeObjCSectionFactory<RuntimeLoadedImageReading>)
         let resolver = try RuntimeTypeRelationshipsResolver<RuntimeLoadedImageReading>(
-            objcSectionFactory: #require(await engine.objcSectionFactory as? RuntimeObjCSectionFactory<RuntimeLoadedImageReading>),
+            relationshipGraphStore: await objcSectionFactory.relationshipGraphStore,
+            objcSectionFactory: objcSectionFactory,
             swiftSectionFactory: #require(await engine.swiftSectionFactory as? RuntimeSwiftSectionFactory<RuntimeLoadedImageReading>),
-            relationshipsResolver: #require(await engine.relationshipsResolver as? RuntimeRelationshipsResolver<RuntimeLoadedImageReading>),
             regularExpressionTimeLimit: 0
         )
         let query = RuntimeTypeRelationshipsQuery(text: "^NSObj", matchMode: .regularExpression, relationship: .ancestors)

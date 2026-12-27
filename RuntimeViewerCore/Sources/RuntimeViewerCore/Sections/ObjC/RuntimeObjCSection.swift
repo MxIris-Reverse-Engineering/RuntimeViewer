@@ -38,7 +38,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
     /// Per-image Objective-C interface index: the parsed data store for this
     /// image (classes, protocols, categories, C struct/union definitions) plus
-    /// the inheritance and protocol-adoption reverse tables built alongside it.
+    /// the relationship table built alongside it.
     /// Constructed in `init` and populated by `objcIndexer.prepare()`;
     /// afterwards this section only *reads* it back to translate into
     /// `RuntimeViewerCore` domain types (`RuntimeObject`,
@@ -49,13 +49,8 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// a corpus print and the member addresses parse the object when they
     /// are asked for, reading the image as it is at that moment.
     ///
-    /// The relationship tables live in here rather than in a separate object
-    /// because that is what makes this the mirror image of
-    /// `RuntimeSwiftSection.indexer` — see Evolution 0008.
-    ///
-    /// `nonisolated let` so `RuntimeRelationshipsResolver` can read its query
-    /// methods without an actor hop — `RuntimeObjCInterfaceIndexer` is
-    /// `Sendable` and protects its own state with its own locks.
+    /// `nonisolated let` so the factory can file its relationship table without
+    /// an actor hop — `RuntimeObjCInterfaceIndexer` is `Sendable`.
     nonisolated let objcIndexer: RuntimeObjCInterfaceIndexer<Reading>
 
     /// Bare names of the classes this image implements through SE-0436's
@@ -555,20 +550,5 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
     private func properties(forProtocolNamed protocolName: String) -> RuntimeObject.Properties {
         swiftDefinedProtocolNames.contains(protocolName) ? [.isSwiftProtocol] : []
-    }
-
-    /// The names along the class's superclass chain, the class first, read
-    /// from the superclass pointers without parsing any member.
-    func classHierarchy(for object: RuntimeObject) async throws -> [String] {
-        #log(.debug, "Getting class hierarchy for: \(object.name, privacy: .public)")
-        guard case .objc(.type(.class)) = object.kind,
-              objcIndexer.classRecord(forName: object.name) != nil
-        else {
-            #log(.debug, "No class hierarchy found")
-            return []
-        }
-        let hierarchy = objcIndexer.superclassNames(ofClassNamed: object.name)
-        #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
-        return hierarchy
     }
 }

@@ -34,8 +34,6 @@ protocol RuntimeObjCSectioning: Actor {
 
     func makeRuntimeObject(forProtocolName protocolName: String) -> RuntimeObject?
 
-    func classHierarchy(for object: RuntimeObject) async throws -> [String]
-
     /// `swiftImportNotes` must be the ones `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
     /// is given for the object: Find highlights a result at its place in this print.
     /// `resolutionSession` is the corpus build's, shared by all its prints and

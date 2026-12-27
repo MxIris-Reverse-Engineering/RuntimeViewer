@@ -146,7 +146,7 @@ struct ObjCIdleResolutionSessionTests {
         let idleResolutionSession = RuntimeObjCIdleResolutionSession(releaseScheduler: releaseScheduler.scheduler)
         let (section, _, objects) = try await Self.coreDataSection(idleResolutionSession: idleResolutionSession)
         let atomicStore = try #require(objects.first { $0.kind == .objc(.type(.class)) && $0.name == "NSAtomicStore" })
-        #expect(section.objcIndexer.superclassNames(ofClassNamed: atomicStore.name) == ["NSAtomicStore", "NSPersistentStore", "NSObject"])
+        #expect(section.objcIndexer.classInfoChain(forName: atomicStore.name)?.map(\.name) == ["NSAtomicStore", "NSPersistentStore", "NSObject"])
 
         _ = try await Self.print(atomicStore, with: section)
         let session = try #require(idleResolutionSession.currentSession)

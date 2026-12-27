@@ -229,10 +229,10 @@ Conformance、8 个 Struct Conformance。这些是 2026-10 的数，那时 C 导
 ## 7. 索引配置：`RuntimeSwiftSection.indexConfiguration(dependencySearchPaths:)`
 
 `SwiftDeclarationIndexConfiguration(showCImportedTypes: true)` 加上依赖的查找路径，定义在 `:50`。`RuntimeSwiftSectionFactory`
-按镜像填好查找路径（`RuntimeSwiftSectionFactory.swift:106`），section 自己的 indexer 和 factory 的汇总 indexer 创建时都用它；`RuntimeSwiftInterfaceIndexer` 的初始化器要求调用方显式传入，自己不做决定。
+按镜像填好查找路径（`RuntimeSwiftSectionFactory.swift:118`），section 自己的 indexer 和 factory 的汇总 indexer 创建时都用它；`RuntimeSwiftInterfaceIndexer` 的初始化器要求调用方显式传入，自己不做决定。
 
 **它在 indexer 的生命周期内不能变。** 对象列表（`allObjectsCache`）、节点到定义名的映射（`interfaceDefinitionNameByObject`）、
-关系反查表都只在 section 创建时建一次。2026-10-01 之前，`updateConfiguration(using:transformer:)` 每次生成 interface 时都会再套一份
+类型关系表（`RuntimeSwiftInterfaceIndexer.relationshipTable`）都只在 section 创建时建一次。2026-10-01 之前，`updateConfiguration(using:transformer:)` 每次生成 interface 时都会再套一份
 索引配置。两份一旦不一致（indexer 按 `false` 建，请求时套 `true`），第一次请求就会重建索引并清空映射，而对象列表的缓存没有清。
 此后这个镜像的每个 Swift 节点都抛 `invalidRuntimeObject`，又被 `RuntimeEngine._interface` 的 `try?` 吞掉，表现为侧栏里点了没反应。
 运行时切换的那段代码已经删掉，回归测试是 `SwiftIndexConfigurationTests`。

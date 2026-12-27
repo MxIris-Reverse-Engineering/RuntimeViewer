@@ -1,4 +1,4 @@
-## subclasses of NSObject (319)
+## subclasses of NSObject (320)
 Swift Class|__C.NSNotificationCenter.NotificationMessageKey|/System/Library/Frameworks/Foundation.framework/Foundation
 Objective-C Class|__IncompleteProtocol|/usr/lib/libobjc.A.dylib
 Objective-C Class|__NSBundleTables|/System/Library/Frameworks/Foundation.framework/Foundation
@@ -81,6 +81,7 @@ Objective-C Class|_NSXPCDistantObject|/System/Library/Frameworks/Foundation.fram
 Objective-C Class|_NSXPCRemoteTransport|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Class|Foundation.__KVOKeyPathBridgeMachinery|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Class|Foundation.__KVOKeyPathBridgeMachinery.BridgeKey|/System/Library/Frameworks/Foundation.framework/Foundation
+Swift Class|Foundation._AttributedStringFromMarkdownCreatorConcrete|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Class|Foundation._BridgedURL|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Class|Foundation._CombineRunLoopAction|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Class|Foundation._NotificationCenterActorQueueManagerNSObjectWrapper|/System/Library/Frameworks/Foundation.framework/Foundation
