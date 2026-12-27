@@ -207,6 +207,10 @@ swiftClass 7SwiftUI13NSHostingViewC SwiftUI
       swiftProtocol 7SwiftUI25ViewGraphRootValueUpdaterP SwiftUICore
         swiftProtocol 7SwiftUI17ViewGraphDelegateP SwiftUICore
           swiftProtocol 7SwiftUI13GraphDelegateP SwiftUICore
+  objcProtocol NSUserInterfaceValidations AppKit
+  objcProtocol NSDraggingSource AppKit
+    objcProtocol NSObject AppKit
+  objcProtocol _TtP7SwiftUI26XcodeViewDebugDataProvider_ SwiftUICore
   objcClass NSView AppKit
     swiftProtocol 6AppKit26_NSDisplayLinkableProtocolP AppKit
     swiftProtocol 6AppKit15_NSViewProtocolP AppKit

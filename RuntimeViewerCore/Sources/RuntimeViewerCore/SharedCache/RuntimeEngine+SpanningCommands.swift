@@ -224,6 +224,12 @@ extension RuntimeEngine.TypeRelationshipsCommand: RuntimeEngineSpanningProgressC
     /// The owners are asked without the query's images: a type of those
     /// images can derive from a shared cache type outside them, the very case
     /// the merge is for.
+    ///
+    /// An external root is one side of a type known to both languages, and the
+    /// requested engine, whose images do not declare it, cannot tell the name
+    /// of the other. What those images record under that name alone is missing:
+    /// the classes adopting an owner's `@objc` protocol when asked about its
+    /// Swift side, for one.
     func response(
         across participants: [RuntimeSharedCacheParticipant],
         onProgress: (@Sendable (RuntimeEngineEmpty) async -> Void)?

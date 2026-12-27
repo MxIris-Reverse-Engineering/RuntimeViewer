@@ -109,10 +109,7 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
         case .conformers:
             // One level, where cutting it down to some images is leaving the
             // others' types out.
-            let conformers = graph.conformers(to: type).filter { conformer in
-                guard let imagePaths else { return true }
-                return conformer.imagePath.map(imagePaths.contains) ?? false
-            }
+            let conformers = limited(graph.conformers(to: type).map { RelationshipNode(type: $0) }).map(\.type)
             let undeclaredConformers = listsUndeclaredConformers ? conformers.filter { $0.imagePath == nil } : []
             return await relatedObjects.listedObjects(for: conformers).map { RuntimeRelationshipNode(object: $0) }
                 + undeclaredConformers.map { Self.runtimeNode(for: $0, object: nil, children: []) }
