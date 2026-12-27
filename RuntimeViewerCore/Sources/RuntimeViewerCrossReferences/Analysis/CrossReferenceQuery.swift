@@ -4,7 +4,6 @@ import FoundationToolbox
 import MachO
 import RuntimeViewerCore
 import CrossReferenceAnalysis
-import AnnotatedDisassembly
 
 /// Answers the cross-reference commands in the process that serves the
 /// engine, against that process's images.
@@ -1073,13 +1072,12 @@ extension CrossReferenceQuery {
     }
 }
 
-// MARK: - Functions and disassembly
+// MARK: - Functions
 
 extension CrossReferenceQuery {
-    /// The functions of the image at `imagePath`, in address order, named as
-    /// swift-disassembler's annotated disassembly names them: the contexts of the functions
-    /// nothing names are found only when one of them is listed, since that
-    /// takes a scan of the whole image's code.
+    /// The functions of the image at `imagePath`, in address order: the
+    /// contexts of the functions nothing names are found only when one of them
+    /// is listed, since that takes a scan of the whole image's code.
     func functions(inImageAt imagePath: String, options: RuntimeFunctionListOptions) async throws -> RuntimeFunctionList {
         let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
         guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
@@ -1114,117 +1112,6 @@ extension CrossReferenceQuery {
             RuntimeFunctionRow(function, imagePath: imagePath, displayName: displayName, context: Self.context(of: function, in: contexts))
         }
         return RuntimeFunctionList(functions: rows, matchedCount: matchedCount, isComplete: isComplete)
-    }
-
-    /// One function of the image at `imagePath`, decoded and annotated by
-    /// swift-disassembler's `FunctionDisassembly.annotatedText` — in its
-    /// compact style when `style` is ``RuntimeDisassemblyTextStyle/compact``.
-    func disassembly(
-        of selector: RuntimeFunctionSelector,
-        inImageAt imagePath: String,
-        style: RuntimeDisassemblyTextStyle = .aligned
-    ) async throws -> RuntimeFunctionDisassembly {
-        let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
-        guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
-        do {
-            let (disassembly, namedImageIndices) = try await session.perform {
-                let function = try Self.function(selectedBy: selector, inImageAt: imageIndex, imagePath: imagePath, analyzer: analyzer)
-                let contexts = function.name == nil ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
-                let context = Self.context(of: function, in: contexts)
-                let functionDisassembly = try analyzer.disassembly(of: function, context: context)
-                let disassembly = RuntimeFunctionDisassembly(
-                    function: RuntimeFunctionRow(function, imagePath: imagePath, context: context),
-                    text: functionDisassembly.annotatedText(style: Self.annotatedTextStyle(for: style), context: context)
-                )
-                return (disassembly, Self.imageIndices(namedFunctionsIn: functionDisassembly))
-            }
-            session.noteFunctionTables(ofImagesAt: namedImageIndices.union([imageIndex]), generation: generation)
-            return disassembly
-        } catch {
-            // Looking for the function built the image's table whether one
-            // was found or not, and the library throws before it names a
-            // function in another image: a name tried again and again must
-            // not keep a table outside the budget each time.
-            session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
-            throw error
-        }
-    }
-
-    /// The library's style for the engine's: the engine keeps its own type,
-    /// which crosses the wire and names no type of the library.
-    private static func annotatedTextStyle(for style: RuntimeDisassemblyTextStyle) -> FunctionDisassembly.AnnotatedTextStyle {
-        switch style {
-        case .aligned:
-            .aligned
-        case .compact:
-            .compact
-        }
-    }
-
-    /// The images whose function tables symbolicating `disassembly` built:
-    /// those of the functions its operand addresses and loaded pointers land
-    /// in, of its jump tables' owning functions, and of the functions its
-    /// references, stubs and pointer slots lead to.
-    private static func imageIndices(namedFunctionsIn disassembly: FunctionDisassembly) -> Set<Int> {
-        var imageIndices = Set(disassembly.referencedFunctions.keys.map(\.imageIndex))
-        for jumpTable in disassembly.jumpTables {
-            imageIndices.insert(jumpTable.function.location.imageIndex)
-        }
-        func insert(_ target: CodeReferenceTarget) {
-            if case .function(let location) = target { imageIndices.insert(location.imageIndex) }
-        }
-        func insert(_ meaning: AddressSymbolication.Meaning) {
-            switch meaning {
-            case .function(let start, _, _):
-                imageIndices.insert(start.imageIndex)
-            case .stub(_, let target), .pointerSlot(_, let target):
-                insert(target)
-            default:
-                break
-            }
-        }
-        for instruction in disassembly.instructions {
-            instruction.references.forEach { insert($0.target) }
-            for loadedValue in instruction.loadedValues {
-                if case .pointer(let symbolication) = loadedValue.content {
-                    insert(symbolication.meaning)
-                }
-            }
-            guard let operandAddress = instruction.operandAddress else { continue }
-            if let function = operandAddress.function {
-                imageIndices.insert(function.location.imageIndex)
-            }
-            insert(operandAddress.symbolication.meaning)
-        }
-        return imageIndices
-    }
-
-    /// The function an address lies in, or the one a name — as the image
-    /// spells it, or as it prints demangled — names alone.
-    private static func function(selectedBy selector: RuntimeFunctionSelector, inImageAt imageIndex: Int, imagePath: String, analyzer: CrossReferenceAnalyzer) throws -> CodeFunction {
-        switch selector {
-        case .address(let address):
-            guard let function = analyzer.function(containing: CodeLocation(imageIndex: imageIndex, address: address)) else {
-                throw RuntimeCrossReferenceError.functionNotFound(imagePath: imagePath, address: address)
-            }
-            return function
-        case .name(let name):
-            // An Objective-C method's name prints as it is spelled, and no
-            // demangled Swift name starts as one does.
-            let looksForDemangledName = !name.hasPrefix("-[") && !name.hasPrefix("+[")
-            let matches = analyzer.functions(inImageAt: imageIndex).filter { function in
-                guard let functionName = function.name else { return false }
-                if functionName.spelling == name { return true }
-                return looksForDemangledName && functionName.displayName() == name
-            }
-            guard let function = matches.first else {
-                throw RuntimeCrossReferenceError.functionNameNotFound(name: name, imagePath: imagePath)
-            }
-            guard matches.count == 1 else {
-                throw RuntimeCrossReferenceError.ambiguousFunctionName(name: name, imagePath: imagePath, addresses: matches.map(\.location.address))
-            }
-            return function
-        }
     }
 
     /// A function nothing names has a context, empty when nothing was

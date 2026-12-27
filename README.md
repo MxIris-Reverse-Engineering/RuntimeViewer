@@ -167,7 +167,7 @@ Then open `RuntimeViewer.xcworkspace` in Xcode 27.2 or later and run the **Runti
 
 A build from the public sources is Runtime Viewer without two features, which are in the official releases only:
 
-- **Cross references** — the call hierarchy, callees and type references, and the command line tool's and MCP's `callers`, `callees`, `references`, `symbolicate`, `functions` and `disassemble`. They are built on a private package; a build without it leaves every entry to them out of the menus, the Find navigator, the Inspector and the settings, and the tool and the MCP server do not offer them.
+- **Cross references** — the call hierarchy, callees and type references, and the command line tool's and MCP's `callers`, `callees`, `references`, `symbolicate` and `functions`. They are built on a private package; a build without it leaves every entry to them out of the menus, the Find navigator, the Inspector and the settings, and the tool and the MCP server do not offer them.
 - **SourceEditor** — interfaces show in the built-in text view instead.
 
 The other workspaces (`RuntimeViewer-Debug`, `-Distribution` and `-Local`) are the maintainers' official builds and need read access to that private package. `./RunScript.sh` without `--open-source` builds the Debug workspace, and when GitHub refuses this Mac access to the package, falls back to `RuntimeViewer.xcworkspace` by itself, saying so. When it cannot reach GitHub to check (offline, a proxy, an outage), it builds the Debug workspace anyway and warns; add `--open-source` then if you have no access.

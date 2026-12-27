@@ -46,8 +46,4 @@ extension RuntimeEngine.CommandName {
     /// and for one nothing names, who calls it and where its address is
     /// taken.
     static let crossReferenceFunctions = Self("crossReferenceFunctions")
-
-    /// One function's annotated disassembly, picked by an address in it or
-    /// by its name.
-    static let crossReferenceDisassemble = Self("crossReferenceDisassemble")
 }

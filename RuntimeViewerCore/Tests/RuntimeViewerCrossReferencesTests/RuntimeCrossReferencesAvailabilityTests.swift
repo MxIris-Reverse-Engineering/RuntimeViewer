@@ -110,7 +110,6 @@ struct RuntimeCrossReferencesAvailabilityTests {
         await #expect(throws: unavailable) { _ = try await engine.locations(ofSymbolNamed: "_objc_release") }
         await #expect(throws: unavailable) { _ = try await engine.preparedCrossReferenceByteCount() }
         await #expect(throws: unavailable) { _ = try await engine.functions(inImageAt: imagePath) }
-        await #expect(throws: unavailable) { _ = try await engine.disassembly(of: .name("_objc_release"), inImageAt: imagePath) }
     }
 
     /// `Sources/RuntimeViewerCrossReferences`, found from this file.

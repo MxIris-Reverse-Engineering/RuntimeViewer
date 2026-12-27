@@ -105,25 +105,13 @@ let package = Package(
         // `-suppress-warnings`, and the compiler rejects the pair.
         // Documentations/ResolvedIssues/2026-12-26-swift-asn1-1-8-breaks-xcode-build.md
         .package(url: "https://github.com/apple/swift-asn1.git", "1.2.0"..<"1.8.0"),
-        // Private: only the SwiftDisassembler trait reaches it, the same
-        // dependency RuntimeViewerCore declares.
-        .package(
-            local: .package(
-                path: "../../swift-disassembler",
-                isRelative: true
-            ),
-            remote: .package(
-                url: "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
-                branch: "main"
-            )
-        ),
     ],
     targets: [
         .target(
             name: "RuntimeViewerMCPBridge",
             dependencies: [
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
-                // The Callers, Callees, TypeReferences, Symbolicate, Functions and Disassemble tools.
+                // The Callers, Callees, TypeReferences, Symbolicate and Functions tools.
                 .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerAppCore", package: "RuntimeViewerPackages"),
                 .product(name: "RuntimeViewerSettings", package: "RuntimeViewerPackages"),
@@ -137,9 +125,6 @@ let package = Package(
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerAppCore", package: "RuntimeViewerPackages"),
-                // MCPCrossReferenceToolTests builds its fixtures from them.
-                .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
-                .product(name: "AnnotatedDisassembly", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
             ]
         ),
     ],

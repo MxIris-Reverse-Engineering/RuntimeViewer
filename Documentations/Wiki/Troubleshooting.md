@@ -263,8 +263,8 @@ silicon.
 built from the public sources — `RuntimeViewer.xcworkspace`, or `./RunScript.sh` on a Mac without access
 to that package — leaves out every cross-reference command, Find mode, the Inspector's **References**
 tab and the **Cross References** settings; its `runtime-viewer-cli` hides `callers`, `callees`,
-`references`, `symbolicate`, `functions` and `disassemble` and fails them with
-`crossReferencesUnavailable`, and its MCP server lists none of the six cross-reference tools. It has no
+`references`, `symbolicate` and `functions` and fails them with
+`crossReferencesUnavailable`, and its MCP server lists none of the five cross-reference tools. It has no
 SourceEditor either: interfaces show in the built-in text view instead. Everything else works as in a
 release.
 

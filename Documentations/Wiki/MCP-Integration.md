@@ -2,7 +2,7 @@
 
 Runtime Viewer is an MCP (Model Context Protocol) server: an LLM client such as Claude Code or Codex can
 ask it, while it runs, for the windows you have open, the types in an image, a type's interface, member
-addresses, callers and type references, an image's functions, and a function's annotated disassembly. This page covers turning the server on, adding it to a
+addresses, callers and type references, and an image's functions. This page covers turning the server on, adding it to a
 client, and the tools it offers.
 
 ## Turning the Server On
@@ -100,9 +100,8 @@ usually calls `ListWindows` first.
 | `TypeReferences` | The code that uses an Objective-C class or a Swift struct, enum or class, across the indexed images. |
 | `Symbolicate` | What each unslid address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
 | `Functions` | An image's functions in address order, with their size and name — or, for a function nothing names, who calls it and where its address is taken. |
-| `Disassemble` | One function's annotated disassembly, picked by an address inside it or by its whole name; `compact: true` for the compact layout. |
 
-The last six — `Callers`, `Callees`, `TypeReferences`, `Symbolicate`, `Functions` and `Disassemble` —
+The last five — `Callers`, `Callees`, `TypeReferences`, `Symbolicate` and `Functions` —
 are in the official releases only: a copy of Runtime Viewer built from the public sources does not
 offer them, and a client sees neither them in the tool list nor any way to call them. See
 [Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
@@ -121,23 +120,12 @@ comparing two types.
   [Find navigator](Find-and-Cross-References#cross-references), and are not available for a file.
   `Callers` and `TypeReferences` answer within 30 seconds: a longer scan returns what it found so far,
   marked incomplete, and calling again continues with the images not yet scanned.
-- *Functions and disassembly* read one image, which need not be indexed. `Disassemble` returns the
-  same text as [`runtime-viewer-cli disassemble`](Command-Line-Interface#functions-and-disassembly):
-  Capstone's operands, addresses included, and a comment at the end of
-  each line naming what a call or a branch reaches and every other address an instruction uses. Names keep a C function's
+- *`Functions`* reads one image, which need not be indexed. Names keep a C function's
   leading underscore and print a Swift name with its module. Listing the
-  functions nothing names, or disassembling one, reads the whole image's code first. `Functions`
+  functions nothing names reads the whole image's code first. The tool
   lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete
   and says how many there are — narrow it with `nameContains` or `unnamedOnly`, or raise `limit`. The
   command line has no such default.
-- *Compact disassembly*: `Disassemble` with `compact: true` returns the text
-  [`runtime-viewer-cli disassemble --compact`](Command-Line-Interface#functions-and-disassembly)
-  prints — the same heading and names in about 30% fewer
-  characters. Each line starts with the instruction's offset into the function (`+0x1c`), no column is
-  padded, a branch inside the function goes to its offset while a target outside it keeps its address,
-  and a message send's comment names the method without repeating the stub's name. Without
-  `compact`, or with `false`, the text is the default layout. A source running an older RuntimeViewer
-  answers with the default layout.
 
 ## Debug Builds
 

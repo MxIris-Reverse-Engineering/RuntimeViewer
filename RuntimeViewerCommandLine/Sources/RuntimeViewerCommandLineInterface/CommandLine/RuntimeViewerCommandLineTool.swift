@@ -31,7 +31,6 @@ public struct RuntimeViewerCommandLineTool: AsyncParsableCommand {
             References.self,
             Symbolicate.self,
             Functions.self,
-            Disassemble.self,
             Sources.self,
             Attach.self,
             Detach.self,

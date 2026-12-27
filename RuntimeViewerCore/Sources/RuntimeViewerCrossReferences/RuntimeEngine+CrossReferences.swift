@@ -130,26 +130,6 @@ extension RuntimeEngine {
         try checkCrossReferencesAreServed(.crossReferenceFunctions)
         return try await dispatch(RuntimeCrossReferences.FunctionsCommand(imagePath: imagePath, options: options))
     }
-
-    /// One function of an image the engine's process maps, decoded
-    /// instruction by instruction and annotated by swift-disassembler's
-    /// annotated disassembly: Capstone's operands, addresses included, and
-    /// a comment at the end of each line naming what a call or a branch
-    /// reaches and every other address an instruction makes. A function nothing names is headed with who
-    /// calls it and where its address is taken, which takes a scan of the
-    /// whole image's code. Throws for a peer older than the command.
-    ///
-    /// `style` picks the annotated disassembly's aligned or compact layout.
-    /// A peer that predates the style ignores it and answers with the
-    /// aligned text.
-    public func disassembly(
-        of function: RuntimeFunctionSelector,
-        inImageAt imagePath: String,
-        style: RuntimeDisassemblyTextStyle = .aligned
-    ) async throws -> RuntimeFunctionDisassembly {
-        try checkCrossReferencesAreServed(.crossReferenceDisassemble)
-        return try await dispatch(RuntimeCrossReferences.DisassembleCommand(function: function, imagePath: imagePath, style: style))
-    }
 }
 
 extension RuntimeEngine {

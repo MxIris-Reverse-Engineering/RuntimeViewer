@@ -12,10 +12,9 @@ public enum CommandLineProtocol {
     /// - 3: `callers` / `callees` / `references` / `symbolicate` and their
     ///   results, and the failure codes `targetNotFound` and
     ///   `crossReferencesUnavailable`; a version 2 host cannot decode them.
-    /// - 4: `functions` / `disassemble` and their results; a version 3 host
-    ///   cannot decode them.
-    /// - 5: `disassemble`'s text style (`--compact`); a version 4 host would
-    ///   silently drop it and print the aligned text.
+    /// - 4: `functions` and its result; a version 3 host cannot decode them.
+    ///   Also `disassemble`, which version 9 took out.
+    /// - 5: `disassemble`'s text style, gone with the command.
     /// - 6: the DriverKit shared cache source (`driverkit` / `SourceKind.driverKit`);
     ///   a version 5 client cannot decode `sources` listing it and a version 5
     ///   host cannot decode `--source driverkit`.
@@ -29,7 +28,9 @@ public enum CommandLineProtocol {
     ///   `SourceKind.exclaveKit`); a version 7 client cannot decode `sources`
     ///   listing `exclaveKit` and a version 7 host cannot decode
     ///   `--source exclavekit`.
-    public static let version = 8
+    /// - 9: `disassemble` is gone; a version 8 client could still send it, and
+    ///   a version 9 host cannot decode it.
+    public static let version = 9
 }
 
 /// Version of the tool and of the host it starts.

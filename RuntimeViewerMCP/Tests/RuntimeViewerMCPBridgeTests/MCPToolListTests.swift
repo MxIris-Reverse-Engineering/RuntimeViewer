@@ -4,13 +4,13 @@ import RuntimeViewerCrossReferences
 @testable import RuntimeViewerMCPBridge
 
 /// The tools a server offers in the two builds: an official build registers
-/// the six cross-reference tools, a build from the public sources lists none
+/// the five cross-reference tools, a build from the public sources lists none
 /// of them and answers a call to one as an unknown tool (proposal
 /// `cross-references-official-builds-only`). The server is set up as
 /// `MCPService` sets it up, through `registerCrossReferenceToolsIfAvailable()`.
 @Suite("MCP tool list by build")
 struct MCPToolListTests {
-    private static let crossReferenceToolNames = ["Callers", "Callees", "TypeReferences", "Symbolicate", "Functions", "Disassemble"]
+    private static let crossReferenceToolNames = ["Callers", "Callees", "TypeReferences", "Symbolicate", "Functions"]
 
     private static func registeredServer() async -> MCPBridgeServer {
         let server = MCPBridgeServer(documentProvider: MockMCPBridgeDocumentProvider())
@@ -59,9 +59,9 @@ struct MCPToolListTests {
         #expect(Set(toolNames).count == toolNames.count)
     }
 
-    /// `swift-section` no longer has the `functions` and `disassemble`
-    /// commands the Functions and Disassemble tools once compared their text
-    /// with: they moved into the private swift-disassembler with the analysis.
+    /// `swift-section` no longer has the `functions` command the Functions
+    /// tool once compared its text with: it moved into the private
+    /// swift-disassembler with the analysis.
     /// The check reads the tool list as a client receives it — descriptions,
     /// parameters and output schemas — in both builds.
     @Test("No tool's description, parameter or output schema names swift-section")
@@ -72,7 +72,7 @@ struct MCPToolListTests {
         // The encoding has to hold the descriptions for the check to mean anything.
         #expect(encodedToolList.contains("obtained from listWindows"))
         if RuntimeCrossReferences.isAvailable {
-            #expect(encodedToolList.contains("\"Disassemble\""))
+            #expect(encodedToolList.contains("\"Functions\""))
         }
         for tool in tools {
             let encodedTool = try #require(String(data: try JSONEncoder().encode(tool), encoding: .utf8))

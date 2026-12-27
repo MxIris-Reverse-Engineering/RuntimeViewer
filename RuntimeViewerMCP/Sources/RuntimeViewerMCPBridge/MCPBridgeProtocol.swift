@@ -606,7 +606,7 @@ public struct MCPSymbolicateResponse: Codable, Sendable {
     }
 }
 
-// MARK: - Functions and Disassembly
+// MARK: - Functions
 
 /// A function a context names: the fields of the command line's `--json`
 /// (`RuntimeFunctionRow.Mention`)
@@ -694,26 +694,5 @@ public struct MCPFunctionsResponse: Codable, Sendable {
         self.isComplete = isComplete
         self.note = note
         self.error = error
-    }
-}
-
-/// The function a Disassemble call picked, and its annotated disassembly
-@Schema
-public struct MCPDisassembleResponse: Codable, Sendable {
-    /// The function: where it starts, its size, what names it — or, for one nothing names, its context
-    public let function: MCPFunctionInfo
-    /// The annotated disassembly, in the compact layout when compact was true: a heading line, then one line per instruction
-    public let text: String
-    /// Error message if the operation failed
-    public let error: String?
-
-    public init(function: MCPFunctionInfo, text: String, error: String?) {
-        self.function = function
-        self.text = text
-        self.error = error
-    }
-
-    public init(_ disassembly: RuntimeFunctionDisassembly) {
-        self.init(function: MCPFunctionInfo(disassembly.function), text: disassembly.text, error: nil)
     }
 }
