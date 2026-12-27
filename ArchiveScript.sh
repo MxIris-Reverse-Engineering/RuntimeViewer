@@ -480,9 +480,20 @@ verify_marketing_version() {
     [[ -z "$VERSION_TAG" ]] && return 0
     local expected="${VERSION_TAG#v}"
     expected="${expected%%-*}"
+    # The first xcodebuild of a run, so the one that resolves the packages: a private repository that
+    # cannot be read fails here, and only its error output says which.
+    local build_settings error_output xcodebuild_status=0
+    error_output=$(mktemp)
+    build_settings=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" -showBuildSettings 2>"$error_output") \
+        || xcodebuild_status=$?
+    if [[ $xcodebuild_status -ne 0 ]]; then
+        tail -n 60 "$error_output" >&2
+        rm -f "$error_output"
+        fail "xcodebuild could not read the build settings of scheme '$SCHEME' (exit $xcodebuild_status); its errors are above."
+    fi
+    rm -f "$error_output"
     local actual
-    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" -showBuildSettings 2>/dev/null \
-        | awk -F' = ' '$1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; exit }')
+    actual=$(awk -F' = ' '!found && $1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; found = 1 }' <<< "$build_settings")
     [[ -n "$actual" ]] || fail "could not read MARKETING_VERSION from scheme '$SCHEME'; run --update-packages or verify the workspace path."
     if [[ "$actual" != "$expected" ]]; then
         fail "MARKETING_VERSION ($actual) does not match --version-tag ($VERSION_TAG, expected $expected). Bump MARKETING_VERSION in Configurations/Version.xcconfig before re-running."

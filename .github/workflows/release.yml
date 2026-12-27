@@ -189,6 +189,23 @@ jobs:
             url."https://x-access-token:${TOKEN}@github.com/MxIris-Reverse-Engineering/MachOExclaveKit".insteadOf \
             "https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
 
+      - name: Check that the private packages can be read
+        # A token that lacks one of the repositories, or that the organization has not approved yet,
+        # otherwise only shows as a failed package resolution.
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          unreadable=0
+          for private_repo in swift-disassembler MachOKernelCache MachOExclaveKit; do
+            if git ls-remote --exit-code "https://github.com/MxIris-Reverse-Engineering/$private_repo" HEAD > /dev/null; then
+              echo "$private_repo can be read"
+            else
+              echo "::error::The read token cannot read MxIris-Reverse-Engineering/$private_repo. Give the fine-grained token behind SWIFT_DISASSEMBLER_READ_TOKEN that repository with Contents: Read-only, and approve the token in the organization's settings if it is pending."
+              unreadable=1
+            fi
+          done
+          exit $unreadable
+
       - name: Run ArchiveScript
         env:
           GH_TOKEN: ${{ github.token }}
