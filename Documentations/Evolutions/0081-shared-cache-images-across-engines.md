@@ -8,7 +8,7 @@
 - **关联提案**: [0037](0037-local-runtime-xpc-service.md)（本地引擎搬进 XPC service）、[0051](0051-catalyst-xpc-service.md)（Catalyst 引擎改用内嵌 service）、[0054](0054-always-index-per-engine.md)（Always Index 按 Engine 区分）、[0055](0055-engine-scoped-background-work.md)（后台工作按 Engine 共享）、[0056](0056-cross-references.md)（交叉引用）、[0058](0058-runtime-engine-session.md)（RuntimeEngineSession）、[0061](0061-derived-data.md)（派生数据）、[0065](0065-engine-resident-memory.md)、[0066](0066-on-demand-corpora-and-cross-references.md)
 - **实现分支 / PR**: `feature/shared-cache-images-across-engines`
 - **配套文档**: [`CommunicationAndEngineArchitecture.md`](../CommunicationAndEngineArchitecture.md) §7.4（借用与路由）、[使用指南：`runtime-viewer-cli`](../Guides/CommandLineInterface.md)「attach 进的进程与 shared cache 镜像」
-- **后续**: MachOSwiftSection 的提案 `type-relationship-queries`（2026-12，见[它的提案索引](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/README.md)）落地时改了 §6 的接力：祖先树接上归属方的树之后，仍保留本 engine 的镜像用扩展或分类给系统类型加的协议；`externalRoots` 也用来查祖先；遵守者补上归属方的类型；`hierarchy(for:)` 与父类链一样由归属方补齐
+- **后续**: MachOSwiftSection 的提案 [0126](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/0126-type-relationship-queries.md)（2026-12）落地时改了 §6 的接力：祖先树接上归属方的树之后，仍保留本 engine 的镜像用扩展或分类给系统类型加的协议；`externalRoots` 也用来查祖先；遵守者补上归属方的类型；`hierarchy(for:)` 与父类链一样由归属方补齐
 
 ## 摘要
 
