@@ -30,8 +30,8 @@ actor RuntimeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeRelatio
     /// when it is a protocol, each list by display name; empty for anything
     /// else. An image that is loaded but not indexed contributes nothing.
     ///
-    /// The question is asked of the face `object` is: the adopters of an
-    /// `@objc` protocol are recorded for its Objective-C face only.
+    /// The answer is the same for either face of a class or an `@objc` protocol:
+    /// the graph looks a type up under the names of both.
     func relationships(for object: RuntimeObject) async -> RuntimeRelationships {
         guard let type = RelatedType(object) else { return .empty }
         let graph = relationshipGraphStore.currentGraph
