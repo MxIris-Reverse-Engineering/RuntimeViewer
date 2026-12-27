@@ -2,7 +2,6 @@
 
 import Foundation
 import RuntimeViewerCore
-import RuntimeViewerCrossReferences
 import Testing
 @testable import RuntimeViewerAppCore
 
@@ -56,13 +55,12 @@ struct OnboardingCatalogTests {
         }
     }
 
-    @Test("What's New 3.1 names the kernel and disassembly only in a build that has them")
+    @Test("What's New 3.1 names the kernel only in a build that reads kernelcaches")
     func whatsNew31LeavesOutWhatTheBuildLacks() throws {
         let page = try #require(OnboardingCatalog.runtimeViewer.whatsNewPages[FeatureRelease(major: 3, minor: 1)])
         let text = page.features.map { "\($0.title) \($0.description)" }.joined(separator: "\n")
 
         #expect(text.localizedCaseInsensitiveContains("kernel") == RuntimeKernelCache.isAvailable)
-        #expect(text.localizedCaseInsensitiveContains("disassembl") == RuntimeCrossReferences.isAvailable)
     }
 
     @Test("falls back to the latest What's New before a release that has none")

@@ -12,9 +12,8 @@ import RuntimeViewerCrossReferences
 /// whose entries are whole sentences: a row here is a short title, one sentence and a symbol.
 ///
 /// A build without cross references (`RuntimeCrossReferences.isAvailable`) leaves out what speaks of
-/// them: the welcome page's Find row says Find alone, and What's New has no Cross References row in 3.0
-/// and no Functions and Disassembly row in 3.1. One without kernelcache support
-/// (`RuntimeKernelCache.isAvailable`) has no row on the kernel.
+/// them: the welcome page's Find row says Find alone, and What's New 3.0 has no Cross References row.
+/// One without kernelcache support (`RuntimeKernelCache.isAvailable`) has no row on the kernel.
 public struct OnboardingCatalog: Sendable {
     public var welcomePage: OnboardingPage
     /// What's New, by feature release. A release without an entry shows none.
@@ -69,7 +68,6 @@ extension OnboardingCatalog {
                 title: "What’s New in RuntimeViewer 3.1",
                 features: kernelFeatures + [
                     .init("DriverKit", description: "My Mac (DriverKit) lists the frameworks of this Mac’s DriverKit shared cache.", symbol: .shippingbox),
-                ] + disassemblyFeatures + [
                     .init("Filter Scope for Every Image", description: "Choose in Settings what object lists show, and override it for a single image.", symbol: .sliderHorizontal3),
                     .init("Lighter Indexing", description: "Dependencies stay searchable without keeping their indexes in memory.", symbol: .memorychip),
                     .init("More Swift Options", description: "Generation Options adds export status, module selectors, private source files and more.", symbol: .swift),
@@ -91,11 +89,6 @@ extension OnboardingCatalog {
     /// What's New 3.1's row on the kernel, in a build that reads kernelcaches.
     private static let kernelFeatures: [OnboardingPage.Feature] = RuntimeKernelCache.isAvailable
         ? [OnboardingPage.Feature("The Kernel", description: "My Mac (Kernel) lists this Mac’s kernel and its extensions, with IOKit’s C++ classes.", symbol: .cpu)]
-        : []
-
-    /// What's New 3.1's Functions and Disassembly row, in a build that has the commands.
-    private static let disassemblyFeatures: [OnboardingPage.Feature] = RuntimeCrossReferences.isAvailable
-        ? [OnboardingPage.Feature("Functions and Disassembly", description: "runtime-viewer-cli and MCP clients list an image’s functions and disassemble them.", symbol: .terminal)]
         : []
 }
 
