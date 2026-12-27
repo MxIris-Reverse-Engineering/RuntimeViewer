@@ -1,5 +1,5 @@
 {
-  "originHash" : "56021f5220abf3c9970613455a02bb26d3cdfd1f4e3a341d2b7195decdb0a8e1",
+  "originHash" : "cd62aa53359c9add4f28f7253aaa053ced81b5f40e0940e862394a1b949921f4",
   "pins" : [
     {
       "identity" : "appkitplus-release",
@@ -393,7 +393,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/swift-coordinator",
       "state" : {
-        "revision" : "fd151782774c8043034df68c5dde894489f8dbbd"
+        "revision" : "cfaa7330953c74c2d0021ef8fc67a96f93e12912",
+        "version" : "0.1.0"
       }
     },
     {

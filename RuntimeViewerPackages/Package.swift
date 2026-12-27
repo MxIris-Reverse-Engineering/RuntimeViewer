@@ -216,11 +216,11 @@ let package = Package(
             ),
         ),
 
-        // The coordinators of both platforms. On its feature branch until its first release, 0.1.0.
+        // The coordinators of both platforms.
         .package(
             remote: .package(
                 url: "https://github.com/Mx-Iris/swift-coordinator",
-                revision: "fd151782774c8043034df68c5dde894489f8dbbd",
+                from: "0.1.0",
             ),
         ),
         
