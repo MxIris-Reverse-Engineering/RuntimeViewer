@@ -9,6 +9,7 @@
     —— **本提案取代 0007 的关系索引设计**，但保留其"渲染与解析层搬进库"的部分。两者的关系见「与 0007 的关系」一节。
   - MachOObjCSection [0003 - ObjC 关系反向表移出索引层，归还应用](https://github.com/MxIris-Reverse-Engineering/MachOObjCSection/blob/main/Documentations/Evolutions/0003-objc-relationship-tables-return-to-application.md)
     —— 库侧的前置改动，其设计论证不在此重复。
+  - 后续：MachOSwiftSection 的提案 `type-relationship-queries`（2026-12，见[它的提案索引](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/README.md)）取代本提案的反向表与关系查询部分：表与跨镜像聚合都移进了库，两个包装索引器保留，Swift 一侧的聚合只留给泛型特化。
 
 ## 摘要
 
