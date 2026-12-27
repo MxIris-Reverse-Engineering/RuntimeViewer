@@ -97,7 +97,7 @@ private struct ImageOverridesSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(sortedOverrides) { override in
-                    DisclosureGroup {
+                    RowDisclosureGroup {
                         ForEach(RuntimeViewerSettings.Settings.GenerationOption.allCases.filter(override.overriddenOptions.contains), id: \.self) { option in
                             HStack {
                                 Text(option.title)
