@@ -33,7 +33,8 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case archivebox
     case shippingbox
 
-    // Onboarding pages (`OnboardingCatalog`; also `magnifyingglass`, `arrowTriangleBranch`)
+    // Onboarding pages (`OnboardingCatalog`; also `magnifyingglass`, `arrowTriangleBranch`, `shippingbox`,
+    // `swift`)
     case squareStack3dUp = "square.stack.3d.up"
     case arrowRightCircle = "arrow.right.circle"
     case appConnectedToAppBelowFill = "app.connected.to.app.below.fill"
@@ -41,6 +42,9 @@ public enum SystemSymbol: String, CaseIterable, Sendable {
     case folder
     case curlybraces
     case rectangleSplit2x1 = "rectangle.split.2x1"
+    case cpu
+    case memorychip
+    case sliderHorizontal3 = "slider.horizontal.3"
 
     // Engines in the iOS family, which has no picture of a device (`RuntimeEngineSymbol` in
     // RuntimeViewerAppUI; a file is `doc`, loaded frameworks `shippingbox`)
