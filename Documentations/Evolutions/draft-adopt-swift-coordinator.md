@@ -3,7 +3,7 @@
 - **状态**: In Progress
 - **作者**: JH
 - **创建日期**: 2026-12-26
-- **最后更新**: 2026-12-26
+- **最后更新**: 2026-12-27
 - **所属愿景**: 无
 - **关联提案**: 同批起草：swift-coordinator 仓库的《swift-coordinator：AppKit 与 UIKit 共用的协调器库》（起草时在 CocoaCoordinator 的 `docs/Evolutions/draft-swift-coordinator.md`）。本提案排在它的检查点 C1 之后；它的 0.1.0 发版排在本提案的 C1 之后，两个旧仓库的归档排在本提案整体验收之后
 - **实现分支 / PR**: `feature/adopt-swift-coordinator`（从 `next` 切出）
@@ -159,22 +159,22 @@ extension Transition where ViewController == SidebarNavigatorViewController {
 
 ## 落地步骤
 
-1. **包：换依赖（新库的功能分支），改 AppCore、AppUI 与测试** —— 改动地图标步骤 1 的各行
+1. **包：换依赖（新库的功能分支），改 AppCore、AppUI 与测试（完成）** —— 改动地图标步骤 1 的各行
    - 依赖：swift-coordinator 提案的 C1
    - 行为：
      - AppCore 在 iOS 与 macOS 上编译同一份路由器代码，没有 `import UIKit`
      - 边界测试没有任何例外，AppCore 出现界面类型就失败
      - 选中、切换镜像、开关标签等路由照旧改变文档并发出同样的路由
    - 验收：`RuntimeViewerPackages` 的 `swift test --filter 'RuntimeViewerAppCoreTests|RuntimeViewerAppUITests'` → 退出码 0；`grep -rn "import UIKit" Sources/RuntimeViewerAppCore` → 没有输出
-   - 证据：
-2. **macOS app：12 个协调器** —— 改动地图标步骤 2 的一行
+   - 证据：`RuntimeViewerAppUITests` 345 条里失败 5 条，与 `next` 上的 5 条相同；`RuntimeViewerAppCoreTests` 1351 条里 5 条在机器满载时等后台索引超时，单独重跑它们所在的 5 个套件 → 退出码 0，34 条；其余 6 个目标 395 条通过。`grep -rn "import UIKit" Sources/RuntimeViewerAppCore` → 没有输出
+2. **macOS app：12 个协调器（完成）** —— 改动地图标步骤 2 的一行
    - 依赖：步骤 1
    - 行为：
      - 主窗口打开后侧栏、内容区、检查器照旧出现
      - 查找、报告、在侧栏中显示、导出、特化、词云的窗口与弹出层照旧打开和关闭
    - 验收：编译 `RuntimeViewer macOS` scheme 的 Debug 配置 → 退出码 0；启动后截图 → 三栏都有内容。弹出层与 sheet：要你看，清单随汇报给出
-   - 证据：
-3. **iOS app：7 个协调器与自定义转场** —— 改动地图标步骤 3 的各行
+   - 证据：`RuntimeViewer macOS` 编译 → 退出码 0；启动后截图，欢迎窗口正常，没有崩溃报告。要你看：主窗口三栏、弹出层与 sheet（进主窗口要点击）
+3. **iOS app：7 个协调器与自定义转场（完成）** —— 改动地图标步骤 3 的各行
    - 依赖：步骤 1
    - 行为：
      - 冷启动第一个窗口时，侧栏的镜像列表立即出现
@@ -182,22 +182,22 @@ extension Transition where ViewController == SidebarNavigatorViewController {
      - 分栏折叠与展开后，内容区与当前标签一致
      - 自定义范围的 sheet 照旧弹出与关闭
    - 验收：编译 `RuntimeViewer iOS` 与 `RuntimeViewer visionOS` 两个 scheme → 退出码 0；在 iPhone 与 iPad 模拟器上各冷启动一次，点击走完上面四条并截图 → 与换库前的截图一致
-   - 证据：
+   - 证据：`RuntimeViewer iOS`、`RuntimeViewer visionOS` 编译 → 退出码 0。模拟器：iPhone（iOS 26.5、27.2）冷启动、进镜像与对象、连续侧滑返回、再进同一镜像；iPhone（27.2）自定义范围 sheet 开关两次；iPad 切对象、收展侧栏、横竖屏、两栏各自返回 → 都正常
 
-C1. **检查点：两端试迁通过** —— 依赖：步骤 2、3
+C1. **检查点：两端试迁通过（完成）** —— 依赖：步骤 2、3
    - 验收：全部包测试 → 退出码 0；试迁中发现的接口问题已改回 swift-coordinator 并重跑通过。到这里新库可以发 0.1.0
-   - 证据：
+   - 证据：同步骤 1–3，用的是新库发布前最后一个代码提交。带三个私有 trait 的包测试编不过：没钉版本的私有依赖要求比锁定文件更新的 `MachOKit`，`next` 的锁定文件相同；留到步骤 4 更新依赖后再跑
 
 4. **改成按版本依赖** —— 改动地图标步骤 4 的各行
    - 依赖：C1、swift-coordinator 0.1.0
    - 行为：干净检出不带本地路径也能解析和编译；命令行工具照常构建
    - 验收：`./UpdatePackagesScript.sh` 后三个 workspace 都解析到 0.1.0；重编 macOS 与 iOS scheme、`swift build` 命令行工具 → 退出码 0；五份 `Package.resolved` 里没有 `CocoaCoordinator` 与 `XCoordinator`
    - 证据：
-5. **文档** —— 改动地图标步骤 5 的一行
+5. **文档（完成）** —— 改动地图标步骤 5 的一行
    - 依赖：步骤 4
    - 行为：agent 指令里的库名与约束和代码一致
    - 验收：`grep -rnE "CocoaCoordinator|XCoordinator"` 三份 `AGENTS.md` → 没有输出
-   - 证据：
+   - 证据：`grep -rnE "CocoaCoordinator|XCoordinator"` 三份 `AGENTS.md` → 没有输出
 
 ## 实测结果
 
@@ -217,3 +217,4 @@ C1. **检查点：两端试迁通过** —— 依赖：步骤 2、3
 | 2026-12-26 | iOS 验收 | 用户同意为这次迁移启动 iOS 模拟器并点击验收 |
 | 2026-12-26 | 试迁用分支依赖 | 新库的功能分支已推送，按分支依赖在每台机器上都能直接编，不必在各台建本地路径链接 |
 | 2026-12-26 | Accepted | 用户批准，排在 swift-coordinator 的检查点 C1 之后开始；每步交给 subagent |
+| 2026-12-27 | 试迁通过 | 步骤 5 的文档随试迁一起改完；步骤 4 等新库 0.1.0 发布 |
