@@ -55,15 +55,19 @@ jobs:
           ref: ${{ inputs.ref || inputs.tag || github.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Give the job a git configuration of its own
+      - name: Give the job git and gh configurations of its own
         # `git config --global` below writes read tokens. On a self-hosted runner that would be the
         # maintainer's own ~/.gitconfig, which every other git on the machine reads meanwhile.
+        # gh checks the accounts stored in its configuration beside the token a step gives it, and a
+        # runner's session cannot read the maintainer's from the keychain, so `gh auth status` fails.
         run: |
           job_git_configuration="$RUNNER_TEMP/release.gitconfig"
           rm -f "$job_git_configuration"
           git config --file "$job_git_configuration" include.path "$HOME/.gitconfig"
           chmod 600 "$job_git_configuration"
           echo "GIT_CONFIG_GLOBAL=$job_git_configuration" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/gh"
+          echo "GH_CONFIG_DIR=$RUNNER_TEMP/gh" >> "$GITHUB_ENV"
 
       - name: Check the selected Xcode
         id: selected-xcode
