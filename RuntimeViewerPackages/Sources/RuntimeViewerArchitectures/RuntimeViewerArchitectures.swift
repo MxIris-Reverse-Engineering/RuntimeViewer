@@ -12,22 +12,20 @@
 // `Differentiable` on every platform: RxAppKit re-exports it too, RxUIKit does not.
 @_exported import DifferenceKit
 
+@_exported import SwiftCoordinator
+@_exported import RxCoordinator
+
 @_exported import SwiftNavigation
 
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 @_exported import RxAppKit
-@_exported import CocoaCoordinator
-@_exported import RxCocoaCoordinator
+@_exported import AppKitCoordinator
 #endif
 
 #if canImport(UIKit) && !os(macOS)
 @_exported import RxUIKit
-@_exported import XCoordinator
-@_exported import XCoordinatorRx
-
-public typealias Routable = Route
+@_exported import UIKitCoordinator
 #endif
-
 
 @_exported import Dependencies
 

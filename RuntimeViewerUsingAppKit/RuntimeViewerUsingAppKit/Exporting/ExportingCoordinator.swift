@@ -18,7 +18,7 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
         self.documentState = documentState
         super.init(windowController: .init(), initialRoute: nil)
         windowController.contentViewController = ExportingViewController(router: self)
-        contextTrigger(.initial)
+        trigger(.initial)
     }
 
     override func prepareTransition(for route: ExportingRoute) -> ExportingTransition {
@@ -55,7 +55,7 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
             switch exportingState.currentStep {
             case .configuration:
                 if exportingState.destinationURL == nil {
-                    contextTrigger(.directoryPicker)
+                    trigger(.directoryPicker)
                     return .none()
                 } else {
                     exportingState.currentStep = .progress
@@ -79,7 +79,7 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
             panel.beginSheetModal(for: rootWindowController.contentWindow) { [weak self, weak panel] result in
                 guard result == .OK, let self, let panel, let url = panel.url else { return }
                 exportingState.destinationURL = url
-                contextTrigger(.next)
+                trigger(.next)
             }
             return .none()
         }

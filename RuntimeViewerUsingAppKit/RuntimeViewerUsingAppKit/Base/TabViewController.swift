@@ -1,5 +1,5 @@
 import AppKit
-import CocoaCoordinator
+import AppKitCoordinator
 import RuntimeViewerUI
 import RuntimeViewerArchitectures
 
@@ -44,20 +44,20 @@ class TabViewController: NavigatorTabViewController {
 
 extension Transition where ViewController: TabViewController {
     static func select(index: Int) -> Self {
-        Self(presentables: []) { windowController, viewController, options, completion in
-            viewController?.selectTab(at: index)
-            completion?()
+        Self(presentables: []) { context, completion in
+            context.viewController?.selectTab(at: index)
+            completion()
         }
     }
 
     static func set(_ tabViewItems: [TabViewItem], initialIndex: Int = 0) -> Self {
-        Self(presentables: tabViewItems.map(\.viewController)) { windowController, viewController, options, completion in
-            guard let viewController = viewController ?? ((windowController as? NSWindowController)?.contentViewController as? ViewController) else {
-                completion?()
+        Self(presentables: tabViewItems.map(\.viewController)) { context, completion in
+            guard let viewController = context.viewController else {
+                completion()
                 return
             }
             viewController.setTabViewItems(tabViewItems, selectedIndex: initialIndex)
-            completion?()
+            completion()
         }
     }
 }

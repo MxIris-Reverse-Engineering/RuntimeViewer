@@ -5,9 +5,6 @@ import Observation
 import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 import RuntimeViewerArchitectures
-#if canImport(UIKit)
-import UIKit
-#endif
 
 @MainActor
 public final class DocumentState {
@@ -498,12 +495,6 @@ public final class DocumentState {
 }
 
 private final class SelectionRouter: Router {
-    #if canImport(AppKit) && !targetEnvironment(macCatalyst)
-    typealias Route = SelectionRoute
-    #else
-    typealias RouteType = SelectionRoute
-    #endif
-
     unowned let documentState: DocumentState
 
     let routeRelay = PublishRelay<SelectionRoute>()
@@ -512,19 +503,7 @@ private final class SelectionRouter: Router {
         self.documentState = documentState
     }
 
-    #if canImport(UIKit) && !targetEnvironment(macCatalyst) && !os(macOS)
-    // XCoordinator's `Router` extends `Presentable`. `SelectionRouter` does
-    // not own a view controller — it exists solely to mutate state and emit
-    // routes — so the Presentable surface is a deliberate no-op.
-    var viewController: UIViewController! { nil }
-    func router<R: Route>(for route: R) -> (any Router<R>)? { nil }
-    #endif
-
-    func contextTrigger(
-        _ route: SelectionRoute,
-        with options: TransitionOptions,
-        completion: ContextPresentationHandler?
-    ) {
+    func trigger(_ route: SelectionRoute, with options: TransitionOptions, completion: PresentationHandler?) {
         // Every case returns before emitting when the route changes nothing, so a
         // subscriber never rebuilds a pane for a no-op. The route sent is the one
         // triggered, unless a case did something else: an opening that brought a
@@ -614,27 +593,6 @@ private final class SelectionRouter: Router {
         if case .switchEngine(let engine) = route {
             documentState.runtimeEngineDidResetRelay.accept(engine)
         }
-        completion?(EmptyRouteTransitionContext.shared)
-    }
-}
-
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
-private struct EmptyRouteTransitionContext: TransitionContext {
-    static let shared = EmptyRouteTransitionContext()
-    var presentables: [any Presentable] { [] }
-}
-#elseif canImport(UIKit)
-private struct EmptyRouteTransitionContext: TransitionProtocol {
-    typealias RootViewController = UIViewController
-    static let shared = EmptyRouteTransitionContext()
-
-    var presentables: [Presentable] { [] }
-    var animation: TransitionAnimation? { nil }
-
-    func perform(on rootViewController: UIViewController, with options: TransitionOptions, completion: PresentationHandler?) {
         completion?()
     }
-
-    static func multiple(_ transitions: [EmptyRouteTransitionContext]) -> EmptyRouteTransitionContext { .shared }
 }
-#endif

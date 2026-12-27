@@ -304,13 +304,6 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
         }
     }
 
-    /// Ends the sheet with the specialized type. A synchronous function of its own: inside an
-    /// asynchronous one, XCoordinator's `Router` (the iOS family) offers an `async` `trigger`,
-    /// which overload resolution would pick.
-    private func completeSpecialization(with specialized: RuntimeObject) {
-        router.trigger(.specializeCompleted(specialized))
-    }
-
     private func performSpecialize() async {
         var arguments: [String: RuntimeSpecializationSelection.Argument] = [:]
         for row in topLevelRows {
@@ -336,7 +329,7 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
                 with: selection
             )
             try Task.checkCancellation()
-            completeSpecialization(with: specialized)
+            router.trigger(.specializeCompleted(specialized))
         } catch is CancellationError {
             // Sheet was dismissed mid-flight; swallow silently — no UI to update.
         } catch {

@@ -19,7 +19,7 @@ protocol MainCoordinatorDelegate: AnyObject {
 /// it follows the document's `SelectionRoute`s and hands each to the column it changes. The routes
 /// it performs itself are RuntimeViewerAppCore's `MainRoute`, which the Mac's window shares; the
 /// ones this window has no counterpart of yet do nothing.
-class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
+class MainCoordinator: ViewCoordinator<MainRoute, MainTransition> {
     let documentState: DocumentState
 
     /// Whether the window was opened for a file: its sidebar has a close
@@ -137,40 +137,6 @@ extension MainCoordinator: SidebarCoordinatorDelegate {
 
     func sidebarCoordinatorDidRequestClose(_ sidebarCoordinator: SidebarCoordinator) {
         delegate?.mainCoordinatorDidRequestClose(self)
-    }
-}
-
-@MainActor
-extension Transition where RootViewController: UISplitViewController {
-    @available(iOS 14, tvOS 14, *)
-    public static func show(column: UISplitViewController.Column) -> Transition {
-        Transition {
-            SplitShowColumn(column)
-        }
-    }
-}
-
-@MainActor
-@available(iOS 14, tvOS 14, *)
-public struct SplitShowColumn<RootViewController> {
-    // MARK: Stored Properties
-
-    private let column: UISplitViewController.Column
-
-    // MARK: Initialization
-
-    public init(_ column: UISplitViewController.Column) {
-        self.column = column
-    }
-}
-
-@available(iOS 14, tvOS 14, *)
-extension SplitShowColumn: TransitionComponent where RootViewController: UISplitViewController {
-    public func build() -> Transition<RootViewController> {
-        return Transition(presentables: [], animationInUse: nil) { rootViewController, _, completion in
-            rootViewController.show(column)
-            completion?()
-        }
     }
 }
 

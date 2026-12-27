@@ -11,7 +11,7 @@ import RuntimeViewerApplication
 /// bookmarks, Find and the Report, routed by `SidebarRuntimeObjectRoute`. The routes only the Mac's
 /// sidebar shows anything for — the Filter Scope popover, a Private tag's popover, revealing the
 /// object on screen — do nothing here.
-final class SidebarRuntimeObjectCoordinator: BaseCoordinator<SidebarRuntimeObjectRoute, SidebarNavigatorTransition> {
+final class SidebarRuntimeObjectCoordinator: ViewCoordinator<SidebarRuntimeObjectRoute, SidebarNavigatorTransition> {
     let documentState: DocumentState
 
     let imageNode: RuntimeImageNode

@@ -70,9 +70,9 @@ final class EditorAreaCoordinator: ViewCoordinator<EditorAreaRoute, EditorAreaTr
         let targetedRoute = selectionRoute.flatMap(ContentRoute.init)
         for (paneIdentifier, pane) in panes {
             if let targetedRoute, paneIdentifier == editorArea.focusedPaneIdentifier {
-                pane.contentCoordinator.contextTrigger(targetedRoute)
+                pane.contentCoordinator.trigger(targetedRoute)
             } else {
-                pane.contentCoordinator.contextTrigger(editorArea[paneIdentifier]?.activeTab.currentEntry == nil ? .placeholder : .back)
+                pane.contentCoordinator.trigger(editorArea[paneIdentifier]?.activeTab.currentEntry == nil ? .placeholder : .back)
             }
         }
 
