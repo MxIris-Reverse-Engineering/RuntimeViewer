@@ -215,9 +215,10 @@ Things that bite when dispatching by hand:
   `rv-release`, which only `release.yml` asks for. It is installed in
   `~/actions-runner-runtimeviewer`, works in
   `/Volumes/DerivedData/Agents.noindex/actions-runner/RuntimeViewer` and starts
-  at login as a launchd agent (`./svc.sh status` there). The archive waits in
-  line with that Mac's other builds (`queued-build --status`), and a job queues
-  while the Mac is off or nobody is logged in.
+  at login as a launchd agent (`./svc.sh status` there). The archive takes 16
+  cores and does not wait in line with that Mac's other builds
+  (`QUEUED_BUILD_ALLOW_LOCAL`); a job queues while the Mac is off or nobody is
+  logged in.
 - **Fall back to GitHub's image by hand**: a tag push always asks for
   `rv-release`, so cancel that run and dispatch the tag with
   `-f runner=xcode-27`. A release took that image 65 to 110 minutes, and on

@@ -36,8 +36,8 @@ on:
 jobs:
   release:
     runs-on: ${{ inputs.runner || 'rv-release' }}
-    # On the maintainer's Mac the archive waits in line with that machine's other builds, which can
-    # take longer than the default limit of six hours.
+    # Longer than the default limit of six hours: on the maintainer's Mac the archive shares the
+    # machine with other builds.
     timeout-minutes: 720
     permissions:
       contents: write
@@ -248,10 +248,11 @@ jobs:
           fi
 
           # The maintainer's Mac runs its builds through a queue that shares out the cores;
-          # GitHub's images have no such command.
+          # GitHub's images have no such command. A release starts at once instead of waiting in
+          # line, as the maintainer decided; the builds after it count its cores as taken.
           QUEUE=()
           if command -v queued-build > /dev/null; then
-            export QUEUED_BUILD_SEATS=16
+            export QUEUED_BUILD_SEATS=16 QUEUED_BUILD_ALLOW_LOCAL=1
             QUEUE=(queued-build)
           fi
 
