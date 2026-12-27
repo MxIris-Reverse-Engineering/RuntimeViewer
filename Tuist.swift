@@ -122,6 +122,7 @@ let sourceDependencyTargetNames = [
     // RuntimeViewerCore's SwiftDisassembler trait on, as the official native workspaces do.
     "CrossReferenceCore",
     "DisassemblyCore",
+    "Disassembler",
     "UnwindTables",
     "SDKDeclarationArchive",
     "CrossReferenceObjC",
