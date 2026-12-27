@@ -52,20 +52,43 @@ struct FilterScopeSettingsView: View {
 }
 
 /// A language group: a checkbox for all of its kinds, mixed while only some are listed, and below it
-/// one for each kind.
+/// one for each kind, in columns under the group's title.
 private struct KindGroupRow: View {
     let group: RuntimeObjectScope.KindGroup
 
     @Binding
     var scope: RuntimeObjectScope
 
+    /// From the disclosure group's leading edge to its title, past the chevron and the checkbox.
+    private static let titleInset: CGFloat = 32
+
+    /// Between a checkbox and its title, as the system sets it.
+    private static let titleSpacing: CGFloat = 6
+
     var body: some View {
-        DisclosureGroup {
-            ForEach(group.kinds, id: \.self) { kind in
-                Toggle(kind.scopeTitle, isOn: isIncluded(kind))
+        RowDisclosureGroup {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(KindColumn.allCases, id: \.self) { column in
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(column.kinds(of: group), id: \.self) { kind in
+                            Toggle(kind.scopeTitle, isOn: isIncluded(kind))
+                        }
+                    }
+                    .frame(width: column.width, alignment: .leading)
+                }
             }
+            // A disclosure group centres content narrower than its row.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Self.titleInset)
+            .padding(.top, 2)
         } label: {
-            Toggle(group.title, sources: group.kinds.map(isIncluded), isOn: \.self)
+            HStack(spacing: Self.titleSpacing) {
+                Toggle(group.title, sources: group.kinds.map(isIncluded), isOn: \.self)
+                    .labelsHidden()
+                // Not the checkbox's own title, which would take the click that opens the row.
+                Text(group.title)
+                    .accessibilityHidden(true)
+            }
         }
         .toggleStyle(.checkbox)
     }
@@ -78,6 +101,40 @@ private struct KindGroupRow: View {
                 scope.toggleKind(kind)
             }
         )
+    }
+}
+
+/// A column of a group's checkboxes. The widths are fixed, as the settings window's is, so that the
+/// columns of all groups line up.
+private enum KindColumn: CaseIterable {
+    case first
+    case second
+    case third
+
+    /// Room for the column's widest title; the last column takes what it needs.
+    var width: CGFloat? {
+        switch self {
+        case .first: 96
+        case .second: 160
+        case .third: nil
+        }
+    }
+
+    func kinds(of group: RuntimeObjectScope.KindGroup) -> [RuntimeObjectKind] {
+        group.kinds.enumerated().filter { position, kind in
+            Self.column(of: kind, at: position) == self
+        }.map(\.element)
+    }
+
+    /// Swift's types, their extensions and their conformances have a column each, so a row is about
+    /// one kind of type; another group's kinds fill one row after the other.
+    private static func column(of kind: RuntimeObjectKind, at position: Int) -> KindColumn {
+        switch kind {
+        case .swift(.type): .first
+        case .swift(.extension): .second
+        case .swift(.conformance): .third
+        case .c, .cPlusPlus, .objc: allCases[position % allCases.count]
+        }
     }
 }
 
@@ -103,7 +160,7 @@ private struct ImageOverridesSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(sortedOverrides) { override in
-                    DisclosureGroup {
+                    RowDisclosureGroup {
                         ForEach(override.entries, id: \.self) { entry in
                             HStack {
                                 Text(entry.title)

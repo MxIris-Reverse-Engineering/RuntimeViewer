@@ -143,8 +143,8 @@ The second button, **Filter Scope**, narrows the object list by what objects are
 It opens a popover with two sections:
 
 - **Kind** — a checkbox for each language group (**C**, **C++**, **Objective-C**, **Swift**), all
-  checked at first. Uncheck a group to hide its objects, or click the disclosure arrow to uncheck
-  single kinds, such as Swift extensions.
+  checked at first. Uncheck a group to hide its objects, or click anywhere else in its row to open it
+  and uncheck single kinds, such as Swift extensions.
 - **Properties** — for each property, choose **Any**, **Only** or **Exclude**:
 
 | Property | Selects |
