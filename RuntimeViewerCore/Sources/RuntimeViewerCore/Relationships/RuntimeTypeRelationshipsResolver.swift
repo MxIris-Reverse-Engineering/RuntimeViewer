@@ -57,25 +57,27 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
         let graph = relationshipGraphStore.currentGraph
         var relatedObjects = makeRelatedTypeObjects()
 
+        // Only an engine that borrows images can say what such a conformer is.
+        let listsUndeclaredConformers = query.externalRoots != nil
+
         var trees: [RuntimeRelationshipTree] = []
         for candidate in try await candidates(standingFor: matchingObjects, in: graph, limitedBy: query, relatedObjects: &relatedObjects) {
-            let nodes = try await self.nodes(for: query.relationship, of: candidate.type, in: graph, limitedTo: query.imagePaths, relatedObjects: &relatedObjects)
+            let nodes = try await self.nodes(for: query.relationship, of: candidate.type, in: graph, limitedTo: query.imagePaths, listsUndeclaredConformers: listsUndeclaredConformers, relatedObjects: &relatedObjects)
             if query.imagePaths != nil, nodes.isEmpty { continue }
             trees.append(RuntimeRelationshipTree(root: candidate.object, nodes: nodes))
         }
 
-        // The descendants or conformers this engine's images hold of types it
-        // has not indexed itself, handed over by an engine that borrows them
-        // from their owner. The graph knows them by name alone, through the
-        // relationships its images record. A type nothing here descends from
-        // or conforms to gets no tree.
-        if query.relationship != .ancestors {
-            for externalRoot in query.externalRoots ?? [] {
-                guard let type = RelatedType(externalRoot) else { continue }
-                let nodes = try await self.nodes(for: query.relationship, of: type, in: graph, limitedTo: nil, relatedObjects: &relatedObjects)
-                guard !nodes.isEmpty else { continue }
-                trees.append(RuntimeRelationshipTree(root: externalRoot, nodes: nodes))
-            }
+        // What this engine's images say about types it has not indexed itself,
+        // handed over by an engine that borrows them from their owner: the
+        // descendants and conformers they hold of them, or the protocols they
+        // add to them. The graph knows such a type by name alone, through the
+        // relationships its images record. One they say nothing about gets no
+        // tree.
+        for externalRoot in query.externalRoots ?? [] {
+            guard let type = RelatedType(externalRoot) else { continue }
+            let nodes = try await self.nodes(for: query.relationship, of: type, in: graph, limitedTo: nil, listsUndeclaredConformers: listsUndeclaredConformers, relatedObjects: &relatedObjects)
+            guard !nodes.isEmpty else { continue }
+            trees.append(RuntimeRelationshipTree(root: externalRoot, nodes: nodes))
         }
         return trees
     }
@@ -83,11 +85,16 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
     /// The first level below `type` and everything under it. Limited to some
     /// images, only their types and the nodes leading to them, a protocol
     /// counting as theirs when any of them carries a copy.
+    ///
+    /// A conformer no indexed image declares has no object and is left out,
+    /// unless `listsUndeclaredConformers`: then it comes after the others,
+    /// unresolved.
     private func nodes(
         for relationship: RuntimeTypeRelationship,
         of type: RelatedType,
         in graph: RelationshipGraph,
         limitedTo imagePaths: Set<String>?,
+        listsUndeclaredConformers: Bool,
         relatedObjects: inout RuntimeRelatedTypeObjects<Reading>
     ) async throws -> [RuntimeRelationshipNode] {
         try Task.checkCancellation()
@@ -106,7 +113,9 @@ actor RuntimeTypeRelationshipsResolver<Reading: RuntimeImageReading>: RuntimeTyp
                 guard let imagePaths else { return true }
                 return conformer.imagePath.map(imagePaths.contains) ?? false
             }
+            let undeclaredConformers = listsUndeclaredConformers ? conformers.filter { $0.imagePath == nil } : []
             return await relatedObjects.listedObjects(for: conformers).map { RuntimeRelationshipNode(object: $0) }
+                + undeclaredConformers.map { Self.runtimeNode(for: $0, object: nil, children: []) }
         }
     }
 

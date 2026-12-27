@@ -77,7 +77,8 @@ git checkout -- Package.resolved
 - **`hierarchy` 列的名字**：第一行是类自身的短名（ObjC 类是 runtime 名），往上每层是侧边栏里的名字，Swift
   父类带模块；Swift 运行时的根类 `Swift._SwiftObject` 不算 Swift 类的父类。声明父类的镜像没建索引时，没有
   ObjC class object 的 Swift 类只列到那个父类为止（`hierarchy SwiftUI.HoverResponder --image SwiftUI` 停在
-  SwiftUICore 的 `DefaultLayoutViewResponder`），先 `load` 那个镜像就能列全。
+  SwiftUICore 的 `DefaultLayoutViewResponder`），先 `load` 那个镜像就能列全。attach 进的进程不一样：它的类
+  往往继承 shared cache 镜像里的类，规则见下文「attach 进的进程与 shared cache 镜像」。
 
 ### 来源怎么解析
 
@@ -120,7 +121,11 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - 对 shared cache 镜像的 `interface`、`members`、`hierarchy`、`load` 都在 `local` / `catalyst` 里做，
   **不碰目标进程**。`load` 一个目标没加载的系统镜像之后，`images --loaded` 在这个来源上也把它算作
   已加载，但目标进程的镜像列表不变。
-- `search` 与类型关系覆盖 `local` 与 `catalyst` 已索引的全部系统镜像，不只是目标加载了的那些。
+- 对目标自己的类，`hierarchy` 从第一个声明在 shared cache 镜像里的父类起，由 `local` / `catalyst` 接着往上列；
+  那个父类是 ObjC 类、声明它的镜像还没建索引时，它们先建好索引再列，不用自己 `load`。仍要先 `load` 才能列全的，是
+  没有 ObjC class object 的类（例如泛型类），而且父类是系统镜像里的 Swift 类，或者在目标自己的另一个镜像里。
+- `search` 与类型关系覆盖 `local` 与 `catalyst` 已索引的全部系统镜像，不只是目标加载了的那些。目标的镜像用扩展或
+  分类给系统类型加上的协议也算在内：`relationships` 查那个协议，会列出这些系统类型。
 - 目标自己的镜像照旧在目标进程里读。对目标自己的泛型类型第一次 `specialize` 前，目标要为它已加载、
   且之前借来用过的系统镜像建索引，第一次会慢一些。
 - 不在这条规则里的：Rosetta 下运行的进程、环境变量里设了 `DYLD_SHARED_REGION` 或

@@ -182,7 +182,22 @@ struct RuntimeRelationshipGraphStoreTests {
         #expect(conformerTrees.first?.root == copying)
         #expect(conformerTrees.first?.nodes.contains { $0.name == "NSImage" } == true)
 
-        // Ancestors are the owner's to answer.
-        #expect(try await trees(.ancestors, of: [keyedUnarchiver]).isEmpty)
+        // The superclasses are the owner's to answer, and the protocols this
+        // image's categories add are not.
+        let string = externalType("NSString", .class)
+        let ancestorTrees = try await trees(.ancestors, of: [string, nothingDerivesFromIt])
+        #expect(ancestorTrees.map(\.root) == [string])
+        #expect(ancestorTrees.first?.nodes.contains { $0.name == "NSPasteboardWriting" } == true)
+        #expect(ancestorTrees.first?.nodes.contains { $0.typeKind == .class } == false)
+
+        // The same category read from the protocol: a conformer to look up by
+        // name for whoever asked about external roots, and nobody else's.
+        let pasteboardWriting = externalType("NSPasteboardWriting", .protocol)
+        let stringNode = try await trees(.conformers, of: [pasteboardWriting]).first?.nodes.first { $0.name == "NSString" }
+        #expect(stringNode?.typeKind == .class)
+        #expect(stringNode?.isResolved == false)
+        let conformerTree = try await engine.typeRelationships(RuntimeTypeRelationshipsQuery(text: "NSPasteboardWriting", relationship: .conformers)).first { $0.root.name == "NSPasteboardWriting" }
+        #expect(conformerTree?.nodes.isEmpty == false)
+        #expect(conformerTree?.nodes.allSatisfy(\.isResolved) == true)
     }
 }

@@ -1758,8 +1758,21 @@ extension RuntimeEngine {
     /// goes by its own name, a Swift one without its module; the superclasses
     /// by the names `superclassChain(for:)` lists. Empty for anything but a
     /// class, and for a class of an image that is not indexed.
+    ///
+    /// On an engine that borrows shared cache images the serving process has a
+    /// name for each level it can read and no more, so the superclasses are
+    /// taken from the chain the owners complete, and the owner indexes an image
+    /// for it as for `superclassChain(for:)`. When the chain cannot be had — a
+    /// peer older than its command — the serving process's names stand.
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {
-        try await dispatch(HierarchyCommand(object: object))
+        let servedNames = try await dispatch(HierarchyCommand(object: object))
+        guard let className = servedNames.first, let participants = participantsCompletingSuperclassChain(of: object) else { return servedNames }
+        do {
+            return [className] + (try await superclassChainAcrossOwners(for: object, participants: participants)).map(\.name)
+        } catch {
+            try Task.checkCancellation()
+            return servedNames
+        }
     }
 
     func _hierarchy(for object: RuntimeObject) async throws -> [String] {
@@ -1793,13 +1806,22 @@ extension RuntimeEngine {
     /// answers with `RuntimeNetworkRequestError.isUnknownCommand` — and only
     /// the names `hierarchy(for:)` returns to offer.
     public func superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
-        // A C++ class's chain is answered where its image is read, and never
-        // across owners: no C++ base of one image is looked for in another
-        // engine's images.
-        if !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil, let participants = spanningParticipants() {
+        if let participants = participantsCompletingSuperclassChain(of: object) {
             return try await superclassChainAcrossOwners(for: object, participants: participants)
         }
         return try await dispatch(SuperclassChainCommand(object: object))
+    }
+
+    /// The engines that answer for `object`'s superclasses together, when it is
+    /// a class of one of this engine's own images and some superclass may be of
+    /// an image it borrows; `nil` when one engine answers alone.
+    ///
+    /// A C++ class's chain is answered where its image is read, and never across
+    /// owners: no C++ base of one image is looked for in another engine's
+    /// images.
+    private func participantsCompletingSuperclassChain(of object: RuntimeObject) -> [RuntimeSharedCacheParticipant]? {
+        guard !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil else { return nil }
+        return spanningParticipants()
     }
 
     func _superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
