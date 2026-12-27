@@ -1,27 +1,23 @@
 import Testing
 import Foundation
+import TypeRelationships
 @testable import RuntimeViewerCore
 
-/// Evolution 0008 restores the cross-image aggregate indexer on the ObjC side so
-/// `RuntimeRelationshipsResolver` can ask one question instead of one per image.
-/// An aggregate that is only ever added to is a leak: it outlives every section
-/// (it lives as long as the owning `RuntimeEngine`), so a registration with no
-/// inverse pins that image's entire parsed index for the engine's lifetime, and
-/// `removeSection(for:)` frees nothing however carefully it drops its own entry.
+/// What an engine keeps across images outlives every section: it lives as long
+/// as the owning `RuntimeEngine`. So whatever a section adds to it when it is
+/// registered has to go when the section is removed, or it pins that image's
+/// index for the engine's lifetime and `removeSection(for:)` frees nothing
+/// however carefully it drops its own entry.
 ///
-/// These tests pin the inverse on both sides.
-///
-/// **They are the only thing exercising this today.** `removeSection` and
-/// `removeAllSections` have no production caller on this branch — the teardown
-/// that calls them from `RuntimeEngine.stop()` arrives with
-/// `feature/node-store-adoption`'s f41648a. Until then the detach is correct but
-/// dormant, which is exactly the state a test should hold in place: the next
-/// person to wire up teardown gets a working inverse rather than discovering
-/// there isn't one.
+/// These tests pin that for the relationship graph, asked the way the
+/// relationship resolvers ask it, one factory at a time.
+/// `RuntimeRelationshipGraphStoreTests` has the two factories on one graph.
 @Suite("Index aggregate lifecycle")
 struct IndexAggregateLifecycleTests {
     private enum Anchors {
         static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Foundation"
+
+        static let rootClass = RelatedType(kind: .objcClass, name: "NSObject", qualifiedName: "NSObject", imagePath: nil)
     }
 
     @Test("ObjC: removing a section detaches it from the aggregate")
@@ -30,26 +26,25 @@ struct IndexAggregateLifecycleTests {
         _ = try await factory.section(for: Anchors.foundationPath)
 
         // Foundation contributes plenty of direct NSObject subclasses, and the
-        // aggregate can only be answering from the sub-indexer just registered
-        // — it parses no image of its own.
-        let beforeRemoval = await factory.indexer.subclasses(of: "NSObject")
-        #expect(!beforeRemoval.isEmpty, "Aggregate answered nothing while the section was registered.")
+        // graph can only be answering from the table just filed.
+        let beforeRemoval = await factory.relationshipGraphStore.currentGraph.directSubclasses(of: Anchors.rootClass)
+        #expect(!beforeRemoval.isEmpty, "The graph answered nothing while the section was registered.")
 
         await factory.removeSection(for: Anchors.foundationPath)
 
-        let afterRemoval = await factory.indexer.subclasses(of: "NSObject")
-        #expect(afterRemoval.isEmpty, "Aggregate still answers for a section that was removed — the sub-indexer was not detached.")
+        let afterRemoval = await factory.relationshipGraphStore.currentGraph.directSubclasses(of: Anchors.rootClass)
+        #expect(afterRemoval.isEmpty, "The graph still answers for a section that was removed — its table was not taken out.")
     }
 
     @Test("ObjC: removing all sections detaches every one of them")
     func objcRemoveAllSectionsDetachesEverything() async throws {
         let factory = RuntimeObjCSectionFactory()
         _ = try await factory.section(for: Anchors.foundationPath)
-        #expect(!(await factory.indexer.subclasses(of: "NSObject")).isEmpty)
+        #expect(await !factory.relationshipGraphStore.currentGraph.directSubclasses(of: Anchors.rootClass).isEmpty)
 
         await factory.removeAllSections()
 
-        #expect((await factory.indexer.subclasses(of: "NSObject")).isEmpty)
+        #expect(await factory.relationshipGraphStore.currentGraph.directSubclasses(of: Anchors.rootClass).isEmpty)
     }
 
     @Test("Swift: removing a section detaches it from the aggregate")
@@ -60,22 +55,17 @@ struct IndexAggregateLifecycleTests {
         // Pick a superclass the image actually names, rather than assuming one:
         // which Swift classes the Foundation overlay declares is not something
         // this test should hard-code.
-        var superclassKey: String?
-        for object in try await section.allObjects() where object.kind == .swift(.type(.class)) {
-            if !(await factory.indexer.subclasses(of: object.name)).isEmpty {
-                superclassKey = object.name
-                break
-            }
-        }
-        let key = try #require(superclassKey, "No Swift class with a direct subclass found in the Foundation overlay.")
+        let graph = await factory.relationshipGraphStore.currentGraph
+        let swiftClasses = try await section.allObjects().filter { $0.kind == .swift(.type(.class)) }.compactMap(RelatedType.init)
+        let superclass = try #require(swiftClasses.first { !graph.directSubclasses(of: $0).isEmpty }, "No Swift class with a direct subclass found in the Foundation overlay.")
 
-        #expect(!(await factory.indexer.subclasses(of: key)).isEmpty)
+        #expect(await !factory.relationshipGraphStore.currentGraph.directSubclasses(of: superclass).isEmpty)
 
         await factory.removeSection(for: Anchors.foundationPath)
 
         #expect(
-            (await factory.indexer.subclasses(of: key)).isEmpty,
-            "Aggregate still answers for a section that was removed — the sub-indexer was not detached."
+            await factory.relationshipGraphStore.currentGraph.directSubclasses(of: superclass).isEmpty,
+            "The graph still answers for a section that was removed — its table was not taken out."
         )
     }
 }

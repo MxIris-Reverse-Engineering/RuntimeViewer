@@ -14,44 +14,6 @@ import Demangling
 enum RuntimeFileImageReading: RuntimeImageReading {
     typealias MachO = MachOFile
 
-    /// Walks the superclass names the aggregate indexer recorded while it
-    /// indexed each image. The walk stops at the first superclass it cannot
-    /// follow: an Objective-C class — named by its runtime name, without the
-    /// Objective-C ancestors above it — or a Swift class in an image not
-    /// indexed yet, named as the subclass prints it.
-    static func classHierarchy(
-        of classDescriptor: ClassDescriptor,
-        mangledTypeName: String,
-        in machO: MachOFile,
-        across aggregate: RuntimeSwiftInterfaceIndexer<Self>
-    ) throws -> [String] {
-        var names = [try classDescriptor.name(in: machO.context)]
-        var currentMangledName = mangledTypeName
-        var visitedMangledNames: Set<String> = [mangledTypeName]
-        while let superclassMangledName = aggregate.superclassMangledName(forMangledTypeName: currentMangledName) {
-            if let objcClassName = aggregate.superclassObjCClassName(forMangledTypeName: currentMangledName) {
-                names.append(objcClassName)
-                break
-            }
-            guard let superclassTypeName = aggregate.typeName(forMangledName: superclassMangledName) else {
-                if let displayName = aggregate.superclassDisplayName(forMangledTypeName: currentMangledName) {
-                    names.append(displayName)
-                }
-                break
-            }
-            guard visitedMangledNames.insert(superclassMangledName).inserted else { break }
-            names.append(superclassTypeName.name)
-            currentMangledName = superclassMangledName
-        }
-        return names
-    }
-
-    /// A file holds only the read-only data the compiler wrote; the runtime
-    /// never realized the class.
-    static func objcRuntimeName(of objcClass: ObjCClass64, in machO: MachOFile) -> String? {
-        objcClass.classROData(in: machO)?.name(in: machO)
-    }
-
     static func objcProtocolRecords(in machO: MachOFile) -> [(name: String, flags: UInt32)] {
         var records: [(name: String, flags: UInt32)] = []
         for objcProtocol in machO.objc.protocols64 ?? [] {

@@ -109,6 +109,7 @@ let sourceDependencyTargetNames = [
     "SwiftPrivateDiscriminators",
     "SwiftPrinting",
     "SwiftSpecialization",
+    "TypeRelationships",
     "SwiftInterface",
     "SwiftTypeNameResolution",
     "SwiftSectionKit",

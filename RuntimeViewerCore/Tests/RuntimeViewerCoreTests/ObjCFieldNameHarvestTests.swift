@@ -116,7 +116,7 @@ struct ObjCFieldNameHarvestTests {
     ) -> RuntimeObjCSectionFactory<RuntimeLoadedImageReading> {
         RuntimeObjCSectionFactory(
             catalog: RuntimeProcessImageCatalog(),
-            placeholderImage: .current(),
+            relationshipGraphStore: RuntimeRelationshipGraphStore(),
             harvestFieldNameIndex: {
                 await counter.recordHarvest()
                 await gate?.wait()

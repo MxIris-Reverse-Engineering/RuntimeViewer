@@ -1,8 +1,6 @@
 import Foundation
 import MachOKit
-import MachOObjCSection
 import MachOSwiftSection
-import ObjCIndexing
 import ObjCMetadataSource
 import Demangling
 @_spi(Support) import SwiftDeclaration
@@ -19,8 +17,7 @@ import Demangling
 /// The sections, their indexers, the factories and the relationship resolvers
 /// are generic over this, and everything that differs between the two ways of
 /// reading is a requirement here — so the generic code never asks which one it
-/// holds: where a Swift class's superclass chain is read from, where an
-/// Objective-C class and protocol keep their names, how the private
+/// holds: where an Objective-C protocol keeps its name, how the private
 /// discriminator index is built, and how a generic type is specialized (by
 /// instantiating metadata in this process, or statically).
 ///
@@ -29,22 +26,6 @@ import Demangling
 /// `Self` inside another generic type, such as `GenericSpecializer<Self>`.
 protocol RuntimeImageReading: Sendable {
     associatedtype MachO: MachOFieldLayoutRenderable, ObjCMetadataSource, Sendable
-
-    /// The names of a Swift class and of its superclasses, the class itself
-    /// first — what `RuntimeEngine.hierarchy(for:)` answers for a Swift class.
-    ///
-    /// `aggregate` is the factory's aggregate indexer, which spans every image
-    /// indexed so far: a reader that cannot run the class's metadata accessor
-    /// walks the superclass names recorded there.
-    static func classHierarchy(
-        of classDescriptor: ClassDescriptor,
-        mangledTypeName: String,
-        in machO: MachO,
-        across aggregate: RuntimeSwiftInterfaceIndexer<Self>
-    ) throws -> [String]
-
-    /// The name in an Objective-C class's read-only data.
-    static func objcRuntimeName(of objcClass: ObjCClass64, in machO: MachO) -> String?
 
     /// The runtime name and flags of every Objective-C protocol record the
     /// image lists. MachOObjCSection reads a record's name through an overload
