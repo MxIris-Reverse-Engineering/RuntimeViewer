@@ -19,10 +19,9 @@ The apps' application layer is two targets and a facade
   macOS-only module (`RuntimeViewerHelperClient`, `RuntimeViewerCatalystExtensions` and their
   `RuntimeSource.macCatalystClient`) or a route case only the Mac's coordinators have. A new view model
   goes in without a gate; `CrossPlatformSourceGuardTests` reads every file as an iOS-family build does and
-  reports an import of a macOS-only module, and the iOS builds catch the rest. Two traps the iOS build has
-  found: XCoordinator's `Router` (the iOS family's) has an `async` `trigger`, which overload resolution picks
-  inside an `async` function — trigger from a synchronous helper; and RxAppKit's `OutlineMove` and
-  `RxMenuItemRepresentable` exist on macOS only — take `ListMove`, and conform in RuntimeViewerAppUI.
+  reports an import of a macOS-only module, and the iOS builds catch the rest. One trap the iOS build has
+  found: RxAppKit's `OutlineMove` and `RxMenuItemRepresentable` exist on macOS only — take `ListMove`, and
+  conform in RuntimeViewerAppUI.
   **Everything in it can be built and driven in a unit test, and no UI component
   appears in it**: no subclass or construction of a view, control, cell, menu, popover, window or view
   controller, no delegate, data source or adapter of a control, no coordinator. `Driver` / `Signal`,
@@ -31,9 +30,8 @@ The apps' application layer is two targets and a facade
   UIKit or Cocoa and names no AppKit or UIKit type — not `NSImage`, `NSColor`, `NSFont`,
   `NSAttributedString`, `NSEvent`, `NSPasteboard` — but describes images, colours, row text and the
   content pane's text as values that RuntimeViewerAppUI resolves, so every view model's state is a value.
-  The one exception is the `UIViewController` that XCoordinator's protocols name, for the routers that own
-  no view (`DocumentState`'s selection router, `AppRoute`'s `UnimplementedRouter`), allowed line by line in
-  `AppCoreBoundaryTests`.
+  Routes and routers come from swift-coordinator's `SwiftCoordinator`, which names no view type; the
+  coordinators of `AppKitCoordinator` and `UIKitCoordinator` belong to the apps.
 - **`RuntimeViewerAppUI/`** holds the UI glue: the adapters that set up AppKit and AppKitPlus controls
   — what they show and where they keep it, over IDEKit's adapters, which drive the controls: the filter
   fields' recent filters (`AppDefaultsFilterFieldStateStore`), the Find page's path and recent queries, the
@@ -68,7 +66,7 @@ and line:
 1. an import of a UI library: `RuntimeViewerUI`, `RuntimeViewerSettingsUI`, `RuntimeViewerAppUI`,
    `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, IDEKit, SFSymbols, `AppKitNavigation`,
    `UIKitNavigation`, or a module of UIFoundation other than `UIFoundationSettings`;
-2. a type that inherits from `NSResponder`, `UIResponder`, a CocoaCoordinator or XCoordinator coordinator
+2. a type that inherits from `NSResponder`, `UIResponder`, an AppKitCoordinator or UIKitCoordinator coordinator
    class, or an `NS` / `UI` class whose name ends in `View`, `ViewController`, `Window`, `WindowController`,
    `Control`, `Cell`, `Menu`, `MenuItem`, `Popover`, `Field`, `Bar` or `Button`; or that conforms to an
    `NS` / `UI` protocol ending in `Delegate` or `DataSource`, AppKitPlus's included;
@@ -84,8 +82,7 @@ and fails on a UI library among their dependencies. The check reads names: it ca
 chain or a type alias, and system service protocols outside AppKit and UIKit
 (`UNUserNotificationCenterDelegate`) pass. A line it reports that belongs here all the same goes in the
 test's `allowedLines`, with the reason, and a third test fails when an allowance matches no reported line
-any more. The only allowances are the iOS route's: `DocumentState`'s private selection router and empty
-transition name `UIViewController` because XCoordinator's `Presentable` and `TransitionProtocol` do.
+any more. There are no allowances at present.
 
 **A service whose live implementation needs a UI library, AppKit or UIKit is declared in RuntimeViewerAppCore
 and implemented in RuntimeViewerAppUI**: opening the app's own windows (`appRouter`, implemented by

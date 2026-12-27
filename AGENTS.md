@@ -685,7 +685,7 @@ The project uses three Swift Package Manager packages:
   `.switchImage` after `.openImage`), and the sidebar's page of another image gives way to it.
   Background: `Documentations/Evolutions/0076-editor-panes.md`,
   `Documentations/Evolutions/0092-editor-jump-bar.md`
-- **MVVM-C (MVVM + Coordinator)**: Navigation via CocoaCoordinator (macOS) / XCoordinator (iOS)
+- **MVVM-C (MVVM + Coordinator)**: Navigation via swift-coordinator — `AppKitCoordinator` (macOS), `UIKitCoordinator` (iOS)
 - **Reactive Streams**: Heavy RxSwift usage for UI state and data flow
 - **Dependency Injection**: Uses swift-dependencies for service injection
 - **Multi-Process**: XPC services enable safe inspection of external processes, and the local
