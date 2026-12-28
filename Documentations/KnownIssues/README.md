@@ -612,3 +612,7 @@ when picking up follow-up work.
   the first round that dropped 80 names, a truncated debug kit that crashed the process, and `KCN.20`, a
   lock file committed with private packages' pins. `KCN.21`–`KCN.23` in the third and `KCN.25`, found while
   measuring, are fixed and not reviewed again.
+- [2026-12-28-v3.1.0-release-findings.md](2026-12-28-v3.1.0-release-findings.md) —
+  three minor issues found while releasing 3.1.0, all in it and none fixed: `R310.1`, the command line's
+  `callers --image` refusing an image that is mapped but not indexed; `R310.2`, a type whose first export has a
+  line the second lacks; `R310.3`, an export that failed to write leaving only Cancel.
