@@ -4,7 +4,7 @@ import RuntimeViewerCore
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias InspectorTransition = Transition<Void, InspectorNavigationController>
+typealias InspectorTransition = Transition<InspectorNavigationController>
 
 final class InspectorCoordinator: ViewCoordinator<InspectorRoute, InspectorTransition> {
     /// Only request that genuinely escapes Inspector scope (opens a sheet

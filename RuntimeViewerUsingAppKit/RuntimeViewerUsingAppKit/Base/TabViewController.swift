@@ -42,21 +42,17 @@ class TabViewController: NavigatorTabViewController {
     }
 }
 
-extension Transition where ViewController: TabViewController {
+extension Transition where Target: TabViewController {
     static func select(index: Int) -> Self {
         Self(presentables: []) { context, completion in
-            context.viewController?.selectTab(at: index)
+            context.viewController.selectTab(at: index)
             completion()
         }
     }
 
     static func set(_ tabViewItems: [TabViewItem], initialIndex: Int = 0) -> Self {
         Self(presentables: tabViewItems.map(\.viewController)) { context, completion in
-            guard let viewController = context.viewController else {
-                completion()
-                return
-            }
-            viewController.setTabViewItems(tabViewItems, selectedIndex: initialIndex)
+            context.viewController.setTabViewItems(tabViewItems, selectedIndex: initialIndex)
             completion()
         }
     }

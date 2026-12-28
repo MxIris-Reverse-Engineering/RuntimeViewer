@@ -4,7 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias NamingWordCloudTransition = Transition<NamingWordCloudWindowController, NamingWordCloudViewController>
+typealias NamingWordCloudTransition = Transition<NamingWordCloudWindowController>
 
 /// One image's naming word cloud window. `MainCoordinator` keeps one per image
 /// of its document, brings it forward when it is asked for again, and closes

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0147 - 升级到 swift-coordinator 0.3.0</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0147</span></p>
+  <h1><span class="proposal-number">0147</span> 升级到 swift-coordinator 0.3.0</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-28</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>0147-swift-coordinator-030.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#research">前期调研</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+<h2>摘要</h2>
+<p>把 <code>swift-coordinator</code> 从 0.1.0 升到 0.3.0。macOS 端的 <code>Transition&lt;Void, X&gt;</code> 写成 <code>Transition&lt;X&gt;</code>，窗口协调器对分栏、导出步骤的转场写明作用在哪个控制器上。iOS 端只处理一条改名警告。用户看不到任何变化。</p>
+</section>
+
+<section id="architecture">
+<h2>架构图</h2>
+<ul class="legend"><li><i class="swatch swatch-changed"></i>修改</li><li><i class="swatch swatch-kept"></i>升级前</li></ul>
+<div class="figure">
+<svg viewBox="0 0 1000 420" role="img" aria-label="The coordinators of the Mac app before and after">
+<rect class="group" x="10" y="10" width="450" height="400" rx="10"/><text class="group-label" x="22" y="30">swift-coordinator 0.1.0</text>
+<rect class="group" x="540" y="10" width="450" height="400" rx="10"/><text class="group-label" x="552" y="30">swift-coordinator 0.3.0</text>
+<rect class="box-kept" x="26" y="46" width="418" height="72" rx="6"/><text x="38" y="66">MainCoordinator</text><text class="caption" x="38" y="84">SceneTransition&lt;MainWindowController,</text><text class="caption" x="38" y="101">MainSplitViewController&gt;</text>
+<rect class="box-changed" x="556" y="46" width="418" height="72" rx="6"/><text x="568" y="66">MainCoordinator</text><text class="caption" x="568" y="84">Transition&lt;MainWindowController&gt;</text><text class="caption" x="568" y="101">.perform(.set(...), on: splitViewController)</text>
+<path class="arrow" d="M 444 82 L 556 82"/>
+<rect class="box-kept" x="26" y="136" width="418" height="72" rx="6"/><text x="38" y="156">ExportingCoordinator, BatchExporting...</text><text class="caption" x="38" y="174">Transition&lt;ExportingWindowController,</text><text class="caption" x="38" y="191">ExportingViewController&gt;</text>
+<rect class="box-changed" x="556" y="136" width="418" height="72" rx="6"/><text x="568" y="156">ExportingCoordinator, BatchExporting...</text><text class="caption" x="568" y="174">Transition&lt;ExportingWindowController&gt;</text><text class="caption" x="568" y="191">.perform(.select(...), on: exportingViewController)</text>
+<path class="arrow" d="M 444 172 L 556 172"/>
+<rect class="box-kept" x="26" y="226" width="418" height="72" rx="6"/><text x="38" y="246">SidebarCoordinator, ContentCoordinator, ...</text><text class="caption" x="38" y="264">Transition&lt;Void, X&gt;</text><text class="caption" x="38" y="281">context.viewController is optional</text>
+<rect class="box-changed" x="556" y="226" width="418" height="72" rx="6"/><text x="568" y="246">SidebarCoordinator, ContentCoordinator, ...</text><text class="caption" x="568" y="264">Transition&lt;X&gt;</text><text class="caption" x="568" y="281">context.viewController is never nil</text>
+<path class="arrow" d="M 444 262 L 556 262"/>
+<rect class="box-kept" x="26" y="316" width="418" height="72" rx="6"/><text x="38" y="336">AppCoordinator</text><text class="caption" x="38" y="354">subclass of Coordinator</text><text class="caption" x="38" y="371">every route returns .none()</text>
+<rect class="box-changed" x="556" y="316" width="418" height="72" rx="6"/><text x="568" y="336">LiveAppRouter</text><text class="caption" x="568" y="354">LiveAppRouter: Router</text><text class="caption" x="568" y="371">hands the routes on by itself</text>
+<path class="arrow" d="M 444 352 L 556 352"/>
+</svg>
+</div>
+<p class="figure-caption">macOS 端各协调器用的转场，升级前后对照。</p>
+</section>
+
+<section id="proposal">
+<h2>提议方案</h2>
+
+<ul>
+<li>依赖要求改成 <code>.upToNextMinor(from: "0.3.0")</code>：库还在 0.x，次版本号会带破坏性改动，不让它自动升。</li>
+<li>macOS 端照 swift-coordinator 迁移指南「From swift-coordinator 0.2.0」一节改，不调整协调器的分工。</li>
+<li>窗口协调器里的内容转场写成 <code>.perform(.set(…), on: rootWindowController.splitViewController)</code>；两个导出协调器各持有自己的 <code>ExportingViewController</code>。</li>
+<li>iOS 端把 <code>extension Transition where ViewController == …</code> 改成 <code>where Target == …</code>，消掉弃用警告。</li></ul>
+<h3>非目标</h3>
+
+<ul>
+<li><strong>iOS 端改用 <code>SceneCoordinator</code></strong>：只省十几行，却要在 iPhone、iPad、visionOS 上重新验收冷启动、文件窗口和断开重连。</li>
+<li><strong><code>FileController</code> 改走路由</strong>：等库能回报失败。</li>
+<li><strong>把 <code>Transition+Navigation.swift</code> 移进库</strong>：它依赖 AppKitPlus 的 <code>NSNavigationController</code>。</li></ul>
+</section>
+
+<section id="map">
+<h2>改动地图</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+<tbody>
+<tr><td><code>RuntimeViewerPackages/Package.swift</code> 与四份锁定文件</td><td><span class="tag tag-changed">改</span></td><td><code>.upToNextMinor(from: "0.3.0")</code>，只换这一个依赖</td><td>升级</td><td class="numeric">1</td></tr>
+<tr><td><code>RuntimeViewerUsingAppKit/**</code> 的 11 个类型别名</td><td><span class="tag tag-changed">改</span></td><td>去掉 <code>Void</code> 与内容控制器的类型</td><td>单个参数</td><td class="numeric">1</td></tr>
+<tr><td><code>Main/MainCoordinator.swift</code></td><td><span class="tag tag-changed">改</span></td><td>分栏的 5 处转场写明控制器</td><td>内容转场不再直接作用在窗口上</td><td class="numeric">1</td></tr>
+<tr><td><code>Exporting/ExportingCoordinator.swift</code>、<code>BatchExporting/BatchExportingCoordinator.swift</code></td><td><span class="tag tag-changed">改</span></td><td>持有 <code>ExportingViewController</code>，步骤转场写明它</td><td>同上</td><td class="numeric">1</td></tr>
+<tr><td><code>Base/TabViewController.swift</code>、<code>Exporting/ExportingViewController.swift</code>、<code>RuntimeViewerAppUI/Base/Transition+Navigation.swift</code></td><td><span class="tag tag-changed">改</span></td><td><code>where Target:</code>，去掉判空</td><td>上下文不再可选</td><td class="numeric">1</td></tr>
+<tr><td><code>RuntimeViewerAppUI/App/AppCoordinator.swift</code></td><td><span class="tag tag-changed">改</span></td><td>直接实现 <code>Router</code></td><td>基类不再开放继承</td><td class="numeric">1</td></tr>
+<tr><td><code>Tests/RuntimeViewerAppUITests/TransitionPushAboveRootTests.swift</code></td><td><span class="tag tag-changed">改</span></td><td><code>perform(on:)</code> 的新签名</td><td>同上</td><td class="numeric">1</td></tr>
+<tr><td><code>RuntimeViewerUsingUIKit/.../Sidebar/SidebarNavigatorViewController.swift</code></td><td><span class="tag tag-changed">改</span></td><td><code>where Target ==</code></td><td>消掉弃用警告</td><td class="numeric">2</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="impact">
+<h2>影响</h2>
+<p>用户可见的变化：无。</p>
+</section>
+
+<section id="steps">
+<h2>落地步骤</h2>
+
+<ol>
+<li><strong>macOS 端升级（完成）</strong> —— 改动地图标步骤 1 的各行
+<ul>
+<li>依赖：swift-coordinator 0.3.0 已发布</li>
+<li>行为：
+<ul>
+<li>主窗口三栏、查找与报告时展开侧边栏、导出与批量导出的步骤切换，与升级前一致</li>
+<li>设置窗口照常从各处打开</li></ul>
+</li>
+<li>验收：macOS scheme 编译 → 退出码 0；四个包的测试失败的条目不多于升级前</li>
+<li>证据：macOS 与命令行工具编译 → 退出码 0。界面层整个目标在分支与 <code>next</code> 上各跑三遍，每遍失败的都是同样 5 条；其余多出来的失败单独重跑都通过，见「实测结果」</li></ul>
+</li>
+<li><strong>iOS 端升级（完成）</strong> —— 改动地图标步骤 2 的一行
+<ul>
+<li>依赖：步骤 1</li>
+<li>行为：侧边栏切换导航器与升级前一致</li>
+<li>验收：iOS、越狱版、visionOS 编译 → 退出码 0，没有弃用警告</li>
+<li>证据：三个平台编译 → 退出码 0；越狱版要用 <code>RuntimeViewer-Debug</code> 工作区编</li></ul>
+</li></ol>
+</section>
+
+<section id="motivation">
+<h2>动机</h2>
+
+<ul>
+<li>0.3.0 是破坏性版本。依赖写的是 <code>from: "0.1.0"</code>，它发布后重新解析依赖会自动升上来，macOS 端随之编不过，不如主动升。</li>
+<li>macOS 端 8 处 <code>Transition&lt;Void, X&gt;</code> 里的 <code>Void</code> 不表达任何东西；三组自己的转场扩展都要判断控制器是否为空，而它从不为空。</li>
+<li>两端的转场写法从此相同，<code>Transition+Navigation.swift</code> 这类扩展以后可以照搬。</li></ul>
+</section>
+
+<section id="research">
+<h2>前期调研</h2>
+<p>先在 0.1.0 的迁移分支上试迁，再合进 3.1.0。</p>
+
+<ul>
+<li><strong>小实验：整个 macOS 端按 0.3.0 的写法改一遍</strong> —— 做法：依赖指向 swift-coordinator 的功能分支，照它迁移指南的对照表改；结论：17 个文件，加 61 行、减 59 行，没有遇到对照表之外的情况；证据：<code>RuntimeViewerAppUITests</code> 345 条，失败的 5 条与改动前相同；macOS app 编译通过。</li>
+<li><strong>行为变化对本项目没有影响</strong>：0.3.0 起，窗口协调器一串转场里先 <code>.show(_:)</code> 再弹窗，会从新内容弹出。<code>MainCoordinator</code> 的 <code>.main</code> 只在 <code>.show</code> 之后设置分栏，不弹窗。</li>
+<li><strong>直接继承 <code>Coordinator</code> 的只有一处</strong>：RuntimeViewerAppUI 的 <code>AppCoordinator</code>。它的路由都返回 <code>.none()</code>，改成直接实现 <code>Router</code>。</li>
+<li><strong>iOS 端为文件开新窗口时要知道失败</strong>：<code>FileController.showWindow</code> 在系统拒绝时取消 <code>DocumentSessionRegistry</code> 的预留，并弹出提示。库的 <code>.openScene(userActivity:)</code> 失败只记警告，调用方不知道，所以现在不能换过去。</li>
+<li><strong>iOS 端的 <code>SceneDelegate</code></strong> 自己建窗口、套用外观设置、持有 <code>MainCoordinator</code>、关闭时销毁 scene。库的 <code>SceneCoordinator</code> 可以接手建窗口、持有和关闭，能省十几行；iPhone 上叠在窗口上的文件窗口不走 scene，照旧。</li></ul>
+</section>
+
+<section id="results">
+<h2>实测结果</h2>
+<p>2026-12-28，Ultra，Xcode 27.2。发布前用库的功能分支跑全套，发布后用 0.3.0 重编。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>验证</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>macOS、iOS、visionOS、越狱版编译（库的功能分支）</td><td>退出码全为 0</td></tr>
+<tr><td>macOS、iOS、命令行工具编译（0.3.0）</td><td>退出码全为 0</td></tr>
+<tr><td>Debug 与 Distribution 工作区只按锁定文件解析</td><td>都解析到 0.3.0</td></tr>
+<tr><td><code>RuntimeViewerCommandLine</code>、<code>RuntimeViewerMCP</code></td><td>173（带私有 trait 174）条、107 条，全过</td></tr>
+<tr><td><code>RuntimeViewerCore</code></td><td>1431 条，1 条失败，单独跑 5 遍全过；这个包没有改动，也不依赖协调器库</td></tr>
+<tr><td><code>RuntimeViewerAppUITests</code></td><td>345 条，5 条失败，与 <code>next</code> 相同；全套那次另有一条侧边栏刷新的失败，单独跑 10 遍全过</td></tr>
+<tr><td><code>RuntimeViewerAppCoreTests</code></td><td>1352 条全过；带私有 trait 时 4 条等后台索引超时，单独跑全过</td></tr>
+<tr><td><code>RuntimeViewerEngineManagementTests</code></td><td>132 条，1 条失败，单独跑 12 遍全过；不引用协调器库</td></tr>
+</tbody>
+</table>
+</div>
+<p>界面：在 MacBook 上把 3.1.0 加这次改动与原版 3.1.0 走同样步骤，主窗口、导出与批量导出的每一步、各个弹出层和设置窗口都没有差别。附加进程的 sheet 有一次点取消没有收起，之后 13 次都正常，没有找到原因。</p>
+</section>
+
+<section id="follow-ups">
+<h2>后续项</h2>
+
+<ul>
+<li><strong>iOS 端改用 <code>SceneCoordinator</code> 与 <code>AppCoordinator</code></strong>：等库的 <code>.openScene</code> 能把失败告诉调用方。</li></ul>
+</section>
+
+<section id="log">
+<h2>决策日志</h2>
+<details>
+<summary>4 条</summary>
+<div class="details-body">
+<div class="table-wrap">
+<table>
+<thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td class="numeric">2026-12-28</td><td>Created as Draft</td><td>swift-coordinator 0.3.0 是破坏性版本，macOS 端要跟着改；试迁已在一次性分支上做完</td></tr>
+<tr><td class="numeric">2026-12-28</td><td>iOS 端这次不改用 <code>SceneCoordinator</code></td><td>省的代码少，要重新验收的多；等库能回报打开 scene 失败再一起换</td></tr>
+<tr><td class="numeric">2026-12-28</td><td>先对比界面再发布 0.3.0</td><td>与 3.1.0 走同样步骤逐张比截图，没有差别</td></tr>
+<tr><td class="numeric">2026-12-28</td><td>Accepted，Implemented</td><td>用户批准发布 0.3.0 并马上换过来；取号 0147。约束已写进各 <code>AGENTS.md</code>，不另配文档；没有新术语要登记</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

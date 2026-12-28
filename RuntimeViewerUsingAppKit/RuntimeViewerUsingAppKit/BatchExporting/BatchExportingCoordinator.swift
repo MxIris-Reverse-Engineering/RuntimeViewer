@@ -10,11 +10,14 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
 
     let documentState: DocumentState
 
+    /// The content of the window, which the steps are performed on.
+    private lazy var exportingViewController = ExportingViewController(router: self)
+
     init(documentState: DocumentState) {
         self.exportingState = .init()
         self.documentState = documentState
         super.init(windowController: .init(), initialRoute: nil)
-        windowController.contentViewController = ExportingViewController(router: self)
+        windowController.contentViewController = exportingViewController
         trigger(.initial)
         loadAvailableImages()
     }
@@ -50,8 +53,8 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
             completionViewController.setupBindings(for: completionViewModel)
 
             return .multiple(
-                .set([imageSelectionViewController, configurationViewController, progressViewController, completionViewController]),
-                .select(index: 0)
+                .perform(.set([imageSelectionViewController, configurationViewController, progressViewController, completionViewController]), on: exportingViewController),
+                .perform(.select(index: 0), on: exportingViewController)
             )
         case .previous:
             switch exportingState.currentStep {
@@ -65,7 +68,7 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
             case .completion:
                 break
             }
-            return .select(index: exportingState.currentStep.rawValue)
+            return .perform(.select(index: exportingState.currentStep.rawValue), on: exportingViewController)
         case .next:
             switch exportingState.currentStep {
             case .imageSelection:
@@ -83,7 +86,7 @@ final class BatchExportingCoordinator: SceneCoordinator<ExportingRoute, Exportin
                 removeFromParent()
                 return .endSheetOnTop()
             }
-            return .select(index: exportingState.currentStep.rawValue)
+            return .perform(.select(index: exportingState.currentStep.rawValue), on: exportingViewController)
         case .cancel:
             removeFromParent()
             return .endSheetOnTop()

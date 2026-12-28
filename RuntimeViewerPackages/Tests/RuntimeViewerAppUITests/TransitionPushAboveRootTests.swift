@@ -11,7 +11,7 @@ import RuntimeViewerAppUI
 @Suite("Pushing above the root of a navigation stack", .serialized)
 @MainActor
 struct TransitionPushAboveRootTests {
-    private typealias NavigationTransition = Transition<Void, NSNavigationController>
+    private typealias NavigationTransition = Transition<NSNavigationController>
 
     private static func makeViewController(titled title: String) -> NSViewController {
         let viewController = NSViewController()
@@ -45,7 +45,7 @@ struct TransitionPushAboveRootTests {
         let navigationController = Self.makeNavigationController(rootViewController: rootViewController)
 
         NavigationTransition.pushAboveRoot(pageViewController, animated: false)
-            .perform(on: nil, in: navigationController, with: .default, completion: nil)
+            .perform(on: navigationController, with: .default, completion: nil)
         Self.settle()
 
         #expect(navigationController.viewControllers == [rootViewController, pageViewController])
@@ -62,7 +62,7 @@ struct TransitionPushAboveRootTests {
         try #require(navigationController.viewControllers == [rootViewController, firstPageViewController])
 
         NavigationTransition.pushAboveRoot(secondPageViewController, animated: false)
-            .perform(on: nil, in: navigationController, with: .default, completion: nil)
+            .perform(on: navigationController, with: .default, completion: nil)
         Self.settle()
 
         #expect(navigationController.viewControllers == [rootViewController, secondPageViewController])

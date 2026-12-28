@@ -21,11 +21,11 @@ import AppKitCoordinator
 /// page that adopts `PresentationObserving`, and nothing in this app does — so nobody can observe the
 /// difference today. A page that starts adopting it and depends on the animation having ended has to
 /// revisit this.
-extension Transition where ViewController: NSNavigationController {
+extension Transition where Target: NSNavigationController {
     public static func push(_ presentable: ViewPresentable, animated: Bool) -> Self {
         Self(presentables: [presentable]) { context, completion in
             let navigationController = context.viewController
-            navigationController?.pushViewController(presentable.viewController, animated: animated)
+            navigationController.pushViewController(presentable.viewController, animated: animated)
             presentable.notifyPresented(from: navigationController)
             completion()
         }
@@ -38,10 +38,10 @@ extension Transition where ViewController: NSNavigationController {
     public static func pushAboveRoot(_ presentable: ViewPresentable, animated: Bool) -> Self {
         Self(presentables: [presentable]) { context, completion in
             let navigationController = context.viewController
-            if let navigationController, navigationController.viewControllers.count > 1, let rootViewController = navigationController.viewControllers.first {
+            if navigationController.viewControllers.count > 1, let rootViewController = navigationController.viewControllers.first {
                 navigationController.setViewControllers([rootViewController, presentable.viewController], animated: animated)
             } else {
-                navigationController?.pushViewController(presentable.viewController, animated: animated)
+                navigationController.pushViewController(presentable.viewController, animated: animated)
             }
             presentable.notifyPresented(from: navigationController)
             completion()
@@ -50,21 +50,21 @@ extension Transition where ViewController: NSNavigationController {
 
     public static func pop(animated: Bool) -> Self {
         Self(presentables: []) { context, completion in
-            context.viewController?.popViewController(animated: animated)
+            context.viewController.popViewController(animated: animated)
             completion()
         }
     }
 
     public static func pop(to presentable: ViewPresentable, animated: Bool) -> Self {
         Self(presentables: [presentable]) { context, completion in
-            context.viewController?.popToViewController(presentable.viewController, animated: animated)
+            context.viewController.popToViewController(presentable.viewController, animated: animated)
             completion()
         }
     }
 
     public static func popToRoot(animated: Bool) -> Self {
         Self(presentables: []) { context, completion in
-            context.viewController?.popToRootViewController(animated: animated)
+            context.viewController.popToRootViewController(animated: animated)
             completion()
         }
     }
@@ -72,7 +72,7 @@ extension Transition where ViewController: NSNavigationController {
     public static func set(_ presentables: [ViewPresentable], animated: Bool) -> Self {
         Self(presentables: presentables) { context, completion in
             let navigationController = context.viewController
-            navigationController?.setViewControllers(presentables.map(\.viewController), animated: animated)
+            navigationController.setViewControllers(presentables.map(\.viewController), animated: animated)
             presentables.forEach { $0.notifyPresented(from: navigationController) }
             completion()
         }

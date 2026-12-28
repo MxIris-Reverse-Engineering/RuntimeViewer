@@ -7,21 +7,21 @@ import RuntimeViewerSettingsUI
 import RuntimeViewerAppCore
 import RuntimeViewerSettings
 
-private final class AppCoordinator: Coordinator<AppRoute, AppTransition> {
-    static let shared = AppCoordinator(initialRoute: nil)
+/// Opens the app's own windows. It performs no transitions, so it is a router and not a coordinator.
+private final class LiveAppRouter: Router {
+    static let shared = LiveAppRouter()
 
     @Dependency(\.settingsWindowController)
     var settingsWindowController
 
-    override func prepareTransition(for route: AppRoute) -> AppTransition {
+    func trigger(_ route: AppRoute, with options: TransitionOptions, completion: PresentationHandler?) {
         switch route {
         case .settings:
             settingsWindowController.showWindow(nil)
-            return .none()
         case .settingsPage(let page):
             settingsWindowController.show(page)
-            return .none()
         }
+        completion?()
     }
 }
 
@@ -29,7 +29,7 @@ private final class AppCoordinator: Coordinator<AppRoute, AppTransition> {
 /// value tests get.
 extension AppRouterKey: DependencyKey {
     package static var liveValue: any Router<AppRoute> {
-        MainActor.assumeIsolated { AppCoordinator.shared }
+        MainActor.assumeIsolated { LiveAppRouter.shared }
     }
 }
 

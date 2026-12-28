@@ -4,7 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias SidebarTransition = Transition<Void, SidebarNavigationController>
+typealias SidebarTransition = Transition<SidebarNavigationController>
 
 final class SidebarCoordinator: ViewCoordinator<SidebarRoute, SidebarTransition> {
     let documentState: DocumentState

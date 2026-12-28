@@ -4,7 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-typealias InspectorRuntimeObjectTransition = Transition<Void, InspectorRuntimeObjectTabViewController>
+typealias InspectorRuntimeObjectTransition = Transition<InspectorRuntimeObjectTabViewController>
 
 final class InspectorRuntimeObjectCoordinator: ViewCoordinator<InspectorRuntimeObjectRoute, InspectorRuntimeObjectTransition> {
     /// Identifies an inspector tab independently of its display order, so

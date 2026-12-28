@@ -5,7 +5,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias ContentTransition = Transition<Void, ContentNavigationController>
+typealias ContentTransition = Transition<ContentNavigationController>
 
 final class ContentCoordinator: ViewCoordinator<ContentRoute, ContentTransition> {
     /// Which child VC the navigation is currently showing. We only `set` the
