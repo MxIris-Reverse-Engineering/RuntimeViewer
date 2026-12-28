@@ -4,15 +4,8 @@ import Foundation
 /// draws it (`SystemSymbol.image`), and `SystemSymbolTests` there loads every case, which is what SFSymbols'
 /// typed names used to check at compile time.
 public enum SystemSymbol: String, CaseIterable, Sendable {
-    // Image lists (`RuntimeImageKind`; the bundles' symbols are `CustomSymbol`s)
+    // A file of an engine (`RuntimeEngineSymbol`)
     case doc
-    case buildingColumnsFill = "building.columns.fill"
-    case folderFill = "folder.fill"
-    case eCircleFill = "e.circle.fill"
-    case wrenchAndScrewdriverFill = "wrench.and.screwdriver.fill"
-    case switch2 = "switch.2"
-    case sparkles
-    case atom
 
     // Find results
     case textAlignleft = "text.alignleft"

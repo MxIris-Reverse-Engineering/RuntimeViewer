@@ -185,6 +185,19 @@ let package = Package(
         ),
     ],
     dependencies: [
+        // The tree of images, what each part of it is, and how each kind is drawn. Machina has it as well.
+        // From the local checkout until its first release.
+        .package(
+            local: .package(
+                path: "../../MachOImageTree",
+                isRelative: true,
+                isEnabled: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOImageTree",
+                from: "0.1.0"
+            ),
+        ),
         .package(
             path: "../RuntimeViewerCore",
             traits: [
@@ -578,6 +591,7 @@ let package = Package(
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),
                 .product(name: "FuzzySearch", package: "fuzzy-search"),
+                .product(name: "MachOImageTree", package: "MachOImageTree"),
                 // The models of the window shell, no view among them.
                 .product(name: "IDEKitCore", package: "IDEKit"),
             ],
@@ -609,10 +623,7 @@ let package = Package(
                 .product(name: "UIKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: uikitPlusPlatforms)),
                 .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
-            ],
-            // The symbols of the image kinds (CustomSymbol), taken from Xcode.
-            resources: [
-                .process("Resources"),
+                .product(name: "MachOImageTreeUI", package: "MachOImageTree"),
             ],
         ),
 

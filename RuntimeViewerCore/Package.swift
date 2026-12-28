@@ -289,6 +289,19 @@ let package = Package(
                 branch: "main"
             ),
         ),
+        // The tree of images, what each part of it is, and how each kind is drawn. Machina has it as well.
+        // From the local checkout until its first release.
+        .package(
+            local: .package(
+                path: "../../MachOImageTree",
+                isRelative: true,
+                isEnabled: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOImageTree",
+                from: "0.1.0"
+            ),
+        ),
         .package(
             url: "https://github.com/MxIris-Library-Forks/Semaphore",
             from: "0.1.1",
@@ -394,6 +407,7 @@ let package = Package(
                 .product(name: "SwiftIndexing", package: "MachOSwiftSection"),
                 .product(name: "MachODependencies", package: "MachOKitExtensions"),
                 .product(name: "CPlusPlusSymbols", package: "MachOKitExtensions"),
+                .product(name: "MachOImageTree", package: "MachOImageTree"),
                 .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
                 .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "SwiftPrinting", package: "MachOSwiftSection"),

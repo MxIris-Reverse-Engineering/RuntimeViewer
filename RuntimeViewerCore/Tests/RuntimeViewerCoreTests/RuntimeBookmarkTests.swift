@@ -54,6 +54,22 @@ struct RuntimeImageBookmarkTests {
         #expect(decoded.imageNode == original.imageNode)
     }
 
+    @Test("A bookmark 3.1.0 stored opens its image, and is stored again as it was")
+    func aStoredBookmarkOpensItsImage() throws {
+        // As it wrote them: of a kernel extension, named by its bundle identifier, and of a framework with
+        // what is under it.
+        let stored = #"""
+        [{"imageNode":{"absolutePath":"\/Kernel Cache\/com.apple.iokit.IOSurface","children":[],"imagePath":"com.apple.iokit.IOSurface","name":"com.apple.iokit.IOSurface"}},{"imageNode":{"absolutePath":"\/Dyld Shared Cache\/usr\/lib","children":[{"absolutePath":"\/Dyld Shared Cache\/usr\/lib\/libobjc.A.dylib","children":[],"name":"libobjc.A.dylib"}],"name":"lib"}}]
+        """#
+        let bookmarks = try JSONDecoder().decode([RuntimeImageBookmark].self, from: Data(stored.utf8))
+        #expect(bookmarks.map(\.imageNode.path) == ["com.apple.iokit.IOSurface", "/usr/lib"])
+        #expect(bookmarks[1].imageNode.children.map(\.path) == ["/usr/lib/libobjc.A.dylib"])
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(String(decoding: try encoder.encode(bookmarks), as: UTF8.self) == stored)
+    }
+
     @Test("A bookmark written before the source field was dropped still decodes")
     func decodesLegacyPayloadCarryingASource() throws {
         // Files on disk still carry the field. It has to decode as an ignored

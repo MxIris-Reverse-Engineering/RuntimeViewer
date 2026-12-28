@@ -29,6 +29,21 @@ struct SidebarRootCellViewModelTests {
         #expect(libobjc.isLeaf)
     }
 
+    @Test("a row of the image tree shows its node's icon in the colour of the node's kind")
+    func imageTreeRowColor() throws {
+        let rootNode = RuntimeImageNode.rootNode(for: ["/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"])
+        let frameworkNode = try #require(rootNode.first { $0.name == "AppKit.framework" })
+        let folderNode = try #require(rootNode.first { $0.name == "Frameworks" })
+
+        let frameworkAppearance = SidebarRootCellViewModel(node: frameworkNode).appearance
+        let folderAppearance = SidebarRootCellViewModel(node: folderNode).appearance
+
+        #expect(frameworkAppearance.icon == .imageKind(.framework))
+        #expect(frameworkAppearance.iconColor == .imageKind(.framework))
+        #expect(folderAppearance.icon == .imageKind(.folder))
+        #expect(folderAppearance.iconColor == .imageKind(.folder))
+    }
+
     @Test("the iterator walks the tree depth-first in sorted order")
     func iteratorWalksDepthFirst() {
         let names = IteratorSequence(root.makeIterator()).map(\.node.name)

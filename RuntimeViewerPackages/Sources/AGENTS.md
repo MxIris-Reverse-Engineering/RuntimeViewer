@@ -114,10 +114,9 @@ engine went away). A view that draws engines' icons draws them again on the prov
 `IconDescriptor.image` is main-actor isolated, as the cache of symbol images behind it is, so tests that draw icons
 run on the main actor (`NSIcon` itself draws on any thread).
 AppUI also keeps the drawing under the names AppCore used to have — `RuntimeImageKind.icon`, `iconColor`,
-`coloredIcon`, `RuntimeObjectIcon.icon(for:)` — for the views that draw an image directly. `CustomSymbol`
-and its asset catalog, `Resources/Symbols.xcassets` of RuntimeViewerAppUI (the image kinds' symbols taken from
-Xcode, kept as version 6 templates so that macOS 15 reads them), live there too; `SystemSymbolTests` and
-`CustomSymbolTests` in RuntimeViewerAppUITests load every case.
+`coloredIcon`, `RuntimeObjectIcon.icon(for:)` — for the views that draw an image directly. Those of an image's
+kind, with the symbols taken from Xcode, are in the package MachOImageTree, whose MachOImageTreeUI AppUI
+re-exports; `SystemSymbolTests` in RuntimeViewerAppUITests loads every symbol of the system that is named here.
 
 **A row's text is `RowText` — runs of roles, not fonts and colours** (IDEKitCore's, re-exported here): the
 name, a subtitle, what a filter did or did not match, a Find hit's line, an unresolved row; with the point
@@ -152,7 +151,9 @@ nearest to it on its path). Its colour is the kind's too, Xcode's for that kind 
 both as `IconDescriptor.imageKind(_:)` and `ColorDescriptor.imageKind(_:)`; a list that can tint a template
 draws `icon` with `contentTintColor` set to `iconColor`, which a selected row turns white as Xcode's
 navigator does, and a place that draws an image as it is — the jump bar and its menus, the editor's tabs, the
-history menu — takes `coloredIcon` (all three in RuntimeViewerAppUI's `RuntimeImage/RuntimeImageKind+Icon.swift`).
+history menu — takes `coloredIcon` (all three in the package MachOImageTree, as are the kinds and the image
+tree: `RuntimeImageKind` and `RuntimeImageNode` are its `MachOImageKind` and `MachOImageNode`. Change them there; Machina
+draws with them as well).
 Never pick a colour for an image's icon anywhere else.
 Background: `Documentations/Evolutions/0090-image-kind-icons.md`.
 
