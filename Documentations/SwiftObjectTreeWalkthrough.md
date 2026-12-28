@@ -113,8 +113,8 @@ Struct Extension。描述符不在本镜像的 C 类型（第 6 节 AppKit 的 `
 
 ## 4. 每个节点的 interface
 
-`RuntimeSwiftSection` 记着每个 `RuntimeObject` 对应哪个条目（`entryByObject`），`interface(for:)` 向目录要这个条目的各块定义，再交给打印器的
-`printDefinitions(_:)` 拼成文本：
+`RuntimeSwiftSection` 记着每个 `RuntimeObject` 对应哪个条目（`entryByObject`），`interface(for:)` 向目录要这个条目的各块定义，用打印器逐块印出、
+做完多行排版后，由 `joinedDefinitionPrints(_:)` 隔一个空行拼成文本：
 
 | 节点 | interface |
 |---|---|

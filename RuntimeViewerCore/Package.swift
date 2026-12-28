@@ -204,7 +204,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
-                revision: "49e6178427ae74940e29b8d72d120c3283c824f1"
+                revision: "712130649f42b7f904c779ac3790efa264bffde6"
             ),
         ),
         // Resolves `__C` types to their module and Swift name, and gives the Objective-C

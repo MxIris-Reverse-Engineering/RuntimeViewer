@@ -379,8 +379,8 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// The object of a specialization made here, with the specializations of
     /// its nested types MachOSwiftSection derived along with it
     /// (`derivingNestedSpecializationsWith`: `Phase<Event>.Value` for
-    /// `Phase<Event>`). A nested type that did not specialize is listed as the
-    /// image's own.
+    /// `Phase<Event>`). MachOSwiftSection leaves out a nested type it did not
+    /// specialize; one it gives all the same is listed as the image's own.
     private func makeRuntimeObject(forSpecialization specializedDefinition: TypeDefinition) throws -> RuntimeObject {
         let children = try specializedDefinition.typeChildren.compactMap { nestedDefinition -> RuntimeObject? in
             if nestedDefinition.isSpecialized {
