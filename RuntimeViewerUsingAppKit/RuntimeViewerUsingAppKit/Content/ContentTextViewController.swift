@@ -39,7 +39,7 @@ final class ContentTextViewController: BaseViewController<ContentTextViewModel>,
         return (scrollView, textView)
     }()
 
-    private lazy var lineNumberRulerView = ContentLineNumberRulerView(scrollView: scrollView, orientation: .verticalRuler)
+    private lazy var lineNumberRulerView = LineNumberRulerView(scrollView: scrollView, orientation: .verticalRuler)
 
     private let eventMonitor = EventMonitor()
 

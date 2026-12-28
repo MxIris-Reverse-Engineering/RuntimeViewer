@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import RuntimeViewerCrossReferences
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
 import Testing
@@ -27,6 +28,7 @@ struct FindViewModelTests {
     private let clearRecentQueriesSelectedRelay = PublishRelay<Void>()
     private let filterStringRelay = BehaviorRelay<String>(value: "")
     private let resultClickedRelay = PublishRelay<FindResultNode>()
+    private let resultClickedInCollapsedColumnRelay = PublishRelay<FindResultNode>()
     private let resultOpenedInNewTabRelay = PublishRelay<FindResultNode>()
     private let resultCollapsedRelay = PublishRelay<FindResultNode>()
     private let resultExpandedRelay = PublishRelay<FindResultNode>()
@@ -94,7 +96,10 @@ struct FindViewModelTests {
         #expect(path.map(\.isAccented) == [false, false, false])
         #expect(path[0].menuChoices.isEmpty)
         #expect(path[1].choice == .mode(.text))
-        #expect(path[1].menuChoices.map(\.title) == ["Text", "Regular Expression", "Ancestor Types", "Descendent Types", "Conforming Types", "Members", "Call Hierarchy", "Callees", "Type References"])
+        // A build without cross references leaves their three modes out (`CrossReferenceAvailabilityTests`).
+        let crossReferenceModeTitles: [String] = RuntimeCrossReferences.isAvailable ? ["Call Hierarchy", "Callees", "Type References"] : []
+        let expectedModeTitles: [String] = ["Text", "Regular Expression", "Ancestor Types", "Descendent Types", "Conforming Types", "Members"] + crossReferenceModeTitles
+        #expect(path[1].menuChoices.map(\.title) == expectedModeTitles)
         #expect(path[2].choice == .textMatchStyle(.containing))
         #expect(path[2].menuChoices.map(\.title) == ["Containing", "Matching Word", "Starting With", "Ending With"])
     }
@@ -214,6 +219,61 @@ struct FindViewModelTests {
         #expect(highlight.query == "initWithFormat:")
         #expect(highlight.showsQueryInFindBar, "a text hit's other matches belong in the content pane's find bar")
         #expect(router.triggeredRoutes.isEmpty)
+    }
+
+    @Test("in one column, clicking a hit makes its type the tab's only step and leaves the content pane its highlight")
+    func clickingHitInCollapsedColumnStartsTheHistoryOver() async throws {
+        let environment = try await Self.makeEnvironmentWithCorpus()
+        let (viewModel, output) = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        environment.documentState.selectionRouter.trigger(.open(Fixtures.runtimeObject(name: "Earlier"), in: .focusedTab))
+
+        searchCommittedRelay.accept("initWithFormat:")
+        let nodes = try await nextValue(from: output.nodes, timeout: 60) { !$0.isEmpty }
+        let hit = try #require(nodes.first?.children.first)
+        guard case .textMatch(let match) = hit.content else {
+            Issue.record("expected a text hit")
+            return
+        }
+
+        let routes = try await selectionRoutes(of: environment) {
+            resultClickedInCollapsedColumnRelay.accept(hit)
+        }
+
+        guard case .selectAtRoot(let object, let highlight?)? = routes.last else {
+            Issue.record("expected a highlighting selectAtRoot, got \(routes)")
+            return
+        }
+        #expect(object == match.object)
+        #expect(highlight.lineNumber == match.lineNumber)
+        #expect(environment.documentState.selectedRuntimeObject == match.object)
+        #expect(environment.documentState.editorArea.focusedPane.activeTab.history.entries.count == 1, "Back leads to the results, not to the object before")
+    }
+
+    /// In one column the results cover the content, so the hit clicked before is not on screen
+    /// when the user comes Back to the results: clicking it again has to bring it forward again,
+    /// as a sidebar row does.
+    @Test("in one column, clicking the hit shown before brings it forward again")
+    func clickingSameHitAgainInCollapsedColumnShowsItAgain() async throws {
+        let environment = try await Self.makeEnvironmentWithCorpus()
+        let (viewModel, output) = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        searchCommittedRelay.accept("initWithFormat:")
+        let nodes = try await nextValue(from: output.nodes, timeout: 60) { !$0.isEmpty }
+        let hit = try #require(nodes.first?.children.first)
+        _ = try await selectionRoutes(of: environment) {
+            resultClickedInCollapsedColumnRelay.accept(hit)
+        }
+
+        let routes = try await selectionRoutes(of: environment) {
+            resultClickedInCollapsedColumnRelay.accept(hit)
+        }
+
+        #expect(routes.contains { route in
+            if case .selectAtRoot = route { return true }
+            return false
+        }, "got \(routes)")
     }
 
     /// The highlight a click hands the content pane used to take its case
@@ -567,12 +627,12 @@ struct FindViewModelTests {
         defer { withExtendedLifetime(viewModel) {} }
 
         let menu = try await nextValue(from: output.scopeMenuItems) { !$0.isEmpty }
-        #expect(menu.map(\.choice) == [.allIndexedImages, .currentImage, .currentFindResults, .customScopes])
-        #expect(menu.map(\.title) == ["Indexed Images", "Current Image", "Current Find Results", "Custom Scopes…"])
-        #expect(menu.map(\.isChecked) == [true, false, false, false])
+        #expect(menu.map(\.choice) == [.allSearchableImages, .allIndexedImages, .currentImage, .currentFindResults, .customScopes])
+        #expect(menu.map(\.title) == ["Searchable Images", "Indexed Images", "Current Image", "Current Find Results", "Custom Scopes…"])
+        #expect(menu.map(\.isChecked) == [true, false, false, false, false])
         // No image in the sidebar and no results: neither can make a scope.
-        #expect(menu.map(\.isEnabled) == [true, false, false, true])
-        #expect(menu.map(\.isPrecededBySeparator) == [false, false, true, true])
+        #expect(menu.map(\.isEnabled) == [true, true, false, false, true])
+        #expect(menu.map(\.isPrecededBySeparator) == [false, false, false, true, true])
     }
 
     @Test("choosing the current image makes it the scope once the sidebar lists one, and the menu checks it")
@@ -585,7 +645,7 @@ struct FindViewModelTests {
 
         scopeMenuChoiceSelectedRelay.accept(.currentImage)
         try await settleMainQueue()
-        #expect(session.query.scope == .allIndexedImages)
+        #expect(session.query.scope == .allSearchableImages)
 
         // The tree has to outlive the assertions: a node reaches its path
         // through its parent, which it holds weakly.
@@ -603,6 +663,11 @@ struct FindViewModelTests {
 
         scopeMenuChoiceSelectedRelay.accept(.allIndexedImages)
         #expect(session.query.scope == .allIndexedImages)
+        let indexedImagesMenu = try await nextValue(from: output.scopeMenuItems) { $0.first { $0.choice == .allIndexedImages }?.isChecked == true }
+        #expect(indexedImagesMenu.filter(\.isChecked).map(\.choice) == [.allIndexedImages])
+
+        scopeMenuChoiceSelectedRelay.accept(.allSearchableImages)
+        #expect(session.query.scope == .allSearchableImages)
         withExtendedLifetime(imageTree) {}
     }
 
@@ -614,7 +679,7 @@ struct FindViewModelTests {
 
         environment.documentState.findSession.update { $0.scope = .images([TestImages.foundation]) }
         let menu = try await nextValue(from: output.scopeMenuItems) { !$0.isEmpty && !$0.contains(where: \.isChecked) }
-        #expect(menu.map(\.choice) == [.allIndexedImages, .currentImage, .currentFindResults, .customScopes])
+        #expect(menu.map(\.choice) == [.allSearchableImages, .allIndexedImages, .currentImage, .currentFindResults, .customScopes])
     }
 
     @Test("Current Find Results takes the images of the rows on screen, after the filter bar")
@@ -660,18 +725,23 @@ struct FindViewModelTests {
             if case .findScopeChooser = route { return true }
             return false
         })
-        #expect(environment.documentState.findSession.query.scope == .allIndexedImages)
+        #expect(environment.documentState.findSession.query.scope == .allSearchableImages)
     }
 
-    @Test("the scope button names the scope, accented unless it is every indexed image, and its tool tip the images in it")
+    @Test("the scope button names the scope, accented unless it is every searchable image, and its tool tip the images in it")
     func scopeButtonNamesTheScope() async throws {
         let environment = ViewModelTestEnvironment()
         let (viewModel, output) = makeViewModel(in: environment)
         defer { withExtendedLifetime(viewModel) {} }
         let session = environment.documentState.findSession
 
-        #expect(try await nextValue(from: output.scopeTitle) == "In Indexed Images")
+        #expect(try await nextValue(from: output.scopeTitle) == "In Searchable Images")
         #expect(try await nextValue(from: output.isScopeAccented) == false)
+        #expect(try await nextValue(from: output.scopeToolTip) == nil)
+
+        session.update { $0.scope = .allIndexedImages }
+        #expect(try await nextValue(from: output.scopeTitle) { $0 != "In Searchable Images" } == "In Indexed Images")
+        #expect(try await nextValue(from: output.isScopeAccented) { $0 } == true)
         #expect(try await nextValue(from: output.scopeToolTip) == nil)
 
         session.update { $0.scope = .images([TestImages.foundation]) }
@@ -701,6 +771,46 @@ struct FindViewModelTests {
         _ = try await nextValue(from: session.$isSearching.asDriver(), timeout: 60) { !$0 }
 
         #expect(Set(session.results.nodes.compactMap(Self.imagePath(of:))) == [TestImages.libobjc])
+    }
+
+    /// An image prepared for search without its index (proposal `corpus-first-search-indexing`) is
+    /// searchable, so Searchable Images reads it; Indexed Images reads only what is indexed.
+    @Test("Searchable Images reads an image searchable without its index, Indexed Images only the indexed images")
+    func indexedImagesScopeLeavesOutImagesWithoutIndex() async throws {
+        let fixture = try DerivedDataFixture()
+        let environment = ViewModelTestEnvironment()
+        let engine = try await fixture.makeEngine("FindViewModelTests.indexedImagesScope")
+        environment.make { environment.documentState.selectionRouter.trigger(.switchEngine(engine)) }
+        let transformer = environment.settings.transformer
+        _ = try await engine.prepareImageForSearch(at: TestImages.libobjc, transformer: transformer, keepsIndex: false)
+        _ = try await engine.prepareImageForSearch(at: TestImages.foundation, transformer: transformer, keepsIndex: true)
+        try #require(try await !engine.isImageIndexed(path: TestImages.libobjc), "the preparation kept libobjc's index; nothing is left to tell the scopes apart")
+        try #require(try await engine.isImageIndexed(path: TestImages.foundation))
+        let (viewModel, _) = makeViewModel(in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let session = environment.documentState.findSession
+
+        caseSensitiveToggledRelay.accept(true)
+        searchCommittedRelay.accept("NSObject")
+        _ = try await nextValue(from: session.$isSearching.asDriver(), timeout: 60) { !$0 }
+        #expect(Set(session.results.nodes.compactMap(Self.imagePath(of:))) == [TestImages.libobjc, TestImages.foundation])
+
+        scopeMenuChoiceSelectedRelay.accept(.allIndexedImages)
+        searchCommittedRelay.accept("NSObject")
+        _ = try await nextValue(from: session.$isSearching.asDriver(), timeout: 60) { !$0 }
+        #expect(Set(session.results.nodes.compactMap(Self.imagePath(of:))) == [TestImages.foundation])
+
+        modePathChoiceSelectedRelay.accept(.mode(.members))
+        scopeMenuChoiceSelectedRelay.accept(.allSearchableImages)
+        searchCommittedRelay.accept("retain")
+        _ = try await nextValue(from: session.$isSearching.asDriver(), timeout: 60) { !$0 }
+        #expect(Set(session.results.nodes.compactMap(Self.imagePath(of:))).contains(TestImages.libobjc))
+
+        scopeMenuChoiceSelectedRelay.accept(.allIndexedImages)
+        searchCommittedRelay.accept("retain")
+        _ = try await nextValue(from: session.$isSearching.asDriver(), timeout: 60) { !$0 }
+        #expect(!Set(session.results.nodes.compactMap(Self.imagePath(of:))).contains(TestImages.libobjc))
+        await engine.stop()
     }
 
     @Test("the current image scope searches the image the sidebar lists, and says so when it lists none")
@@ -906,6 +1016,7 @@ struct FindViewModelTests {
             clearRecentQueriesSelected: clearRecentQueriesSelectedRelay.asSignal(),
             filter: filterStringRelay.asDriver().map { NavigatorTextFilter(typedText: $0) },
             resultClicked: resultClickedRelay.asSignal(),
+            resultClickedInCollapsedColumn: resultClickedInCollapsedColumnRelay.asSignal(),
             resultOpenedInNewTab: resultOpenedInNewTabRelay.asSignal(),
             resultCollapsed: resultCollapsedRelay.asSignal(),
             resultExpanded: resultExpandedRelay.asSignal(),

@@ -324,4 +324,42 @@ struct RuntimeImageNodeTests {
         _ = b.absolutePath
         #expect(a != b)
     }
+
+    // MARK: - Bundle identifier nodes & display names
+
+    @Test("rootNode keeps non-filesystem bundle identifiers flat without leading slash and round-trips detached")
+    func rootNodeFlatBundleIdentifiers() throws {
+        let root = RuntimeImageNode.rootNode(
+            for: ["com.apple.kernel", "com.apple.iokit.IOSurface"],
+            name: "Kernel Cache"
+        )
+        #expect(root.name == "Kernel Cache")
+        #expect(root.children.map(\.name) == ["com.apple.kernel", "com.apple.iokit.IOSurface"])
+        #expect(root.children.map(\.path) == ["com.apple.kernel", "com.apple.iokit.IOSurface"])
+
+        let ioSurface = try #require(root.children.last)
+        #expect(ioSurface.absolutePath == "/Kernel Cache/com.apple.iokit.IOSurface")
+
+        let detachedData = try JSONEncoder().encode(ioSurface)
+        let decoded = try JSONDecoder().decode(RuntimeImageNode.self, from: detachedData)
+        #expect(decoded.name == "com.apple.iokit.IOSurface")
+        #expect(decoded.path == "com.apple.iokit.IOSurface")
+        #expect(decoded == ioSurface)
+        #expect(decoded.hashValue == ioSurface.hashValue)
+
+        // Standard filesystem nodes omit the optional "imagePath" JSON key.
+        let filesystemRoot = RuntimeImageNode.rootNode(for: ["/usr/lib/libobjc.A.dylib"], name: "Dyld Shared Cache")
+        let filesystemData = try JSONEncoder().encode(filesystemRoot)
+        let filesystemJSON = try #require(String(data: filesystemData, encoding: .utf8))
+        #expect(!filesystemJSON.contains("\"imagePath\""))
+    }
+
+    @Test("runtimeImageDisplayName preserves reverse-DNS bundle identifiers while trimming binary extensions")
+    func runtimeImageDisplayNameNormalization() {
+        #expect("/usr/lib/libobjc.A.dylib".runtimeImageDisplayName == "libobjc.A")
+        #expect("/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit".runtimeImageDisplayName == "AppKit")
+        #expect("com.apple.kernel".runtimeImageDisplayName == "com.apple.kernel")
+        #expect("com.apple.iokit.IOSurface".runtimeImageDisplayName == "com.apple.iokit.IOSurface")
+        #expect("libExample.dylib".runtimeImageDisplayName == "libExample")
+    }
 }

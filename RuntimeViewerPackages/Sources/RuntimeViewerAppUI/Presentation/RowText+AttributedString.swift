@@ -1,10 +1,33 @@
-import Foundation
-import RuntimeViewerAppCore
 #if os(macOS)
 import AppKit
+import IDEKit
+import RuntimeViewerAppCore
+
+extension RowTextStyle {
+    /// The Find navigator's and the Inspector's References tab's rows at `metrics`' sizes: a name in the
+    /// title font, a subtitle in the subtitle font, a hit's line in Xcode's hit-line colour with the hit in
+    /// bold. The text's own size is not used: the metrics decide it.
+    public static func findResult(_ metrics: FindResultCellStyle.Metrics) -> RowTextStyle {
+        .findResult(FindResultRowStyleMetrics(
+            titleFont: metrics.titleFont,
+            subtitleFont: metrics.subtitleFont,
+            titleColor: FindResultCellStyle.titleColor,
+            subtitleColor: FindResultCellStyle.subtitleColor,
+            unresolvedTitleColor: FindResultCellStyle.unresolvedTitleColor,
+            hitLineFont: FindResultCellStyle.hitLineFont,
+            hitLineColor: FindResultCellStyle.hitLineColor,
+            emphasisFont: FindResultCellStyle.emphasisFont,
+            emphasisColor: FindResultCellStyle.emphasisColor,
+            titleParagraphStyle: FindResultCellStyle.titleParagraphStyle
+        ))
+    }
+}
 #else
+import RuntimeViewerAppCore
 import UIKit
-#endif
+
+// UIKit's side of what IDEKit's `RowTextStyle` does on the Mac, by the same rules: the package's views are
+// AppKit's.
 
 /// How a list draws `RowText`'s roles: the font, colour and paragraph style of each.
 public struct RowTextStyle {
@@ -17,8 +40,8 @@ public struct RowTextStyle {
     /// them.
     public static let list = RowTextStyle { role, fontSize in
         let pointSize = fontSize ?? 13
-        let color: NSUIColor
-        var font = NSUIFont.systemFont(ofSize: pointSize)
+        let color: UIColor
+        var font = UIFont.systemFont(ofSize: pointSize)
         switch role {
         case .primary, .hitLine:
             color = .labelColor
@@ -28,7 +51,7 @@ public struct RowTextStyle {
             color = .tertiaryLabelColor
         case .emphasized:
             color = .labelColor
-            font = NSUIFont.systemFont(ofSize: pointSize, weight: .semibold)
+            font = UIFont.systemFont(ofSize: pointSize, weight: .semibold)
         }
         return [
             .font: font,
@@ -45,7 +68,6 @@ public struct RowTextStyle {
         return paragraphStyle
     }()
 
-    #if canImport(AppKit) && !targetEnvironment(macCatalyst)
     /// The Find navigator's and the Inspector's References tab's rows at `metrics`' sizes: a name in the
     /// title font, a subtitle in the subtitle font, a hit's line in Xcode's hit-line colour with the hit in
     /// bold. The text's own size is not used: the metrics decide it.
@@ -57,7 +79,7 @@ public struct RowTextStyle {
             case .secondary:
                 [.font: metrics.subtitleFont, .foregroundColor: FindResultCellStyle.subtitleColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .tertiary:
-                [.font: metrics.subtitleFont, .foregroundColor: NSColor.tertiaryLabelColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
+                [.font: metrics.subtitleFont, .foregroundColor: UIColor.tertiaryLabelColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .unresolved:
                 [.font: metrics.titleFont, .foregroundColor: FindResultCellStyle.unresolvedTitleColor, .paragraphStyle: FindResultCellStyle.titleParagraphStyle]
             case .hitLine:
@@ -67,7 +89,6 @@ public struct RowTextStyle {
             }
         }
     }
-    #endif
 }
 
 extension RowText {
@@ -80,3 +101,4 @@ extension RowText {
         return result
     }
 }
+#endif

@@ -68,15 +68,36 @@ public enum RuntimeDerivedData {
 
     /// Whose cache images an engine reading `file` reads; `nil` for a file
     /// read alone, or a cache that cannot be read.
-    static func systemIdentity(forCacheImagesOf file: RuntimeFile) -> RuntimeDerivedDataSystemIdentity? {
+    static func systemIdentity(
+        forCacheImagesOf file: RuntimeFile,
+        hostExclaveKitCacheURLProvider: () -> URL? = { RuntimeExclaveKit.hostCacheURL() }
+    ) -> RuntimeDerivedDataSystemIdentity? {
         if case .dyldSharedCache = file.content {
+            if RuntimeDriverKitSharedCache.isHostDriverKitCacheFile(at: file.url),
+               let hostDriverKitIdentity = RuntimeDerivedDataSystemIdentity.currentDriverKit(cacheURL: file.url) {
+                return hostDriverKitIdentity
+            }
+            if RuntimeExclaveKit.isHostExclaveKitCacheFile(at: file.url, hostCacheURL: hostExclaveKitCacheURLProvider()),
+               let hostExclaveKitIdentity = RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL: file.url) {
+                return hostExclaveKitIdentity
+            }
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: file.url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }
+        if case .kernelCache = file.content {
+            return nil
+        }
+        if case .exclaveCoreBundle = file.content {
+            return nil
+        }
         switch file.dependencyCache {
-        case nil:
+        case nil, .systemKernelCache:
             return nil
         case .systemDyldSharedCache:
             return RuntimeDerivedDataSystemIdentity.current()
+        case .systemDriverKitDyldSharedCache:
+            return RuntimeDerivedDataSystemIdentity.currentDriverKit()
+        case .systemExclaveKitDyldSharedCache:
+            return RuntimeDerivedDataSystemIdentity.currentExclaveKit(cacheURL: hostExclaveKitCacheURLProvider())
         case .dyldSharedCache(let url):
             return (try? RuntimeDyldSharedCacheSummary(contentsOf: url)).flatMap(RuntimeDerivedDataSystemIdentity.fileCache)
         }

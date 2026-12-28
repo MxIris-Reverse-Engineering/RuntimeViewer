@@ -23,14 +23,21 @@ public struct RuntimeTypeRelationshipsQuery: Hashable, Codable, Sendable {
     /// to one of these images' types, and a tree left with no nodes is
     /// dropped.
     public var imagePaths: Set<String>?
-    /// Types this engine has not indexed whose descendants or conformers it
-    /// is asked for too, each answered as a tree of its own after the
-    /// candidates' — whatever its name and the candidate limit. An engine
-    /// that borrows shared cache images hands its owners' types here, so the
-    /// serving process finds its own images' subclasses and conformers of
-    /// them; the owners walk the shared cache's. Ignored for ancestors.
-    /// Optional on the wire: a peer that predates it decodes the query
-    /// without it and answers only for the candidates.
+    /// Types this engine has not indexed that it is asked about too, each
+    /// answered as a tree of its own after the candidates' — whatever its name
+    /// and the candidate limit — when the engine's images say something about
+    /// it. An engine that borrows shared cache images hands its owners' types
+    /// here, so the serving process finds its own images' subclasses and
+    /// conformers of them, and the protocols its images add to them; the owners
+    /// walk the shared cache's.
+    ///
+    /// Not `nil`, it also has a conformer no indexed image declares listed as
+    /// an unresolved node instead of left out: the borrowing engine asks the
+    /// owners what it is.
+    ///
+    /// Optional on the wire: a peer that predates it decodes the query without
+    /// it and answers only for the candidates, and one of an earlier release
+    /// answers it for descendants and conformers alone.
     public var externalRoots: [RuntimeObject]?
 
     public init(text: String, matchMode: RuntimeInterfaceSearchMatchMode = .containing, relationship: RuntimeTypeRelationship, isCaseSensitive: Bool = false, candidateLimit: Int = 50, imagePaths: Set<String>? = nil, externalRoots: [RuntimeObject]? = nil) {

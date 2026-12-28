@@ -104,6 +104,32 @@ let package = Package(
             targets: ["RuntimeViewerService"],
         ),
     ],
+    traits: [
+        // Off by default, so that the public sources resolve and build without
+        // the private swift-disassembler package. The official workspaces turn
+        // it on through the RuntimeViewerOfficialBuild package; package tests
+        // take it with `--traits SwiftDisassembler`.
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Builds cross references on the private swift-disassembler package. Only official builds enable it."
+        ),
+        // Off by default, so that the public sources resolve and build without
+        // the private MachOKernelCache package. The official workspaces turn
+        // it on through the RuntimeViewerOfficialBuild package; package tests
+        // take it with `--traits MachOKernelCache`.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Builds kernelcache unpacking and IOKit C++ analysis on the private MachOKernelCache package. Only official builds enable it."
+        ),
+        // Off by default, so that the public sources resolve and build without
+        // the private MachOExclaveKit package. The official workspaces turn
+        // it on through the RuntimeViewerOfficialBuild package; package tests
+        // take it with `--traits MachOExclaveKit`.
+        .trait(
+            name: "MachOExclaveKit",
+            description: "Builds ExclaveCore bundle unpacking and ExclaveKit shared cache support on the private MachOExclaveKit package. Only official builds enable it."
+        ),
+    ],
     dependencies: [
         .package(
             local: .package(
@@ -117,7 +143,27 @@ let package = Package(
         ),
         // MachODependencies, which RuntimeViewerCore imports, moved here from
         // MachOSwiftSection in 2.0.0. The package has no `next` branch, so it is
-        // taken by version. 3.4.0 is the first release that records the
+        // taken by version. 3.12.0 is the first release that marks the C++
+        // method names another package inferred (`isNameInferred`), which the
+        // interface of a kernel without symbols says in its header (proposal
+        // kernel-cplusplus-names). 3.10.0 adds section-based `__chain_fixups` and
+        // cross-BSS relative offset resolution for ExclaveCore compartments
+        // (MachOKitExtensions proposal 0010, RuntimeViewer proposal exclave-support).
+        // 3.9.0 adds high-half kernel address handling,
+        // `FilesetImageLocator`, `.filesetImage` cache keys, and the
+        // `CPlusPlusClassProviderRegistry` extension point for non-RTTI kernel
+        // C++ recovery (proposal 0138). 3.8.0 is the release MachOSwiftSection's next
+        // requires: it freezes a swept symbol table's offset index into the
+        // flat `SymbolRowOffsetTable` and keeps a single-row symbol table in
+        // one allocation, which MachOSwiftSection's compact symbol index reads
+        // (proposal 0127). 3.7.2 answers the slots an `LC_DYLD_INFO` rebase
+        // stream rebases. 3.7.0 added `DependencyTraversal.directAndReexported`, which
+        // its accessor-thunk reader looks bound names up through, and 3.7.1
+        // reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which
+        // every stub of a binary linked for macOS 11 or earlier stays unnamed.
+        // 3.6.0 brought `MachODisassembly`; swift-disassembler, which reads
+        // machine code for the cross references, needs 3.8.0 as well. 3.4.0 was
+        // the first release that records the
         // functions whose address is taken (`recordsFunctionAddressReferences`)
         // and reads a reference slot whose address is built as that slot, which
         // MachOSwiftSection 0.28.0's cross references need; MachOObjCSection
@@ -138,7 +184,7 @@ let package = Package(
             ),
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
-                from: "3.4.0"
+                from: "3.12.0"
             ),
         ),
         .package(
@@ -197,6 +243,50 @@ let package = Package(
             remote: .package(
                 url: "https://github.com/MxIris-Reverse-Engineering/swift-demangling",
                 branch: "next"
+            ),
+        ),
+        // `CrossReferenceAnalysis`, which moved here out of
+        // MachOSwiftSection; private, so only the `SwiftDisassembler`
+        // trait reaches it, and SwiftPM resolves it for no other build. Follows
+        // `main` until its first tag. It declares targets of the names the
+        // removed MachOSwiftSection modules had, so it needs a MachOSwiftSection
+        // `next` from after their removal.
+        .package(
+            local: .package(
+                path: "../../swift-disassembler",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/swift-disassembler",
+                branch: "main"
+            ),
+        ),
+        // Apple kernelcache container unpacking, host Preboot discovery, and
+        // non-RTTI IOKit C++ analysis; private, so only the `MachOKernelCache`
+        // trait reaches it, and SwiftPM resolves it for no other build. Follows
+        // `main` until its first tag.
+        .package(
+            local: .package(
+                path: "../../MachOKernelCache",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOKernelCache",
+                branch: "main"
+            ),
+        ),
+        // Apple ExclaveCore bundle unpacking and ExclaveKit shared cache
+        // support; private, so only the `MachOExclaveKit` trait reaches it, and
+        // SwiftPM resolves it for no other build. Follows `main` until its first
+        // tag.
+        .package(
+            local: .package(
+                path: "../../MachOExclaveKit",
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit",
+                branch: "main"
             ),
         ),
         .package(
@@ -270,20 +360,12 @@ let package = Package(
             from: "0.6.0",
         ),
         .package(
-            url: "https://github.com/mxcl/Version",
-            from: "2.2.1",
-        ),
-        .package(
             url: "https://github.com/SwiftyLab/MetaCodable",
             from: "1.6.0",
         ),
         .package(
             url: "https://github.com/MxIris-Library-Forks/swift-mobile-gestalt",
             from: "0.5.0",
-        ),
-        .package(
-            url: "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-            from: "0.1.0",
         ),
     ],
     targets: [
@@ -312,14 +394,18 @@ let package = Package(
                 .product(name: "SwiftIndexing", package: "MachOSwiftSection"),
                 .product(name: "MachODependencies", package: "MachOKitExtensions"),
                 .product(name: "CPlusPlusSymbols", package: "MachOKitExtensions"),
+                .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "SwiftPrinting", package: "MachOSwiftSection"),
                 .product(name: "SwiftSpecialization", package: "MachOSwiftSection"),
+                .product(name: "TypeRelationships", package: "MachOSwiftSection"),
                 .product(name: "SwiftInterface", package: "MachOSwiftSection"),
                 .product(name: "SwiftPrivateDiscriminators", package: "MachOSwiftSection"),
                 .product(name: "TypeIndexing", package: "swift-type-indexing", condition: .when(platforms: [.macOS])),
                 .product(name: "ObjCTypeIndexing", package: "MachOObjCSection", condition: .when(platforms: [.macOS])),
                 .product(name: "SwiftTypeNameResolution", package: "MachOSwiftSection", condition: .when(platforms: [.macOS])),
                 .product(name: "MetaCodable", package: "MetaCodable"),
+                .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "Semaphore", package: "Semaphore"),
                 .product(name: "DequeModule", package: "swift-collections"),
             ],
@@ -341,10 +427,7 @@ let package = Package(
                 .product(name: "InjectedEndpointRegistryServiceInterface", package: "swift-injection-peer", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "SwiftyXPC", package: "SwiftyXPC", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "Semaphore", package: "Semaphore"),
-                .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
-                .product(name: "Version", package: "Version"),
                 .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
-                .product(name: "MetaCodable", package: "MetaCodable"),
             ],
             swiftSettings: [
                 .internalImportsByDefault,
@@ -367,7 +450,8 @@ let package = Package(
             name: "RuntimeViewerCrossReferences",
             dependencies: [
                 "RuntimeViewerCore",
-                .product(name: "CrossReferenceAnalysis", package: "MachOSwiftSection"),
+                // The analysis layer (`Analysis/`), compiled only with the trait.
+                .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
                 .product(name: "Demangling", package: "swift-demangling"),
                 .product(name: "FoundationToolbox", package: "FrameworkToolbox"),
             ],
@@ -398,7 +482,6 @@ let package = Package(
             dependencies: [
                 "RuntimeViewerObjC",
                 .product(name: "SwiftMobileGestalt", package: "swift-mobile-gestalt"),
-                .product(name: "LaunchServicesPrivate", package: "LaunchServicesPrivate"),
             ],
         ),
         .testTarget(
@@ -406,6 +489,9 @@ let package = Package(
             dependencies: [
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
+                .product(name: "MachOKernelCache", package: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .product(name: "MachOExclaveKit", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
+                .product(name: "MachOExclaveKitTestingSupport", package: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
                 .product(name: "OutputTransformer", package: "swift-semantic-string"),
                 .product(name: "ObjCOutputTransformer", package: "MachOObjCSection"),
                 .product(name: "SwiftOutputTransformer", package: "MachOSwiftSection"),
@@ -431,7 +517,7 @@ let package = Package(
                 "RuntimeViewerCrossReferences",
                 "RuntimeViewerCore",
                 "RuntimeViewerCommunication",
-                .product(name: "CrossReferenceAnalysis", package: "MachOSwiftSection"),
+                .product(name: "CrossReferenceAnalysis", package: "swift-disassembler", condition: .when(traits: ["SwiftDisassembler"])),
             ],
         ),
     ],

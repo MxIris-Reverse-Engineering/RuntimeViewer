@@ -15,6 +15,25 @@ final class MainWindow: NSWindow {
 
     init() {
         super.init(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        enableKeyViewLoopRecalculationOnDemand()
+    }
+
+    /// Lets the window work out its key view loop only when it is needed — on Tab and Shift-Tab —
+    /// instead of AppKit sorting every new row view's into it as the row appears. Do not turn it
+    /// off.
+    ///
+    /// With `autorecalculatesKeyViewLoop` off, `-[NSTableRowData _initializeRowView:atRow:]` calls
+    /// `_updateKeyViewLoopForRowView:` for each row a table brings on screen, which lays the row
+    /// out at once (`layoutSubtreeIfNeeded`) and sorts its subviews by position
+    /// (`_setDefaultKeyViewLoop`). With it on, AppKit only marks the row and the window dirty, and
+    /// `-[NSWindow _recalculateKeyViewLoopIfNeeded]` rebuilds the loop from the views' positions
+    /// when Tab, Shift-Tab or a text view giving up the focus asks for it (macOS 27.2.1, read with
+    /// swift-disassembler). Dragging the sidebar's scroller knob through a long list brings a whole
+    /// screen of new rows on every frame, so this was paid some forty times a frame. The order is
+    /// the one AppKit gives every view by default, and nothing in the app sets a key view by hand.
+    /// Background: proposal `sidebar-scrolling-new-row-cost`.
+    private func enableKeyViewLoopRecalculationOnDemand() {
+        autorecalculatesKeyViewLoop = true
     }
 
     override var canBecomeKey: Bool {
@@ -38,6 +57,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     private let frameworksSelectedRelay = PublishRelay<[URL]>()
 
     private let saveLocationSelectedRelay = PublishRelay<URL>()
+
+    private let navigationPreviousClickRelay = PublishRelay<Void>()
+
+    private let navigationNextClickRelay = PublishRelay<Void>()
 
     /// The runtime source pickers' list: the popover either picker opens.
     private let runtimeSourcePopoverAdapter = RuntimeSourcePopoverAdapter()
@@ -100,6 +123,15 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         contentWindow.animationBehavior = .documentWindow
         contentWindow.toolbarStyle = .unified
         contentWindow.titlebarSeparatorStyle = .none
+
+        toolbarController.navigationItem.onGoBackward = { [weak self] in
+            guard let self else { return }
+            navigationPreviousClickRelay.accept(())
+        }
+        toolbarController.navigationItem.onGoForward = { [weak self] in
+            guard let self else { return }
+            navigationNextClickRelay.accept(())
+        }
     }
 
     func setupBindings(for viewModel: MainViewModel) {
@@ -111,8 +143,8 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
         let input = MainViewModel.Input(
             sidebarBackClick: toolbarController.sidebarBackItem.button.rx.click.asSignal(),
-            navigationPreviousClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 0 }.mapToVoid(),
-            navigationNextClick: toolbarController.navigationItem.segmentedControl.rx.selectedSegment.asSignal().filter { $0 == 1 }.mapToVoid(),
+            navigationPreviousClick: navigationPreviousClickRelay.asSignal(),
+            navigationNextClick: navigationNextClickRelay.asSignal(),
             navigationHistorySelected: Signal.merge(
                 toolbarController.navigationItem.backwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal(),
                 toolbarController.navigationItem.forwardHistoryMenu.rx.itemSelected(NavigationHistoryItem.self).asSignal()
@@ -172,7 +204,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
         }
         .disposed(by: rx.disposeBag)
 
-        output.activity.map(ToolbarActivityState.init).driveOnNext { [weak self] state in
+        output.activity.driveOnNext { [weak self] state in
             guard let self else { return }
             // Both displays take every state, the ones off screen without animating, so a change of
             // style shows the activity where it stands. The classic toolbar shows neither.
@@ -437,10 +469,10 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// Window" (⌘⇧W) always closes the window.
     @objc func closeTab(_ sender: Any?) {
         switch documentState.editorArea.closeTarget {
-        case .tab(let tabID):
-            documentState.selectionRouter.trigger(.closeTab(tabID))
-        case .pane(let paneID):
-            documentState.selectionRouter.trigger(.closeEditorPane(paneID))
+        case .tab(let tabIdentifier):
+            documentState.selectionRouter.trigger(.closeTab(tabIdentifier))
+        case .pane(let paneIdentifier):
+            documentState.selectionRouter.trigger(.closeEditorPane(paneIdentifier))
         case .window:
             contentWindow.performClose(sender)
         }
@@ -491,7 +523,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 
     /// ⌃⇧⌘W.
     @objc func closeEditorPane(_ sender: Any?) {
-        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneID))
+        documentState.selectionRouter.trigger(.closeEditorPane(documentState.editorArea.focusedPaneIdentifier))
     }
 
     /// ⌃⌥⇧⌘W.
@@ -502,13 +534,13 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
     /// ⌃`: the next pane left to right and top to bottom, wrapping around.
     @objc func moveFocusToNextEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(after: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(after: editorArea.focusedPaneIdentifier)))
     }
 
     /// ⌃⇧`.
     @objc func moveFocusToPreviousEditorPane(_ sender: Any?) {
         let editorArea = documentState.editorArea
-        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneID(before: editorArea.focusedPaneID)))
+        documentState.selectionRouter.trigger(.focusEditorPane(editorArea.layout.paneIdentifier(before: editorArea.focusedPaneIdentifier)))
     }
 
     @objc func changeEditorOrientation(_ sender: Any?) {
@@ -605,7 +637,7 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
             return documentState.editorArea.focusedPane.tabs.count > 1
         case #selector(closeEditorPane(_:)):
             // The only pane closes too, to one empty tab, unless it already is that.
-            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneID)
+            return documentState.editorArea.canClosePane(documentState.editorArea.focusedPaneIdentifier)
         case #selector(closeOtherEditorPanes(_:)),
              #selector(moveFocusToNextEditorPane(_:)), #selector(moveFocusToPreviousEditorPane(_:)),
              #selector(changeEditorOrientation(_:)), #selector(resetEditorSizes(_:)):
@@ -627,10 +659,8 @@ final class MainWindowController: XiblessWindowController<MainWindow> {
 extension MainWindowController: MainToolbarController.Delegate {}
 
 extension MainWindowController {
-    /// The bar and its rows, which are the start page's rows.
+    /// The bar, whose rows are the start page's Open Quickly results (`OpenQuicklyResultCellView`).
     fileprivate enum OpenQuicklyMetrics {
-        static let rowHorizontalInset: CGFloat = 12
-
         /// Xcode 27.2's Open Quickly window from macOS 26 on: `-[IDESearchWindowController windowDidLoad]`
         /// gives the window a 24-point corner radius (`dvt_setCornerRadius:`), not the capsule the
         /// library's default makes. Before macOS 26 the library's default, 10 points, stays.
@@ -652,9 +682,8 @@ extension MainWindowController: QuickActionBarContentSource {
 
     func quickActionBar(_ quickActionBar: QuickActionBar, viewForItem item: AnyHashable, searchTerm: String) -> NSView? {
         guard let cellViewModel = item as? ContentStartPageItemCellViewModel else { return nil }
-        let cellView: ContentStartPageItemCellView = quickActionBar.dequeueView() ?? ContentStartPageItemCellView()
+        let cellView: OpenQuicklyResultCellView = quickActionBar.dequeueView() ?? OpenQuicklyResultCellView()
         cellView.configure(with: cellViewModel)
-        cellView.contentHorizontalInset = OpenQuicklyMetrics.rowHorizontalInset
         return cellView
     }
 

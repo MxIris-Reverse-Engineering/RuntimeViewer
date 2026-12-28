@@ -7,7 +7,8 @@ extension Settings {
     /// `generation-options-image-overrides`).
     ///
     /// Both lists are built from ``allCases`` in this order, so an option added to
-    /// `ObjCGenerationOptions` or `SwiftGenerationOptions` reaches the user through a case here;
+    /// `ObjCGenerationOptions`, `SwiftGenerationOptions` or `CPlusPlusGenerationOptions` reaches the
+    /// user through a case here;
     /// `GenerationOptionCatalogTests` fails while an encoded option has none. The fields a request
     /// decides for itself — `transformer`, the `marks…` flags other than
     /// `marksSwiftNamesFromAPINotes`, `waitsForTypeIndex`, `interfaceLanguage` — are not options the
@@ -36,6 +37,8 @@ extension Settings {
         case swiftPrintVTableOffset = "swift.printVTableOffset"
         case swiftPrintPWTOffset = "swift.printPWTOffset"
         case swiftPrintMemberAddress = "swift.printMemberAddress"
+        case swiftPrintExportStatus = "swift.printExportStatus"
+        case swiftPrintPrivateDeclarationSourceFiles = "swift.printPrivateDeclarationSourceFiles"
         case swiftPrintTypeLayout = "swift.printTypeLayout"
         case swiftPrintEnumLayout = "swift.printEnumLayout"
         case swiftSynthesizeOpaqueType = "swift.synthesizeOpaqueType"
@@ -45,21 +48,31 @@ extension Settings {
         /// `__C.X` under its module and Swift name, from the SDK (proposal swift-type-indexing-package).
         /// Does nothing while Imported Type Names is C.
         case swiftResolvesImportedTypeNames = "swift.resolvesImportedTypeNames"
+        /// `CoreFoundation.CGFloat` for the `CoreGraphics.CGFloat` a mangling keeps, from the SDK.
+        case swiftResolvesMovedTypeModules = "swift.resolvesMovedTypeModules"
+        case swiftUsesModuleSelectors = "swift.usesModuleSelectors"
+        case swiftUsesExistentialAny = "swift.usesExistentialAny"
+        case swiftProtocolRequirementPlacement = "swift.protocolRequirementPlacement"
         case swiftInfersObjCOverridesFromSelectorNames = "swift.infersObjCOverridesFromSelectorNames"
         case swiftPrintExportedDeclarationsOnly = "swift.printExportedDeclarationsOnly"
         case swiftExpandsMacros = "swift.expandsMacros"
         case swiftBreaksLongTypes = "swift.breaksLongTypes"
+        /// Does nothing while Break Long Types is off.
+        case swiftMaximumLineWidth = "swift.maximumLineWidth"
         case swiftMemberSortOrder = "swift.memberSortOrder"
+        case cPlusPlusPrintMemberAddress = "cPlusPlus.printMemberAddress"
 
         /// The group an option is listed under.
         public enum Section: CaseIterable, Sendable {
             case objectiveC
             case swift
+            case cPlusPlus
 
             public var title: String {
                 switch self {
                 case .objectiveC: "ObjC"
                 case .swift: "Swift"
+                case .cPlusPlus: "C++"
                 }
             }
 
@@ -75,6 +88,23 @@ extension Settings {
             case toggle(WritableKeyPath<RuntimeObjectInterface.GenerationOptions, Bool>)
             /// A segmented control over an enumeration's cases.
             case choice(Choice)
+            /// A stepper over an integer field.
+            case number(Number)
+        }
+
+        /// An integer field and the values the user can give it.
+        public struct Number {
+            public let keyPath: WritableKeyPath<RuntimeObjectInterface.GenerationOptions, Int>
+
+            public let range: ClosedRange<Int>
+
+            /// What one click on the stepper adds or takes away.
+            public let step: Int
+
+            /// Sets the field to `value`, or to the end of the range nearest to it.
+            public func set(_ value: Int, in options: inout RuntimeObjectInterface.GenerationOptions) {
+                options[keyPath: keyPath] = min(max(value, range.lowerBound), range.upperBound)
+            }
         }
 
         /// One choice among the cases of an enumeration field, by index.
@@ -114,11 +144,16 @@ extension Settings {
                 .objectiveC
             case .swiftPrintStrippedSymbolicItem, .swiftPrintFieldOffset, .swiftPrintExpandedFieldOffset,
                  .swiftPrintVTableOffset, .swiftPrintPWTOffset, .swiftPrintMemberAddress,
+                 .swiftPrintExportStatus, .swiftPrintPrivateDeclarationSourceFiles,
                  .swiftPrintTypeLayout, .swiftPrintEnumLayout, .swiftSynthesizeOpaqueType,
                  .swiftCImportedTypeNameSpelling, .swiftResolvesImportedTypeNames,
+                 .swiftResolvesMovedTypeModules, .swiftUsesModuleSelectors, .swiftUsesExistentialAny,
+                 .swiftProtocolRequirementPlacement,
                  .swiftInfersObjCOverridesFromSelectorNames, .swiftPrintExportedDeclarationsOnly,
-                 .swiftExpandsMacros, .swiftBreaksLongTypes, .swiftMemberSortOrder:
+                 .swiftExpandsMacros, .swiftBreaksLongTypes, .swiftMaximumLineWidth, .swiftMemberSortOrder:
                 .swift
+            case .cPlusPlusPrintMemberAddress:
+                .cPlusPlus
             }
         }
 
@@ -142,16 +177,24 @@ extension Settings {
             case .swiftPrintVTableOffset: "Print VTable Offset"
             case .swiftPrintPWTOffset: "Print PWT Offset"
             case .swiftPrintMemberAddress: "Print Member Address"
+            case .swiftPrintExportStatus: "Print Export Status"
+            case .swiftPrintPrivateDeclarationSourceFiles: "Print Private Source Files"
             case .swiftPrintTypeLayout: "Print Type Layout"
             case .swiftPrintEnumLayout: "Print Enum Layout"
             case .swiftSynthesizeOpaqueType: "Synthesize Opaque Type"
             case .swiftCImportedTypeNameSpelling: "Imported Type Names"
             case .swiftResolvesImportedTypeNames: "Resolve Imported Type Names"
+            case .swiftResolvesMovedTypeModules: "Resolve Moved Type Modules"
+            case .swiftUsesModuleSelectors: "Use Module Selectors"
+            case .swiftUsesExistentialAny: "Use Existential Any"
+            case .swiftProtocolRequirementPlacement: "Protocol Requirements"
             case .swiftInfersObjCOverridesFromSelectorNames: "Infers ObjC Overrides From Selector Names"
             case .swiftPrintExportedDeclarationsOnly: "Print Exported Declarations Only"
             case .swiftExpandsMacros: "Expand Macros"
             case .swiftBreaksLongTypes: "Break Long Types"
+            case .swiftMaximumLineWidth: "Maximum Line Width"
             case .swiftMemberSortOrder: "Member Sort Order"
+            case .cPlusPlusPrintMemberAddress: "Print Member Address"
             }
         }
 
@@ -175,16 +218,24 @@ extension Settings {
             case .swiftPrintVTableOffset: .toggle(\.swiftInterfaceOptions.printVTableOffset)
             case .swiftPrintPWTOffset: .toggle(\.swiftInterfaceOptions.printPWTOffset)
             case .swiftPrintMemberAddress: .toggle(\.swiftInterfaceOptions.printMemberAddress)
+            case .swiftPrintExportStatus: .toggle(\.swiftInterfaceOptions.printExportStatus)
+            case .swiftPrintPrivateDeclarationSourceFiles: .toggle(\.swiftInterfaceOptions.printPrivateDeclarationSourceFiles)
             case .swiftPrintTypeLayout: .toggle(\.swiftInterfaceOptions.printTypeLayout)
             case .swiftPrintEnumLayout: .toggle(\.swiftInterfaceOptions.printEnumLayout)
             case .swiftSynthesizeOpaqueType: .toggle(\.swiftInterfaceOptions.synthesizeOpaqueType)
             case .swiftCImportedTypeNameSpelling: .choice(Choice(\.swiftInterfaceOptions.cImportedTypeNameSpelling, labels: ["Swift", "C"]))
             case .swiftResolvesImportedTypeNames: .toggle(\.swiftInterfaceOptions.resolvesImportedTypeNames)
+            case .swiftResolvesMovedTypeModules: .toggle(\.swiftInterfaceOptions.resolvesMovedTypeModules)
+            case .swiftUsesModuleSelectors: .toggle(\.swiftInterfaceOptions.usesModuleSelectors)
+            case .swiftUsesExistentialAny: .toggle(\.swiftInterfaceOptions.usesExistentialAny)
+            case .swiftProtocolRequirementPlacement: .choice(Choice(\.swiftInterfaceOptions.protocolRequirementPlacement, labels: ["Where Clause", "Associated Types"]))
             case .swiftInfersObjCOverridesFromSelectorNames: .toggle(\.swiftInterfaceOptions.infersObjCOverridesFromSelectorNames)
             case .swiftPrintExportedDeclarationsOnly: .toggle(\.swiftInterfaceOptions.printExportedDeclarationsOnly)
             case .swiftExpandsMacros: .toggle(\.swiftInterfaceOptions.expandsMacros)
             case .swiftBreaksLongTypes: .toggle(\.swiftInterfaceOptions.breaksLongTypes)
+            case .swiftMaximumLineWidth: .number(Number(keyPath: \.swiftInterfaceOptions.maximumLineWidth, range: 40 ... 500, step: 10))
             case .swiftMemberSortOrder: .choice(Choice(\.swiftInterfaceOptions.memberSortOrder, labels: ["By Category", "By Offset"]))
+            case .cPlusPlusPrintMemberAddress: .toggle(\.cPlusPlusInterfaceOptions.printMemberAddress)
             }
         }
 
@@ -199,6 +250,8 @@ extension Settings {
                 destination[keyPath: keyPath] = source[keyPath: keyPath]
             case .choice(let choice):
                 choice.select(choice.selectedIndex(source), &destination)
+            case .number(let number):
+                destination[keyPath: number.keyPath] = source[keyPath: number.keyPath]
             }
         }
 
@@ -212,16 +265,20 @@ extension Settings {
                 options[keyPath: keyPath] == otherOptions[keyPath: keyPath]
             case .choice(let choice):
                 choice.selectedIndex(options) == choice.selectedIndex(otherOptions)
+            case .number(let number):
+                options[keyPath: number.keyPath] == otherOptions[keyPath: number.keyPath]
             }
         }
 
-        /// The value as a list shows it: On or Off, or the label of the chosen case.
+        /// The value as a list shows it: On or Off, the label of the chosen case, or the number.
         public func displayValue(in options: RuntimeObjectInterface.GenerationOptions) -> String {
             switch control {
             case .toggle(let keyPath):
                 options[keyPath: keyPath] ? "On" : "Off"
             case .choice(let choice):
                 choice.labels[choice.selectedIndex(options)]
+            case .number(let number):
+                options[keyPath: number.keyPath].formatted()
             }
         }
     }

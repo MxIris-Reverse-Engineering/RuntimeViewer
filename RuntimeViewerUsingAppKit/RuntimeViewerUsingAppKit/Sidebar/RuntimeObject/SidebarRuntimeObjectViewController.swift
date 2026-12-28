@@ -19,6 +19,13 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         false
     }
 
+    /// Whether the filter bar has the Filter Scope button: a page whose list
+    /// takes no scope (`SidebarRuntimeObjectViewModel.appliesFilterScope`)
+    /// answers `false`.
+    var showsFilterScopeItem: Bool {
+        true
+    }
+
     @ViewLoading
     private var tabView: NSTabView
 
@@ -48,6 +55,8 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
     /// `NSFilterControlBarItem` hands out its button only as the sender of its
     /// action. The anchor of the scope popover — see `filterScopeAnchorView`.
     private weak var filterScopeButton: NSButton?
+
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
 
     /// Configures the filter bar's token field and reports its filter. The
     /// list and bookmark pages share one list of recent filters.
@@ -91,6 +100,11 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
+
         tabView = NSTabView()
 
         containerView.hierarchy {
@@ -130,6 +144,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
             }
         }
 
+        imageLoadedView.showsFilterScopeItem = showsFilterScopeItem
         imageLoadedView.filterScopeItem.do {
             $0.target = self
             $0.action = #selector(filterScopeItemPressed(_:))
@@ -214,7 +229,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 imageNotLoadedView.loadImageButton.rx.click.asSignal(),
                 imageLoadErrorView.loadImageButton.rx.click.asSignal(),
             ).merge(),
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             isSearchCaseSensitive: imageLoadedView.matchCaseButton.rx.state.asDriver().map { $0 == .on },
             runtimeObjectCounterpartRequested: counterpartRequestedRelay.asSignal(),
             runtimeObjectActionRequested: runtimeObjectActionRequestedRelay.asSignal(),
@@ -227,12 +242,10 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         let cellProvider: Reactive<NSOutlineView>.OutlineCellViewProvider<SidebarRuntimeObjectCellViewModel> = { [tagClickedRelay] outlineView, _, viewModel in
             outlineView.box.makeView(ofClass: RuntimeObjectCellView<SidebarRuntimeObjectCellViewModel>.self).then {
                 $0.bind(to: viewModel)
-                // `bind(to:)` empties the cell's dispose bag, so a reused cell
-                // stops reporting for the row it showed before.
-                $0.tagClicked
-                    .map { SidebarRuntimeObjectViewModel.TagClick(cellViewModel: viewModel, tagIdentifier: $0) }
-                    .emit(to: tagClickedRelay)
-                    .disposed(by: $0.rx.disposeBag)
+                // Replaced on every bind, so a reused cell reports for the row it shows now.
+                $0.tagClickHandler = { [tagClickedRelay] tagIdentifier in
+                    tagClickedRelay.accept(SidebarRuntimeObjectViewModel.TagClick(cellViewModel: viewModel, tagIdentifier: tagIdentifier))
+                }
             }
         }
 
@@ -249,6 +262,7 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
                 headerView.configure(title: section.title)
                 return headerView
             }
+            imageLoadedView.outlineView.sectionHeaderHeight = SectionHeaderView.height
             imageLoadedView.outlineView.rx.sections(source: sectionsSource)(sectionHeaderProvider, cellProvider, rowProvider).disposed(by: rx.disposeBag)
         } else {
             imageLoadedView.outlineView.rx.nodes(source: output.runtimeObjects.asObservable(), options: isReorderable ? [.reorderable] : [])(cellProvider, rowProvider).disposed(by: rx.disposeBag)
@@ -270,11 +284,18 @@ class SidebarRuntimeObjectViewController<ViewModel: SidebarRuntimeObjectViewMode
         }
         .disposed(by: rx.disposeBag)
 
-        output.didChangeFiltering.emitOnNext { [weak self] in
-            guard let self else { return }
-            imageLoadedView.outlineView.reloadData()
+        // The flat list's adapter skips a list whose top level did not change, and a filter may
+        // have changed only the rows under a row, so the flat list reloads here as well. The
+        // sections adapter reloads on every list it gets: a second reload of a sectioned list
+        // only repeated the first, at up to 20 ms a keystroke in a 20,000-row list (proposal
+        // `sidebar-outline-refresh-performance`).
+        if !supportsSections {
+            output.didChangeFiltering.emitOnNext { [weak self] in
+                guard let self else { return }
+                imageLoadedView.outlineView.reloadData()
+            }
+            .disposed(by: rx.disposeBag)
         }
-        .disposed(by: rx.disposeBag)
 
         output.didEndFilteringByText.emitOnNext { [weak self] in
             guard let self else { return }
@@ -428,8 +449,17 @@ extension SidebarRuntimeObjectViewController: NavigatorTabPage {
 extension SidebarRuntimeObjectViewController {
     /// Group-row cell for a kind section header (e.g. "Objective-C Class").
     /// Rendered as an `NSOutlineView` group item; the system applies the
-    /// standard group-row styling, so this only supplies the title text.
-    private final class SectionHeaderView: LayerBackedView {
+    /// standard group-row styling, so this only supplies the title text and
+    /// the height of its row.
+    final class SectionHeaderView: LayerBackedView {
+        /// The 19 points AppKit gives a source list's group row, and 8 more under the title.
+        static var rowHeight: CGFloat { 27 }
+
+        /// How far down its row the header reaches (`SectionedOutlineView.sectionHeaderHeight`), and with it the
+        /// line the scroll pocket draws under a pinned header: midway between the title and the first object's
+        /// icon, about 8.5 points from either.
+        static var height: CGFloat { 22 }
+
         private let titleLabel = Label()
 
         override func setup() {
@@ -437,9 +467,10 @@ extension SidebarRuntimeObjectViewController {
 
             addSubview(titleLabel)
 
+            // At the top of the header, which leaves the rest of its height between the title and the line.
             titleLabel.snp.makeConstraints { make in
                 make.leading.trailing.equalToSuperview()
-                make.top.bottom.equalToSuperview().inset(2)
+                make.top.equalToSuperview().inset(2)
             }
 
             titleLabel.do {
@@ -458,13 +489,13 @@ extension SidebarRuntimeObjectViewController {
     final class ImageUnknownView: XiblessView {}
 
     final class ImageLoadedView: XiblessView {
-        let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
+        let (scrollView, outlineView): (ScrollView, SectionedOutlineView) = SectionedOutlineView.scrollableSingleColumnOutlineView()
 
         let emptyLabel = Label()
 
         /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar
         /// instead.
-        let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+        let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
         let filterModeItem = ChoiceFilterControlBarItem<FilterMode>(
             image: .symbol(systemName: .line3HorizontalDecrease),
@@ -478,7 +509,7 @@ extension SidebarRuntimeObjectViewController {
         /// Xcode's navigator text tokens; configured by the view controller's `NavigatorTextFilterFieldAdapter`.
         let filterField = NSFilterTokenField()
 
-        let filterControlBar = NavigatorFilterControlBar()
+        let filterControlBar = ScrollPocketFilterControlBar()
 
         private(set) var matchCaseButton: NSButton!
 
@@ -489,6 +520,20 @@ extension SidebarRuntimeObjectViewController {
         var inheritedTopOverlayViews: [NSView] {
             get { navigatorScrollViewLayout?.inheritedTopOverlayViews ?? [] }
             set { navigatorScrollViewLayout?.inheritedTopOverlayViews = newValue }
+        }
+
+        /// Whether the bar has the scope item beside the filter mode's.
+        var showsFilterScopeItem = true {
+            didSet {
+                guard showsFilterScopeItem != oldValue else { return }
+                layoutLeadingItems()
+            }
+        }
+
+        private func layoutLeadingItems() {
+            filterControlBar.leadingItems = showsFilterScopeItem
+                ? [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
+                : [filterModeItem]
         }
 
         /// Shows the scope item in the accent colour while a scope narrows the list.
@@ -580,9 +625,9 @@ extension SidebarRuntimeObjectViewController {
             // The bar sizes the field and the items together; it sets the field's control size, so the size goes here.
             filterControlBar.do {
                 $0.filterField = filterField
-                $0.leadingItems = [NSFilterControlBarItemGroup(subitems: [filterModeItem, filterScopeItem])]
                 $0.controlSize = .large
             }
+            layoutLeadingItems()
 
             navigatorScrollViewLayout = NavigatorScrollViewLayout(scrollView: scrollView, bottomOverlayViews: [filterControlBar])
         }

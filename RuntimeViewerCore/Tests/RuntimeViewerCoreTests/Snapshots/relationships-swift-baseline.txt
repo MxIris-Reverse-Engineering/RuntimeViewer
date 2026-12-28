@@ -27,10 +27,10 @@ Swift Struct|Foundation.IntegerFormatStyle.Attributed|/System/Library/Frameworks
 Swift Struct|Foundation.IntegerFormatStyle.Currency|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Struct|Foundation.IntegerFormatStyle.Percent|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Struct|Foundation.ListFormatStyle|/System/Library/Frameworks/Foundation.framework/Foundation
-Swift Struct|Foundation.Measurement<>.AttributedStyle|/System/Library/Frameworks/Foundation.framework/Foundation
-Swift Struct|Foundation.Measurement<>.AttributedStyle<>.ByteCount|/System/Library/Frameworks/Foundation.framework/Foundation
-Swift Struct|Foundation.Measurement<>.FormatStyle|/System/Library/Frameworks/Foundation.framework/Foundation
-Swift Struct|Foundation.Measurement<>.FormatStyle<>.ByteCount|/System/Library/Frameworks/Foundation.framework/Foundation
+Swift Struct|Foundation.Measurement.AttributedStyle|/System/Library/Frameworks/Foundation.framework/Foundation
+Swift Struct|Foundation.Measurement.AttributedStyle.ByteCount|/System/Library/Frameworks/Foundation.framework/Foundation
+Swift Struct|Foundation.Measurement.FormatStyle|/System/Library/Frameworks/Foundation.framework/Foundation
+Swift Struct|Foundation.Measurement.FormatStyle.ByteCount|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Struct|Foundation.PersonNameComponents.AttributedStyle|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Struct|Foundation.PersonNameComponents.FormatStyle|/System/Library/Frameworks/Foundation.framework/Foundation
 Swift Struct|Foundation.StringStyle|/System/Library/Frameworks/Foundation.framework/Foundation

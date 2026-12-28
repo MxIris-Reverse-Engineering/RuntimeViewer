@@ -116,18 +116,46 @@ extension RuntimeEngine {
         try checkCrossReferencesAreServed(.crossReferencePreparedByteCount)
         return try await dispatch(RuntimeCrossReferences.PreparedByteCountCommand())
     }
+
+    /// The functions of an image the engine's process maps, in address
+    /// order: where each starts, its size, what names it and where the name
+    /// came from — and, for a function nothing names, who calls it and where
+    /// its address is taken, which takes a scan of the whole image's code.
+    /// The image need not be indexed. Throws for a peer older than the
+    /// command.
+    public func functions(
+        inImageAt imagePath: String,
+        options: RuntimeFunctionListOptions = RuntimeFunctionListOptions()
+    ) async throws -> RuntimeFunctionList {
+        try checkCrossReferencesAreServed(.crossReferenceFunctions)
+        return try await dispatch(RuntimeCrossReferences.FunctionsCommand(imagePath: imagePath, options: options))
+    }
 }
 
 extension RuntimeEngine {
+    /// Throws before anything is dispatched when no answer can come.
+    ///
+    /// A build without the analysis asks nothing at all and throws
+    /// ``RuntimeCrossReferenceError/unavailableInThisBuild``: its own processes
+    /// installed no command, and over XPC a command the serving process has no
+    /// handler for is dropped, not answered — the request would wait forever.
+    ///
     /// Cross references are read from arm64 code mapped into the process
     /// serving the engine, and a file's images are never mapped into
     /// one. So an engine reading a file — whether its own process reads it or
-    /// the file service does, which does not even link this module —
+    /// the file service does, which links this module but is never asked —
     /// answers the way a peer without these commands does, without asking:
     /// every caller already reads that answer as a source that cannot serve
     /// cross references.
     fileprivate func checkCrossReferencesAreServed(_ commandName: RuntimeEngine.CommandName) throws {
-        guard case .file = source else { return }
-        throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
+        guard RuntimeCrossReferences.isAvailable else {
+            throw RuntimeCrossReferenceError.unavailableInThisBuild
+        }
+        switch source {
+        case .file, .driverKitCache, .kernelCache, .exclaveKitCache:
+            throw RuntimeNetworkRequestError.unknownCommand(named: commandName.commandName)
+        default:
+            return
+        }
     }
 }

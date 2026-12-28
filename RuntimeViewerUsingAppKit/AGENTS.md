@@ -111,7 +111,7 @@ after a jump).
 
 - **`BaseViewController<VM>`** — the default. Built on UIFoundation's `LayerBackedViewController<LayerBackedView>`
   (AppKitPlus's `NSLayerBackedViewController` underneath, because the `AppKitPlus` trait is on), it carries
-  the ViewModel plumbing plus `containerView`, the loading indicator (`CommonLoadingView`) and skeleton
+  the ViewModel plumbing plus `containerView`, the loading indicator (IDEKit's `CommonLoadingView`) and skeleton
   support. Two views, two jobs: the superclass's `contentView` is the root view itself, a UIFoundation
   `LayerBackedView`; `containerView` is the plain view inside it that applies `contentInsets` (and the
   safe area when `containerViewUsingSafeArea` is on) and stays under the loading indicator, so **pane
@@ -177,11 +177,11 @@ bezelStyle), fall back to the raw AppKit class (`NSButton()` for `.accessoryBarA
 | `HStackView(spacing:) { ... }` | `NSStackView(orientation: .horizontal)` |
 | `ScrollView()` | `NSScrollView()` |
 | `NSPopUpPathControl()` (AppKitPlus) | `NSPathControl()` for an Xcode-style path of menus (`Find ▸ Text ▸ Containing`) |
-| `NSFilterTokenField()` (AppKitPlus) set up by a `NavigatorTextFilterFieldAdapter` | a search field in a sidebar page's filter bar — Xcode's navigator text tokens |
+| `NSFilterTokenField()` (AppKitPlus) set up by IDEKit's `NavigatorTextFilterFieldAdapter` | a search field in a sidebar page's filter bar — Xcode's navigator text tokens |
 | `NSFilterSearchField()` (AppKitPlus) | `NSSearchField()` above a list a picker filters — the Find scope chooser, the specialization type picker, the batch export image list |
 | `NSFindPatternSearchField()` (AppKitPlus) | `NSSearchField()` for a query that takes find patterns (Digits, Any Word Characters…) among its text — the Find page's query field. Read `findPatternComponents`, never `stringValue`, which holds U+FFFC for each token |
-| `NavigatorFilterControlBar()` (RuntimeViewerUI, an AppKitPlus `NSFilterControlBar`) | an `HStackView` of buttons and a search field at the bottom of a sidebar page |
-| `HorizontalSeparatorView()` (RuntimeViewerUI) | an `NSBox` with `boxType = .separator` for a horizontal line |
+| `ScrollPocketFilterControlBar()` (UIFoundation, an AppKitPlus `NSFilterControlBar`) | an `HStackView` of buttons and a search field at the bottom of a sidebar page |
+| `Divider()` (UIFoundation) | an `NSBox` with `boxType = .separator` for a horizontal line |
 | `final class XxxView: LayerBackedView` | `final class XxxView: NSView` (when it needs `cornerRadius` / border / `backgroundColor` / shadow) |
 
 **Never lay a plain separator box across a pane.** An `NSBox` separator decides for itself whether it is
@@ -189,7 +189,7 @@ horizontal or vertical, and one first asked for its size while its pane has no w
 vertical line: the layout engine keeps `width == 1` at a hugging priority of 750 for it, and nothing ever
 invalidates that. Pinned to both edges of the sidebar's first page, which launch lays out before the split
 view has given the sidebar any width, it held the sidebar at its minimum width against every divider drag.
-`HorizontalSeparatorView` reports no intrinsic width at all. Background:
+UIFoundation's `Divider` reports no intrinsic size along its line at all. Background:
 `Documentations/ResolvedIssues/2026-10-20-sidebar-divider-locked-by-a-separator.md`.
 
 **Building views**: `.then {}` returns the configured object, for assignment
@@ -209,12 +209,12 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
 `Documentations/Evolutions/0032-appkitplus-filter-and-path-controls.md`.
 
 - A sidebar page's filter field — both image list pages, both object list pages, the Find results, the
-  Report — is an `NSFilterTokenField` set up by `NavigatorTextFilterFieldAdapter` (RuntimeViewerAppUI),
+  Report — is an `NSFilterTokenField` set up by IDEKit's `NavigatorTextFilterFieldAdapter`,
   with Xcode's navigator text tokens: `loo`, `!loo`, `loo*`, `*loo`, wildcard patterns. Its tokens and the
   text still being typed all have to hold; the adapter reports them as a `NavigatorTextFilter`, and the
   page's view model tests each row's own name against it (`NavigatorTextFilter.Matcher`). Give the adapter
-  the page's `RecentFiltersGroup`, which picks the list of recent filters it keeps in
-  `AppDefaults.navigatorFilterFieldStates`. A field that filters code rather than names — the Find results —
+  the page's `NavigatorRecentFiltersGroup`, which picks the list of recent filters it keeps in
+  `AppDefaults.navigatorFilterFieldStates` (`AppDefaultsFilterFieldStateStore`, RuntimeViewerAppUI). A field that filters code rather than names — the Find results —
   also passes `endsTokensAtCommas: false`, so that a comma stays in the text. A view model that clears its
   filter has the view controller call the adapter's `clear()`, and the field reports the empty filter itself.
   A picker's filter field stays an `NSFilterSearchField`. Background:
@@ -223,7 +223,7 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
   with no locale — never `localizedStandardContains`, `localizedCaseInsensitiveContains` or `locale: .current`.
   Turkish case rules pair I with ı, so `uiview` would miss `UIView` (known issue PR127.5).
 
-- The bar at the bottom of a sidebar page is a `NavigatorFilterControlBar` (RuntimeViewerUI): AppKitPlus's
+- The bar at the bottom of a sidebar page is a `ScrollPocketFilterControlBar` (UIFoundation): AppKitPlus's
   `NSFilterControlBar`, taken for a bar by the list's scroll pocket — a plain `NSFilterControlBar` there
   loses that without a sign; see *Navigator Pages Run Under Their Bars*. Give it the page's field as
   `filterField`, put the buttons beside the field in it as `NSFilterControlBarItem`s, and pin it to the
@@ -232,7 +232,7 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
 - An item with a menu pops the menu up as a pull-down `NSPopUpButton` does: below the item, or above it
   when the window is at the bottom of the screen. **Item 0 of the menu is the pull-down's face and is
   never listed**, so a menu starts with an empty item, or its first entry goes missing; the item shows its
-  own `image`, not item 0's. `ChoiceFilterControlBarItem` (RuntimeViewerUI) is the one for a choice of one
+  own `image`, not item 0's. `ChoiceFilterControlBarItem` (UIFoundation) is the one for a choice of one
   case or none, such as the filter mode, and puts the face in itself. An item without a menu sends its
   action from its button on the bar, and that button is the view to show a popover from. An item has no
   tint: to show it as active, swap in a symbol coloured with the accent colour, which the bar keeps from
@@ -243,10 +243,10 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
   bar, setting the bar's does. A field that needs another font sets it afterwards.
 - Work in progress shows as the field's own `progress`, never as a spinner laid over the field.
 - `NSPopUpPathControl` selects the chosen item before it tells its delegate. The Find page's mode path is
-  the view model's to decide, so `FindModePathControlAdapter` puts the view model's path back in
-  `popUpPathControl(_:didSelect:)` and only reports the choice. A path that an owner decides needs the
-  same, or the control shows the bare chosen item for a moment — the editor panes' jump bars
-  (`EditorJumpBarAdapter`) do it too.
+  the view model's to decide, so IDEKit's `FindModePathControlAdapter` puts the view model's path back
+  before it reports the choice. A path that an owner decides needs the same, or the control shows the bare
+  chosen item for a moment — the editor panes' jump bars (IDEKit's `EditorJumpBarAdapter`, which
+  RuntimeViewerAppUI's `RuntimeObjectJumpBarAdapter` drives) do it too.
 - **The jump bars' items are `EditorJumpBarItem`s from one `EditorJumpBarItemStore` per document**, which
   the editor area's coordinator hands every pane: the control compares items by pointer, so an item is
   never made twice for one node while the tree stands, and the store makes the tree again — and says so —
@@ -263,8 +263,8 @@ old `PopUpPathControl` and `ItemPopUpButton` were deleted). Background:
   boundaries (`RuntimeTextPattern.regularExpression(_:boundedAs:)`), never ICU's `\b`, so a match style
   means the same with patterns and without; patterns can be inserted in Text mode alone
   (`allowsPatternInsertion`). Its magnifying glass's menu — Insert Pattern and the recent queries, kept
-  per source in `AppDefaults.findRecentQueriesByScope` — is built by `FindQueryFieldMenuAdapter`, the
-  field's delegate. Background: `Documentations/Evolutions/0050-find-patterns-and-recent-queries.md`.
+  per source in `AppDefaults.findRecentQueriesByScope` — is built by IDEKit's `FindQueryFieldMenuAdapter`
+  from `FindRecentQueryItem`s. Background: `Documentations/Evolutions/0050-find-patterns-and-recent-queries.md`.
 
 </important>
 
@@ -298,7 +298,7 @@ centralizes everything in `updateLayer()`, so:
 
 ### Loading placeholders
 
-Use `SkeletonPlaceholderView` (RuntimeViewerUI) — `SkeletonPlaceholderView.runtimeObjectList()` for a
+Use `SkeletonPlaceholderView` (IDEKit) — `SkeletonPlaceholderView.listPlaceholder()` for a
 list of `RuntimeObjectCellView` rows — driven by the state enum from *ViewModels*: on `.loading` set
 `isPresentingPlaceholder = true` and hide the real content; on `.loaded` set it back to `false` and show
 the content (hidden when it is empty).
@@ -308,7 +308,7 @@ the content (hidden when it is empty).
   always enough — a hidden `NSView` still contributes its size to Auto Layout, so also clear stale text
   (or put the two in an `NSStackView`, which detaches hidden arranged subviews).
 - `isPresentingPlaceholder` owns both `isHidden` and the pulse animation; never set `isHidden` directly.
-- Add a preset (like `runtimeObjectList`) rather than composing `Row`/`Bar` at the call site. Use
+- Add a preset (like `listPlaceholder`, in IDEKit) rather than composing `Row`/`Bar` at the call site. Use
   `Bar.Width.points` when the host container hugs its content (there is no width to take a fraction of),
   `.fraction` when the container's width is externally fixed.
 - Do **not** use `NSView.showSkeleton(using:)` for this. That one is a translucent shimmer *overlay* —
@@ -326,7 +326,7 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `SingleColumnTableView` already installs the default column.
 2. **Navigation lists** — when a list's only interaction is "click a row to go somewhere" (the Inspector's
    Relationships and Specializations panes), build it with `SelfSizingTableView.scrollableNavigationListTableView()`
-   (RuntimeViewerUI) instead. It applies two settings that fix **different** flickers, and both are
+   (UIFoundation) instead. It applies two settings that fix **different** flickers, and both are
    load-bearing:
    - `refusesFirstResponder = true` leaves keyboard focus where it was. `NSTableRowView.isEmphasized` is
      false whenever the owning table view is not first responder, so a click that takes focus — only for
@@ -345,7 +345,11 @@ cell-reuse code) for data already produced by an Rx pipeline.
 3. **Binding** — drive `tableView.rx.items` (or `outlineView.rx.nodes`) with the model driver and a
    cell-builder closure:
    `output.nodes.drive(outlineView.rx.nodes) { (outlineView: NSOutlineView, _: NSTableColumn?, node: NodeViewModel) -> NSView? in … }`;
-   the table form's closure also gets the row index.
+   the table form's closure also gets the row index. A sectioned outline (`rx.sections`) reloads on
+   every list its adapter gets: never reload it again on the same change from the view controller —
+   the object list did, on `didChangeFiltering`, and paid a second full reload on every filter keystroke
+   (proposal `sidebar-outline-refresh-performance`). A flat outline's adapter (`rx.nodes(options: [])`)
+   skips a list whose top level did not change, so a change below the top level does need that reload.
 4. **Cell reuse** — `tableView.box.makeView(ofClass:)` / `outlineView.box.makeView(ofClass:)`
    (UIFoundationToolbox) handles identifier registration, recycling and fresh instantiation. **Never**
    write `tableView.makeView(withIdentifier:owner:) as? NSTableCellView` casts with a hand-built fallback.
@@ -355,7 +359,14 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `TableCellView` (UIFoundationAppKit) so `setup()` and the auto-set identifier come for free. Lay out in
    `setup()`; bind in `bind(to:)`, which starts with `rx.disposeBag = DisposeBag()` to drop the previous
    row's bindings. Reserve `configure(with:)` for purely static cells whose cell ViewModel has no
-   `@RxObserved` properties.
+   `@RxObserved` properties. A `StatefulOutlineView` hands the cells on screen to the rows of a
+   `reloadData()` as well as to the rows a scroll brings in, so a cell is rebound far more often than it
+   is made: `bind(to:)` sets everything the previous row set, and state no binding covers is reset in
+   `prepareForReuse()`. **`RuntimeObjectCellView` is the exception** — the row of the sidebar's object
+   lists, four Inspector pages and the specialization type picker: it lays its subviews out by frame
+   (IDEKit's `IconTitleTagRowLayout`, no stack views, no constraints) and binds without Rx (*Cell ViewModels*),
+   because dragging a long list's scroller knob brings a whole screen of new rows on every frame
+   (`Documentations/Evolutions/0136-sidebar-scrolling-new-row-cost.md`). Keep it that way.
 6. **Click / selection events** — derive from `tableView.rx.itemClicked()` / `tableView.rx.modelSelected()` /
    `outlineView.rx.modelDoubleClicked()` instead of `target` + `@objc` plumbing. A click maps to its model
    with `try? tableView.rx.model(at: index.row)` once `index.row` is checked against
@@ -368,10 +379,13 @@ cell-reuse code) for data already produced by an Rx pipeline.
    `tableView(_:rowViewForRow:)` / `outlineView(_:rowViewForItem:)` from the adapter alone, so a delegate's
    implementation is never called and the rows silently get plain `NSTableRowView`s. Hand a custom row
    view to the binding as its row view provider instead — `rx.items(source)(cellProvider, rowProvider)`,
-   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do.
+   `rx.nodes(source:)(cellProvider, rowProvider)` — as the start page and the sidebar do. The row view
+   provider of `rx.sections` is asked for the objects only, never for the section headers; a header's row
+   view comes from the outline itself (`SectionedOutlineView`, which keeps room between the line AppKit
+   draws under a pinned header and the first object).
 8. **Context menus** — `tableView.installContextMenu(items:)` with `ContextMenuItem` entries. Commands on
    a runtime object come from `RuntimeObjectAction` and run in `ViewModel.perform(_:on:)`, titled only by
-   `RuntimeObjectAction+Menu`, so every list offers them alike (`Documentations/Evolutions/0086-context-menus.md`).
+   RuntimeViewerAppUI's `RuntimeObjectAction+Menu` (the iOS family's menus too), so every list offers them alike (`Documentations/Evolutions/0086-context-menus.md`).
 
 ### Cell ViewModels
 
@@ -389,13 +403,21 @@ cell-reuse code) for data already produced by an Rx pipeline.
   125,000 locks to 42,000 after scrolling through every object in SwiftUI
   (`Documentations/Evolutions/0005-cellvm-appearance-single-observed.md`). `SidebarRootCellViewModel` and
   `ReportCellViewModel` are the references.
+  - **Rows drawn by `RuntimeObjectCellView` have no relay at all.** Its view models
+    (`RuntimeObjectCellDisplayable`: the sidebar's object rows, the type picker's, and the rows of four
+    Inspector pages, which three view models serve) keep `appearance` a plain property and a `RuntimeObjectCellAppearanceObserver`, one slot the
+    bound cell fills; a view model whose appearance changes calls `appearanceObserver.notify(_:)` after
+    publishing, one whose appearance is fixed at `init` makes it a `let`. A relay with its lock for every
+    row first shown, and a subscription for every bind, cost about a millisecond of each frame while a
+    list of eight thousand rows had its knob dragged; do not bring them back.
   - **Publish once per change.** Build the new struct and assign it once, and only when it differs
     (`Appearance` is `Equatable`). The macro generates a plain getter and setter, so `appearance.title = …`
     field by field sends one event per statement.
   - **Icons, their colours and the row's text are values** (`IconDescriptor`, `ColorDescriptor`,
     `RowText`), compared as values; the cell view draws them when it applies the appearance
     (`.image`, `.color`, `attributedString(in: .list)`).
-  - **The cell binds `$appearance` once** and applies it in one place. When the appearance changes many
+  - **The cell binds `$appearance` once** (`RuntimeObjectCellView`: applies `appearance` and observes)
+    and applies it in one place. When the appearance changes many
     times a second (a row showing progress), set each part only when it differs, as `ReportCellView` does.
   - **State nothing displays stays a plain property.** A flag only the filter reads
     (`ReportCellViewModel.isInProgress`) has no observer to serve.
@@ -468,12 +490,12 @@ not presentation-only data, or the diff spuriously triggers updates. `Differenti
 
 `RuntimeObjectCellView` puts its icons first and any tags last: `RuntimeObjectCellAppearance.tags`
 (`RuntimeObjectCellTag`) is published with the rest of the row, and each tag is a `TagButton`
-(RuntimeViewerUI) at the row's trailing edge; the title truncates before a tag does. What holds the tags
-there is the tag stack view's own hugging priority (`.box.hugging(h:)`, set above the text stack's default
-`.defaultLow`): a stack view has no intrinsic size, so `.box.contentHugging` does nothing for it, and with
-both stacks at the default Auto Layout widened either one. A tag that is not clickable (`Local`) takes no part in
+(UIFoundation) at the row's trailing edge; the title truncates before a tag does. IDEKit's `IconTitleTagRowLayout`
+places the tags from the trailing edge and gives the title the width left between them and the icons
+(`IconTitleTagRowLayoutTests`). A tag that is not clickable (`Local`) takes no part in
 hit-testing, so the click goes to the row. A clickable tag reports through the
-cell's `tagClicked`; the list's cell provider pairs it with the row it bound and hands that to the view
+cell's `tagClickHandler`, which the list's cell provider sets on every bind, pairing the click with the
+row it bound, and hands that to the view
 model as data, and the popover about the row is anchored as *Routes carry no views* describes for rows.
 The tags are `Local`, then `Private`. `Private` shows for an object whose `privateDeclarations` is not
 empty, and its popover shows each discriminator with the source file the engine recovers for it
@@ -519,9 +541,11 @@ MachOSwiftSection's evolution 0063 (`0063-private-declarations.md`).
 which asks the view layer, and returns `.none()` when the anchor is not on screen. Three shapes exist:
 
 - A fixed control the coordinator can reach — `MainCoordinator.popoverAnchorView(of:)` takes the
-  toolbar item's button for the Generation Options and MCP status popovers. A popover is no presented
-  view controller, so a view model closes it with a route the coordinator answers with
-  `.closePopover()` (`MainRoute.closePopover`), not with `.dismiss`.
+  toolbar item's button for the Generation Options and MCP status popovers. A popover shown with the
+  `.popover(…)` transition, as these are, is no presented view controller, so a view model closes it
+  with a route the coordinator answers with `.closePopover()` (`MainRoute.closePopover`), not with
+  `.dismiss()`; one shown with `.presentOnRoot(…, mode: .asPopover(…))`, as the sidebar's are, is one,
+  and `.dismiss()` closes it (`SidebarRuntimeObjectRoute.dismissScope`).
 - A control the view controller holds — the controller exposes it, as
   `SidebarRuntimeObjectViewController.filterScopeAnchorView` does for the scope popover.
   `NSFilterControlBarItem` hands out its button only as the sender of its action, so that controller
@@ -530,6 +554,12 @@ which asks the view layer, and returns `.none()` when the anchor is not on scree
   (`anchorView(forTag:of:)`); see *Row tags, and a popover anchored at one*.
 
 Background: `Documentations/Evolutions/0048-routes-carry-no-views.md`.
+
+**A popover that sizes itself measures its content, never `view.fittingSize`**: set
+`preferredContentSize = contentStack.box.fittingSize(insetBy: Self.contentInsets)` (RuntimeViewerUI). Once
+`preferredContentSize` has been set, AppKit keeps constraints of that size on the controller's view, so the
+view's own fitting size still grows but never shrinks, and the popover keeps the room of every row hidden
+since (`FittingSizeTests`).
 
 <important if="you are changing AppDelegate, or adding app-wide behaviour at launch or quit, a menu, an app-level observer or alert">
 
@@ -560,7 +590,8 @@ shape it has.
 `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/`, registered as a `@Dependency` singleton (root
 `AGENTS.md`, *Singletons & Dependency Injection*). Current examples:
 - `AppearanceController` — observes `settings.general.appearance` and updates `NSApp.appearance`
-- `DebugMenuController` — installs the Debug menu and owns the Export Logs flow; the entries themselves come from RuntimeViewerAppCore's `ApplicationLogs`, shared with the iOS apps. In a Debug build the menu also has Responder Debugger, which shows and hides AppKitPlus's `NSResponderDebugPanel` — the responder chain, the key view loop and the view under the mouse, in a panel that never takes key status, so it is the tool for a first responder parked in the wrong place
+- `DebugMenuController` — installs the Debug menu and owns the Export Logs flow; the entries themselves come from RuntimeViewerAppCore's `ApplicationLogs`, shared with the iOS apps. In a Debug build the menu also has Responder Debugger, which shows and hides AppKitPlus's `NSResponderDebugPanel` — the responder chain, the key view loop and the view under the mouse, in a panel that never takes key status, so it is the tool for a first responder parked in the wrong place; and the sidebar's scrolling measurements below
+- `SidebarScrollingBenchmarkController` (Debug builds only) — Debug ▸ Measure Sidebar Scrolling and Record Sidebar Frames for 10 Seconds, and the same measurement started from the command line for a Mac nobody is at (*Measuring a List's Scrolling*)
 - `HelperServiceVersionChecker` — runs the helper version probe and presents reinstall alerts
 - `UpdaterService` — owns the Sparkle updater lifecycle
 - `MainMenuController` — assembles the main menu in code (the replacement for `MainMenu.xib`)
@@ -620,11 +651,14 @@ constraints, and AppKit draws the scroll edge effect (the blur where content scr
 AppKit calls a scroll pocket) over that same safe area. Before macOS 26 the pages stay stacked.
 Background, with the reverse-engineered addresses: `Documentations/Evolutions/0052-xcode-navigator-overlay-bars.md`.
 
-- `TabViewController.pageLayout` picks the layout per switcher: `.underSegmentedControl` for the sidebar's
+- **The tab switchers are IDEKit's `NavigatorTabViewController`**, of which `TabViewController` is the thin
+  subclass that takes this app's symbols, a `Driver` for a tab's activity dot and the coordinators'
+  transitions: a change to how a switcher lays out or hands over its bar is made there. Its
+  `pageLayout` picks the layout per switcher: `.underSegmentedControl` for the sidebar's
   two (`SidebarRootTabViewController`, `SidebarRuntimeObjectTabViewController`), `.belowSegmentedControl` —
   the default — for the inspector's, which Xcode stacks too. Under `.underSegmentedControl` the tab view
   fills the view, the bar holding the segmented control is drawn over it, and a `FloatingBarSafeAreaLayout`
-  (RuntimeViewerUI) writes the bar's height (28 at `.large`) into `tabView.additionalSafeAreaInsets.top`
+  (UIFoundation) writes the bar's height (28 at `.large`) into `tabView.additionalSafeAreaInsets.top`
   whenever the bar's frame changes. **Never from the switcher's `viewDidLayout`**: AppKit calls it before
   it lays out anything below the controller's view's direct subviews, so the bar still has the frame of
   the pass before, and a page pushed onto the sidebar may get no second pass — its list then starts under
@@ -637,7 +671,7 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   top edge, with no top margin of its own. A page running under the bar gets it from its list's content
   inset, and the Find page's query area from a constraint on `pageTopSpacing`.
 - A page shown in a sidebar switcher lets its list's scroll view reach all four edges of the page and
-  hands the list to a `NavigatorScrollViewLayout` (RuntimeViewerUI), never a container inset or a
+  hands the list to a `NavigatorScrollViewLayout` (UIFoundation), never a container inset or a
   constraint to a bar. The four page base classes (`SidebarRootViewController`,
   `SidebarRuntimeObjectViewController`, `FindViewController`, `ReportViewController`) keep
   `BaseViewController`'s `contentInsets`, which are zero, for this reason. A scroll view that stops below
@@ -652,8 +686,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   both edges always shown (`alwaysShownPocketEdges = 3`) and, on macOS 26 only, sets style 2 on both edges
   as Xcode does there — so nothing else touches a page's scroll view. Add the scroll view before those
   views, so that they draw and take clicks above it; leave the 1-point separators out from macOS 26 — the
-  edge effect replaces them — by making them with `HorizontalSeparatorView.makeForStackedNavigatorLayout()`,
-  which returns `nil` there: never keep one hidden, since a hidden view still takes part in Auto Layout
+  edge effect replaces them — by making them with `Divider.makeForStackedNavigatorLayout()`
+  (RuntimeViewerUI), which returns `nil` there: never keep one hidden, since a hidden view still takes part in Auto Layout
   (*Never lay a plain separator box across a pane*, under *Views*). The line in the Find page's summary row
   is no such separator: it is part of the row in Xcode and stays on every system. Nor is the 1-point line
   along the bottom of the Find page's query area, which exists from macOS 26 on only: Xcode 27.2 ends its
@@ -665,11 +699,11 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   (measured on macOS 27.2), so a scroll view whose automatic insets are off gets no bottom edge effect even
   though its rows still clear the bar.
 - The floating views answer AppKit's `_scrollPocketElementStyle` with 2, the value Xcode's bars answer:
-  the filter bar is a `NavigatorFilterControlBar`, and the Find page's query area and summary row and the
-  tab switcher's bar are `ScrollPocketBarView`s (both RuntimeViewerUI). A plain `NSFilterControlBar` or
+  the filter bar is a `ScrollPocketFilterControlBar`, and the Find page's query area and summary row and the
+  tab switcher's bar are `ScrollPocketBarView`s (both UIFoundation). A plain `NSFilterControlBar` or
   `NSView` in their place still gets the edge effect, only not as a bar, and nothing shows that anything
   is missing.
-- The tab switcher's bar belongs to `TabViewController`, not to the page, and reaches the list through
+- The tab switcher's bar belongs to the switcher, not to the page, and reaches the list through
   `NavigatorTabPage`: the switcher sets `tabSwitcherOverlayViews` to the bar on the page on screen and back
   to none on the page before, at the end of every path that changes the selection — its tab view has no
   delegate, so nothing reports a selection — and the page passes them to its layout as
@@ -681,7 +715,7 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
 - **Editor panes use stand-alone pockets instead, as Xcode 27.2's editor does.** From macOS 26 on an editor
   pane's content fills the pane — under the toolbar, and under the pane's bars while they show. The
   toolbar's strip is covered by one UIFoundation `ScrollPocketView` in front of every pane
-  (`ToolbarScrollPocketContainerView`, RuntimeViewerUI, which `EditorAreaViewController` puts its root split
+  (`ToolbarScrollPocketContainerView`, UIFoundation, which `EditorAreaViewController` puts its root split
   view in), and the tab bar and the jump bar each have one behind them; each pocket's capture view lies
   behind the content it covers. **Do not register an editor's bar with the content's scroll pocket instead,
   and do not count on the content's own pocket under the toolbar:** AppKit draws every pocket that reaches
@@ -700,8 +734,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   `vibrantDividerColor` border, 33 points, 37 in a lower pane without a tab bar; the path control small,
   menus not popovers, hugging its own width. Unlike Xcode's, the row sits midway between the bar's top and
   its border while the tab bar is hidden (under the tab bar it stays at the top, the tab bar's 4 points
-  above it). Both bars' numbers are `EditorPaneBarMetrics` (RuntimeViewerAppCore), which its tests pin:
-  change them there, not in the view controller. The tab bar follows Xcode's rule — shown in every pane
+  above it). Both bars' numbers are `EditorPaneBarMetrics` (IDEKitCore), which
+  `EditorPaneBarMetricsTests` pin: change them there, not in the view controller. The tab bar follows Xcode's rule — shown in every pane
   once any pane has a second tab — and while it is hidden the pane's close button sits at the start of the
   jump bar, after which the path control starts at 40 points instead of 8; a pane whose bars are both
   hidden has no close button, only Close Editor Pane in the menu. **The only pane has a close button too**
@@ -711,8 +745,8 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   is, so this is how the user clears it; ⌘W on the only tab of the only pane still closes the window. The
   content's safe area makes room for the bars on show.
 - **A pane's tab bar is AppKitPlus's `NSTabBar`** (proposal `appkitplus-tab-bar`), the system's window tab
-  bar ported, never UIFoundation's `TabBar`, whose trait is off. `EditorTabBarAdapter` (RuntimeViewerAppUI)
-  puts the pane's `TabBarSnapshot` on it — one `NSTabBarItem` per tab for as long as the tab lives, which
+  bar ported, never UIFoundation's `TabBar`, whose trait is off. IDEKit's `EditorTabBarAdapter`
+  puts the pane's `RuntimeTabBarSnapshot` on it — one `NSTabBarItem` per tab for as long as the tab lives, which
   the bar matches by identity — and reports the user's selection, close and new order; the bar tells its
   delegate only about what the user does, so applying a snapshot reports nothing. **The bar closes a tab
   itself**, which is what keeps the other tabs' widths under the pointer, and selects the neighbour by
@@ -751,7 +785,11 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
   whenever another tab comes forward in its pane or it comes back into the pane (`startOver()`): state a
   new page would not have — Show All, a selection, a search — is reset there. Its measurements are
   Xcode's (`/Volumes/RE/Xcode/27.2-27B52/README.md`, "Initial editor"); change them against that, not by
-  eye. **An image page shows the start page too** once its image is indexed (proposal
+  eye. **Its search results are not its recent rows**: as Xcode's start page floats its Open Quickly
+  window's own list under the field, the results — and File › Open Quickly…'s bar — are
+  `OpenQuicklyResultCellView`s, Xcode's Open Quickly rows (same README, "Open Quickly results row"),
+  with what the query matched highlighted; the recent lists keep `ContentStartPageItemCellView`.
+  **An image page shows the start page too** once its image is indexed (proposal
   `image-page-start-page`): `ContentImageViewController` holds a `ContentPlaceholderViewController` of
   its own, which `ContentCoordinator` binds to a new `ContentPlaceholderViewModel` with
   `recentItemsSource: .objects(ofImageAt:)` for every image — that image's recent objects wherever the
@@ -764,9 +802,12 @@ Background, with the reverse-engineered addresses: `Documentations/Evolutions/00
 
 ## The Toolbar's Activity Display and Runtime Source Picker
 
+**What each of these views must keep is written down in IDEKit, `Documentations/Internal/AppKitRegressionContracts.md`**:
+read it before changing one there. The rules below are the ones this app's side has to know.
+
 The engine's background work shows in the toolbar the way Xcode shows activity, in the style the user
 picks under Settings › General (`Settings.General.toolbarActivityStyle`; Automatic is Xcode 27's from
-macOS 27, Xcode 26's before it): Xcode 26's capsule in the middle of the toolbar (`ToolbarActivityView`,
+macOS 27, Xcode 26's before it); the views are IDEKit's: Xcode 26's capsule in the middle of the toolbar (`ToolbarActivityView`,
 its Activity View), or Xcode 27's ring in place of the title's icon (`TitleToolbarItem(showsActivity:)`
 with `TitleActivityIndicatorView`), which puts the runtime source picker in the middle instead. The
 picker is Xcode's scheme picker: in Xcode 26's style it sits at the capsule's leading edge, in Xcode 27's
@@ -784,33 +825,44 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   `NSToolbar.itemIdentifiers`. Each style has its own title item (`.Main.title`, which Classic shares
   with Xcode 26's style, and `.Main.activityTitle`); `MainWindowController` feeds both titles and both
   activity displays, the hidden ones without animation.
-- **The centered item keeps its place and the title gives way.** In a section with a centered item,
-  NSToolbar shares the spare width among the items before it, the item and the items after it, each group
-  up to its widest, and slides the item towards the buttons once the group before it has grown past it
-  (`-[NSBarLayout _centerRectGivenItems:leadingItems:trailingItems:inRect:]`); a view that measures 10,000
-  points wide or more counts at its minimum there. So `TitleToolbarItem`'s view has no width limit: only
-  the title's container inside it hugs the text, and the rest of the view lets clicks through. Never give
-  the item's view a maximum width (`ToolbarCenteredItemTests` fails), and give any other item before the
-  centered item a fixed width or the same unbounded view — one that can grow pushes the centered item
-  aside again. The item is centred midway between the sidebar and inspector dividers, not on the window.
-  Background: `Documentations/ResolvedIssues/2026-11-05-long-toolbar-title-pushed-the-centered-item-aside.md`.
+- **In Xcode 27's style the centered item keeps its place and the title gives way.** In a section with a
+  centered item, NSToolbar shares the spare width among the items before it, the item and the items after
+  it, each group up to its widest, and slides the item towards the buttons once the group before it has
+  grown past it (`-[NSBarLayout _centerRectGivenItems:leadingItems:trailingItems:inRect:]`); a view that
+  measures 10,000 points wide or more counts at its minimum there. So `TitleToolbarItem`'s view has no
+  width limit: only the title's container inside it hugs the text, and the rest of the view lets clicks
+  through. Never give the item's view a maximum width (`ToolbarCenteredItemTests` fails), and give any
+  other item before the centered item a fixed width or the same unbounded view — one that can grow pushes
+  the centered item aside again. The item is centred midway between the sidebar and inspector dividers,
+  not on the window. Background:
+  `Documentations/ResolvedIssues/2026-11-05-long-toolbar-title-pushed-the-centered-item-aside.md`.
+- **In Xcode 26's style and the classic toolbar the title keeps its text whole and the others give way**
+  (`TitleToolbarItem.prefersWholeText`, on for `.Main.title` only): its minimum width is its whole text's,
+  so the capsule narrows and moves aside first, down to its 160-point narrowest, then the buttons after
+  the title go into the overflow menu, and the text is cut short only when it is wider than what is left
+  with all of them gone. That last step rests on an undocumented hook: the item answers
+  `compressedMinSize`, which AppKit asks the item for and uses for an item whose minimum width does not
+  fit, instead of moving it into the overflow menu with the items after it (macOS 27.2). Whatever must
+  never go there gets `visibilityPriority = .high`, which the toolbar counts before the title: the capsule
+  and the classic runtime source pop-up have it. A button in the overflow menu sends its action from its
+  menu item, but has no frame on screen: **a popover about a toolbar button must not need the button in a
+  window** — `MainCoordinator.popoverAnchor(of:)` points it from under the toolbar's trailing end
+  instead. Background: `Documentations/ResolvedIssues/2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md`.
 
 - Each kind of work is one run at a time, worked out once per engine by
   `RuntimeEngineActivityReporter` (in `RuntimeEngineBackgroundWork`); each window picks what to show and
   when with `ActivityReportSelector` — Xcode's rules: the user's work at once, other work after 4
   seconds, 3 seconds on screen at least — and `ToolbarActivityPresenter` shows a new state at most once
   a second. **A new kind of background work does not show until the reporter follows it**: add a
-  `ReportCategory` case, an `ActivityRunTracker` and its words in `ActivityText`. Manual Loading, the
+  `ReportCategory` case, a `RuntimeActivityRunTracker` and its words in `ReportCategory+ActivityText.swift`. Manual Loading, the
   images the user loads, is a `ReportCategory` the reporter deliberately does not follow: it is not
   background work, and its progress already shows where the user started it.
-- `ToolbarActivityPresenter` and `ActivityText` are RuntimeViewerAppCore's: they make a `ToolbarActivity`,
-  a value, from the Reports, and `MainViewModel` hands it on. `ToolbarActivityState` and `ActivityTextSegment`
-  live in `RuntimeViewerUI`, below the application layer, because the views that take them do;
-  RuntimeViewerAppUI's `ToolbarActivityState.init(_:)` copies an activity into one field by field, and the
-  window controller does that before it hands the views the state. Two activities are equal exactly when
-  their states are, so the presenter drops repeats and holds changes back on the activity as it would on
-  the state. The views take no RxSwift; their clicks are `NSControl` actions that open the Report
-  navigator.
+- **The reports, their timing and the state the views take are IDEKitCore's** (`ActivityReport`,
+  `ActivityRunTracker`, `ActivityReportSelector`, `ToolbarActivityState`), generic over the kind of work,
+  here `ReportCategory`, whose words are in `ReportCategory+ActivityText.swift`. `ToolbarActivityPresenter`
+  makes a `ToolbarActivityState` from the Reports, `MainViewModel` hands it on, and the window controller
+  passes it to the views as it is. The views take no RxSwift; their clicks are `NSControl` actions that
+  open the Report navigator.
 - The capsule is 40 % of the toolbar wide through UIFoundation's
   `NSToolbar.box.preferredCenteredItemWidthRatio`, set before the toolbar goes into the window: it lays
   nothing out by itself. The ratio goes back to −1, no preference, while the picker is the centered item.
@@ -818,14 +870,14 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   pulling its view at 200, and the textured button behind the capsule before macOS 26, pinned to its edges
   with a button's default 250, held it at its 160-point minimum — the source picker read "My M" on macOS
   15. That button hugs at 1; `ToolbarCenteredItemTests` lays both designs out on any system
-  (`ToolbarActivityView(showsSourcePicker:usesGlassDesign:)`).
-- **Each style has its own `RuntimeSourcePicker`** (RuntimeViewerUI), as each has its own title item:
-  `ToolbarActivityView(showsSourcePicker: true)` holds Xcode 26's, `RuntimeSourcePickerToolbarView` (the
+  (`ToolbarActivityView(showsLeadingPicker:pickerAccessibilityLabel:usesGlassDesign:)`).
+- **Each style has its own runtime source picker**, IDEKit's `ToolbarPopoverPicker`, as each has its own title
+  item: `ToolbarActivityView(showsLeadingPicker: true)` holds Xcode 26's, `ToolbarPopoverPickerToolbarView` (the
   middle item's view) Xcode 27's, and `MainToolbarController.runtimeSourcePickers` hands both to
   `MainWindowController`, which feeds them the same source. The picker is self-drawn — one path component,
   icon and name, at the metrics of the Xcode it copies — and sends its action on mouse-down, so that the
   popover follows the press; it takes no RxSwift. A machine's glyph reaches the pickers as the symbol it
-  is (`RuntimeSourcePicker.Icon.symbol`, made by `DeviceGlyph.symbolImage`), which Xcode 27's style draws
+  is (`ToolbarPopoverPicker.Icon.symbol`, made by `DeviceGlyph.symbolImage`), which Xcode 27's style draws
   at its own size as Xcode does; lists keep the squared `DeviceGlyph.image`. Handed the squared one, the
   picker shrinks a wide glyph such as a Mac Studio's to 18 × 10.
 - **A colour a toolbar view draws itself follows the Xcode view it copies.** The toolbar gives its views a
@@ -843,18 +895,48 @@ with the same signals. Specs with addresses: `/Volumes/RE/Xcode/26.6/README.md` 
   A test of such a layer renders the real layer tree with `CARenderer` (`render(in:)` ignores compositing
   filters), as `TitleActivityIndicatorTests` does. Background:
   `Documentations/ResolvedIssues/2026-11-04-toolbar-progress-ring-track-drawn-dark.md`.
-- **With the picker, the capsule lays the text and the picker out by hand**, by Xcode 26's rules: the text
-  right-aligned, the picker given what the text leaves past a reserve, narrowed for the rest of the
-  activity once the text pushes it, widened on hover and frozen while its popover shows. The rules are
-  the doc comment of `ToolbarActivityView`; `ToolbarActivityViewSourcePickerTests` pins them. Without a
+- **With the picker, the capsule lays the text and the picker out by hand**, by Xcode 26's rules, which
+  `ToolbarActivityViewLeadingPickerTests` pins. The text is right-aligned and told it has the room left once
+  the picker has been given `max(56, min(its wanted width, 20 % of the capsule))`; whatever the text does not
+  use goes to the picker, up to its wanted width and 6 points short of the text. Within one activity the
+  picker never widens again once the text has narrowed it; the activity, the capsule's width or the picker's
+  title changing starts over. A pointer over a narrowed picker widens it to its wanted width in 0.2 s, half a
+  second after the pointer leaves it narrows again, and while its popover shows it stays as it is. Without a
   picker the text stays left-aligned through constraints.
-- **The list is `RuntimeSourcePopoverAdapter`** (RuntimeViewerAppUI): AppKitPlus's
-  `NSNavigationPopoverController`, set up as Xcode's path cell sets up the scheme list, with
-  `RuntimeSourcePopoverCellView` rows. It is the view layer's, like the menu it replaced: no route and no
+- **The list is `RuntimeSourcePopoverAdapter`** (RuntimeViewerAppUI), which says what the rows are, over
+  IDEKit's `NavigationPopoverAdapter`: AppKitPlus's `NSNavigationPopoverController`, set up as Xcode's path
+  cell sets up the scheme list, with `PopoverMenuItemCellView` rows. It is the view layer's, like the menu it replaced: no route and no
   view model of its own. `MainViewModel` works out what it lists (`runtimeSourcePickerContent`) and takes
   back what is chosen (`switchSource`, `dependencyCacheSelected`); Open File… and Manage in Settings… go
   to the document controller and the settings window directly. It filters with its own substring match,
   never the controller's `localizedCaseInsensitiveContains` (see *Filter fields*, the Turkish rule).
+
+</important>
+
+<important if="a list scrolls with dropped frames, or you are changing what a row costs to bring on screen">
+
+## Measuring a List's Scrolling
+
+Ask the user for a Time Profiler recording of the very gesture first: a long list drops frames when the
+scroller's knob is dragged, which brings a whole screen of new rows on every frame, and no offscreen
+benchmark showed it. Then measure in the app — a Debug build's Debug menu:
+
+- **Measure Sidebar Scrolling** scrolls the sidebar's list itself — steadily, fast, by the jumps a dragged
+  knob makes, and with a fast-turned wheel — and reports per pass the main thread's busy time a frame,
+  the frames over budget, the frames missed and the hitch time ratio (`SidebarScrollingBenchmarkController`,
+  `ScrollViewScrollingBenchmark`). Compare a long list with a short one in the same build.
+- **Record Sidebar Frames for 10 Seconds** only records while the list is scrolled by hand: the one way to
+  measure trackpad gestures, since scroll events carrying a gesture's phases, synthesized in the app,
+  never moved the list.
+- Unattended, on another Mac with a display:
+  `open -n RuntimeViewer-Debug.app --args -SidebarScrollBenchmarkImage UIKitCore -SidebarScrollBenchmarkQuitsWhenDone YES`,
+  then `log show --predicate 'process == "RuntimeViewer-Debug" AND eventMessage CONTAINS "[SidebarScrollBenchmark]"'`.
+
+What a new row costs is kept low on purpose: `RuntimeObjectCellView` lays out by frame and binds without
+Rx (*Tables and Outlines*), and the main window recalculates its key view loop only when Tab needs it
+(`MainWindow.enableKeyViewLoopRecalculationOnDemand()`) — with it off, AppKit lays out and sorts every
+new row view into the loop as the row appears. Background:
+`Documentations/Evolutions/0136-sidebar-scrolling-new-row-cost.md`.
 
 </important>
 
@@ -899,21 +981,23 @@ forwards it to the tab on screen. Reproduce this with a real navigation, not by 
 responder first: that skips the very state that triggers it. Write-up:
 `Documentations/ResolvedIssues/2026-09-24-sidebar-focus-parked-on-a-navigation-container.md`.
 
-**`StatefulOutlineView` carries two overrides that look removable and are not — keep both where they
-are; their doc comments carry the evidence.** Its `mouseDown(with:)` override, whose body is only `super`,
+**Two overrides of UIFoundation's `StatefulOutlineView` bear on focus and row geometry, look removable and
+are not — its `Documentations/StatefulOutlineView.md` lists them with the view's other contracts, and a
+change to any of them is made there.** Its `mouseDown(with:)` override, whose body is only `super`,
 keeps AppKit from installing its table gesture recognizers, so the outline stays on macOS 26's tracking
 loop: on macOS 27 those recognizers move a single-selection list's selection with a drag only when
 `allowsMultipleSelection` is on, and the loop also takes focus on every click. AppKit logs "Gesture
 recognizer support has been disabled because NSTableView subclass … overrides either mouseDown: or
 mouseDragged:" for each such outline — expected. Keep the `preferredFirstResponder` handover anyway, for
 keyboard focus straight after a navigation and for the right-click case. Its `delegate` setter turns
-AppKit's row height estimation off (UIFoundation's `box.estimatesRowHeights`, `AppleInternal` trait),
+AppKit's row height estimation off, compiled under the `AppleInternal` trait only,
 because `-[NSOutlineView setDelegate:]` turns it back on at every change of delegate — including the
 nil-then-proxy resets RxCocoa's delegate proxy performs on its own; with estimation on, a reload (every
 filter keystroke) or an expansion far down the list leaves rows at stale estimated positions and the next
 scroll draws rows over them. The setter is the one safe place: switching discards the row geometry
 without moving the row views already on screen, so never move it to `setupBindings` or anywhere after
-rows are shown. `StatefulOutlineViewRowGeometryTests` fails if the estimation comes back. Write-ups:
+rows are shown. `StatefulOutlineViewRowGeometryTests` fails if the estimation comes back, as it does without
+a word when a manifest loses the trait. Write-ups:
 `Documentations/ResolvedIssues/2026-09-25-single-selection-drag-stopped-following-the-pointer.md`,
 `Documentations/ResolvedIssues/2026-09-27-sidebar-rows-drawn-over-each-other.md`.
 

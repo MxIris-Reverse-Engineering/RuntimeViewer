@@ -439,8 +439,107 @@ extension RuntimeBackgroundIndexingCoordinator {
                 rootImagePath: root,
                 depth: indexing.heuristic.depth,
                 maxConcurrency: indexing.maxConcurrency,
-                reason: reason)
+                reason: reason,
+                mode: self.dependencyFollowingBatchMode())
             self.batchDidStart(batchIdentifier, in: connectionGeneration)
+        }
+    }
+
+    /// What a batch that follows dependencies — Heuristic Discovery's, a
+    /// Recursive Always Index row's — does with its images, as Settings has
+    /// it now: while the corpora are on, it prepares them for search under the
+    /// transformer the corpora are printed with, the dependencies keeping their
+    /// index only when Keep Indexes of Dependencies is on; otherwise it indexes
+    /// them. An engine whose serving process cannot prepare images runs a
+    /// search batch as an index batch by itself (`RuntimeIndexingBatchMode`),
+    /// so this does not ask. Proposal `corpus-first-search-indexing`.
+    private func dependencyFollowingBatchMode() -> RuntimeIndexingBatchMode {
+        guard settings.search.isCorpusEnabled else { return .index }
+        return .search(transformer: settings.transformer, keepsDependencyIndexes: settings.indexing.keepsDependencyIndexes)
+    }
+
+    // MARK: - Transformer changes
+
+    /// The corpus coordinator has dropped every corpus printed under the old
+    /// transformer, once the edits settled (`FindCorpusCoordinator.corporaRebuilt`,
+    /// connected by `RuntimeEngineBackgroundWork`): the images the batches
+    /// prepared for search are no longer searchable under the transformer in
+    /// force. So the batches that prepare for search are dispatched again —
+    /// Heuristic Discovery and the Recursive Always Index rows — under the new
+    /// transformer; the rows that are not Recursive index, and the corpus
+    /// coordinator prints their corpora again itself.
+    ///
+    /// The batches still under way are cancelled first, here and at the
+    /// engine's shared cache owners, which run the images this engine handed
+    /// them: the manager hands a request for a root under way the batch
+    /// running it whatever its mode, so the new dispatch would only get the
+    /// old batch back. Which go: `isCancelledOnTransformerChange(_:transformer:recursiveRowIdentifiers:isOnThisEngine:)`.
+    /// Nothing happens while the corpora are off — the batches index then —
+    /// or before a document opened on the engine.
+    func redispatchSearchBatches() {
+        guard !isClosed, hasStarted, settings.search.isCorpusEnabled else { return }
+        let indexing = settings.indexing
+        guard indexing.isEnabled else { return }
+        let transformer = settings.transformer
+        let recursiveRowIdentifiers = Set(
+            alwaysIndexDispatches(of: indexing.custom.entries)
+                .filter(\.followDependencies)
+                .map(\.identifier)
+        )
+        Task { [weak self, engine, connectionGeneration] in
+            await engine.backgroundIndexingManager.cancelBatches { batch in
+                Self.isCancelledOnTransformerChange(batch, transformer: transformer, recursiveRowIdentifiers: recursiveRowIdentifiers, isOnThisEngine: true)
+            }
+            for owner in engine.sharedCacheOwners?.engines ?? [] {
+                await owner.backgroundIndexingManager.cancelBatches { batch in
+                    Self.isCancelledOnTransformerChange(batch, transformer: transformer, recursiveRowIdentifiers: recursiveRowIdentifiers, isOnThisEngine: false)
+                }
+            }
+            guard let self, self.isCurrent(connectionGeneration) else { return }
+            let indexing = self.settings.indexing
+            guard indexing.isEnabled else { return }
+            if indexing.heuristic.isEnabled {
+                self.startMainExecutableBatch(reason: .appLaunch)
+            }
+            if indexing.custom.isEnabled {
+                self.dispatchedAlwaysIndexIdentifiers.subtract(recursiveRowIdentifiers)
+                self.startAlwaysIndexBatches()
+            }
+        }
+    }
+
+    /// Whether a change to `transformer` cancels `batch` before the batches
+    /// that prepare for search are dispatched again.
+    ///
+    /// A search batch goes unless it prepares under `transformer` already —
+    /// at an owner, a borrower's batch handed over under the new transformer
+    /// before the owner got here stays. On this coordinator's own engine
+    /// (`isOnThisEngine`), every batch it dispatched for search goes too —
+    /// Heuristic Discovery's and a Recursive row's, the ones whose identifier
+    /// is among `recursiveRowIdentifiers` — whatever mode it runs in: an
+    /// engine whose serving process cannot prepare images runs them as index
+    /// batches, and a dispatch that got such a batch back would hand its
+    /// borrowed images to their owners under the new transformer no more. An
+    /// owner's index batches are its own coordinator's.
+    nonisolated static func isCancelledOnTransformerChange(
+        _ batch: RuntimeIndexingBatch,
+        transformer: Transformer.Configuration,
+        recursiveRowIdentifiers: Set<String>,
+        isOnThisEngine: Bool
+    ) -> Bool {
+        switch batch.mode {
+        case .search(let batchTransformer, _):
+            return batchTransformer != transformer
+        case .index:
+            guard isOnThisEngine else { return false }
+            switch batch.reason {
+            case .appLaunch, .settingsEnabled:
+                return true
+            case .alwaysIndex(let identifier):
+                return recursiveRowIdentifiers.contains(identifier)
+            case .manual, .borrowed, .specializationCandidates:
+                return false
+            }
         }
     }
 
@@ -553,13 +652,18 @@ extension RuntimeBackgroundIndexingCoordinator {
         for dispatch in dispatches {
             guard let resolvedPath = resolver.imagePath(for: dispatch.identifier) else { continue }
             let effectiveDepth = dispatch.followDependencies ? indexing.heuristic.depth : 0
-            // No batch comes back for an image indexed already; the row is
-            // dispatched all the same.
+            // A row that is not Recursive is its image alone, which the
+            // corpus coordinator reads or prints once it is indexed.
+            let mode = dispatch.followDependencies ? dependencyFollowingBatchMode() : .index
+            // No batch comes back when it would have nothing to do — the
+            // image indexed already, or for a search batch nothing in reach
+            // that is not searchable yet; the row is dispatched all the same.
             let batchIdentifier = await engine.backgroundIndexingManager.startBatch(
                 rootImagePath: resolvedPath,
                 depth: effectiveDepth,
                 maxConcurrency: indexing.maxConcurrency,
-                reason: .alwaysIndex(identifier: dispatch.identifier))
+                reason: .alwaysIndex(identifier: dispatch.identifier),
+                mode: mode)
             guard isCurrent(connectionGeneration) else {
                 batchDidStart(batchIdentifier, in: connectionGeneration)
                 return
@@ -668,8 +772,10 @@ extension RuntimeBackgroundIndexingCoordinator {
     ///   fresh entries. An edit that only touches other engines changes
     ///   nothing here.
     ///
-    /// `depth` / `maxConcurrency` changes are intentional no-ops; next
-    /// `startBatch` picks up the new values. The manager counts
+    /// `depth` / `maxConcurrency` / `keepsDependencyIndexes` changes are
+    /// intentional no-ops; next `startBatch` picks up the new values — the
+    /// images a batch already let go of keep no index, and those it kept keep
+    /// theirs. The manager counts
     /// `maxConcurrency` across all batches, so from then on it bounds the
     /// batches still running too.
     private func handleSettingsChange() {

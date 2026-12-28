@@ -1,8 +1,8 @@
 # 使用指南：Tuist 开发 workspace
 
 - **面向**: 在本仓库做日常开发、想让第三方依赖走二进制缓存的人；改原生工程的 target、依赖、嵌入方式或构建设置的人（同步规则）
-- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)
-- **最后更新**: 2026-12-03
+- **对应提案**: [0053](../Evolutions/0053-tuist-coexistence.md)；本地依赖模式见 [0082](../Evolutions/0082-tuist-local-dependencies.md)；增删文件后自动重新生成见 [Tuist workspace 随本地包的文件增删自动重新生成](../Evolutions/0119-tuist-watch.md)；Debug 下三方包开优化见 [Debug 构建给三方包开优化](../Evolutions/0120-optimized-debug-dependencies.md)；Debug 下我们 target 的部署版本见 [Debug 构建里我们的 target 以 Swift 6.0 运行时为最低系统](../Evolutions/0126-debug-concurrency-thunk-deployment-floor.md)；它算官方构建、带交叉引用见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
+- **最后更新**: 2026-12-22
 
 `RuntimeViewer-Tuist.xcworkspace` 是构建 macOS App 的第二条路，只供日常开发。它由
 `./TuistScript.sh` 用 Tuist 生成，和原生工程用同样的 target、同样的源码、同一批
@@ -10,13 +10,21 @@
 四个本地包（`RuntimeViewerCore` / `RuntimeViewerPackages` / `RuntimeViewerMCP` /
 `RuntimeViewerCommandLine`）照常是源码、可跳转可编辑。
 
-**MachOSwiftSection、MachOObjCSection、swift-semantic-string、MachOKitExtensions 这四个第三方包不进缓存，始终从源码编。**
+**MachOSwiftSection、MachOObjCSection、MachOKernelCache、MachOExclaveKit、swift-disassembler、swift-semantic-string、swift-type-indexing、MachOKitExtensions
+这八个第三方包不进缓存，始终从源码编。**
 它们经常跟着本仓库一起改，pin 动得勤，放进缓存就得一次次重新预热，缓存里也越积越多旧版本。除了彼此，没有别的第三方包
-依赖它们，所以其余缓存照常命中。名单在 `Tuist.swift` 的 `sourceDependencyTargetNames`。
+依赖它们，所以其余缓存照常命中。名单在 `Tuist.swift` 的 `sourceDependencyTargetNames`，包名在 `TuistScript.sh` 的
+`SOURCE_DEPENDENCIES`。
+
+**Tuist workspace 是官方构建，带交叉引用、kernelcache 与 Exclave 支持。** 交叉引用基于私有包 swift-disassembler（`SwiftDisassembler` trait），kernelcache 与非 RTTI 内核 C++ 支持基于私有包 MachOKernelCache（`MachOKernelCache` trait），ExclaveCore / ExclaveKit 支持基于私有包 MachOExclaveKit（`MachOExclaveKit` trait），三个 trait 均默认关闭。`Tuist/Package.swift` 给四个本地包的路径依赖都带上这三个 trait，与原生的
+Debug、Distribution、Local workspace 收录的 `RuntimeViewerOfficialBuild` 包做的事一样；另外三个包只把它们转交给
+RuntimeViewerCore，也要打开，它们核对转交是否生效的测试才与 Core 一致。Tuist 4.210.0 自己把打开的 trait 写进对应包
+target 的 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`，并只链接在已打开的 trait 下依赖的 product，所以不用在 `targetSettings`
+里补 trait 的宏（下文 `check` 第 4 项管的是另一回事：以 trait 为条件的 `.define` 之类设置）。没有三个私有仓库读权限的机器生成不了这个 workspace，只能编开源的 `RuntimeViewer.xcworkspace`（根 `AGENTS.md`「Official and open-source builds」）。
 
 实测（Xcode 27，完整 App，按 `RunScript.sh` 的参数从空的 DerivedData 构建 Debug）：不用缓存 504 秒，走缓存
 155 秒；预热一次约 8 分钟。没有预热过的 Debug-arm64e 与 Release 从源码编，分别约 9 分钟和 18 分钟（这两套配置下
-包要多编一个 arm64e 切片，见「已知的坑」）。这些数字是上面四个包还在缓存里时测的；现在从空的 DerivedData 构建要多编
+包要多编一个 arm64e 切片，见「已知的坑」）。这些数字是上面这几个包还在缓存里时测的；现在从空的 DerivedData 构建要多编
 它们（MachOSwiftSection 约占全部编译任务的 13%），没有重新实测。
 
 **Debug 与 Debug-arm64e 下第三方包按 `-O` 整模块编译，四个本地包的 target 按 `-Onone` 编**，与 `RunScript.sh` 一致：
@@ -63,7 +71,7 @@ Xcode 27 解析出 `swift-issue-reporting` 2.1），锁文件就和原生的对�
 | 命令行构建（同 `RunScript.sh` 的参数） | `./TuistScript.sh build [--configuration Debug-arm64e] [--launch]` |
 | 本地包里增删了源文件 | 开着 `./TuistScript.sh watch` 就不用管；没开就 `./TuistScript.sh generate`（Tuist 转换包时按 glob 展开文件；只改已有文件不用）。见下文「增删文件后自动重新生成」 |
 | 改了某个 `Package.swift`（依赖、target、设置） | 同上，watch 会替你跑，没开就 `./TuistScript.sh generate`；清单变了，它先自己重新 `install` |
-| 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那四个从源码编的包时，`generate` 就够了 |
+| 依赖升级 | `./UpdatePackagesScript.sh`（顺带跑一次 `./TuistScript.sh install`），再 `./TuistScript.sh warm`（只重编变了的）；只动了那八个从源码编的包时，`generate` 就够了 |
 | 让另一个第三方包也从源码编 | 它的库与宏 target 加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，它的 checkout 目录名加进 `TuistScript.sh` 的 `SOURCE_DEPENDENCIES`，再 `generate`。先确认没有留在缓存里的第三方包依赖它：那种情况 Tuist 怎么处理没有实测 |
 | 换了 Xcode 版本 | `./TuistScript.sh warm` |
 | 要在 lldb 里单步进第三方包 | `TUIST_UNOPTIMIZED_DEPENDENCIES=1 ./TuistScript.sh warm`，之后的命令都带这个变量；切回优化时不带变量再 `warm`。见上文 |
@@ -157,8 +165,8 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 ```
 
 - **哪几个库、从哪取**：本地 workspace 从检出旁边取的那几个，也就是它的 `group:../<名字>` 成员，现在是
-  MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、swift-demangling、swift-semantic-string、
-  swift-type-indexing；本地 workspace 加了库，这里自动跟上，下一条命令先重新 `install`。默认从检出的上一级目录取，worktree 里就是 `.worktrees/` 下那组链接，与本地
+  MachOKit、MachOKitExtensions、MachOObjCSection、MachOSwiftSection、MachOKernelCache、MachOExclaveKit、swift-demangling、swift-disassembler、
+  swift-semantic-string、swift-type-indexing；本地 workspace 加了库，这里自动跟上，下一条命令先重新 `install`。默认从检出的上一级目录取，worktree 里就是 `.worktrees/` 下那组链接，与本地
   workspace 相同。打开时设了 `TUIST_LOCAL_UPSTREAM_CHECKOUTS`，就改从它指的目录取：每个库一个子目录，名字与包名
   相同（SwiftPM 按目录名认包）。
 - **效果**：`Tuist/Package.swift` 按路径声明这几个库，顶替依赖图里所有按 URL 声明的同名包。它们从本地源码编，
@@ -234,19 +242,20 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
    工程级设置有差别的键，两个载荷 target 的 xcconfig 都自己给出了值（Tuist 工程里它们处在 AppKit 的工程级
    之下）；Tuist 工程的每个 target 都带 `-ObjC`（见「已知的坑」）。
 2. **target 名单**：四个本地包的非测试 target（加 Tuist 为带资源的 target 生成的 `<包>_<target>`）与
-   `Tuist.swift` 的 `localPackageTargetNames`、helpers 里的名单一致；`SOURCE_DEPENDENCIES` 那四个第三方包的库与宏
+   `Tuist.swift` 的 `localPackageTargetNames`、helpers 里的名单一致；`SOURCE_DEPENDENCIES` 那八个第三方包的库与宏
    target 与 `sourceDependencyTargetNames` 一致（读它们 checkout 里的清单），且别的依赖没有同名的 target——缓存例外
    按名字匹配所有包，同名的会被一起留成源码；测试 target 都在测试 scheme 里；三个只给 macOS App
    用的包的 product 都声明成了 macOS；macOS 最低版本声明在 14 以下的包，测试 target 的部署版本抬到了 14.0；
    每个测试 target 都带 `-ObjC`。
-3. **锁文件**：两份锁文件逐条一致。
+3. **锁文件**：两份锁文件逐条一致，LookInside-Release 除外（见「与原生构建的已知差异」）。
 4. **trait 宏**：按 SwiftPM 的规则从 `Tuist/Package.swift` 推算每个依赖开启了哪些 trait，凡是开启的
    trait 才定义的宏，都要在 `Tuist/Package.swift` 的 `targetSettings` 里补上（Tuist 会丢掉只以 trait
    为条件的设置）。
 5. **`--build`（可选，慢）**：用两个 workspace 按 `RunScript.sh` 的参数各编一次 App，比较包内文件清单、每个
    Info.plist 的值、每个可执行文件的平台、架构、签名 identifier、entitlements 与定义的 ObjC 类（静态链接漏掉的
    代码不会让链接失败，只会在运行时出事，比的就是这个）。Catalyst 插件版式不同，
-   只比它的可执行文件和关键 Info.plist 键；第三方包的产物按「已知差异」一节放宽。
+   只比它的可执行文件和关键 Info.plist 键；第三方包的产物按「已知差异」一节放宽。Debug 配置下还扫描两份构建里
+   我们自己 target 上次链接的目标文件（按各自的 `*.LinkFileList`），不许定义任何异步的向后部署 thunk（见「已知的坑」里的部署版本一条）。
 
 常见报错的意思：
 
@@ -255,12 +264,13 @@ Tuist 自己没有这个选项，它按路径排序，并以所有工程（依�
 | `… sets X in the project file` | 有人在 Xcode 里改了设置。把值挪进它说的那个 xcconfig，工程文件里删掉 |
 | `Target … has no counterpart …` | 原生工程加了 target 而 `Project.swift` 没跟上（或反之） |
 | `… localPackageTargetNames: X is missing` | 本地包加了 target：`Tuist.swift` 与 `LocalPackages.swift` 两处都加上 |
-| `… sourceDependencyTargetNames: X is missing` | 从源码编的四个包之一加了 target：加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，不加它就进缓存 |
+| `… sourceDependencyTargetNames: X is missing` | 从源码编的八个包之一加了 target：加进 `Tuist.swift` 的 `sourceDependencyTargetNames`，不加它就进缓存 |
 | `the cache exception X is no longer a target …` | 名单里的 target 被删了或改了名：从 `Tuist.swift` 里删掉或改名 |
 | `… X is also a target of …` | 别的依赖有同名 target。例外只能按名字写，两个会一起从源码编：接受的话给 `check` 加一条豁免，否则就得给其中一个改名 |
 | 锁文件不一致 | 用原生锁文件那个 Xcode 跑 `./TuistScript.sh install` |
 | `… is missing from Tuist/Package.swift's targetSettings` | 某个依赖开启了新的 trait 宏，照 Capstone 的写法补进 `targetSettings` |
 | `… lacks -ObjC` / `… leaves out N Objective-C class(es)` | 有 target 没带 `-ObjC`：新 target 走 `targetSettings`、新测试 target 进 `LocalPackages.testTargetNames` 就会带上 |
+| `… define async back deployment thunks` | 我们某个 target 在 Debug 下低于 macOS 15.0 / iOS 18.0 / tvOS 18.0 / visionOS 2.0，又调用了向后部署到 Swift 6.0 的并发 API：原生 target 查 `Configurations/OptimizedDependencies.xcconfig` 是否覆盖到它（名字不以 `RuntimeViewer` 开头的要自己加行），本地包 target 查 `Tuist/Package.swift` 的 `debuggableSettings`。报出的目标文件属于已删或改名的 target 时，是 `Check-*` 构建目录里的残留：删掉那个目录再跑 |
 | `… needs MACOSX_DEPLOYMENT_TARGET 14.0` | 某个本地包把 macOS 最低版本降到了 14 以下：照 Core 的写法在 `localTestTargetSettings` 里给它的测试 target 抬部署版本 |
 
 ## 存放位置
@@ -306,6 +316,11 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
   整块链进去）；构建目录的布局也不同。
 - `Tuist/Package.swift` 把三个只给 macOS App 用的本地包的 product 声明成 macOS，原生 workspace 里它们
   按包声明支持全部平台。
+- **LookInsideServer 在这里始终是发布版**：`Tuist/Package.swift` 按 URL 声明 LookInside-Release，App 嵌入它的
+  `LookInsideServer.framework`。原生 workspace 在本机有 LookInside 单仓的本地覆盖版时改用它，从源码编、静态链进 App，
+  原生锁文件里也就没有这条 pin（见[本地依赖 workspace](LocalDependencies.md)「LookInside-Release」一节）。所以 `check`
+  比锁文件时跳过它，`check --build` 把这个 framework 算作只有 Tuist 版才有的产物。RuntimeViewerPackages 的清单也
+  声明了它，但那里没有 target 用它，而在 Tuist 的依赖图里这个包不是根，SwiftPM 不解析这种依赖，所以根清单要自己声明。
 - **第三方包的产物形态不同**（2026-10-10 用 Xcode 27 两边各编一次 Debug、Debug-arm64e、Release 对比，自家产物全部一致，
   连每个可执行文件定义的 ObjC 类都一样，差别都在这里）：
   RxSwift 在 Tuist 里是动态 framework（`Contents/Frameworks/RxSwift.framework`），原生是静态链接、隐私清单放在
@@ -326,6 +341,14 @@ Agent 运行时用 `TUIST_SCRIPT_ROOT=/Volumes/DerivedData/Agents.noindex/<agent
   本地依赖模式下名单里的上游库经 `incrementalUpstreamTargetSettings(base:)`，同样排除这两项，另在 Debug 下写回增量编译）；本地包的 target 照常用 recommended，再由 `localPackageTargetSettings` 写回 Debug 的设置。
   唯一保持 `-Onone` 的三方 target 是 IssueReporting（`unoptimizedDependencyTargets`），Swift 6.4.2 在 `-O` 下编它会崩溃，
   原因见 `Configurations/AGENTS.md`。
+- **本地包 target 的 Debug 设置里写了部署版本**（`Tuist/Package.swift` 的 `debuggableSettings`：macOS 15.0、iOS 18.0、
+  tvOS 18.0、visionOS 2.0）：RuntimeViewerCore 声明的最低系统低于 Swift 6.0 运行时，按 `-Onone` 编时会为 `withTaskGroup` 等向后部署
+  到 Swift 6.0 的并发 API 生成「向后部署 thunk」，按 `-O` 编的三方包也各生成一份同名的。链接器把 thunk 的代码和它的
+  异步函数指针（记着调用方要分配的上下文大小）分开合并，结果 `-Onone` 的代码配上了 `-O` 那份 0x20 的大小，thunk 写出
+  上下文、改坏任务内存分配器的下一块，Debug 版在第一批后台索引结束时崩溃（`freed pointer was not the last
+  allocation`）。抬到这些版本后本地包直接调用系统实现，不再生成 thunk；原生构建由
+  `Configurations/OptimizedDependencies.xcconfig` 做同样的事，`check --build` 扫描两份构建确认没有回来。复盘见
+  `Documentations/ResolvedIssues/2026-12-09-debug-back-deployment-thunk-context-overflow.md`。
 - **`${inherited}` 而不是 `$(inherited)`**（`Project.swift`）：Tuist 会把含 `$(inherited)` 的值和它
   自己推导的值合并成列表（`SDKROOT` 会变成 `$(inherited) macosx`），不含时才整体替换。Xcode 对两种写法
   一视同仁。所以凡是要「交还给 xcconfig」的键都写 `${inherited}`；target 也都不传 `deploymentTargets`，

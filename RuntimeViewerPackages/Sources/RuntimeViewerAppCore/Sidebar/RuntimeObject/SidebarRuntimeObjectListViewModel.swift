@@ -95,8 +95,8 @@ public class SidebarRuntimeObjectListViewModel: SidebarRuntimeObjectViewModel {
     public struct Output {
         public let selectCell: Signal<CellLookup>
         /// The row to bring into view for `revealSelectedRuntimeObject()`,
-        /// with its ancestors outermost first. A search text or scope that hid
-        /// the row has already been cleared when this fires.
+        /// with its ancestors outermost first. A search text that hid the row
+        /// has already been cleared, and a scope suspended, when this fires.
         public let revealCell: Signal<CellLookup>
         /// A reveal request for an object this image's list does not contain.
         public let revealFailed: Signal<Void>
@@ -162,7 +162,8 @@ public class SidebarRuntimeObjectListViewModel: SidebarRuntimeObjectViewModel {
     }
 
     /// Finds the row for `runtimeObject` in the list as displayed, clearing
-    /// the search text and the scope first when they are what hides it.
+    /// the search text and suspending the scope first when they are what hides
+    /// it.
     private func resolveReveal(of runtimeObject: RuntimeObject) -> RevealOutcome {
         if let displayedCell = Self.findCell(for: runtimeObject, in: filteredNodes) {
             return .revealed(displayedCell)
@@ -172,7 +173,7 @@ public class SidebarRuntimeObjectListViewModel: SidebarRuntimeObjectViewModel {
         guard Self.findCellIgnoringFilter(for: runtimeObject, in: nodes) != nil else {
             return .notFound
         }
-        clearFilter()
+        suspendFiltering()
         guard let revealedCell = Self.findCell(for: runtimeObject, in: filteredNodes) else {
             return .notFound
         }

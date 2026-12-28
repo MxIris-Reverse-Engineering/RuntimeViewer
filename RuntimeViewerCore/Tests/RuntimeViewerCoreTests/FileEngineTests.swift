@@ -128,6 +128,48 @@ struct FileEngineTests {
         }
     }
 
+    @Test("an engine made for the DriverKit shared cache forwards from the start and supports search preparation")
+    func engineForDriverKitCacheForwardsFromTheStart() async throws {
+        let engine = RuntimeEngine(source: .driverKitCache, engineID: "FileEngineTests.driverKitHandle")
+
+        #expect(await engine.forwardsRequests)
+        #expect(engine.preparesImagesForSearch)
+        #expect(!engine.diagnosesImageLoadsOnRequest)
+        #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .driverKitCache))
+        #expect(engine.bookmarkScope == .identified(.driverKitCache))
+        await #expect(throws: (any Error).self) {
+            _ = try await engine.objects(in: Self.testBundleBinaryPath)
+        }
+    }
+
+    @Test("an engine made for the kernelcache forwards from the start and disables search preparation")
+    func engineForKernelCacheForwardsFromTheStart() async throws {
+        let engine = RuntimeEngine(source: .kernelCache, engineID: "FileEngineTests.kernelCacheHandle")
+
+        #expect(await engine.forwardsRequests)
+        #expect(!engine.preparesImagesForSearch)
+        #expect(!engine.diagnosesImageLoadsOnRequest)
+        #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .kernelCache))
+        #expect(engine.bookmarkScope == .identified(.kernelCache))
+        await #expect(throws: (any Error).self) {
+            _ = try await engine.objects(in: Self.testBundleBinaryPath)
+        }
+    }
+
+    @Test("an engine made for the ExclaveKit shared cache forwards from the start and supports search preparation")
+    func engineForExclaveKitCacheForwardsFromTheStart() async throws {
+        let engine = RuntimeEngine(source: .exclaveKitCache, engineID: "FileEngineTests.exclaveKitHandle")
+
+        #expect(await engine.forwardsRequests)
+        #expect(engine.preparesImagesForSearch)
+        #expect(!engine.diagnosesImageLoadsOnRequest)
+        #expect(!RuntimeEngine.asksForServingDyldRootPath(on: .exclaveKitCache))
+        #expect(engine.bookmarkScope == .identified(.exclaveKitCache))
+        await #expect(throws: (any Error).self) {
+            _ = try await engine.objects(in: Self.testBundleBinaryPath)
+        }
+    }
+
     // MARK: - Reading the same image both ways
 
     @Test("the file engine lists what the in-process engine lists for the same image")
@@ -176,6 +218,31 @@ struct FileEngineTests {
         #expect(specialized.displayName.contains("Int"))
         let interface = try #require(try await engine.interface(for: specialized, options: .init()))
         #expect(interface.interfaceString.string.contains("Int"))
+    }
+
+    /// The list an image's rows come from is built once. A specialization made
+    /// afterwards has to be in it all the same: the sidebar reads the list again
+    /// whenever an indexing batch ends or the user comes back to the image, and
+    /// a row the user made must not vanish then. The codebase audit's CA.48.
+    @Test("a specialization is listed under its generic type from then on, once, and after the ones made before it")
+    func specializationStaysInTheImagesList() async throws {
+        let engine = try await Self.pairedTestBundleEngine(engineID: "FileEngineTests.specializationList")
+        try await engine.loadImage(at: "/usr/lib/swift/libswiftCore.dylib")
+        let isFixture: (RuntimeObject) -> Bool = { $0.displayName == "FileSpecializationFixture" || $0.displayName.hasSuffix(".FileSpecializationFixture") }
+        let generic = try #require(Self.flattened(try await engine.objects(in: Self.testBundleBinaryPath)).first(where: isFixture))
+        #expect(generic.children.isEmpty)
+        let parameter = try #require(try await engine.specializationRequest(for: generic).parameters.first)
+        func specialize(with typeName: String) async throws -> RuntimeObject {
+            let candidate = try #require(parameter.candidates.first { $0.displayName == typeName || $0.displayName == "Swift.\(typeName)" })
+            return try await engine.specialize(generic, with: RuntimeSpecializationSelection(arguments: [parameter.name: .candidate(candidate)]))
+        }
+
+        let specializedWithInt = try await specialize(with: "Int")
+        let specializedWithBool = try await specialize(with: "Bool")
+
+        let listedGeneric = try #require(Self.flattened(try await engine.objects(in: Self.testBundleBinaryPath)).first(where: isFixture))
+        #expect(listedGeneric.children == [specializedWithInt, specializedWithBool])
+        #expect(listedGeneric.children.allSatisfy { $0.properties.contains(.isSpecialized) })
     }
 
     // MARK: - Dependencies

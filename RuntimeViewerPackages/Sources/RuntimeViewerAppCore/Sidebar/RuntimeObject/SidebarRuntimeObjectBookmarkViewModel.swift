@@ -4,6 +4,13 @@ import RuntimeViewerArchitectures
 import MemberwiseInit
 
 public final class SidebarRuntimeObjectBookmarkViewModel: SidebarRuntimeObjectViewModel, @unchecked Sendable {
+    /// Never: the user put every row here. The global scope would hide some of
+    /// them in every image, and moving bookmarks is off while a list is
+    /// filtered (`Output.isMoveBookmarkEnabled`).
+    override var appliesFilterScope: Bool {
+        false
+    }
+
     public override init(imageNode: RuntimeImageNode, documentState: DocumentState, router: any Router<SidebarRuntimeObjectRoute>) {
         super.init(imageNode: imageNode, documentState: documentState, router: router)
 

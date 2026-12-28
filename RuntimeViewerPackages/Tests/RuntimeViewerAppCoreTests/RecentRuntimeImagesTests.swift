@@ -303,11 +303,11 @@ struct RecentRuntimeImagesRecorderTests {
         let documentState = environment.documentState
 
         documentState.selectionRouter.trigger(.open(Fixtures.runtimeObject(name: "First"), in: .focusedTab))
-        let firstTabID = documentState.editorArea.focusedPane.activeTab.id
+        let firstTabIdentifier = documentState.editorArea.focusedPane.activeTab.id
         documentState.selectionRouter.trigger(.open(Fixtures.runtimeObject(name: "Second"), in: .newTab))
         try await waitUntil { recentObjectNames(in: environment) == ["Second", "First"] }
 
-        documentState.selectionRouter.trigger(.switchTab(firstTabID))
+        documentState.selectionRouter.trigger(.switchTab(firstTabIdentifier))
 
         try await waitUntil { recentObjectNames(in: environment) == ["First", "Second"] }
     }

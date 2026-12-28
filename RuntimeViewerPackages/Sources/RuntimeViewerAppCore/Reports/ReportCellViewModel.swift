@@ -53,13 +53,16 @@ public final class ReportCellViewModel: NSObject, @unchecked Sendable {
     }
 
     /// Sets what the row shows. The appearance is published in one assignment and only when it
-    /// changed, so the cell's binding fires once per real change.
+    /// changed, so the cell's binding fires once per real change. The flags are set first, so a cell
+    /// that reads `isCancellable` as the appearance arrives — the iOS family's row draws Cancel from
+    /// it — reads the new value; and a change of `isCancellable` alone publishes the appearance again.
     func update(icon: IconDescriptor?, iconColor: ColorDescriptor? = nil, title: String, detail: String = "", status: ReportRowStatus = .none, toolTip: String? = nil, isCancellable: Bool = false, isInProgress: Bool = false, isEjectable: Bool = false) {
         let newAppearance = Appearance(icon: icon, iconColor: iconColor, title: title, detail: detail, status: status, toolTip: toolTip, showsEjectButton: isEjectable)
-        if appearance != newAppearance {
-            appearance = newAppearance
-        }
+        let cancellabilityChanged = self.isCancellable != isCancellable
         self.isCancellable = isCancellable
         self.isInProgress = isInProgress
+        if appearance != newAppearance || cancellabilityChanged {
+            appearance = newAppearance
+        }
     }
 }

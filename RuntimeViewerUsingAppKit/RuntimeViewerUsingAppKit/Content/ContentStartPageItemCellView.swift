@@ -2,13 +2,19 @@ import AppKit
 import RuntimeViewerUI
 import RuntimeViewerApplication
 
-/// A row of the start page — a recent object or a match of its Open Quickly field — and of the
-/// File › Open Quickly… bar, as Xcode's initial editor draws a recent file: the item's icon in a
-/// 32-point slot, and beside it its name and, under the name, its path — the first component's
-/// icon, then the components joined with a compact chevron. The hairline under a recent row is
-/// the start page list's row view's (`ContentPlaceholderViewController.RecentItemTableRowView`),
-/// which starts it at `textLeadingInset`.
+/// A recent item of the start page — an image or an object — as Xcode's initial editor draws a
+/// recent file: the item's icon in a 32-point slot, and beside it its name and, under the name, its
+/// path — the first component's icon, then the components joined with a compact chevron. The
+/// hairline under a recent row is the start page list's row view's
+/// (`ContentPlaceholderViewController.RecentItemTableRowView`), which starts it at `textLeadingInset`.
+/// A match of Open Quickly is drawn larger, as Xcode's Open Quickly list draws one
+/// (`OpenQuicklyResultCellView`).
 final class ContentStartPageItemCellView: TableCellView {
+    /// The 32-point square the icon is laid out in. The icon keeps its own size and sits in its
+    /// middle, as Xcode's `IconView` places an icon in its layout rect, so a wide symbol — the
+    /// framework's is 35 points — runs a little past the sides instead of being cut off.
+    private let iconSlotGuide = NSLayoutGuide()
+
     private let iconView = ImageView().then {
         $0.imageScaling = .scaleNone
         $0.imageAlignment = .alignCenter
@@ -30,22 +36,12 @@ final class ContentStartPageItemCellView: TableCellView {
         $0.maximumNumberOfLines = 1
     }
 
-    /// How far the icon keeps from the row's leading end.
-    var contentHorizontalInset: CGFloat = 0 {
-        didSet {
-            guard contentHorizontalInset != oldValue else { return }
-            iconLeadingConstraint?.update(inset: contentHorizontalInset)
-        }
-    }
-
     /// Where the name and the path start, from the cell's leading edge: the icon's slot and the
     /// space after it. SwiftUI starts a list row's separator there (the row's `leadingText`
     /// alignment).
     var textLeadingInset: CGFloat {
-        contentHorizontalInset + Metrics.iconSlotSide + Metrics.iconToTextSpacing
+        Metrics.iconSlotSide + Metrics.iconToTextSpacing
     }
-
-    private var iconLeadingConstraint: Constraint?
 
     override func setup() {
         super.setup()
@@ -64,15 +60,20 @@ final class ContentStartPageItemCellView: TableCellView {
             iconView
             textStackView
         }
+        addLayoutGuide(iconSlotGuide)
 
-        // The icon's top lines up with the text's, as in Xcode's row, and the two together sit
-        // in the middle of the row, whatever its height.
-        iconView.snp.makeConstraints { make in
-            iconLeadingConstraint = make.leading.equalToSuperview().inset(contentHorizontalInset).constraint
+        // The icon slot's top lines up with the text's, as in Xcode's row, and the two together
+        // sit in the middle of the row, whatever its height.
+        iconSlotGuide.snp.makeConstraints { make in
+            make.leading.equalToSuperview()
             make.top.equalTo(textStackView)
             make.centerY.equalToSuperview().priority(.low)
             make.top.greaterThanOrEqualToSuperview()
             make.size.equalTo(Metrics.iconSlotSide)
+        }
+
+        iconView.snp.makeConstraints { make in
+            make.center.equalTo(iconSlotGuide)
         }
 
         pathIconView.snp.makeConstraints { make in
@@ -81,18 +82,30 @@ final class ContentStartPageItemCellView: TableCellView {
         }
 
         textStackView.snp.makeConstraints { make in
-            make.leading.equalTo(iconView.snp.trailing).offset(Metrics.iconToTextSpacing)
+            make.leading.equalTo(iconSlotGuide.snp.trailing).offset(Metrics.iconToTextSpacing)
             make.trailing.lessThanOrEqualToSuperview().inset(Metrics.rowTrailingInset)
         }
     }
 
     func configure(with cellViewModel: ContentStartPageItemCellViewModel) {
         let appearance = cellViewModel.appearance
-        iconView.image = appearance.icon.image(size: ContentStartPageItemCellViewModel.iconSize)
+        iconView.image = Self.iconImage(for: appearance.icon)
+        // An image's symbol is a template tinted per kind, as Xcode tints a file's; a selected row
+        // turns it white. An object's glyph carries its own colours.
+        iconView.contentTintColor = appearance.iconColor?.color
         titleLabel.stringValue = appearance.title
         pathIconView.image = appearance.pathIcon?.image(size: Metrics.pathIconSide)
         pathIconView.isHidden = appearance.pathIcon == nil
         pathLabel.attributedStringValue = Self.pathText(joining: appearance.pathComponents)
+    }
+
+    /// The row's icon in its 32-point slot: an object's glyph at `ContentStartPageItemCellViewModel.iconSize`,
+    /// an image's symbol as Xcode draws a symbol in a slot that size.
+    private static func iconImage(for icon: IconDescriptor) -> NSImage {
+        if case .imageKind(let kind) = icon {
+            return kind.icon(inIconSlotOfSide: Metrics.iconSlotSide)
+        }
+        return icon.image(size: ContentStartPageItemCellViewModel.iconSize)
     }
 
     /// The path's components with Xcode's separator between each two: a space, SF Symbols'
@@ -132,8 +145,9 @@ extension ContentStartPageItemCellView {
     /// The row's measurements: Xcode 27.2's `RecentItemView` and `ItemPathView` in IDEKit (the
     /// proposal `editor-start-page` lists the addresses).
     fileprivate enum Metrics {
-        /// The square Xcode's row lays its icon out in (`IconView` with a 32 × 32 layout size); the
-        /// object's glyph is drawn smaller inside it, at `ContentStartPageItemCellViewModel.iconSize`.
+        /// The square Xcode's row lays its icon out in (`IconView` with a 32 × 32 layout size); an
+        /// object's glyph is drawn smaller inside it, at `ContentStartPageItemCellViewModel.iconSize`,
+        /// and an image's symbol at 18 points, as Xcode draws a symbol there.
         static let iconSlotSide: CGFloat = 32
         static let iconToTextSpacing: CGFloat = 4
         static let rowTrailingInset: CGFloat = 4

@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 @testable import RuntimeViewerCore
 import Synchronization
 import Testing
@@ -336,7 +337,7 @@ struct DerivedDataRestoreTests {
 
     /// The tab said the image was not indexed and stayed so, the image built
     /// meanwhile, until the object was chosen again (PR126.17).
-    @Test("the Inspector's references are asked for again once the object's image is indexed")
+    @Test("the Inspector's references are asked for again once the object's image is indexed", .enabled(if: RuntimeCrossReferences.isAvailable))
     func inspectorReferencesRefetchOnceIndexed() async throws {
         let mutableString = try await TestRuntimeEngine.shared().runtimeObject(named: "NSMutableString", kind: .objc(.type(.class)), in: TestImages.foundation)
         let engine = try await TestRuntimeEngine.makeConnected(engineID: "DerivedDataRestoreTests.inspectorReferences", loading: [TestImages.libobjc])

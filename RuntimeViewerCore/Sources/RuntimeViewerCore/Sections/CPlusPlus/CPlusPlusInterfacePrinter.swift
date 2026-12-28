@@ -3,9 +3,11 @@ import Semantic
 
 /// Prints a C++ class or namespace as a pseudo-header.
 ///
-/// A class prints its bases, then each vtable's slots in order — the primary
-/// table first — then its constructors and destructors, its other member
-/// functions, its variables and the types declared in it. A namespace prints
+/// A class prints its bases, then the data members the image's Objective-C
+/// type encodings give it (proposal `cplusplus-records-from-objc-encodings`),
+/// then each vtable's slots in order — the primary table first — then its
+/// constructors and destructors, its other member functions, its variables
+/// and the types declared in it. A namespace prints
 /// its functions, its variables and what is declared in it. A class template
 /// node prints the specializations it gathers, each as a declaration. Slot numbers,
 /// addresses and whether a slot overrides or inherits its base's function go
@@ -116,15 +118,38 @@ struct CPlusPlusInterfacePrinter {
     }
 
     struct ClassDeclaration: Sendable {
+        enum MetadataOrigin: Hashable, Sendable {
+            case itaniumRTTI
+            case ioKitMetaClass
+            case virtualTableSymbol
+        }
+
         var qualifiedName: String
         var imageName: String
+        var metadataOrigin: MetadataOrigin = .itaniumRTTI
+        var instanceSize: Int?
         var typeInfoAddress: String?
         var virtualTableAddress: String?
         /// No symbol of the image names the class: only its run-time type
         /// information shows it.
         var isRecoveredFromTypeInfoOnly = false
+        /// Some of the vtables' functions have names the image does not spell
+        /// itself: they were matched against another kernel's.
+        var hasInferredFunctionNames = false
         /// Its typeinfo is a copy each image keeps, compared by name.
         var hasNonUniqueTypeInfo = false
+        /// The fields of the struct or union of the image's Objective-C type
+        /// encodings the class claimed, as the record's C definition prints
+        /// them between its braces: one a line, indented one level, beginning
+        /// and ending with a line break. `nil` for a class that claimed none;
+        /// the section prints no data members then.
+        var dataMembers: SemanticString?
+        /// Only the image's Objective-C type encodings show the class: no
+        /// symbol or run-time type information names it.
+        var isKnownFromEncodingsOnly = false
+        /// The record the class claimed is a union, so the declaration says
+        /// `union` rather than `class`.
+        var isUnion = false
         var bases: [Base] = []
         var tables: [Table] = []
         var constructorsAndDestructors: [Member] = []
@@ -152,8 +177,8 @@ struct CPlusPlusInterfacePrinter {
         var declared: [Declared] = []
     }
 
-    /// Whether comments carry addresses, as `ObjCGenerationOptions`'
-    /// `addMethodIMPAddressComments` decides for an Objective-C header.
+    /// Whether comments carry addresses
+    /// (`CPlusPlusGenerationOptions.printMemberAddress`).
     var showsAddresses: Bool
 
     // MARK: - Class
@@ -161,21 +186,51 @@ struct CPlusPlusInterfacePrinter {
     func interface(of declaration: ClassDeclaration) -> SemanticString {
         var string = SemanticString()
         var headerParts = [declaration.imageName]
-        if showsAddresses, let typeInfoAddress = declaration.typeInfoAddress {
-            headerParts.append("typeinfo \(typeInfoAddress)")
-        }
-        if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
-            headerParts.append("vtable \(virtualTableAddress)")
+        switch declaration.metadataOrigin {
+        case .itaniumRTTI:
+            if showsAddresses, let typeInfoAddress = declaration.typeInfoAddress {
+                headerParts.append("typeinfo \(typeInfoAddress)")
+            }
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
+        case .ioKitMetaClass:
+            if showsAddresses, let metaClassAddress = declaration.typeInfoAddress {
+                headerParts.append("metaclass \(metaClassAddress)")
+            }
+            if let instanceSize = declaration.instanceSize {
+                headerParts.append("size 0x\(String(instanceSize, radix: 16, uppercase: true))")
+            }
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
+        case .virtualTableSymbol:
+            if showsAddresses, let virtualTableAddress = declaration.virtualTableAddress {
+                headerParts.append("vtable \(virtualTableAddress)")
+            }
         }
         appendCommentLine(headerParts.joined(separator: " · "), to: &string)
-        if declaration.isRecoveredFromTypeInfoOnly {
-            appendCommentLine("Recovered from run-time type information only: no symbol of the image names the class.", to: &string)
+        switch declaration.metadataOrigin {
+        case .itaniumRTTI:
+            if declaration.isRecoveredFromTypeInfoOnly {
+                appendCommentLine("Recovered from run-time type information only: no symbol of the image names the class.", to: &string)
+            }
+            if declaration.hasNonUniqueTypeInfo {
+                appendCommentLine("Its typeinfo is not unique: each image keeps a copy, compared by name.", to: &string)
+            }
+        case .ioKitMetaClass:
+            appendCommentLine("Recovered from IOKit OSMetaClass metadata.", to: &string)
+        case .virtualTableSymbol:
+            appendCommentLine("Recovered from virtual table symbol metadata.", to: &string)
         }
-        if declaration.hasNonUniqueTypeInfo {
-            appendCommentLine("Its typeinfo is not unique: each image keeps a copy, compared by name.", to: &string)
+        if declaration.hasInferredFunctionNames {
+            appendCommentLine("Method names are inferred: the image has no symbols, and they were matched against a macOS kernel.", to: &string)
+        }
+        if declaration.isKnownFromEncodingsOnly {
+            appendCommentLine("Known only from Objective-C type encodings: no symbol or run-time type information of the image names it, and an encoding records no namespace.", to: &string)
         }
 
-        string.append("class", type: .keyword)
+        string.append(declaration.isUnion ? "union" : "class", type: .keyword)
         string.append(" ", type: .standard)
         string.append(declaration.qualifiedName, type: .type(.class, .declaration))
         for (index, base) in declaration.bases.enumerated() {
@@ -196,6 +251,9 @@ struct CPlusPlusInterfacePrinter {
         string.append(" {\n", type: .standard)
 
         var sections: [SemanticString] = []
+        if let dataMembers = declaration.dataMembers {
+            sections.append(dataMemberSection(dataMembers))
+        }
         for table in declaration.tables where !table.slots.isEmpty {
             sections.append(tableSection(table))
         }
@@ -260,6 +318,21 @@ struct CPlusPlusInterfacePrinter {
     }
 
     // MARK: - Sections
+
+    /// The title, then `dataMembers` as given, each on lines of its own.
+    private func dataMemberSection(_ dataMembers: SemanticString) -> SemanticString {
+        var string = SemanticString()
+        string.append(Self.indentation, type: .standard)
+        string.append("// Data members (from Objective-C type encodings)", type: .comment)
+        if !dataMembers.string.hasPrefix("\n") {
+            string.append("\n", type: .standard)
+        }
+        string.append(dataMembers)
+        if !string.string.hasSuffix("\n") {
+            string.append("\n", type: .standard)
+        }
+        return string
+    }
 
     private func tableSection(_ table: Table) -> SemanticString {
         var string = SemanticString()

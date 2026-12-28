@@ -1,4 +1,5 @@
 import Foundation
+import IDEKitCore
 import RuntimeViewerCore
 
 /// One step of a tab's history: an object and the language its interface is shown in, or an image
@@ -60,6 +61,13 @@ public struct NavigationEntry: Hashable, Sendable {
         }
     }
 
+    /// What a history menu and an unbound iOS page call the step: the display name, with
+    /// " (Generated Interface)" when the step shows an Objective-C object as Swift imports it. An
+    /// object and its Generated Interface are two steps, and the title tells them apart.
+    public var historyTitle: String {
+        showsGeneratedInterface ? "\(displayName) (Generated Interface)" : displayName
+    }
+
     /// The file name of the image at `imagePath`, which is what the image tree names it.
     public static func imageName(ofImageAt imagePath: String) -> String {
         (imagePath as NSString).lastPathComponent
@@ -79,10 +87,29 @@ public struct NavigationEntry: Hashable, Sendable {
         return NavigationEntry(object: object, interfaceLanguage: showsGeneratedInterface ? nil : .swift)
     }
 
+    /// The title of the Generated Interface command in a menu that cannot check its items — the iOS
+    /// family's — which names the form the command switches to: "Show Generated Interface" on the
+    /// header, "Show Objective-C Interface" on the Swift form; `nil` where
+    /// `togglingGeneratedInterface` is. The Mac's menus check one "Generated Interface" item instead.
+    public var generatedInterfaceToggleTitle: String? {
+        guard togglingGeneratedInterface != nil else { return nil }
+        return showsGeneratedInterface ? "Show Objective-C Interface" : "Show Generated Interface"
+    }
+
     /// The language a link opens its target in from an entry shown in `language`: an Objective-C
     /// target reached from a Generated Interface opens as Swift imports it too, as Xcode's
     /// Generated Interface jumps do; anything else in its own.
     public static func interfaceLanguage(forLinkTo target: RuntimeObject, from language: RuntimeInterfaceLanguage?) -> RuntimeInterfaceLanguage? {
         language == .swift && target.hasGeneratedInterface ? .swift : nil
+    }
+}
+
+extension NavigationEntry: EditorNavigationEntry {
+    /// Whether showing `other` in this entry's place would change nothing: two steps on the same
+    /// object can hold it in different forms (`RuntimeObject.hasSameContent(as:)`) — one with the
+    /// specializations the sidebar spliced in, one without — while two steps on an image cannot.
+    public func hasSameContent(as other: NavigationEntry) -> Bool {
+        guard let object, let otherObject = other.object else { return true }
+        return object.hasSameContent(as: otherObject)
     }
 }

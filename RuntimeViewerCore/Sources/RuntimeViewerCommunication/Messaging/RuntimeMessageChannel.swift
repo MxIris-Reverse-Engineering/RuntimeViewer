@@ -346,7 +346,7 @@ final class RuntimeMessageChannel: @unchecked Sendable, RuntimeMessageProtocol {
                 // Acquire the semaphore here, inside the write Task, so the
                 // outer await (`withCheckedThrowingContinuation`) doesn't
                 // hold it for the full round trip. The semaphore still
-                // serializes adjacent writes so length-prefixed envelopes
+                // serializes adjacent writes so `\nOK`-terminated envelopes
                 // don't interleave on the wire; once `writer` returns the
                 // slot frees immediately even though we keep waiting on
                 // `continuation` for the response.

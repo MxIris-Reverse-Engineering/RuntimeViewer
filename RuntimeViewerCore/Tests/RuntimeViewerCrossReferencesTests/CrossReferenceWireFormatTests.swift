@@ -8,12 +8,28 @@ import RuntimeViewerCore
 /// form are a contract, not an implementation detail.
 @Suite("Cross-reference command wire format")
 struct CrossReferenceWireFormatTests {
+    /// Every command this module installs, with the short name it goes by on
+    /// the wire. `RuntimeCrossReferencesInstallationTests` checks this list
+    /// against what `install()` puts on a connection, so a new command fails
+    /// there until its name is written down here.
+    static let documentedCommandNames: [(commandName: RuntimeEngine.CommandName, shortName: String)] = [
+        (.crossReferenceCallees, "crossReferenceCallees"),
+        (.crossReferenceCallers, "crossReferenceCallers"),
+        (.crossReferenceTypeReferences, "crossReferenceTypeReferences"),
+        (.crossReferencePrepare, "crossReferencePrepare"),
+        (.crossReferenceSetPreparedByteLimit, "crossReferenceSetPreparedByteLimit"),
+        (.crossReferencePreparedByteCount, "crossReferencePreparedByteCount"),
+        (.crossReferenceSymbolicate, "crossReferenceSymbolicate"),
+        (.crossReferenceLocateSymbol, "crossReferenceLocateSymbol"),
+        (.crossReferenceFunctions, "crossReferenceFunctions"),
+    ]
+
     @Test("Command names are the documented strings")
     func commandNames() {
         let prefix = "com.RuntimeViewer.RuntimeViewerCore.RuntimeEngine."
-        #expect(RuntimeEngine.CommandName.crossReferenceCallees.commandName == prefix + "crossReferenceCallees")
-        #expect(RuntimeEngine.CommandName.crossReferenceCallers.commandName == prefix + "crossReferenceCallers")
-        #expect(RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName == prefix + "crossReferenceTypeReferences")
+        for (commandName, shortName) in Self.documentedCommandNames {
+            #expect(commandName.commandName == prefix + shortName)
+        }
     }
 
     @Test("Request types name their own command")
@@ -25,6 +41,40 @@ struct CrossReferenceWireFormatTests {
         #expect(RuntimeCrossReferences.CallersCommand.cancelsAcrossConnections)
         #expect(RuntimeCrossReferences.TypeReferencesCommand.commandName == RuntimeEngine.CommandName.crossReferenceTypeReferences.commandName)
         #expect(RuntimeCrossReferences.TypeReferencesCommand.cancelsAcrossConnections)
+        #expect(RuntimeCrossReferences.FunctionsCommand.commandName == RuntimeEngine.CommandName.crossReferenceFunctions.commandName)
+    }
+
+    @Test("A function list request survives a round trip")
+    func functionListRequestRoundTrips() throws {
+        let functions = RuntimeCrossReferences.FunctionsCommand(
+            imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            options: RuntimeFunctionListOptions(listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", resultLimit: 20)
+        )
+        let decodedFunctions = try roundTrip(functions)
+        #expect(decodedFunctions.imagePath == functions.imagePath)
+        #expect(decodedFunctions.options == functions.options)
+    }
+
+    @Test("A function list survives a round trip, a context and every optional field included")
+    func functionResultsRoundTrip() throws {
+        let imagePath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        let named = RuntimeFunctionRow(imagePath: imagePath, address: "0x180bff334", size: 1344, name: "-[NSOperation start]", nameSource: "symbol", displayName: "-[NSOperation start]", context: nil)
+        let unnamed = RuntimeFunctionRow(
+            imagePath: imagePath,
+            address: "0x180bcf260",
+            size: 76,
+            name: nil,
+            nameSource: nil,
+            displayName: nil,
+            context: RuntimeFunctionRow.Context(
+                summary: "only called from -[NSOperation start]",
+                callers: [RuntimeFunctionRow.Mention(address: "0x180bff334", name: "-[NSOperation start]")],
+                addressTakers: [RuntimeFunctionRow.Mention(address: "0x180bc0000", name: nil)]
+            )
+        )
+        #expect(named.imageName == "Foundation")
+        let list = RuntimeFunctionList(functions: [named, unnamed], matchedCount: 2279, isComplete: false)
+        #expect(try roundTrip(list) == list)
     }
 
     @Test("A type references request survives a round trip")
@@ -118,6 +168,7 @@ struct CrossReferenceWireFormatTests {
             (.addressNeedsImage(address: 0x1880a1000), ["0x1880a1000", "image"]),
             (.targetNotFound("_nowhere"), ["_nowhere"]),
             (.ambiguousTarget("_twice", imagePaths: ["/usr/lib/libA.dylib", "/usr/lib/libB.dylib"]), ["_twice", "libA", "libB"]),
+            (.unavailableInThisBuild, ["build", "official releases"]),
         ]
         for (error, mentions) in errors {
             let description = error.errorDescription ?? ""

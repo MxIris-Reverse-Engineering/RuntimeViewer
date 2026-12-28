@@ -1,6 +1,7 @@
 import AppKit
 import Metal
 import QuartzCore
+@testable import IDEKit
 import Testing
 import RuntimeViewerUI
 

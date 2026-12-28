@@ -1,12 +1,12 @@
 # 使用指南：`runtime-viewer-cli`
 
 - **面向**: 在终端或脚本里查本机运行时的人；把 RuntimeViewer 接进 agent 工作流的人
-- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)
-- **最后更新**: 2026-11-09
+- **对应提案**: [0034-command-line-interface-foundation](../Evolutions/0034-command-line-interface-foundation.md)、[0036-command-line-interface-multi-source](../Evolutions/0036-command-line-interface-multi-source.md)、[0081-shared-cache-images-across-engines](../Evolutions/0081-shared-cache-images-across-engines.md)；交叉引用的五个子命令只在官方构建里，见 [交叉引用只进官方构建](../Evolutions/0134-cross-references-official-builds-only.md)
+- **最后更新**: 2026-12-22
 
 不打开 RuntimeViewer 的窗口，用一条命令拿到某个类型的接口、某个镜像的类型清单，或把整个镜像
-的接口导出到目录。来源覆盖 GUI 支持的全部：本机进程内引擎（`--source local`，默认值）、Mac
-Catalyst 运行时、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
+的接口导出到目录。来源覆盖 GUI 支持的系统与远端来源：本机进程内引擎（`--source local`，默认值）、Mac
+Catalyst 运行时、本机 DriverKit dyld shared cache（`--source driverkit`）、本机 KernelCache（`--source kernel`，仅官方构建）、本机 ExclaveKit dyld shared cache（`--source exclavekit`，仅官方构建且需带 Exclaves 的 Mac，如 M5 / A18 Pro 及更新芯片）、attach 进的进程、Bonjour 发现的设备，以及对端转发过来的镜像引擎；`sources`
 列出此刻能用的来源和回填 `--source` 的 selector。App 在跑时由 App 充当 host（见「App 优先与
 接管」），否则第一条命令在后台拉起独立 host。
 
@@ -21,24 +21,35 @@ swift build -c release --product runtime-viewer-cli
 第一条命令会在后台拉起一个 **CLI host**（见下文），之后的命令都复用它。要看它在做什么，
 可以在前台跑一个：`runtime-viewer-cli host run --idle-timeout 0`。
 
+上面这样不带 trait 编出的是开源构建，没有交叉引用、本机 KernelCache 与本机 ExclaveKit 来源。能读私有包
+swift-disassembler、MachOKernelCache 与 MachOExclaveKit 的机器上，加 `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` 编出官方构建；随 App 发布的那份（`Contents/Applications/runtime-viewer-cli`）
+是官方构建。带 trait 构建会把私有包的 pin 写进包级 `Package.resolved`，跑完 `git checkout -- Package.resolved` 还原：
+
+```bash
+swift build -c release --product runtime-viewer-cli --traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit
+git checkout -- Package.resolved
+```
+
 ## 命令一览
 
 全局选项对每条子命令都有效：`--source <selector>`、`--json`、`--timeout <秒>`、`--no-spawn`。
+从 `callers` 到 `functions` 的五条交叉引用子命令只在官方构建里，见下文「交叉引用的五个子命令只在官方构建里」。
 
 | 命令 | 作用 |
 |---|---|
 | `images [--loaded] [--query 文本]` | 列出 host 能看到的镜像：dyld 已映射的加上系统目录（共享缓存、`/System/Library/Frameworks` 等）。`--loaded` 只列已经加载并建好索引的 |
-| `load <路径>` | 把一个 Mach-O 加载进 host 并建索引 |
-| `types [--image i] [--kind k]...` | 列类型。`--kind` 可重复：`objc-class`、`objc-protocol`、`objc-category`、`swift-class`、`swift-struct`、`swift-enum`、`swift-protocol`、`swift-typealias`、`swift-extension`、`swift-conformance`、`c-struct`、`c-union` |
-| `search <文本> [--image i] [--regex] [--kind k]...` | 按子串（不分大小写）或正则匹配类型名与显示名 |
-| `interface <类型> [--image i] [--full \| --options default\|full\|app]` | 打印接口文本 |
-| `hierarchy <类型>` / `relationships <类型>` / `members <类型> [--member 文本]` | 类层级 / 子类与遵循者 / 成员地址 |
+| `load <路径> [--include-cpp]` | 把一个 Mach-O（或 `--source kernel` 下的内核 bundle ID）加载进 host 并建索引 |
+| `types [--image i] [--kind k]... [--include-cpp]` | 列类型。`--kind` 可重复：`objc-class`、`objc-protocol`、`objc-category`、`swift-class`、`swift-struct`、`swift-enum`、`swift-protocol`、`swift-typealias`、`swift-extension`、`swift-conformance`、`c-struct`、`c-union`、`cpp-class`、`cpp-class-template`、`cpp-namespace`；传任意 `cpp-*` 或 `--source kernel` 时自动包含 C++ |
+| `search <文本> [--image i] [--regex] [--kind k]... [--include-cpp]` | 按子串（不分大小写）或正则匹配类型名与显示名 |
+| `interface <类型> [--image i] [--full \| --options default\|full\|app]` | 打印接口文本（未命中 ObjC/Swift 时自动回退查找 C++ 类型） |
+| `hierarchy <类型>` / `relationships <类型>` / `members <类型> [--member 文本]` | 类层级 / 子类与遵循者 / 成员地址（均自动支持 C++ 与跨 kext IOKit 继承链） |
 | `specialize <泛型类型> --image i [--list] [--argument 参数=类型]...` | 先 `--list` 看泛型参数与候选，再逐个 `--argument` 绑定；输出特化后的接口 |
-| `export <镜像> --output 目录 [--objc single\|directory] [--swift single\|directory] [--no-metadata]` | 导出整个镜像的接口，进度打到 stderr |
+| `export <镜像> --output 目录 [--objc single\|directory] [--swift single\|directory] [--cpp single\|directory] [--no-metadata]` | 导出整个镜像的接口，进度打到 stderr；传 `--cpp` 或 `--source kernel` 时包含 C++ `.hpp` 导出 |
 | `callers <目标> [--selector] [--image i] [--scope image\|indexed] [--receiver 类] [--limit n]` | 谁调用一个函数或方法、谁发送一个 selector：在引擎已索引的镜像里读 arm64 机器码。目标写法见下文「交叉引用的目标写法」；进度打到 stderr |
 | `callees <目标> [--image i] [--include-runtime] [--limit n]` | 一个函数或方法按指令顺序引用了什么：调用、发送、类型 |
 | `references <类型> [--image i] [--scope image\|indexed] [--limit n]` | 谁引用了一个类型：ObjC 类，或 Swift 的 struct、enum、class |
 | `symbolicate <地址>... [--image i]` | 每个未滑动地址是什么：在哪个函数里、偏移多少，桩与它通向哪里，指针槽与里面装的东西，字符串，或最近的符号 |
+| `functions --image i [--unnamed-only] [--matching 文本] [--limit n]` | 一个镜像的函数清单，按地址排序：起点、字节数、名字来源（`symbol` / `objc` / `swift` / `-`）与显示名；无名函数改印它的上下文（唯一调用者是谁、在哪里被取了地址）。`--matching` 按显示名做区分大小写的子串过滤 |
 | `sources [--wait 秒]` | 按主机分组列出 host 能服务的来源，每行给出可回填 `--source` 的 selector、种类与连接状态。`--wait` 给还在连接的 Bonjour 对端留时间；列表连续 3 s 没变就提前返回 |
 | `attach <pid \| 进程名>` | 注入运行中的进程并把它变成来源，进度打到 stderr；成功后打印该用的 selector（Mac 进程 `pid:<n>`，Simulator 进程 `engine:<id>`）。前提见「来源寻址」 |
 | `detach <pid \| selector>` | 断开 attach 进的进程或一个 Bonjour 对端；不给参数时用 `--source` |
@@ -57,6 +68,16 @@ swift build -c release --product runtime-viewer-cli
 - **不给 `--image`** 就在已加载的镜像里找；一个也没加载时报 `imageNotFound`，提示先 `load`。
 - **类型名**先精确匹配内部名 `name`，再精确匹配 `displayName`，最后不分大小写匹配两者；会深入
   已有的特化子节点。
+- **一个名字列了几条时**：镜像把 C 导入类型和它自己给这个类型写的扩展、一致性列成同名的几条
+  （`__C.AudioChannelLayout`），把别的模块的类型列成同名的扩展条目和一致性条目。`interface` 先印第一条，
+  再印同一 `name` 的每条 Swift 扩展与一致性条目，`members` 列出它们全部的成员；`hierarchy`、
+  `relationships`、`references`、`specialize` 只取第一条。Objective-C 类与同名的协议（`NSObject`）不算，
+  照旧只取第一条（提案 `c-imported-type-filter`）。
+- **`hierarchy` 列的名字**：第一行是类自身的短名（ObjC 类是 runtime 名），往上每层是侧边栏里的名字，Swift
+  父类带模块；Swift 运行时的根类 `Swift._SwiftObject` 不算 Swift 类的父类。声明父类的镜像没建索引时，没有
+  ObjC class object 的 Swift 类只列到那个父类为止（`hierarchy SwiftUI.HoverResponder --image SwiftUI` 停在
+  SwiftUICore 的 `DefaultLayoutViewResponder`），先 `load` 那个镜像就能列全。attach 进的进程不一样：它的类
+  往往继承 shared cache 镜像里的类，规则见下文「attach 进的进程与 shared cache 镜像」。
 
 ### 来源怎么解析
 
@@ -64,6 +85,9 @@ swift build -c release --product runtime-viewer-cli
 |---|---|---|
 | `local` | 系统引擎组里的本机进程内引擎 | 刚拉起的 host 还没把它起来，稍后重试 |
 | `catalyst` | 系统引擎组里 `source == .macCatalystClient` 的引擎 | 报 `sourceUnavailable`，附上管理器记录的失败原因。App 充当 host 时它是 App 内嵌的 Catalyst service，不需要 helper daemon；独立 host 需要 helper daemon 与 App 包里的 Catalyst helper |
+| `driverkit`（别名 `driverkitcache`） | 系统引擎组里 `source == .driverKitCache` 的引擎（本机 DriverKit dyld shared cache） | 报 `sourceUnavailable`（仅在装有可读 DriverKit cache 的 macOS 上出现）。首次请求自动按需拉起：App 充当 host 时唤醒 File Service 实例并在无窗口占用 30 s 后自动停放释放；独立 host 时在进程内加载并复用至 host 退出 |
+| `kernel`（别名 `kernelcache`，仅官方构建） | 系统引擎组里 `source == .kernelCache` 的引擎（本机 Preboot kernelcache） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 Preboot kernelcache 的 macOS 上出现，按需唤醒与停放策略同 `driverkit` |
+| `exclavekit`（别名 `exclave`、`exclavekitcache`，仅官方构建） | 系统引擎组里 `source == .exclaveKitCache` 的引擎（本机 ExclaveKit dyld shared cache，带 Exclaves 的 Mac，M5 / A18 Pro 及更新芯片） | 开源构建报 `sourceUnavailable`（提示仅官方发布版提供）；官方构建仅在存在可读 ExclaveOS ExclaveKit 共享缓存的 Mac 上出现，旧芯片自动隐藏；按需租约、唤醒与停放策略同 `driverkit`（不默认开启 C++，不可 `detach`） |
 | `pid:<n>` | attach 组里 identifier 等于该 pid 的引擎（XPC 或 local socket 都算） | 提示先 `attach <n>` |
 | `process:<名>` | attach 组里显示名等于该名字（不分大小写）的引擎；多个同名报 `sourceUnavailable` 并列出各自的 `pid:` | 提示 `attach <名>` |
 | `engine:<id>` | 四组里 `engineID` 相等的引擎——Bonjour 直连、镜像引擎，以及 sections 里隐藏的管理连接都靠它 | 提示 `sources --wait 5` 重新发现；对端重连后 id 会变 |
@@ -96,7 +120,11 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - 对 shared cache 镜像的 `interface`、`members`、`hierarchy`、`load` 都在 `local` / `catalyst` 里做，
   **不碰目标进程**。`load` 一个目标没加载的系统镜像之后，`images --loaded` 在这个来源上也把它算作
   已加载，但目标进程的镜像列表不变。
-- `search` 与类型关系覆盖 `local` 与 `catalyst` 已索引的全部系统镜像，不只是目标加载了的那些。
+- 对目标自己的类，`hierarchy` 从第一个声明在 shared cache 镜像里的父类起，由 `local` / `catalyst` 接着往上列；
+  那个父类是 ObjC 类、声明它的镜像还没建索引时，它们先建好索引再列，不用自己 `load`。仍要先 `load` 才能列全的，是
+  没有 ObjC class object 的类（例如泛型类），而且父类是系统镜像里的 Swift 类，或者在目标自己的另一个镜像里。
+- `search` 与类型关系覆盖 `local` 与 `catalyst` 已索引的全部系统镜像，不只是目标加载了的那些。目标的镜像用扩展或
+  分类给系统类型加上的协议也算在内：`relationships` 查那个协议，会列出这些系统类型。
 - 目标自己的镜像照旧在目标进程里读。对目标自己的泛型类型第一次 `specialize` 前，目标要为它已加载、
   且之前借来用过的系统镜像建索引，第一次会慢一些。
 - 不在这条规则里的：Rosetta 下运行的进程、环境变量里设了 `DYLD_SHARED_REGION` 或
@@ -110,6 +138,18 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 | `full`（或 `--full`） | 全部注释与布局细节打开，宏按二进制里的样子展开，等于 App 里 MCP 用的那套（`GenerationOptions.mcp`） |
 | `app` | RuntimeViewer App 当前的全局配置：生成选项从 `~/Library/Application Support/RuntimeViewer[-Debug]/settings.json` 的 `generationOptions.global` 读（旧版 App 把它存在自己 `UserDefaults` 域的 `generationOptions` 键里，settings.json 里没有时读那里），transformer 配置从同一文件的 `transformer` 键读；哪一半读不到就用那一半的默认值。App 里给单个镜像设的选项（窗口工具栏的 Generation Options 弹窗）不带到 CLI |
 
+### 交叉引用的五个子命令只在官方构建里
+
+`callers`、`callees`、`references`、`symbolicate`、`functions` 读机器码的分析来自私有包 swift-disassembler，
+只有官方构建带它：随 App 发布的 CLI、官方工作区编出的 App 里那份、包级 `--traits SwiftDisassembler` 编出的。开源构建里：
+
+- `--help` 不列这五个子命令；
+- 直接调用时在解析目标之前就失败，退出码 1，错误码 `crossReferencesUnavailable`，信息是
+  `This build of RuntimeViewer does not include cross references; official releases do.`。
+
+帮助列不列看 CLI 自己的构建；调用成不成看执行它的 host 的构建——App 在跑时是 App，否则是 CLI 从自己的可执行文件拉起的
+独立 host，与 CLI 同一构建。来源回答不了（文件来源、旧版的对端）时报的也是 `crossReferencesUnavailable`，信息不同。
+
 ### 交叉引用的目标写法
 
 `callers`、`callees` 的目标与 MCP 的 `Callers` / `Callees` 工具同一套写法，由 `RuntimeViewerCrossReferences` 的 `RuntimeCrossReferenceTargetResolution` 统一解析：
@@ -120,7 +160,9 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 - `0x…`：未滑动地址，必须配 `--image`。
 - 加 `--selector` 时参数是 selector，列出它的全部发送。
 
-只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源报 `crossReferencesUnavailable`。
+`functions` 的名字拼写来自 swift-disassembler 的 `CrossReferenceAnalysis`（`CodeFunction.Name.displayName(swiftSymbols:)`、`UnnamedFunctionContext.summary(swiftSymbols:)`；这个库原在 MachOSwiftSection，已移出）：Swift 名带模块 demangle，C 符号保留前导下划线——与 `callers` / `callees` 去掉下划线的写法不同。必须给 `--image`，镜像不必已索引。无名函数的上下文要扫一遍整个镜像的代码，只在要印无名函数时才算。
+
+只读引擎已索引的镜像：`--scope indexed`（默认）是全部已索引镜像，`--scope image` 只扫 `--image` 那一个。`--image` 指定的镜像会先加载并建索引。只服务活的引擎（本机、Catalyst、attach 进的进程）；文件来源、`driverkit`、`kernel` 与 `exclavekit` 均报 `crossReferencesUnavailable`。
 
 ## 必须遵守的契约
 
@@ -140,14 +182,15 @@ Foundation 这类只为 macOS 构建或双平台的镜像由 `local` 回答，UI
 4. **只服务同一用户**。socket 文件权限 `0600`，host 还会核对对端 uid；别指望跨用户共享一个 host。
 5. **`--json` 时 stdout 只有一个 JSON 文档**。成功是结果模型本身（字段名与 MCP 的
    `MCPRuntimeTypeInfo` 对齐：`name` / `displayName` / `kind` / `imagePath` / `imageName`），失败
-   是 `{"error":{"code":…,"message":…}}`。进度与警告一律走 stderr。交叉引用与符号化的每一行与 MCP
-   工具的同名字段一致（都来自 `RuntimeCrossReferenceRow` / `RuntimeAddressSymbolicationRow`），地址一律
+   是 `{"error":{"code":…,"message":…}}`。进度与警告一律走 stderr。交叉引用、符号化与函数清单的每一行与 MCP
+   工具的同名字段一致（都来自 `RuntimeCrossReferenceRow` / `RuntimeAddressSymbolicationRow` /
+   `RuntimeFunctionRow`），地址一律
    是十六进制字符串；`isComplete` 为 `false` 表示 `--limit` 截断或被中止。
 6. **退出码**：`0` 成功；`1` 命令失败（错误码见 stderr 或 JSON 的 `error.code`）；`64` 参数错误；
    `69` 没有 host 且拉不起来（或 `--no-spawn` 时没有 host）。
 7. **协议版本不匹配时**：host 是独立进程就会被自动换掉（客户端先请它退出、等它真正退出，必要时
-   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 3
-   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的）。
+   `SIGTERM`，再拉起新的）；host 是 RuntimeViewer App 则报错，请更新 App 或工具。当前协议版本 9
+   （`callers` / `callees` / `references` / `symbolicate` 是 3 新增的，`functions` 是 4 新增的，本机 DriverKit cache 来源 `driverkit` / `SourceKind.driverKit` 是 6 新增的，本机 KernelCache 来源 `kernel` / `SourceKind.kernel` 与 C++ 查询/导出选项是 7 新增的，本机 ExclaveKit 共享缓存来源 `exclavekit` / `SourceKind.exclaveKit` 是 8 新增的——7 版客户端解不出含它的 `sources`，7 版 host 解不出 `--source exclavekit`，所以升了版本；9 去掉了只在 4–8 版里有过、从没发布的 `disassemble`）。
    落到 `SIGTERM` 这一步时，只会发给**与 `host.json` 记录相符**的 pid——握手里报的那个 pid 只是
    一面之词，不足以据此对任何进程发信号。
 8. **`--timeout` 覆盖整条调用**，包括等 `host.lock`、拉起 host、等它应答（含它 accept 了却迟迟

@@ -75,7 +75,10 @@ extension RuntimeEngine {
              .remote,
              .injectedTCP,
              .file,
-             .frameworkInstance:
+             .frameworkInstance,
+             .driverKitCache,
+             .kernelCache,
+             .exclaveKitCache:
             false
         }
     }

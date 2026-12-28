@@ -228,10 +228,18 @@ extension ContentInterface {
         case .cPlusPlus:
             // A C++ interface spells every class and namespace it names in full
             // (`CPlusPlusInterfacePrinter`), so the token's text is the name the
-            // engine looks the object up by.
+            // engine looks the object up by. Its data members come from
+            // Objective-C type encodings, printed with the Objective-C tokens
+            // (proposal `cplusplus-records-from-objc-encodings`): the C++
+            // printer never writes a struct or protocol token, so those two
+            // mean what they mean on an Objective-C page. A class or other
+            // token is either language's; the engine answers one no C++
+            // section knows with the Objective-C class or C union of its name.
             switch kind {
             case .class: return .cPlusPlus(.class)
             case .other: return .cPlusPlus(.namespace)
+            case .struct: return .c(.struct)
+            case .protocol: return .objc(.type(.protocol))
             default: return nil
             }
         }

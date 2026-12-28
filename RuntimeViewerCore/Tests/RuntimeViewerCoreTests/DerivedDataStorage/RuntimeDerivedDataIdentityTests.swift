@@ -42,6 +42,18 @@ struct RuntimeDerivedDataIdentityTests {
         #expect(system.sharedCacheUUID == RuntimeDerivedDataSystemIdentity.current()?.sharedCacheUUID)
     }
 
+    @Test("A DriverKit system directory name gives its build back")
+    func driverKitSystemDirectoryNameRoundTrip() {
+        let driverKitSystem = RuntimeDerivedDataSystemIdentity(
+            platform: .driverKit,
+            operatingSystemVersion: "27.2",
+            operatingSystemBuild: "26B5112a",
+            sharedCacheUUID: DerivedDataTestIdentities.sharedCacheUUID
+        )
+        #expect(driverKitSystem.directoryName == "driverKit-27.2-26B5112a-6C1A8B6E-3D3F-4C47-9A1F-6E2B7B0D9C11")
+        #expect(RuntimeDerivedDataSystemIdentity.operatingSystemBuild(ofDirectoryNamed: driverKitSystem.directoryName) == "26B5112a")
+    }
+
     // MARK: - Producer
 
     private static let serviceImage = (name: "RuntimeViewerLocalService", uuid: UUID(uuidString: "0B7E3E2A-5C1D-4E8F-8A21-3F0C5D9E7B44")!)

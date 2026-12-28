@@ -123,6 +123,43 @@ struct SharedCacheSpanningTests {
         #expect(summary.scannedImagePaths.contains(Self.libobjcPath))
     }
 
+    @Test("The borrower's searchable images are its own corpora and its owner's")
+    func searchableImagePathsCombineTheOwnersAnswers() async throws {
+        let engines = try await Self.engines.value
+        let ownImagePath = engines.borrower.canonicalImagePath(DyldUtilities.mainExecutablePath())
+        _ = try await engines.borrower.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: true)
+        _ = try await engines.borrower.prepareImageForSearch(at: ownImagePath, transformer: .default, keepsIndex: true)
+
+        let borrowerImagePaths = try await engines.borrower.searchableImagePathList()
+        let ownerImagePaths = try await engines.owner.searchableImagePathList()
+
+        #expect(borrowerImagePaths.contains(Self.libobjcPath))
+        #expect(borrowerImagePaths.contains(ownImagePath))
+        #expect(Set(borrowerImagePaths).count == borrowerImagePaths.count)
+        #expect(ownerImagePaths.contains(Self.libobjcPath))
+        #expect(!ownerImagePaths.contains(ownImagePath))
+        // The libobjc corpus is the owner's: the borrower's own store has none.
+        #expect(try await engines.borrower.interfaceCorpusCoverage().statesByImagePath[Self.libobjcPath] == nil)
+    }
+
+    @Test("A borrowing engine of another build is not asked for its searchable images; its owners still answer")
+    func searchableImagePathsSkipAParticipantOfAnotherBuild() async throws {
+        let engines = try await Self.engines.value
+        let partition = try #require(RuntimeSharedCachePartition.current())
+        _ = try await engines.owner.prepareImageForSearch(at: Self.libobjcPath, transformer: .default, keepsIndex: true)
+        // Never connected: a request sent to its serving process would fail.
+        let borrower = RuntimeEngine(
+            source: .directTCP(name: "shared-cache-spanning.other-build", host: "127.0.0.1", port: 1, role: .client),
+            engineID: "shared-cache-spanning.other-build"
+        )
+        await borrower.setSharedCacheOwners(RuntimeSharedCacheOwners(partition: partition, macOS: engines.owner, macCatalyst: nil))
+        defer { Task { await borrower.setSharedCacheOwners(nil) } }
+
+        let imagePaths = try await borrower.searchableImagePathList()
+
+        #expect(imagePaths.contains(Self.libobjcPath))
+    }
+
     private actor MatchCollector {
         private(set) var matches: [RuntimeInterfaceSearchMatch] = []
 

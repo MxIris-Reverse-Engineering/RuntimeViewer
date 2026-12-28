@@ -7,7 +7,6 @@ import OrderedCollections
 private import RuntimeViewerObjC
 import Semantic
 import SwiftInspection
-import Utilities
 import MetaCodable
 
 import ObjCDeclarationRendering

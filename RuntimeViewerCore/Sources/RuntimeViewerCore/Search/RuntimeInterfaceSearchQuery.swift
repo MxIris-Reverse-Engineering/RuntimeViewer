@@ -28,6 +28,15 @@ public struct RuntimeInterfaceSearchQuery: Hashable, Codable, Sendable {
     /// shown widens itself this way to an image whose corpus was built after
     /// it ran.
     public var imagePaths: Set<String>?
+    /// Whether only the images indexed when the search runs are read, of
+    /// those `imagePaths` leaves: the Find navigator's Indexed Images scope,
+    /// which leaves out the images searchable without their index (proposal
+    /// `corpus-first-search-indexing`). `nil` reads every image with a
+    /// corpus, and is what an unlimited query encodes: no key at all. A peer
+    /// that predates it ignores the key and reads every image with a corpus
+    /// — which there are its indexed images, since it makes no image
+    /// searchable without its index.
+    public var isLimitedToIndexedImages: Bool?
 
     public init(
         text: String,
@@ -37,7 +46,8 @@ public struct RuntimeInterfaceSearchQuery: Hashable, Codable, Sendable {
         resultLimit: Int = 1000,
         generationOptions: RuntimeObjectInterface.GenerationOptions? = nil,
         generationOptionsByImagePath: [String: RuntimeObjectInterface.GenerationOptions]? = nil,
-        imagePaths: Set<String>? = nil
+        imagePaths: Set<String>? = nil,
+        isLimitedToIndexedImages: Bool = false
     ) {
         self.text = text
         self.matchMode = matchMode
@@ -47,6 +57,7 @@ public struct RuntimeInterfaceSearchQuery: Hashable, Codable, Sendable {
         self.generationOptions = generationOptions
         self.generationOptionsByImagePath = generationOptionsByImagePath
         self.imagePaths = imagePaths
+        self.isLimitedToIndexedImages = isLimitedToIndexedImages ? true : nil
     }
 
     /// The options the image at `imagePath` is read under: its own when the

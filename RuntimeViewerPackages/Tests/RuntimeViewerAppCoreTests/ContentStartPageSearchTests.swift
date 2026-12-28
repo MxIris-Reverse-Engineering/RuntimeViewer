@@ -54,7 +54,7 @@ struct ContentStartPageSearchTests {
         let environment = ViewModelTestEnvironment(runtimeEngine: engine)
         let router = MockRouter<ContentRoute>()
         let viewModel = environment.make {
-            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneID: environment.documentState.editorArea.focusedPaneID)
+            ContentPlaceholderViewModel(documentState: environment.documentState, router: router, editorPaneIdentifier: environment.documentState.editorArea.focusedPaneIdentifier)
         }
         let searchText = PublishRelay<String>()
         let selectionMoves = PublishRelay<Int>()
@@ -112,6 +112,21 @@ struct ContentStartPageSearchTests {
             return false
         })
         #expect(results.selectedIndex == 0)
+    }
+
+    @Test("a result marks the characters of its name the text matched")
+    func resultMarksTheMatchedCharacters() async throws {
+        let startPage = try await makeStartPage(engineID: "ContentStartPageSearchTests.matchedCharacters")
+
+        startPage.searchText.accept("libobjc")
+
+        let results = try await startPage.results()
+        let row = try #require(results.rows.first { row in
+            if case .image(let path) = row.item { return path.hasSuffix("libobjc.A.dylib") }
+            return false
+        })
+        #expect(row.appearance.titleText.runs.first == RowText.Run("libobjc", role: .emphasized))
+        #expect(row.appearance.titleText.string == row.appearance.title)
     }
 
     @Test("objects come from indexed images only, and searching indexes nothing")

@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerSettings
 
 /// Off-main filtering for the sidebar's runtime-object tree.
 ///

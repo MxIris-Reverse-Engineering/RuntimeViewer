@@ -76,7 +76,7 @@ final class RemoteProcessItemSource {
         // tiles next to the Mac's own rounded icons.
         let iconsByApplicationBundlePath = iconDataByApplicationBundlePath
             .compactMapValues(NSImage.init(data:))
-            .mapValues(ApplicationIconMask.applied(to:))
+            .mapValues { $0.box.applyingApplicationIconMask() }
         // What the local picker shows for a process whose executable has no extension,
         // which is every daemon. Leaving those rows blank would make the device's list
         // read as half-loaded rather than as a list of daemons.

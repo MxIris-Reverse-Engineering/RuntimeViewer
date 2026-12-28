@@ -19,7 +19,7 @@ protocol MainCoordinatorDelegate: AnyObject {
 /// it follows the document's `SelectionRoute`s and hands each to the column it changes. The routes
 /// it performs itself are RuntimeViewerAppCore's `MainRoute`, which the Mac's window shares; the
 /// ones this window has no counterpart of yet do nothing.
-class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
+class MainCoordinator: ViewCoordinator<MainRoute, MainTransition> {
     let documentState: DocumentState
 
     /// Whether the window was opened for a file: its sidebar has a close
@@ -34,9 +34,11 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
 
     lazy var sidebarCoordinator = SidebarCoordinator(documentState: documentState, showsCloseButton: isFileWindow, delegate: self)
 
-    lazy var contentCoordinator = ContentCoordinator(documentState: documentState)
+    lazy var editorAreaCoordinator = EditorAreaCoordinator(documentState: documentState)
 
     private var selectionRouteDisposable: Disposable?
+
+    private var findResultsDisposable: Disposable?
 
     init(documentState: DocumentState, isFileWindow: Bool = false) {
         self.documentState = documentState
@@ -53,16 +55,29 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
             let viewModel = MainViewModel(documentState: documentState, router: self)
             rootViewController.setupBindings(for: viewModel)
             followSelectionRoutes()
-            return .multiple(.set(sidebarCoordinator, for: .primary), .set(contentCoordinator, for: .secondary))
+            // The content column starts out showing the active tab: a window that connects again
+            // finds its document's history as it left it.
+            editorAreaCoordinator.trigger(.sync)
+            return .multiple(.set(sidebarCoordinator, for: .primary), .set(editorAreaCoordinator, for: .secondary))
         default:
             return .none()
         }
     }
 
     /// Hands every route the document applies to the column it changes, as the Mac's
-    /// `MainCoordinator.fanOut` does: the image to the sidebar, everything else to the content
-    /// stack, brought forward on a collapsed iPhone when it shows something new.
+    /// `MainCoordinator.fanOut` does: the image to the sidebar, everything else to the editor area,
+    /// whose content column is brought forward on a collapsed iPhone when the route opens something
+    /// or changes the tab on screen (`SelectionRoute.bringsContentForward`).
     private func followSelectionRoutes() {
+        findResultsDisposable?.dispose()
+        // A cross-reference command ran from outside the Find navigator — Find Type References in a
+        // menu: the sidebar comes forward on its Find page, the focus left where it is. In one column
+        // that is Back to the lists, which leaves the history as it is.
+        findResultsDisposable = documentState.findSession.showResultsRequested.emitOnNext { [weak self] in
+            guard let self else { return }
+            rootViewController.show(.primary)
+            sidebarCoordinator.trigger(.showFindResults)
+        }
         selectionRouteDisposable?.dispose()
         selectionRouteDisposable = documentState.routeSignal.emitOnNext { [weak self] selectionRoute in
             guard let self else { return }
@@ -74,9 +89,11 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
             case .switchEngine:
                 break
             default:
-                // History moves (`.backward`) come only from a content page leaving its stack,
-                // which the screen has done already.
-                if contentCoordinator.show(selectionRoute) {
+                // The editor area lines the content column's stack up with the active tab, which
+                // costs nothing when a page leaving the stack sent the route: the stack is there
+                // already.
+                editorAreaCoordinator.trigger(.apply(selectionRoute))
+                if selectionRoute.bringsContentForward {
                     rootViewController.show(.secondary)
                 }
             }
@@ -84,6 +101,7 @@ class MainCoordinator: BaseCoordinator<MainRoute, MainTransition> {
     }
 
     deinit {
+        findResultsDisposable?.dispose()
         selectionRouteDisposable?.dispose()
     }
 }
@@ -94,6 +112,14 @@ extension MainCoordinator: UISplitViewControllerDelegate {
     }
 
     func splitViewControllerDidCollapse(_ svc: UISplitViewController) {}
+
+    /// The content column is lined up with the active tab again. Back to the lists in a collapsed
+    /// split view pops the nested content navigation controller off the sidebar's stack with its
+    /// pages still on it, so this usually changes nothing; it covers a column whose pages a route
+    /// changed while it was off screen.
+    func splitViewControllerDidExpand(_ svc: UISplitViewController) {
+        editorAreaCoordinator.trigger(.sync)
+    }
 }
 
 extension MainCoordinator: SidebarCoordinatorDelegate {
@@ -111,40 +137,6 @@ extension MainCoordinator: SidebarCoordinatorDelegate {
 
     func sidebarCoordinatorDidRequestClose(_ sidebarCoordinator: SidebarCoordinator) {
         delegate?.mainCoordinatorDidRequestClose(self)
-    }
-}
-
-@MainActor
-extension Transition where RootViewController: UISplitViewController {
-    @available(iOS 14, tvOS 14, *)
-    public static func show(column: UISplitViewController.Column) -> Transition {
-        Transition {
-            SplitShowColumn(column)
-        }
-    }
-}
-
-@MainActor
-@available(iOS 14, tvOS 14, *)
-public struct SplitShowColumn<RootViewController> {
-    // MARK: Stored Properties
-
-    private let column: UISplitViewController.Column
-
-    // MARK: Initialization
-
-    public init(_ column: UISplitViewController.Column) {
-        self.column = column
-    }
-}
-
-@available(iOS 14, tvOS 14, *)
-extension SplitShowColumn: TransitionComponent where RootViewController: UISplitViewController {
-    public func build() -> Transition<RootViewController> {
-        return Transition(presentables: [], animationInUse: nil) { rootViewController, _, completion in
-            rootViewController.show(column)
-            completion?()
-        }
     }
 }
 

@@ -118,12 +118,15 @@ struct SidebarSearchCaseSensitivityTests {
     private func makeLoadedViewModel(
         router: MockRouter<SidebarRuntimeObjectRoute>
     ) async throws -> CaseFixtureSidebarViewModel {
-        let viewModel = CaseFixtureSidebarViewModel(
-            seededRuntimeObjects: Self.caseFixtureRuntimeObjects,
-            imageNode: try await makeLoadedImageNode(),
-            documentState: DocumentState(),
-            router: router
-        )
+        let imageNode = try await makeLoadedImageNode()
+        let viewModel = ViewModelTestEnvironment().make {
+            CaseFixtureSidebarViewModel(
+                seededRuntimeObjects: Self.caseFixtureRuntimeObjects,
+                imageNode: imageNode,
+                documentState: DocumentState(),
+                router: router
+            )
+        }
         let reloadFinished = try await pollUntil(timeout: .seconds(30)) {
             viewModel.loadState == .loaded
         }

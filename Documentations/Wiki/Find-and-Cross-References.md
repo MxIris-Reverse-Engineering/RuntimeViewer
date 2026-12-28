@@ -5,11 +5,15 @@ interfaces, member names, type hierarchies, and — read from the machine code �
 which functions use a type. This page covers writing a query, where the results come from, and the
 cross-reference queries.
 
+Cross references are in the official releases only. A copy you build yourself from the public sources
+has none of them: no cross-reference commands, Find modes, References tab or settings; see
+[Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
+
 ## Opening the Find Navigator
 
 The Find navigator is the magnifying-glass tab at the top of the sidebar. These open it too:
 
-- **Edit › Find › Find in Indexed Images…** (⇧⌘F) shows it and puts the cursor in its search field.
+- **Edit › Find › Find in Searchable Images…** (⇧⌘F) shows it and puts the cursor in its search field.
 - **Find in This Image…** in an image's right-click menu in the image list shows it with the search
   limited to that image.
 - The cross-reference commands — **Find Call Hierarchy**, **Find Callees** and
@@ -26,7 +30,7 @@ The top of the navigator has three rows:
    the accent color. The **Aa** button at the end of the row (**Case Sensitive**) tells upper from
    lower case.
 2. *The search field.* Type and press Return to search.
-3. *The scope*, `In Indexed Images`; see [Scope](#scope).
+3. *The scope*, `In Searchable Images`; see [Scope](#scope).
 
 ### Modes
 
@@ -82,17 +86,25 @@ expand them.
 
 ### Where Results Come From
 
-Find searches only the images that have been *indexed* — loaded and read, so that their classes and
-types are known. An image is indexed when you open it in the sidebar, load it, export it, or when
-background indexing reaches it. Background indexing is off until you turn it on; see
+Find searches the images Runtime Viewer has read. An image is *indexed* — loaded and read, so that its
+classes and types are known — when you open it in the sidebar, load it, export it, or when background
+indexing reaches it. Background indexing is off until you turn it on; see
 [Indexing and Derived Data](Indexing-and-Derived-Data).
 
-**Text**, **Regular Expression** and **Members** need one more step: the image's interfaces are printed
-once into a *searchable* form. This starts by itself for every indexed image, one image at a time, and
-takes from a moment for a small image to a while for a large framework. Until it is done, the image is
-left out of these searches; the summary says so, for example *2 images being made searchable ·
-building AppKit 37%*, and each image's results join the list as soon as it is ready, without running
-the search again. **Call Hierarchy** and **Callees** need it too when you type a name, to find the method
+**Text**, **Regular Expression** and **Members** search the images that are *searchable*: their
+interfaces printed once into a form these searches read. This starts by itself for every indexed image,
+one image at a time, and takes from a moment for a small image to a while for a large framework. Until
+it is done, the image is left out of these searches; the summary says so, for example *2 images being
+made searchable · building AppKit 37%*, and each image's results join the list as soon as it is ready,
+without running the search again.
+
+A searchable image need not be indexed. The images background indexing reaches by following links are
+made searchable and then let go of their index, or read back from derived data without being indexed
+at all; see
+[Dependencies Searchable Without an Index](Indexing-and-Derived-Data#dependencies-searchable-without-an-index).
+Those images are found by **Text**, **Regular Expression** and **Members**, but not by the three type
+modes or the [cross references](#what-cross-references-read), which read the index; they join those
+searches once you open them. **Call Hierarchy** and **Callees** need it too when you type a name, to find the method
 the name means; the three type modes, **Type References**, and a call query started from a menu
 command or a result row do not.
 
@@ -111,12 +123,15 @@ The scope button under the search field limits a search to some images. Its menu
 
 | Choice | Searches |
 |---|---|
-| **Indexed Images** | Every indexed image of the window's source. The default. |
+| **Searchable Images** | Every image of the window's source that Find can search: the indexed images, and the dependencies [searchable without an index](Indexing-and-Derived-Data#dependencies-searchable-without-an-index). The default. |
+| **Indexed Images** | Only the images indexed when the search runs, without the dependencies searchable without an index. |
 | **Current Image** | The image the sidebar has open, as it is when the search runs. Shows the image's name; dimmed while the sidebar is at its image list. |
 | **Current Find Results** | The images the results on screen come from. |
-| **Custom Scopes…** | A sheet listing the indexed images: select any number, then click **OK**. The filter field narrows the list by name. |
+| **Custom Scopes…** | A sheet listing the indexed images and the images searchable without an index: select any number, then click **OK**. The filter field narrows the list by name. |
 
-A scope other than **Indexed Images** is drawn in the accent color. Choosing a scope moves its images
+The type modes and cross references read an image's index, so under either of the first two they read
+the indexed images; the two differ for **Text**, **Regular Expression** and **Members**. A scope other
+than **Searchable Images** is drawn in the accent color. Choosing a scope moves its images
 to the front of the queue of images being made searchable, so they are ready sooner.
 
 ## Cross References
@@ -126,6 +141,12 @@ instructions call a method or function, and which ones use a type. They need a s
 runs arm64 code — on a Mac, one with Apple silicon — and are not available for a file opened from disk,
 which reports **Not supported by this source**; see
 [Opening Files](Opening-Files#what-is-different-for-a-file).
+
+They are part of the official releases only. In a copy built from the public sources every
+cross-reference entry described on this page is left out — the three commands in **Edit › Find** and
+the right-click menus, the three Find modes, the Inspector's **References** tab, the **Cross References**
+group in **Settings › Search** and the **Cross References** row of the Report — even when that copy
+connects to another Mac running an official release.
 
 ### Running a Cross-Reference Query
 
@@ -166,8 +187,9 @@ Click a row to go to the method or type it stands for. Right-click it to start a
 
 ### What Cross References Read
 
-Cross references read the indexed images only: an image that is not indexed is not searched for
-callers or references. The scope limits where callers and references are looked for; **Callees**
+Cross references read the indexed images only: an image that is not indexed — including a dependency
+that background indexing made searchable and let go of its index — is not searched for callers or
+references until you open it. The scope limits where callers and references are looked for; **Callees**
 reads only the one function a row stands for, so it ignores the scope.
 
 Reading an image's machine code takes a moment for each image. To keep queries fast,
@@ -184,7 +206,7 @@ values finish sooner, lower ones leave more of the Mac to other apps. See
 For a quick look, the Inspector's References tab shows one level of **Callers** and **Callees** of the
 method or property at the insertion point, and the **Type References** of the type on screen, read
 from the object's own image only and up to 200 rows each. Click a row to open it. Each section's
-**Show in Find Navigator** button runs the full query across every indexed image in the Find navigator.
+**Show in Find Navigator** button runs the full query in the Find navigator, across every indexed image.
 
 ## Limits
 

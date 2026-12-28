@@ -22,6 +22,15 @@ package enum FindRecentQueries {
         return Array(updated.prefix(maximumCount))
     }
 
+    /// The recent queries the menu offers: those in a mode this build has
+    /// (`FindMode.availableCases`). The list is shared through the defaults by
+    /// every build, so a build without cross references can find a Call
+    /// Hierarchy an official one recorded; it keeps it, unlisted.
+    static func offered(_ recentQueries: [FindQuery]) -> [FindQuery] {
+        let availableModes = FindMode.availableCases
+        return recentQueries.filter { availableModes.contains($0.mode) }
+    }
+
     /// `text containing`, `regular expression`, `ancestor types starting with`, `ObjC Method
     /// members ending with`, `call hierarchy of`: what a query searches, as the middle of its
     /// title.

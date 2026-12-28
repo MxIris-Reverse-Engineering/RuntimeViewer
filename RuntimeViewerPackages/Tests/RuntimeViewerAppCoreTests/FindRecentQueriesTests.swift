@@ -42,14 +42,15 @@ struct FindRecentQueriesTests {
     }
 
     @Test("a title says where, what, the query and the case, as Xcode's does", arguments: [
-        (FindQuery(text: "NSView"), "In Indexed Images, text containing “NSView”, ignore case"),
+        (FindQuery(text: "NSView"), "In Searchable Images, text containing “NSView”, ignore case"),
+        (FindQuery(text: "NSView", scope: .allIndexedImages), "In Indexed Images, text containing “NSView”, ignore case"),
         (FindQuery(text: "View", textMatchStyle: .matchingWord, isCaseSensitive: true, scope: .currentImage), "In Current Image, text matching word “View”, match case"),
-        (FindQuery(mode: .regularExpression, text: "^init", textMatchStyle: .endingWith), "In Indexed Images, regular expression “^init”, ignore case"),
+        (FindQuery(mode: .regularExpression, text: "^init", textMatchStyle: .endingWith), "In Searchable Images, regular expression “^init”, ignore case"),
         (FindQuery(mode: .ancestorTypes, text: "View", textMatchStyle: .startingWith, scope: .images(["/System/Library/Frameworks/Foundation.framework/Foundation"])), "In Foundation, ancestor types starting with “View”, ignore case"),
         (FindQuery(mode: .descendantTypes, text: "NSObject", scope: .images(["/a/One", "/b/Two"])), "In 2 Images, descendent types containing “NSObject”, ignore case"),
-        (FindQuery(mode: .conformingTypes, text: "Sendable", textMatchStyle: .endingWith), "In Indexed Images, conforming types ending with “Sendable”, ignore case"),
-        (FindQuery(mode: .members, text: "frame", memberMatchStyle: .matchingWord), "In Indexed Images, members matching word “frame”, ignore case"),
-        (FindQuery(mode: .members, text: "^init", memberMatchStyle: .regularExpression, memberKindFilter: .kind(.objcMethod)), "In Indexed Images, ObjC Method members matching regular expression “^init”, ignore case"),
+        (FindQuery(mode: .conformingTypes, text: "Sendable", textMatchStyle: .endingWith), "In Searchable Images, conforming types ending with “Sendable”, ignore case"),
+        (FindQuery(mode: .members, text: "frame", memberMatchStyle: .matchingWord), "In Searchable Images, members matching word “frame”, ignore case"),
+        (FindQuery(mode: .members, text: "^init", memberMatchStyle: .regularExpression, memberKindFilter: .kind(.objcMethod)), "In Searchable Images, ObjC Method members matching regular expression “^init”, ignore case"),
     ])
     func titles(query: FindQuery, title: String) {
         #expect(FindRecentQueries.title(for: query) == title)

@@ -45,7 +45,7 @@ see [Editor](Editor#panes-and-tabs).
 | **Copy** | ⌘C | Copies the selected text; in a list of the sidebar, the name of the selected row. |
 | **Select All** | ⌘A | Selects all the text of the interface. |
 | **Find › Find…** | ⌘F | Shows the find bar over the focused editor pane. |
-| **Find › Find in Indexed Images…** | ⇧⌘F | Shows the Find navigator with the cursor in its search field; see [Find and Cross References](Find-and-Cross-References). |
+| **Find › Find in Searchable Images…** | ⇧⌘F | Shows the Find navigator with the cursor in its search field; see [Find and Cross References](Find-and-Cross-References). |
 | **Find › Find Call Hierarchy** | ⌃⇧⌘H | Finds the callers of the method or property at the insertion point; see [Cross References](Find-and-Cross-References#cross-references). |
 
 **Find Callees** and **Find Type References**, in the same submenu, have no shortcut. The other

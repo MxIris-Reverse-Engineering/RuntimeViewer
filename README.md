@@ -49,7 +49,7 @@
 - **Framework Support** – Browse `macOS` frameworks, `iOSSupport` frameworks, and load custom Mach-O binaries or frameworks
 - **File Mode** – Open a Mach-O file, an `.app` or `.framework` bundle, a folder of binaries, or a dyld shared cache — including another platform's — straight from disk with **File → Open…**, without running it. A bundle or a folder lists every executable, library and plug-in inside it at once and opens each only when you look at it. Each file is read in a process of its own and paired with a dyld shared cache for what it links: this Mac's, or one registered in **Settings → Files**
 - **Determinate Loading Progress** – Phase-based progress feedback while indexing Swift and Objective-C sections
-- **Filter Engine** – Fuzzy search across runtime classes, protocols, and members. The sidebar's filter fields take Xcode's navigator tokens — `NS*` begins with, `*View` ends with, `!Private` excludes, `*` and `?` match as wildcards — and remember recent filters. The Filter Scope is remembered per engine and image
+- **Filter Engine** – Fuzzy search across runtime classes, protocols, and members. The sidebar's filter fields take Xcode's navigator tokens — `NS*` begins with, `*View` ends with, `!Private` excludes, `*` and `?` match as wildcards — and remember recent filters. The Filter Scope is set for every image in Settings and overridden per engine and image from the sidebar
 - **Bookmarks** – Reorderable, persisted bookmarks for runtime objects
 - **Naming Word Cloud** – See how a framework names things: **View → Show Naming Word Cloud**, or **Show Naming Word Cloud** on an image row, counts the words of its type names (their last word, or every word) and member names (every word, or the first word of each method) and draws them as a word cloud in a window of its own, sized by count and coloured by the kind of name each word is most typical of. The image's class prefix comes off, function words are left out and words like `DataSource` stay whole (editable in **Compound Words…**). Click a word to list the names using it and a name to open it in the main window, sort the ranking by word or count from its header, zoom and pan with the controls in the canvas's corner; export the cloud as PNG and the counts as CSV or JSON. Member names come from the Find corpus, built on demand
 
@@ -88,7 +88,7 @@ The MCP bridge starts automatically on app launch; check the toolbar status indi
 
 ### Command Line Interface
 
-The app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type:
+The app ships the tool at `RuntimeViewer.app/Contents/Applications/runtime-viewer-cli`. There is no installer step yet; symlink it onto your `PATH` to call it by its short name. To build it from source instead, use the `RuntimeViewerCommandLine` package and point it at a type (a build from the public sources has no cross-reference subcommands; see [Building from Source](#building-from-source)):
 
 ```bash
 cd RuntimeViewerCommandLine
@@ -155,6 +155,23 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
 
   Xcode then loads the view debugger only when you capture a view hierarchy, so **Debug View Hierarchy** keeps working. Release builds and builds launched outside Xcode are not affected.
 
+## Building from Source
+
+The project signs with the maintainers' team, set in `Configurations/CodeSigning.xcconfig`. Before the first build, copy `Configurations/custom.xcconfig.example` to `Configurations/custom.xcconfig`, which git ignores, and set `RUNTIME_VIEWER_DEVELOPMENT_TEAM` in it to your own team ID; if you publish under a different prefix, also override the bundle identifiers it lists.
+
+Then open `RuntimeViewer.xcworkspace` in Xcode 27.2 or later and run the **RuntimeViewer macOS** scheme in the Debug configuration, or build and launch it from the terminal:
+
+```bash
+./RunScript.sh --open-source
+```
+
+A build from the public sources is Runtime Viewer without two features, which are in the official releases only:
+
+- **Cross references** — the call hierarchy, callees and type references, and the command line tool's and MCP's `callers`, `callees`, `references`, `symbolicate` and `functions`. They are built on a private package; a build without it leaves every entry to them out of the menus, the Find navigator, the Inspector and the settings, and the tool and the MCP server do not offer them.
+- **SourceEditor** — interfaces show in the built-in text view instead.
+
+The other workspaces (`RuntimeViewer-Debug`, `-Distribution` and `-Local`) are the maintainers' official builds and need read access to that private package. `./RunScript.sh` without `--open-source` builds the Debug workspace, and when GitHub refuses this Mac access to the package, falls back to `RuntimeViewer.xcworkspace` by itself, saying so. When it cannot reach GitHub to check (offline, a proxy, an outage), it builds the Debug workspace anyway and warns; add `--open-source` then if you have no access.
+
 ## Requirements
 
 - **Main application**: macOS 15+
@@ -173,7 +190,7 @@ Runtime Viewer uses [Sparkle](https://sparkle-project.org/) for automatic update
     </td>
     <td width="50%" valign="top">
       <img src="Resources/Screenshots/Find.png" alt="The Find navigator listing matches for scrollPocket across AppKit, with the selected match highlighted in NSWindow">
-      <p><b>Find</b><br>Search the interfaces of every indexed image at once, then step through each match with the editor's find bar.</p>
+      <p><b>Find</b><br>Search the interfaces of every searchable image at once, then step through each match with the editor's find bar.</p>
     </td>
   </tr>
   <tr>

@@ -43,6 +43,8 @@ final class PrivateDeclarationViewController: BaseViewController<PrivateDeclarat
 
     private static let contentWidth: CGFloat = 380
 
+    private static let contentInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
+
     private static let rowTitleWidth: CGFloat = 84
 
     private static let rowSpacing: CGFloat = 8
@@ -57,7 +59,7 @@ final class PrivateDeclarationViewController: BaseViewController<PrivateDeclarat
         }
 
         contentStackView.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(14)
+            make.edges.equalToSuperview().inset(Self.contentInsets)
             make.width.equalTo(Self.contentWidth)
         }
     }
@@ -83,7 +85,7 @@ final class PrivateDeclarationViewController: BaseViewController<PrivateDeclarat
     private func showDeclarations(_ declarations: [PrivateDeclarationViewModel.Declaration]) {
         declarationsStackView.setViews(declarations.map { makeDeclarationView(for: $0) }, in: .leading)
         view.layoutSubtreeIfNeeded()
-        preferredContentSize = view.fittingSize
+        preferredContentSize = contentStackView.box.fittingSize(insetBy: Self.contentInsets)
     }
 
     private func makeDeclarationView(for declaration: PrivateDeclarationViewModel.Declaration) -> NSView {

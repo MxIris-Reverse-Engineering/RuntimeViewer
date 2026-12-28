@@ -127,6 +127,15 @@ so that any consumers iterating its `specializedChildren` pick up the newly regi
 > **廉价加固**（不动挂载结构）：在 `case .inFlight` 的 `try await task.value` 之后校验
 > `interface.object.key` 与查询键一致，不一致则改走自取。
 
+**2026-12-26 重判（代码库体检 CA.51）：不再是「不可达」，改为可达但极窄。** 上面第 3 条已不成立：
+为搜索准备镜像时会放掉依赖镜像的索引（`RuntimeEngine.removeIndex(ofImageAt:)`，2026-12-08），
+`removeSection(for:)` 从此有了调用方。第 1 条也随之失效：CA.51 的修复让同名类型在原镜像移除后改由
+下一个镜像代表，这一步不触发 `invalidateAll()`，所以单个缓存代内解析结果会变。
+
+要真的串到别的接口，仍需同时满足：学到的重定向还在、它指向的条目已被淘汰、其间那个镜像的索引被放掉、
+重新取的过程中又有人直接请求原目标。后果是这一次显示了另一个镜像里的同名类型（多半是同一个 C 导入类型的
+另一份描述），不写进缓存的错误键下。没有构造出复现；上面的廉价加固仍可用，没有做。
+
 ### PR100.3 —— `scheduleReload` 的 catch 缺代际守卫（**误报**，论证已重写）
 
 发起会话的场景「init 的 reload 与 `.fullReload` 广播竞争」不成立：`:136` 的

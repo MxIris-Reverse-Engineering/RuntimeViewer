@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -125,6 +126,10 @@ struct CrossReferenceQuery {
         case .selector:
             // A selector handed on rather than sent (MachOSwiftSection
             // proposal cross-reference-recall-gaps): not shown yet.
+            return []
+        case .dataObject, .objectiveCProtocol, .swiftProtocol:
+            // Only a query for data objects or protocols reports these, never
+            // the references a function makes.
             return []
         }
     }
@@ -757,6 +762,10 @@ private struct CallerMatcher: Sendable {
             // selector handed on rather than sent is not shown yet
             // (MachOSwiftSection proposal cross-reference-recall-gaps).
             return nil
+        case .dataObject, .objectiveCProtocol, .swiftProtocol:
+            // Only a query for data objects or protocols reports these: no
+            // table or index holds one.
+            return nil
         }
         return RuntimeCrossReference(
             referencingFunction: referencingFunction,
@@ -909,7 +918,7 @@ extension CrossReferenceQuery {
         }
     }
 
-    private static func symbolication(
+    static func symbolication(
         _ symbolication: AddressSymbolication,
         analyzer: CrossReferenceAnalyzer,
         builder: inout FunctionReferenceBuilder
@@ -945,12 +954,35 @@ extension CrossReferenceQuery {
         case .constantString(let characters):
             return make(.constantString, summary: "@" + Self.quoted(characters))
         case .symbol(let name, let offset):
-            return make(.symbol, offset: offset, summary: name + Self.offsetText(offset))
+            let baseSummary = name + Self.offsetText(offset)
+            let summary = symbolication.structure.map { baseSummary + ", " + Self.structureText($0, at: symbolication.address) } ?? baseSummary
+            return make(.symbol, offset: offset, summary: summary)
         case .data:
-            return make(.data, summary: "data")
+            let summary: String
+            if let structure = symbolication.structure {
+                summary = Self.structureText(structure, at: symbolication.address)
+            } else {
+                summary = "data" + Self.nearbySymbolHint(symbolication.nearestSymbolBefore)
+            }
+            return make(.data, summary: summary)
         case .unmapped:
             return make(.unmapped, summary: "unmapped")
         }
+    }
+
+    /// A structure the address lies in — an Objective-C literal, a UTF-16
+    /// string, a key path pattern, a global block — as one line, with how far
+    /// into it the address lies when past its start.
+    private static func structureText(_ structure: DataStructure, at address: UInt64) -> String {
+        let into = address == structure.address ? "" : "+0x\(String(address &- structure.address, radix: 16)) into "
+        return into + structure.summary
+    }
+
+    /// The nearest symbol before unnamed data, labelled as a hint rather than
+    /// a name.
+    private static func nearbySymbolHint(_ nearestSymbolBefore: NearbySymbol?) -> String {
+        guard let nearestSymbolBefore else { return "" }
+        return " (nearest symbol before it: \(nearestSymbolBefore.name)+0x\(String(nearestSymbolBefore.offset, radix: 16)))"
     }
 
     /// A target as the wire has it, when it has one, and in words.
@@ -963,8 +995,26 @@ extension CrossReferenceQuery {
         case .importedSymbol(let name):
             return (.importedSymbol(name: name), "\(name) (imported)")
         case .messageSend(let selector, let receiver):
-            let receiverClassName: String? = if case .classLiteral(let className) = receiver { className } else { nil }
-            return (.selector(name: selector, receiverClassName: receiverClassName), "send \(selector)" + (receiverClassName.map { " to \($0)" } ?? ""))
+            let receiverClassName: String?
+            let receiverDescription: String
+            switch receiver {
+            case .classLiteral(let className):
+                receiverClassName = className
+                receiverDescription = " to \(className)"
+            case .instance(kindOf: let className):
+                receiverClassName = className
+                receiverDescription = " to \(className) instance"
+            case .classObject(kindOf: let className):
+                receiverClassName = className
+                receiverDescription = " to \(className) class object"
+            case .methodReceiver:
+                receiverClassName = nil
+                receiverDescription = " to self"
+            case .unknown:
+                receiverClassName = nil
+                receiverDescription = ""
+            }
+            return (.selector(name: selector, receiverClassName: receiverClassName), "send \(selector)" + receiverDescription)
         case .superMessageSend(let selector, _):
             return (.selector(name: selector, receiverClassName: nil), "send super \(selector)")
         case .selector(let selector):
@@ -984,6 +1034,13 @@ extension CrossReferenceQuery {
             return (nil, Self.quoted(characters))
         case .constantString(let characters):
             return (nil, "@" + Self.quoted(characters))
+        case .dataObject(let start, let offset):
+            let offsetText = offset.map(Self.offsetText) ?? "+?"
+            return (nil, "data at 0x\(String(start.address, radix: 16))" + offsetText)
+        case .objectiveCProtocol(let name):
+            return (nil, "protocol \(name)")
+        case .swiftProtocol(let descriptor):
+            return (nil, "protocol at 0x\(String(descriptor.address, radix: 16))")
         case .indirect(let evidence):
             return (.indirect(tableOffset: evidence.tableOffset, pointerAuthenticationConstant: evidence.pointerAuthenticationConstant), "indirect")
         case .unrecognized(let address):
@@ -1014,3 +1071,54 @@ extension CrossReferenceQuery {
         "\"" + characters.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: "\\n") + "\""
     }
 }
+
+// MARK: - Functions
+
+extension CrossReferenceQuery {
+    /// The functions of the image at `imagePath`, in address order: the
+    /// contexts of the functions nothing names are found only when one of them
+    /// is listed, since that takes a scan of the whole image's code.
+    func functions(inImageAt imagePath: String, options: RuntimeFunctionListOptions) async throws -> RuntimeFunctionList {
+        let (analyzer, generation, imageIndices) = try currentAnalyzer(resolving: [imagePath])
+        guard let imageIndex = imageIndices[imagePath] else { throw RuntimeCrossReferenceError.imageNotFound(path: imagePath) }
+        let list = try await session.perform {
+            Self.functionList(ofImageAt: imageIndex, imagePath: imagePath, options: options, analyzer: analyzer)
+        }
+        session.noteFunctionTables(ofImagesAt: [imageIndex], generation: generation)
+        return list
+    }
+
+    private static func functionList(ofImageAt imageIndex: Int, imagePath: String, options: RuntimeFunctionListOptions, analyzer: CrossReferenceAnalyzer) -> RuntimeFunctionList {
+        var selected: [(function: CodeFunction, displayName: String?)] = []
+        for function in analyzer.functions(inImageAt: imageIndex) {
+            if options.listsOnlyUnnamedFunctions, function.name != nil { continue }
+            // Names are spelled only when the filter reads them; the rest
+            // are spelled once the limit has cut the list.
+            guard let displayNameSubstring = options.displayNameSubstring else {
+                selected.append((function, nil))
+                continue
+            }
+            guard let displayName = function.name?.displayName(), displayName.contains(displayNameSubstring) else { continue }
+            selected.append((function, displayName))
+        }
+        let matchedCount = selected.count
+        let isComplete = options.resultLimit.map { matchedCount <= $0 } ?? true
+        if let resultLimit = options.resultLimit, !isComplete {
+            selected = Array(selected.prefix(max(0, resultLimit)))
+        }
+
+        let contexts = selected.contains { $0.function.name == nil } ? analyzer.unnamedFunctionContexts(inImageAt: imageIndex) : [:]
+        let rows = selected.map { function, displayName in
+            RuntimeFunctionRow(function, imagePath: imagePath, displayName: displayName, context: Self.context(of: function, in: contexts))
+        }
+        return RuntimeFunctionList(functions: rows, matchedCount: matchedCount, isComplete: isComplete)
+    }
+
+    /// A function nothing names has a context, empty when nothing was
+    /// found; a named one has none.
+    private static func context(of function: CodeFunction, in contexts: [CodeLocation: UnnamedFunctionContext]) -> UnnamedFunctionContext? {
+        guard function.name == nil else { return nil }
+        return contexts[function.location] ?? UnnamedFunctionContext(callers: [], addressTakers: [])
+    }
+}
+#endif

@@ -11,7 +11,13 @@ generic Swift type, and the options that change what is printed.
 
 Classes, protocols and categories print as `@interface`, `@protocol` and category declarations, with
 their instance variables, properties and methods, and the protocols they adopt. The C structs and
-unions these declarations use are listed as objects of their own.
+unions these declarations use are listed as objects of their own. Their type encodings do not tell C
+from C++, so many of them are C++ types; where an image's C++ objects are listed, the ones known to be
+C++ are listed with those instead (see [C++](#c)).
+
+An image that uses a struct only in method signatures has no names for its fields, so their names
+may come from another image of the same dyld shared cache, one that declares an instance variable of
+that struct. A field no image names prints as `x0`, `x1` and so on.
 
 Comments can add the offset of each instance variable, a property's attributes, and the address of
 each method's implementation and of a property's accessors; turn them on in
@@ -31,20 +37,50 @@ are marked in the sidebar; see
 ### C++
 
 An image's C++ classes and namespaces are listed beside its Objective-C and Swift objects — the
-classes its run-time type information shows, stripped ones included, and the classes and namespaces
-its symbols name. The specializations of a class template are gathered under one entry named after
+classes its run-time type information shows, stripped ones included, the classes and namespaces
+its symbols name, and (in official builds for Apple kernelcaches, standalone kernels and `.kext`
+binaries) non-RTTI kernel C++ classes recovered from IOKit `OSMetaClass` metadata and virtual
+tables. The specializations of a class template are gathered under one entry named after
 the template.
 
 A class prints as a pseudo-header: its bases, then the slots of each vtable in order, then its
 constructors and destructors, its other member functions, its variables and the types declared in it.
-A namespace prints its functions, variables and what is declared in it. Slot numbers, addresses, and
-whether a slot overrides or inherits its base's function are given in comments. Only what the binary
-records is printed: C++ binaries do not record access levels, whether a member is static, or most
-return types, so these are not shown. ⌘-click a base class to open it, even when it is in another
-image.
+A namespace prints its functions, variables and what is declared in it. Slot numbers, and
+whether a slot overrides or inherits its base's function, are given in comments, and so are addresses
+with **Print Member Address** on in the **C++** section of [Generation Options](#generation-options);
+IOKit classes show their `metaclass` address, instance `size` and `vtable` in the header comment instead
+of Itanium `typeinfo`. A class of a kernelcache without symbols says **Method names are inferred** there: the
+names were matched against a macOS kernel's, and a method that could not be matched prints
+`/* unnamed */`. In any C++ class, a destructor without a symbol is printed under the class's own
+name, even when only a base's destructor told what the slot is. Only what the binary records is printed: C++ binaries do not record access levels,
+whether a member is static, or most return types, so these are not shown. ⌘-click a base class to
+open it, even when it is in another image or another kext.
 
-C++ objects are listed in the sidebar, the jump bar and an image's page, but
-[Find](Find-and-Cross-References) and Open Quickly do not find them yet.
+The type encodings of an image's Objective-C instance variables, properties and methods record the
+structs and unions they use, C and C++ alike. Wherever the image's C++ objects are listed, a struct or
+union leaves **C Struct** and **C Union** for the C++ objects when its encoding shows it is C++ — a
+template argument in its name or in a type inside it, or the vtable pointer the compiler adds — or when
+it has the name of exactly one C++ class of the same image:
+
+- *Merged into its class*, when exactly one C++ class of the image has its name. The class's page
+  lists its data members first, under `// Data members (from Objective-C type encodings)`, printed as
+  the C struct printed its fields.
+- *A class of its own*, when no single C++ class of the image has its name. It is listed at the top of the
+  image's C++ objects under the name the encoding gives it, specializations gathered under their
+  template; a comment at the top of its page says it is known only from Objective-C type encodings,
+  which record no namespace.
+
+⌘-click such a type in an Objective-C declaration — the `struct _NUIGridArrangement` of an instance
+variable, say — to open its C++ entry, which the sidebar then selects. In a C++ page the Objective-C
+classes, protocols and C structs of the data members are links too, and so are the Objective-C classes
+in member functions' parameters. A type whose encoding cannot be told from C stays a C struct when
+another image defines it, such as the `Seconds` that WebKit's encodings take from WTF.
+
+C++ objects are listed in the sidebar, the jump bar, an image's page, and — when requested with
+`--include-cpp`, a `cpp-*` `--kind`, `--cpp`, or `--source kernel` — in the
+[command-line tool](Command-Line-Interface), while [Find](Find-and-Cross-References), Open Quickly
+and MCP do not index them yet. Find, Open Quickly, MCP, and CLI commands run without C++ enabled
+still show every struct and union of the type encodings as a C struct or union.
 
 ## Following Names
 
@@ -119,8 +155,8 @@ can select it with **Specialized**.
 
 Generation Options decide what an interface includes. There are two levels:
 
-- **Settings › Generation Options** holds the global options, which every image follows, in an **ObjC**
-  and a **Swift** section.
+- **Settings › Generation Options** holds the global options, which every image follows, in an **ObjC**,
+  a **Swift** and a **C++** section.
 - The **Generation Options** button in the toolbar opens the options of one image — the image of the
   focused tab's object, or of the image page, or else the image the sidebar has open. The button is
   dimmed when there is none. Changing an option here overrides it for that image only; overridden
@@ -141,14 +177,21 @@ Some of the options; [Settings Reference](Settings-Reference#generation-options)
 | **Add Method IMP Address Comments**, **Add Property Accessor Address Comments** | Where each method and accessor is implemented. |
 | **Mark Swift Names From SDK** | Marks in an Objective-C header the `NS_SWIFT_NAME` and `NS_REFINED_FOR_SWIFT` the SDK gives a class, protocol, category or member. |
 | **Print Field Offset**, **Print Type Layout**, **Print Enum Layout** | The offset of each stored property, a type's size, stride and alignment, and how an enum's cases are laid out. |
-| **Print VTable Offset**, **Print PWT Offset**, **Print Member Address** | Vtable and protocol witness table offsets, and each member's address. |
+| **Print VTable Offset**, **Print PWT Offset** | Vtable and protocol witness table offsets. |
+| **Print Member Address** | Each member's address (one option for Swift and one for C++). |
+| **Print Export Status** | Says which members the image does not export. |
+| **Print Private Source Files** | Names the source file of each private declaration, where it can be recovered. |
 | **Print Exported Declarations Only** | Leaves out what the image does not export (one option for Objective-C and one for Swift). An object it leaves empty says so instead of showing nothing. |
 | **Expand Macros** | Shows what attached macros generated instead of the attribute. |
-| **Break Long Types** | Breaks a type too long for one line over several lines at its brackets. |
+| **Break Long Types**, **Maximum Line Width** | Breaks a type too long for one line over several lines at its brackets, and how wide a line may be. |
+| **Use Module Selectors**, **Use Existential Any**, **Protocol Requirements** | How Swift names, protocol types and associated type requirements are written. |
 | **Member Sort Order** | Lists a type's members **By Category** or **By Offset**. |
 | **Imported Type Names**, **Resolve Imported Type Names** | See [Imported C Types](#imported-c-types). |
+| **Resolve Moved Type Modules** | Prints a Swift type the SDK moved to another module under the module that declares it now. |
 
-Saving an interface uses the same options, so what you save is what you see.
+Saving an interface uses the same options, so what you save is what you see. [Find](Find-and-Cross-References)
+searches one form of the text for every image: how names are spelled and laid out here, and the export
+status and source file comments, do not change what a search finds.
 
 ## Transformers
 

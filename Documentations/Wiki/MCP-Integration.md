@@ -2,14 +2,15 @@
 
 Runtime Viewer is an MCP (Model Context Protocol) server: an LLM client such as Claude Code or Codex can
 ask it, while it runs, for the windows you have open, the types in an image, a type's interface, member
-addresses, and callers and type references. This page covers turning the server on, adding it to a
+addresses, callers and type references, and an image's functions. This page covers turning the server on, adding it to a
 client, and the tools it offers.
 
 ## Turning the Server On
 
 The server runs inside the app and starts when Runtime Viewer launches.
 **Settings › MCP › Enable MCP Server** turns it on and off; it is on by default. The server listens on the loopback
-address, `127.0.0.1`, so only clients on this Mac can reach it.
+address, `127.0.0.1`, so only clients on this Mac can reach it, and it refuses every request a web page
+sends.
 
 The client works with the windows you have open: with Runtime Viewer not running, or with no window
 open, it has nothing to inspect.
@@ -98,6 +99,16 @@ usually calls `ListWindows` first.
 | `Callees` | What a function or method calls, sends and uses, in instruction order. |
 | `TypeReferences` | The code that uses an Objective-C class or a Swift struct, enum or class, across the indexed images. |
 | `Symbolicate` | What each unslid address is: inside which function, a stub, a pointer slot, a string, or the nearest symbol. |
+| `Functions` | An image's functions in address order, with their size and name — or, for a function nothing names, who calls it and where its address is taken. |
+
+The last five — `Callers`, `Callees`, `TypeReferences`, `Symbolicate` and `Functions` —
+are in the official releases only: a copy of Runtime Viewer built from the public sources does not
+offer them, and a client sees neither them in the tool list nor any way to call them. See
+[Troubleshooting](Troubleshooting#a-build-you-made-yourself-has-no-cross-references).
+
+A tool that takes an image reads that one alone. Named none, `TypeInterface`, `SearchTypes` and
+`MemberAddresses` search every image the window's source has indexed, starting with the one its sidebar
+is in, and `ListTypes` lists the types of the image the sidebar is in.
 
 The server also offers prompts that walk a client through inspecting a type, exploring a framework, and
 comparing two types.
@@ -109,6 +120,12 @@ comparing two types.
   [Find navigator](Find-and-Cross-References#cross-references), and are not available for a file.
   `Callers` and `TypeReferences` answer within 30 seconds: a longer scan returns what it found so far,
   marked incomplete, and calling again continues with the images not yet scanned.
+- *`Functions`* reads one image, which need not be indexed. Names keep a C function's
+  leading underscore and print a Swift name with its module. Listing the
+  functions nothing names reads the whole image's code first. The tool
+  lists at most 200 functions unless given a `limit`: when more match, the answer is marked incomplete
+  and says how many there are — narrow it with `nameContains` or `unnamedOnly`, or raise `limit`. The
+  command line has no such default.
 
 ## Debug Builds
 

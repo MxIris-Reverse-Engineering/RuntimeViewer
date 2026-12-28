@@ -1,6 +1,7 @@
 import AppKit
 import DependenciesMacros
 import RuntimeViewerArchitectures
+import RuntimeViewerCrossReferences
 import RuntimeViewerSourceEditorBridge
 import SFSymbols
 import UIFoundation
@@ -155,19 +156,23 @@ final class MainMenuController {
         MainMenu.edit { builder in
             builder.item(for: .Edit.Find.find)?.action = #selector(NSResponder.performTextFinderAction(_:))
             builder.insertItems(after: .Edit.Find.find) {
-                findInIndexedImagesItem()
-                findCallHierarchyItem()
-                findCalleesItem()
-                findTypeReferencesItem()
+                findInSearchableImagesItem()
+                // A build without cross references has none of their commands; their actions
+                // validate as unavailable too (`DocumentState.crossReferenceRequest(_:)`).
+                if RuntimeCrossReferences.isAvailable {
+                    findCallHierarchyItem()
+                    findCalleesItem()
+                    findTypeReferencesItem()
+                }
             }
         }
     }
 
-    /// Xcode's Find in Workspace, shortcut included; the Find navigator searches every indexed
-    /// image of the document's engine.
-    private func findInIndexedImagesItem() -> NSMenuItem {
+    /// Xcode's Find in Workspace, shortcut included; the Find navigator searches every searchable
+    /// image of the document's engine unless its scope says otherwise.
+    private func findInSearchableImagesItem() -> NSMenuItem {
         NSMenuItem(
-            "Find in Indexed Images…",
+            "Find in Searchable Images…",
             action: #selector(MainWindowController.showFindNavigator(_:)),
             keyEquivalent: "F",
             modifiers: [.shift, .command],

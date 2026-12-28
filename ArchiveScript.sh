@@ -9,6 +9,9 @@
 #                      [--update-packages] [--local-deps] \
 #                      [--derived-data <dir>] \
 #                      [--update-appcast] [--upload-to-github] [--commit-push]
+#   ./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
+#   ./ArchiveScript.sh --verify-kernel-cache <RuntimeViewer.app>
+#   ./ArchiveScript.sh --verify-exclave-kit <RuntimeViewer.app>
 #   ./ArchiveScript.sh --help
 #
 # Run without --update-appcast / --upload-to-github / --commit-push for a
@@ -18,7 +21,16 @@
 # --update-packages to refresh SwiftPM pins before archiving. Pass
 # --local-deps to build against local dependency checkouts. Pass
 # --derived-data to build in a DerivedData of your own instead of the
-# script's shared one.
+# script's shared one. --verify-cross-references, --verify-kernel-cache, and
+# --verify-exclave-kit run the checks every official archive ends with on an
+# app built elsewhere: that its service plugin carries the cross-reference
+# analysis, kernelcache support, and Exclave support, which official builds
+# must. Any combination of these flags may be passed together.
+#
+# Publishing a stable release (--version-tag vX.Y.Z) also retires its
+# pre-releases (vX.Y.Z-*): --update-appcast drops their appcast items, and
+# --upload-to-github deletes their GitHub Releases once the stable one is out.
+# Their tags stay.
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -55,6 +67,9 @@ SKIP_NOTARIZATION=false
 SKIP_OPEN_FINDER=false
 KEEP_INTERMEDIATE=false
 DRY_RUN=false
+CROSS_REFERENCES_APP_TO_VERIFY=""
+KERNEL_CACHE_APP_TO_VERIFY=""
+EXCLAVE_KIT_APP_TO_VERIFY=""
 
 NOTARY_PROFILE="notarytool-password"
 NOTARY_API_KEY=""
@@ -67,6 +82,14 @@ RELEASE_NOTES_URL_PREFIX="https://github.com/MxIris-Reverse-Engineering/RuntimeV
 
 fail() { echo "error: $*" >&2; exit 1; }
 log()  { echo "[ArchiveScript] $*"; }
+# A problem that must not fail the run; on GitHub Actions it also shows up in
+# the run's summary.
+warn() {
+    log "warning: $*"
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        echo "::warning::$*"
+    fi
+}
 
 # Pipe xcodebuild output through xcbeautify when it is installed; otherwise
 # fall back to cat so that neither CI nor local runs depend on the tool.
@@ -125,14 +148,93 @@ while [[ $# -gt 0 ]]; do
         --skip-open-finder) SKIP_OPEN_FINDER=true; shift;;
         --keep-intermediate) KEEP_INTERMEDIATE=true; shift;;
         --dry-run) DRY_RUN=true; shift;;
+        --verify-cross-references)
+            [[ $# -ge 2 ]] || fail "--verify-cross-references needs the path of a built RuntimeViewer app"
+            CROSS_REFERENCES_APP_TO_VERIFY="$2"; shift 2;;
+        --verify-kernel-cache)
+            [[ $# -ge 2 ]] || fail "--verify-kernel-cache needs the path of a built RuntimeViewer app"
+            KERNEL_CACHE_APP_TO_VERIFY="$2"; shift 2;;
+        --verify-exclave-kit)
+            [[ $# -ge 2 ]] || fail "--verify-exclave-kit needs the path of a built RuntimeViewer app"
+            EXCLAVE_KIT_APP_TO_VERIFY="$2"; shift 2;;
         --notary-profile) NOTARY_PROFILE="$2"; shift 2;;
         --notary-api-key) NOTARY_API_KEY="$2"; shift 2;;
         --notary-key-id) NOTARY_KEY_ID="$2"; shift 2;;
         --notary-issuer-id) NOTARY_ISSUER_ID="$2"; shift 2;;
-        -h|--help) sed -n '2,21p' "$0" | sed 's/^# *//'; exit 0;;
+        -h|--help) sed -n '2,33p' "$0" | sed 's/^# *//'; exit 0;;
         *) fail "unknown argument: $1";;
     esac
 done
+
+# Official builds carry cross references, which are built on the private package
+# swift-disassembler: the official workspaces turn RuntimeViewerCore's
+# SwiftDisassembler trait on, and RuntimeViewer.xcworkspace, the open-source one,
+# leaves it off and builds without them. The analysis runs in the service
+# plugin, so look there. swift-disassembler's Swift symbols carry the name of its
+# CrossReferenceAnalysis module, and they survive the archive's stripping, so an
+# app without one of them was built without the trait. Same rule as the
+# SourceEditor check below: stop rather than ship an app that silently lacks
+# the feature.
+verify_cross_references() {
+    local app="$1"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+    local analysis_symbol_count
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    # grep -c reads all of nm's output: grep -q would stop early and fail the
+    # pipeline on nm's SIGPIPE under pipefail.
+    analysis_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "22CrossReferenceAnalysis" || true)
+    [[ "$analysis_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry cross references, and the service plugin has no CrossReferenceAnalysis code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves swift-disassembler"
+    log "Verified the service plugin carries cross references ($analysis_symbol_count CrossReferenceAnalysis symbols)"
+}
+
+# Official builds also carry kernelcache support, built on the private package
+# MachOKernelCache behind RuntimeViewerCore's MachOKernelCache trait. The file
+# service shell loads RuntimeViewerServicePlugin, which links RuntimeViewerCore
+# and MachOKernelCache, so verify that plugin binary carries MachOKernelCache
+# Swift symbols.
+verify_kernel_cache() {
+    local app="$1"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+    local kernel_cache_symbol_count
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    kernel_cache_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "16MachOKernelCache" || true)
+    [[ "$kernel_cache_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry kernelcache support, and the service plugin has no MachOKernelCache code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOKernelCache"
+    log "Verified the service plugin carries kernelcache support ($kernel_cache_symbol_count MachOKernelCache symbols)"
+}
+
+# Official builds also carry Exclave support, built on the private package
+# MachOExclaveKit behind RuntimeViewerCore's MachOExclaveKit trait. The file
+# service shell loads RuntimeViewerServicePlugin, which links RuntimeViewerCore
+# and MachOExclaveKit, so verify that plugin binary carries MachOExclaveKit
+# Swift symbols.
+verify_exclave_kit() {
+    local app="$1"
+    local plugin_binary="$app/Contents/PlugIns/RuntimeViewerServicePlugin.bundle/Contents/MacOS/RuntimeViewerServicePlugin"
+    local exclave_kit_symbol_count
+    [[ -f "$plugin_binary" ]] || fail "$app carries no service plugin at ${plugin_binary#"$app"/}"
+    exclave_kit_symbol_count=$(nm -U "$plugin_binary" 2>/dev/null | grep -c "15MachOExclaveKit" || true)
+    [[ "$exclave_kit_symbol_count" -gt 0 ]] \
+        || fail "official builds must carry Exclave support, and the service plugin has no MachOExclaveKit code; build an official workspace (RuntimeViewer-Distribution or RuntimeViewer-Debug), which resolves MachOExclaveKit"
+    log "Verified the service plugin carries Exclave support ($exclave_kit_symbol_count MachOExclaveKit symbols)"
+}
+
+if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" || -n "$KERNEL_CACHE_APP_TO_VERIFY" || -n "$EXCLAVE_KIT_APP_TO_VERIFY" ]]; then
+    if [[ -n "$CROSS_REFERENCES_APP_TO_VERIFY" ]]; then
+        [[ -d "$CROSS_REFERENCES_APP_TO_VERIFY" ]] || fail "app not found: $CROSS_REFERENCES_APP_TO_VERIFY"
+        verify_cross_references "$CROSS_REFERENCES_APP_TO_VERIFY"
+    fi
+    if [[ -n "$KERNEL_CACHE_APP_TO_VERIFY" ]]; then
+        [[ -d "$KERNEL_CACHE_APP_TO_VERIFY" ]] || fail "app not found: $KERNEL_CACHE_APP_TO_VERIFY"
+        verify_kernel_cache "$KERNEL_CACHE_APP_TO_VERIFY"
+    fi
+    if [[ -n "$EXCLAVE_KIT_APP_TO_VERIFY" ]]; then
+        [[ -d "$EXCLAVE_KIT_APP_TO_VERIFY" ]] || fail "app not found: $EXCLAVE_KIT_APP_TO_VERIFY"
+        verify_exclave_kit "$EXCLAVE_KIT_APP_TO_VERIFY"
+    fi
+    exit 0
+fi
 
 PUBLISHING=false
 if $UPLOAD_TO_GITHUB || $UPDATE_APPCAST || $COMMIT_PUSH; then
@@ -148,6 +250,20 @@ if [[ -z "$CHANNEL" && -n "$VERSION_TAG" ]]; then
     esac
 fi
 
+# A stable release vX.Y.Z retires its own pre-releases, the tags vX.Y.Z-*. A
+# tag with a suffix forced into the stable channel has no pre-releases of its
+# own to retire.
+RETIRES_PRE_RELEASES=false
+if [[ "$CHANNEL" == "stable" && "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    RETIRES_PRE_RELEASES=true
+elif [[ "$CHANNEL" == "stable" && -n "$VERSION_TAG" ]]; then
+    log "Tag $VERSION_TAG is not vX.Y.Z; no pre-releases are retired"
+fi
+# Whether this run put the appcast on main, the branch the live feed is served
+# from. Only the detached-HEAD (tag-triggered CI) path does: a local run
+# pushes the appcast to the branch it is on.
+APPCAST_REACHED_MAIN=false
+
 if ! $SKIP_NOTARIZATION; then
     if [[ -n "$NOTARY_API_KEY" ]]; then
         [[ -n "$NOTARY_KEY_ID" && -n "$NOTARY_ISSUER_ID" ]] \
@@ -157,7 +273,7 @@ fi
 
 log "workspace=$WORKSPACE scheme=$SCHEME configuration=$CONFIGURATION build=$BUILD_NUMBER derived_data=$DERIVED_DATA"
 log "version_tag=${VERSION_TAG:-<none>} channel=${CHANNEL:-<none>}"
-log "update_packages=$UPDATE_PACKAGES update_appcast=$UPDATE_APPCAST upload_to_github=$UPLOAD_TO_GITHUB commit_push=$COMMIT_PUSH"
+log "update_packages=$UPDATE_PACKAGES update_appcast=$UPDATE_APPCAST upload_to_github=$UPLOAD_TO_GITHUB commit_push=$COMMIT_PUSH retires_pre_releases=$RETIRES_PRE_RELEASES"
 
 BUILD_PATH="$PROJECT_DIR/Products/Archives"
 EXPORT_PATH="$BUILD_PATH/Products/Export"
@@ -215,6 +331,13 @@ log "xcodebuild logs: $LOG_DIR"
 # Documentations/ResolvedIssues/2026-09-27-release-archive-packages-lost-x86-64.md
 XCODEBUILD_USER_DEFAULTS=(-IDEEnableNewPackagePIFBuilder=NO)
 
+# Resolve and fetch packages with the system's git rather than Xcode's built-in
+# one, as CI does: the official workspaces resolve the private package
+# swift-disassembler, and CI reaches it only through a git `insteadOf` rule with
+# a token, which only the system's git reads. Locally the system's git uses the
+# same credentials as RunScript.sh's access check.
+XCODEBUILD_SOURCE_CONTROL_ARGUMENTS=(-scmProvider system)
+
 # Update package pins through the workspace ONLY. Do not run
 # `swift package update` on RuntimeViewerCore / RuntimeViewerPackages
 # individually: the workspace unifies swift-syntax via the local
@@ -250,7 +373,8 @@ update_packages() {
         -scheme "$SCHEME" \
         -derivedDataPath "$DERIVED_DATA" \
         -skipPackagePluginValidation -skipMacroValidation \
-        "${XCODEBUILD_USER_DEFAULTS[@]}"
+        "${XCODEBUILD_USER_DEFAULTS[@]}" \
+        "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}"
 }
 
 # Resolve the generate_appcast binary. Prefer PATH (CI installs Sparkle there);
@@ -279,6 +403,74 @@ resolve_generate_appcast() {
     fail "generate_appcast not found on PATH, under $DERIVED_DATA/SourcePackages/artifacts/sparkle, or DerivedData/${workspace_name}-*/SourcePackages/artifacts/sparkle. Install Sparkle (brew install --cask sparkle) or run xcodebuild -resolvePackageDependencies first."
 }
 
+# Drops every appcast <item> downloaded from one of the stable release's
+# pre-releases (…/releases/download/vX.Y.Z-…/). The stable item itself
+# (…/releases/download/vX.Y.Z/) and every other version's items stay.
+# A pre-release item is never chosen once the stable item is in the feed: its
+# build number is older, and Sparkle offers only the highest one.
+remove_pre_release_items_from_appcast() {
+    local appcast_path="$1"
+    local stable_tag="$2"
+    local item_count_before
+    item_count_before=$(grep -c '^[[:space:]]*<item>' "$appcast_path" || true)
+    run env STABLE_TAG="$stable_tag" perl -0777 -i -pe '
+        my $download_prefix = quotemeta("/releases/download/$ENV{STABLE_TAG}-");
+        s{\n[ \t]*<item>(?:(?!</item>).)*?$download_prefix(?:(?!</item>).)*?</item>}{}gs;
+    ' "$appcast_path"
+    if $DRY_RUN; then
+        return 0
+    fi
+    local item_count_after
+    item_count_after=$(grep -c '^[[:space:]]*<item>' "$appcast_path" || true)
+    log "Removed $((item_count_before - item_count_after)) pre-release item(s) of $stable_tag from the appcast"
+}
+
+# Deletes the GitHub Releases of the stable release's pre-releases: those
+# marked pre-release whose tag starts with "vX.Y.Z-". Their tags stay, so a
+# Release page can be recreated from one. Runs once the stable release is
+# published, so a failure only warns: failing the run would report a release
+# that did go out as failed.
+delete_pre_releases_on_github() {
+    local stable_tag="$1"
+    local pre_release_tags
+    if ! pre_release_tags=$(gh release list --limit 1000 --json tagName,isPrerelease \
+            --jq ".[] | select(.isPrerelease and (.tagName | startswith(\"${stable_tag}-\"))) | .tagName"); then
+        warn "Could not list the GitHub Releases; delete the pre-releases of $stable_tag by hand (gh release delete <tag> --yes)"
+        return 0
+    fi
+    if [[ -z "$pre_release_tags" ]]; then
+        log "No pre-releases of $stable_tag on GitHub"
+        return 0
+    fi
+    # A string, not an array: bash 3.2 treats an empty array as unbound under set -u.
+    local undeleted_tags=""
+    local pre_release_tag
+    while IFS= read -r pre_release_tag; do
+        log "Deleting the GitHub Release $pre_release_tag (its tag stays)"
+        # stdin is the list being read; gh must not consume the tags still to delete.
+        run gh release delete "$pre_release_tag" --yes < /dev/null || undeleted_tags="$undeleted_tags $pre_release_tag"
+    done <<< "$pre_release_tags"
+    if [[ -n "$undeleted_tags" ]]; then
+        warn "Could not delete the GitHub Releases of:$undeleted_tags; run gh release delete <tag> --yes for each"
+    fi
+}
+
+# The run's last step for a published stable release. Its pre-releases are
+# deleted only once the feed on main carries the stable item: until then the
+# feed still offers the newest pre-release to the beta channel, and deleting
+# it would leave those clients a download that is gone. A local run pushes the
+# appcast to its own branch, so it leaves the deletion for later and says so.
+retire_pre_releases_on_github() {
+    if ! $UPLOAD_TO_GITHUB || ! $RETIRES_PRE_RELEASES; then
+        return 0
+    fi
+    if $DRY_RUN || $APPCAST_REACHED_MAIN; then
+        delete_pre_releases_on_github "$VERSION_TAG"
+    else
+        warn "The appcast for $VERSION_TAG did not reach main in this run, so its pre-releases stay on GitHub; delete them once main's docs/appcast.xml carries $VERSION_TAG (Documentations/SparkleRelease.md, Release cadence)"
+    fi
+}
+
 # Catch version drift early: --version-tag vX.Y.Z[-beta.N] must agree with the
 # MARKETING_VERSION set in Configurations/Version.xcconfig. Otherwise the archive self-reports
 # the old version and the generated appcast advertises a download whose internal
@@ -288,9 +480,20 @@ verify_marketing_version() {
     [[ -z "$VERSION_TAG" ]] && return 0
     local expected="${VERSION_TAG#v}"
     expected="${expected%%-*}"
+    # The first xcodebuild of a run, so the one that resolves the packages: a private repository that
+    # cannot be read fails here, and only its error output says which.
+    local build_settings error_output xcodebuild_status=0
+    error_output=$(mktemp)
+    build_settings=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" -showBuildSettings 2>"$error_output") \
+        || xcodebuild_status=$?
+    if [[ $xcodebuild_status -ne 0 ]]; then
+        tail -n 60 "$error_output" >&2
+        rm -f "$error_output"
+        fail "xcodebuild could not read the build settings of scheme '$SCHEME' (exit $xcodebuild_status); its errors are above."
+    fi
+    rm -f "$error_output"
     local actual
-    actual=$(xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" "${XCODEBUILD_USER_DEFAULTS[@]}" -showBuildSettings 2>/dev/null \
-        | awk -F' = ' '$1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; exit }')
+    actual=$(awk -F' = ' '!found && $1 ~ /^[[:space:]]*MARKETING_VERSION$/ { print $2; found = 1 }' <<< "$build_settings")
     [[ -n "$actual" ]] || fail "could not read MARKETING_VERSION from scheme '$SCHEME'; run --update-packages or verify the workspace path."
     if [[ "$actual" != "$expected" ]]; then
         fail "MARKETING_VERSION ($actual) does not match --version-tag ($VERSION_TAG, expected $expected). Bump MARKETING_VERSION in Configurations/Version.xcconfig before re-running."
@@ -432,6 +635,36 @@ verify_embedded_run_paths() {
     log "Verified run paths of ${#binaries[@]} embedded binaries"
 }
 
+# LookInsideServer, the in-app server the LookInside UI inspector connects to, is linked by the macOS
+# and iOS apps outside Release only; Release leaves it out through EXCLUDED_SOURCE_FILE_NAMES (the
+# macOS app's Release.xcconfig, the iOS app's own settings in its project file), whose patterns match
+# each file the link takes. On a Mac with the LookInside monorepo the server comes from its local
+# override, built from source, as one object per target of LookInside-Server, and a target whose name
+# the patterns miss would ship the server without a word. So look at what was linked: the release's
+# framework, or a server class among the Objective-C class names of the app's executables, read from
+# their __objc_classname section, which survives stripping. Takes the app, the name the messages give
+# it, and where its exclusion is written.
+verify_no_lookinside_server() {
+    local app="$1" app_description="$2" exclusion_location="$3"
+    local binary server_classes failures=""
+    local framework
+    # A macOS app keeps its executables in Contents/MacOS; an iOS app is flat.
+    local executables_directory="$app/Contents/MacOS"
+    [[ -d "$executables_directory" ]] || executables_directory="$app"
+    while read -r framework; do
+        failures+=$'\n'"${framework#"$app"/}"
+    done < <(find "$app" -name 'LookInsideServer.framework' -prune -print)
+    for binary in "$executables_directory"/*; do
+        [[ -f "$binary" && "$(file -b "$binary")" == *Mach-O* ]] || continue
+        server_classes=$(otool -arch all -v -s __TEXT __objc_classname "$binary" | awk '$2 ~ /^Lookin/ { print $2 }' | sort -u)
+        [[ -z "$server_classes" ]] && continue
+        failures+=$'\n'"${binary#"$app"/}: "$(echo "$server_classes" | head -5 | tr '\n' ' ')
+    done
+    [[ -z "$failures" ]] \
+        || fail "$app_description carries LookInsideServer, which only builds outside Release may link (add the names of the files that brought it in to EXCLUDED_SOURCE_FILE_NAMES in $exclusion_location):$failures"
+    log "Verified $app_description carries no LookInsideServer"
+}
+
 # The three embedded products that are not macOS — the Mac Catalyst service,
 # the Mac Catalyst helper and the iOS Simulator injection payload — need no
 # step of their own: all are target dependencies of the app, archived with it
@@ -464,6 +697,7 @@ XCODEBUILD_LOG_NAME="archive-main" run_piped xcodebuild archive \
     -derivedDataPath "$DERIVED_DATA" \
     -skipPackagePluginValidation -skipMacroValidation \
     "${XCODEBUILD_USER_DEFAULTS[@]}" \
+    "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" \
     "${MAIN_APP_XCODEBUILD_SETTINGS[@]}"
 verify_application_archive "$MAIN_ARCHIVE"
 
@@ -503,7 +737,11 @@ if ! $DRY_RUN; then
     done < "$PROJECT_DIR/RuntimeViewerPrecompiledLibraries/SourceEditor/PinnedRelease.txt"
     log "Verified embedded SourceEditor frameworks"
 
+    verify_cross_references "$APP_PATH"
+    verify_kernel_cache "$APP_PATH"
+    verify_exclave_kit "$APP_PATH"
     verify_embedded_run_paths
+    verify_no_lookinside_server "$APP_PATH" "the app" "Configurations/RuntimeViewerUsingAppKit/Release.xcconfig"
 fi
 
 # Check the shipped bundle, not the steps that were supposed to fill it. The
@@ -545,11 +783,14 @@ if $INCLUDE_IOS_SIMULATOR; then
         -derivedDataPath "$DERIVED_DATA" \
         -skipPackagePluginValidation -skipMacroValidation \
         "${XCODEBUILD_USER_DEFAULTS[@]}" \
+        "${XCODEBUILD_SOURCE_CONTROL_ARGUMENTS[@]}" \
         CODE_SIGNING_ALLOWED=NO
 
     IOS_APP="$DERIVED_DATA/Build/Products/${CONFIGURATION}-iphonesimulator/RuntimeViewer.app"
     IOS_SIM_ZIP="$PROJECT_DIR/RuntimeViewer-iOS-Simulator.zip"
     [[ -d "$IOS_APP" ]] || fail "iOS Simulator app missing at $IOS_APP"
+    $DRY_RUN || verify_no_lookinside_server "$IOS_APP" "the iOS Simulator app" \
+        "the Release settings of RuntimeViewerUsingUIKit in RuntimeViewerUsingUIKit/RuntimeViewerUsingUIKit.xcodeproj"
     ( cd "$(dirname "$IOS_APP")" && /usr/bin/ditto -c -k --keepParent "RuntimeViewer.app" "$IOS_SIM_ZIP" )
 fi
 
@@ -636,6 +877,10 @@ if $UPDATE_APPCAST; then
     log "Running generate_appcast ($GENERATE_APPCAST_BIN)"
     run "$GENERATE_APPCAST_BIN" "${GENERATE_APPCAST_ARGS[@]}"
 
+    if $RETIRES_PRE_RELEASES; then
+        remove_pre_release_items_from_appcast "$APPCAST_PATH" "$VERSION_TAG"
+    fi
+
     if ! $KEEP_INTERMEDIATE; then
         run rm -rf "$STAGING"
     fi
@@ -699,6 +944,7 @@ if $COMMIT_PUSH; then
         rm -f "$tmp_appcast"
         if git diff --quiet docs/appcast.xml; then
             log "docs/appcast.xml on main already matches; nothing to push"
+            APPCAST_REACHED_MAIN=true
         else
             run git add docs/appcast.xml
             run git commit -m "chore: update appcast for $VERSION_TAG"
@@ -707,9 +953,14 @@ if $COMMIT_PUSH; then
                 --title "chore: update appcast for $VERSION_TAG" \
                 --body "Automated appcast update from the release CI run for $VERSION_TAG."
             run gh pr merge "$APPCAST_BRANCH" --squash --delete-branch
+            APPCAST_REACHED_MAIN=true
         fi
     fi
 fi
+
+# Last, so that nothing is deleted before the stable release is out and the
+# feed on main offers it.
+retire_pre_releases_on_github
 
 if ! $SKIP_OPEN_FINDER; then
     run open "$EXPORT_PATH"

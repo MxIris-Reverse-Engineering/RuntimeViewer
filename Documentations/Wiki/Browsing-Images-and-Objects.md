@@ -18,7 +18,7 @@ A row of four tabs runs across the top of the sidebar at both levels:
 |---|---|
 | Folder | The image list, or the object list of the image you opened. |
 | Bookmark | Your bookmarked images, or the bookmarked objects of the image you opened. |
-| Magnifying glass | The Find navigator, which searches the interfaces of every indexed image; see [Find and Cross References](Find-and-Cross-References). |
+| Magnifying glass | The Find navigator, which searches the interfaces of every searchable image; see [Find and Cross References](Find-and-Cross-References). |
 | Report | The Report navigator: background indexing and the other work in progress. It is marked while work is running. See [Indexing and Derived Data](Indexing-and-Derived-Data#the-report-navigator). |
 
 ## The Image List
@@ -35,10 +35,18 @@ with [Load Frameworks](Runtime-Sources#load-frameworks), open it as a [file](Ope
 
 A file you opened from disk is listed under its own name instead; see [Opening Files](Opening-Files).
 
-To open an image, double-click it or select it and press Return. Double-clicking a folder expands or
-collapses it together with the folders inside it, down to the depth set in
-**Settings › General › Sidebar Max Expansion Depth** (3 by default). The list remembers which folders
-you expanded, separately for each source.
+To open an image, double-click it or select it and press Return. Doing the same on a folder expands or
+collapses it, and how far it expands depends on what the folder is:
+
+- **A plain folder** expands one level. Double-click **Frameworks** to list every framework in it,
+  without expanding the frameworks themselves.
+- **A bundle** — a framework, an app, an XPC service, a plug-in or any other bundle — expands down to
+  its binaries: `Versions/A` with the binary in it, and folders such as **Frameworks**, **XPCServices**,
+  **PlugIns** and `Contents/MacOS` with what they hold. The bundles inside it are listed but not
+  expanded along with it; double-click one to expand it the same way.
+
+Clicking a folder's disclosure triangle expands one level, and Option-clicking it expands everything
+inside. The list remembers which folders you expanded, separately for each source.
 
 Right-click an image for these commands:
 
@@ -135,8 +143,8 @@ The second button, **Filter Scope**, narrows the object list by what objects are
 It opens a popover with two sections:
 
 - **Kind** — a checkbox for each language group (**C**, **C++**, **Objective-C**, **Swift**), all
-  checked at first. Uncheck a group to hide its objects, or click the disclosure arrow to uncheck
-  single kinds, such as Swift extensions.
+  checked at first. Uncheck a group to hide its objects, or click anywhere else in its row to open it
+  and uncheck single kinds, such as Swift extensions.
 - **Properties** — for each property, choose **Any**, **Only** or **Exclude**:
 
 | Property | Selects |
@@ -150,11 +158,21 @@ It opens a popover with two sections:
 | **Local** | Swift types declared in a function or closure. |
 | **Position-Named Local** | Local types whose function or closure the binary does not name. |
 | **Not Exported** | Swift types and protocols, and Objective-C classes, that the image does not export. |
+| **Imported from C** | Swift types imported from C and Objective-C headers — structs, enums and Core Foundation types — the `__C.` types. The image only uses them; nothing in the binary says which image declares them. Exclude keeps everything the image wrote itself, because its own extensions and conformances of these types are listed as entries of their own. |
 
-The popover shows only the kinds and properties the image has. **Reset** clears every constraint.
-While a scope is set, the button is drawn in the accent color. A type stays in the list when one of
-its nested types or specializations passes the scope. The scope is remembered for each image of each
-source, so the next time you open the image it is filtered the same way.
+The popover shows only the kinds and properties the image has, besides the properties that are set or
+that the image overrides, and any language group it has nothing of but overrides. A type stays in the
+list when one of its nested types or specializations passes the scope. While a scope narrows the list,
+the button is drawn in the accent color.
+
+There is one global scope for every image, which leaves nothing out until you set it in
+[Settings › Filter Scope](Settings-Reference#filter-scope); **Global Scope…** in the popover opens it.
+What you change in the popover applies to this image of this source only, and is remembered for it.
+Such an item is in **bold** and no longer follows the global scope; the arrow beside it puts it back,
+and **Revert All** puts back every item of the image. Setting an item to the global value again does
+the same.
+
+The bookmark tab has no **Filter Scope**: it always lists every bookmark of the image.
 
 ## Bookmarks
 
@@ -168,8 +186,10 @@ from its menu or select it and press Delete.
 ## Reveal in Sidebar Navigator
 
 **Navigate › Reveal in Sidebar Navigator** (⇧⌘J) shows the sidebar, selects the object of the focused
-editor tab in the object list, and scrolls it into view, clearing the filter and the **Filter Scope**
-if they hid it. It is available when the object belongs to the image the sidebar has open. The
+editor tab in the object list, and scrolls it into view. If the filter or the **Filter Scope** hid it,
+the filter field is cleared and the scope paused: the list shows everything until you click **Resume**
+in the **Filter Scope** popover, change the scope, or open the image again. The scope itself stays as
+you set it. The command is available when the object belongs to the image the sidebar has open. The
 content's right-click menu offers it too.
 
 ## The Inspector
@@ -188,7 +208,8 @@ Its tabs depend on the object:
 | References | Types with code | **Callers**, **Callees** and **Type References**; see [Find and Cross References](Find-and-Cross-References#the-inspectors-references-tab). |
 
 Subclasses and conforming types are looked up in the images that have been indexed, so the list grows
-as background indexing goes on; a C++ class's derived classes come from its own image only. A
+as background indexing goes on; a C++ class's derived classes come from its own image and any other
+image whose C++ section has already been loaded. A
 superclass that is in no indexed image is marked as not found. The Inspector keeps the tab you chose
 when you move to another object.
 
@@ -199,7 +220,8 @@ Shift-Option-click in a new tab, and the right-click menu offers **Open in New T
 ## Open Quickly
 
 **File › Open Quickly…** (⇧⌘O) opens a search bar over the window, as in Xcode. It searches the
-source's images by name and the objects of every image that has been indexed, best matches first.
+source's images by name and the objects of every image that has been indexed, best matches first,
+with the characters you typed highlighted in each name.
 It does not find C++ objects; open those from the sidebar, the jump bar or the image page.
 Choose a match to open it in the focused editor pane; hold Option as you choose it to open it in the
 next pane, or Shift-Option for a new tab. An image you choose is shown as its image page, and the

@@ -161,9 +161,38 @@ let package = Package(
         ),
 
     ],
+    traits: [
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits SwiftDisassembler` here builds cross references;
+        // the apps get the trait from the official workspaces instead.
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
+        ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOKernelCache` here builds kernelcache support;
+        // the apps get the trait from the official workspaces instead.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Forwards RuntimeViewerCore's MachOKernelCache trait, for `swift test --traits MachOKernelCache`."
+        ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOExclaveKit` here builds Exclave support;
+        // the apps get the trait from the official workspaces instead.
+        .trait(
+            name: "MachOExclaveKit",
+            description: "Forwards RuntimeViewerCore's MachOExclaveKit trait, for `swift test --traits MachOExclaveKit`."
+        ),
+    ],
     dependencies: [
         .package(
             path: "../RuntimeViewerCore",
+            traits: [
+                .defaults,
+                .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .trait(name: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .trait(name: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
+            ],
         ),
         
         .package(
@@ -177,31 +206,47 @@ let package = Package(
                 isRelative: true,
                 traits: uiFoundationTraits,
             ),
+            // 0.56.0 is the first release with the widgets RuntimeViewer used to keep its own copies of,
+            // 0.56.1 the first of those whose settings pages build for iOS, 0.56.2 the first whose navigator
+            // lists scrolled to their end are still there after another tab was up.
             remote: .package(
                 url: "https://github.com/Mx-Iris/UIFoundation",
-                from: "0.53.1",
+                from: "0.56.2",
                 traits: uiFoundationTraits,
             ),
         ),
 
+        // The coordinators of both platforms.
         .package(
             remote: .package(
-                url: "https://github.com/MxIris-Library-Forks/XCoordinator",
-                from: "3.0.0-beta.1",
-            ),
-        ),
-
-        .package(
-            remote: .package(
-                url: "https://github.com/Mx-Iris/CocoaCoordinator",
-                from: "0.5.0",
+                url: "https://github.com/Mx-Iris/swift-coordinator",
+                from: "0.1.0",
             ),
         ),
         
+        // UIKitPlus's types carry the `UI` prefix from 0.29.0 on, and `NSIconRuntimeObjectIconRenderer.swift`
+        // names them by it, so the iOS build needs that release or a later one.
         .package(
             remote: .package(
                 url: "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
-                from: "0.26.0",
+                from: "0.30.0",
+            ),
+        ),
+
+        // The IDE window shell this app's was taken out into. RuntimeViewerAppCore uses its models
+        // (IDEKitCore) on every platform; the views and control adapters (IDEKit) are macOS only.
+        // 0.1.2 is the first release whose filter field adapter leaves the field its typing pause: before
+        // it, the sidebar lists, Find's results and the reports filtered at every key. 0.1.1 was the first
+        // that declares the platforms besides macOS: without them IDEKitCore is built for iOS 12 and does
+        // not compile.
+        .package(
+            local: .package(
+                path: MxIrisStudioWorkspace.personalLibraryMacOSDirectory.libraryPath("IDEKit"),
+                isRelative: true,
+            ),
+            remote: .package(
+                url: "https://github.com/Mx-Iris/IDEKit",
+                from: "0.1.2",
             ),
         ),
 
@@ -316,6 +361,37 @@ let package = Package(
             ),
         ),
 
+        // LookInsideServer, the in-app server the LookInside UI inspector connects to. No target
+        // here depends on it: the macOS app, the iOS app and its jailbroken variant link the
+        // `LookInsideServer` product themselves, so that their Release settings can leave it out
+        // through EXCLUDED_SOURCE_FILE_NAMES — a dependency reached through one of this package's
+        // products could not be excluded per configuration. The visionOS app does not link it: the
+        // release has no visionOS build.
+        // It is declared here rather than in the Xcode project because only a manifest can prefer
+        // a local checkout and fall back to the release: the LookInside monorepo's override, which
+        // builds the server from source under the release package's identity, whenever it exists
+        // on this Mac, without USING_LOCAL_DEPENDENCIES. The monorepo is reached through the
+        // `.worktrees/LookInside-MonoRepo` link beside this checkout, which points at a worktree of
+        // the monorepo kept for RuntimeViewer, not at its main checkout, as the Local workspace
+        // reaches MachOSwiftSection's `next` worktree: Xcode opens a local package in one workspace
+        // at a time, by its real directory, and LookInside.xcworkspace opens the override and
+        // LookInside-Server, which the override's manifest names relative to itself
+        // (Documentations/Guides/LocalDependencies.md).
+        // A lock file resolved with it drops the LookInside-Release pin. The Tuist workspace
+        // declares the release itself (Tuist/Package.swift): there this package is not a root, and
+        // SwiftPM does not resolve a dependency no target of a non-root package uses.
+        .package(
+            local: .package(
+                path: "../../LookInside-MonoRepo/LocalOverrides/LookInside-Release",
+                isRelative: true,
+                isEnabled: true,
+            ),
+            remote: .package(
+                url: "https://github.com/LookInsideApp/LookInside-Release",
+                from: "1.0.1",
+            ),
+        ),
+
         .package(
             url: "https://github.com/SnapKit/SnapKit",
             from: "6.0.0",
@@ -405,10 +481,10 @@ let package = Package(
                 .product(name: "RxEnumKit", package: "RxEnumKit"),
                 .product(name: "RxConcurrency", package: "RxConcurrency"),
                 .product(name: "DifferenceKit", package: "DifferenceKit"),
-                .product(name: "XCoordinator", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
-                .product(name: "XCoordinatorRx", package: "XCoordinator", condition: .when(platforms: uikitPlatforms)),
-                .product(name: "CocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
-                .product(name: "RxCocoaCoordinator", package: "CocoaCoordinator", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "SwiftCoordinator", package: "swift-coordinator"),
+                .product(name: "RxCoordinator", package: "swift-coordinator"),
+                .product(name: "AppKitCoordinator", package: "swift-coordinator", condition: .when(platforms: appkitPlatforms)),
+                .product(name: "UIKitCoordinator", package: "swift-coordinator", condition: .when(platforms: uikitPlatforms)),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
                 .product(name: "SwiftNavigation", package: "swift-navigation"),
@@ -423,6 +499,7 @@ let package = Package(
                 .product(name: "UIFoundationToolbox", package: "UIFoundation"),
                 .product(name: "SnapKit", package: "SnapKit"),
                 .product(name: "SFSymbols", package: "SFSymbols"),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "LateResponders", package: "LateResponders"),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "RunningApplicationKit", package: "RunningApplicationKit", condition: .when(platforms: appkitPlatforms)),
@@ -452,6 +529,9 @@ let package = Package(
                 // The Indexing page lists the connected engines for the
                 // Always Index rows' engine menus.
                 "RuntimeViewerEngineManagement",
+                // The Search page shows the cross-reference settings only in a
+                // build that has cross references (`RuntimeCrossReferences.isAvailable`).
+                .product(name: "RuntimeViewerCrossReferences", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundationSettings", package: "UIFoundation"),
                 .product(name: "UIFoundationSettingsUI", package: "UIFoundation"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
@@ -498,6 +578,8 @@ let package = Package(
                 .product(name: "MemberwiseInit", package: "swift-memberwise-init-macro"),
                 .product(name: "IfritStatic", package: "Ifrit"),
                 .product(name: "FuzzySearch", package: "fuzzy-search"),
+                // The models of the window shell, no view among them.
+                .product(name: "IDEKitCore", package: "IDEKit"),
             ],
         ),
 
@@ -520,9 +602,10 @@ let package = Package(
                 .product(name: "RuntimeViewerCore", package: "RuntimeViewerCore"),
                 .product(name: "RuntimeViewerCommunication", package: "RuntimeViewerCore"),
                 .product(name: "UIFoundation", package: "UIFoundation"),
+                .product(name: "IDEKit", package: "IDEKit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "AppKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: appkitPlatforms)),
-                // UIKitPlus is AppKitPlus built for UIKit, with the same type names: the object icons'
-                // NSIcon on iOS and visionOS.
+                // UIKitPlus is AppKitPlus built for UIKit, its types under the `UI` prefix: the object icons'
+                // `UIIcon` on iOS and visionOS.
                 .product(name: "UIKitPlus", package: "AppKitPlus-Release", condition: .when(platforms: uikitPlusPlatforms)),
                 .product(name: "OnBoardingKit", package: "swift-onboardingkit", condition: .when(platforms: appkitPlatforms)),
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),

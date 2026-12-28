@@ -218,32 +218,94 @@ extension CPlusPlusObjectTreeBuilder {
         /// with the specializations of each class template gathered under one
         /// `.cPlusPlus(.classTemplate)` object named after the template.
         func childObjects(path: [String], imagePath: String) -> [RuntimeObject] {
-            var objects: [RuntimeObject] = []
-            var specializationsByTemplateName: [String: [RuntimeObject]] = [:]
-            for child in children.values {
-                guard let object = child.object(parentPath: path, imagePath: imagePath) else { continue }
-                if let templateName = child.specializedTemplateName {
-                    specializationsByTemplateName[templateName, default: []].append(object)
-                } else {
-                    objects.append(object)
-                }
+            let entries = children.values.compactMap { child -> LevelEntry? in
+                guard let object = child.object(parentPath: path, imagePath: imagePath) else { return nil }
+                return LevelEntry(object: object, specializedTemplateName: child.specializedTemplateName)
             }
-            for (templateName, specializations) in specializationsByTemplateName {
-                // A sibling already has the template's name: no node, so that
-                // no two objects share one.
-                guard children[templateName] == nil else {
-                    objects.append(contentsOf: specializations)
-                    continue
-                }
-                objects.append(RuntimeObject(
-                    name: (path + [templateName]).joined(separator: "::"),
-                    displayName: templateName,
-                    kind: .cPlusPlus(.classTemplate),
-                    imagePath: imagePath,
-                    children: specializations.sorted()
-                ))
-            }
-            return objects.sorted()
+            return CPlusPlusObjectTreeBuilder.gatheringSpecializations(
+                of: entries,
+                siblingComponents: Set(children.keys),
+                path: path,
+                imagePath: imagePath
+            )
         }
+    }
+
+    /// An object of one level of the tree, before the specializations are
+    /// gathered under their templates.
+    private struct LevelEntry {
+        var object: RuntimeObject
+        /// The class template the object is a specialization of; `nil` for
+        /// any other object.
+        var specializedTemplateName: String?
+    }
+
+    /// One level of the tree, `path` being the scope it is in: the entries'
+    /// objects, with the specializations of each class template gathered
+    /// under one `.cPlusPlus(.classTemplate)` object named after the template
+    /// — unless one of `siblingComponents`, the level's components, already
+    /// has the template's name, so that no two objects share one — sorted.
+    private static func gatheringSpecializations(of entries: [LevelEntry], siblingComponents: Set<String>, path: [String], imagePath: String) -> [RuntimeObject] {
+        var objects: [RuntimeObject] = []
+        var specializationsByTemplateName: [String: [RuntimeObject]] = [:]
+        for entry in entries {
+            if let templateName = entry.specializedTemplateName {
+                specializationsByTemplateName[templateName, default: []].append(entry.object)
+            } else {
+                objects.append(entry.object)
+            }
+        }
+        for (templateName, specializations) in specializationsByTemplateName {
+            guard !siblingComponents.contains(templateName) else {
+                objects.append(contentsOf: specializations)
+                continue
+            }
+            objects.append(RuntimeObject(
+                name: (path + [templateName]).joined(separator: "::"),
+                displayName: templateName,
+                kind: .cPlusPlus(.classTemplate),
+                imagePath: imagePath,
+                children: specializations.sorted()
+            ))
+        }
+        return objects.sorted()
+    }
+}
+
+extension CPlusPlusObjectTreeBuilder {
+    /// `objects`, the top level of a tree ``objects(globalScope:classes:)``
+    /// made, with `classes` added to it as classes of their own, each named by
+    /// its one component (a class with a longer path is left out): what the
+    /// C++ section lists of the records the Objective-C type encodings define
+    /// and no class of the image claims (`CPlusPlusEncodedRecordClaim`).
+    ///
+    /// The specializations among them are gathered under their template by
+    /// the rules the tree was built with: into the level's template node of
+    /// that name when it has one, under a new one otherwise, and under none
+    /// when another object of the level has the template's name. A class
+    /// whose name an object of the level already has is left out too, so that
+    /// no two objects share a name.
+    static func addingTopLevelClasses(_ classes: [ClassName], to objects: [RuntimeObject], imagePath: String) -> [RuntimeObject] {
+        var entries: [LevelEntry] = []
+        var siblingComponents: Set<String> = []
+        for object in objects {
+            if object.kind == .cPlusPlus(.classTemplate) {
+                entries.append(contentsOf: object.children.map { LevelEntry(object: $0, specializedTemplateName: object.displayName) })
+            } else {
+                entries.append(LevelEntry(object: object, specializedTemplateName: nil))
+                siblingComponents.insert(object.name)
+            }
+        }
+        var takenNames = Set(entries.map(\.object.name))
+        for className in classes {
+            guard className.path.count == 1, let component = className.path.first, takenNames.insert(component).inserted else { continue }
+            let specializedTemplateName = !className.baseName.isEmpty && className.baseName != component ? className.baseName : nil
+            entries.append(LevelEntry(
+                object: RuntimeObject(name: component, displayName: component, kind: .cPlusPlus(.class), imagePath: imagePath, children: []),
+                specializedTemplateName: specializedTemplateName
+            ))
+            siblingComponents.insert(component)
+        }
+        return gatheringSpecializations(of: entries, siblingComponents: siblingComponents, path: [], imagePath: imagePath)
     }
 }

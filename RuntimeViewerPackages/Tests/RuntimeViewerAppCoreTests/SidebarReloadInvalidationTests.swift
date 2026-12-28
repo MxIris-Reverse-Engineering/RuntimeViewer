@@ -28,12 +28,15 @@ struct SidebarReloadInvalidationTests {
     func failedReloadDropsThePreviousLoadsObjectList() async throws {
         try await withSharedLocalEngineLock {
             let router = MockRouter<SidebarRuntimeObjectRoute>()
-            let viewModel = FailableSeededListViewModel(
-                seededRuntimeObjects: Self.makeSeededRuntimeObjects(),
-                imageNode: try await makeLoadedImageNode(),
-                documentState: DocumentState(),
-                router: router
-            )
+            let imageNode = try await makeLoadedImageNode()
+            let viewModel = ViewModelTestEnvironment().make {
+                FailableSeededListViewModel(
+                    seededRuntimeObjects: Self.makeSeededRuntimeObjects(),
+                    imageNode: imageNode,
+                    documentState: DocumentState(),
+                    router: router
+                )
+            }
 
             let loaded = try await pollUntil(timeout: .seconds(30)) {
                 viewModel.loadState == .loaded && !viewModel.nodes.isEmpty
@@ -58,12 +61,15 @@ struct SidebarReloadInvalidationTests {
     func notLoadedReloadDropsThePreviousLoadsObjectList() async throws {
         try await withSharedLocalEngineLock {
             let router = MockRouter<SidebarRuntimeObjectRoute>()
-            let viewModel = FailableSeededListViewModel(
-                seededRuntimeObjects: Self.makeSeededRuntimeObjects(),
-                imageNode: try await makeLoadedImageNode(),
-                documentState: DocumentState(),
-                router: router
-            )
+            let imageNode = try await makeLoadedImageNode()
+            let viewModel = ViewModelTestEnvironment().make {
+                FailableSeededListViewModel(
+                    seededRuntimeObjects: Self.makeSeededRuntimeObjects(),
+                    imageNode: imageNode,
+                    documentState: DocumentState(),
+                    router: router
+                )
+            }
 
             let loaded = try await pollUntil(timeout: .seconds(30)) {
                 viewModel.loadState == .loaded && !viewModel.nodes.isEmpty

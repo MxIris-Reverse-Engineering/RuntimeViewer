@@ -17,8 +17,8 @@ struct FindRecentQueriesAttributedTitleTests {
         let query = FindQuery(term: FindQueryTerm(components: [.text("build "), .pattern(digits)]))
         let font = NSFont.menuFont(ofSize: 10)
         let attributedTitle = FindRecentQueries.attributedTitle(for: query, font: font)
-        #expect(attributedTitle.string == "In Indexed Images, text containing “build \u{FFFC}”, ignore case")
-        #expect(FindRecentQueries.title(for: query) == "In Indexed Images, text containing “build ”, ignore case")
+        #expect(attributedTitle.string == "In Searchable Images, text containing “build \u{FFFC}”, ignore case")
+        #expect(FindRecentQueries.title(for: query) == "In Searchable Images, text containing “build ”, ignore case")
 
         var attachmentCount = 0
         attributedTitle.enumerateAttribute(.attachment, in: NSRange(location: 0, length: attributedTitle.length)) { attachment, _, _ in

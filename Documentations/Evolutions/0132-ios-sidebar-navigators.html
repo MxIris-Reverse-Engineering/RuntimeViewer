@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0132 - iOS 侧栏的书签、Find 与 Report 导航器</title>
+<style>
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   Copy this whole <style> block verbatim. Page-specific rules, if any, go only
+   in the marked block at the end. Must render in WebKit (Safari, Xcode preview,
+   Quick Look): no JavaScript, no external resources. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+/* ===== Page-specific styles (only for elements the shared style lacks, e.g. UI mockups) ===== */
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0132</span></p>
+  <h1><span class="proposal-number">0132</span> iOS 侧栏的书签、Find 与 Report 导航器</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-15</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>0132-ios-sidebar-navigators.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#interface">界面原型图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#results">实测结果</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>iOS、越狱版与 visionOS 的侧栏顶部多一个导航器分段控件，和 Mac 一样分四页：镜像（或对象）列表、书签、Find、Report。书签可以从镜像行与对象行的长按菜单加入，在书签页用长按菜单上移、下移与移除。Find 与 Mac 全套一致：文本、正则与成员查找，交叉引用（Callers、Callees、Type References），范围选择，最近查询，结果过滤；对象菜单里的 Find Type References 在 iOS 上也有了。Report 列出 engine 的后台索引、语料构建与交叉引用准备，可取消、推出、清空历史。设置里多出 Indexing 与 Search 两页。Mac 版不变。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">已实现，等你看过再收尾</p>
+    <ol>
+      <li>四个导航器的切换、书签的加入与上移下移、Find 的查询与结果、Report 的取消与推出都要手指操作才看得到，请在模拟器或真机上看一遍。</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 520" role="img" aria-label="Architecture">
+    <rect class="group" x="10" y="10" width="480" height="250" rx="10"/>
+    <text class="group-label" x="22" y="30">RuntimeViewerAppCore</text>
+    <rect class="box-changed" x="25" y="42" width="450" height="30" rx="6"/><text x="35" y="62">SidebarRoutes: two level routes on every platform</text>
+    <rect class="box-changed" x="25" y="78" width="450" height="30" rx="6"/><text x="35" y="98">SidebarRootViewModel: image actions on iOS</text>
+    <rect class="box-changed" x="25" y="114" width="450" height="30" rx="6"/><text x="35" y="134">RuntimeObjectAction: keeps Find Type References</text>
+    <rect class="box-changed" x="25" y="150" width="450" height="30" rx="6"/><text x="35" y="170">SelectionRoute.selectAtRoot(_, highlighting:)</text>
+    <rect class="box-changed" x="25" y="186" width="450" height="30" rx="6"/><text x="35" y="206">FindViewModel + resultClickedInCollapsedColumn</text>
+    <rect class="box-changed" x="25" y="222" width="450" height="30" rx="6"/><text x="35" y="242">ReportGroupWork: engine icon everywhere</text>
+
+    <rect class="group" x="510" y="10" width="480" height="250" rx="10"/>
+    <text class="group-label" x="522" y="30">RuntimeViewerAppUI · RuntimeViewerUI · SettingsUI</text>
+    <rect class="box-added" x="525" y="42" width="450" height="30" rx="6"/><text x="535" y="62">RuntimeEngineSymbol (iOS family)</text>
+    <rect class="box-changed" x="525" y="78" width="450" height="30" rx="6"/><text x="535" y="98">IconDescriptor+Image: UIKit draws engines</text>
+    <rect class="box-changed" x="525" y="114" width="450" height="30" rx="6"/><text x="535" y="134">FindResultCellStyle, RowText .findResult on UIKit</text>
+    <rect class="box-added" x="525" y="150" width="450" height="30" rx="6"/><text x="535" y="170">FindResultsPresentation+CollectionView, menus (UIKit)</text>
+    <rect class="box-added" x="525" y="186" width="450" height="30" rx="6"/><text x="535" y="206">FindMenus (UIKit): mode path, scope, recents</text>
+    <rect class="box-added" x="525" y="222" width="220" height="30" rx="6"/><text x="535" y="242">UIKit/NavigatorSwitcherView</text>
+    <rect class="box-changed" x="755" y="222" width="220" height="30" rx="6"/><text x="765" y="242">Indexing + Search pages</text>
+
+    <rect class="group" x="10" y="280" width="980" height="230" rx="10"/>
+    <text class="group-label" x="22" y="300">RuntimeViewerUsingUIKit</text>
+    <rect class="box-changed" x="25" y="312" width="220" height="44" rx="6"/><text x="35" y="330">SidebarCoordinator</text><text class="caption" x="35" y="347">pushes level containers</text>
+    <rect class="box-added" x="275" y="312" width="220" height="44" rx="6"/><text x="285" y="330">SidebarRootCoordinator</text><text class="caption" x="285" y="347">SidebarRootRoute</text>
+    <rect class="box-added" x="275" y="364" width="220" height="44" rx="6"/><text x="285" y="382">SidebarRuntimeObjectCoordinator</text><text class="caption" x="285" y="399">SidebarRuntimeObjectRoute</text>
+    <rect class="box-added" x="525" y="312" width="250" height="96" rx="6"/><text x="535" y="330">SidebarNavigatorViewController</text><text class="caption" x="535" y="347">switcher + one of four pages</text>
+    <rect class="box-added" x="790" y="312" width="190" height="30" rx="6"/><text x="800" y="332">Bookmark pages (2)</text>
+    <rect class="box-added" x="790" y="348" width="190" height="30" rx="6"/><text x="800" y="368">FindViewController</text>
+    <rect class="box-added" x="790" y="384" width="190" height="30" rx="6"/><text x="800" y="404">ReportViewController</text>
+    <rect class="box-added" x="790" y="420" width="190" height="30" rx="6"/><text x="800" y="440">FindScopeChooser…</text>
+    <rect class="box-changed" x="25" y="420" width="220" height="44" rx="6"/><text x="35" y="438">MainCoordinator</text><text class="caption" x="35" y="455">follows showResultsRequested</text>
+    <path class="arrow" d="M 245 334 L 275 334"/>
+    <path class="arrow" d="M 245 340 L 275 386"/>
+    <path class="arrow" d="M 495 334 L 525 340"/>
+    <path class="arrow" d="M 495 386 L 525 380"/>
+    <path class="arrow" d="M 775 360 L 790 330"/>
+    <path class="arrow" d="M 775 360 L 790 363"/>
+    <path class="arrow" d="M 775 360 L 790 399"/>
+    <path class="arrow arrow-weak" d="M 135 420 L 135 356"/>
+  </svg>
+  </div>
+  <p class="figure-caption">两层侧栏各由一个协调器管四页，路由就是 Mac 的两个枚举；容器与页面都在 iOS target，画值的部分在 AppUI。</p>
+<pre><code>ContentSourceEditorViewController (menu: Find Type References)
+  -&gt; ContentTextViewModel.perform(.findTypeReferences, on: object)
+  -&gt; documentState.findSession.runCrossReferenceCommand(request)
+       -&gt; FindSession updates query + results          -&gt; FindViewModel.Output (both levels)
+       -&gt; FindSession.showResultsRequested
+  -&gt; MainCoordinator: rootViewController.show(.primary)        (collapsed: back to the sidebar, history kept)
+                      sidebarCoordinator.trigger(.showFindResults)
+  -&gt; SidebarCoordinator -&gt; top level coordinator .findResults
+  -&gt; SidebarNavigatorViewController.select(index: 2)</code></pre>
+  <p class="figure-caption">内容区选 Find Type References 到侧栏显示结果的数据流。</p>
+</section>
+
+<section id="interface">
+  <h2>界面原型图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure figure-narrow">
+  <svg viewBox="0 0 640 470" role="img" aria-label="Find page wireframe">
+    <rect class="group" x="10" y="10" width="620" height="450" rx="10"/>
+    <text class="group-label" x="22" y="30">SidebarNavigatorViewController (object level, Find page)</text>
+    <rect class="box-kept" x="25" y="42" width="590" height="34" rx="6"/><text x="35" y="64">UINavigationBar   ‹   UIKitCore</text>
+    <rect class="box-added" x="25" y="84" width="590" height="40" rx="6"/><text x="35" y="102">NavigatorSwitcherView — UISegmentedControl, 16 pt from each side</text><text class="caption" x="35" y="117">list │ bookmark │ magnifyingglass (selected: tint fill, white) │ report •</text>
+    <rect class="box-added" x="25" y="132" width="590" height="316" rx="6"/><text x="35" y="150">FindViewController&lt;SidebarRuntimeObjectRoute&gt;</text><text class="caption" x="35" y="165">UIKitViewController&lt;FindViewModel&gt;</text>
+    <rect class="box-added" x="40" y="174" width="560" height="30" rx="6"/><text x="50" y="194">[Find ▾] › [Call Hierarchy ▾] › [Callers ▾]   (UIButton menus)</text>
+    <rect class="box-added" x="40" y="210" width="300" height="28" rx="6"/><text x="50" y="229">In Searchable Images ▾</text>
+    <rect class="box-added" x="350" y="210" width="60" height="28" rx="6"/><text x="365" y="229">Aa</text>
+    <rect class="box-added" x="40" y="244" width="560" height="30" rx="15"/><text x="50" y="264">🔍▾  -[UIView layoutSubviews]   (progress)</text>
+    <text class="caption" x="45" y="290">12 callers in 3 images (summary)</text>
+    <rect class="box-added" x="40" y="298" width="560" height="28" rx="6"/><text x="50" y="317">NavigatorFilterField — filter symbol, Filter</text>
+    <rect class="box-added" x="40" y="334" width="560" height="104" rx="6"/><text x="50" y="352">UICollectionView (list, outline)</text>
+    <text class="caption" x="60" y="372">▾ UIKitCore</text>
+    <text class="caption" x="76" y="390">▾ C UIViewController</text>
+    <text class="caption" x="92" y="408">M -viewDidLayoutSubviews   [UIView layoutSubviews]</text>
+    <text class="caption" x="60" y="428">tap → open (iPad) / replace history (iPhone) · long press → Find…, Open in New Tab, Copy</text>
+  </svg>
+  </div>
+  <pre><code>  SidebarNavigationController : UINavigationController
+~   SidebarCoordinator (NavigationCoordinator&lt;SidebarRoute&gt;)  pushes level containers
++   SidebarNavigatorViewController : UIViewController         owned by SidebarRootCoordinator / SidebarRuntimeObjectCoordinator
++     NavigatorSwitcherView : UIView
++       UISegmentedControl                                    valueChanged -&gt; coordinator route
++       UIActivityIndicatorView (one per segment)             activity mark: documentState.reportActivity; hidden from VoiceOver
++     (child, one of four)
+        SidebarRootViewController&lt;SidebarRootDirectoryViewModel&gt;          ~ long-press menu + Add to Bookmarks
++       SidebarRootBookmarkViewController                     row menu: Move Up / Move Down -&gt; moveBookmark, Remove -&gt; removeBookmark
+        SidebarRuntimeObjectViewController&lt;SidebarRuntimeObjectListViewModel&gt;   ~ menu + Add to Bookmarks
+~         filterField : NavigatorFilterField                  was UISearchBar; -&gt; filter
++       SidebarRuntimeObjectBookmarkViewController            flat list in stored order; same row menu
++       FindViewController&lt;Route&gt; : UIKitViewController&lt;FindViewModel&lt;Route&gt;&gt;
++         modePathButtons : [UIButton] (menu each)            FindMenus.modePathMenu -&gt; modePathChoiceSelected
++         scopeButton, caseSensitiveButton, memberKindButton  menus / toggles
++         queryField : UISearchTextField                      return -&gt; searchCommitted; magnifier menu -&gt; recents
++         summaryLabel, filterField : NavigatorFilterField, runtimeCallsButton
++         resultsView : UICollectionView (list, outline)      diffable &lt;Int, FindResultNode&gt;; delegate: FindViewController
++           UICollectionViewListCell                          content configuration: RowText(.findResult) + icon
++       ReportViewController&lt;Route&gt; : UIKitViewController&lt;ReportViewModel&lt;Route&gt;&gt;
++         filterField : NavigatorFilterField, moreButton (menu)   showsOnlyInProgress, cancelAll, clearHistory
++         reportsView : UICollectionView (list, outline)      diffable &lt;Int, ReportNode&gt;
++           ReportCell : UICollectionViewListCell             appearance; accessories: spinner, cancel, eject, disclosure
++   FindScopeChooserViewController&lt;Route&gt; (form sheet)        FindScopeChooserViewModel; rows: FindScopeImageCell follows status</code></pre>
+  <p class="figure-caption">Find 页的线框图（iPhone，对象层，Callers 模式有结果）与整个侧栏的层级树。Report 页在同一容器的第四段下：过滤框、「…」菜单与大纲列表。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td><code>AppCore/Sidebar/SidebarRoutes.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>两个层级路由对所有平台，去掉 iOS 的别名</td><td>Find 与 Report 的 ViewModel 要它们</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/Sidebar/Root/SidebarRootViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>镜像命令放开；<code>imageActionsInIOSFamilyWindow(for:)</code></td><td>镜像行长按菜单</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/ContextMenus/RuntimeObjectAction.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>单栏命令保留 Find Type References</td><td>iOS 有 Find 了</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/EditorArea/SelectionRoute.swift</code>、<code>Document/DocumentState.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>.selectAtRoot(_, highlighting:)</code></td><td>iPhone 点结果也滚到命中处</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/Find/FindViewModel.swift</code></td><td><span class="tag tag-changed">修改</span></td><td><code>resultClickedInCollapsedColumn</code></td><td>折叠规则</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppCore/Reports/ReportGroupWork.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>所有平台给引擎图标</td><td>iOS 的分组行</td><td class="numeric">1</td></tr>
+      <tr><td><code>AppUI/Engine/RuntimeEngineSymbol.swift</code> 与图标绘制</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>按来源、主机、系统与型号选系统符号，UIKit 画出；Mac 不用</td><td>iOS 画引擎图标</td><td class="numeric">2</td></tr>
+      <tr><td><code>AppUI/Find/…</code>（单元格样式、结果呈现、<code>FindMenus</code>）、<code>ContextMenus/RuntimeImageAction+Menu.swift</code>（从 Mac 搬来）</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>UIKit 版</td><td>Find 页</td><td class="numeric">2</td></tr>
+      <tr><td><code>RuntimeViewerUI/UIKit/NavigatorSwitcherView.swift</code></td><td><span class="tag tag-added">新增</span></td><td>包一个分段控件：选中段填 tint 色、换填充符号，某段的活动标记</td><td>通用视图</td><td class="numeric">3</td></tr>
+      <tr><td><code>RuntimeViewerUI/UIKit/NavigatorFilterField.swift</code></td><td><span class="tag tag-added">新增</span></td><td><code>UISearchTextField</code> 子类：Filter 占位与过滤符号</td><td>三个导航器的过滤框长一个样</td><td class="numeric">3</td></tr>
+      <tr><td><code>iOS/Sidebar/SidebarNavigatorViewController.swift</code>、两个层级协调器、<code>SidebarCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>导航器容器与两层协调器</td><td>四页切换</td><td class="numeric">4</td></tr>
+      <tr><td><code>iOS/Sidebar/</code> 两个列表页与两个书签页</td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>加入；长按菜单上移、下移、移除；对象书签页平铺；对象页过滤框换 <code>NavigatorFilterField</code>，列表去掉四边缩进，两张列表滚到屏幕底</td><td>书签；与 Find、Report 的过滤框和边距一致</td><td class="numeric">5</td></tr>
+      <tr><td><code>iOS/Find/</code>（页面、范围选择）、<code>Main/MainCoordinator.swift</code></td><td><span class="tag tag-added">新增</span> <span class="tag tag-changed">修改</span></td><td>Find 页与显示结果</td><td>Find</td><td class="numeric">6–7</td></tr>
+      <tr><td><code>iOS/Reports/ReportViewController.swift</code>、<code>ReportCell</code></td><td><span class="tag tag-added">新增</span></td><td>Report 页与行</td><td>Report</td><td class="numeric">8</td></tr>
+      <tr><td><code>SettingsUI/Components/SearchSettingsView.swift</code>、<code>IndexingSettingsView.swift</code>、<code>SettingsViewController.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>两页上 iOS，派生数据一节只在 macOS</td><td>Report 指向这两页</td><td class="numeric">9</td></tr>
+      <tr><td><code>RuntimeViewerUsingUIKit/AGENTS.md</code>、愿景与索引</td><td><span class="tag tag-changed">修改</span></td><td>新增 Sidebar navigators 一节等</td><td>文档与代码同批</td><td class="numeric">10</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <details open>
+    <summary>导航器切换与书签</summary>
+    <div class="details-body">
+      <ul>
+        <li>两层侧栏页都换成导航器容器：导航栏下一个四段的分段控件，左右各缩进 16 点，图标与 Mac 相同；选中段整块填 tint 色、图标换填充版并变白，与 Mac 选中段填强调色一致；当前页从控件下方 8 点开始。Report 那一段在有工作时带活动标记，VoiceOver 读作「Report, In Progress」。</li>
+        <li>镜像列表与对象列表都横跨整页、滚到屏幕底边；三个导航器的过滤框是同一个 <code>NavigatorFilterField</code>（紧凑的 <code>UISearchTextField</code>，过滤符号），与列表同用 16 点边距。</li>
+        <li>每层一个协调器，路由就是 Mac 的 <code>SidebarRootRoute</code> / <code>SidebarRuntimeObjectRoute</code>；只在 Mac 有界面的路由在 iOS 上不做事。原侧栏协调器照旧管两层的推入与退出，<code>.showFind</code> / <code>.showFindResults</code> / <code>.showReports</code> 交给栈顶那层。</li>
+        <li>书签：镜像行（今天没有长按菜单，这次加上：Open、Find in Image、三种 Copy）与对象行的长按菜单加「Add to Bookmarks」；书签行的长按菜单里上移、下移（列表没在过滤时）与移除，对象书签页按存储顺序平铺；空时「No Bookmarks」。不做拖动与左滑：两张列表经 RxCocoa 的适配器绑定，数据源归适配器。</li>
+      </ul>
+    </div>
+  </details>
+  <details open>
+    <summary>Find</summary>
+    <div class="details-body">
+      <ul>
+        <li>从上到下：模式路径（每段一个带下拉菜单的按钮，<code>FindMenus</code>）、范围按钮 / 大小写 / 成员种类、查询框（回车提交，放大镜菜单是最近查询与 Clear Recents）、摘要、结果过滤框（Callees 时旁边多 Show Runtime Calls）、结果大纲。查询框、摘要与过滤框叠成一列，左右缩进 16 点，两个框同高同样式，过滤框左边是过滤符号。</li>
+        <li>点结果看分栏：展开时记进历史；折叠时换掉历史并带出内容，返回回到结果。两种都滚到命中处并闪一下。</li>
+        <li>长按结果：这一行能做的交叉引用、Open in New Tab、Copy。Find Type References 回到对象菜单，选它时侧栏切到 Find 页（iPhone 上退回侧栏）。Find in Image 设好范围并切到 Find 页。</li>
+        <li>不做 find pattern：最近查询里含 pattern 的照样列出，框里把 pattern 写成 <code>‹名字›</code>，原样回车照原查询搜。</li>
+      </ul>
+    </div>
+  </details>
+  <details open>
+    <summary>Report 与设置</summary>
+    <div class="details-body">
+      <ul>
+        <li>大纲列表：engine 分组、各类工作、批次与镜像；进度、取消、推出（显示占用）；点「Turned off in Settings」打开设置；过滤框加「…」菜单（Only Show Work in Progress、Cancel All、Clear History）；空时「No Reports」；只在屏幕上时建树。</li>
+        <li>引擎分组行按来源画系统符号：本机是设备符号，局域网设备按系统与型号（iPad 按型号认），附加进程与文件各有通用符号。</li>
+        <li>设置加 Indexing 与 Search 两页；Indexing 的派生数据一节只在 macOS。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>非目标</summary>
+    <div class="details-body">
+      <ul>
+        <li>Filter Scope；iOS 上 Find 语料的派生数据；find pattern（要先把 pattern 框移植进 UIKitPlus）。</li>
+        <li>把 iOS 的过滤框统一换成 UIKitPlus 的 token 框；附加进程的 App 图标与镜像来的引擎图标。</li>
+        <li>iPadOS 菜单栏与 Find 的快捷键；Naming Word Cloud 与 Show in Finder。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>新增与改动的接口</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">case</span> selectAtRoot(<span class="token-type">RuntimeObject</span>, highlighting: <span class="token-type">ContentHighlightRequest</span>? = <span class="token-keyword">nil</span>)
+
+<span class="token-keyword">public func</span> imageActionsInIOSFamilyWindow(for node: <span class="token-type">RuntimeImageNode</span>) -&gt; [<span class="token-type">RuntimeImageAction</span>]
+
+<span class="token-macro">@Init</span>(default: <span class="token-type">Signal</span>&lt;<span class="token-type">FindResultNode</span>&gt;.empty())
+<span class="token-keyword">public let</span> resultClickedInCollapsedColumn: <span class="token-type">Signal</span>&lt;<span class="token-type">FindResultNode</span>&gt;
+
+<span class="token-keyword">public enum</span> <span class="token-type">RuntimeEngineSymbol</span> {
+    <span class="token-keyword">public static func</span> symbol(forSource source: <span class="token-type">RuntimeSource</span>, hostIdentifier: <span class="token-type">String</span>,
+        operatingSystemVersion: <span class="token-type">String</span>, modelIdentifier: <span class="token-type">String</span>,
+        localHostIdentifier: <span class="token-type">String</span>, localDeviceSymbol: <span class="token-type">SystemSymbol</span>) -&gt; <span class="token-type">SystemSymbol</span>
+}
+
+<span class="token-keyword">public final class</span> <span class="token-type">NavigatorSwitcherView</span>: <span class="token-type">UIView</span> {
+    <span class="token-keyword">public init</span>(items: [<span class="token-type">Item</span>])
+    <span class="token-keyword">public var</span> selectedIndex: <span class="token-type">Int</span>
+    <span class="token-keyword">public var</span> selectionHandler: ((<span class="token-type">Int</span>) -&gt; <span class="token-type">Void</span>)?
+    <span class="token-keyword">public func</span> setShowsActivity(_ showsActivity: <span class="token-type">Bool</span>, at index: <span class="token-type">Int</span>)
+}
+
+<span class="token-keyword">public final class</span> <span class="token-type">NavigatorFilterField</span>: <span class="token-type">UISearchTextField</span> {
+    <span class="token-keyword">public override init</span>(frame: <span class="token-type">CGRect</span>)
+}
+
+<span class="token-keyword">typealias</span> <span class="token-type">SidebarNavigatorTransition</span> = <span class="token-type">Transition</span>&lt;<span class="token-type">SidebarNavigatorViewController</span>&gt;
+<span class="token-keyword">final class</span> <span class="token-type">SidebarRootCoordinator</span>: <span class="token-type">BaseCoordinator</span>&lt;<span class="token-type">SidebarRootRoute</span>, <span class="token-type">SidebarNavigatorTransition</span>&gt;</code></pre>
+      <p>Find 页点结果时读 <code>splitViewController?.isCollapsed</code>（不在分栏里按折叠算），折叠走 <code>resultClickedInCollapsedColumn</code>，否则 <code>resultClicked</code>，与侧栏对象行同一规则。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>现状与上游</summary>
+    <div class="details-body">
+      <ul>
+        <li>Mac 侧栏两层、各四页，两层的 Find 绑同一个 <code>FindSession</code>；Report 图标跟随 <code>documentState.reportActivity</code>。</li>
+        <li>Find、Report、书签的 ViewModel 都没有平台限定；交叉引用命令 iOS 启动时已装好。挡路的是两个层级路由在 iOS 上是别名，以及 AppUI 里只有 AppKit 版的 Find 绘制与引擎图标。</li>
+        <li>UIKitPlus 有 <code>NSPopUpPathControl</code>、<code>NSFilterTokenField</code>、<code>NSFilterSearchField</code>、<code>NSFilterControlBar</code>，没有 <code>NSFindPatternSearchField</code>；<code>UISearchTextField</code> 的 token 只能在文字前面。</li>
+        <li>Report 能关掉的是后台索引与可搜索接口两类；引擎分组行在 macOS 以外没有图标。</li>
+        <li>iOS 根页的镜像行没有长按菜单，执行镜像命令的代码在 <code>#if os(macOS)</code> 里，命令表在 iOS 上会给出 Show in Finder。</li>
+        <li>iOS 设置只有五页，Search 与 Indexing 两页都在 <code>#if os(macOS)</code> 里。</li>
+        <li><code>.selectAtRoot</code> 不带高亮参数，Find 结果要滚到命中处。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li>侧栏顶部多一个四段的分段控件，原列表下移一行；对象列表换成紧凑过滤框、行与镜像列表一样宽，两张列表滚到屏幕底；镜像行第一次有长按菜单；对象菜单多 Add to Bookmarks 与 Find Type References。</li>
+    <li>新的 Find、Report、书签三页；设置多 Indexing、Search 两页。</li>
+    <li>iPhone 上点 Find 结果换掉当前标签的历史，返回回到结果列表。</li>
+    <li>书签、最近查询等与 Mac 同一套存储键，不需要迁移。最低系统不变。Mac 无变化。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <ol>
+    <li><strong>AppCore：路由放开与几处补充</strong></li>
+    <li><strong>AppUI：UIKit 上画引擎图标、Find 行与菜单</strong></li>
+    <li><strong>RuntimeViewerUI：<code>NavigatorSwitcherView</code> 与 <code>NavigatorFilterField</code></strong></li>
+    <li><strong>iOS：导航器容器与两层协调器</strong></li>
+    <li><strong>iOS：书签</strong></li>
+    <li><strong>iOS：Find 页的查询与结果</strong></li>
+    <li><strong>iOS：范围、交叉引用与显示结果</strong></li>
+    <li><strong>iOS：Report</strong></li>
+    <li><strong>设置：Indexing 与 Search 上 iOS</strong></li>
+    <li><strong>文档</strong></li>
+  </ol>
+  <p>每步的行为清单见原文。每步：包测试，iOS、越狱版、visionOS 与 Mac 各编一遍；第 4–9 步的界面要在模拟器上看，届时另取授权。</p>
+</section>
+
+<section id="results">
+  <h2>实测结果</h2>
+  <ul>
+    <li>iOS、越狱版、visionOS 三个 App 编过；Tuist 的 Mac App 在第 2 轮修复后编过（第 3 轮只改 iOS）。</li>
+    <li>AppCore + AppUI 全量 1239 例：失败的 8 例都是满载时的既有红灯或 10 秒超时，同条件下基线也有，单独跑通过。</li>
+    <li>修复带的测试修前失败、修后通过；两条在去掉对应判断时失败。</li>
+    <li>iPad 模拟器（只启动与截图）：侧栏顶部出现四个导航器图标，镜像列表正常。</li>
+    <li>布局调整后（iPad 横屏与 iPhone 竖屏，深色，这次获准点击）：分段控件、Find 与 Report 的过滤框、对象列表的宽度与底边、标签条都截图核对过；Report 段有工作时读作「Report, In Progress」；iOS、越狱版、visionOS 三个都编过。</li>
+    <li>没验证：书签的加入与排序、Find 的查询与结果、范围选择、Report 的取消与推出、设置两页、iPhone 单栏的返回、iOS 18–25 上的背景、大纲更新时的层级与展开。</li>
+  </ul>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li>iOS 的 find pattern（先移植 <code>NSFindPatternSearchField</code> 进 UIKitPlus）。</li>
+    <li>iOS 上 Find 语料的派生数据。</li>
+    <li>iOS 的过滤框统一换成 <code>NSFilterTokenField</code>。</li>
+    <li>Filter Scope。</li>
+    <li>附加进程的 App 图标与镜像来的引擎图标。</li>
+    <li>iPadOS 菜单栏的 Find 与 Report 菜单项和快捷键。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>23 条，最近一条：用户看过界面后改布局</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-14</td><td>Created as Draft</td><td>iOS 侧栏只有镜像与对象列表，查不了东西、看不到后台工作、不能收藏；Find、Report、书签的 ViewModel 已跨平台，补上 iOS 界面</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>可选工序</td><td>用了做小实验（实验针对同批的标签条那篇，本篇没有要实验的未知）；没用带验收、独立方案对比</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Find 做全套</td><td>用户选定与 Mac 一样全套（文本、正则、成员、交叉引用、范围、最近查询、过滤）；ViewModel 共用，交叉引用命令 iOS 已装好</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>不做 find pattern</td><td>UIKitPlus 没有 pattern 框，<code>UISearchTextField</code> 的 token 只能在文字前面；正确做法是上游移植，另起一篇</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>导航器放在侧栏顶部一排图标</td><td>与 Mac 相同的位置与图标；两层各一个容器，路由用 Mac 的两个枚举</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>iPhone 上点 Find 结果换掉历史</td><td>与 0128 定的侧栏对象行规则一致，返回能回到结果列表；为此 <code>.selectAtRoot</code> 带上高亮参数</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Indexing 与 Search 设置页上 iOS</td><td>Report 的「Turned off in Settings」指向这两页；照 0101「功能在 iOS 上可用才加页」</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>派生数据与 Filter Scope 不在本篇</td><td>派生数据要另定 App 进程内的存放与清理；Filter Scope 用户这次没要</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>Accepted</td><td>用户批准，开始实现（排在标签条那篇之后）；实现在当前会话里做、不带验收，可以启动 agent 自己的模拟器截图（不点击）</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>路由放开挪到第 4 步，Find Type References 挪到第 7 步</td><td>路由放开后 iOS 的侧栏协调器当不了根层 ViewModel 的 router，要与两层协调器同时落地；对象菜单早一步出现 Find Type References 会是一个没反应的命令</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>iOS 的模式路径不用 UIKitPlus 的 <code>NSPopUpPathControl</code></td><td>Mac 的路径适配器用了只在 macOS 有的 cell 类型，UIKitPlus 的委托接口也不同；改为每段一个带下拉菜单的按钮（<code>FindMenus</code>），不动 Mac 的适配器</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td><code>RuntimeEngineSymbol</code> 只给 iOS 用</td><td>Mac 的引擎图标经 CoreTypes 按机型解析，比按来源选符号更准，改它会改变 Mac 的样子；iOS 另用按来源、主机与系统版本选的符号</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>加 <code>FindResultPlacement</code></td><td>Find 与 Inspector 共用的打开函数原来只收 <code>SelectionRoute.Destination</code>，折叠时还要「换掉历史」这一种去处</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 1 步的提交单独编不过 iOS</td><td>镜像命令放开后在 iOS 上调用了 <code>.find</code>，那时侧栏路由在 iOS 上仍是 <code>SidebarRoute</code> 的别名；第 4 步放开路由后恢复。提交已推送，不改写历史</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>书签不做拖动与左滑，改为菜单里的上移、下移、移除</td><td>两张列表经 RxCocoa 的适配器绑定，数据源归适配器，接拖动重排与左滑要换掉绑定；菜单命令用现成的 <code>ListMove</code> 就够</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>结果行不单独建单元格类型</td><td>用系统列表单元格加内容配置画 <code>RowText</code> 的 Find 样式就够，改动地图删掉 <code>FindResultCell</code></td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 1 轮自审后：单栏再点同一条 Find 结果照样带回内容；Report 行的可取消状态在外观发出前更新、单独变化也发出；范围选择行跟随状态；Report 行的展开箭头随子行增减；导航器的活动标记在换切换栏后保留；带 pattern 的查询原样回车照原查询搜；<code>hostID</code> 参数拼全</td><td>审查发现；能在包里测的三处各带先变红的测试，其余在 iOS 页面里，App target 没有测试</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td><code>RuntimeViewerPackages/Sources/AGENTS.md</code> 不改</td><td>它没有把侧栏路由列为平台阻塞，规则本身不变</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>对象视图模型里 <code>.scope</code> / <code>.privateDeclaration</code> 两处去掉平台限定</td><td>路由在所有平台都有了，照 <code>Sources/AGENTS.md</code> 不因只有 Mac 用就加限定；改动地图原写「不动」</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 2 轮自审后：对象书签页改为按存储顺序的平铺列表、空时 No Bookmarks；书签下的子行不给书签命令；Report 的自动展开只做一次、Cancel 按钮不随进度重建；Find 的展开箭头随子行增减；iOS 26 以前容器画背景；局域网 iPad 按型号认；设置页脚按平台分写</td><td>审查发现，见 KnownIssues 的 SN.11–SN.24；分节与重排互斥，Mac 的书签页本就平铺</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>第 3 轮自审后：Report 与根层书签页的空状态在首次打开时显示；最近查询在放大镜菜单里直接展开；Find 与 Report 的大纲改为按最新节点就地重配屏幕上的单元格，不再用普通快照重配；Find 的强调色继承 tint；搜索指示只在搜索时占查询框右侧；提案的接口描述对齐实现</td><td>审查发现，见 KnownIssues 的 SN.25–SN.31；大纲上混用普通快照会不会拍平层级读代码定不了，换成不依赖它的写法</td></tr>
+          <tr><td class="numeric">2026-12-14</td><td>实现完成，待用户看过后收尾</td><td>三轮自审共 31 条，全部已修或已裁决；最后一轮的修复没有复审</td></tr>
+          <tr><td class="numeric">2026-12-15</td><td>用户看过界面后改布局：导航器切换改为分段控件，选中段填 tint 色；三个导航器的过滤框统一为紧凑的 <code>NavigatorFilterField</code>，与列表同用 16 点边距；对象列表去掉四边 15 点缩进，两张列表滚到屏幕底</td><td>一排按钮选中时是实心蓝文件夹，与列表行的图标一样，看着像列表的一行；Mac 这里本是分段控件。Find 页的两个搜索框一高一矮，三页过滤框边距各异。用户选了分段控件与紧凑输入框；对象列表的缩进是早于本提案的旧代码，用户同意一并改</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

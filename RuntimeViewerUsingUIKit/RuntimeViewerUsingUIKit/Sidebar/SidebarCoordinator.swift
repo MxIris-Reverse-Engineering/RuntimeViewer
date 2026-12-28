@@ -35,42 +35,69 @@ class SidebarCoordinator: NavigationCoordinator<SidebarRoute> {
         super.init(rootViewController: .init(nibName: nil, bundle: nil), initialRoute: .root)
     }
 
+    /// The two levels' coordinators while their levels are on the stack: the image list's always, an
+    /// image's while it is open.
+    private var rootCoordinator: SidebarRootCoordinator?
+
+    private weak var runtimeObjectCoordinator: SidebarRuntimeObjectCoordinator?
+
     override func prepareTransition(for route: SidebarRoute) -> SidebarTransition {
         switch route {
         case .root:
-            let viewController = SidebarRootViewController()
-            let viewModel = SidebarRootDirectoryViewModel(documentState: documentState, router: self)
-            viewController.setupBindings(for: viewModel)
+            let rootCoordinator = SidebarRootCoordinator(documentState: documentState)
+            self.rootCoordinator = rootCoordinator
+            let levelViewController = rootCoordinator.rootViewController
             // The gear outermost, the open button beside it.
-            viewController.navigationItem.rightBarButtonItems = [makeSettingsButton(), makeOpenButton()]
+            levelViewController.navigationItem.rightBarButtonItems = [makeSettingsButton(), makeOpenButton()]
             if showsCloseButton {
-                viewController.navigationItem.leftBarButtonItem = makeCloseButton()
+                levelViewController.navigationItem.leftBarButtonItem = makeCloseButton()
             }
-            return .set([viewController], animation: nil)
+            return .set([rootCoordinator], animation: nil)
         // The image list's rows switch the document's image (`SelectionRoute.switchImage`), which
         // the window's `MainCoordinator` hands on as these two.
         case let .clickedNode(clickedNode):
-            let viewController = SidebarRuntimeObjectViewController()
-            let viewModel = SidebarRuntimeObjectListViewModel(imageNode: clickedNode, documentState: documentState, router: self)
-            viewController.setupBindings(for: viewModel)
+            let runtimeObjectCoordinator = SidebarRuntimeObjectCoordinator(documentState: documentState, imageNode: clickedNode)
+            self.runtimeObjectCoordinator = runtimeObjectCoordinator
             // Back, or the swipe, to the image list leaves the image, as the Mac's sidebar Back
-            // does. The state follows the screen here, so the `.back` it sends finds the page gone.
-            viewController.leftNavigationStackHandler = { [documentState] in
+            // does. The state follows the screen here, so the `.back` it sends finds the level gone.
+            runtimeObjectCoordinator.rootViewController.leftNavigationStackHandler = { [documentState] in
                 documentState.selectionRouter.trigger(.switchImage(nil))
             }
-            return .push(viewController, animation: .default)
+            return .push(runtimeObjectCoordinator, animation: .default)
         case .back:
             guard showsObjectList else { return .none() }
             return .popToRoot(animation: .default)
+        // Whichever level is on screen carries the navigators; both bind the same Find session and
+        // the same engine's work, so the search and the Report survive a push or a pop.
+        case .showFind:
+            topLevelTrigger(rootRoute: .find, runtimeObjectRoute: .find)
+            return .none()
+        case .showFindResults:
+            topLevelTrigger(rootRoute: .findResults, runtimeObjectRoute: .findResults)
+            return .none()
+        case .showReports:
+            topLevelTrigger(rootRoute: .reports, runtimeObjectRoute: .reports)
+            return .none()
         default:
             return .none()
         }
     }
 
-    /// Whether an image's object list is on the stack. On a collapsed iPhone the content pages can
-    /// sit above it in the same stack, so it is looked for rather than taken to be the top.
+    /// Sends the route to the level on top of the stack: an image's while one is open, the image list's
+    /// otherwise.
+    private func topLevelTrigger(rootRoute: SidebarRootRoute, runtimeObjectRoute: SidebarRuntimeObjectRoute) {
+        if showsObjectList, let runtimeObjectCoordinator {
+            runtimeObjectCoordinator.trigger(runtimeObjectRoute)
+        } else {
+            rootCoordinator?.trigger(rootRoute)
+        }
+    }
+
+    /// Whether an image's level is on the stack. On a collapsed iPhone the content can sit above it
+    /// in the same stack, so it is looked for rather than taken to be the top.
     private var showsObjectList: Bool {
-        rootViewController.viewControllers.contains { $0 is SidebarRuntimeObjectViewController<SidebarRuntimeObjectListViewModel> }
+        guard let levelViewController = runtimeObjectCoordinator?.rootViewController else { return false }
+        return rootViewController.viewControllers.contains { $0 === levelViewController }
     }
 
     /// The gear at the top of the sidebar's root page, where iOS apps keep

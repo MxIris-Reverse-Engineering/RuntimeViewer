@@ -1,4 +1,5 @@
-#if arch(arm64)
+// The analysis is compiled with the SwiftDisassembler trait only.
+#if SwiftDisassembler && arch(arm64)
 import Testing
 import Foundation
 import RuntimeViewerCore

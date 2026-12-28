@@ -22,8 +22,10 @@ import RuntimeViewerArchitectures
 public final class SpecializationTypePickerCellViewModel: NSObject, @unchecked Sendable {
     public let candidate: RuntimeSpecializationRequest.Candidate
 
-    @RxObserved
-    public private(set) var appearance: RuntimeObjectCellAppearance
+    public let appearance: RuntimeObjectCellAppearance
+
+    /// Never told anything: the appearance is fixed at `init`.
+    public var appearanceObserver = RuntimeObjectCellAppearanceObserver()
 
     public init(candidate: RuntimeSpecializationRequest.Candidate) {
         self.candidate = candidate
@@ -60,6 +62,4 @@ extension RuntimeSpecializationRequest.Candidate.Kind {
 // the table's `rx.items` builder closure per render and never participates
 // in the DifferenceKit diff. See "Lazy cell ViewModels for large data sets"
 // in RuntimeViewerUsingAppKit/AGENTS.md for the rationale.
-extension SpecializationTypePickerCellViewModel: RuntimeObjectCellDisplayable {
-    public var appearanceDriver: Driver<RuntimeObjectCellAppearance> { $appearance.asDriver() }
-}
+extension SpecializationTypePickerCellViewModel: RuntimeObjectCellDisplayable {}

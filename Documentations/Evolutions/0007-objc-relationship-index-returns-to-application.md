@@ -8,6 +8,7 @@
 - **日期**: 2026-08-10
 - **关联提案**: MachOObjCSection [0003 - ObjC 关系反向表移出索引层，归还应用](https://github.com/MxIris-Reverse-Engineering/MachOObjCSection/blob/main/Documentations/Evolutions/0003-objc-relationship-tables-return-to-application.md)
   —— **本提案是它的下游适配**，库侧的设计论证不在此重复
+- **后续**: MachOSwiftSection 的提案 [0126](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/0126-type-relationship-queries.md)（2026-12）把反向表与跨镜像聚合都移进了库，本仓库不再自己建关系表
 - **实现分支 / PR**: `next`（[PR #102](https://github.com/MxIris-Reverse-Engineering/RuntimeViewer/pull/102) 合入 `6cf23b0`）
 
 > **本文按项目约定保持原貌，不回改以符合最终实现。** 下面正文描述的关系索引方案已不是代码的

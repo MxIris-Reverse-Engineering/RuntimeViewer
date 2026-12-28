@@ -3,4 +3,4 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-final class InspectorNavigationController: BaseNavigationController {}
+final class InspectorNavigationController: IDENavigationController {}

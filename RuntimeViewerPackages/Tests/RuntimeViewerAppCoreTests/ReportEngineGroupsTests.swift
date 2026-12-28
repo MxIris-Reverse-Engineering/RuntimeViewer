@@ -153,14 +153,14 @@ struct ReportEngineGroupsTests {
     @Test("the activity of several engines reads as one: every run under way, the newest first, and the run that ended last")
     func activitySnapshotsMerge() {
         let start = Date(timeIntervalSinceReferenceDate: 1000)
-        let olderRun = ActivityReport(kind: .backgroundIndexing, startDate: start)
-        let newerRun = ActivityReport(kind: .searchableInterfaces, startDate: start.addingTimeInterval(10))
-        let earlierEnd = ActivityReport(kind: .crossReferences, startDate: start, completion: .init(outcome: .succeeded, date: start.addingTimeInterval(5)))
-        let laterEnd = ActivityReport(kind: .backgroundIndexing, startDate: start, completion: .init(outcome: .failed, date: start.addingTimeInterval(20)))
+        let olderRun = RuntimeActivityReport(kind: .backgroundIndexing, startDate: start)
+        let newerRun = RuntimeActivityReport(kind: .searchableInterfaces, startDate: start.addingTimeInterval(10))
+        let earlierEnd = RuntimeActivityReport(kind: .crossReferences, startDate: start, completion: .init(outcome: .succeeded, date: start.addingTimeInterval(5)))
+        let laterEnd = RuntimeActivityReport(kind: .backgroundIndexing, startDate: start, completion: .init(outcome: .failed, date: start.addingTimeInterval(20)))
 
-        let merged = ActivityReportsSnapshot.merged([
-            ActivityReportsSnapshot(runningReports: [olderRun], lastCompletedReport: laterEnd),
-            ActivityReportsSnapshot(runningReports: [newerRun], lastCompletedReport: earlierEnd),
+        let merged = RuntimeActivityReportsSnapshot.merged([
+            RuntimeActivityReportsSnapshot(runningReports: [olderRun], lastCompletedReport: laterEnd),
+            RuntimeActivityReportsSnapshot(runningReports: [newerRun], lastCompletedReport: earlierEnd),
         ])
 
         #expect(merged.runningReports == [newerRun, olderRun])

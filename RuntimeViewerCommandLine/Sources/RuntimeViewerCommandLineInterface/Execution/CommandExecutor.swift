@@ -40,36 +40,57 @@ public actor CommandExecutor {
         await sourceResolver.shutdown()
     }
 
+    /// Runs `operation` with a resolved engine, holding any on-demand lease
+    /// (such as the app host's DriverKit, Kernel, or ExclaveKit file-service
+    /// idle timer) until the command finishes — whether it returns, throws, or
+    /// is cancelled.
+    private func withEngine<Result>(
+        for selector: SourceSelector,
+        perform operation: (RuntimeEngine) async throws -> Result
+    ) async throws -> Result {
+        let engine = try await sourceResolver.acquire(selector)
+        do {
+            let result = try await operation(engine)
+            await sourceResolver.release(engine)
+            return result
+        } catch {
+            await sourceResolver.release(engine)
+            throw error
+        }
+    }
+
     private func perform(_ command: Command, progress: ProgressHandler?) async throws -> CommandResult {
         switch command {
         case .listImages(let command):
-            return .imageList(try await listImages(command))
+            return .imageList(try await withEngine(for: command.source) { try await self.listImages(command, engine: $0) })
         case .loadImage(let command):
-            return .imageLoaded(try await loadImage(command))
+            return .imageLoaded(try await withEngine(for: command.source) { try await self.loadImage(command, engine: $0) })
         case .listTypes(let command):
-            return .typeList(try await listTypes(command))
+            return .typeList(try await withEngine(for: command.source) { try await self.listTypes(command, engine: $0) })
         case .searchTypes(let command):
-            return .typeList(try await searchTypes(command))
+            return .typeList(try await withEngine(for: command.source) { try await self.searchTypes(command, engine: $0) })
         case .interface(let command):
-            return .interface(try await interface(command))
+            return .interface(try await withEngine(for: command.source) { try await self.interface(command, engine: $0) })
         case .hierarchy(let command):
-            return .hierarchy(try await hierarchy(command))
+            return .hierarchy(try await withEngine(for: command.source) { try await self.hierarchy(command, engine: $0) })
         case .relationships(let command):
-            return .relationships(try await relationships(command))
+            return .relationships(try await withEngine(for: command.source) { try await self.relationships(command, engine: $0) })
         case .memberAddresses(let command):
-            return .memberAddresses(try await memberAddresses(command))
+            return .memberAddresses(try await withEngine(for: command.source) { try await self.memberAddresses(command, engine: $0) })
         case .specialize(let command):
-            return try await specialize(command)
+            return try await withEngine(for: command.source) { try await self.specialize(command, engine: $0) }
         case .export(let command):
-            return .export(try await export(command, progress: progress))
+            return .export(try await withEngine(for: command.source) { try await self.export(command, progress: progress, engine: $0) })
         case .callers(let command):
-            return .crossReferences(try await crossReferenceFailures { try await callers(command, progress: progress) })
+            return .crossReferences(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.callers(command, progress: progress, engine: $0) } })
         case .callees(let command):
-            return .crossReferences(try await crossReferenceFailures { try await callees(command) })
+            return .crossReferences(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.callees(command, engine: $0) } })
         case .typeReferences(let command):
-            return .crossReferences(try await crossReferenceFailures { try await typeReferences(command, progress: progress) })
+            return .crossReferences(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.typeReferences(command, progress: progress, engine: $0) } })
         case .symbolicate(let command):
-            return .symbolications(try await crossReferenceFailures { try await symbolicate(command) })
+            return .symbolications(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.symbolicate(command, engine: $0) } })
+        case .functions(let command):
+            return .functionList(try await crossReferenceFailures { try await self.withEngine(for: command.source) { try await self.functions(command, engine: $0) } })
         case .listSources(let command):
             return .sources(try await listSources(command))
         case .attach(let command):
@@ -83,8 +104,7 @@ public actor CommandExecutor {
 
     // MARK: - Images
 
-    private func listImages(_ command: ListImagesCommand) async throws -> ImageListResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func listImages(_ command: ListImagesCommand, engine: RuntimeEngine) async throws -> ImageListResult {
         let loaded = await engine.loadedImagePaths
         var paths: [String]
         if command.loadedOnly {
@@ -105,38 +125,54 @@ public actor CommandExecutor {
         })
     }
 
-    private func loadImage(_ command: LoadImageCommand) async throws -> LoadImageResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func loadImage(_ command: LoadImageCommand, engine: RuntimeEngine) async throws -> LoadImageResult {
+        guard !command.imagePath.isEmpty else {
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "Image path cannot be empty. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
+        }
         let resolver = ImageResolver(engine: engine)
-        let path = command.imagePath
+        let path: String
+        if command.imagePath.hasPrefix("/") {
+            path = command.imagePath
+        } else if let resolvedPath = try await resolver.resolveShortName(command.imagePath) {
+            path = resolvedPath
+        } else {
+            throw CommandFailure(
+                code: .imageNotFound,
+                message: "No image matches '\(command.imagePath)'. Pass an absolute path, or a short name of a loaded or system image (see `images`)."
+            )
+        }
         let wasAlreadyLoaded = (try? await engine.isImageLoaded(path: path)) ?? false
         try await resolver.ensureLoaded(path)
-        let objects = try await objects(in: [path], engine: engine).flatMap(\.objects)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects
+        let loadedObjects = try await objects(in: [path], includesCPlusPlusObjects: includesCPlusPlus, engine: engine).flatMap { Self.flattenedForListing($0.objects) }
         return LoadImageResult(
             imagePath: path,
             imageName: ImageResolver.baseName(of: path),
-            objectCount: objects.count,
+            objectCount: loadedObjects.count,
             wasAlreadyLoaded: wasAlreadyLoaded
         )
     }
 
     // MARK: - Types
 
-    private func listTypes(_ command: ListTypesCommand) async throws -> TypeListResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func listTypes(_ command: ListTypesCommand, engine: RuntimeEngine) async throws -> TypeListResult {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(command.image)
-        let collected = try await objects(in: paths, engine: engine)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.kinds.contains(where: \.isCPlusPlus)
+        let collected = try await objects(in: paths, includesCPlusPlusObjects: includesCPlusPlus, engine: engine)
         let types = collected
-            .flatMap(\.objects)
+            .flatMap { Self.flattenedForListing($0.objects) }
             .filter { TypeKindFilter.filters(command.kinds, accept: $0.kind) }
             .map(TypeInfo.init)
         return TypeListResult(imagePaths: collected.map(\.path), types: types)
     }
 
-    private func searchTypes(_ command: SearchTypesCommand) async throws -> TypeListResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func searchTypes(_ command: SearchTypesCommand, engine: RuntimeEngine) async throws -> TypeListResult {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(command.image)
-        let collected = try await objects(in: paths, engine: engine)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.kinds.contains(where: \.isCPlusPlus)
+        let collected = try await objects(in: paths, includesCPlusPlusObjects: includesCPlusPlus, engine: engine)
         let matches: (RuntimeObject) -> Bool
         if command.isRegularExpression {
             let regularExpression: Regex<AnyRegexOutput>
@@ -155,7 +191,7 @@ public actor CommandExecutor {
             }
         }
         let types = collected
-            .flatMap(\.objects)
+            .flatMap { Self.flattenedForListing($0.objects) }
             .filter { TypeKindFilter.filters(command.kinds, accept: $0.kind) && matches($0) }
             .map(TypeInfo.init)
         return TypeListResult(imagePaths: collected.map(\.path), types: types)
@@ -163,22 +199,33 @@ public actor CommandExecutor {
 
     // MARK: - One type
 
-    private func interface(_ command: InterfaceCommand) async throws -> InterfaceResult {
-        let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
-        let interfaceText = try await interfaceText(for: object, options: command.options, engine: engine)
-        return InterfaceResult(typeInfo: TypeInfo(object), interfaceText: interfaceText)
+    /// The interface of every entry the name finds (`findTypeEntries`), in list order: a
+    /// C-imported type's, then the image's own extensions and conformances of it.
+    private func interface(_ command: InterfaceCommand, engine: RuntimeEngine) async throws -> InterfaceResult {
+        let entries = try await findTypeEntries(command.typeName, image: command.image, engine: engine)
+        var interfaceTexts: [String] = []
+        for entry in entries {
+            interfaceTexts.append(try await interfaceText(for: entry, options: command.options, engine: engine))
+        }
+        return InterfaceResult(typeInfo: TypeInfo(entries[0]), interfaceText: Self.joinedInterfaceText(interfaceTexts))
     }
 
-    private func hierarchy(_ command: HierarchyCommand) async throws -> HierarchyResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    /// One entry's text as it is; several entries' texts with a blank line between them.
+    private static func joinedInterfaceText(_ interfaceTexts: [String]) -> String {
+        guard interfaceTexts.count > 1 else { return interfaceTexts.first ?? "" }
+        let joinedText = interfaceTexts
+            .map { $0.trimmingCharacters(in: .newlines) }
+            .joined(separator: "\n\n")
+        return joinedText + "\n"
+    }
+
+    private func hierarchy(_ command: HierarchyCommand, engine: RuntimeEngine) async throws -> HierarchyResult {
         let object = try await findType(command.typeName, image: command.image, engine: engine)
         let hierarchy = try await engine.hierarchy(for: object)
         return HierarchyResult(typeInfo: TypeInfo(object), hierarchy: hierarchy)
     }
 
-    private func relationships(_ command: RelationshipsCommand) async throws -> RelationshipsResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func relationships(_ command: RelationshipsCommand, engine: RuntimeEngine) async throws -> RelationshipsResult {
         let object = try await findType(command.typeName, image: command.image, engine: engine)
         let relationships = try await engine.relationships(for: object)
         return RelationshipsResult(
@@ -188,20 +235,22 @@ public actor CommandExecutor {
         )
     }
 
-    private func memberAddresses(_ command: MemberAddressesCommand) async throws -> MemberAddressesResult {
-        let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
-        let members = try await engine.memberAddresses(for: object, memberName: command.memberName)
+    /// The members of every entry the name finds (`findTypeEntries`), in list order.
+    private func memberAddresses(_ command: MemberAddressesCommand, engine: RuntimeEngine) async throws -> MemberAddressesResult {
+        let entries = try await findTypeEntries(command.typeName, image: command.image, engine: engine)
+        var members: [RuntimeMemberAddress] = []
+        for entry in entries {
+            members += try await engine.memberAddresses(for: entry, memberName: command.memberName)
+        }
         return MemberAddressesResult(
-            typeInfo: TypeInfo(object),
+            typeInfo: TypeInfo(entries[0]),
             members: members.map { MemberAddress(name: $0.name, kind: $0.kind, symbolName: $0.symbolName, address: $0.address) }
         )
     }
 
     // MARK: - Cross references
 
-    private func callers(_ command: CallersCommand, progress: ProgressHandler?) async throws -> CrossReferencesResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func callers(_ command: CallersCommand, progress: ProgressHandler?, engine: RuntimeEngine) async throws -> CrossReferencesResult {
         let imagePath = try await crossReferenceImagePath(command.image, engine: engine)
         let subject = try await crossReferenceSubject(command.target, isSelector: command.isSelector, imagePath: imagePath, engine: engine)
         let options = RuntimeCrossReferenceQueryOptions(receiverClassName: command.receiverClassName, resultLimit: command.limit)
@@ -214,8 +263,7 @@ public actor CommandExecutor {
         return CrossReferencesResult(subject: Self.description(of: subject), references: result.references.map(RuntimeCrossReferenceRow.init), isComplete: result.isComplete)
     }
 
-    private func callees(_ command: CalleesCommand) async throws -> CrossReferencesResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func callees(_ command: CalleesCommand, engine: RuntimeEngine) async throws -> CrossReferencesResult {
         let imagePath = try await crossReferenceImagePath(command.image, engine: engine)
         let subject = try await crossReferenceSubject(command.target, isSelector: false, imagePath: imagePath, engine: engine)
         let options = RuntimeCrossReferenceQueryOptions(includesRuntimeHelperCalls: command.includesRuntimeHelperCalls, resultLimit: command.limit)
@@ -223,9 +271,8 @@ public actor CommandExecutor {
         return CrossReferencesResult(subject: Self.description(of: subject), references: result.references.map(RuntimeCrossReferenceRow.init), isComplete: result.isComplete)
     }
 
-    private func typeReferences(_ command: TypeReferencesCommand, progress: ProgressHandler?) async throws -> CrossReferencesResult {
-        let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
+    private func typeReferences(_ command: TypeReferencesCommand, progress: ProgressHandler?, engine: RuntimeEngine) async throws -> CrossReferencesResult {
+        let object = try await findType(command.typeName, image: command.image, engine: engine, allowsCPlusPlusFallback: false)
         let imagePath = try await crossReferenceImagePath(command.image, engine: engine)
         let result = try await engine.typeReferences(
             to: object,
@@ -236,11 +283,30 @@ public actor CommandExecutor {
         return CrossReferencesResult(subject: object.displayName, references: result.references.map(RuntimeCrossReferenceRow.init), isComplete: result.isComplete)
     }
 
-    private func symbolicate(_ command: SymbolicateCommand) async throws -> SymbolicationsResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func symbolicate(_ command: SymbolicateCommand, engine: RuntimeEngine) async throws -> SymbolicationsResult {
         let imagePath = try await crossReferenceImagePath(command.image, engine: engine)
         let symbolications = try await engine.symbolicate(command.addresses, inImageAt: imagePath)
         return SymbolicationsResult(symbolications: symbolications.map(RuntimeAddressSymbolicationRow.init))
+    }
+
+    private func functions(_ command: FunctionsCommand, engine: RuntimeEngine) async throws -> FunctionListResult {
+        let imagePath = try await functionImagePath(command.image, engine: engine)
+        let options = RuntimeFunctionListOptions(
+            listsOnlyUnnamedFunctions: command.listsOnlyUnnamedFunctions,
+            displayNameSubstring: command.displayNameSubstring,
+            resultLimit: command.limit
+        )
+        let list = try await engine.functions(inImageAt: imagePath, options: options)
+        return FunctionListResult(imagePath: imagePath, functions: list.functions, matchedCount: list.matchedCount, isComplete: list.isComplete)
+    }
+
+    /// The one image `--image` names, loaded. An empty name is a mistake,
+    /// not every loaded image, as it is for the type commands.
+    private func functionImagePath(_ image: String, engine: RuntimeEngine) async throws -> String {
+        guard !image.isEmpty else {
+            throw CommandFailure(code: .invalidArgument, message: "--image names the image to list; it cannot be empty.")
+        }
+        return try await ImageResolver(engine: engine).resolveImagePaths(image)[0]
     }
 
     /// The one image `--image` names, loaded and indexed — a cross-reference
@@ -280,12 +346,19 @@ public actor CommandExecutor {
     }
 
     /// The query's errors, as the command line words and codes them.
+    ///
+    /// A build without the analysis fails before it resolves anything, so
+    /// every cross-reference command says the same thing there — not
+    /// typeNotFound or imageNotFound for a target it would never query.
     private func crossReferenceFailures<Outcome>(_ body: () async throws -> Outcome) async throws -> Outcome {
+        guard RuntimeCrossReferences.isAvailable else {
+            throw CommandFailure(code: .crossReferencesUnavailable, message: RuntimeCrossReferenceError.unavailableInThisBuild.localizedDescription)
+        }
         do {
             return try await body()
         } catch let error as RuntimeCrossReferenceError {
             switch error {
-            case .unsupportedArchitecture:
+            case .unsupportedArchitecture, .unavailableInThisBuild:
                 throw CommandFailure(code: .crossReferencesUnavailable, message: error.localizedDescription)
             case .imageNotFound, .imageNotIndexed:
                 throw CommandFailure(code: .imageNotFound, message: error.localizedDescription)
@@ -321,9 +394,8 @@ public actor CommandExecutor {
 
     // MARK: - Specialization
 
-    private func specialize(_ command: SpecializeCommand) async throws -> CommandResult {
-        let engine = try await sourceResolver.resolve(command.source)
-        let object = try await findType(command.typeName, image: command.image, engine: engine)
+    private func specialize(_ command: SpecializeCommand, engine: RuntimeEngine) async throws -> CommandResult {
+        let object = try await findType(command.typeName, image: command.image, engine: engine, allowsCPlusPlusFallback: false)
         let request: RuntimeSpecializationRequest
         do {
             request = try await engine.specializationRequest(for: object)
@@ -422,8 +494,7 @@ public actor CommandExecutor {
 
     // MARK: - Export
 
-    private func export(_ command: ExportCommand, progress: ProgressHandler?) async throws -> ExportResult {
-        let engine = try await sourceResolver.resolve(command.source)
+    private func export(_ command: ExportCommand, progress: ProgressHandler?, engine: RuntimeEngine) async throws -> ExportResult {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(command.image)
         guard paths.count == 1, let imagePath = paths.first else {
             throw CommandFailure(code: .invalidArgument, message: "Export needs exactly one image; '\(command.image)' resolved to \(paths.count).")
@@ -435,14 +506,17 @@ public actor CommandExecutor {
             throw CommandFailure(code: .exportFailed, message: "Could not create '\(directory.path)': \(error.localizedDescription)")
         }
         let imageName = ImageResolver.baseName(of: imagePath)
+        let includesCPlusPlus = engine.source == .kernelCache || command.includesCPlusPlusObjects || command.cPlusPlusLayout != nil
         let configuration = RuntimeInterfaceExportConfiguration(
             imagePath: imagePath,
             imageName: imageName,
             directory: directory,
             objcFormat: command.objcLayout.exportFormat,
             swiftFormat: command.swiftLayout.exportFormat,
+            cPlusPlusFormat: (command.cPlusPlusLayout ?? .single).exportFormat,
             generationOptions: await generationOptions(for: command.options),
-            includeMetadata: command.includeMetadata
+            includeMetadata: command.includeMetadata,
+            includesCPlusPlusObjects: includesCPlusPlus
         )
 
         let reporter = RuntimeInterfaceExportReporter()
@@ -509,6 +583,7 @@ public actor CommandExecutor {
             failed: completed.failed,
             objcCount: completed.objcCount,
             swiftCount: completed.swiftCount,
+            cPlusPlusCount: completed.cPlusPlusCount,
             totalDuration: completed.totalDuration
         )
     }
@@ -544,12 +619,12 @@ public actor CommandExecutor {
 
     /// Indexes each image and returns its objects. An image that fails to index
     /// is skipped; only when every image fails does the command fail.
-    private func objects(in paths: [String], engine: RuntimeEngine) async throws -> [(path: String, objects: [RuntimeObject])] {
+    private func objects(in paths: [String], includesCPlusPlusObjects: Bool = false, engine: RuntimeEngine) async throws -> [(path: String, objects: [RuntimeObject])] {
         var collected: [(path: String, objects: [RuntimeObject])] = []
         var failures: [String] = []
         for path in paths {
             do {
-                collected.append((path, try await engine.objects(in: path)))
+                collected.append((path, try await engine.objects(in: path, includesCPlusPlusObjects: includesCPlusPlusObjects)))
             } catch {
                 #log(.default, "Could not index \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 failures.append("'\(path)': \(error.localizedDescription)")
@@ -561,11 +636,57 @@ public actor CommandExecutor {
         return collected
     }
 
-    private func findType(_ typeName: String, image: String?, engine: RuntimeEngine) async throws -> RuntimeObject {
+    /// Expands nested C++ namespace/class children for `types` and `search`
+    /// while leaving Objective-C and Swift top-level entries as listed.
+    private static func flattenedForListing(_ objects: [RuntimeObject]) -> [RuntimeObject] {
+        var flattened: [RuntimeObject] = []
+        func append(_ object: RuntimeObject) {
+            flattened.append(object)
+            if object.kind.isCPlusPlus {
+                for child in object.children {
+                    append(child)
+                }
+            }
+        }
+        for object in objects {
+            append(object)
+        }
+        return flattened
+    }
+
+    /// The first object the name finds in the first image that has one: the type a command that
+    /// asks about the type itself (`hierarchy`, `relationships`, `references`, `specialize`) answers
+    /// for.
+    private func findType(
+        _ typeName: String,
+        image: String?,
+        engine: RuntimeEngine,
+        allowsCPlusPlusFallback: Bool = true
+    ) async throws -> RuntimeObject {
+        try await findTypeEntries(typeName, image: image, engine: engine, allowsCPlusPlusFallback: allowsCPlusPlusFallback)[0]
+    }
+
+    /// The object the name finds (`RuntimeObject.find(named:in:)`), then the Swift extension and
+    /// conformance entries its image lists under the same name
+    /// (`RuntimeObject.entries(sharingNameWith:in:)`); never empty.
+    private func findTypeEntries(
+        _ typeName: String,
+        image: String?,
+        engine: RuntimeEngine,
+        allowsCPlusPlusFallback: Bool = true
+    ) async throws -> [RuntimeObject] {
         let paths = try await ImageResolver(engine: engine).resolveImagePaths(image)
-        for (_, objects) in try await objects(in: paths, engine: engine) {
+        let startWithCPlusPlus = engine.source == .kernelCache
+        for (_, objects) in try await objects(in: paths, includesCPlusPlusObjects: startWithCPlusPlus, engine: engine) {
             if let found = RuntimeObject.find(named: typeName, in: objects) {
-                return found
+                return RuntimeObject.entries(sharingNameWith: found, in: objects)
+            }
+        }
+        if allowsCPlusPlusFallback, !startWithCPlusPlus {
+            for (_, objects) in try await objects(in: paths, includesCPlusPlusObjects: true, engine: engine) {
+                if let found = RuntimeObject.find(named: typeName, in: objects) {
+                    return RuntimeObject.entries(sharingNameWith: found, in: objects)
+                }
             }
         }
         let scope = image.map { "'\($0)'" } ?? "the \(paths.count) loaded image\(paths.count == 1 ? "" : "s")"

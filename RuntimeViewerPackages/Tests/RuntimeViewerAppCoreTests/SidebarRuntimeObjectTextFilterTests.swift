@@ -1,6 +1,7 @@
 import Foundation
 import RuntimeViewerArchitectures
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import Testing
 @testable import RuntimeViewerAppCore
 import RuntimeViewerAppTestingSupport
@@ -109,12 +110,16 @@ struct SidebarRuntimeObjectTextFilterTests {
     @Test("the view model filters by the tokens and the typed text it is given")
     func viewModelFiltersByTokensAndTypedText() async throws {
         try await withSharedLocalEngineLock {
-            let viewModel = TextFilterFixtureSidebarViewModel(
-                seededRuntimeObjects: Self.fixtureRuntimeObjects,
-                imageNode: try await makeLoadedImageNode(),
-                documentState: DocumentState(),
-                router: MockRouter<SidebarRuntimeObjectRoute>()
-            )
+            let imageNode = try await makeLoadedImageNode()
+            let router = MockRouter<SidebarRuntimeObjectRoute>()
+            let viewModel = ViewModelTestEnvironment().make {
+                TextFilterFixtureSidebarViewModel(
+                    seededRuntimeObjects: Self.fixtureRuntimeObjects,
+                    imageNode: imageNode,
+                    documentState: DocumentState(),
+                    router: router
+                )
+            }
             defer { withExtendedLifetime(viewModel) {} }
             let loaded = try await pollUntil(timeout: .seconds(30)) { viewModel.loadState == .loaded }
             #expect(loaded, "seeded reload never reached .loaded; state=\(viewModel.loadState)")

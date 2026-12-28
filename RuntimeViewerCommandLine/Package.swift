@@ -67,8 +67,39 @@ let package = Package(
             targets: ["runtime-viewer-cli"]
         ),
     ],
+    traits: [
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits SwiftDisassembler` here builds cross references;
+        // the app's copy of the tool gets the trait from the official workspaces.
+        .trait(
+            name: "SwiftDisassembler",
+            description: "Forwards RuntimeViewerCore's SwiftDisassembler trait, for `swift test --traits SwiftDisassembler`."
+        ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOKernelCache` here builds kernelcache support;
+        // the app's copy of the tool gets the trait from the official workspaces.
+        .trait(
+            name: "MachOKernelCache",
+            description: "Forwards RuntimeViewerCore's MachOKernelCache trait, for `swift test --traits MachOKernelCache`."
+        ),
+        // Off by default. Only passed on to RuntimeViewerCore, so that
+        // `swift test --traits MachOExclaveKit` here builds Exclave support;
+        // the app's copy of the tool gets the trait from the official workspaces.
+        .trait(
+            name: "MachOExclaveKit",
+            description: "Forwards RuntimeViewerCore's MachOExclaveKit trait, for `swift test --traits MachOExclaveKit`."
+        ),
+    ],
     dependencies: [
-        .package(path: "../RuntimeViewerCore"),
+        .package(
+            path: "../RuntimeViewerCore",
+            traits: [
+                .defaults,
+                .trait(name: "SwiftDisassembler", condition: .when(traits: ["SwiftDisassembler"])),
+                .trait(name: "MachOKernelCache", condition: .when(traits: ["MachOKernelCache"])),
+                .trait(name: "MachOExclaveKit", condition: .when(traits: ["MachOExclaveKit"])),
+            ]
+        ),
         // Engine management (all runtime sources, attach) and the helper
         // client it needs. Only the UI-free products are linked.
         .package(path: "../RuntimeViewerPackages"),

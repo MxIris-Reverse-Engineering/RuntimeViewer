@@ -45,4 +45,20 @@ struct FileDerivedDataIdentityTests {
 
         #expect(RuntimeDerivedData.fileStore(for: executable, isSharedCacheImage: { _ in true }) == nil)
     }
+
+    @Test("The host DriverKit shared cache and files paired with it share this Mac's DriverKit system identity")
+    func hostDriverKitCacheUsesSystemIdentity() throws {
+        let driverKitURL = try #require(RuntimeDriverKitSharedCache.mainFileURL(), "this Mac exposes no DriverKit dyld shared cache")
+        let expectedIdentity = try #require(RuntimeDerivedDataSystemIdentity.currentDriverKit(cacheURL: driverKitURL))
+        #expect(!expectedIdentity.isFileCache)
+        #expect(expectedIdentity.platform == .driverKit)
+        #expect(RuntimeDerivedDataSystemIdentity.operatingSystemBuild(ofDirectoryNamed: expectedIdentity.directoryName) == expectedIdentity.operatingSystemBuild)
+
+        let cacheFile = try #require(try RuntimeDriverKitSharedCache.runtimeFile(at: driverKitURL))
+        #expect(RuntimeDerivedData.systemIdentity(forCacheImagesOf: cacheFile) == expectedIdentity)
+
+        var executable = try RuntimeFile(contentsOf: URL(fileURLWithPath: "/usr/bin/true"))
+        executable.dependencyCache = .systemDriverKitDyldSharedCache
+        #expect(RuntimeDerivedData.systemIdentity(forCacheImagesOf: executable) == expectedIdentity)
+    }
 }

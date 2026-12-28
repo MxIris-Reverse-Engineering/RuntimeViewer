@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 

@@ -25,7 +25,16 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// call time (the engine can be swapped mid-document) and flushes
     /// itself on engine swaps and data-change events. It first waits out
     /// the delay Settings › Developer may set; an injected provider does not.
-    typealias InterfaceProvider = @Sendable (RuntimeObject, RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface?
+    ///
+    /// The third argument is `RuntimeInterfaceCache.interface(for:options:answersClaimedRecordsWithCPlusPlusClasses:)`'s:
+    /// `true` only when a link is resolved, so a C record a C++ class claimed
+    /// opens as that class from a link and as itself from everywhere else
+    /// (proposal `cplusplus-records-from-objc-encodings`).
+    typealias InterfaceProvider = @Sendable (
+        RuntimeObject,
+        RuntimeObjectInterface.GenerationOptions,
+        _ answersClaimedRecordsWithCPlusPlusClasses: Bool
+    ) async throws -> RuntimeObjectInterface?
 
     /// Single fetch path shared by the content pipeline's fetch half and
     /// the link-resolution flows in `transform(_:)`, so an injected test
@@ -48,6 +57,12 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// Whether Generated Interface is the form on screen, which its menu item's check mark shows.
     public var showsGeneratedInterface: Bool {
         NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).showsGeneratedInterface
+    }
+
+    /// The Generated Interface command's title in a menu that cannot check it (iOS), naming the form
+    /// it switches to; `nil` when the object on screen has no Generated Interface.
+    public var generatedInterfaceToggleTitle: String? {
+        NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).generatedInterfaceToggleTitle
     }
 
     @RxObserved
@@ -127,22 +142,22 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
 
     /// The editor pane this content is shown in. A link opened here opens from this pane, which
     /// takes the focus first, and the insertion point is reported as this pane's.
-    private let editorPaneID: EditorPane.ID
+    private let editorPaneIdentifier: EditorPaneIdentifier
 
     /// - Parameters:
     ///   - highlightRequest: where the Find navigator's hit sits, to reveal once the interface is
     ///     first on screen; `nil` for every other way of showing an object.
-    ///   - editorPaneID: the editor pane showing the content; the focused pane when `nil`, which
+    ///   - editorPaneIdentifier: the editor pane showing the content; the focused pane when `nil`, which
     ///     is right wherever the editor area has a single pane.
-    public convenience init(runtimeObject: RuntimeObject, interfaceLanguage: RuntimeInterfaceLanguage? = nil, highlightRequest: ContentHighlightRequest? = nil, editorPaneID: EditorPane.ID? = nil, documentState: DocumentState, router: any Router<ContentRoute>) {
-        self.init(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneID: editorPaneID, documentState: documentState, router: router, interfaceProvider: nil)
+    public convenience init(runtimeObject: RuntimeObject, interfaceLanguage: RuntimeInterfaceLanguage? = nil, highlightRequest: ContentHighlightRequest? = nil, editorPaneIdentifier: EditorPaneIdentifier? = nil, documentState: DocumentState, router: any Router<ContentRoute>) {
+        self.init(runtimeObject: runtimeObject, interfaceLanguage: interfaceLanguage, highlightRequest: highlightRequest, editorPaneIdentifier: editorPaneIdentifier, documentState: documentState, router: router, interfaceProvider: nil)
     }
 
     init(
         runtimeObject: RuntimeObject,
         interfaceLanguage: RuntimeInterfaceLanguage? = nil,
         highlightRequest: ContentHighlightRequest? = nil,
-        editorPaneID: EditorPane.ID? = nil,
+        editorPaneIdentifier: EditorPaneIdentifier? = nil,
         documentState: DocumentState,
         router: any Router<ContentRoute>,
         interfaceProvider: InterfaceProvider?
@@ -151,16 +166,22 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         self.interfaceLanguage = interfaceLanguage
         self.pendingHighlightRequest = highlightRequest
         self.highlightsFirstRender = highlightRequest != nil
-        self.editorPaneID = editorPaneID ?? documentState.editorArea.focusedPaneID
+        self.editorPaneIdentifier = editorPaneIdentifier ?? documentState.editorArea.focusedPaneIdentifier
         let interfaceCache = documentState.interfaceCache
         let contentLoadingDelay = Self.contentLoadingDelay()
-        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options in
+        self.interfaceProvider = interfaceProvider ?? { [interfaceCache, weak documentState] runtimeObject, options, answersClaimedRecordsWithCPlusPlusClasses in
             if contentLoadingDelay > 0 {
                 try await Task.sleep(for: .seconds(contentLoadingDelay))
             }
             return try await ContentTextViewModel.interface(
                 of: runtimeObject,
-                fetchingWith: { try await interfaceCache.interface(for: runtimeObject, options: options) },
+                fetchingWith: {
+                    try await interfaceCache.interface(
+                        for: runtimeObject,
+                        options: options,
+                        answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+                    )
+                },
                 runtimeEngine: { await documentState?.runtimeEngine },
                 // Indexing the object's image is the user's own load, which the Report's Manual
                 // Loading records (proposal `editor-jump-bar`).
@@ -271,7 +292,9 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 return Observable.async {
                     let fetchInterval = contentTextSignposter.beginInterval("content.interfaceFetch", id: contentTextSignposter.makeSignpostID())
                     defer { contentTextSignposter.endInterval("content.interfaceFetch", fetchInterval) }
-                    return try await resolvedInterfaceProvider(runtimeObject, mergedOptions).map {
+                    // The pane shows the object it was given: a C record opened as one shows
+                    // its C page, whatever C++ class claimed it.
+                    return try await resolvedInterfaceProvider(runtimeObject, mergedOptions, false).map {
                         Self.displayedInterface(of: $0, runtimeObject: runtimeObject, options: mergedOptions)
                     }
                 }
@@ -621,9 +644,9 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         /// The interface to show, each a new one; the view themes it and reports it displayed.
         public let interface: Driver<ContentInterface>
         public let imageNameOfRuntimeObject: Driver<String?>
-        /// The name of the object this pane shows — its own, not the document's selection: on iOS
-        /// each page of the navigation stack is titled with it, and the back button shows the
-        /// page below's.
+        /// The name of the object this pane shows — its own, not the document's selection. No view
+        /// binds it at present: the iOS family's pages are titled with the step they show
+        /// (`NavigationEntry.historyTitle`), which also names a Generated Interface.
         public let runtimeObjectName: Driver<String>
         public let runtimeObjectNotFound: Signal<Void>
         /// Scroll to and flash this range: a Find navigator hit located in the
@@ -654,7 +677,10 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         // instead of two. Which object the engine resolves does not depend on
         // the options; they only shape the generated text. One pipeline for
         // the three destinations: a newer click supersedes a resolution still
-        // under way, whichever way either was opened.
+        // under way, whichever way either was opened. A link to a C record a
+        // C++ class claimed resolves to that class, as the sidebar lists it,
+        // and the link opens the object the engine answers with (proposal
+        // `cplusplus-records-from-objc-encodings`).
         let linkOpenings: Signal<(runtimeObject: RuntimeObject, destination: SelectionRoute.Destination)> = Signal.merge(
             input.runtimeObjectClicked.map { ($0, .focusedTab) },
             input.runtimeObjectOpenedInNewTab.map { ($0, .newTab) },
@@ -668,7 +694,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 // fetches with.
                 let mergedOptions = self.mergedGenerationOptions(for: runtimeObject)
                 return Observable.async {
-                    try await interfaceProvider(runtimeObject, mergedOptions)
+                    try await interfaceProvider(runtimeObject, mergedOptions, true)
                 }
                 .trackActivity(self._commonLoading)
                 .map { ($0, destination) }
@@ -683,7 +709,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                 // Opened from this pane: it takes the focus first, so the
                 // focused tab, the new tab and the next pane are all reckoned
                 // from here, whichever pane had the focus before.
-                target.documentState.selectionRouter.trigger(.focusEditorPane(target.editorPaneID))
+                target.documentState.selectionRouter.trigger(.focusEditorPane(target.editorPaneIdentifier))
                 let interfaceLanguage = NavigationEntry.interfaceLanguage(forLinkTo: interface.object, from: target.interfaceLanguage)
                 target.documentState.selectionRouter.trigger(.open(interface.object, in: destination, interfaceLanguage: interfaceLanguage))
             }
@@ -694,7 +720,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
                   let toggledEntry = NavigationEntry(object: runtimeObject, interfaceLanguage: interfaceLanguage).togglingGeneratedInterface,
                   let toggledObject = toggledEntry.object
             else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(editorPaneIdentifier))
             documentState.selectionRouter.trigger(.open(toggledObject, in: destination, interfaceLanguage: toggledEntry.interfaceLanguage))
         }
         .disposed(by: rx.disposeBag)
@@ -726,7 +752,7 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
         // the object before must not stand for this one.
         input.cursorMemberChanged.emitOnNext { [weak self] member in
             guard let self else { return }
-            documentState.updateCursorMember(member?.object == runtimeObject ? member : nil, inEditorPane: editorPaneID)
+            documentState.updateCursorMember(member?.object == runtimeObject ? member : nil, inEditorPane: editorPaneIdentifier)
         }
         .disposed(by: rx.disposeBag)
 
@@ -749,10 +775,10 @@ public final class ContentTextViewModel: ViewModel<ContentRoute> {
     /// `Output.isEditorPaneDimmed`: the focus is in another of the editor area's panes, and the
     /// setting is on.
     private func isEditorPaneDimmed() -> Driver<Bool> {
-        let editorPaneID = editorPaneID
+        let editorPaneIdentifier = editorPaneIdentifier
         let isAnotherPaneFocused = documentState.$editorArea.asDriver()
             .map { editorArea in
-                editorArea.panes.count > 1 && editorArea.focusedPaneID != editorPaneID
+                editorArea.panes.count > 1 && editorArea.focusedPaneIdentifier != editorPaneIdentifier
             }
         // `Observable.tracking` re-arms on a main-queue hop where the dependency context is no
         // longer available, so it reads `ViewModel`'s own `settings`, resolved by `super.init`.

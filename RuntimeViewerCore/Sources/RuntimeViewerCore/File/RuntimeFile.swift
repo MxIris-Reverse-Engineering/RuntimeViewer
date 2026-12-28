@@ -24,6 +24,10 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         case folder
         /// The main file of a dyld shared cache; its subcaches lie next to it.
         case dyldSharedCache
+        /// An Apple kernelcache (`MH_FILESET` or compressed container).
+        case kernelCache
+        /// An Apple ExclaveCore firmware bundle (`IMG4`, `IM4P(excl)`, or raw `BUND`).
+        case exclaveCoreBundle
     }
 
     /// One slice of a fat file, by its CPU type and subtype.
@@ -42,6 +46,12 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     public enum DependencyCache: Sendable, Hashable, Codable {
         /// This Mac's dyld shared cache.
         case systemDyldSharedCache
+        /// This Mac's DriverKit dyld shared cache.
+        case systemDriverKitDyldSharedCache
+        /// This Mac's active boot kernelcache (official builds only).
+        case systemKernelCache
+        /// This Mac's ExclaveKit dyld shared cache (official builds on Exclave-capable Macs, M5 / A18 Pro and later).
+        case systemExclaveKitDyldSharedCache
         /// A dyld shared cache read from disk, by the URL of its main file.
         case dyldSharedCache(URL)
     }
@@ -51,14 +61,88 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     /// cache.
     public struct Platform: Sendable, Hashable, Codable {
         /// `macOS`, `macCatalyst`, `iOS`, `iOSSimulator`, `tvOS`, `watchOS`,
-        /// `visionOS`, their simulators, `driverKit` — or the load command's
-        /// own description for a platform outside that list.
+        /// `visionOS`, their simulators, `driverKit`, their ExclaveCore and
+        /// ExclaveKit variants — or the load command's own description for a
+        /// platform outside that list.
         public let name: String
         public let version: String
 
         public init(name: String, version: String) {
             self.name = name
             self.version = version
+        }
+
+        /// Human-readable platform name (`"driverKit"` -> `"DriverKit"`,
+        /// `"iOSSimulator"` -> `"iOS Simulator"`,
+        /// `"macOSExclaveKit"` -> `"macOS ExclaveKit"`).
+        public var displayName: String {
+            Self.displayName(for: name)
+        }
+
+        private static let exclaveKitPlatformNames: Set<String> = [
+            "macOSExclaveKit",
+            "iOSExclaveKit",
+            "tvOSExclaveKit",
+            "watchOSExclaveKit",
+            "visionOSExclaveKit",
+        ]
+
+        /// Whether this platform is one of Apple's ExclaveKit platforms
+        /// (`macOSExclaveKit`, `iOSExclaveKit`, `tvOSExclaveKit`,
+        /// `watchOSExclaveKit`, or `visionOSExclaveKit`).
+        public var isExclaveKit: Bool {
+            Self.exclaveKitPlatformNames.contains(name)
+        }
+
+        /// Canonical persisted platform name for a Mach-O build platform.
+        static func name(of platform: MachOKit.Platform) -> String {
+            switch platform {
+            case .macOS: "macOS"
+            case .macCatalyst: "macCatalyst"
+            case .iOS: "iOS"
+            case .iOSSimulator: "iOSSimulator"
+            case .tvOS: "tvOS"
+            case .tvOSSimulator: "tvOSSimulator"
+            case .watchOS: "watchOS"
+            case .watchOSSimulator: "watchOSSimulator"
+            case .visionOS: "visionOS"
+            case .visionOSSimulator: "visionOSSimulator"
+            case .driverKit: "driverKit"
+            case .macOSExclaveCore: "macOSExclaveCore"
+            case .macOSExclaveKit: "macOSExclaveKit"
+            case .iOSExclaveCore: "iOSExclaveCore"
+            case .iOSExclaveKit: "iOSExclaveKit"
+            case .tvOSExclaveCore: "tvOSExclaveCore"
+            case .tvOSExclaveKit: "tvOSExclaveKit"
+            case .watchOSExclaveCore: "watchOSExclaveCore"
+            case .watchOSExclaveKit: "watchOSExclaveKit"
+            case .visionOSExclaveCore: "visionOSExclaveCore"
+            case .visionOSExclaveKit: "visionOSExclaveKit"
+            default: platform.description
+            }
+        }
+
+        /// Formats a persisted ``name`` for user-facing labels.
+        public static func displayName(for platformName: String) -> String {
+            switch platformName {
+            case "macCatalyst": "Mac Catalyst"
+            case "iOSSimulator": "iOS Simulator"
+            case "tvOSSimulator": "tvOS Simulator"
+            case "watchOSSimulator": "watchOS Simulator"
+            case "visionOSSimulator": "visionOS Simulator"
+            case "driverKit": "DriverKit"
+            case "macOSExclaveCore": "macOS ExclaveCore"
+            case "macOSExclaveKit": "macOS ExclaveKit"
+            case "iOSExclaveCore": "iOS ExclaveCore"
+            case "iOSExclaveKit": "iOS ExclaveKit"
+            case "tvOSExclaveCore": "tvOS ExclaveCore"
+            case "tvOSExclaveKit": "tvOS ExclaveKit"
+            case "watchOSExclaveCore": "watchOS ExclaveCore"
+            case "watchOSExclaveKit": "watchOS ExclaveKit"
+            case "visionOSExclaveCore": "visionOS ExclaveCore"
+            case "visionOSExclaveKit": "visionOS ExclaveKit"
+            default: platformName
+            }
         }
     }
 
@@ -80,20 +164,62 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
     /// platform, version and architecture of a dyld shared cache.
     public let displayName: String
 
-    public init(url: URL, content: Content, dependencyCache: DependencyCache? = nil, platform: Platform?, displayName: String) {
+    /// Whether this file is a standalone kernel extension (`MH_KEXT_BUNDLE` or
+    /// `.kext` bundle), which pairs by default with `.systemKernelCache` on
+    /// official macOS builds.
+    public let isKernelExtension: Bool
+
+    /// Whether this file (or a folder's first image) targets one of Apple's
+    /// ExclaveKit platforms (`macOSExclaveKit`, `iOSExclaveKit`,
+    /// `tvOSExclaveKit`, `watchOSExclaveKit`, or `visionOSExclaveKit`).
+    public let isExclaveKitBinary: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case url
+        case content
+        case dependencyCache
+        case platform
+        case displayName
+        case isKernelExtension
+        case isExclaveKitBinary
+    }
+
+    public init(
+        url: URL,
+        content: Content,
+        dependencyCache: DependencyCache? = nil,
+        platform: Platform?,
+        displayName: String,
+        isKernelExtension: Bool = false,
+        isExclaveKitBinary: Bool = false
+    ) {
         self.url = url
         self.content = content
         self.dependencyCache = dependencyCache
         self.platform = platform
         self.displayName = displayName
+        self.isKernelExtension = isKernelExtension
+        self.isExclaveKitBinary = isExclaveKitBinary
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.url = try container.decode(URL.self, forKey: .url)
+        self.content = try container.decode(Content.self, forKey: .content)
+        self.dependencyCache = try container.decodeIfPresent(DependencyCache.self, forKey: .dependencyCache)
+        self.platform = try container.decodeIfPresent(Platform.self, forKey: .platform)
+        self.displayName = try container.decode(String.self, forKey: .displayName)
+        self.isKernelExtension = try container.decodeIfPresent(Bool.self, forKey: .isKernelExtension) ?? false
+        self.isExclaveKitBinary = try container.decodeIfPresent(Bool.self, forKey: .isExclaveKitBinary) ?? false
     }
 
     /// Inspects what is at `url`: a bundle — a directory that names an
     /// executable — or else a folder, a dyld shared cache — a subcache stands
-    /// for its main file — or a Mach-O file, picking the slice of a fat one this
-    /// Mac prefers. Reads headers and load commands only, never an image's
-    /// metadata; of a folder, only as far as its first image. `dependencyCache`
-    /// starts out `nil`.
+    /// for its main file — an ExclaveCore bundle, a kernelcache, or a Mach-O
+    /// file, picking the slice of a fat one this Mac prefers. Reads headers
+    /// and load commands only, never an image's metadata or payload; of a
+    /// folder, only as far as its first image. `dependencyCache` starts out
+    /// `nil`.
     ///
     /// Throws `RuntimeFileError`.
     public init(contentsOf url: URL) throws {
@@ -105,16 +231,39 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
         if isDirectory.boolValue {
             if let executableURL = Bundle(url: fileURL)?.executableURL {
                 let executable = try Self.machOFile(at: executableURL, preferring: nil)
-                self.init(url: fileURL, content: .bundle, platform: Self.platform(of: executable), displayName: fileURL.lastPathComponent)
+                let platform = Self.platform(of: executable)
+                let isKernelExtension = executable.header.fileType == .kextBundle
+                    || fileURL.pathExtension.lowercased() == "kext"
+                self.init(
+                    url: fileURL,
+                    content: .bundle,
+                    platform: platform,
+                    displayName: fileURL.lastPathComponent,
+                    isKernelExtension: isKernelExtension,
+                    isExclaveKitBinary: platform?.isExclaveKit == true
+                )
                 return
             }
             guard let firstImage = RuntimeDirectoryImageScanner.firstImage(in: fileURL) else {
                 throw RuntimeFileError.folderWithoutMachOFiles(fileURL)
             }
-            self.init(url: fileURL, content: .folder, platform: Self.platform(of: firstImage.machOFile), displayName: fileURL.lastPathComponent)
+            let platform = Self.platform(of: firstImage.machOFile)
+            self.init(
+                url: fileURL,
+                content: .folder,
+                platform: platform,
+                displayName: fileURL.lastPathComponent,
+                isExclaveKitBinary: platform?.isExclaveKit == true
+            )
             return
         }
+        guard (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+            throw RuntimeFileError.unsupportedContent(fileURL)
+        }
         let leadingBytes = try Self.leadingBytes(of: fileURL)
+        if RuntimeExclaveKit.isEncryptedAppleArchive(at: fileURL) {
+            throw RuntimeFileError.encryptedExclaveArchive(fileURL)
+        }
         if leadingBytes.starts(with: Array("dyld_v1".utf8)) {
             let mainCacheURL = Self.mainCacheURL(for: fileURL)
             let cache = try DyldCache(url: mainCacheURL)
@@ -122,21 +271,52 @@ public struct RuntimeFile: Sendable, Hashable, Codable {
             let architecture = cache.header.magic
                 .replacingOccurrences(of: "dyld_v1", with: "")
                 .trimmingCharacters(in: .whitespaces)
-            let platformDescription = platform.map { "\($0.name) \($0.version)" } ?? "Unknown Platform"
+            let platformDescription = platform.map { $0.version.isEmpty ? $0.displayName : "\($0.displayName) \($0.version)" } ?? "Unknown Platform"
             self.init(
                 url: mainCacheURL,
                 content: .dyldSharedCache,
                 platform: platform,
-                displayName: "\(platformDescription) dyld cache (\(architecture))"
+                displayName: "\(platformDescription) dyld cache (\(architecture))",
+                isExclaveKitBinary: platform?.isExclaveKit == true
             )
             return
         }
+        // Inspect ExclaveCore bundles BEFORE kernelcaches so IM4P(excl) is never
+        // misrouted through kernelcache container inspection.
+        if try RuntimeExclaveKit.inspectExclaveCoreBundle(at: fileURL) == .exclaveCoreBundle {
+            self.init(
+                url: fileURL,
+                content: .exclaveCoreBundle,
+                platform: nil,
+                displayName: fileURL.lastPathComponent
+            )
+            return
+        }
+        #if MachOKernelCache
+        if RuntimeKernelCache.isKernelCacheFile(at: fileURL) {
+            self.init(
+                url: fileURL,
+                content: .kernelCache,
+                platform: nil,
+                displayName: fileURL.lastPathComponent
+            )
+            return
+        }
+        #endif
         guard Self.isMachOOrFatMagic(leadingBytes) else {
             throw RuntimeFileError.unsupportedContent(fileURL)
         }
         let machOFile = try Self.machOFile(at: fileURL, preferring: nil)
         let slice: Slice? = Self.isFatMagic(leadingBytes) ? Slice(cpuType: machOFile.header.layout.cputype, cpuSubtype: machOFile.header.layout.cpusubtype) : nil
-        self.init(url: fileURL, content: .machO(slice: slice), platform: Self.platform(of: machOFile), displayName: fileURL.lastPathComponent)
+        let platform = Self.platform(of: machOFile)
+        self.init(
+            url: fileURL,
+            content: .machO(slice: slice),
+            platform: platform,
+            displayName: fileURL.lastPathComponent,
+            isKernelExtension: machOFile.header.fileType == .kextBundle,
+            isExclaveKitBinary: platform?.isExclaveKit == true
+        )
     }
 
     public var source: RuntimeSource {
@@ -223,20 +403,7 @@ extension RuntimeFile {
     }
 
     static func name(of platform: MachOKit.Platform) -> String {
-        switch platform {
-        case .macOS: "macOS"
-        case .macCatalyst: "macCatalyst"
-        case .iOS: "iOS"
-        case .iOSSimulator: "iOSSimulator"
-        case .tvOS: "tvOS"
-        case .tvOSSimulator: "tvOSSimulator"
-        case .watchOS: "watchOS"
-        case .watchOSSimulator: "watchOSSimulator"
-        case .visionOS: "visionOS"
-        case .visionOSSimulator: "visionOSSimulator"
-        case .driverKit: "driverKit"
-        default: platform.description
-        }
+        Platform.name(of: platform)
     }
 
     static func versionString(_ version: MachOKit.Version) -> String {

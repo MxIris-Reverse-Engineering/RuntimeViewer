@@ -37,7 +37,7 @@ struct GenerationOptionsSettingsView: View {
     }
 }
 
-/// One option as a control: a toggle, or a segmented choice among an enumeration's cases.
+/// One option as a control: a toggle, a segmented choice among an enumeration's cases, or a number.
 private struct GenerationOptionRow: View {
     let option: RuntimeViewerSettings.Settings.GenerationOption
 
@@ -58,6 +58,17 @@ private struct GenerationOptionRow: View {
                 }
             }
             .pickerStyle(.segmented)
+        case .number(let number):
+            Stepper(
+                option.title,
+                value: Binding<Int>(
+                    get: { options[keyPath: number.keyPath] },
+                    set: { value in number.set(value, in: &options) }
+                ).asDouble,
+                in: Double(number.range.lowerBound) ... Double(number.range.upperBound),
+                step: Double(number.step),
+                format: .number.precision(.fractionLength(0))
+            )
         }
     }
 }
@@ -86,7 +97,7 @@ private struct ImageOverridesSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(sortedOverrides) { override in
-                    DisclosureGroup {
+                    RowDisclosureGroup {
                         ForEach(RuntimeViewerSettings.Settings.GenerationOption.allCases.filter(override.overriddenOptions.contains), id: \.self) { option in
                             HStack {
                                 Text(option.title)

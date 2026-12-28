@@ -147,6 +147,14 @@ actor RuntimeTypeIndex {
         return (TypeDatabaseTypeNameResolver(typeDatabase: state.typeDatabase), generation)
     }
 
+    /// What says which module declares a type the SDK moved now, for an image
+    /// built with `builtSDKVersion`, and the generation it stands for; `nil`
+    /// until the platform's first batch finished.
+    func movedTypeModuleResolution(for platform: SDKPlatform, builtSDKVersion: OperatingSystemVersion) -> (resolver: TypeDatabaseMovedTypeModuleResolver, generation: Int)? {
+        guard let state = statesByPlatform[platform], let generation = state.generation else { return nil }
+        return (TypeDatabaseMovedTypeModuleResolver(typeDatabase: state.typeDatabase, sdkVersion: builtSDKVersion), generation)
+    }
+
     /// The generation of `platform`'s index; `nil` until its first batch
     /// finished.
     func generation(of platform: SDKPlatform) -> Int? {

@@ -29,15 +29,6 @@
       }
     },
     {
-      "identity" : "launchservicesprivate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-      "state" : {
-        "revision" : "ee6dbcf2f13176c005337b37ba88431d40458a2b",
-        "version" : "0.1.0"
-      }
-    },
-    {
       "identity" : "machinjector",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachInjector",
@@ -52,7 +43,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKit",
       "state" : {
         "branch" : "next",
-        "revision" : "e95c1cef0e2ceaeca8a8fca3d6a3878c03a8d947"
+        "revision" : "46464aa9e55622b285cfc58334561bdaded65f0b"
       }
     },
     {
@@ -60,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
       "state" : {
-        "revision" : "5282f821b5a13712dfcbfc5b6f62a2fe22b123a1",
-        "version" : "3.4.0"
+        "revision" : "03d1f6794de9806b8c36ea119fd7bad5015aa27e",
+        "version" : "3.13.0"
       }
     },
     {
@@ -70,7 +61,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOObjCSection",
       "state" : {
         "branch" : "next",
-        "revision" : "34d2380a262e87234a43be7fc77d89ff94d15d4b"
+        "revision" : "dc742d5bcebe4e4b72599fc2939b7ca6bb90f1a4"
       }
     },
     {
@@ -79,7 +70,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "6a85d4ccd22b898cf7f34125a4f4e630a457f53f"
+        "revision" : "dde9570210937c9b6e8b4be95d45744cc729a9f7"
       }
     },
     {
@@ -214,7 +205,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-demangling",
       "state" : {
         "branch" : "next",
-        "revision" : "48664d59eee6e940a683c0104a7ab2ab205d99a5"
+        "revision" : "51cb9b099b79144de07a90c6e6d766cc9cb5d127"
       }
     },
     {
@@ -332,15 +323,6 @@
       "state" : {
         "revision" : "17ed2f811a127fd8b2b766be762ed1c5aaed7072",
         "version" : "0.5.106"
-      }
-    },
-    {
-      "identity" : "version",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mxcl/Version",
-      "state" : {
-        "revision" : "3043fcd2a50375db76d89ff206a612471833d1c2",
-        "version" : "2.2.1"
       }
     },
     {

@@ -116,6 +116,45 @@ struct ContentTextViewModelTests {
         #expect(clock.now - startInstant >= .milliseconds(800))
     }
 
+    // MARK: - C records a C++ class claimed
+
+    /// What opens a C struct as a C object — Open Quickly, a bookmark, a Find hit, the word cloud —
+    /// shows its C page even when the image's C++ section claimed it, so the tab, the history and the
+    /// page's links all read it as the C record they name; a link in the content pane opens the
+    /// C++ class, as the sidebar lists it (proposal `cplusplus-records-from-objc-encodings`). The
+    /// record is whichever the listing with C++ objects leaves out of the C list, so the test
+    /// assumes no record's name; AppSupportUI is an image that has some.
+    @Test("a claimed C struct opened as a C object shows its C page, and a link to it opens the C++ class")
+    func claimedCStructShowsItsCPageAndItsLinkOpensTheCPlusPlusClass() async throws {
+        let appSupportUIPath = "/System/Library/PrivateFrameworks/AppSupportUI.framework/Versions/A/AppSupportUI"
+        let engine = try await TestRuntimeEngine.makeConnected(engineID: "ContentTextViewModelTests.claimedRecord", loading: [appSupportUIPath])
+        defer { Task { await engine.stop() } }
+        let cStructs = try await engine.objects(in: appSupportUIPath).filter { $0.kind == .c(.struct) }
+        let cStructNamesListedWithCPlusPlusObjects = Set(
+            try await engine.objects(in: appSupportUIPath, includesCPlusPlusObjects: true)
+                .filter { $0.kind == .c(.struct) }
+                .map(\.name)
+        )
+        let cStruct = try #require(
+            cStructs.sorted().first { !cStructNamesListedWithCPlusPlusObjects.contains($0.name) },
+            "the listing with C++ objects claims none of AppSupportUI's C structs"
+        )
+        let environment = ViewModelTestEnvironment(runtimeEngine: engine)
+        let (viewModel, output) = makeViewModel(for: cStruct, in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        let rendered = try await nextValue(from: output.interface, timeout: 120)
+        #expect(
+            !rendered.string.contains("// Data members (from Objective-C type encodings)"),
+            "\(cStruct.name), opened as a C struct, shows the C++ class's page: \(rendered.string.prefix(300))"
+        )
+
+        runtimeObjectClickedRelay.accept(cStruct)
+
+        let selected = try await nextValue(from: environment.documentState.$selectedRuntimeObject, timeout: 60) { $0 != nil }
+        #expect(selected?.kind == .cPlusPlus(.class), "a link to \(cStruct.name) opened \(String(describing: selected))")
+    }
+
     // MARK: - Helpers
 
     private func makeViewModel(

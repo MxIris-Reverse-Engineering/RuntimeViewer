@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import Semantic
+import CPlusPlusSymbols
 @testable import RuntimeViewerCore
 
 @Suite("C++ interface printer")
@@ -241,6 +242,131 @@ struct CPlusPlusInterfacePrinterTests {
         #expect(Self.spans(of: .type(.other, .name), in: string) == ["ui::Widget::detail"])
     }
 
+    // MARK: - Data members of Objective-C type encodings
+
+    /// Two fields as MachOObjCSection prints a record's between its braces:
+    /// one a line, indented one level, beginning and ending with a line break.
+    private static func dataMembers() -> SemanticString {
+        var string = SemanticString()
+        string.append("\n", type: .standard)
+        string.append("    ", type: .standard)
+        string.append("struct", type: .keyword)
+        string.append(" ", type: .standard)
+        string.append("CGRect", type: .type(.struct, .name))
+        string.append(" ", type: .standard)
+        string.append("frame", type: .variable)
+        string.append(";\n", type: .standard)
+        string.append("    ", type: .standard)
+        string.append("BOOL", type: .type(.other, .name))
+        string.append(" ", type: .standard)
+        string.append("hidden", type: .variable)
+        string.append(";\n", type: .standard)
+        return string
+    }
+
+    @Test("data members come first, under their comment, before the vtable and the member functions")
+    func dataMembersComeFirstUnderTheirComment() {
+        var declaration = Self.widget(
+            tables: [.init(offsetToTop: 0, slots: [.init(index: 0, function: Self.draw, implementation: .address("0x50"), relation: nil)])],
+            functions: [.init(function: .init(name: "reset"), addresses: ["0xB0"])]
+        )
+        declaration.dataMembers = Self.dataMembers()
+        let string = Printer(showsAddresses: true).interface(of: declaration)
+        #expect(string.string == """
+        // UIKitCore · typeinfo 0x100 · vtable 0x200
+        class ui::Widget : public ui::View {
+            // Data members (from Objective-C type encodings)
+            struct CGRect frame;
+            BOOL hidden;
+
+            // Virtual functions (primary vtable)
+            virtual draw(int) const;  // slot 0  0x50
+
+            // Member functions
+            reset();  // 0xB0
+        };
+        """)
+        // The members keep the semantic types their printer gave them.
+        #expect(Self.spans(of: .type(.struct, .name), in: string) == ["CGRect"])
+        #expect(Self.spans(of: .variable, in: string) == ["frame", "hidden"])
+    }
+
+    @Test("data members that do not begin or end with a line break still take lines of their own")
+    func dataMembersWithoutSurroundingLineBreaksTakeLinesOfTheirOwn() {
+        var declaration = Self.widget(bases: [])
+        var members = SemanticString()
+        members.append("    int x;", type: .standard)
+        declaration.dataMembers = members
+        #expect(Self.text(declaration, showsAddresses: false) == """
+        // UIKitCore
+        class ui::Widget {
+            // Data members (from Objective-C type encodings)
+            int x;
+        };
+        """)
+        declaration.dataMembers = SemanticString()
+        #expect(Self.text(declaration, showsAddresses: false) == """
+        // UIKitCore
+        class ui::Widget {
+            // Data members (from Objective-C type encodings)
+        };
+        """)
+    }
+
+    @Test("a class claiming no record prints as before")
+    func aClassWithoutRecordPrintsAsBefore() {
+        let declaration = Self.widget(
+            tables: [.init(offsetToTop: 0, slots: [.init(index: 0, function: Self.draw, implementation: .address("0x50"), relation: nil)])],
+            functions: [.init(function: .init(name: "reset"), addresses: ["0xB0"])]
+        )
+        #expect(declaration.dataMembers == nil)
+        #expect(!declaration.isKnownFromEncodingsOnly)
+        #expect(!declaration.isUnion)
+        #expect(Self.text(declaration) == """
+        // UIKitCore · typeinfo 0x100 · vtable 0x200
+        class ui::Widget : public ui::View {
+            // Virtual functions (primary vtable)
+            virtual draw(int) const;  // slot 0  0x50
+
+            // Member functions
+            reset();  // 0xB0
+        };
+        """)
+    }
+
+    @Test("a class known from Objective-C type encodings only says so under the image")
+    func aClassKnownFromEncodingsOnlySaysSo() {
+        let name = "map<NSView *, double, std::less<NSView *>, std::allocator<std::pair<NSView *const, double>>>"
+        var declaration = Printer.ClassDeclaration(qualifiedName: name, imageName: "AppSupportUI")
+        declaration.isKnownFromEncodingsOnly = true
+        declaration.dataMembers = Self.dataMembers()
+        let string = Printer(showsAddresses: true).interface(of: declaration)
+        #expect(string.string == """
+        // AppSupportUI
+        // Known only from Objective-C type encodings: no symbol or run-time type information of the image names it, and an encoding records no namespace.
+        class \(name) {
+            // Data members (from Objective-C type encodings)
+            struct CGRect frame;
+            BOOL hidden;
+        };
+        """)
+        #expect(Self.spans(of: .type(.class, .declaration), in: string) == [name])
+    }
+
+    @Test("a class claiming a union prints as a union")
+    func aUnionRecordPrintsWithUnion() {
+        var declaration = Printer.ClassDeclaration(qualifiedName: "Storage<int>", imageName: "AppSupportUI")
+        declaration.isKnownFromEncodingsOnly = true
+        declaration.isUnion = true
+        declaration.dataMembers = Self.dataMembers()
+        let string = Printer(showsAddresses: true).interface(of: declaration)
+        #expect(string.string.contains("\nunion Storage<int> {\n    // Data members (from Objective-C type encodings)\n"))
+        #expect(!string.string.contains("class"))
+        #expect(Self.spans(of: .keyword, in: string).first == "union")
+        // The name is still the class token that links to the object.
+        #expect(Self.spans(of: .type(.class, .declaration), in: string) == ["Storage<int>"])
+    }
+
     @Test("function names are function declarations, variable names member declarations")
     func declarationsCarryTheirSemanticTypes() {
         let string = Printer(showsAddresses: true).interface(of: Self.widget(
@@ -250,5 +376,66 @@ struct CPlusPlusInterfacePrinterTests {
         #expect(Self.spans(of: .function(.declaration), in: string) == ["draw"])
         #expect(Self.spans(of: .member(.declaration), in: string) == ["count"])
         #expect(Self.spans(of: .keyword, in: string).contains("const"))
+    }
+
+    @Test("an IOKit MetaClass declaration prints metaclass, size, and vtable without typeinfo")
+    func ioKitMetaClassPrintsMetaclassAndSize() {
+        var declaration = Printer.ClassDeclaration(
+            qualifiedName: "IOSurfaceRoot",
+            imageName: "com.apple.iokit.IOSurface",
+            metadataOrigin: .ioKitMetaClass,
+            instanceSize: 0x188,
+            typeInfoAddress: "0xFFFFFE001000",
+            virtualTableAddress: "0xFFFFFE002000"
+        )
+        declaration.bases = [.init(qualifiedName: "IOService", isVirtual: false, isPublic: true)]
+
+        let withAddresses = Self.text(declaration, showsAddresses: true)
+        #expect(withAddresses.contains("// com.apple.iokit.IOSurface · metaclass 0xFFFFFE001000 · size 0x188 · vtable 0xFFFFFE002000\n"))
+        #expect(withAddresses.contains("// Recovered from IOKit OSMetaClass metadata.\n"))
+        #expect(!withAddresses.contains("typeinfo"))
+
+        let withoutAddresses = Self.text(declaration, showsAddresses: false)
+        #expect(withoutAddresses.contains("// com.apple.iokit.IOSurface · size 0x188\n"))
+        #expect(!withoutAddresses.contains("metaclass 0x"))
+        #expect(!withoutAddresses.contains("vtable 0x"))
+    }
+
+    @Test("a class whose method names were matched against another kernel says so once")
+    func inferredFunctionNamesAreNotedInTheHeader() {
+        var declaration = Printer.ClassDeclaration(qualifiedName: "IOSurfaceRoot", imageName: "com.apple.iokit.IOSurface", metadataOrigin: .ioKitMetaClass)
+        let note = "// Method names are inferred: the image has no symbols, and they were matched against a macOS kernel.\n"
+        #expect(!Self.text(declaration, showsAddresses: true).contains("inferred"))
+        declaration.hasInferredFunctionNames = true
+        let text = Self.text(declaration, showsAddresses: true)
+        #expect(text.components(separatedBy: note).count == 2)
+        #expect(text.contains("// Recovered from IOKit OSMetaClass metadata.\n" + note))
+    }
+
+    @Test("a destructor only a base names is called after the class that prints it")
+    func inheritedDestructorTakesTheClassName() throws {
+        let baseDestructor = try #require(CPlusPlusSymbolName(mangledName: "__ZN8OSObjectD1Ev"))
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: baseDestructor, forClassNamed: "IOSurfaceRoot") == "~IOSurfaceRoot")
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: baseDestructor, forClassNamed: "OSPtr<OSObject>") == "~OSPtr")
+        let method = try #require(CPlusPlusSymbolName(mangledName: "__ZN8OSObject4initEv"))
+        #expect(RuntimeCPlusPlusSection<RuntimeFileImageReading>.destructorName(replacing: method, forClassNamed: "IOSurfaceRoot") == nil)
+    }
+
+    @Test("a virtual table symbol declaration prints vtable only without typeinfo or metaclass")
+    func virtualTableSymbolDeclarationPrintsVtableOnly() {
+        let declaration = Printer.ClassDeclaration(
+            qualifiedName: "NonOSObjectHelper",
+            imageName: "com.apple.kernel",
+            metadataOrigin: .virtualTableSymbol,
+            instanceSize: nil,
+            typeInfoAddress: "0xFFFFFE003000",
+            virtualTableAddress: "0xFFFFFE003000"
+        )
+
+        let text = Self.text(declaration, showsAddresses: true)
+        #expect(text.contains("// com.apple.kernel · vtable 0xFFFFFE003000\n"))
+        #expect(text.contains("// Recovered from virtual table symbol metadata.\n"))
+        #expect(!text.contains("typeinfo"))
+        #expect(!text.contains("metaclass"))
     }
 }

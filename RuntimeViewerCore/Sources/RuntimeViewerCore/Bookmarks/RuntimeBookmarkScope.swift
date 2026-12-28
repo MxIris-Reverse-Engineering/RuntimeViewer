@@ -82,6 +82,15 @@ extension RuntimeBookmarkScope {
         /// first framework chosen: loading that framework again, in another
         /// instance or on another launch, brings its bookmarks back.
         case frameworkInstance(path: String)
+
+        /// This Mac's built-in DriverKit dyld shared cache.
+        case driverKitCache
+
+        /// This Mac's built-in active boot kernelcache.
+        case kernelCache
+
+        /// This Mac's built-in ExclaveKit dyld shared cache.
+        case exclaveKitCache
     }
 }
 
@@ -97,6 +106,9 @@ extension RuntimeBookmarkScope.Identity {
         case bonjour
         case file
         case frameworkInstance
+        case driverKitCache
+        case kernelCache
+        case exclaveKitCache
     }
 
     public var kind: Kind {
@@ -109,12 +121,15 @@ extension RuntimeBookmarkScope.Identity {
         case .bonjour: .bonjour
         case .file: .file
         case .frameworkInstance: .frameworkInstance
+        case .driverKitCache: .driverKitCache
+        case .kernelCache: .kernelCache
+        case .exclaveKitCache: .exclaveKitCache
         }
     }
 
     public var role: RuntimeSource.Role? {
         switch self {
-        case .local, .file, .frameworkInstance: nil
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache: nil
         case .remote(_, let role), .localSocket(_, let role), .injectedTCP(_, let role): role
         case .directTCP(_, _, let role), .bonjour(_, _, let role): role
         }
@@ -161,10 +176,24 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
 
     public var description: String { rawValue }
 
+    /// What a list calls the peer when it has nothing but the identity to go
+    /// by, or `nil` where the identity names nobody: an identifier, a port.
+    public var displayName: String? {
+        switch self {
+        case .local: RuntimeSource.local.description
+        case .driverKitCache: RuntimeSource.driverKitCache.description
+        case .kernelCache: RuntimeSource.kernelCache.description
+        case .exclaveKitCache: RuntimeSource.exclaveKitCache.description
+        case .bonjour(_, let processName, _): processName
+        case .file(let path), .frameworkInstance(let path): (path as NSString).lastPathComponent
+        case .remote, .localSocket, .injectedTCP, .directTCP: nil
+        }
+    }
+
     /// The kind-specific tail of ``rawValue``.
     private var remainder: String {
         switch self {
-        case .local:
+        case .local, .driverKitCache, .kernelCache, .exclaveKitCache:
             return ""
         case .remote(let identifier, _), .localSocket(let identifier, _), .injectedTCP(let identifier, _):
             return identifier
@@ -239,6 +268,18 @@ extension RuntimeBookmarkScope.Identity: RawRepresentable, CustomStringConvertib
         case .frameworkInstance:
             guard roleToken.isEmpty, !remainder.isEmpty else { return nil }
             self = .frameworkInstance(path: remainder)
+
+        case .driverKitCache:
+            guard roleToken.isEmpty, remainder.isEmpty else { return nil }
+            self = .driverKitCache
+
+        case .kernelCache:
+            guard roleToken.isEmpty, remainder.isEmpty else { return nil }
+            self = .kernelCache
+
+        case .exclaveKitCache:
+            guard roleToken.isEmpty, remainder.isEmpty else { return nil }
+            self = .exclaveKitCache
         }
     }
 
@@ -391,6 +432,15 @@ extension RuntimeBookmarkScope {
 
         case .frameworkInstance(_, let frameworkURL, _):
             return .identified(.frameworkInstance(path: frameworkURL.standardizedFileURL.path))
+
+        case .driverKitCache:
+            return .identified(.driverKitCache)
+
+        case .kernelCache:
+            return .identified(.kernelCache)
+
+        case .exclaveKitCache:
+            return .identified(.exclaveKitCache)
         }
     }
 

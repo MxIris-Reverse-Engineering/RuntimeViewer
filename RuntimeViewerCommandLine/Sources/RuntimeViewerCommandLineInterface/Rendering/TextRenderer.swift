@@ -42,6 +42,8 @@ public enum TextRenderer {
             return render(result)
         case .symbolications(let result):
             return render(result)
+        case .functionList(let result):
+            return render(result)
         case .sources(let result):
             return render(result)
         case .attached(let result):
@@ -165,6 +167,30 @@ public enum TextRenderer {
         return RenderedOutput(output: table.render())
     }
 
+    /// One line a function, in columns: the address, the size
+    /// right-aligned, where the name came from, and the name — or, for a
+    /// function nothing names, its context in parentheses.
+    private static func render(_ result: FunctionListResult) -> RenderedOutput {
+        let imageName = ImageResolver.baseName(of: result.imagePath)
+        let count = "\(result.matchedCount) function\(result.matchedCount == 1 ? "" : "s") in \(imageName)"
+        let notes = [result.isComplete ? count : "\(count), the first \(result.functions.count) reported"]
+        guard !result.functions.isEmpty else {
+            return RenderedOutput(output: "No functions matched in \(imageName).\n", notes: notes)
+        }
+        let addressWidth = result.functions.map(\.address.count).max() ?? 0
+        let sizeWidth = max(5, result.functions.map { String($0.size).count }.max() ?? 0)
+        let lines = result.functions.map { function in
+            let size = String(function.size)
+            return [
+                function.address + String(repeating: " ", count: addressWidth - function.address.count),
+                String(repeating: " ", count: sizeWidth - size.count) + size,
+                (function.nameSource ?? "-").padding(toLength: 7, withPad: " ", startingAt: 0),
+                function.displayName ?? "(" + (function.context?.summary ?? "") + ")",
+            ].joined(separator: "  ")
+        }
+        return RenderedOutput(output: lines.joined(separator: "\n") + "\n", notes: notes)
+    }
+
     private static func render(_ result: SpecializationParametersResult) -> RenderedOutput {
         var lines = ["Generic parameters of \(result.typeInfo.displayName):"]
         for parameter in result.parameters {
@@ -182,8 +208,9 @@ public enum TextRenderer {
 
     private static func render(_ result: ExportResult) -> RenderedOutput {
         let duration = String(format: "%.1f", result.totalDuration)
+        let cPlusPlus = result.cPlusPlusCount == 0 ? "" : ", C++ \(result.cPlusPlusCount)"
         let failed = result.failed == 0 ? "" : ", \(result.failed) failed"
-        return RenderedOutput(output: "Exported \(result.succeeded) interface\(result.succeeded == 1 ? "" : "s") of \(result.imageName) to \(result.outputDirectory) in \(duration) s (Objective-C \(result.objcCount), Swift \(result.swiftCount)\(failed)).\n")
+        return RenderedOutput(output: "Exported \(result.succeeded) interface\(result.succeeded == 1 ? "" : "s") of \(result.imageName) to \(result.outputDirectory) in \(duration) s (Objective-C \(result.objcCount), Swift \(result.swiftCount)\(cPlusPlus)\(failed)).\n")
     }
 
     /// One block per host: its name and identifier, then a table of its sources.

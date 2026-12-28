@@ -15,6 +15,10 @@ The application layer has two test targets and a library they share
   implementations (the object icons' renderer checked against `NSIcon` in
   `NSIconRuntimeObjectIconRendererTests`), `RuntimeViewerUI`'s views, and what `RuntimeViewerAppCore` rewrote
   from a UI library checked against that library (`FindPatternParityTests`, `RowTextAttributedStringTests`).
+  The window's shell is IDEKit's, and its suites stay here as well: IDEKit's own tests are far fewer. They
+  reach its `package` members through `@testable import IDEKit`, which needs an exception of its own: the
+  builds that make third-party packages optimized turn testability off for them
+  (`Configurations/OptimizedDependencies.xcconfig`, `Tuist/Package.swift`).
 - **`RuntimeViewerAppTestingSupport`** (`Tests/RuntimeViewerAppTestingSupport`) holds what both use:
   `ViewModelTestEnvironment`, `TestRuntimeEngine`, the fixtures, waiting on Rx, `pollUntil`,
   `MockRouter`, and Xcode's find patterns as `FindPattern`s. Its declarations are `package`, and it
@@ -57,10 +61,26 @@ Rules for both test targets:
   engine state. ViewModels bound to it through `.switchEngine` do not need `withSharedLocalEngineLock`;
   that lock is for tests coupled to `RuntimeEngine.local`. Anchor assertions on stable symbols
   (`NSObject`, `NSString`, `NSMutableString`).
+- **Cross references exist only in official builds, so every suite passes in both.** A test about a
+  cross-reference feature that a build without the analysis hides takes
+  `.enabled(if: RuntimeCrossReferences.isAvailable, "…")`; a test whose expected list merely contains a
+  cross-reference entry (a menu, the Find modes) computes it from `RuntimeCrossReferences.isAvailable` or
+  uses `FindMode.availableCases`, rather than skipping. What a build without them hides is pinned in
+  `CrossReferenceAvailabilityTests`. Run the suites without a trait and with `--traits SwiftDisassembler`
+  (root `AGENTS.md`, *Testing*); `OfficialBuildWorkspaceTests` checks which workspaces are official and
+  which lock files may pin swift-disassembler.
 - **Keep the ViewModel alive until the assertion** (`defer { withExtendedLifetime(viewModel) {} }`):
   `transform` handlers capture `[weak self]`, so a dropped ViewModel silently does nothing.
 - **Await Rx through the helpers**: `nextValue(from:where:)` for the first matching element,
   `values(from:during:)` to prove nothing was emitted. Navigation is asserted on `DocumentState`
   (`selectedRuntimeObject`, `tabs`) or on a `MockRouter`.
+- **A test that times something overrides every dependency the timed path resolves.** In a test
+  process an `@Dependency` nothing overrides resolves its test value, about 0.2 ms a resolution, and
+  some test values are not what the app does at all: `runtimeObjectIconRendering`'s draws blank icons.
+  The sidebar benchmark first blamed the cells for 12–16 ms a scrolled page that was all icon lookups.
+  Timing suites are off unless an environment variable turns them on, and are measured in an optimized
+  build: `SidebarOutlinePerformanceTests` (`RUNTIME_VIEWER_MEASURE_SIDEBAR_OUTLINE`, run with
+  `swift test -c release -Xswiftc -enable-testing`) and `ContentTextRenderingPerformanceTests`
+  (`RUNTIME_VIEWER_MEASURE_CONTENT_RENDERING`).
 
 Design notes and the per-ViewModel coverage table: `Documentations/Evolutions/0016-application-viewmodel-tests.md`.

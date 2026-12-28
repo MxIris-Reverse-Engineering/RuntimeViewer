@@ -264,6 +264,70 @@ struct RuntimeSourceTests {
         let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
         #expect(decoded == original)
     }
+
+    // MARK: - driverKitCache
+
+    @Test("driverKitCache description, identity, transport classification and mirrorability")
+    func driverKitCacheProperties() throws {
+        let source = RuntimeSource.driverKitCache
+        #expect(source.description == "My Mac (DriverKit)")
+        #expect(source.identifier == "driverKitCache")
+        #expect(source.remoteRole == nil)
+        #expect(source.isXPC == false)
+        #expect(source.isMirrorableToPeers == false)
+        #expect(source == .driverKitCache)
+        #expect(source != .local)
+        #expect(source.hashValue == RuntimeSource.driverKitCache.hashValue)
+
+        let data = try JSONEncoder().encode(source)
+        let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
+        #expect(decoded == source)
+    }
+
+    // MARK: - kernelCache
+
+    @Test("kernelCache description, identity, transport classification and mirrorability")
+    func kernelCacheProperties() throws {
+        let source = RuntimeSource.kernelCache
+        #expect(source.description == "My Mac (Kernel)")
+        #expect(source.identifier == "kernelCache")
+        #expect(source.remoteRole == nil)
+        #expect(source.isXPC == false)
+        #expect(source.isMirrorableToPeers == false)
+        #expect(source == .kernelCache)
+        #expect(source != .driverKitCache)
+        #expect(source != .local)
+        #expect(source.hashValue == RuntimeSource.kernelCache.hashValue)
+
+        let data = try JSONEncoder().encode(source)
+        let decoded = try JSONDecoder().decode(RuntimeSource.self, from: data)
+        #expect(decoded == source)
+    }
+
+    // MARK: - exclaveKitCache
+
+    @Test("exclaveKitCache description, identity, transport classification and mirrorability")
+    func exclaveKitCacheProperties() throws {
+        let source = RuntimeSource.exclaveKitCache
+        #expect(source.description == "My Mac (ExclaveKit)")
+        #expect(source.identifier == "exclaveKitCache")
+        #expect(source.isRemote == true)
+        #expect(source.remoteRole == nil)
+        #expect(source.isXPC == false)
+        #expect(source.isMirrorableToPeers == false)
+        #expect(source == .exclaveKitCache)
+        #expect(source != .driverKitCache)
+        #expect(source != .kernelCache)
+        #expect(source != .local)
+        #expect(source.hashValue == RuntimeSource.exclaveKitCache.hashValue)
+
+        let sourceSet: Set<RuntimeSource> = [.local, .driverKitCache, .kernelCache, .exclaveKitCache, .exclaveKitCache]
+        #expect(sourceSet.count == 4)
+
+        let encodedData = try JSONEncoder().encode(source)
+        let decodedSource = try JSONDecoder().decode(RuntimeSource.self, from: encodedData)
+        #expect(decodedSource == source)
+    }
 }
 
 // MARK: - Role Tests

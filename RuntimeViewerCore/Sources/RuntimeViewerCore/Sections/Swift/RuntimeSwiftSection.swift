@@ -12,13 +12,13 @@ import FoundationToolbox
 import FrameworkToolbox
 import MachOKit
 import MachODependencies
-import MachOObjCSection
 import ObjCDeclarationRendering
 import MachOSwiftSection
 import OrderedCollections
 import Semantic
 import Semaphore
 import MetaCodable
+import TypeRelationships
 #if os(macOS)
 import ObjCTypeIndexing
 import SwiftTypeNameResolution
@@ -43,7 +43,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// each section's own and the factory's aggregate.
     ///
     /// Fixed for the indexer's lifetime: `allObjects()`, the object-to-definition
-    /// map and the relationship tables are all built once from what the indexer
+    /// map and the relationship table are all built once from what the indexer
     /// found, so changing what it indexes afterwards strands them. Applying a
     /// different configuration at interface time once emptied the map, and every
     /// Swift object then failed with `invalidRuntimeObject`.
@@ -57,11 +57,11 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `RuntimeObjCSection.objcIndexer`. Interface generation reads
     /// upstream-indexer properties (`allTypeDefinitions`, `rootTypeDefinitions`,
     /// …) straight off it via `RuntimeSwiftInterfaceIndexer`'s
-    /// `@dynamicMemberLookup`; relationship indexing is encapsulated inside it.
+    /// `@dynamicMemberLookup`.
     ///
-    /// `nonisolated let` so `RuntimeRelationshipsResolver` can call its query
-    /// methods without an actor hop — `RuntimeSwiftInterfaceIndexer` is
-    /// `Sendable` and guards its own state.
+    /// `nonisolated let` so the factory can register it and file its
+    /// relationship table without an actor hop — `RuntimeSwiftInterfaceIndexer`
+    /// is `Sendable` and guards its own state.
     nonisolated let indexer: RuntimeSwiftInterfaceIndexer<Reading>
 
     /// The source files of this image's private discriminators, recovered from
@@ -120,6 +120,9 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `updateConfiguration(using:transformer:marksCommentStructure:)`.
     private var isOpaqueTypeResolverRegistered = false
 
+    /// Whether `printer` names the source files of private declarations.
+    private var isPrivateDeclarationSourceFileProviderInstalled = false
+
     /// How many times `updateConfiguration` has handed `printer` a new
     /// configuration, and registered the opaque type resolver with it. Read
     /// by tests: an update that changes nothing does neither.
@@ -144,6 +147,11 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// platform an SDK covers.
     private nonisolated let typeIndexPlatformName: String?
 
+    /// The version of the SDK this image was built with
+    /// (`RuntimeTypeNames.builtSDKVersion(of:)`), which decides whether a type
+    /// the SDK moved had moved already.
+    private nonisolated let builtSDKVersion: OperatingSystemVersion?
+
     /// The install paths of the images this one links, whose SDK modules the
     /// type index indexes for it.
     private nonisolated let linkedImagePaths: [String]
@@ -154,20 +162,14 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// carry the names the old one resolved.
     private var registeredTypeNameResolverGeneration: Int?
 
+    /// The type index generation `printer` holds a moved-type module resolver
+    /// of; `nil` without one.
+    private var registeredMovedTypeModuleResolverGeneration: Int?
+
     /// The same for `corpusPrinter`, which is rebuilt for a new generation.
     private var corpusPrinterTypeNameResolverGeneration: Int?
 
     private var interfaceDefinitionNameByObject: [RuntimeObjectKey: InterfaceDefinitionName] = [:]
-
-    /// Every Swift class this image registers with the Objective-C runtime,
-    /// paired with its Objective-C runtime name both ways round. One table
-    /// answers the `isObjCClass` mark, the jump between a class's two faces
-    /// and the Inspector's rows for bridged subclasses; `makeObjCClassPairs()`
-    /// says how a class is matched to its Swift type.
-    ///
-    /// Lazy, but `allObjects()` reads it while `init` runs — after
-    /// `indexer.prepare()`, whose type definitions it is matched against.
-    private lazy var objcClassPairs: ObjCClassPairs = makeObjCClassPairs()
 
     /// The `@objc @implementation` extensions `allObjects()` listed, by the
     /// Objective-C class each one implements, and the way back.
@@ -188,25 +190,6 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         }
         return conformancesByExtensionName
     }()
-
-    private struct ObjCClassPairs {
-        var objcClassNameByMangledTypeName: [String: String] = [:]
-        var mangledTypeNameByObjCClassName: [String: String] = [:]
-    }
-
-    /// Every `@objc` protocol this image declares in Swift that
-    /// MachOSwiftSection paired with the image's Objective-C record of it,
-    /// with the record's runtime name, both ways round. One table answers the
-    /// `isObjCProtocol` mark and the jump between a protocol's two faces.
-    ///
-    /// Lazy, but `allObjects()` reads it while `init` runs — after
-    /// `indexer.prepare()`, which lists the protocols.
-    private lazy var objcProtocolPairs: ObjCProtocolPairs = makeObjCProtocolPairs()
-
-    private struct ObjCProtocolPairs {
-        var objcProtocolNameByMangledProtocolName: [String: String] = [:]
-        var mangledProtocolNameByObjCProtocolName: [String: String] = [:]
-    }
 
     private enum InterfaceDefinitionName {
         case rootType(SwiftDeclaration.TypeName)
@@ -268,10 +251,10 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         self.privateDiscriminatorSourceFileIndex = Reading.makePrivateDiscriminatorSourceFileIndex(indexer: indexer.upstream)
         self.printer = .init(configuration: .init(), eventHandlers: [], in: machO)
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
+        self.builtSDKVersion = RuntimeTypeNames.builtSDKVersion(of: machO)
         self.linkedImagePaths = machO.dependencies.map(\.dylib.name)
-        // `prepare()` runs the upstream extraction and then builds the
-        // relationship reverse tables — that work now lives in
-        // `RuntimeSwiftInterfaceIndexer`, not inline here.
+        // Builds the relationship table too, from which `allObjects()` marks
+        // the types that have an Objective-C face.
         try await indexer.prepare(progressContinuation: progressContinuation)
         Self.installExportFilterScope(on: printer, from: indexer)
         _ = try await allObjects()
@@ -293,10 +276,17 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // An `@objc` protocol's extensions print with it, as a Swift
         // protocol's do: MachOSwiftSection attaches them to its definition.
         let objcProtocolExtensionNames = Set(indexer.objcProtocolDefinitions.keys.map(\.extensionName))
-        let typeExtensionName = try indexer.typeExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeExtension($0.key)) }
+        // An extension of a type this image declares is folded into the type's
+        // entry, except for a C-imported type: the image only carries a copy of
+        // that type's descriptor, and its own extensions of it are entries of
+        // their own, which the Filter Scope's Imported from C row leaves alone.
+        let typeExtensionName = try indexer.typeExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil || isCImported($0) } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: extensionEntryKind(of: $0.key), definitionName: .typeExtension($0.key)) }
         let protocolExtensionName = try indexer.protocolExtensionDefinitions.filter { ($0.key.protocolName.map { indexer.allProtocolDefinitions[$0] == nil } ?? false) && !objcProtocolExtensionNames.contains($0.key) }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .protocolExtension($0.key)) }
         let typeAliasExtensionName = try indexer.typeAliasExtensionDefinitions.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeAliasExtension($0.key)) }
-        let conformanceExtensionName = try indexer.conformanceExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftConformance, definitionName: .conformance($0.key)) }
+        let conformanceExtensionName = try indexer.conformanceExtensionDefinitions.keys
+            .map { extensionName in (extensionName, listedConformanceDefinitions(for: extensionName)) }
+            .filter { !$0.1.isEmpty }
+            .map { try makeRuntimeObject(for: $0.1, extensionName: $0.0, kind: conformanceEntryKind(of: $0.0), definitionName: .conformance($0.0)) }
         // A class whose only conformances here are Objective-C ones gets an
         // entry of its own; one with conformance extensions prints them in
         // that entry (`printedDefinitions(for:)`).
@@ -307,6 +297,104 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         #log(.debug, "Found \(allObjects.count, privacy: .public) Swift objects: \(rootTypeName.count, privacy: .public) types, \(rootProtocolName.count, privacy: .public) protocols, \(typeExtensionName.count, privacy: .public) type extensions")
         allObjectsCache = allObjects
         return allObjects
+    }
+
+    /// The specializations made of this image's generic types, by the generic type's key, in the
+    /// order they were made. Kept beside `allObjectsCache`, which stays the image's own.
+    private var specializationsByGenericTypeKey: [RuntimeObjectKey: [RuntimeObject]] = [:]
+
+    func listedObjects() async throws -> [RuntimeObject] {
+        let objects = try await allObjects()
+        guard !specializationsByGenericTypeKey.isEmpty else { return objects }
+        return objects.map(listingSpecializations(of:))
+    }
+
+    /// `object` with the specializations made of it, and of the types nested in it, as its last
+    /// children; `object` itself where there are none.
+    private func listingSpecializations(of object: RuntimeObject) -> RuntimeObject {
+        let specializations = specializationsByGenericTypeKey[object.key] ?? []
+        guard !specializations.isEmpty || !object.children.isEmpty else { return object }
+        return object.withChildren(object.children.map(listingSpecializations(of:)) + specializations)
+    }
+
+    // MARK: - C-imported types
+
+    /// Whether `typeDefinition`'s descriptor sits in the Clang importer's
+    /// `__C` or `__C_Synthesized` module: a type imported from a C or
+    /// Objective-C header (`RuntimeObject.Properties.isCImported`). A
+    /// descriptor whose parent chain cannot be read counts as not imported.
+    private func isCImported(_ typeDefinition: TypeDefinition) -> Bool {
+        (try? typeDefinition.typeContextDescriptorWrapper.contextDescriptor.isCImportedContextDescriptor(in: machO.context)) ?? false
+    }
+
+    /// Whether `typeName` names a C-imported type this image carries a
+    /// descriptor of.
+    private func isCImported(_ typeName: SwiftDeclaration.TypeName) -> Bool {
+        indexer.allTypeDefinitions[typeName].map(isCImported) ?? false
+    }
+
+    /// The extensions a type's entry prints after the type: every extension
+    /// and conformance of a type this image declares, and only the
+    /// conformances the Clang importer synthesized of a C-imported type. The
+    /// image's own extensions and conformances of a C-imported type are
+    /// entries of their own (`allObjects()`, `listedConformanceDefinitions(for:)`).
+    private func typeEntryExtensionDefinitions(of typeName: SwiftDeclaration.TypeName) -> [ExtensionDefinition] {
+        let conformanceDefinitions = indexer.conformanceExtensionDefinitions[typeName.extensionName] ?? []
+        guard !isCImported(typeName) else {
+            return conformanceDefinitions.filter(Self.isSynthesizedByClangImporter)
+        }
+        return (indexer.typeExtensionDefinitions[typeName.extensionName] ?? []) + conformanceDefinitions
+    }
+
+    /// The conformances a conformance entry lists and prints: every one of a
+    /// type outside this image, only the image's own of a C-imported type, and
+    /// none of a type this image declares, whose entry prints them
+    /// (`typeEntryExtensionDefinitions(of:)`). The list, its interface and its
+    /// member addresses all read it, so they never disagree.
+    private func listedConformanceDefinitions(for extensionName: SwiftDeclaration.ExtensionName) -> [ExtensionDefinition] {
+        guard let typeName = extensionName.typeName else { return [] }
+        let definitions = indexer.conformanceExtensionDefinitions[extensionName] ?? []
+        if indexer.allTypeDefinitions[typeName] == nil {
+            return definitions
+        }
+        guard isCImported(typeName) else { return [] }
+        return definitions.filter { !Self.isSynthesizedByClangImporter($0) }
+    }
+
+    /// The kind of an extension entry: the kind of the extended type's own
+    /// entry when this image carries the type's descriptor — after
+    /// `allObjects()`, only a C-imported type — and the name's kind otherwise.
+    /// The descriptor decides because the name can disagree with it: Swift
+    /// mangles an imported `NS_ENUM` with a struct's suffix
+    /// (`So13NSControlSizeV`), so `NSControlSize`'s extension would be listed
+    /// as a struct's beside the enum it extends.
+    private func extensionEntryKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind {
+        extendedTypeKind(of: extensionName).map { .swift(.extension($0)) } ?? extensionName.runtimeObjectKindOfSwiftExtension
+    }
+
+    /// The kind of a conformance entry, decided as `extensionEntryKind(of:)`
+    /// decides an extension entry's.
+    private func conformanceEntryKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind {
+        extendedTypeKind(of: extensionName).map { .swift(.conformance($0)) } ?? extensionName.runtimeObjectKindOfSwiftConformance
+    }
+
+    /// The kind of the type entry this image lists for the type
+    /// `extensionName` extends, or `nil` when it lists none.
+    private func extendedTypeKind(of extensionName: SwiftDeclaration.ExtensionName) -> RuntimeObjectKind.Swift.Kind? {
+        guard let typeName = extensionName.typeName,
+              let typeDefinition = indexer.allTypeDefinitions[typeName],
+              case .swift(.type(let typeKind)) = typeDefinition.typeName.runtimeObjectKind
+        else { return nil }
+        return typeKind
+    }
+
+    /// Whether the Clang importer synthesized the conformance — the
+    /// `RawRepresentable`, `Equatable` and the like every module that uses an
+    /// imported type gets a copy of — rather than the image declaring it.
+    /// Swift marks exactly those `isSynthesizedNonUnique`
+    /// (`NormalProtocolConformance::isSynthesizedNonUnique()`).
+    private static func isSynthesizedByClangImporter(_ definition: ExtensionDefinition) -> Bool {
+        definition.protocolConformanceDescriptor?.layout.flags.isSynthesizedNonUnique ?? false
     }
 
     private func makeRuntimeObject(for extensionDefintions: [ExtensionDefinition], extensionName: ExtensionName, kind: RuntimeObjectKind, definitionName: InterfaceDefinitionName) throws -> RuntimeObject {
@@ -358,7 +446,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     private func makeRuntimeObject(for objcProtocolDefinition: ObjCProtocolDefinition) throws -> RuntimeObject {
         let protocolName = objcProtocolDefinition.protocolName
         let mangledName = try mangleAsString(protocolName.node)
-        var properties: RuntimeObject.Properties = objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledName] == nil ? [] : [.isObjCProtocol]
+        var properties: RuntimeObject.Properties = indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: mangledName) == nil ? [] : [.isObjCProtocol]
         properties.formUnion(objcProtocolDefinition.exportStatus.runtimeObjectProperties)
         let runtimeObject = RuntimeObject(
             name: mangledName,
@@ -383,16 +471,18 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
             try makeRuntimeObject(for: $0, isChild: true)
         }
         let protocolChildren = try typeDefinition.protocolChildren.map { try makeRuntimeObject(for: $0, isChild: true) }
+        let isCImportedType = isCImported(typeDefinition)
         // Types and protocols this image declares in an extension of the type.
         // Their parent is an extension context, so upstream files them under
         // `typeExtensionDefinitions`, not `typeChildren`. An extension keyed by
         // this very type name extends it from another module without
-        // constraints — in practice a C-imported type, whose descriptor lives in
-        // this image — and `allObjects()` folds such an extension into the
-        // type's entry instead of listing it, so these would otherwise appear
-        // nowhere. A constrained extension is keyed by the bound generic type,
-        // stays listed on its own and never reaches here.
-        let extensionDefinitions = typeDefinition.isSpecialized ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
+        // constraints, and `allObjects()` folds it into the type's entry, so
+        // these would otherwise appear nowhere. The exception is a C-imported
+        // type: its extensions are entries of their own, which carry these
+        // (`makeRuntimeObject(for:extensionName:kind:definitionName:)`). A
+        // constrained extension is keyed by the bound generic type, stays
+        // listed on its own and never reaches here.
+        let extensionDefinitions = typeDefinition.isSpecialized || isCImportedType ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
         let childTypeNames = Set(typeDefinition.typeChildren.map(\.typeName))
         let extensionTypeChildren = try extensionDefinitions.flatMap(\.types)
             .filter { !childTypeNames.contains($0.typeName) }
@@ -415,13 +505,16 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         if isSpecialized {
             properties.insert(.isSpecialized)
         }
-        if objcClassPairs.objcClassNameByMangledTypeName[mangledName] != nil {
+        if indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: mangledName) != nil {
             properties.insert(.isObjCClass)
         }
         properties.formUnion(typeDefinition.typeName.localTypeProperties)
         // A specialized definition carries the status of the generic type it
         // specializes, whose descriptor it shares.
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
+        if isCImportedType {
+            properties.insert(.isCImported)
+        }
         let displayName = isSpecialized ? typeDefinition.typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric)) : typeDefinition.typeName.runtimeObjectDisplayName
 
         let runtimeObject = RuntimeObject(
@@ -890,14 +983,12 @@ extension RuntimeSwiftSection {
         case .rootType(let rootTypeName):
             guard let typeDefinition = indexer.rootTypeDefinitions[rootTypeName] else { throw Error.invalidRuntimeObject }
             return [.type(typeDefinition)]
-                + (indexer.typeExtensionDefinitions[rootTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
-                + (indexer.conformanceExtensionDefinitions[rootTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
+                + typeEntryExtensionDefinitions(of: rootTypeName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: rootTypeName.extensionName)
         case .childType(let childTypeName):
             guard let typeDefinition = indexer.allTypeDefinitions[childTypeName] else { throw Error.invalidRuntimeObject }
             return [.type(typeDefinition)]
-                + (indexer.typeExtensionDefinitions[childTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
-                + (indexer.conformanceExtensionDefinitions[childTypeName.extensionName] ?? []).map(PrintedDefinition.extension)
+                + typeEntryExtensionDefinitions(of: childTypeName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: childTypeName.extensionName)
         case .rootProtocol(let rootProtocolName):
             guard let definition = indexer.rootProtocolDefinitions[rootProtocolName] else { throw Error.invalidRuntimeObject }
@@ -922,7 +1013,7 @@ extension RuntimeSwiftSection {
             guard let definitions = indexer.typeAliasExtensionDefinitions[typeAliasExtensionName] else { throw Error.invalidRuntimeObject }
             return definitions.map(PrintedDefinition.extension)
         case .conformance(let conformanceExtensionName):
-            let definitions = (indexer.conformanceExtensionDefinitions[conformanceExtensionName] ?? []).map(PrintedDefinition.extension)
+            let definitions = listedConformanceDefinitions(for: conformanceExtensionName).map(PrintedDefinition.extension)
                 + objcCategoryConformances(filedUnder: conformanceExtensionName)
             guard !definitions.isEmpty else { throw Error.invalidRuntimeObject }
             return definitions
@@ -1048,19 +1139,11 @@ extension RuntimeSwiftSection {
 }
 
 extension RuntimeSwiftSection {
-    func classHierarchy(for object: RuntimeObject) async throws -> [String] {
-        #log(.debug, "Getting Swift class hierarchy for: \(object.displayName, privacy: .public)")
-        guard case .swift(.type(.class)) = object.kind,
-              let classDefinitionName = interfaceDefinitionNameByObject[object.key]?.typeName,
-              let classDefinition = indexer.allTypeDefinitions[classDefinitionName],
-              case .class(let classDescriptor) = classDefinition.typeContextDescriptorWrapper
-        else {
-            #log(.debug, "No class hierarchy found")
-            return []
-        }
-        let hierarchy = try Reading.classHierarchy(of: classDescriptor, mangledTypeName: object.name, in: machO, across: factory.indexer)
-        #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
-        return hierarchy
+    func descriptorName(ofClassNamed mangledName: String) throws -> String? {
+        guard let typeName = indexer.typeName(forMangledName: mangledName),
+              case .class(let classDescriptor)? = indexer.allTypeDefinitions[typeName]?.typeContextDescriptorWrapper
+        else { return nil }
+        return try classDescriptor.name(in: machO.context)
     }
 }
 
@@ -1217,7 +1300,7 @@ extension RuntimeSwiftSection {
         case .typeAliasExtension(let extName):
             indexer.typeAliasExtensionDefinitions[extName]?.forEach { collect(from: $0) }
         case .conformance(let extName):
-            indexer.conformanceExtensionDefinitions[extName]?.forEach { collect(from: $0) }
+            listedConformanceDefinitions(for: extName).forEach { collect(from: $0) }
         }
 
         #log(.debug, "Found \(result.count, privacy: .public) member addresses")
@@ -1244,11 +1327,14 @@ extension RuntimeSwiftSection {
         if isSpecialized {
             properties.insert(.isSpecialized)
         }
-        if objcClassPairs.objcClassNameByMangledTypeName[mangledName] != nil {
+        if indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: mangledName) != nil {
             properties.insert(.isObjCClass)
         }
         properties.formUnion(typeName.localTypeProperties)
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
+        if isCImported(typeDefinition) {
+            properties.insert(.isCImported)
+        }
         let displayName = isSpecialized
             ? typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric))
             : typeName.runtimeObjectDisplayName
@@ -1273,7 +1359,7 @@ extension RuntimeSwiftSection {
     /// registration regardless of whether it was a root or nested protocol.
     func makeRuntimeObject(forMangledProtocolName mangledName: String) -> RuntimeObject? {
         guard let protocolName = indexer.protocolName(forMangledName: mangledName) else { return nil }
-        var properties: RuntimeObject.Properties = objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledName] == nil ? [] : [.isObjCProtocol]
+        var properties: RuntimeObject.Properties = indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: mangledName) == nil ? [] : [.isObjCProtocol]
         // An `@objc` protocol declared in Swift has no `ProtocolDefinition`:
         // its `ObjCProtocolDefinition` carries the verdict its name gives.
         if let protocolDefinition = indexer.allProtocolDefinitions[protocolName] {
@@ -1294,8 +1380,8 @@ extension RuntimeSwiftSection {
 
     /// Build the mangledID → indexed type mapping this section contributes
     /// to the factory's cross-image lookup table. Called once per section
-    /// immediately after registration; the factory merges the result with
-    /// first-write-wins semantics. Mangling is inherently throwing — we
+    /// immediately after registration; the factory keeps the image that
+    /// registered an ID first in front of the others. Mangling is inherently throwing — we
     /// silently skip nodes that fail to mangle, matching the prior loop's
     /// `try?` behaviour.
     func candidateIDMapping() -> [String: RuntimeSwiftSectionFactory<Reading>.IndexedTypeEntry] {
@@ -1325,15 +1411,19 @@ extension RuntimeSwiftSection {
 extension RuntimeSwiftSection {
     // MARK: - Objective-C Counterparts
 
+    // Which Swift type is which Objective-C one is in the image's relationship
+    // table, whichever way the image is read. The `isObjCClass` and
+    // `isObjCProtocol` marks, the jumps below and the engine's relationship
+    // graph all go by that table, so an entry is marked exactly when it has
+    // another face to jump to, and the Inspector's rows and trees take the same
+    // two entries for one type.
+
     /// The Swift class that an Objective-C class of this image is the other
     /// face of, found by the class's runtime name — a Swift mangling
     /// (`_TtC6AppKit…`) and a name spelled in `@objc(…)` (`NSColorModel`)
     /// alike. `nil` for a class that is no Swift class of this image.
-    ///
-    /// The Inspector's relationship rows reach bridged subclasses through this
-    /// too, so the sidebar's jump and those rows cannot disagree.
     func makeRuntimeObject(forObjCRuntimeClassName className: String) -> RuntimeObject? {
-        guard let mangledTypeName = objcClassPairs.mangledTypeNameByObjCClassName[className] else { return nil }
+        guard let mangledTypeName = indexer.relationshipTable?.swiftClassName(ofObjCClassNamed: className) else { return nil }
         return makeRuntimeObject(forMangledTypeName: mangledTypeName)
     }
 
@@ -1349,7 +1439,7 @@ extension RuntimeSwiftSection {
     func objcClassName(forCounterpartOf object: RuntimeObject) -> String? {
         switch object.kind {
         case .swift(.type(.class)):
-            return objcClassPairs.objcClassNameByMangledTypeName[object.name]
+            return indexer.relationshipTable?.objcClassName(ofSwiftClassNamed: object.name)
         case .swift(.extension):
             return objcImplementationClassNameByExtensionMangledName[object.name]
         default:
@@ -1363,7 +1453,7 @@ extension RuntimeSwiftSection {
     /// declare in Swift — one written in Objective-C, or the copy an image
     /// holds of another module's.
     func makeRuntimeObject(forObjCRuntimeProtocolName protocolName: String) -> RuntimeObject? {
-        guard let mangledProtocolName = objcProtocolPairs.mangledProtocolNameByObjCProtocolName[protocolName] else { return nil }
+        guard let mangledProtocolName = indexer.relationshipTable?.swiftProtocolName(ofObjCProtocolNamed: protocolName) else { return nil }
         return makeRuntimeObject(forMangledProtocolName: mangledProtocolName)
     }
 
@@ -1372,67 +1462,7 @@ extension RuntimeSwiftSection {
     /// else.
     func objcProtocolName(forCounterpartOf object: RuntimeObject) -> String? {
         guard case .swift(.type(.protocol)) = object.kind else { return nil }
-        return objcProtocolPairs.objcProtocolNameByMangledProtocolName[object.name]
-    }
-
-    /// The runtime names `objcProtocolPairs` holds, for the factory's table of
-    /// the images that declare them.
-    func objcProtocolRuntimeNames() -> [String] {
-        Array(objcProtocolPairs.mangledProtocolNameByObjCProtocolName.keys)
-    }
-
-    /// Pairs every `@objc` protocol this image declares in Swift with the
-    /// Objective-C protocol record MachOSwiftSection matched its declaration
-    /// to, by the runtime name the record carries. A protocol renamed with
-    /// `@objc(Name)` to a name other than its Swift name matches no record and
-    /// is left out.
-    private func makeObjCProtocolPairs() -> ObjCProtocolPairs {
-        var objcProtocolPairs = ObjCProtocolPairs()
-        for (protocolName, definition) in indexer.objcProtocolDefinitions {
-            guard let objcProtocolName = definition.objcRuntimeName,
-                  let mangledProtocolName = try? mangleAsString(protocolName.node)
-            else { continue }
-            objcProtocolPairs.objcProtocolNameByMangledProtocolName[mangledProtocolName] = objcProtocolName
-            objcProtocolPairs.mangledProtocolNameByObjCProtocolName[objcProtocolName] = mangledProtocolName
-        }
-        return objcProtocolPairs
-    }
-
-    /// Pairs every Swift class this image registers with the Objective-C
-    /// runtime — the `__objc_classlist` entries with the Swift bit set — with
-    /// its Swift type, through the class object rather than through names.
-    ///
-    /// A Swift class's class object is its Swift class metadata, which points
-    /// at the class's nominal type descriptor: the record the indexer built the
-    /// class's `TypeDefinition`, and so its `RuntimeObject`, from. The runtime
-    /// name cannot stand in for that pointer. A class declared
-    /// `@objc(NSColorModel)` is registered under exactly that name, which
-    /// carries neither its module nor its enclosing types, and until
-    /// 2026-09-27 such a class found no Swift face and dropped out of the
-    /// Inspector's relationship rows.
-    ///
-    /// A class object that points at a generic descriptor is left out: a
-    /// generic class has no class object of its own, and the type the sidebar
-    /// lists must not be marked by one of its specializations.
-    private func makeObjCClassPairs() -> ObjCClassPairs {
-        var objcClassNameByDescriptorOffset: [Int: String] = [:]
-        for objcClass in machO.objc.classes64 ?? [] where objcClass.isSwiftStable {
-            guard let classDescriptor = try? ClassMetadataObjCInterop.resolve(at: objcClass.offset, in: machO.context).descriptor(in: machO.context),
-                  let className = Reading.objcRuntimeName(of: objcClass, in: machO)
-            else { continue }
-            objcClassNameByDescriptorOffset[classDescriptor.offset] = className
-        }
-        var objcClassPairs = ObjCClassPairs()
-        for (typeName, typeDefinition) in indexer.allTypeDefinitions {
-            guard case .class(let classDescriptor) = typeDefinition.typeContextDescriptorWrapper,
-                  !classDescriptor.layout.flags.isGeneric,
-                  let className = objcClassNameByDescriptorOffset[classDescriptor.offset],
-                  let mangledTypeName = try? mangleAsString(typeName.node)
-            else { continue }
-            objcClassPairs.objcClassNameByMangledTypeName[mangledTypeName] = className
-            objcClassPairs.mangledTypeNameByObjCClassName[className] = mangledTypeName
-        }
-        return objcClassPairs
+        return indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: object.name)
     }
 }
 
@@ -1560,6 +1590,10 @@ extension RuntimeSwiftSection {
         // is requested so that any consumers iterating its
         // `specializedChildren` pick up the newly registered child.
         interfaceByObject.removeValue(forKey: object.key)
+        // The same arguments chosen twice are one specialization, listed once.
+        if specializationsByGenericTypeKey[object.key, default: []].contains(runtimeObject) == false {
+            specializationsByGenericTypeKey[object.key, default: []].append(runtimeObject)
+        }
         return runtimeObject
     }
 
@@ -1920,6 +1954,12 @@ extension RuntimeSwiftSection {
             if options.waitsForTypeIndex {
                 await typeIndexBatch?.value
             }
+        } else if options.swiftInterfaceOptions.resolvesMovedTypeModules {
+            // The modules' declarations are in the SDK's text, so no module's interface is generated.
+            let typeIndexBatch = requestTypeIndex(indexesLinkedModules: false)
+            if options.waitsForTypeIndex {
+                await typeIndexBatch?.value
+            }
         }
         try await updateConfiguration(
             using: options.swiftInterfaceOptions,
@@ -1980,17 +2020,32 @@ extension RuntimeSwiftSection {
             importedInterfaceByObject.removeAll()
         }
 
+        if options.printPrivateDeclarationSourceFiles != isPrivateDeclarationSourceFileProviderInstalled {
+            // Asked while printing, one declaration at a time, rather than searching the whole image
+            // first as `swift-section interface` does: an interface shows a few of its discriminators,
+            // and searching all of SwiftUI's takes most of a minute.
+            printer.setPrivateDeclarationSourceFileProvider(options.printPrivateDeclarationSourceFiles ? privateDiscriminatorSourceFileIndex : nil)
+            isPrivateDeclarationSourceFileProviderInstalled = options.printPrivateDeclarationSourceFiles
+            #log(.debug, "Private declaration source files changed, clearing interface cache")
+            interfaceByObject.removeAll()
+            importedInterfaceByObject.removeAll()
+        }
+
         // The printer keeps every resolver it is given and asks each in turn,
         // and can only drop them all at once. So the list is rebuilt whole
         // when what it should hold changes — the opaque type resolver when
-        // its option turns on or off, the type-name resolver when its option
-        // does or the type index finishes a batch — and left alone otherwise:
+        // its option turns on or off, the type-name and moved-type resolvers
+        // when their options do or the type index finishes a batch — and left alone otherwise:
         // registering once per update stacked a copy for every interface
         // printed, and dropping all for the opaque option took the type-name
         // resolver with it.
         let typeNameResolution = await currentTypeNameResolution(isEnabled: options.resolvesImportedTypeNames)
         let typeNameResolverGeneration = typeNameResolution?.generation
-        if options.resolvesOpaqueTypes != isOpaqueTypeResolverRegistered || typeNameResolverGeneration != registeredTypeNameResolverGeneration {
+        let movedTypeModuleResolution = await currentMovedTypeModuleResolution(isEnabled: options.resolvesMovedTypeModules)
+        let movedTypeModuleResolverGeneration = movedTypeModuleResolution?.generation
+        if options.resolvesOpaqueTypes != isOpaqueTypeResolverRegistered
+            || typeNameResolverGeneration != registeredTypeNameResolverGeneration
+            || movedTypeModuleResolverGeneration != registeredMovedTypeModuleResolverGeneration {
             printer.removeAllTypeNameResolvers()
             if options.resolvesOpaqueTypes {
                 printer.addTypeNameResolver(SwiftInterfaceBuilderOpaqueTypeProvider(machO: machO))
@@ -1999,9 +2054,14 @@ extension RuntimeSwiftSection {
             if let typeNameResolution {
                 printer.addTypeNameResolver(typeNameResolution.resolver)
             }
+            if let movedTypeModuleResolution {
+                printer.addTypeNameResolver(movedTypeModuleResolution.resolver)
+            }
             isOpaqueTypeResolverRegistered = options.resolvesOpaqueTypes
-            if typeNameResolverGeneration != registeredTypeNameResolverGeneration {
+            if typeNameResolverGeneration != registeredTypeNameResolverGeneration
+                || movedTypeModuleResolverGeneration != registeredMovedTypeModuleResolverGeneration {
                 registeredTypeNameResolverGeneration = typeNameResolverGeneration
+                registeredMovedTypeModuleResolverGeneration = movedTypeModuleResolverGeneration
                 #log(.debug, "Type-name resolution changed, clearing interface cache")
                 interfaceByObject.removeAll()
                 importedInterfaceByObject.removeAll()
@@ -2016,6 +2076,13 @@ extension RuntimeSwiftSection {
     /// finishes with them. `nil` where the index does not run.
     @discardableResult
     func requestTypeIndex() -> Task<Void, Never>? {
+        requestTypeIndex(indexesLinkedModules: true)
+    }
+
+    /// Without `indexesLinkedModules` it asks for the platform alone: which
+    /// module declares a type the SDK moved comes with the platform's first
+    /// batch, and needs no module's generated interface.
+    private func requestTypeIndex(indexesLinkedModules: Bool) -> Task<Void, Never>? {
         #if os(macOS)
         guard #available(macOS 13.0, *),
               let typeIndexPlatformName,
@@ -2023,8 +2090,8 @@ extension RuntimeSwiftSection {
         else { return nil }
         let request = RuntimeTypeIndexRequest(
             platform: platform,
-            moduleNames: Set(linkedImagePaths.map(TypeDatabase.moduleName(forImagePath:))),
-            metadataSources: [ObjCDeclaredTypeNames(machO: machO, imagePath: imagePath)]
+            moduleNames: indexesLinkedModules ? Set(linkedImagePaths.map(TypeDatabase.moduleName(forImagePath:))) : [],
+            metadataSources: indexesLinkedModules ? [ObjCDeclaredTypeNames(machO: machO, imagePath: imagePath)] : []
         )
         let requestedBatch = Task { await RuntimeTypeIndex.process.request(request) }
         return Task { await requestedBatch.value?.value }
@@ -2043,6 +2110,25 @@ extension RuntimeSwiftSection {
               let typeIndexPlatformName,
               let platform = SDKPlatform(rawValue: typeIndexPlatformName),
               let resolution = await RuntimeTypeIndex.process.resolution(for: platform)
+        else { return nil }
+        return (resolution.resolver, resolution.generation)
+        #else
+        return nil
+        #endif
+    }
+
+    /// The resolver that says which module declares a type the SDK moved now,
+    /// and the generation it stands for; `nil` when `isEnabled` is off, the
+    /// type index has nothing for this image's platform yet, or the image does
+    /// not say which SDK it was built with.
+    private func currentMovedTypeModuleResolution(isEnabled: Bool) async -> (resolver: any TypeNameResolving, generation: Int)? {
+        #if os(macOS)
+        guard isEnabled,
+              #available(macOS 13.0, *),
+              let typeIndexPlatformName,
+              let platform = SDKPlatform(rawValue: typeIndexPlatformName),
+              let builtSDKVersion,
+              let resolution = await RuntimeTypeIndex.process.movedTypeModuleResolution(for: platform, builtSDKVersion: builtSDKVersion)
         else { return nil }
         return (resolution.resolver, resolution.generation)
         #else
@@ -2074,10 +2160,17 @@ extension RuntimeSwiftSection {
             enumLayoutCaseTransformer: oldConfiguration.enumLayoutCaseTransformer,
         )
         newConfiguration.applySwitches(of: options)
-        // The display's alone: the Find corpus prints Swift names whatever this option says.
+        // The display's alone: the Find corpus prints the default form whatever these options say.
         newConfiguration.cImportedTypeNameSpelling = switch options.cImportedTypeNameSpelling {
         case .swiftName: .swiftName
         case .cName: .cName
+        }
+        newConfiguration.printExportStatus = options.printExportStatus
+        newConfiguration.usesModuleSelectors = options.usesModuleSelectors
+        newConfiguration.usesExistentialAny = options.usesExistentialAny
+        newConfiguration.protocolRequirementPlacement = switch options.protocolRequirementPlacement {
+        case .protocolWhereClause: .protocolWhereClause
+        case .associatedTypes: .associatedTypes
         }
         newConfiguration.staticLayoutDependencyResolution = factory.staticLayoutDependencyResolution(forImageAt: imagePath)
 

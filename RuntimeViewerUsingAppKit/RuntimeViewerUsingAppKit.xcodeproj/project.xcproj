@@ -39,12 +39,6 @@
       "version": {
         "up-to-next-major-version": "2.9.1",
       },
-    }, {
-      "kind": "remote",
-      "repository": "https://github.com/LookInsideApp/LookInside-Release",
-      "version": {
-        "up-to-next-major-version": "1.0.1",
-      },
     },
   ],
   "files": [
@@ -332,6 +326,9 @@
       ],
       "package-product-members": [
         {
+          "product-name": "LookInsideServer",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "product-name": "RuntimeViewerApplication",
           "build-phase": { "build-phase": "frameworks" },
         }, {
@@ -351,10 +348,6 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "RuntimeViewerUtilities",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "LookInside-Release",
-          "product-name": "LookInsideServer",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "Sparkle",
@@ -485,8 +478,7 @@
           "run-on-every-build": true,
           "shell": "/bin/sh",
           "script": "\"${SRCROOT}/BuildPhases/FetchSourceEditorFrameworks.sh\"\n",
-        },
-        {
+        }, {
           "kind": "script",
           "name": "Copy SourceEditor Frameworks to Products",
           "log-environment-variables": true,
@@ -610,6 +602,9 @@
       ],
     },
   ],
+  "build-settings": {
+    "DEVELOPMENT_TEAM": "D5Q73692VW",
+  },
   "last-upgrade": "27.2",
   "last-swift-update": "26.6",
 }

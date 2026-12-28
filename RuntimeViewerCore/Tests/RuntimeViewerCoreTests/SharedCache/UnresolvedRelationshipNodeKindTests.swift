@@ -6,8 +6,8 @@ import Testing
 /// trees its owners answer: by name and by kind.
 @Suite("Unresolved relationship nodes resolve by name and kind")
 struct UnresolvedRelationshipNodeKindTests {
-    private static func object(_ kind: RuntimeObjectKind, in imagePath: String) -> RuntimeObject {
-        RuntimeObject(name: "NSObject", displayName: "NSObject", kind: kind, imagePath: imagePath, children: [])
+    private static func object(named name: String = "NSObject", _ kind: RuntimeObjectKind, in imagePath: String) -> RuntimeObject {
+        RuntimeObject(name: name, displayName: name, kind: kind, imagePath: imagePath, children: [])
     }
 
     private static let classTree = RuntimeRelationshipTree(
@@ -37,13 +37,69 @@ struct UnresolvedRelationshipNodeKindTests {
 
         #expect(resolved.first?.object == Self.classTree.root)
         #expect(resolved.first?.typeKind == .class)
-        // The class's tree replaces the node whole, its children with it.
-        #expect(resolved.first?.children.isEmpty == true)
+        // What was underneath the node stays, resolved in turn.
+        #expect(resolved.first?.children.map(\.object) == [Self.protocolTree.root])
         #expect(nodes.unresolvedTypes().elements == [
             .init(name: "NSObject", kind: .class),
             .init(name: "NSObject", kind: .protocol),
         ])
         #expect(nodes[0].children.resolving(Self.resolvedTrees).first?.object == Self.protocolTree.root)
+    }
+
+    /// The protocols the engine's own images add to a class it does not
+    /// declare are all it knows of the class; the owner knows the rest.
+    @Test("a resolved node lists its owner's protocols, then its own, then the superclass")
+    func resolvedNodeKeepsTheProtocolsUnderneathIt() {
+        let owner = "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+        let attachedProcess = "/Applications/Example.app/Contents/MacOS/Example"
+        let ownersNodes = [
+            RuntimeRelationshipNode(object: Self.object(named: "NSUserInterfaceItemIdentification", .objc(.type(.protocol)), in: owner)),
+            RuntimeRelationshipNode(object: Self.object(named: "NSResponder", .objc(.type(.class)), in: owner), children: [
+                RuntimeRelationshipNode(object: Self.object(named: "NSCoding", .objc(.type(.protocol)), in: owner)),
+            ]),
+        ]
+        let nodes = [
+            RuntimeRelationshipNode(name: "NSView", typeKind: .class, object: nil, children: [
+                RuntimeRelationshipNode(object: Self.object(named: "Example.Highlightable", .swift(.type(.protocol)), in: attachedProcess)),
+                RuntimeRelationshipNode(name: "NSObject", typeKind: .protocol, object: nil, children: []),
+            ]),
+        ]
+
+        let resolved = nodes.resolving([
+            .init(name: "NSView", kind: .class): RuntimeRelationshipTree(root: Self.object(named: "NSView", .objc(.type(.class)), in: owner), nodes: ownersNodes),
+            .init(name: "NSObject", kind: .protocol): Self.protocolTree,
+        ])
+
+        #expect(resolved.map(\.name) == ["NSView"])
+        #expect(resolved.first?.children.map(\.name) == ["NSUserInterfaceItemIdentification", "Example.Highlightable", "NSObject", "NSResponder"])
+        #expect(resolved.first?.children.first { $0.name == "NSObject" }?.object == Self.protocolTree.root)
+        #expect(resolved.first?.children.last?.children.map(\.name) == ["NSCoding"])
+    }
+
+    /// An attached process's image and its owner's each carry a copy.
+    @Test("the copies of an Objective-C protocol on one level become one, and a protocol of a class's name stays apart")
+    func copiesOfAProtocolMerge() {
+        let owner = "/usr/lib/libobjc.A.dylib"
+        let attachedProcess = "/Applications/Example.app/Contents/MacOS/Example"
+        let ownersCopy = Self.object(named: "NSSecureCoding", .objc(.type(.protocol)), in: owner)
+        let ownCopy = Self.object(named: "NSSecureCoding", .objc(.type(.protocol)), in: attachedProcess)
+        let ownRefinement = Self.object(named: "ExampleCoding", .objc(.type(.protocol)), in: attachedProcess)
+        let nodes = [
+            RuntimeRelationshipNode(object: ownersCopy, children: [RuntimeRelationshipNode(object: Self.protocolTree.root)]),
+            RuntimeRelationshipNode(object: Self.classTree.root),
+            RuntimeRelationshipNode(object: ownCopy, children: [
+                RuntimeRelationshipNode(object: Self.object(.objc(.type(.protocol)), in: attachedProcess)),
+                RuntimeRelationshipNode(object: ownRefinement),
+            ]),
+            RuntimeRelationshipNode(object: Self.protocolTree.root),
+        ]
+
+        let merged = nodes.mergingRepeatedTypes()
+
+        #expect(merged.map(\.object) == [ownersCopy, Self.classTree.root, Self.protocolTree.root])
+        #expect(merged.first?.children.map(\.object) == [Self.protocolTree.root, ownRefinement])
+        // Cut to the process's images before that, its own copy is the one left.
+        #expect(nodes.leading { $0 == attachedProcess }.mergingRepeatedTypes().map(\.object) == [ownCopy])
     }
 
     @Test("a node that does not say its kind takes the kind its caller assumes")

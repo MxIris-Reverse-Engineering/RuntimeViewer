@@ -25,6 +25,12 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// subscriber hands the nodes over synchronously and can expand and select rows right after.
     private let displayedNodesRelay = PublishRelay<[FindResultNode]>()
 
+    private let modePathChoiceSelectedRelay = PublishRelay<FindModePathChoice>()
+
+    private let recentQuerySelectedRelay = PublishRelay<FindQuery>()
+
+    private let clearRecentQueriesSelectedRelay = PublishRelay<Void>()
+
     // MARK: - Query Parameters
 
     /// Taken for a bar by the results' top scroll pocket, as Xcode's query parameters view is
@@ -34,7 +40,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let modePathControl = NSPopUpPathControl()
 
     /// Puts the view model's mode path on `modePathControl` and reports the choices made in it.
-    private lazy var modePathControlAdapter = FindModePathControlAdapter(pathControl: modePathControl)
+    private lazy var modePathControlAdapter = FindModePathControlAdapter<FindModePathChoice>(pathControl: modePathControl)
 
     private let caseSensitiveButton = NSButton()
 
@@ -43,7 +49,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let searchField = NSFindPatternSearchField()
 
     /// Builds the search field's menu — Insert Pattern and the recent queries — each time it opens.
-    private lazy var searchFieldMenuAdapter = FindQueryFieldMenuAdapter(queryField: searchField)
+    private lazy var searchFieldMenuAdapter = FindQueryFieldMenuAdapter<FindQuery>(queryField: searchField)
 
     private let scopeButton = FindScopeButton()
 
@@ -55,9 +61,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// refreshUserInterface:]` adds as the last row every time), and the results' top scroll pocket draws its
     /// own hairline right below it. `nil` before macOS 26: Xcode 26.6's query area has no such line, and the
     /// stacked layout draws one above the results instead.
-    private let queryParametersSeparatorView: HorizontalSeparatorView? = {
+    private let queryParametersSeparatorView: Divider? = {
         if #available(macOS 26.0, *) {
-            HorizontalSeparatorView()
+            Divider()
         } else {
             nil
         }
@@ -75,7 +81,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     /// filter bar, it is part of the row in Xcode, not a divider the scroll edge effect replaces: the summary row
     /// in `IDEFindNavigator.nib` holds a 1-point `DVTBorderView` in Xcode 26.6 and 27.2 alike, which nothing hides
     /// (27.2 draws it along the row's bottom edge, 26.6 along its top).
-    private let summarySeparatorView = HorizontalSeparatorView()
+    private let summarySeparatorView = Divider()
 
     private var summaryHeightConstraint: Constraint?
 
@@ -84,7 +90,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
     private let (scrollView, outlineView): (ScrollView, StatefulOutlineView) = StatefulOutlineView.scrollableSingleColumnOutlineView()
 
     /// The line above the results; `nil` from macOS 26, where they run under the views above them instead.
-    private let resultsTopSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let resultsTopSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// The rows' context menu, rebuilt from the clicked row each time it opens. A click on empty
     /// space, or on a row that goes nowhere, gets no items, so AppKit shows no menu at all.
@@ -94,15 +100,17 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
     /// The line between the results and the filter bar; `nil` from macOS 26, where the results fade out under the bar
     /// instead.
-    private let filterSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let filterSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     private let filterField = NSFilterTokenField()
+
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
 
     /// Configures `filterField` and reports its filter, with recent filters of its own. The results are lines of code,
     /// so a comma stays in the text instead of ending a token.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .findResults, endsTokensAtCommas: false)
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// Show Runtime Calls, on the bar's trailing side while the mode is Callees. An item has no
     /// state of its own: it shows on in the accent colour.
@@ -145,6 +153,23 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
+        modePathControlAdapter.onSelectChoice = { [weak self] choice in
+            guard let self else { return }
+            modePathChoiceSelectedRelay.accept(choice)
+        }
+        searchFieldMenuAdapter.onSelectRecentQuery = { [weak self] query in
+            guard let self else { return }
+            recentQuerySelectedRelay.accept(query)
+        }
+        searchFieldMenuAdapter.onClearRecentQueries = { [weak self] in
+            guard let self else { return }
+            clearRecentQueriesSelectedRelay.accept(())
+        }
 
         // The results first: from macOS 26 everything else floats over them, so it has to be drawn and
         // hit-tested above them.
@@ -310,7 +335,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             $0.bezelStyle = .regularSquare
             $0.isBordered = false
             $0.menu?.font = .systemFont(ofSize: 11)
-            $0.setScopeTitle(FindScope.allIndexedImages.title, isAccented: false)
+            $0.setScopeTitle(FindScope.allSearchableImages.title, isAccented: false)
             // A long scope title gives way to the member kinds.
             $0.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
@@ -479,7 +504,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             .compactMap { $0?.representedObject as? FindScopeMenuChoice }
 
         let input = FindViewModel<Route>.Input(
-            modePathChoiceSelected: modePathControlAdapter.choiceSelected,
+            modePathChoiceSelected: modePathChoiceSelectedRelay.asSignal(),
             memberKindFilterSelected: memberKindFilterSelected,
             // A click, read when it happens. `rx.state` carries an initial value under some
             // overloads, and the page bound second would write its default into the session
@@ -487,9 +512,9 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
             caseSensitiveToggled: caseSensitiveButton.rx.click(with: \.state).asSignal().map { $0 == .on },
             scopeMenuChoiceSelected: scopeMenuChoiceSelected,
             searchCommitted: searchField.rx.controlEvent.asSignal().map { [searchField] in FindQueryTerm(findPatternComponents: searchField.findPatternComponents) },
-            recentQuerySelected: searchFieldMenuAdapter.recentQuerySelected,
-            clearRecentQueriesSelected: searchFieldMenuAdapter.clearRecentQueriesSelected,
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            recentQuerySelected: recentQuerySelectedRelay.asSignal(),
+            clearRecentQueriesSelected: clearRecentQueriesSelectedRelay.asSignal(),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             resultClicked: resultClicked,
             resultOpenedInNewTab: .merge(resultOpenedFromMenu, resultOpenedWithOption),
             resultOpenedInNextEditorPane: .merge(resultOpenedInNextEditorPaneFromMenu, resultOpenedWithShiftOption),
@@ -553,7 +578,7 @@ final class FindViewController<Route: FindNavigatorRoutable>: BaseEffectViewCont
 
         output.recentQueries.driveOnNext { [weak self] recentQueries in
             guard let self else { return }
-            searchFieldMenuAdapter.recentQueries = recentQueries
+            searchFieldMenuAdapter.recentQueries = recentQueries.map(FindRecentQueryItem.init)
         }
         .disposed(by: rx.disposeBag)
 

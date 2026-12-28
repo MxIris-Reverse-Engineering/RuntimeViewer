@@ -138,6 +138,32 @@ struct BatchExportingImageTreeTests {
         #expect(imageNames(of: tree.matchingImagePaths) == expectation.expectedImageNames)
     }
 
+    @Test("by full path, a folder's name finds everything beneath it where images are named by bundle identifier")
+    func fullPathOfAnImageNamedByBundleIdentifier() async {
+        let rootNode = RuntimeImageNode("Kernel Cache", preservesChildOrder: true)
+        rootNode.child(named: "com.apple.kernel", explicitPath: "com.apple.kernel")
+        let hostNode = rootNode.child(
+            named: "IOUSBHostFamily.kext",
+            explicitPath: "/System/Library/Extensions/IOUSBHostFamily.kext",
+            preservesChildOrder: true
+        )
+        let imagePathsInHost = ["com.apple.iokit.IOUSBHostFamily", "com.apple.driver.usb.AppleUSBHub"]
+        for imagePath in imagePathsInHost {
+            hostNode.child(named: imagePath, explicitPath: imagePath)
+        }
+        let tree = BatchExportingImageTree(imageRootNodes: [rootNode])
+
+        await tree.apply(BatchExportingImageQuery(text: "IOUSBHostFamily.kext", matchTarget: .fullPath))
+        #expect(shownRows(of: tree) == ["Kernel Cache", "  IOUSBHostFamily.kext"] + imagePathsInHost.map { "    " + $0 })
+
+        await tree.apply(BatchExportingImageQuery(text: "IOUSBHostFamily.kext", matchTarget: .name))
+        #expect(shownRows(of: tree).isEmpty)
+
+        // The identifier is still what the image goes by, so an anchored expression finds it.
+        await tree.apply(BatchExportingImageQuery(text: #"^com\.apple\.driver\.usb"#, matchMode: .regularExpression, matchTarget: .fullPath))
+        #expect(shownRows(of: tree) == ["Kernel Cache", "  IOUSBHostFamily.kext", "    com.apple.driver.usb.AppleUSBHub"])
+    }
+
     @Test("a blank query shows every image")
     func blankQueryShowsEveryImage() async {
         let tree = Self.makeTree()

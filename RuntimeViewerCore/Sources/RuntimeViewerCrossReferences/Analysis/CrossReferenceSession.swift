@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import Foundation
 import FoundationToolbox
 import MachO
@@ -361,6 +362,19 @@ final class CrossReferenceSession: Sendable {
             }
         }
         return references
+    }
+
+    /// What `work` returns, run on the session's queue like an image scan:
+    /// the function list scans a whole image for the contexts of the
+    /// functions nothing names, which on the Swift concurrency pool would
+    /// hold a thread the engine's other work is waiting for. Not shared with another query, and run to its end once
+    /// started.
+    func perform<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            scanQueue.addOperation {
+                continuation.resume(with: Result { try work() })
+            }
+        }
     }
 
     // MARK: - Prepared images
@@ -754,3 +768,4 @@ private enum CrossReferenceSessionLog {
         #log(.info, "A query asked about an image loaded since: renewed the cross-reference analyzer (generation \(generation, privacy: .public)) for \(loadedImageCount, privacy: .public) images loaded outside the shared cache, keeping \(keptPreparedImageCount, privacy: .public) prepared images")
     }
 }
+#endif

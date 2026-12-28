@@ -19,10 +19,9 @@ The apps' application layer is two targets and a facade
   macOS-only module (`RuntimeViewerHelperClient`, `RuntimeViewerCatalystExtensions` and their
   `RuntimeSource.macCatalystClient`) or a route case only the Mac's coordinators have. A new view model
   goes in without a gate; `CrossPlatformSourceGuardTests` reads every file as an iOS-family build does and
-  reports an import of a macOS-only module, and the iOS builds catch the rest. Two traps the iOS build has
-  found: XCoordinator's `Router` (the iOS family's) has an `async` `trigger`, which overload resolution picks
-  inside an `async` function — trigger from a synchronous helper; and RxAppKit's `OutlineMove` and
-  `RxMenuItemRepresentable` exist on macOS only — take `ListMove`, and conform in RuntimeViewerAppUI.
+  reports an import of a macOS-only module, and the iOS builds catch the rest. One trap the iOS build has
+  found: RxAppKit's `OutlineMove` and `RxMenuItemRepresentable` exist on macOS only — take `ListMove`, and
+  conform in RuntimeViewerAppUI.
   **Everything in it can be built and driven in a unit test, and no UI component
   appears in it**: no subclass or construction of a view, control, cell, menu, popover, window or view
   controller, no delegate, data source or adapter of a control, no coordinator. `Driver` / `Signal`,
@@ -31,13 +30,12 @@ The apps' application layer is two targets and a facade
   UIKit or Cocoa and names no AppKit or UIKit type — not `NSImage`, `NSColor`, `NSFont`,
   `NSAttributedString`, `NSEvent`, `NSPasteboard` — but describes images, colours, row text and the
   content pane's text as values that RuntimeViewerAppUI resolves, so every view model's state is a value.
-  The one exception is the `UIViewController` that XCoordinator's protocols name, for the routers that own
-  no view (`DocumentState`'s selection router, `AppRoute`'s `UnimplementedRouter`), allowed line by line in
-  `AppCoreBoundaryTests`.
+  Routes and routers come from swift-coordinator's `SwiftCoordinator`, which names no view type; the
+  coordinators of `AppKitCoordinator` and `UIKitCoordinator` belong to the apps.
 - **`RuntimeViewerAppUI/`** holds the UI glue: the adapters that set up AppKit and AppKitPlus controls
-  (`NavigatorTextFilterFieldAdapter`, the Find page's and the runtime source picker's), the jump bar's
-  path items, the toolbar activity views' state made from RuntimeViewerAppCore's `ToolbarActivity`
-  (`ToolbarActivityState.init(_:)`), `FindResultsPresentation.apply(to:)`,
+  — what they show and where they keep it, over IDEKit's adapters, which drive the controls: the filter
+  fields' recent filters (`AppDefaultsFilterFieldStateStore`), the Find page's path and recent queries, the
+  runtime source picker's list — the jump bar and its path items, `FindResultsPresentation.apply(to:)`,
   the coordinator that opens the app's own windows (on the iOS family a router that presents the settings over
   the window in front, `App/AppRouter+UIKit.swift`), the transitions that drive AppKitPlus's navigation
   controller (`Base/Transition+Navigation.swift`), the Find query field's content as a `FindQueryTerm` and
@@ -48,8 +46,11 @@ The apps' application layer is two targets and a facade
   product and import this one module. Put no code in it. Package code and tests import the target they
   use, not the facade.
 
-**RuntimeViewerAppCore depends on no UI library**: not on RuntimeViewerUI or RuntimeViewerSettingsUI, not on
-UIFoundation, SFSymbols or AppKitPlus, and neither does RuntimeViewerArchitectures beneath it. What it took
+**RuntimeViewerAppCore depends on no UI library**, and takes the window shell's models from one that is none:
+`IDEKitCore` — the editor area, the activity reports, the navigators' text filter, `RowText` — which it
+re-exports, so a file that imports RuntimeViewerAppCore or RuntimeViewerApplication sees them. It never takes
+`IDEKit`, the same package's views, nor RuntimeViewerUI, RuntimeViewerSettingsUI, UIFoundation, SFSymbols or
+AppKitPlus, and neither does RuntimeViewerArchitectures beneath it. What it took
 from them it has of its own: `SystemSymbol` naming the system symbols it shows, and the Find query
 field's content as data: `FindQueryTerm` and `FindPattern`, with AppKitPlus's rules for the regular
 expression a term makes and for its property list rewritten in `FindQueryTerm.swift`. **A change to those
@@ -63,9 +64,9 @@ target import any module the same build compiles, declared or not. It reads Runt
 and line:
 
 1. an import of a UI library: `RuntimeViewerUI`, `RuntimeViewerSettingsUI`, `RuntimeViewerAppUI`,
-   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, SFSymbols, `AppKitNavigation`,
+   `RuntimeViewerApplication`, SwiftUI, SnapKit, AppKitPlus, IDEKit, SFSymbols, `AppKitNavigation`,
    `UIKitNavigation`, or a module of UIFoundation other than `UIFoundationSettings`;
-2. a type that inherits from `NSResponder`, `UIResponder`, a CocoaCoordinator or XCoordinator coordinator
+2. a type that inherits from `NSResponder`, `UIResponder`, an AppKitCoordinator or UIKitCoordinator coordinator
    class, or an `NS` / `UI` class whose name ends in `View`, `ViewController`, `Window`, `WindowController`,
    `Control`, `Cell`, `Menu`, `MenuItem`, `Popover`, `Field`, `Bar` or `Button`; or that conforms to an
    `NS` / `UI` protocol ending in `Delegate` or `DataSource`, AppKitPlus's included;
@@ -81,8 +82,7 @@ and fails on a UI library among their dependencies. The check reads names: it ca
 chain or a type alias, and system service protocols outside AppKit and UIKit
 (`UNUserNotificationCenterDelegate`) pass. A line it reports that belongs here all the same goes in the
 test's `allowedLines`, with the reason, and a third test fails when an allowance matches no reported line
-any more. The only allowances are the iOS route's: `DocumentState`'s private selection router and empty
-transition name `UIViewController` because XCoordinator's `Presentable` and `TransitionProtocol` do.
+any more. There are no allowances at present.
 
 **A service whose live implementation needs a UI library, AppKit or UIKit is declared in RuntimeViewerAppCore
 and implemented in RuntimeViewerAppUI**: opening the app's own windows (`appRouter`, implemented by
@@ -103,8 +103,8 @@ image, an object's glyph or a letter badge (`RuntimeObjectIcon.Glyph`, which App
 `runtimeObjectIconRendering` as Xcode draws a code symbol's icon — the letters on a squircle in the `NSIconColor`
 the glyph's colour is named after (the glyph colours are `NSIconColor`'s cases, spelt again in AppCore), filling a frame of Xcode's icon sizes (16 points and smaller) and keeping half a
 point of room on each side of a larger one, on whole pixels, which gives an 18-point frame the 12-point letters it has
-always had — with AppKitPlus's `NSIcon`, UIKitPlus's on iOS and visionOS:
-`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports and in how it
+always had — with AppKitPlus's `NSIcon`, UIKitPlus's `UIIcon` on iOS and visionOS:
+`NSIconRuntimeObjectIconRenderer`, one file for every platform, which differs only in its imports, in the names it gives UIKitPlus's types and in how it
 draws that room around an icon), one of the Find navigator's row symbols, or an
 engine by its `engineID` (AppUI's `RuntimeEngineIconProvider.icon(forEngineID:)` and
 `sourcePickerIcon(forEngineID:)` find it among the manager's engines, and for an engine the manager no longer
@@ -119,10 +119,10 @@ and its asset catalog, `Resources/Symbols.xcassets` of RuntimeViewerAppUI (the i
 Xcode, kept as version 6 templates so that macOS 15 reads them), live there too; `SystemSymbolTests` and
 `CustomSymbolTests` in RuntimeViewerAppUITests load every case.
 
-**A row's text is `RowText` — runs of roles, not fonts and colours** (`Presentation/RowText.swift`): the
+**A row's text is `RowText` — runs of roles, not fonts and colours** (IDEKitCore's, re-exported here): the
 name, a subtitle, what a filter did or did not match, a Find hit's line, an unresolved row; with the point
 size the row is drawn at where it has one. The view draws it in its list's style,
-`rowText.attributedString(in: .list)` or `.findResult(metrics)` (AppUI's `Presentation/RowText+AttributedString.swift`):
+`rowText.attributedString(in: .list)` or `.findResult(metrics)` (IDEKit's `RowTextStyle`; for the iOS family AppUI's `Presentation/RowText+AttributedString.swift`):
 the list style is attribute for attribute what `NSAttributedString(rowText:fontSize:color:)` makes
 (`RowTextAttributedStringTests`), and the Find style takes its fonts and colours from `FindResultCellStyle`,
 which lives in AppUI with the Xcode colours of `Find/Results/NSColor+Xcode.swift`. A Find row's sizes — the
@@ -193,12 +193,19 @@ floating bars. The repository-wide rules, among them single-object interface fet
 `documentState.interfaceCache` and the per-engine background work behind `DocumentState`, are in the
 root `AGENTS.md`.
 
-Several types in `RuntimeViewerUI/` carry behaviour that looks removable and is not. Their doc comments
-say why, so read them before touching: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is
-only `super`, and the row height estimation switch in the `delegate` setter), `FloatingBarSafeAreaLayout`
-and `NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and
-`HorizontalSeparatorView` (the `intrinsicContentSize` override, which is the whole fix for a separator box
-that holds a pane at its minimum width).
+The outline view, the navigator pages' layout and the separator line are UIFoundation's, and carry behaviour
+that looks removable and is not: `StatefulOutlineView` (the `mouseDown(with:)` override whose body is only
+`super`, the row height estimation switch in the `delegate` setter, the cells kept across `reloadData()`,
+the rows expanded in one `beginUpdates` / `endUpdates`), `FloatingBarSafeAreaLayout` and
+`NavigatorScrollViewLayout` (when the safe area is written, and the scroll pocket calls), and `Divider` (the
+`intrinsicContentSize` override, the whole fix for a separator box that holds a pane at its minimum width).
+UIFoundation's `Documentations/StatefulOutlineView.md`, `Documentations/ScrollPockets.md` and the types' doc
+comments say why; what undoing the kept cells and the one update costs, with the measurements, is in
+`Documentations/Evolutions/0123-sidebar-outline-refresh-performance.md`. **Fix them there and raise the floor; never bring a copy back into `RuntimeViewerUI/`.**
+
+**A row of a settings page that opens is a `RowDisclosureGroup`** (RuntimeViewerSettingsUI, macOS), never a bare
+`DisclosureGroup`, which on macOS opens from its chevron alone and takes 0.7 seconds over it. A checkbox in its
+label hides its own title and leaves the text to a `Text` beside it, or the title takes the click that opens the row.
 
 This file sits here rather than in a target's folder because SwiftPM reports any file it has no rule for
 inside a target as unhandled — keep `AGENTS.md` and `CLAUDE.md` out of `Sources/<Target>/` and

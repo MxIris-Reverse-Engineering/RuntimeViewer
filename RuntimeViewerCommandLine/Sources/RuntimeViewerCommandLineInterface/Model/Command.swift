@@ -1,4 +1,5 @@
 import Foundation
+import RuntimeViewerCrossReferences
 
 /// A request the client sends to the CLI host.
 ///
@@ -21,6 +22,7 @@ public enum Command: Codable, Sendable, Hashable {
     case callees(CalleesCommand)
     case typeReferences(TypeReferencesCommand)
     case symbolicate(SymbolicateCommand)
+    case functions(FunctionsCommand)
     case listSources(ListSourcesCommand)
     case attach(AttachCommand)
     case detach(DetachCommand)
@@ -43,7 +45,7 @@ extension Command {
             return false
         case .listImages, .loadImage, .listTypes, .searchTypes, .interface, .hierarchy,
              .relationships, .memberAddresses, .specialize, .listSources, .hostStatus,
-             .callers, .callees, .typeReferences, .symbolicate:
+             .callers, .callees, .typeReferences, .symbolicate, .functions:
             return true
         }
     }
@@ -65,6 +67,7 @@ extension Command {
         case .callees(let command): return command.source
         case .typeReferences(let command): return command.source
         case .symbolicate(let command): return command.source
+        case .functions(let command): return command.source
         case .detach(let command): return command.source
         case .listSources, .attach, .hostStatus, .shutdownHost: return nil
         }
@@ -87,6 +90,7 @@ extension Command {
         case .callees: return "callees"
         case .typeReferences: return "references"
         case .symbolicate: return "symbolicate"
+        case .functions: return "functions"
         case .listSources: return "sources"
         case .attach: return "attach"
         case .detach: return "detach"
@@ -126,6 +130,19 @@ public enum TypeKindFilter: String, Codable, Sendable, Hashable, CaseIterable {
     case swiftConformance = "swift-conformance"
     case cStruct = "c-struct"
     case cUnion = "c-union"
+    case cPlusPlusClass = "cpp-class"
+    case cPlusPlusClassTemplate = "cpp-class-template"
+    case cPlusPlusNamespace = "cpp-namespace"
+
+    /// Whether this filter targets a C++ runtime object kind.
+    public var isCPlusPlus: Bool {
+        switch self {
+        case .cPlusPlusClass, .cPlusPlusClassTemplate, .cPlusPlusNamespace:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 /// The images a callers or references query reads, as `--scope` spells it.
@@ -178,12 +195,15 @@ public struct ListImagesCommand: Codable, Sendable, Hashable {
 
 public struct LoadImageCommand: Codable, Sendable, Hashable {
     public var source: SourceSelector
-    /// Absolute path of the image; the client resolves relative paths before sending.
+    /// Absolute path of the image, or a kernelcache bundle identifier / short name.
     public var imagePath: String
+    /// Whether to include C++ objects when indexing the image.
+    public var includesCPlusPlusObjects: Bool
 
-    public init(source: SourceSelector = .local, imagePath: String) {
+    public init(source: SourceSelector = .local, imagePath: String, includesCPlusPlusObjects: Bool = false) {
         self.source = source
         self.imagePath = imagePath
+        self.includesCPlusPlusObjects = includesCPlusPlusObjects
     }
 }
 
@@ -193,11 +213,14 @@ public struct ListTypesCommand: Codable, Sendable, Hashable {
     public var image: String?
     /// Empty means every kind.
     public var kinds: [TypeKindFilter]
+    /// Whether to include C++ objects when listing types.
+    public var includesCPlusPlusObjects: Bool
 
-    public init(source: SourceSelector = .local, image: String? = nil, kinds: [TypeKindFilter] = []) {
+    public init(source: SourceSelector = .local, image: String? = nil, kinds: [TypeKindFilter] = [], includesCPlusPlusObjects: Bool = false) {
         self.source = source
         self.image = image
         self.kinds = kinds
+        self.includesCPlusPlusObjects = includesCPlusPlusObjects
     }
 }
 
@@ -207,13 +230,16 @@ public struct SearchTypesCommand: Codable, Sendable, Hashable {
     public var query: String
     public var isRegularExpression: Bool
     public var kinds: [TypeKindFilter]
+    /// Whether to include C++ objects when searching types.
+    public var includesCPlusPlusObjects: Bool
 
-    public init(source: SourceSelector = .local, image: String? = nil, query: String, isRegularExpression: Bool = false, kinds: [TypeKindFilter] = []) {
+    public init(source: SourceSelector = .local, image: String? = nil, query: String, isRegularExpression: Bool = false, kinds: [TypeKindFilter] = [], includesCPlusPlusObjects: Bool = false) {
         self.source = source
         self.image = image
         self.query = query
         self.isRegularExpression = isRegularExpression
         self.kinds = kinds
+        self.includesCPlusPlusObjects = includesCPlusPlusObjects
     }
 }
 
@@ -297,15 +323,31 @@ public struct ExportCommand: Codable, Sendable, Hashable {
     public var outputDirectory: String
     public var objcLayout: ExportLayout
     public var swiftLayout: ExportLayout
+    /// Layout for C++ headers when exporting C++ objects; `nil` uses `.single`
+    /// when C++ export is requested or when targeting `--source kernel`.
+    public var cPlusPlusLayout: ExportLayout?
+    public var includesCPlusPlusObjects: Bool
     public var includeMetadata: Bool
     public var options: GenerationOptionsChoice
 
-    public init(source: SourceSelector = .local, image: String, outputDirectory: String, objcLayout: ExportLayout = .single, swiftLayout: ExportLayout = .single, includeMetadata: Bool = true, options: GenerationOptionsChoice = .default) {
+    public init(
+        source: SourceSelector = .local,
+        image: String,
+        outputDirectory: String,
+        objcLayout: ExportLayout = .single,
+        swiftLayout: ExportLayout = .single,
+        cPlusPlusLayout: ExportLayout? = nil,
+        includesCPlusPlusObjects: Bool = false,
+        includeMetadata: Bool = true,
+        options: GenerationOptionsChoice = .default
+    ) {
         self.source = source
         self.image = image
         self.outputDirectory = outputDirectory
         self.objcLayout = objcLayout
         self.swiftLayout = swiftLayout
+        self.cPlusPlusLayout = cPlusPlusLayout
+        self.includesCPlusPlusObjects = includesCPlusPlusObjects
         self.includeMetadata = includeMetadata
         self.options = options
     }
@@ -412,5 +454,26 @@ public struct SymbolicateCommand: Codable, Sendable, Hashable {
         self.source = source
         self.addresses = addresses
         self.image = image
+    }
+}
+
+public struct FunctionsCommand: Codable, Sendable, Hashable {
+    public var source: SourceSelector
+    /// The image listed: an absolute path or a short name.
+    public var image: String
+    /// List only the functions nothing names, each with who calls it and
+    /// where its address is taken.
+    public var listsOnlyUnnamedFunctions: Bool
+    /// Keep only the named functions whose printed name contains this,
+    /// case-sensitively.
+    public var displayNameSubstring: String?
+    public var limit: Int?
+
+    public init(source: SourceSelector = .local, image: String, listsOnlyUnnamedFunctions: Bool = false, displayNameSubstring: String? = nil, limit: Int? = nil) {
+        self.source = source
+        self.image = image
+        self.listsOnlyUnnamedFunctions = listsOnlyUnnamedFunctions
+        self.displayNameSubstring = displayNameSubstring
+        self.limit = limit
     }
 }

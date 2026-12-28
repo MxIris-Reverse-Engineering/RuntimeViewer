@@ -328,6 +328,25 @@ struct RuntimeObjectInterfaceWireCompatibilityTests {
         #expect(try JSONDecoder().decode(RuntimeObjectInterfaceResponse.self, from: data).interface == nil)
     }
 
+    @Test("a request without the C++ class key — every earlier sender's, and this build's unless the content pane asks — decodes it as nil")
+    func requestWithoutCPlusPlusClassKeyDecodesItAsNil() throws {
+        let shippedRequest = ShippedInterfaceRequest(object: Self.object, options: RuntimeObjectInterface.GenerationOptions())
+        let decodedShippedRequest = try JSONDecoder().decode(RuntimeEngine.InterfaceCommand.self, from: JSONEncoder().encode(shippedRequest))
+        #expect(decodedShippedRequest.answersClaimedRecordsWithCPlusPlusClasses == nil)
+        #expect(decodedShippedRequest.resolvesReferencesAcrossImages == nil)
+
+        let unflaggedRequest = RuntimeEngine.interfaceCommand(for: Self.object, options: RuntimeObjectInterface.GenerationOptions())
+        let unflaggedJSON = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(unflaggedRequest))
+        #expect(unflaggedJSON["answersClaimedRecordsWithCPlusPlusClasses"] == nil, "\(unflaggedJSON)")
+
+        let flaggedRequest = RuntimeEngine.interfaceCommand(for: Self.object, options: RuntimeObjectInterface.GenerationOptions(), answersClaimedRecordsWithCPlusPlusClasses: true)
+        let flaggedData = try JSONEncoder().encode(flaggedRequest)
+        #expect(try JSONDecoder().decode(JSONValue.self, from: flaggedData)["answersClaimedRecordsWithCPlusPlusClasses"] == .boolean(true))
+        #expect(try JSONDecoder().decode(RuntimeEngine.InterfaceCommand.self, from: flaggedData).answersClaimedRecordsWithCPlusPlusClasses == true)
+        // A reader that predates the key skips it.
+        #expect(try JSONDecoder().decode(ShippedInterfaceRequest.self, from: flaggedData).object.hasSameContent(as: Self.object))
+    }
+
     @Test("a reply in neither encoding fails with the error of the columnar one")
     func replyInNeitherEncodingFailsWithColumnarError() throws {
         let shippedReply = try JSONDecoder().decode(JSONValue.self, from: Data(Self.replyFromShippedServer.utf8))

@@ -143,7 +143,7 @@ struct ReportViewModelTests {
         await engine.stop()
     }
 
-    @Test("prepared cross references show under their own kind of work, last; turned off, the kind has no row")
+    @Test("prepared cross references show under their own kind of work, last; turned off, the kind has no row", .enabled(if: RuntimeCrossReferences.isAvailable))
     func preparedCrossReferencesUnderTheirKind() async throws {
         let engine = try await TestRuntimeEngine.makeConnected(engineID: "ReportViewModelTests.crossReferences", loading: [TestImages.libobjc])
         let environment = ViewModelTestEnvironment(runtimeEngine: engine)

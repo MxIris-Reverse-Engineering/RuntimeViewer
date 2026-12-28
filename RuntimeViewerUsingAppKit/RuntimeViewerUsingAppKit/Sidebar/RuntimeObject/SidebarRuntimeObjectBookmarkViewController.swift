@@ -7,7 +7,9 @@ import RuntimeViewerApplication
 final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectViewController<SidebarRuntimeObjectBookmarkViewModel> {
     
     override var isReorderable: Bool { true }
-    
+
+    override var showsFilterScopeItem: Bool { false }
+
     private let removeBookmarkRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
 
     /// Edit ▸ Copy (⌘C): the selected row's name.
@@ -26,7 +28,7 @@ final class SidebarRuntimeObjectBookmarkViewController: SidebarRuntimeObjectView
     /// Bookmark does — only on a bookmark row, not on a specialization
     /// listed below one.
     override func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard event.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil
+        guard event.box.isDeleteKeyPress, let selectedCellViewModel, outlineView.parent(forItem: selectedCellViewModel) == nil
         else { return super.handleKeyDown(event) }
         removeBookmarkRelay.accept(selectedCellViewModel)
         return true

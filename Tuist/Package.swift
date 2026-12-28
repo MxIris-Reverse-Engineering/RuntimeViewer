@@ -78,7 +78,20 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
             defaultSettings: thirdPartyDefaultSettings
         )
     }
-    let debuggableSettings: SettingsDictionary = ["SWIFT_OPTIMIZATION_LEVEL": "-Onone", "GCC_OPTIMIZATION_LEVEL": "0", "ENABLE_TESTABILITY": "YES"]
+    // The deployment targets are the systems that carry the Swift 6.0 runtime, as in
+    // Configurations/OptimizedDependencies.xcconfig: a local package target below them emits a back
+    // deployment thunk for withTaskGroup and its kin beside the third-party packages' -O ones, and
+    // the linker can pair our -Onone thunk code with their smaller context size (proposal
+    // debug-concurrency-thunk-deployment-floor).
+    let debuggableSettings: SettingsDictionary = [
+        "SWIFT_OPTIMIZATION_LEVEL": "-Onone",
+        "GCC_OPTIMIZATION_LEVEL": "0",
+        "ENABLE_TESTABILITY": "YES",
+        "MACOSX_DEPLOYMENT_TARGET": "15.0",
+        "IPHONEOS_DEPLOYMENT_TARGET": "18.0",
+        "TVOS_DEPLOYMENT_TARGET": "18.0",
+        "XROS_DEPLOYMENT_TARGET": "2.0",
+    ]
     // A local package target's settings: `base`, and in the Debug configurations what makes it
     // debuggable again. Each configuration also repeats the arm64e setting of `baseSettings` below.
     func localPackageTargetSettings(base: SettingsDictionary) -> Settings {
@@ -99,6 +112,22 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
                 configurations: [
                     .debug(name: "Debug", settings: ["SWIFT_OPTIMIZATION_LEVEL": "-Onone"]),
                     .debug(name: "Debug-arm64e", settings: ["SWIFT_OPTIMIZATION_LEVEL": "-Onone"]),
+                    .release(name: "Release"),
+                ],
+                defaultSettings: thirdPartyDefaultSettings
+            ),
+        ]
+        : [:]
+
+    // IDEKit stays testable in the Debug configurations, optimized or not, as in
+    // Configurations/OptimizedDependencies.xcconfig: RuntimeViewerAppUITests reads the `package` members
+    // of the window's shell through `@testable import IDEKit`.
+    let testableDependencyTargets: [String: Settings] = optimizesDependencies
+        ? [
+            "IDEKit": .settings(
+                configurations: [
+                    .debug(name: "Debug", settings: ["ENABLE_TESTABILITY": "YES"]),
+                    .debug(name: "Debug-arm64e", settings: ["ENABLE_TESTABILITY": "YES"]),
                     .release(name: "Release"),
                 ],
                 defaultSettings: thirdPartyDefaultSettings
@@ -219,6 +248,7 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
         targetSettings: localPackageWarnings
             .merging(restatedTraitDefinitions) { $1 }
             .merging(unoptimizedDependencyTargets) { $1 }
+            .merging(testableDependencyTargets) { $1 }
             .merging(localTestTargetSettings) { $1 },
         // Covers every package declared by path, so in the local dependency mode it would map the
         // upstream libraries' tests as well: Tuist rejects MachOSwiftSection's SwiftSectionCommandTests,
@@ -232,16 +262,31 @@ let localUpstreamDependencies: [PackageDescription.Package.Dependency] = localUp
 let package = Package(
     name: "RuntimeViewerTuistDependencies",
     dependencies: [
-        .package(path: "../RuntimeViewerCore"),
-        .package(path: "../RuntimeViewerPackages"),
-        .package(path: "../RuntimeViewerMCP"),
-        .package(path: "../RuntimeViewerCommandLine"),
+        // This workspace is an official build, like the Debug, Distribution and Local workspaces that
+        // contain RuntimeViewerOfficialBuild: RuntimeViewerCore's SwiftDisassembler trait builds cross
+        // references on the private swift-disassembler package, its MachOKernelCache trait builds
+        // kernelcache support on the private MachOKernelCache package, and its MachOExclaveKit trait
+        // builds ExclaveCore / ExclaveKit support on the private MachOExclaveKit package. The other
+        // three packages only forward all official traits to RuntimeViewerCore; they are on for them
+        // too so that their tests, which this workspace's test scheme runs, are built the way
+        // `swift test --traits ...` builds them. Tuist turns each enabled trait into a compilation
+        // condition of the package's targets and links the products a target depends on under an
+        // enabled trait.
+        .package(path: "../RuntimeViewerCore", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerPackages", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerMCP", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
+        .package(path: "../RuntimeViewerCommandLine", traits: [.defaults, "SwiftDisassembler", "MachOKernelCache", "MachOExclaveKit"]),
         // Stands in for swift-syntax in every macro package, as it does as a member of the native
         // workspaces: SwiftPM matches it by package identity.
         .package(path: "../RuntimeViewerPrecompiledLibraries/swift-syntax"),
-        // The app's two dependencies that none of the local packages declares, with the requirements
-        // the native project gives them.
+        // Sparkle, which none of the local packages declares, with the requirement the native project
+        // gives it.
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.1"),
+        // LookInsideServer, which the app links. RuntimeViewerPackages declares it for the native
+        // workspaces, where that package is a root, but no target of it uses it, and SwiftPM does
+        // not resolve such a dependency of a package that is not a root, as that package is here.
+        // Always the release: the native workspaces take the LookInside monorepo's local override
+        // instead whenever it exists.
         .package(url: "https://github.com/LookInsideApp/LookInside-Release", from: "1.0.1"),
     ] + localUpstreamDependencies
 )

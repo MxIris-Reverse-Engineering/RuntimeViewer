@@ -3,10 +3,10 @@
 This page lists every page of the Settings window and every setting on it, with its default and what
 it does. Where another page of this manual covers a setting in depth, the entry links there.
 
-Open the Settings window with **RuntimeViewer › Settings…** (⌘,). Its sidebar lists twelve pages:
-**General**, **Editor**, **Theme**, **Generation Options**, **Notifications**, **Transformer**,
-**Indexing**, **Search**, **Files**, **MCP**, **Updates** and **Helper**. Changes take effect at once;
-there is no Save or Apply button. The settings are kept in
+Open the Settings window with **RuntimeViewer › Settings…** (⌘,). Its sidebar lists thirteen
+pages: **General**, **Editor**, **Theme**, **Generation Options**, **Filter Scope**,
+**Notifications**, **Transformer**, **Indexing**, **Search**, **Files**, **MCP**, **Updates** and
+**Helper**. Changes take effect at once; there is no Save or Apply button. The settings are kept in
 `~/Library/Application Support/RuntimeViewer/settings.json`; see
 [Installation and Updates](Installation-and-Updates#where-runtime-viewer-keeps-its-data).
 
@@ -18,7 +18,6 @@ there is no Save or Apply button. The settings are kept in
 | **Activity Style** (under **Toolbar**) | **Automatic** | Where the toolbar shows the runtime source picker and the progress of background work: **Xcode 26**, **Xcode 27** or **Classic**. **Automatic** picks **Xcode 27** on macOS 27 and later and **Xcode 26** before. Open windows change over at once. See [Runtime Sources](Runtime-Sources#one-source-per-window). |
 | **Show Welcome Window at Launch** (under **Windows**) | On | Shows the Welcome window, with the files you opened recently, at launch and when you click the Dock icon with no window open. Off, a new window on **My Mac** opens instead. |
 | **Quit After Closing Last Window** | Off | Quits Runtime Viewer when its last window closes. Off, the app keeps running with no window. |
-| **Sidebar Max Expansion Depth** (under **Sidebar**) | 3 | How many levels a double-click on a folder in the image list expands, from 1 to 20. Higher values expand more, but can pause the app for a moment on a very large folder such as the dyld shared cache. |
 
 ## Editor
 
@@ -100,16 +99,29 @@ options.
 | **Print VTable Offset** | Off | A class's vtable offsets. |
 | **Print PWT Offset** | Off | Protocol witness table offsets. |
 | **Print Member Address** | Off | The address of each member. |
+| **Print Export Status** | Off | A `not exported` comment on each member the image does not export. |
+| **Print Private Source Files** | Off | For a private declaration, a comment naming the source file it was declared in, or saying it could not be recovered. The first time an interface prints one, a large framework can take a few seconds to search. |
 | **Print Type Layout** | Off | A type's size, stride and alignment. |
 | **Print Enum Layout** | Off | How an enum's cases are laid out in memory. |
 | **Synthesize Opaque Type** | Off | Spells out opaque types (`some …`) with the constraints the binary records. |
 | **Imported Type Names** | **Swift** | How imported C and Objective-C types are spelled: **Swift**, the name Swift code uses, or **C**, the name the binary records. See [Reading Interfaces](Reading-Interfaces#imported-c-types). |
 | **Resolve Imported Type Names** | On | With **Swift** names, prints a type the binary spells `__C.X` under its module and Swift name, read from the SDK. |
+| **Resolve Moved Type Modules** | Off | Prints a Swift type the SDK moved to another module under the module that declares it now, such as `CoreFoundation.CGFloat` for the `CoreGraphics.CGFloat` the binary records. Read from the SDK. |
+| **Use Module Selectors** | Off | Writes `Swift::Int` instead of `Swift.Int`, as Swift 6.4 writes a `.swiftinterface`. |
+| **Use Existential Any** | On | Writes `any` before a protocol used as a type. |
+| **Protocol Requirements** | **Where Clause** | Where a requirement about a protocol's associated type is written: in the protocol's **Where Clause**, or on the **Associated Types** themselves. The binary does not record which the source used. |
 | **Infers ObjC Overrides From Selector Names** | Off | Prints `@objc override` on a Swift method tied to the Objective-C method it overrides by its name alone, with no symbol to confirm it. |
 | **Print Exported Declarations Only** | Off | Leaves out the types, extensions and members the image does not export. |
 | **Expand Macros** | Off | Shows what an attached macro such as `@Observable` generated instead of the attribute; see [Reading Interfaces](Reading-Interfaces#swift-macros). |
 | **Break Long Types** | Off | Breaks a type too long for one line over several lines at its brackets. |
+| **Maximum Line Width** | 100 | With **Break Long Types** on, how many columns a line may take, not counting its indentation. |
 | **Member Sort Order** | **By Category** | Lists a type's members **By Category** or **By Offset**. |
+
+### C++
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Print Member Address** | Off | The address of each function, virtual function and variable, and of a class's typeinfo and vtable. |
 
 ### Image Overrides
 
@@ -117,6 +129,24 @@ Lists every image with options of its own, by name and source, with how many opt
 *No image overrides any option.* while there is none. Expand an image to see each overridden option
 and its value, with a button beside each that puts it back on the global value. **Remove** puts every
 option of the image back on the global options.
+
+## Filter Scope
+
+The global Filter Scope: what the sidebar's object lists leave out for every image, unless the image
+overrides an item. The **Filter Scope** button below an image's object list sets that image's own; see
+[Browsing Images and Objects](Browsing-Images-and-Objects#filter-scope), which also says what each
+property selects.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **C**, **C++**, **Objective-C**, **Swift** (under **Kind**) | On | Whether objects of the group's kinds are listed. Open a group to choose single kinds, such as Swift extensions. |
+| The rows under **Properties** | **Any** | **Only** lists nothing but objects with the property, **Exclude** leaves them out, **Any** ignores it. |
+
+### Image Overrides
+
+The images that override some of the global scope, with their source. Open one to see each item and
+the value the image has; the arrow beside an item puts it back on the global scope, and **Remove** puts
+back every item of the image.
 
 ## Notifications
 
@@ -168,6 +198,7 @@ See [Indexing and Derived Data](Indexing-and-Derived-Data) for how background in
 |---|---|---|
 | **Discover from Main Executable** | On | Indexes the main executable of the source's process and the images it links. |
 | **Depth** | 1 | How many levels of links to follow, from 1 to 5. |
+| **Keep Indexes of Dependencies** | Off | Applies to the images Heuristic Discovery and the **Recursive** Always Index rows reach by following links. Off, a dependency's index is let go once its searchable interface is saved as derived data, and one whose interface derived data holds already is not indexed at all, which saves memory. Find's **Text**, **Regular Expression** and **Members** searches still find these images; Open Quickly's object search, the Inspector's subclass and conformance lists, Find's type modes and cross references reach one only once you open it. On, every image stays indexed. The main executable, the Always Index images themselves, images you opened and images outside a dyld shared cache keep their index either way, and so does every image while **Keep Interfaces Searchable** is off. Takes effect the next time indexing starts; dimmed while **Enable Background Indexing** is off. See [Indexing and Derived Data](Indexing-and-Derived-Data#dependencies-searchable-without-an-index). |
 
 ### Always Index
 
@@ -194,10 +225,17 @@ See [Find and Cross References](Find-and-Cross-References) for what these do to 
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Keep Interfaces Searchable** | On | Makes indexed images searchable for Find's **Text**, **Regular Expression** and **Members** modes. Off, those modes find nothing, and the naming word cloud cannot count member names. |
+| **Keep Interfaces Searchable** | On | Makes indexed images searchable for Find's **Text**, **Regular Expression** and **Members** modes. Off, those modes find nothing, the naming word cloud cannot count member names, and background indexing keeps every image indexed (see **Keep Indexes of Dependencies**). |
 | **Resident Limit (MB)** | 64 | How much of the searchable interfaces stays in memory, from 32 to 4096 MB in steps of 32. See [Indexing and Derived Data](Indexing-and-Derived-Data#memory). |
 
 ### Cross References
+
+This group is in the official releases only, as cross references are: a copy built from the public
+sources does not show it and does not read these settings, but keeps the values its settings file
+already holds. Such a copy is normally a Debug build — `RuntimeViewer.xcworkspace` and
+`./RunScript.sh --open-source` build the Debug configuration — and a Debug build keeps its settings in
+`~/Library/Application Support/RuntimeViewer-Debug/settings.json`, apart from a release's, so a release
+you switch to starts from its own settings.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -210,7 +248,12 @@ See [Find and Cross References](Find-and-Cross-References) for what these do to 
 **Dependency Caches** lists the dyld shared caches that files built for another platform, such as iOS,
 read what they link from — each with its platform, version, architecture and path — or
 *No dyld shared caches registered.* **Add Dyld Shared Cache…** adds one: choose the main file of a
-cache, such as `dyld_shared_cache_arm64e`. The button beside a cache removes it. See
+cache, such as `dyld_shared_cache_arm64e`. The button beside a cache removes it. macOS files pair with
+this Mac's dyld shared cache automatically; DriverKit binaries pair with this Mac's DriverKit dyld
+shared cache when installed; and in official macOS builds, standalone `.kext` kernel extensions pair
+with this Mac's active boot kernelcache automatically when readable, while ExclaveKit binaries pair
+with a sibling ExclaveKit shared cache on the same volume or with this Mac's ExclaveKit shared cache
+when readable (ExclaveCore bundles are self-contained and read alone). See
 [Opening Files](Opening-Files#where-dependencies-come-from).
 
 ## MCP

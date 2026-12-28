@@ -12,7 +12,7 @@ import RuntimeViewerAppTestingSupport
 /// process prepares an image once, however many windows are open on the engine.
 /// A second window joins the preparations the first one asked for instead of
 /// asking again (proposal `engine-resident-memory`).
-@Suite("Cross references shared by the windows on an engine", .serialized)
+@Suite("Cross references shared by the windows on an engine", .serialized, .enabled(if: RuntimeCrossReferences.isAvailable))
 @MainActor
 struct CrossReferencePreparationSharedByEngineTests {
     private nonisolated static let imagePath = "/Scripted/libShared.dylib"

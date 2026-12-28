@@ -11,20 +11,23 @@ struct ProtocolCodingTests {
 
     static let sampleCommands: [Command] = [
         .listImages(ListImagesCommand(source: .local, loadedOnly: true, query: "objc")),
+        .listImages(ListImagesCommand(source: .exclaveKit, loadedOnly: false, query: "Exclave")),
         .loadImage(LoadImageCommand(imagePath: "/usr/lib/libobjc.A.dylib")),
-        .listTypes(ListTypesCommand(image: "libobjc.A", kinds: [.objcClass, .swiftStruct])),
-        .searchTypes(SearchTypesCommand(image: nil, query: "^NS", isRegularExpression: true)),
+        .listTypes(ListTypesCommand(image: "libobjc.A", kinds: [.objcClass, .swiftStruct, .cPlusPlusClass], includesCPlusPlusObjects: true)),
+        .searchTypes(SearchTypesCommand(image: nil, query: "^NS", isRegularExpression: true, kinds: [.cPlusPlusNamespace], includesCPlusPlusObjects: true)),
         .interface(InterfaceCommand(source: .macCatalyst, image: "AppKit", typeName: "NSView", options: .full)),
-        .hierarchy(HierarchyCommand(typeName: "NSView")),
+        .hierarchy(HierarchyCommand(source: .kernel, image: "com.apple.iokit.IOSurface", typeName: "IOSurfaceRoot")),
         .relationships(RelationshipsCommand(typeName: "NSCoding")),
         .memberAddresses(MemberAddressesCommand(typeName: "NSObject", memberName: "init")),
         .specialize(SpecializeCommand(source: .attachedProcess(processIdentifier: 42), image: "Foo", typeName: "Box", arguments: ["Element": "Int"], listOnly: false, options: .application)),
-        .export(ExportCommand(source: .engine(identifier: "abc"), image: "libobjc.A", outputDirectory: "/tmp/out", objcLayout: .directory, swiftLayout: .single, includeMetadata: false)),
+        .export(ExportCommand(source: .engine(identifier: "abc"), image: "libobjc.A", outputDirectory: "/tmp/out", objcLayout: .directory, swiftLayout: .single, cPlusPlusLayout: .directory, includesCPlusPlusObjects: true, includeMetadata: false)),
         .callers(CallersCommand(source: .local, target: "-[NSWindow makeKeyAndOrderFront:]", image: "AppKit", scope: .image, receiverClassName: "NSWindow", limit: 10)),
         .callers(CallersCommand(target: "makeKeyAndOrderFront:", isSelector: true)),
         .callees(CalleesCommand(target: "0x1880a1000", image: "AppKit", includesRuntimeHelperCalls: true, limit: 5)),
         .typeReferences(TypeReferencesCommand(typeName: "NSWindow", image: "AppKit", scope: .indexed, limit: 200)),
         .symbolicate(SymbolicateCommand(addresses: [0x1880a1000, 0x10], image: "AppKit")),
+        .functions(FunctionsCommand(source: .local, image: "Foundation", listsOnlyUnnamedFunctions: true, displayNameSubstring: "NSOperation", limit: 20)),
+        .functions(FunctionsCommand(image: "/usr/lib/libobjc.A.dylib")),
         .listSources(ListSourcesCommand(waitSeconds: 5)),
         .attach(AttachCommand(target: .processIdentifier(550))),
         .attach(AttachCommand(target: .processName("Finder"))),
@@ -43,7 +46,7 @@ struct ProtocolCodingTests {
         .memberAddresses(MemberAddressesResult(typeInfo: sampleTypeInfo, members: [MemberAddress(name: "init", kind: "Method", symbolName: "-[NSObject init]", address: "0x1")])),
         .specializationParameters(SpecializationParametersResult(typeInfo: sampleTypeInfo, parameters: [SpecializationParameter(name: "Element", displayDescription: "Element", candidates: [SpecializationCandidate(displayName: "Int", imagePath: "/usr/lib/swift/libswiftCore.dylib", imageName: "libswiftCore", kind: "struct", isGeneric: false)])])),
         .specialized(SpecializedInterfaceResult(typeInfo: sampleTypeInfo, interfaceText: "struct Box<Int> {}", warnings: ["layout"])),
-        .export(ExportResult(imagePath: "/usr/lib/libobjc.A.dylib", imageName: "libobjc.A", outputDirectory: "/tmp/out", succeeded: 10, failed: 1, objcCount: 10, swiftCount: 0, totalDuration: 1.5)),
+        .export(ExportResult(imagePath: "/usr/lib/libobjc.A.dylib", imageName: "libobjc.A", outputDirectory: "/tmp/out", succeeded: 12, failed: 1, objcCount: 10, swiftCount: 0, cPlusPlusCount: 2, totalDuration: 1.5)),
         .crossReferences(CrossReferencesResult(subject: "-[NSObject release]", references: [
             RuntimeCrossReferenceRow(RuntimeCrossReference(
                 referencingFunction: RuntimeFunctionReference(imagePath: "/usr/lib/libobjc.A.dylib", address: 0x1_8000_0000, displayName: "objc_storeStrong", symbolName: "_objc_storeStrong", member: nil, foldedSymbolCount: 0),
@@ -57,9 +60,20 @@ struct ProtocolCodingTests {
         .symbolications(SymbolicationsResult(symbolications: [
             RuntimeAddressSymbolicationRow(RuntimeAddressSymbolication(address: 0x10, imagePath: nil, segmentName: nil, sectionName: nil, kind: .unmapped, summary: "unmapped")),
         ])),
+        .functionList(FunctionListResult(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", functions: [
+            RuntimeFunctionRow(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", address: "0x180bff334", size: 1344, name: "-[NSOperation start]", nameSource: "symbol", displayName: "-[NSOperation start]", context: nil),
+            RuntimeFunctionRow(imagePath: "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation", address: "0x180bcf260", size: 76, name: nil, nameSource: nil, displayName: nil, context: RuntimeFunctionRow.Context(
+                summary: "address taken in ___NSMapTableCallback",
+                callers: [],
+                addressTakers: [RuntimeFunctionRow.Mention(address: "0x180bc0000", name: "___NSMapTableCallback")]
+            )),
+        ], matchedCount: 2279, isComplete: false)),
         .sources(SourcesResult(hosts: [
             SourceHost(hostIdentifier: "host.local", hostName: "This Mac", sources: [
                 SourceInfo(engineIdentifier: "engine.local", displayName: "My Mac", kind: .local, selector: .local, stableIdentity: "local", isConnected: true),
+                SourceInfo(engineIdentifier: "engine.driverkit", displayName: "My Mac (DriverKit)", kind: .driverKit, selector: .driverKit, stableIdentity: "v1:driverKitCache::", isConnected: false),
+                SourceInfo(engineIdentifier: "engine.kernel", displayName: "My Mac (Kernel)", kind: .kernel, selector: .kernel, stableIdentity: "v1:kernelCache::", isConnected: false),
+                SourceInfo(engineIdentifier: "engine.exclavekit", displayName: "My Mac (ExclaveKit)", kind: .exclaveKit, selector: .exclaveKit, stableIdentity: "v1:exclaveKitCache::", isConnected: false),
                 SourceInfo(engineIdentifier: "engine.finder", displayName: "Finder", kind: .attachedXPC, selector: .attachedProcess(processIdentifier: 550), stableIdentity: nil, isConnected: false),
             ]),
             SourceHost(hostIdentifier: "host.phone", hostName: "iPhone", sources: [
@@ -116,16 +130,23 @@ struct ProtocolCodingTests {
     func handshakeMessages() throws {
         let hello = Hello()
         #expect(hello.protocolVersion == CommandLineProtocol.version)
-        // Which version this is: `CrossReferenceCommandTests`.
         let welcome = Welcome(hostKind: .application, processIdentifier: 7)
         let data = try WireCoding.makeEncoder().encode(HostMessage.welcome(welcome))
         let decoded = try WireCoding.decode(HostMessage.self, from: data)
         #expect(decoded == .welcome(welcome))
     }
 
+    @Test("Taking disassemble out bumped the CLI protocol version to 9")
+    func protocolVersionIsNine() {
+        #expect(CommandLineProtocol.version == 9)
+    }
+
     @Test("Source selectors parse from and print to their textual form", arguments: [
         ("local", SourceSelector.local),
         ("catalyst", .macCatalyst),
+        ("driverkit", .driverKit),
+        ("kernel", .kernel),
+        ("exclavekit", .exclaveKit),
         ("pid:1234", .attachedProcess(processIdentifier: 1234)),
         ("process:Finder", .attachedProcessNamed("Finder")),
         ("engine:ABC-123", .engine(identifier: "ABC-123")),
@@ -136,6 +157,22 @@ struct ProtocolCodingTests {
         let encoded = try JSONEncoder().encode([selector])
         #expect(String(decoding: encoded, as: UTF8.self) == "[\"\(text)\"]")
         #expect(try JSONDecoder().decode([SourceSelector].self, from: encoded) == [selector])
+    }
+
+    @Test("DriverKit selector aliases parse to .driverKit", arguments: ["driverkit", "DriverKit", "driverkitcache", "DriverKitCache"])
+    func driverKitSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .driverKit)
+    }
+
+    @Test("Kernel selector aliases parse to .kernel", arguments: ["kernel", "Kernel", "kernelcache", "KernelCache"])
+    func kernelSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .kernel)
+    }
+
+    @Test("ExclaveKit selector aliases parse to .exclaveKit", arguments: ["exclavekit", "ExclaveKit", "exclave", "Exclave", "exclavekitcache", "ExclaveKitCache"])
+    func exclaveKitSelectorAliases(text: String) {
+        #expect(SourceSelector(text) == .exclaveKit)
+        #expect(SourceSelector(text)?.description == "exclavekit")
     }
 
     @Test("Malformed selectors are rejected", arguments: ["", "pid:", "pid:abc", "bogus", "process:", "engine:"])

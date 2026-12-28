@@ -1,14 +1,11 @@
 import MachOKit
 public import FoundationToolbox
-import RuntimeViewerObjC
 public import Foundation
 public import Combine
 public import RuntimeViewerCommunication
 import Demangling
 import ObjCDeclarationRendering
 import OrderedCollections
-
-// public import Version
 
 // MARK: - RuntimeEngine.State
 
@@ -97,8 +94,8 @@ public actor RuntimeEngine {
 
     /// Whether requests leave this process: a client of a remote source, the
     /// `.local` engine handing its work to the process that runs this Mac's
-    /// runtime, or a file's engine handing it to the process that
-    /// reads the file. Everything that used to test
+    /// runtime, or a file's or a framework instance's engine handing it to
+    /// its own service instance. Everything that used to test
     /// `source.remoteRole?.isClient` tests this instead.
     public var forwardsRequests: Bool {
         source.remoteRole?.isClient == true || forwardsToServiceProcess
@@ -139,6 +136,21 @@ public actor RuntimeEngine {
     public private(set) var imageList: [String] = []
 
     public internal(set) var loadedImagePaths: Set<String> = []
+
+    /// The images whose index stays in this process: `removeIndex(ofImageAt:)`
+    /// is never asked for them on behalf of search. An image is recorded by
+    /// every load that keeps its index — a request made for the user
+    /// (`loadImage(at:)`, `objects(in:)` and their progress-bearing forms,
+    /// whether it builds the sections or finds them built), a background load
+    /// (`loadImageForBackgroundIndexing(at:)`, which an `.index` batch, a
+    /// search walk loading a root to read its dependencies and a
+    /// specialization's candidates make) and a search preparation that keeps
+    /// the index — each as it starts, before it touches the sections, so a
+    /// preparation deciding whether to remove the index sees a load under
+    /// way. A load that fails leaves the image recorded, which only spares an
+    /// index that some other load built. A search preparation that
+    /// does not keep the index records nothing. Canonical paths.
+    var indexKeepingImagePaths: Set<String> = []
 
     private nonisolated let imageNodesSubject = CurrentValueSubject<[RuntimeImageNode], Never>([])
 
@@ -234,6 +246,10 @@ public actor RuntimeEngine {
     // from RuntimeEngine+BackgroundIndexing.swift.
     nonisolated let imageDidIndexSubject = PassthroughSubject<String, Never>()
 
+    // Internal, not private: `prepareImageForSearch(at:transformer:keepsIndex:)`
+    // emits it, and declares its publisher, in RuntimeEngine+SearchPreparation.swift.
+    nonisolated let imageDidBecomeSearchableSubject = PassthroughSubject<(imagePath: String, result: RuntimeSearchPreparationResult), Never>()
+
     /// In-flight progress routes keyed by the per-round-trip token minted in
     /// `dispatch(_:onProgress:)`. Inbound `progressEvent` pushes look up
     /// their token here and forward the decoded payload to the awaiting
@@ -278,7 +294,8 @@ public actor RuntimeEngine {
     let relationshipsResolver: any RuntimeRelationshipsResolving
 
     /// The Find navigator's relationship trees (ancestors, descendants,
-    /// conformers), built over the same section factories.
+    /// conformers) and the Inspector's hierarchies, from the same relationship
+    /// graph.
     let typeRelationshipsResolver: any RuntimeTypeRelationshipsResolving
 
     private let communicator = RuntimeCommunicator()
@@ -301,18 +318,19 @@ public actor RuntimeEngine {
             ?? .unknown(reason: "this engine has no connection")
     }
 
-    /// `connect(credential:)` was given a credential for the `.local` or a
-    /// `.file` source: this engine's work happens in another process, and
-    /// `connection` leads there. Set from the start for a `.file` engine that
-    /// reads its file elsewhere, before it has a connection.
+    /// `connect(credential:)` was given a credential for the `.local`, a `.file`
+    /// or a `.frameworkInstance` source: this engine's work happens in another
+    /// process, and `connection` leads there. Set from the start for the last
+    /// two when `init(source:…)` makes them, before they have a connection.
     private var forwardsToServiceProcess: Bool
 
     /// Whether a credential moves `source`'s work into another process. Only
-    /// `.local` and `.file` are identities rather than transports; every
-    /// other source names its transport through `remoteRole`.
+    /// `.local`, `.file`, `.frameworkInstance`, `.driverKitCache`,
+    /// `.kernelCache` and `.exclaveKitCache` are identities rather than
+    /// transports; every other source names its transport through `remoteRole`.
     private static func credentialMovesWorkOutOfProcess(for source: RuntimeSource) -> Bool {
         switch source {
-        case .local, .file, .frameworkInstance:
+        case .local, .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache:
             return true
         case .remote, .bonjour, .localSocket, .directTCP, .injectedTCP:
             return false
@@ -330,8 +348,16 @@ public actor RuntimeEngine {
     /// by the Find navigator; `lazy` for the same reason as
     /// `backgroundIndexingManager`. It reads and writes the process's derived
     /// data when the process turned it on — see `RuntimeDerivedData` — and a
-    /// test gives it a store of its own through `useDerivedDataStore(_:)`.
+    /// test gives it a store of its own through `useDerivedDataStore(_:)`, or
+    /// puts a store of its own in its place through `useInterfaceCorpusStore(_:)`.
     private(set) lazy var interfaceCorpusStore: RuntimeInterfaceCorpusStore = .init(builder: self, derivedData: Self.processDerivedDataStore)
+
+    /// Puts `store` in place of the engine's corpus store — a test's own, one
+    /// that holds a build where the test wants it. Before the engine builds or
+    /// restores anything: what the replaced store holds is gone.
+    func useInterfaceCorpusStore(_ store: RuntimeInterfaceCorpusStore) {
+        interfaceCorpusStore = store
+    }
 
     /// An engine for `source` whose images, when it reads any itself, are
     /// this process's own.
@@ -354,10 +380,11 @@ public actor RuntimeEngine {
         pushesRuntimeData: Bool = true,
         bookmarkScope: RuntimeBookmarkScope? = nil,
     ) {
-        // A file, or frameworks loaded into an instance: the work happens in
-        // a process of its own from the moment the engine exists.
+        // A file, frameworks loaded into an instance, or one of this Mac's
+        // on-demand system caches: the work happens in a process of its own
+        // from the moment the engine exists.
         let worksInAnotherProcess = switch source {
-        case .file, .frameworkInstance: true
+        case .file, .frameworkInstance, .driverKitCache, .kernelCache, .exclaveKitCache: true
         default: false
         }
         self.init(
@@ -617,6 +644,23 @@ public actor RuntimeEngine {
         }
     }
 
+    /// Drops the image's Swift, Objective-C and C++ sections, so the image is
+    /// no longer indexed and its parsed index is freed; a later request for
+    /// it builds the sections again, as for an image never indexed.
+    ///
+    /// The image stays in the process — a system framework cannot be closed —
+    /// and so stays in `loadedImagePaths`. Its corpus is not touched: the
+    /// corpus is text, which a search reads without the sections. Whether an
+    /// image may lose its index is the caller's decision; see
+    /// `indexKeepingImagePaths`.
+    func removeIndex(ofImageAt path: String) async {
+        let imagePath = imageCatalog.canonicalImagePath(path)
+        await swiftSectionFactory.removeSection(for: imagePath)
+        await objcSectionFactory.removeSection(for: imagePath)
+        await cPlusPlusSectionFactory.removeSection(for: imagePath)
+        #log(.debug, "Removed the index of: \(imagePath, privacy: .public)")
+    }
+
     /// Defensive backstop for paths that drop an engine without calling `stop()`.
     ///
     /// The primary teardown is the explicit `stop()` above (invoked by
@@ -842,17 +886,42 @@ public actor RuntimeEngine {
     func _objects(in image: String, includesCPlusPlusObjects: Bool = false, includesCPlusPlusClassTemplates: Bool = false) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections: a search preparation deciding meanwhile
+        // whether to remove the image's index sees this request.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image)
-        let swiftObjects = try await swiftSection.allObjects()
+        let swiftObjects = try await swiftSection.listedObjects()
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
         #log(.debug, "Found \(objcObjects.count, privacy: .public) ObjC and \(swiftObjects.count, privacy: .public) Swift objects")
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
+    }
+
+    /// The objects a request that lists C++ objects gets: the records of the
+    /// image's Objective-C type encodings claimed by `cPlusPlusSection` first
+    /// (`RuntimeEngine+EncodedRecords.swift`), and left out of the C list.
+    private func objectsListingCPlusPlusObjects(
+        of cPlusPlusSection: any RuntimeCPlusPlusSectioning,
+        objcObjects: [RuntimeObject],
+        swiftObjects: [RuntimeObject],
+        inImageAt image: String,
+        includesClassTemplates: Bool
+    ) async -> [RuntimeObject] {
+        await adoptEncodedRecordsIfPossible(forImageAt: image)
+        let cPlusPlusObjects = await cPlusPlusSection.allObjects()
+        let listedObjCObjects = await removingClaimedRecords(from: objcObjects, inImageAt: image)
+        return listedObjCObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesClassTemplates)
     }
 
     /// A C++ section's objects as a request lists them: as they are for a
@@ -866,10 +935,14 @@ public actor RuntimeEngine {
 
     /// `resolvesReferencesAcrossImages` off answers from the object's own
     /// image only; see `InterfaceCommand.resolvesReferencesAcrossImages`.
+    /// `answersClaimedRecordsWithCPlusPlusClasses` on answers a C struct or
+    /// union the image's C++ section claimed with that C++ object; see
+    /// `InterfaceCommand.answersClaimedRecordsWithCPlusPlusClasses`.
     func _interface(
         for name: RuntimeObject,
         options: RuntimeObjectInterface.GenerationOptions,
-        resolvesReferencesAcrossImages: Bool = true
+        resolvesReferencesAcrossImages: Bool = true,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
     ) async throws -> RuntimeObjectInterface? {
         let rawInterface: RuntimeObjectInterface?
 
@@ -888,6 +961,16 @@ public actor RuntimeEngine {
             return try await resolveSwiftReferenceInterface(mangledName: name.name, options: options)
         case .c,
              .objc:
+            // For a requester that asks so, a struct or union the image's
+            // C++ section claimed, or a class the encodings only point to,
+            // opens as that C++ object (`RuntimeEngine+EncodedRecords.swift`),
+            // in either language: a C record has no Swift interface of its own.
+            if answersClaimedRecordsWithCPlusPlusClasses,
+               let cPlusPlusObject = await cPlusPlusObject(answering: name),
+               let cPlusPlusSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(name.imagePath)),
+               let interface = try? await cPlusPlusInterface(of: cPlusPlusObject, in: cPlusPlusSection, options: options) {
+                return interface
+            }
             if options.interfaceLanguage == .swift {
                 return try await importedSwiftInterface(for: name, options: options, resolvesReferencesAcrossImages: resolvesReferencesAcrossImages)
             }
@@ -911,34 +994,84 @@ public actor RuntimeEngine {
             }
         case .cPlusPlus:
             if let section = try? await cPlusPlusSectionFactory.section(for: imageCatalog.canonicalImagePath(name.imagePath)).section,
-               let interface = try? await section.interface(for: name, options: options) {
+               let interface = try? await cPlusPlusInterface(of: name, in: section, options: options) {
                 return interface
             }
-            guard resolvesReferencesAcrossImages else { return nil }
-            return await cPlusPlusInterfaceInDefiningImage(of: name, options: options)
+            if resolvesReferencesAcrossImages, let interface = await cPlusPlusInterfaceInDefiningImage(of: name, options: options) {
+                return interface
+            }
+            // No C++ section knows the name: on a C++ page it may come from
+            // the data members, which the Objective-C section prints.
+            guard let counterpart = objectiveCCounterpart(ofUnresolved: name) else { return nil }
+            return try? await _interface(
+                for: counterpart,
+                options: options,
+                resolvesReferencesAcrossImages: resolvesReferencesAcrossImages,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )
         }
 
         return rawInterface
     }
 
+    /// Resolves the C++ section defining `className` outside `excludingImagePath`,
+    /// preferring an explicit cross-image `installName` (such as `"com.apple.kernel"`),
+    /// then exported `__ZTI*` typeinfo lookup, then non-RTTI catalog lookup.
+    private func resolveDefiningCPlusPlusSection(
+        forClassNamed className: String,
+        mangledTypeName: String?,
+        installName: String?,
+        excludingImagePath: String? = nil
+    ) async -> (any RuntimeCPlusPlusSectioning)? {
+        if let installName, !installName.isEmpty {
+            let candidatePath = imageCatalog.canonicalImagePath(installName)
+            if candidatePath != excludingImagePath,
+               let section = try? await cPlusPlusSectionFactory.section(for: candidatePath).section,
+               await section.object(named: className) != nil {
+                return section
+            }
+        }
+        if let mangledTypeName, !mangledTypeName.isEmpty,
+           let section = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
+           section.imagePath != excludingImagePath,
+           await section.object(named: className) != nil {
+            return section
+        }
+        if let section = try? await cPlusPlusSectionFactory.section(definingClassNamed: className),
+           section.imagePath != excludingImagePath,
+           await section.object(named: className) != nil {
+            return section
+        }
+        return nil
+    }
+
     /// The interface of a C++ class `object` names that its own image does not
     /// define: a base of one of the image's classes, printed by the section of
-    /// the image that exports its typeinfo. `nil` when no image does — a type
-    /// every image keeps a hidden copy of the typeinfo of.
+    /// the image that defines it (by explicit `installName`, exported typeinfo,
+    /// or non-RTTI kernelcache lookup).
     private func cPlusPlusInterfaceInDefiningImage(of object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) async -> RuntimeObjectInterface? {
-        guard let referringSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath)),
-              let mangledTypeName = await referringSection.mangledTypeName(ofBaseNamed: object.name),
-              let definingSection = try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: mangledTypeName),
-              definingSection.imagePath != referringSection.imagePath
-        else { return nil }
-        return try? await definingSection.interface(for: object, options: options)
+        guard let referringSection = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath)) else {
+            return nil
+        }
+        let installName = await referringSection.definingImagePath(ofBaseNamed: object.name)
+        let mangledTypeName = await referringSection.mangledTypeName(ofBaseNamed: object.name)
+        guard installName != nil || mangledTypeName != nil else { return nil }
+        guard let definingSection = await resolveDefiningCPlusPlusSection(
+            forClassNamed: object.name,
+            mangledTypeName: mangledTypeName,
+            installName: installName,
+            excludingImagePath: referringSection.imagePath
+        ) else {
+            return nil
+        }
+        return try? await cPlusPlusInterface(of: object, in: definingSection, options: options)
     }
 
     /// The primary bases of the C++ class `object`, nearest first: each level
     /// the first direct base that is not virtual and sits at offset zero,
-    /// followed into the image that exports its typeinfo when the class's own
-    /// image does not define it. A level no image this engine reads defines
-    /// carries its name only and ends the chain.
+    /// followed into the defining image when the class's own image does not
+    /// define it. A level no image this engine reads defines carries its name
+    /// only and ends the chain.
     func cPlusPlusPrimaryBaseChain(of object: RuntimeObject) async -> [(qualifiedName: String, object: RuntimeObject?)] {
         guard case .cPlusPlus(.class) = object.kind else { return [] }
         var chain: [(qualifiedName: String, object: RuntimeObject?)] = []
@@ -950,7 +1083,12 @@ public actor RuntimeEngine {
             let baseSection: (any RuntimeCPlusPlusSectioning)? = if base.isInSameImage {
                 currentSection
             } else {
-                try? await cPlusPlusSectionFactory.section(definingClassWithMangledTypeName: base.mangledTypeName)
+                await resolveDefiningCPlusPlusSection(
+                    forClassNamed: base.qualifiedName,
+                    mangledTypeName: base.mangledTypeName,
+                    installName: base.installName,
+                    excludingImagePath: currentSection.imagePath
+                )
             }
             chain.append((base.qualifiedName, await baseSection?.object(named: base.qualifiedName)))
             guard visitedNames.insert(base.qualifiedName).inserted else { break }
@@ -1390,6 +1528,8 @@ extension RuntimeEngine {
     /// that is not cached yet.
     func _loadImage(at path: String, progressContinuation: LoadingEventContinuation? = nil) async throws {
         let canonical = imageCatalog.canonicalImagePath(path)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(canonical)
         do {
             try imageCatalog.prepareImage(at: canonical)
         } catch {
@@ -1443,11 +1583,29 @@ extension RuntimeEngine {
     /// cache images, an object of a borrowed image is its owner's to print,
     /// and a reference the engine's own images cannot resolve is looked up
     /// by the owners too (`interfaceAcrossOwners(for:options:participants:)`).
-    public func interface(for object: RuntimeObject, options: RuntimeObjectInterface.GenerationOptions) async throws -> RuntimeObjectInterface? {
+    ///
+    /// `answersClaimedRecordsWithCPlusPlusClasses` answers a C struct or union
+    /// its image's C++ section claimed with the page of that C++ object
+    /// (`InterfaceCommand.answersClaimedRecordsWithCPlusPlusClasses`): the
+    /// content pane asks so, exports, MCP and the command-line tool do not.
+    public func interface(
+        for object: RuntimeObject,
+        options: RuntimeObjectInterface.GenerationOptions,
+        answersClaimedRecordsWithCPlusPlusClasses: Bool = false
+    ) async throws -> RuntimeObjectInterface? {
         if sharedCacheOwner(forImageAt: object.imagePath) == nil, let participants = spanningParticipants() {
-            return try await interfaceAcrossOwners(for: object, options: options, participants: participants)
+            return try await interfaceAcrossOwners(
+                for: object,
+                options: options,
+                participants: participants,
+                answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+            )
         }
-        return try await dispatch(InterfaceCommand(object: object, options: options, acceptsColumnarInterfaceString: true)).interface
+        return try await dispatch(Self.interfaceCommand(
+            for: object,
+            options: options,
+            answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses
+        )).interface
     }
 
     /// The objects of the image at `image`, Objective-C then Swift — and its
@@ -1573,10 +1731,12 @@ extension RuntimeEngine {
     ) async throws -> [RuntimeObject] {
         #log(.debug, "Getting objects with progress in image: \(image, privacy: .public)")
         let image = imageCatalog.canonicalImagePath(image)
+        // Before the sections, as in `_objects(in:)`.
+        indexKeepingImagePaths.insert(image)
         let (isObjCSectionExisted, objcSection) = try await objcSectionFactory.section(for: image, progressContinuation: continuation)
         let objcObjects = try await objcSection.allObjects()
         let (isSwiftSectionExisted, swiftSection) = try await swiftSectionFactory.section(for: image, progressContinuation: continuation)
-        let swiftObjects = try await swiftSection.allObjects()
+        let swiftObjects = try await swiftSection.listedObjects()
         if !isObjCSectionExisted || !isSwiftSectionExisted {
             loadedImagePaths.insert(image)
         }
@@ -1584,26 +1744,52 @@ extension RuntimeEngine {
         guard includesCPlusPlusObjects else { return objcObjects + swiftObjects }
         // Its progress phases go only to a request that asked for C++
         // objects, which a peer of an earlier build never sends.
-        let cPlusPlusObjects = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section.allObjects()
-        return objcObjects + swiftObjects + Self.listedCPlusPlusObjects(cPlusPlusObjects, includesClassTemplates: includesCPlusPlusClassTemplates)
+        let cPlusPlusSection = try await cPlusPlusSectionFactory.section(for: image, progressContinuation: continuation).section
+        return await objectsListingCPlusPlusObjects(
+            of: cPlusPlusSection,
+            objcObjects: objcObjects,
+            swiftObjects: swiftObjects,
+            inImageAt: image,
+            includesClassTemplates: includesCPlusPlusClassTemplates
+        )
     }
 
+    /// The names of a class and of its superclasses, nearest first. The class
+    /// goes by its own name, a Swift one without its module; the superclasses
+    /// by the names `superclassChain(for:)` lists. Empty for anything but a
+    /// class, and for a class of an image that is not indexed.
+    ///
+    /// On an engine that borrows shared cache images the serving process has a
+    /// name for each level it can read and no more, so the superclasses are
+    /// taken from the chain the owners complete, and the owner indexes an image
+    /// for it as for `superclassChain(for:)`. When the chain cannot be had — a
+    /// peer older than its command — the serving process's names stand.
     public func hierarchy(for object: RuntimeObject) async throws -> [String] {
-        try await dispatch(HierarchyCommand(object: object))
+        let servedNames = try await dispatch(HierarchyCommand(object: object))
+        guard let className = servedNames.first, let participants = participantsCompletingSuperclassChain(of: object) else { return servedNames }
+        do {
+            return [className] + (try await superclassChainAcrossOwners(for: object, participants: participants)).map(\.name)
+        } catch {
+            try Task.checkCancellation()
+            return servedNames
+        }
     }
 
     func _hierarchy(for object: RuntimeObject) async throws -> [String] {
+        let className: String?
         switch object.kind {
-        case .c, .cPlusPlus(.namespace), .cPlusPlus(.classTemplate):
-            return []
         case .cPlusPlus(.class):
             // Like the other two, the names start with the class itself.
             return [object.name] + (await cPlusPlusPrimaryBaseChain(of: object)).map(\.qualifiedName)
-        case .objc:
-            return try await objcSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
-        case .swift:
-            return try await swiftSectionFactory.existingSection(for: object.imagePath)?.classHierarchy(for: object) ?? []
+        case .objc(.type(.class)):
+            className = await objcSectionFactory.existingSection(for: object.imagePath)?.makeRuntimeObject(forClassName: object.name)?.name
+        case .swift(.type(.class)):
+            className = try await swiftSectionFactory.existingSection(for: object.imagePath)?.descriptorName(ofClassNamed: object.name)
+        case .c, .cPlusPlus, .objc, .swift:
+            return []
         }
+        guard let className else { return [] }
+        return [className] + (try await typeRelationshipsResolver.superclassChain(of: object)).map(\.name)
     }
 
     /// `object`'s superclasses as runtime objects, nearest first: what the
@@ -1620,13 +1806,22 @@ extension RuntimeEngine {
     /// answers with `RuntimeNetworkRequestError.isUnknownCommand` — and only
     /// the names `hierarchy(for:)` returns to offer.
     public func superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
-        // A C++ class's chain is answered where its image is read, and never
-        // across owners: no C++ base of one image is looked for in another
-        // engine's images.
-        if !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil, let participants = spanningParticipants() {
+        if let participants = participantsCompletingSuperclassChain(of: object) {
             return try await superclassChainAcrossOwners(for: object, participants: participants)
         }
         return try await dispatch(SuperclassChainCommand(object: object))
+    }
+
+    /// The engines that answer for `object`'s superclasses together, when it is
+    /// a class of one of this engine's own images and some superclass may be of
+    /// an image it borrows; `nil` when one engine answers alone.
+    ///
+    /// A C++ class's chain is answered where its image is read, and never across
+    /// owners: no C++ base of one image is looked for in another engine's
+    /// images.
+    private func participantsCompletingSuperclassChain(of object: RuntimeObject) -> [RuntimeSharedCacheParticipant]? {
+        guard !object.kind.isCPlusPlus, sharedCacheOwner(forImageAt: object.imagePath) == nil else { return nil }
+        return spanningParticipants()
     }
 
     func _superclassChain(for object: RuntimeObject) async throws -> [RuntimeRelationshipNode] {
@@ -1659,21 +1854,47 @@ extension RuntimeEngine {
     /// subclass (for classes) or conforming type (for protocols), unioned
     /// across all indexed images.
     ///
-    /// The cross-image union itself lives in `RuntimeRelationshipsResolver`,
-    /// which derives the indexed-image set straight from the section
-    /// factories; this method keeps only the thin local/remote dispatch.
-    /// The remote arm forwards the query to the connected server.
+    /// The answer comes from `RuntimeRelationshipsResolver`, out of the
+    /// relationship graph the section factories keep; this method keeps only
+    /// the thin local/remote dispatch. The remote arm forwards the query to the
+    /// connected server.
     public func relationships(for object: RuntimeObject) async throws -> RuntimeRelationships {
         try await dispatch(RelationshipsCommand(object: object))
     }
 
     func _relationships(for object: RuntimeObject) async -> RuntimeRelationships {
-        if case .cPlusPlus = object.kind {
-            // The classes of the class's own image deriving from it directly;
-            // a participant that never listed the image's C++ objects has no
-            // section for it and answers nothing.
-            let section = await cPlusPlusSectionFactory.existingSection(for: imageCatalog.canonicalImagePath(object.imagePath))
-            return RuntimeRelationships(subclasses: await section?.derivedClasses(of: object) ?? [], conformingTypes: [])
+        if case .cPlusPlus(let cPlusPlusKind) = object.kind {
+            guard cPlusPlusKind == .class else {
+                return RuntimeRelationships(subclasses: [], conformingTypes: [])
+            }
+            let canonicalPath = imageCatalog.canonicalImagePath(object.imagePath)
+            var seenKeys: Set<RuntimeObjectKey> = []
+            var subclasses: [RuntimeObject] = []
+            if let ownSection = await cPlusPlusSectionFactory.existingSection(for: canonicalPath) {
+                for subclass in await ownSection.derivedClasses(of: object) where seenKeys.insert(subclass.key).inserted {
+                    subclasses.append(subclass)
+                }
+            }
+            for otherSection in await cPlusPlusSectionFactory.existingSections() where otherSection.imagePath != canonicalPath {
+                for derived in await otherSection.externalDirectDerivedClasses(ofClassNamed: object.name) {
+                    if let baseInstallName = derived.baseInstallName, !baseInstallName.isEmpty {
+                        let canonicalBaseImagePath = imageCatalog.canonicalImagePath(baseInstallName)
+                        guard canonicalBaseImagePath == canonicalPath || baseInstallName == object.imagePath else {
+                            continue
+                        }
+                    }
+                    if seenKeys.insert(derived.object.key).inserted {
+                        subclasses.append(derived.object)
+                    }
+                }
+            }
+            subclasses.sort { leftSubclass, rightSubclass in
+                if leftSubclass.name != rightSubclass.name {
+                    return leftSubclass.name < rightSubclass.name
+                }
+                return leftSubclass.imagePath < rightSubclass.imagePath
+            }
+            return RuntimeRelationships(subclasses: subclasses, conformingTypes: [])
         }
         return await relationshipsResolver.relationships(for: object)
     }
@@ -1734,6 +1955,10 @@ extension RuntimeEngine {
             return try await swiftSectionFactory.existingSection(for: object.imagePath)?.memberAddresses(for: object, memberName: memberName) ?? []
         case .objc:
             return try await objcSectionFactory.existingSection(for: object.imagePath)?.memberAddresses(for: object, memberName: memberName) ?? []
+        case .cPlusPlus:
+            let canonicalPath = imageCatalog.canonicalImagePath(object.imagePath)
+            let section = try await cPlusPlusSectionFactory.section(for: canonicalPath).section
+            return await section.memberAddresses(for: object, memberName: memberName)
         default:
             return []
         }

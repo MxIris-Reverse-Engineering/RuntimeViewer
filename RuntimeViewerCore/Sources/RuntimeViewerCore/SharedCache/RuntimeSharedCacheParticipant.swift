@@ -132,4 +132,12 @@ extension Array where Element == RuntimeSharedCacheParticipant {
         }
         return treesByType
     }
+
+    /// The types themselves behind `ownersAncestorTrees(for:limit:)`, for a
+    /// flat list of types, where each one left out would be missing from it.
+    func ownersTypes(
+        for types: some Collection<RuntimeRelationshipNode.UnresolvedType>
+    ) async -> [RuntimeRelationshipNode.UnresolvedType: RuntimeObject] {
+        await ownersAncestorTrees(for: types, limit: types.count).mapValues(\.root)
+    }
 }

@@ -20,14 +20,16 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// Return on the selected row, which does what a double-click does.
     private let returnPressedRelay = PublishRelay<SidebarRootCellViewModel>()
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures `filterField` and reports its filter. The directory and bookmark pages share one list of recent
     /// filters.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .imageList)
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar instead.
-    private let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in
     /// `viewDidLoad`.
@@ -52,6 +54,11 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
 
         containerView.hierarchy {
             scrollView
@@ -126,7 +133,7 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
             // Return opens an image or opens and closes a folder, as a double-click does.
             clickedNode: .merge(outlineView.rx.modelDoubleClicked().asSignal(), returnPressedRelay.asSignal()),
             selectedNode: outlineView.rx.modelSelected().asSignal(),
-            filter: filterFieldAdapter.filter,
+            filter: filterChangedRelay.asSignal(),
             imageActionRequested: imageActionRequestedRelay.asSignal()
         )
 
@@ -200,12 +207,12 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
             .disposed(by: rx.disposeBag)
         
         output.toggleExpansion
-            .emitOnNextMainActor { [weak self] item, maxDepth in
+            .emitOnNextMainActor { [weak self] item, itemsToExpand in
                 guard let self else { return }
                 if outlineView.isItemExpanded(item) {
                     outlineView.collapseItem(item)
                 } else {
-                    outlineView.expandItem(item, toDepth: maxDepth)
+                    outlineView.expandItems(itemsToExpand)
                 }
             }
             .disposed(by: rx.disposeBag)
@@ -226,7 +233,7 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
     /// A key press on the list, offered before the outline handles it; `true` takes it. Override
     /// point: this base class takes Return on a selected row; the bookmark page adds Delete.
     func handleKeyDown(_ event: NSEvent) -> Bool {
-        guard event.isReturnKeyPress, let selectedCellViewModel else { return false }
+        guard event.box.isReturnKeyPress, let selectedCellViewModel else { return false }
         returnPressedRelay.accept(selectedCellViewModel)
         return true
     }
@@ -258,27 +265,3 @@ class SidebarRootViewController<ViewModel: SidebarRootViewModel>: BaseViewContro
 }
 
 extension SidebarRootViewController: NavigatorTabPage {}
-
-extension RuntimeImageAction {
-    fileprivate var menuTitle: String {
-        switch self {
-        case .open: "Open"
-        case .findInImage: "Find in This Image…"
-        case .showNamingWordCloud: "Show Naming Word Cloud"
-        case .copyName: "Copy Name"
-        case .copyPath: "Copy Path"
-        case .copyFullPath: "Copy Full Path"
-        case .showInFinder: "Show in Finder"
-        }
-    }
-
-    fileprivate var menuImage: NSImage? {
-        switch self {
-        case .open: NSImage(systemSymbolName: "arrow.right.circle", accessibilityDescription: nil)
-        case .findInImage: SFSymbols(systemName: .magnifyingglass).nsImage
-        case .showNamingWordCloud: NSImage(systemSymbolName: "cloud", accessibilityDescription: nil)
-        case .copyName, .copyPath, .copyFullPath: NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
-        case .showInFinder: NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-        }
-    }
-}

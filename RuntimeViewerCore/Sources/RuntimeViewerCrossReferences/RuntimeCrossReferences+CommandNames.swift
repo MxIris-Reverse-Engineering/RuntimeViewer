@@ -41,4 +41,9 @@ extension RuntimeEngine.CommandName {
 
     /// Where the serving process's images define a symbol, by its name.
     static let crossReferenceLocateSymbol = Self("crossReferenceLocateSymbol")
+
+    /// An image's functions: where each starts, its size, what names it,
+    /// and for one nothing names, who calls it and where its address is
+    /// taken.
+    static let crossReferenceFunctions = Self("crossReferenceFunctions")
 }

@@ -12,8 +12,13 @@ struct OpenQuicklyCatalogTests {
     private static let appKitPath = "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
     private static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
 
-    private func names(of entries: [OpenQuicklyCatalog.Entry]) -> [String] {
-        entries.map(\.name)
+    private func names(of matches: [OpenQuicklyCatalog.Match]) -> [String] {
+        matches.map(\.entry.name)
+    }
+
+    /// The offsets of the name's characters a match marks, in order.
+    private func matchedOffsets(of match: OpenQuicklyCatalog.Match) -> [Int] {
+        match.nameMatchedRanges.flatMap { Array($0.location ..< NSMaxRange($0)) }
     }
 
     @Test("an image is found by its file name")
@@ -22,7 +27,18 @@ struct OpenQuicklyCatalogTests {
 
         let matches = catalog.matches(for: "AppKit", limit: 10)
 
-        #expect(matches.first.map(\.item) == .image(path: Self.appKitPath))
+        #expect(matches.first.map(\.entry.item) == .image(path: Self.appKitPath))
+    }
+
+    @Test("a match carries the characters of its name the query matched, as Open Quickly highlights them")
+    func matchCarriesTheMatchedCharacters() throws {
+        let view = Fixtures.runtimeObject(name: "NSView", imagePath: Self.appKitPath)
+        let catalog = OpenQuicklyCatalog(imagePaths: [], objectsByImagePath: [Self.appKitPath: [view]])
+
+        let match = try #require(catalog.matches(for: "View", limit: 10).first)
+
+        #expect(match.entry.name == "NSView")
+        #expect(matchedOffsets(of: match) == [2, 3, 4, 5])
     }
 
     @Test("an object of an indexed image is found by its display name, nested ones too")
@@ -116,8 +132,8 @@ struct OpenQuicklySearchTests {
         try await engine.connect()
         try await waitUntil { !engine.imageNodes.isEmpty }
         let matches = await search.matches(for: "libobjc", limit: 10)
-        #expect(matches.contains { entry in
-            if case .image(let path) = entry.item { return path.hasSuffix("libobjc.A.dylib") }
+        #expect(matches.contains { match in
+            if case .image(let path) = match.entry.item { return path.hasSuffix("libobjc.A.dylib") }
             return false
         })
     }

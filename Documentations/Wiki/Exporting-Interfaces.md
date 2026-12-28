@@ -16,7 +16,7 @@ image or one file per object:
 |---|---|---|
 | **Objective-C:** | **Single File (.h)** | `.h` files in an `ObjCHeaders` folder. |
 | **Swift:** | **Single File (.swiftinterface)** | `.swiftinterface` files in a `SwiftInterfaces` folder. |
-| **C++:** | **Single File (.hpp)** | `.hpp` files, one per class or namespace, in a `CPlusPlusHeaders` folder. |
+| **C++:** | **Single File (.hpp)** | `.hpp` files, one per class or namespace, in a `CPlusPlusHeaders` folder; the C++ types of Objective-C type encodings among them. |
 
 Only the languages the image has are offered. By default Objective-C and C++ are written as
 **Directory Structure** and Swift as **Single File (.swiftinterface)**; your choices are remembered for
@@ -36,13 +36,13 @@ a file of its own:
 
 | Object | File |
 |---|---|
-| Objective-C class, C struct or union | `NSView.h` |
+| Objective-C class, C struct or union | `NSView.h` (a struct or union known to be C++ is written as a C++ class) |
 | Objective-C protocol | `NSTableViewDelegate-Protocol.h` |
 | Objective-C category | `NSView+NSDrag.h` |
 | Swift type | `Text.swiftinterface` |
 | Swift extension | `Text+Extension.swiftinterface` |
 | Swift conformance | `Text+Conformance.swiftinterface` |
-| C++ class or namespace | its qualified name with `::` written as `__`, such as `std__vector.hpp` |
+| C++ class or namespace | its qualified name with `::` written as `__`, such as `std__vector.hpp`; a class known only from Objective-C type encodings by the name the encoding gives it |
 
 Two objects that would get the same name get `-2`, `-3` and so on.
 
@@ -54,7 +54,9 @@ sheet has four steps:
 1. **Select Images:** — the source's images as a tree, like the image list. Check images, or check a
    folder to select every image under it. The search field narrows the tree: the pop-ups beside it
    choose **Contains** or **Regular Expression**, and whether the text is matched against the image's
-   **Name** or its **Full Path**; the `Aa` button (**Match Case**) tells upper from lower case.
+   **Name** or its **Full Path**; the `Aa` button (**Match Case**) tells upper from lower case. A
+   kernelcache's images go by bundle identifier, so there **Full Path** also looks at where the list
+   shows them: `IOUSBHostFamily.kext` finds that kext and all its plug-ins.
    **Select All** and **Deselect All** act on the images that match. The count shows how many are
    selected.
 2. **Export Configuration:** — the same formats and README option as for one image, applied to each
@@ -74,6 +76,11 @@ as two copies of WebKit, get `WebKit` and `WebKit-2`.
   image's overrides — and the current Transformers, as the editor would show it; see
   [Reading Interfaces](Reading-Interfaces#generation-options).
 - *Every language.* The app's exports always include C++ objects when the image has any.
+- *C++ types as C++.* The structs and unions of Objective-C type encodings that are known to be C++
+  are written as C++ classes, in `.hpp` files, the way the sidebar lists them; see
+  [Reading Interfaces](Reading-Interfaces#c). From the [command-line tool](Command-Line-Interface),
+  passing `--cpp` (or exporting from `--source kernel`) writes C++ classes as `.hpp` files as well;
+  without `--cpp` on non-kernel sources, Objective-C encoded records are written as C headers.
 - *Read-only.* Exporting reads the image; it changes nothing in the source's process, apart from
   loading an image that was not loaded.
 

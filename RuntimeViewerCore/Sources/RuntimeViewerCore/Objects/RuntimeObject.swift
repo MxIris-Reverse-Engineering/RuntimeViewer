@@ -16,7 +16,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
         ///
         /// Every flag is also something the sidebar's Filter Scope can filter
         /// by: `RuntimeObjectScope.Property.rows(filtering:)` in
-        /// RuntimeViewerApplication switches over this enum exhaustively, so a
+        /// RuntimeViewerSettings switches over this enum exhaustively, so a
         /// new case does not build until the Filter Scope has a row for it.
         public enum Flag: Int, CaseIterable, Sendable {
             case isGeneric = 0
@@ -29,6 +29,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
             case isSwiftProtocol = 7
             case isObjCProtocol = 8
             case isNotExported = 9
+            case isCImported = 10
         }
 
         public let rawValue: Int
@@ -112,6 +113,20 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
         /// and engines from before the Objective-C verdict never set it on an
         /// Objective-C class.
         public static let isNotExported = Self(.isNotExported)
+
+        /// Marks a Swift type whose descriptor sits in the Clang importer's
+        /// `__C` or `__C_Synthesized` module: a struct or enum imported from a
+        /// C or Objective-C header, or a class it makes of a Core Foundation
+        /// type (`CFStringRef`), which the image carries a copy of only
+        /// because it uses the type's metadata. Nothing in the metadata says
+        /// which image or module declared the type, so this is all the list
+        /// can tell about its origin. The image's own extensions and
+        /// conformances of such a type are listed as extension and conformance
+        /// entries of their own, which never carry it; the type's entry keeps
+        /// the imported declaration and the conformances the Clang importer
+        /// synthesized. Engines of builds from before this flag never set it,
+        /// and fold the image's own extensions into the type's entry.
+        public static let isCImported = Self(.isCImported)
     }
 
     public let name: String
@@ -150,7 +165,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
 
     public var id: RuntimeObjectKey { key }
 
-    public var imageName: String { imagePath.lastPathComponent.deletingPathExtension }
+    public var imageName: String { imagePath.runtimeImageDisplayName }
 
     public func withImagePath(_ imagePath: String) -> RuntimeObject {
         .init(name: name, displayName: displayName, kind: kind, imagePath: imagePath, children: children, properties: properties, privateDeclarations: privateDeclarations)

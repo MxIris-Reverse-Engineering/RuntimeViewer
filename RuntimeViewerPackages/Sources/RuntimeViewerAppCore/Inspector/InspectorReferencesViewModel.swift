@@ -64,6 +64,12 @@ public final class InspectorReferencesViewModel: ViewModel<InspectorRuntimeObjec
         case failed(String)
     }
 
+    /// Whether the Inspector shows the References tab for `runtimeObject`: for a type whose
+    /// references are found, in a build with cross references (`RuntimeCrossReferences.isAvailable`).
+    public nonisolated static func showsTab(for runtimeObject: RuntimeObject) -> Bool {
+        RuntimeCrossReferences.isAvailable && FindCrossReferenceRoot.isReferenceableType(runtimeObject)
+    }
+
     /// The most rows a section lists; the Find navigator lists every one.
     static let rowLimit = 200
 
@@ -325,9 +331,9 @@ public final class InspectorReferencesViewModel: ViewModel<InspectorRuntimeObjec
         switch row.item {
         case .function(let function):
             guard let member = function.member else { return }
-            memberDeclarationLookupTask = FindCrossReferenceNavigation.open(member, declaration: nil, destination: destination, in: documentState, generationOptions: settings.generationOptions.effectiveOptions(forImageAt: member.object.imagePath, in: documentState.runtimeEngine))
+            memberDeclarationLookupTask = FindCrossReferenceNavigation.open(member, declaration: nil, placement: .destination(destination), in: documentState, generationOptions: settings.generationOptions.effectiveOptions(forImageAt: member.object.imagePath, in: documentState.runtimeEngine))
         case .target(.type(_, let object?)):
-            FindCrossReferenceNavigation.open(object, highlighting: nil, destination: destination, in: documentState)
+            FindCrossReferenceNavigation.open(object, highlighting: nil, placement: .destination(destination), in: documentState)
         case .target, .image, .unnamedFunctions, .loading, .failure:
             break
         }

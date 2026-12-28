@@ -65,7 +65,7 @@ struct ContentTextPipelineTests {
         let interfaceDisplayedRelay = PublishRelay<ContentInterface.ID>()
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: makeRuntimeObject(),
-            interfaceProvider: { runtimeObject, _ in
+            interfaceProvider: { runtimeObject, _, _ in
                 RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
             }
         )
@@ -104,7 +104,7 @@ struct ContentTextPipelineTests {
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: makeRuntimeObject(),
             settings: settings,
-            interfaceProvider: { runtimeObject, _ in
+            interfaceProvider: { runtimeObject, _, _ in
                 RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
             }
         )
@@ -163,7 +163,7 @@ struct ContentTextPipelineTests {
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: fixtureRuntimeObject,
             settings: settings,
-            interfaceProvider: { runtimeObject, _ in
+            interfaceProvider: { runtimeObject, _, _ in
                 if fetchRecorder.recordFetch() {
                     throw StubInterfaceFetchError()
                 }
@@ -213,12 +213,12 @@ struct ContentTextPipelineTests {
         // One shared cache fed by a counting fetcher, with both view models
         // routed through it — the same shape `ContentCoordinator` produces
         // when navigation rebinds `ContentTextViewModel` onto one document.
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { runtimeObject, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { runtimeObject, _, _ in
             _ = fetchRecorder.recordFetch()
             return RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
         }
-        let cacheProvider: ContentTextViewModel.InterfaceProvider = { runtimeObject, options in
-            try await interfaceCache.interface(for: runtimeObject, options: options)
+        let cacheProvider: ContentTextViewModel.InterfaceProvider = { runtimeObject, options, answersClaimedRecordsWithCPlusPlusClasses in
+            try await interfaceCache.interface(for: runtimeObject, options: options, answersClaimedRecordsWithCPlusPlusClasses: answersClaimedRecordsWithCPlusPlusClasses)
         }
 
         let firstMockRouter = MockRouter<ContentRoute>()
@@ -283,7 +283,7 @@ struct ContentTextPipelineTests {
                 runtimeObject: makeRuntimeObject(),
                 documentState: documentState,
                 router: mockRouter,
-                interfaceProvider: { runtimeObject, _ in
+                interfaceProvider: { runtimeObject, _, _ in
                     _ = fetchRecorder.recordFetch()
                     return RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
                 }
@@ -377,7 +377,7 @@ struct ContentTextPipelineTests {
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: makeRuntimeObject(),
             settings: settings,
-            interfaceProvider: { runtimeObject, _ in
+            interfaceProvider: { runtimeObject, _, _ in
                 RuntimeObjectInterface(object: runtimeObject, interfaceString: "")
             }
         )
@@ -433,7 +433,7 @@ struct ContentTextPipelineTests {
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: runtimeObject,
             settings: settings,
-            interfaceProvider: { runtimeObject, options in
+            interfaceProvider: { runtimeObject, options, _ in
                 optionsRecorder.record(options)
                 return RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
             }
@@ -459,7 +459,7 @@ struct ContentTextPipelineTests {
         let (viewModel, mockRouter) = makeViewModel(
             runtimeObject: makeRuntimeObject(),
             settings: settings,
-            interfaceProvider: { runtimeObject, _ in
+            interfaceProvider: { runtimeObject, _, _ in
                 _ = fetchRecorder.recordFetch()
                 return RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
             }
@@ -474,6 +474,41 @@ struct ContentTextPipelineTests {
 
         #expect(fetchRecorder.fetchCount == 1, "another image's override refetched the pane")
         withExtendedLifetime(mockRouter) {}
+    }
+
+    // MARK: - C records a C++ class claimed
+
+    /// Only a link resolution asks for a C record a C++ class claimed to be answered with that
+    /// class; the pane shows the object it was given, so a C record opened from Open Quickly, a
+    /// bookmark or Find shows its C page (proposal `cplusplus-records-from-objc-encodings`).
+    @Test("the pane fetches its object without answering claimed C records with C++ classes, and a link with it")
+    func onlyLinkResolutionAnswersClaimedRecordsWithCPlusPlusClasses() async throws {
+        let flagRecorder = FetchedFlagRecorder()
+        let runtimeObject = makeRuntimeObject()
+        let (viewModel, mockRouter) = makeViewModel(
+            runtimeObject: runtimeObject,
+            interfaceProvider: { runtimeObject, _, answersClaimedRecordsWithCPlusPlusClasses in
+                flagRecorder.record(answersClaimedRecordsWithCPlusPlusClasses)
+                return RuntimeObjectInterface(object: runtimeObject, interfaceString: "class ContentPipelineFixture {}")
+            }
+        )
+        let runtimeObjectClickedRelay = PublishRelay<RuntimeObject>()
+        let output = viewModel.transform(
+            ContentTextViewModel.Input(
+                runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(),
+                runtimeObjectOpenedInNewTab: .empty(),
+                interfaceDisplayed: .empty()
+            )
+        )
+        let shown = try await pollUntil(timeout: .seconds(10)) { flagRecorder.flags.count == 1 }
+        #expect(shown, "the pane never fetched its object")
+
+        runtimeObjectClickedRelay.accept(runtimeObject)
+
+        let resolved = try await pollUntil(timeout: .seconds(10)) { flagRecorder.flags.count == 2 }
+        #expect(resolved, "the link was never resolved")
+        #expect(flagRecorder.flags == [false, true])
+        withExtendedLifetime((viewModel, output, mockRouter)) {}
     }
 
     // MARK: - Fixtures
@@ -519,6 +554,21 @@ struct ContentTextPipelineTests {
 
         func record(_ options: RuntimeObjectInterface.GenerationOptions) {
             lock.withLock { storedFetchedOptions.append(options) }
+        }
+    }
+
+    /// Thread-safe record of the `answersClaimedRecordsWithCPlusPlusClasses` each fetch was made
+    /// with, in order.
+    private final class FetchedFlagRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storedFlags: [Bool] = []
+
+        var flags: [Bool] {
+            lock.withLock { storedFlags }
+        }
+
+        func record(_ flag: Bool) {
+            lock.withLock { storedFlags.append(flag) }
         }
     }
 

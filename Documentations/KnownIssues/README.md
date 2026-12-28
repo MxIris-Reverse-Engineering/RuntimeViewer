@@ -361,3 +361,254 @@ when picking up follow-up work.
   15; for the user to judge) and `R3.5` (the Mac Catalyst service crashed on
   macOS 15 when swift-demangling's macOS 26 check came out true in a Catalyst
   process; worked around at plugin load).
+- [2026-12-07-sidebar-outline-refresh-review-findings.md](2026-12-07-sidebar-outline-refresh-review-findings.md) —
+  multi-round self-review of `feature/sidebar-outline-performance` (proposal
+  `sidebar-outline-refresh-performance`: `StatefulOutlineView` reuses the
+  cells on screen across a reload and expands rows in one update; the
+  sectioned object list reloads once per filtered list). `SO.1`–`SO.4` from
+  the first round, all fixed: the proposal's web page out of date, comments
+  that did not match the code, a contract test for the sections adapter, and
+  the autosave restore tested in both orders. `SO.5`–`SO.8` from the second
+  round: one false positive (rows under a row collapsed while filtering), kept
+  as two guard tests; two wording fixes and a second sections-adapter contract
+  test. `SO.9`–`SO.10` from the third, clean round: a wording fix, and a
+  suspected false positive (cells lost on reused row views) kept as a guard test.
+- [2026-12-09-sidebar-smart-folder-expansion-review-findings.md](2026-12-09-sidebar-smart-folder-expansion-review-findings.md) —
+  multi-round self-review of `feature/sidebar-smart-folder-expansion` (proposal
+  `sidebar-smart-folder-expansion`: a double-click on a folder of the image list
+  expands it by what it is, a plain folder one level and a bundle down to its
+  binaries; Sidebar Max Expansion Depth removed). `SE.1`–`SE.5` from the first
+  round, all fixed. `SE.6`–`SE.9` from the second: three fixed (two places the
+  first fix missed, a test that now counts row updates, a comment), and one not
+  fixed (computing the rows to expand before a collapse). `SE.10`–`SE.13` from
+  the third and last round: three fixed (the mutation check recorded, the
+  per-level count test told apart from a per-item one, bundle-named roots
+  covered) without a further round, and one not fixed (folders that only look
+  like bundles, such as toolchains, expand all the way).
+- [2026-12-08-corpus-first-search-indexing-review-findings.md](2026-12-08-corpus-first-search-indexing-review-findings.md) —
+  self-review of `feature/corpus-first-search-indexing` (proposal
+  `corpus-first-search-indexing`). `CF.1`–`CF.2` from the first round, fixed
+  with regression tests: a Recursive Always Index root read back instead of
+  indexed, and a search batch releasing an index an index batch kept.
+  `CF.3`–`CF.4` not fixed: a Report row that may show an image in two groups,
+  and sections built on demand across images that a later preparation may
+  release and rebuild. `CF.5`–`CF.9` from the second round, all fixed: a handed-over
+  image losing its index, a borrower's search batches not dispatched again after a
+  transformer change, foreground requests recorded too late, and two wording fixes.
+  `CF.10`–`CF.13` from the third and last round: two fixed (a search batch of failed
+  items only, roots kept indexed left out of the transformer rebuild), two not.
+- [2026-12-09-debug-concurrency-thunk-deployment-floor-review-findings.md](2026-12-09-debug-concurrency-thunk-deployment-floor-review-findings.md) —
+  self-review of `fix/background-indexing-task-dealloc-crash` (proposal
+  `debug-concurrency-thunk-deployment-floor`). `DT.1`–`DT.6` from the first round: four fixed (the
+  thunk check skips unoptimized builds, fails when nm cannot read an object, keeps paths with spaces
+  whole; tvOS 18.0 joins the Debug floor), two not (IssueReporting's own -Onone thunks for
+  `TaskLocal.withValue`, which a floor would break its importers for; the native and Tuist settings in
+  two pushed commits).
+  `DT.7`–`DT.10` from the second round, all handled: documents brought in line with tvOS and the
+  check, the web page regenerated, the check reading the link file lists so stale objects of deleted
+  sources cannot trip it, and the floor's lines documented as setting rather than raising a value.
+  `DT.11`–`DT.14` from the third and last round: three fixed (the proposal's check description, the
+  jailbroken payload named, the Release evidence), one not (a whole deleted target left in a `Check-*`
+  directory, which the guide says to delete).
+- [2026-12-10-index-memory-slimming-review-findings.md](2026-12-10-index-memory-slimming-review-findings.md) —
+  multi-round self-review of proposal `0127-index-memory-slimming` across the five
+  repositories' `feature/index-memory-slimming` branches. `IM.1`–`IM.10` from the first
+  round: seven fixed (a 32-bit trap in MachOKitExtensions' symbol offset table, image-mode
+  tests in MachOObjCSection comparing classes the Swift runtime may rewrite between reads,
+  and wording), three not fixed in MachOObjCSection and recorded in its adjudications.
+  `IM.11`–`IM.23` from the second round: wording across the five repositories, a test
+  pinning that renderings use their session, a pointer kept inside its closure, and the idle
+  session's release closure; three not fixed. `IM.24` onwards from the third and last round.
+- [2026-12-13-ios-tabs-history-review-findings.md](2026-12-13-ios-tabs-history-review-findings.md) —
+  multi-round self-review of proposal `0128-ios-tabs-history-and-content-jumps` (the iOS family's
+  tabs, history and content jumps) on `feature/ios-tabs-history-and-content-jumps`. `TH.1`–`TH.6` from
+  the first round, all fixed: the content column brought forward for a new tab and a tab switch, a
+  collapsed sidebar's Generated Interface starting the tab over, the top page rebuilt on an explicit
+  opening, a sync when the split view expands (no reproduction test: no iOS test target), and wording.
+  `TH.7`–`TH.9` from the second round: the content column waits for a running transition before it
+  changes its stack (the UIKit timing untested without a simulator), the proposal's wording, and a
+  report-delay race not fixed (no input lands in it). `TH.10`–`TH.11` from the third and last round:
+  the completion handler no longer waits for the transition that has just ended (unreviewed, untested
+  without a simulator), and a two-handed race during a swipe back not fixed.
+- [2026-12-13-c-imported-type-filter-review-findings.md](2026-12-13-c-imported-type-filter-review-findings.md) —
+  multi-round self-review of `feature/c-imported-type-filter` (proposal
+  `c-imported-type-filter`: Swift types imported from C carry `isCImported`, which the
+  Filter Scope's Imported from C row filters by; an image's own extensions and
+  conformances of them are listed as entries of their own). `CT.1`–`CT.6` from the first
+  round: five fixed (two documents that still described the folding, a test name in the
+  proposal, the web page, a repeated check, a Core Foundation type test), one suspected
+  false positive not fixed (Objective-C category conformances printed twice).
+  `CT.7`–`CT.13` from the second round, all fixed: the new flag added to the shipped-bit
+  table and the module map, the proposal's evidence and wording, the spelling tests'
+  fixture and a check within one interface, and a sentence of the walkthrough.
+  `CT.14`–`CT.16` from the third and last round: the proposal index fixed; the module
+  map's line numbers left to its own reconciliation; and the command-line tool and MCP no
+  longer reaching an image's own extensions of a C-imported type by name, fixed as the user
+  chose by answering for every Swift extension and conformance entry of the name (unreviewed).
+- [2026-12-14-ios-editor-tab-strip-review-findings.md](2026-12-14-ios-editor-tab-strip-review-findings.md) —
+  multi-round self-review of proposal `0131-ios-editor-tab-strip` (the iOS family's tab strip under the
+  content page's navigation bar) on `feature/ios-editor-tab-strip`. `TS.1`–`TS.12` from the first round:
+  the strip kept inside the safe area, a drag reordered by the strip itself on drop, the unused width
+  helpers removed, the tab keyboard commands made to keep the split view's own and to stay off while
+  the settings are presented, and the proposal's test names and signatures put right. `TS.13`–`TS.17`
+  from the second: the descriptions of the collapsed split view and of a drag made to match the code,
+  the nesting measured again on iOS 26.5 (iOS 18–25 left unverified), and the pages' safe area set
+  again on every layout. `TS.18`–`TS.22` from the third and last round (unreviewed): the single-tab
+  test made to catch a missing guard, two members made private, image tabs drawn in their kind's
+  colour, Dynamic Type capped on the strip, two descriptions of the nesting brought up to date.
+- [2026-12-14-ios-sidebar-navigators-review-findings.md](2026-12-14-ios-sidebar-navigators-review-findings.md) —
+  multi-round self-review of proposal `0132-ios-sidebar-navigators` (the iOS family's bookmarks, Find
+  and Report navigators) on `feature/ios-sidebar-navigators`. `SN.1`–`SN.10` from the first round: a
+  Find hit clicked again in one column brought forward again, a Report row's Cancel button kept current
+  with its work, the scope chooser's rows and the Report's disclosures following their models, the
+  navigator switcher keeping its activity mark, a recent query with patterns run again as it was, and
+  the proposal brought in line with what was built. `SN.11`–`SN.24` from the second: the object
+  bookmarks made one flat list in stored order with No Bookmarks when empty, the Report's openings
+  carried out once and its Cancel button kept under a finger, Find's disclosures following their
+  children, the background before iOS 26, an iPad told apart by its model, the settings footers
+  written for each platform, and closures and access levels put to the project's rules. `SN.25`–`SN.31`
+  from the third and last round (unreviewed): the empty states shown the first time a page opens, the
+  recent queries opened in place, the outlines' rows configured again in place instead of through a
+  flat snapshot, the accent following the tint, and the proposal's interfaces brought up to date.
+- [2026-12-15-retire-pre-releases-review-findings.md](2026-12-15-retire-pre-releases-review-findings.md) —
+  multi-round self-review of proposal `0130-delete-pre-releases-on-stable-release` (a stable
+  release deletes its own pre-releases' GitHub Releases and appcast items, keeping the tags).
+  `RP.1`–`RP.6` from the first round: four fixed (deleting the GitHub Releases only once the
+  run has put the appcast on main, after a local release had deleted them while the live feed
+  still offered one; the proposal page; the proposal's companion document; gh's stdin
+  detached), two not (the GitHub Pages rebuild window; the wiki page and the script in
+  separate commits of one merge). `RP.7`–`RP.10` from the second round, all fixed: a check of
+  how the run decides the appcast is on main, and wording. `RP.11` from the third and last
+  round, not fixed by design: `--dry-run` lists the deletions even for a local release.
+- [2026-12-15-objc-struct-field-names-review-findings.md](2026-12-15-objc-struct-field-names-review-findings.md) —
+  multi-round self-review of `feature/objc-struct-field-names-from-shared-cache` in RuntimeViewer and
+  MachOObjCSection (proposal `objc-struct-field-names-from-shared-cache`: a struct or union whose own
+  image names no field borrows the names the instance variables of the whole dyld shared cache give
+  its tag and layout). `SF.1`–`SF.6` from the first round: three fixed (the acceptance test's checks,
+  with ambiguity verified in the library on real Foundation; the proposal index; step 4's evidence),
+  three not fixed (a log line without a count, a cancelled first corpus build waiting for the
+  harvest, the harvest unmeasured on iOS). `SF.7`–`SF.10` from the second round, after the harvest
+  became serial, started by the first section build and shared per cache within a process: three
+  fixed (the acceptance child's report written line by line, two stale documents), one not fixed
+  (each factory lists the cache's images once, under a hundredth of a second). `SF.11`–`SF.13` from
+  the third and last round: the proposal's evidence and follow-ups fixed (unreviewed), and two opt-in
+  acceptance tests that now count the harvest left as a follow-up.
+- [2026-12-15-cross-references-official-builds-only-review-findings.md](2026-12-15-cross-references-official-builds-only-review-findings.md) —
+  multi-round self-review of `feature/cross-references-official-builds-only` (proposal
+  `cross-references-official-builds-only`: cross references come from the private
+  swift-disassembler package behind the `SwiftDisassembler` trait, which only the official
+  workspaces turn on; a build from `RuntimeViewer.xcworkspace` hides every cross-reference
+  entry). `XO.1`–`XO.4` from the first round: the user manual and the CLI plugin skill
+  updated in a commit of their own, not fixed (rewriting the pushed branch needs a force
+  push; the branch merges into `next` as one merge); help and MCP tool descriptions still
+  naming `swift-section`'s removed subcommands, the Indexing settings footer mentioning
+  cross references in an open-source build, and the proposal's change map, all fixed.
+  `XO.5`–`XO.11` from the second round: wording that still claimed RV's text matches
+  swift-disassembler's own command line, the proposal's record of the first round's fixes, a
+  lock-file test stricter than UpdatePackagesScript.sh keeps, the error message quoted in the
+  manual, the switch package's test covering one trait of four, and the Troubleshooting entry
+  forgetting SourceEditor, all fixed; recent queries of a hidden mode still counting toward the
+  limit, not fixed. `XO.12`–`XO.16` from the third and last round, all fixed and unreviewed:
+  the manual saying a self-built app's settings carry over to a release, the README not
+  mentioning signing, RunScript.sh falling back to the open-source workspace whenever GitHub
+  is unreachable, two test names in the proposal, and MCPService suspending before it records
+  its transport.
+- [2026-12-17-cplusplus-records-review-findings.md](2026-12-17-cplusplus-records-review-findings.md) —
+  multi-round self-review of `feature/cplusplus-records-from-objc-encodings` in RuntimeViewer and
+  MachOObjCSection (proposal `cplusplus-records-from-objc-encodings`: the C++ records of Objective-C
+  type encodings move from the C list into the C++ list wherever C++ objects are listed). `CR.1`–`CR.3`
+  from the first round: two fixed (answers that changed with which sections existed, kept stale by the
+  interface cache; a test name in the proposal that did not exist), one not fixed (tests that pin
+  macOS 27.2's cache contents, with no counterexample on macOS 26). `CR.4`–`CR.6` from the second round:
+  a claim order that no encoding can make ambiguous (a false positive), a C union merged into a
+  polymorphic class by name printing as `union … : Base` (not fixed, no real case), and an app test
+  pinned to one record's name (fixed). `CR.7`–`CR.10` from the third and last round: three fixed and
+  unreviewed (C records opened from Open Quickly, bookmarks or Find showing the C++ page under a C tab,
+  so only link resolution asks for C++ now; a comment's reason; the rule moved out of the oversized root
+  `AGENTS.md`), one not fixed (a borrowing engine building a borrowed image's Objective-C section for a
+  base class page).
+- [2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md](2026-12-18-sidebar-scrolling-new-row-cost-review-findings.md) —
+  multi-round self-review of `feature/sidebar-scroll-performance` (proposal `sidebar-scrolling-new-row-cost`:
+  the runtime object row laid out by frame and bound without Rx, and the main window's key view loop
+  recalculated on demand, so that dragging a long list's scroller knob stops dropping frames).
+  `SS.1`–`SS.8` from the first round: seven fixed (an index row, missing evidence, a test for the key view
+  loop switch, a `guard let self`, the benchmark's cell copies observing stale rows, the main-thread
+  contract written down, the measurement tool starting twice), one not fixed (the tag click path, which
+  lives in the app target that no test links). `SS.9`–`SS.16` from the second round, all fixed: the manual
+  checks gathered into the checkpoint, the steps' evidence and test names, `hierarchy {}`, the minimum height
+  kept inside the insets as before, line heights pinned across weights, a log category's place, and the
+  lifecycle controller list. `SS.17`–`SS.19` from the third and last round, fixed and not reviewed again:
+  test names in the proposal, frame origins rounded to whole points, a page count in `AGENTS.md`.
+- [2026-12-21-kernelcache-support-review-findings.md](2026-12-21-kernelcache-support-review-findings.md) —
+  three-round independent self-review of `feature/kernelcache-support` (proposal `kernelcache-support`:
+  official-build Apple KernelCache and non-RTTI kernel C++ browsing behind the independent
+  `MachOKernelCache` trait, **My Mac (Kernel)** on-demand system source, `.kext` auto-pairing,
+  cross-kext C++ navigation, and CLI v7 C++ support). `KC.1`–`KC.12` from round 1 (11 fixed and
+  verified in round 2; `KC.6` deferred to upstream `MachOKit` `next` and `MachOKitExtensions 3.9.0`
+  release approval, confirmed by rounds 2 and 3); `KC.13`–`KC.22` from round 2 (all 10 fixed and
+  verified in round 3: localized `RuntimeFileError.unreadableContent` for encrypted/corrupt containers,
+  strict-weak-ordering bundle comparator, `.cPlusPlus(.class)` relationship guard, exploratory cache
+  eviction and non-host `KernelCache` `deinit` cleanup, one-top-level-type split, Wiki/README/proposal
+  sync, and neutral `dependencyCacheUnavailable` wording); `KC.23`–`KC.29` from the third and final
+  round, all fixed with regression tests and not re-reviewed (non-kernel CLI C++ execution tests and
+  kernel `search`/`relationships`, immediate open-source `--source kernel` failure without waiting out
+  startup grace period, `Show in Finder` leading-slash guard, `runtimeImageDisplayName` in Naming Word
+  Cloud and MCP, non-tautological `.kext` ancestor assertion, MCP/CLI `MachOKernelCache` trait
+  forwarding tests, and remaining script/error copy).
+- [2026-12-22-exclave-support-review-findings.md](2026-12-22-exclave-support-review-findings.md) —
+  three-round independent self-review of `feature/exclave-support` (proposal `exclave-support`:
+  official-build Apple Exclaves `ExclaveCore` bundle and `ExclaveKit` shared cache browsing behind the
+  independent `MachOExclaveKit` trait, `SYSTEM`/`APP` two-level compartment trees, offline ExclaveKit
+  DerivedData persistence and framework pairing, **My Mac (ExclaveKit)** on-demand system source, and
+  CLI v8 `--source exclavekit`). All 19 findings across three rounds were fixed with red-before-green
+  regression tests and verified on Ultra in both official and open-source configurations: `EX.1`–`EX.9`
+  in round 1 (`RuntimeImageNode.preservesChildOrder`/`displayOrderedChildren`, virtual group
+  `explicitPath` + Jump Bar leading-slash guard, host/offline ExclaveKit pairing, `OfficialBuildWorkspaceTests`
+  upgraded to enforce all three private packages closing `KC.6`, proposal `.md`/`.html`/`README` sync,
+  real-firmware test cleanup, FIFO `.isRegularFileKey` guard, and off-main-actor default cache lookup);
+  `EX.10`–`EX.15` in round 2 (zero main-actor disk I/O in `RuntimeFileDependencyCaches.choices`,
+  `DocumentController.openPanelMessage` narrowed to `private`, Wiki/Guide sync for sibling ExclaveKit
+  cache menu item, malformed `IM4P(excl)` `unreadableContent` errors, dotted compartment names in
+  `runtimeImageDisplayName`, and proposal signature/evidence sync); `EX.16`–`EX.19` in the third and
+  final round, fixed and verified without a fourth review (accurate off-main sibling cache memory across
+  `S -> R -> None` switches and reopens, `FileSettingsView.dependencyCachesFooterText` and
+  `RuntimeExclaveKit.looksLikeExclaveCoreBundleHeader(_:)` narrowed to `private`, and proposal
+  `RuntimeBookmarkScope` filter + test count sync).
+- [2026-12-22-kernelcache-plugin-kext-groups-review-findings.md](2026-12-22-kernelcache-plugin-kext-groups-review-findings.md) —
+  the self-review of grouping a kernelcache's plug-in kexts under their host (proposal
+  `kernelcache-plugin-kext-groups`), RuntimeViewer and MachOKernelCache together. `KPG.1`–`KPG.5` in
+  the first round, all fixed: a damaged `__PRELINK_INFO,__info` size that trapped before its bounds
+  were checked, a test count in the proposal's evidence, a host kext named like an image, batch
+  export's full path search missing the kexts in a host, and a settled entry (`KC.14`) naming a test
+  that moved. `KPG.6`–`KPG.9` in the second, all fixed: a lone unpacked kernel listed by its whole
+  path, the manual's page on batch export, anchored expressions the fix of `KPG.4` had stopped
+  matching, and a method's name in the proposal. `KPG.10` in the third corrected the proposal, and
+  `KPG.11` — two images that go by paths with one last component — is not fixed: a kernelcache names
+  its images by bundle identifier.
+- [2026-12-23-idekit-window-shell-review-findings.md](2026-12-23-idekit-window-shell-review-findings.md) —
+  self-review of taking the window's shell from IDEKit (proposal `idekit-window-shell`). `IWS.1`–`IWS.7`
+  in the first round: the proposal misdescribed the title's progress ring and left out a change of the
+  switcher's icons before macOS 26, a test compared less than before, and two files trailed the change.
+  `IWS.4` — the dependency cache page listing what was there when the list opened — is not fixed.
+  `IWS.8`–`IWS.11` in the second, all fixed, the first in IDEKit `0.1.2`: filter fields that filtered at
+  every key instead of after a pause, a Tuist test scheme that did not build, and two gaps in the documents.
+  `IWS.12`–`IWS.18` in the third: documents that trailed the change; `IWS.15` — no test notices the app
+  leaving out the picker's accessibility name — and `IWS.18` — the direction of an iOS page's animation,
+  not looked at yet — are left as they are.
+- [2026-12-25-filter-scope-global-review-findings.md](2026-12-25-filter-scope-global-review-findings.md) —
+  self-review of the global Filter Scope and the images' overrides of it (proposal
+  `filter-scope-global`). `FSG.1`–`FSG.6` in the first round, all fixed: a second build on the same
+  settings file migrated the old scopes again, and the popover had no row for an overridden language
+  group the image carries nothing of. `FSG.7`–`FSG.11` in the second, all fixed: ticking a language
+  group went by kinds the popover does not show. `FSG.12` and `FSG.13` in the third, fixed and not
+  reviewed again: a revert button that could end up at the far end of its row, and a gap in the
+  proposal. `FSG.14`, found by the user on screen, fixed: the popover kept the height of the rows it had
+  hidden, because a view controller's view never measures smaller once `preferredContentSize` is set.
+- [2026-12-25-kernel-cplusplus-names-review-findings.md](2026-12-25-kernel-cplusplus-names-review-findings.md) —
+  self-review of naming a kernel's C++ functions from the Kernel Debug Kit and from a table of this Mac's
+  kernel (proposal `kernel-cplusplus-names`), over RuntimeViewer, MachOKernelCache and MachOKitExtensions.
+  `KCN.1`–`KCN.10` in the first round, fixed but for one half of `KCN.2`: a table that could not be read is
+  not asked for again in the same process, since every image asks. `KCN.11`–`KCN.20` in the second: a fix of
+  the first round that dropped 80 names, a truncated debug kit that crashed the process, and `KCN.20`, a
+  lock file committed with private packages' pins. `KCN.21`–`KCN.23` in the third and `KCN.25`, found while
+  measuring, are fixed and not reviewed again.

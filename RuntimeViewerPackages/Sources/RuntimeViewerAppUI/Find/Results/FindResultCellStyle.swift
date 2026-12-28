@@ -1,5 +1,8 @@
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import RuntimeViewerCore
 import RuntimeViewerCrossReferences
 import RuntimeViewerAppCore
@@ -8,7 +11,9 @@ import RuntimeViewerAppCore
 /// rows means changing a value here and nowhere else. `FindResultNode` (in
 /// RuntimeViewerAppCore) describes each row in roles; `RowTextStyle.findResult(_:)`
 /// draws the roles in these, and `FindResultCellView` sizes and tints its
-/// icon from them.
+/// icon from them. The iOS family's Find page draws its rows in the same
+/// fonts, with the system's label colours where Xcode has colours of its own
+/// (proposal `ios-sidebar-navigators`).
 public enum FindResultCellStyle {
     // MARK: - Sizes
 
@@ -23,11 +28,11 @@ public enum FindResultCellStyle {
         public let iconSize: CGFloat
 
         /// A name: a type's, a function's.
-        let titleFont: NSFont
+        let titleFont: NSUIFont
 
         /// What follows a name: the image it is in, and for a cross-reference
         /// how many references it stands for and how sure they are.
-        let subtitleFont: NSFont
+        let subtitleFont: NSUIFont
 
         /// The Find navigator's: 16-point icons and 13-point text, as Xcode
         /// draws its rows.
@@ -35,7 +40,16 @@ public enum FindResultCellStyle {
 
         /// The Inspector's: 11-point text, the small system font the rest of
         /// the tab is set in, and 14-point icons, as tall as a line of it.
-        public static let inspector = Metrics(iconSize: 14, fontSize: NSFont.smallSystemFontSize)
+        public static let inspector = Metrics(iconSize: 14, fontSize: smallSystemFontSize)
+
+        /// AppKit's small system font size, which UIKit does not name.
+        private static var smallSystemFontSize: CGFloat {
+            #if os(macOS)
+            NSFont.smallSystemFontSize
+            #else
+            11
+            #endif
+        }
 
         private init(iconSize: CGFloat, fontSize: CGFloat) {
             self.iconSize = iconSize
@@ -48,21 +62,21 @@ public enum FindResultCellStyle {
 
     /// Tints the glyphs; a type's badge is drawn in its own colours and
     /// ignores it. Which icon a row shows is `FindResultIcon`'s.
-    public static let iconTintColor: NSColor = .secondaryLabelColor
+    public static let iconTintColor: NSUIColor = .secondaryLabelColor
 
-    public static let unresolvedIconTintColor: NSColor = .tertiaryLabelColor
+    public static let unresolvedIconTintColor: NSUIColor = .tertiaryLabelColor
 
     // MARK: - Type Rows
 
     /// A type's name, in `Metrics.titleFont`.
-    static let titleColor: NSColor = .labelColor
+    static let titleColor: NSUIColor = .labelColor
 
     /// The image the type is in, after its name, in `Metrics.subtitleFont`.
-    static let subtitleColor: NSColor = .secondaryLabelColor
+    static let subtitleColor: NSUIColor = .secondaryLabelColor
 
 
     /// An unresolved relationship node's name, set in `Metrics.titleFont`.
-    static let unresolvedTitleColor: NSColor = .secondaryLabelColor
+    static let unresolvedTitleColor: NSUIColor = .secondaryLabelColor
 
     /// One line, cut at its end with an ellipsis. A title is an attributed string, which AppKit
     /// breaks by its own paragraph style: the label's `lineBreakMode` applies to plain strings
@@ -77,13 +91,20 @@ public enum FindResultCellStyle {
     // MARK: - Hit Rows
 
     /// A hit's line, or a member's declaration, outside the hit itself.
-    static let hitLineFont: NSFont = .systemFont(ofSize: 13)
+    static let hitLineFont: NSUIFont = .systemFont(ofSize: 13)
 
+    #if os(macOS)
     static let hitLineColor: NSColor = .filterResultNonMatchingTextColor
+    #else
+    static let hitLineColor: UIColor = .secondaryLabel
+    #endif
 
     /// The hit itself.
-    static let emphasisFont: NSFont = .systemFont(ofSize: 13, weight: .bold)
+    static let emphasisFont: NSUIFont = .systemFont(ofSize: 13, weight: .bold)
 
+    #if os(macOS)
     static let emphasisColor: NSColor = .filterResultMatchingTextColor
+    #else
+    static let emphasisColor: UIColor = .label
+    #endif
 }
-#endif

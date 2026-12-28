@@ -32,7 +32,9 @@ import RuntimeViewerArchitectures
 ///   (proposal `editor-jump-bar`). A step of the tab's history like `open`;
 ///   the sidebar does not move.
 /// - `selectAtRoot`: the focused tab's history becomes one object
-///   (specialization completion).
+///   (specialization completion, and a click on a sidebar list or a Find
+///   result that shares one column with the content), optionally with a place
+///   in its interface to reveal (a Find hit).
 /// - `backward` / `forward` / `jump`: move along the focused tab's history
 ///   without changing it; no-ops at either end and for the entry on screen.
 /// - `newTab`: an empty tab at the end of the focused pane.
@@ -49,32 +51,57 @@ public enum SelectionRoute: Routable {
     case switchImage(RuntimeImageNode?)
     case open(RuntimeObject, in: Destination, highlighting: ContentHighlightRequest? = nil, interfaceLanguage: RuntimeInterfaceLanguage? = nil)
     case openImage(String, in: Destination)
-    case selectAtRoot(RuntimeObject)
+    case selectAtRoot(RuntimeObject, highlighting: ContentHighlightRequest? = nil)
     case backward
     case forward
     case jump(toIndex: Int)
     case newTab
-    case switchTab(DocumentTab.ID)
-    case closeTab(DocumentTab.ID)
-    case moveTab(DocumentTab.ID, toIndex: Int)
+    case switchTab(DocumentTabIdentifier)
+    case closeTab(DocumentTabIdentifier)
+    case moveTab(DocumentTabIdentifier, toIndex: Int)
     case newEditorPane(EditorPanePlacement)
-    case closeEditorPane(EditorPane.ID)
+    case closeEditorPane(EditorPaneIdentifier)
     case closeOtherEditorPanes
-    case focusEditorPane(EditorPane.ID)
+    case focusEditorPane(EditorPaneIdentifier)
     case changeEditorOrientation
 
     /// Where `open` shows an object — the three targets a click, an ⌥-click and an ⇧⌥-click choose
     /// (`init(listClickModifierFlags:)`). A new tab and the next pane go to the tab that shows the
     /// object already, when one does, rather than show it a second time.
-    public enum Destination: Hashable, Sendable {
-        /// The focused pane's active tab, recorded on its history.
-        case focusedTab
+    ///
+    /// The library's own destination: the focused pane's active tab, recorded on its history; a new
+    /// tab at the end of the focused pane; or the pane after the focused one in layout order, which
+    /// is made after it along the root while the focused pane is the only one.
+    public typealias Destination = EditorOpenDestination
 
-        /// A new tab at the end of the focused pane.
-        case newTab
+    /// Whether a window that shows its content in one column with the lists — a collapsed split
+    /// view, the iPhone's — brings the content column forward once the route is applied: the routes
+    /// that open something (`open`, `openImage`, `selectAtRoot`, `newTab`) or change the tab on screen
+    /// (`switchTab`, which an opening of an object another tab shows already becomes). The others
+    /// leave the column where it is.
+    public var bringsContentForward: Bool {
+        switch self {
+        case .open, .openImage, .selectAtRoot, .newTab, .switchTab:
+            true
+        case .switchEngine, .switchImage, .backward, .forward, .jump, .closeTab, .moveTab,
+             .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
+            false
+        }
+    }
 
-        /// The pane after the focused one, in layout order; while the focused pane is the only
-        /// one, a pane made after it along the root.
-        case nextEditorPane
+    /// Whether the page showing the route's step is built again when it is on screen already: an
+    /// explicit opening of an object (`open`, wherever and however, and `selectAtRoot`). That is what
+    /// the Mac's content coordinator does by binding its view model anew on every explicit opening,
+    /// so that opening the object on screen again retries an interface that failed to generate and
+    /// shows a highlight or another form of the same object. Moving along the history, switching
+    /// tabs and opening an image keep the page they find.
+    public var rebuildsTopPage: Bool {
+        switch self {
+        case .open, .selectAtRoot:
+            true
+        case .switchEngine, .switchImage, .openImage, .backward, .forward, .jump, .newTab, .switchTab, .closeTab, .moveTab,
+             .newEditorPane, .closeEditorPane, .closeOtherEditorPanes, .focusEditorPane, .changeEditorOrientation:
+            false
+        }
     }
 }

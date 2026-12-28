@@ -11,7 +11,14 @@ protocol RuntimeSwiftSectioning: Actor {
     @discardableResult
     func requestTypeIndex() -> Task<Void, Never>?
 
+    /// The Swift objects the image itself holds, whatever the user made of its generic types: what
+    /// is worked out from it — a corpus, which derived data keeps for later launches, the
+    /// relationships — must not depend on this session.
     func allObjects() async throws -> [RuntimeObject]
+
+    /// `allObjects()` with the specializations made in this session, each the last child of its
+    /// generic type: what a list of the image shows.
+    func listedObjects() async throws -> [RuntimeObject]
 
     /// The interface of `object` printed with `options`. Configuring the printer and printing
     /// with it are one step, so a request with other options cannot reconfigure the printer in
@@ -27,7 +34,10 @@ protocol RuntimeSwiftSectioning: Actor {
     /// refined. Empty for anything but a class, and for a class no Swift code of the image extends.
     func objcSwiftImportNotes(for object: RuntimeObject) async throws -> ObjCSwiftImportNotes
 
-    func classHierarchy(for object: RuntimeObject) async throws -> [String]
+    /// The name the type descriptor of the class `mangledName` holds: its own,
+    /// without the module or an enclosing type. `nil` for a class this image does
+    /// not declare.
+    func descriptorName(ofClassNamed mangledName: String) throws -> String?
 
     func memberAddresses(for object: RuntimeObject, memberName: String?) async throws -> [RuntimeMemberAddress]
 

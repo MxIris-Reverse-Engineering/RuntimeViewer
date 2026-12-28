@@ -5,24 +5,19 @@ import RuntimeViewerCore
 @testable import RuntimeViewerSettings
 
 /// `Settings.GenerationOption` is the only way an option reaches Settings › Generation Options, an
-/// image's sheet and an image override. A field added to `ObjCGenerationOptions` or
-/// `SwiftGenerationOptions` without a case would print with its default for ever, with nothing to
-/// say so: these tests change every option on its own and compare the encoded options.
+/// image's sheet and an image override. A field added to `ObjCGenerationOptions`,
+/// `SwiftGenerationOptions` or `CPlusPlusGenerationOptions` without a case would print with its default
+/// for ever, with nothing to say so: these tests change every option on its own and compare the encoded
+/// options.
 @Suite("Generation Option catalog")
 struct GenerationOptionCatalogTests {
-    /// Encoded fields that are deliberately no option the user sets, with the reason.
-    private static let fieldsWithoutAnOption: Set<String> = [
-        // The column a broken type wraps at; Break Long Types turns breaking on, and the width
-        // stays at the printer's default.
-        "swiftInterfaceOptions.maximumLineWidth",
-    ]
-
-    /// The fields an option can live in: the two printers' groups and the one top-level field the
+    /// The fields an option can live in: the three printers' groups and the one top-level field the
     /// user sets, `marksSwiftNamesFromAPINotes`. The other top-level fields are decided per request.
     private static func userSetFields(of options: RuntimeObjectInterface.GenerationOptions) throws -> [String: String] {
         let flattened = try flattenedFields(of: options)
         return flattened.filter { field, _ in
-            field.hasPrefix("objcHeaderOptions.") || field.hasPrefix("swiftInterfaceOptions.") || field == "marksSwiftNamesFromAPINotes"
+            field.hasPrefix("objcHeaderOptions.") || field.hasPrefix("swiftInterfaceOptions.") || field.hasPrefix("cPlusPlusInterfaceOptions.")
+                || field == "marksSwiftNamesFromAPINotes"
         }
     }
 
@@ -51,6 +46,8 @@ struct GenerationOptionCatalogTests {
             changedOptions[keyPath: keyPath].toggle()
         case .choice(let choice):
             choice.select((choice.selectedIndex(options) + 1) % choice.labels.count, &changedOptions)
+        case .number(let number):
+            number.set(options[keyPath: number.keyPath] + number.step, in: &changedOptions)
         }
         return changedOptions
     }
@@ -70,7 +67,7 @@ struct GenerationOptionCatalogTests {
 
         let coveredFields = Set(fieldsByOption.values)
         #expect(coveredFields.count == fieldsByOption.count, "two options change the same field")
-        let uncoveredFields = Set(defaultFields.keys).subtracting(coveredFields).subtracting(Self.fieldsWithoutAnOption)
+        let uncoveredFields = Set(defaultFields.keys).subtracting(coveredFields)
         #expect(uncoveredFields.isEmpty, "fields with no Settings.GenerationOption case: \(uncoveredFields.sorted())")
     }
 
@@ -87,6 +84,21 @@ struct GenerationOptionCatalogTests {
         }
     }
 
+    @Test("a number stays within its range, starts inside it, and shows as itself")
+    func numbersStayWithinTheirRange() {
+        let defaults = RuntimeObjectInterface.GenerationOptions()
+        for option in Settings.GenerationOption.allCases {
+            guard case .number(let number) = option.control else { continue }
+            #expect(number.range.contains(defaults[keyPath: number.keyPath]), "\(option)")
+            #expect(option.displayValue(in: defaults) == "\(defaults[keyPath: number.keyPath])", "\(option)")
+            var options = defaults
+            number.set(number.range.upperBound + 1, in: &options)
+            #expect(options[keyPath: number.keyPath] == number.range.upperBound, "\(option)")
+            number.set(number.range.lowerBound - 1, in: &options)
+            #expect(options[keyPath: number.keyPath] == number.range.lowerBound, "\(option)")
+        }
+    }
+
     @Test("copying an option's value and comparing it touch that option alone")
     func copyValueAndHasSameValueAreScopedToTheOption() {
         let defaults = RuntimeObjectInterface.GenerationOptions()
@@ -100,7 +112,7 @@ struct GenerationOptionCatalogTests {
         }
     }
 
-    @Test("both sections list their options, and every option is in one")
+    @Test("every section lists its options, and every option is in one")
     func sectionsPartitionTheOptions() {
         let listedOptions = Settings.GenerationOption.Section.allCases.flatMap(\.options)
         #expect(listedOptions.count == Settings.GenerationOption.allCases.count)

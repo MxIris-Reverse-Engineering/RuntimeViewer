@@ -15,7 +15,7 @@ final class InspectorRelationshipsViewController: BaseEffectViewController<Inspe
     
     private let (scrollView, tableView) = SelfSizingTableView.scrollableNavigationListTableView()
 
-    private let skeletonPlaceholderView = SkeletonPlaceholderView.runtimeObjectList()
+    private let skeletonPlaceholderView = SkeletonPlaceholderView.listPlaceholder()
 
     override var containerViewUsingSafeArea: Bool { true }
 

@@ -41,6 +41,9 @@ extension LocalEngineManagerSuites {
                 configuration: .deviceApplication,
                 startupHandler: { steps.append($0) },
                 macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
             manager.fileReading = .inThisProcess

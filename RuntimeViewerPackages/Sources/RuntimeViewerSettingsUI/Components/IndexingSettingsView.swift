@@ -1,9 +1,8 @@
-#if os(macOS)
-
 import SwiftUI
 import Dependencies
 import RuntimeViewerSettings
 import RuntimeViewerEngineManagement
+import RuntimeViewerCrossReferences
 import UIFoundationSettingsUI
 
 struct IndexingSettingsView: View {
@@ -41,10 +40,13 @@ struct IndexingSettingsView: View {
                     format: .number.precision(.fractionLength(0))
                 )
                 .disabled(!indexing.isEnabled || !indexing.heuristic.isEnabled)
+
+                Toggle("Keep Indexes of Dependencies", isOn: $indexing.keepsDependencyIndexes)
+                    .disabled(!indexing.isEnabled)
             } header: {
                 Text("Heuristic Discovery")
             } footer: {
-                Text("When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.")
+                Text(Self.heuristicDiscoveryFooter)
             }
 
             AlwaysIndexSection(
@@ -53,11 +55,31 @@ struct IndexingSettingsView: View {
                 masterEnabled: indexing.isEnabled
             )
 
+            // Derived data is kept by the Mac's services alone; the iOS family has none yet.
+            #if os(macOS)
             DerivedDataSection()
+            #endif
         }
+    }
+
+    /// The Heuristic Discovery section's footer. Cross references are among
+    /// what reaches a dependency only once it is opened, and the footer names
+    /// them only in a build that has them (`RuntimeCrossReferences.isAvailable`).
+    /// The Mac's services keep derived data, so a dependency's interface may be
+    /// at hand already; the other platforms have none.
+    static var heuristicDiscoveryFooter: String {
+        let reachedOnlyOnceOpened = RuntimeCrossReferences.isAvailable
+            ? "Open Quickly's object search, relationship searches and cross references cover them"
+            : "Open Quickly's object search and relationship searches cover them"
+        #if os(macOS)
+        return "When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.\n\nKeep Indexes of Dependencies applies here and to Recursive rows below. When off, a dependency's index is let go once its searchable interface is printed and kept in derived data, which saves memory; a dependency whose interface derived data already holds is not indexed at all. Text and member searches still find these dependencies, but \(reachedOnlyOnceOpened) only once you open them. The main executable and the listed images keep their indexes either way, and so does every image while Keep Interfaces Searchable is off in Search settings. A change takes effect the next time indexing starts."
+        #else
+        return "When a document opens, Runtime Viewer parses ObjC and Swift metadata for the main executable and its dependency closure up to the configured depth so lookups are instant. Images dlopen'd after the initial sweep are not auto-indexed.\n\nKeep Indexes of Dependencies applies here and to Recursive rows below. When off, a dependency's index is let go once its searchable interface is printed, which saves memory. Text and member searches still find these dependencies, but \(reachedOnlyOnceOpened) only once you open them. The main executable and the listed images keep their indexes either way, and so does every image while Keep Interfaces Searchable is off in Search settings. A change takes effect the next time indexing starts."
+        #endif
     }
 }
 
+#if os(macOS)
 /// Where the derived data is, what it takes, and the two things to do with
 /// it — see `DerivedDataClient`. Measured each time the page appears.
 private struct DerivedDataSection: View {
@@ -93,6 +115,7 @@ private struct DerivedDataSection: View {
         }
     }
 }
+#endif
 
 /// Editor section for `Settings.Indexing.custom`. Renders the custom toggle,
 /// each entry as an editable row (enable switch, identifier field, labeled
@@ -314,5 +337,3 @@ private struct AlwaysIndexEngineMenu: View {
         )
     }
 }
-
-#endif

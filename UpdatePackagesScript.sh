@@ -12,6 +12,14 @@
 # resolves afresh in a DerivedData of this script's own. Xcode may stay open:
 # it resolves to the new Package.resolved from the mirrors fetched here.
 #
+# The Debug and Distribution workspaces are official builds and resolve the
+# private packages swift-disassembler, MachOKernelCache, and MachOExclaveKit.
+# Before anything else the script checks with `git ls-remote` that it can read
+# those packages when either is selected, and stops when it cannot — saying
+# whether GitHub refused access or could not be reached; --workspace
+# RuntimeViewer updates the open-source workspace alone, which never resolves
+# them.
+#
 # After the Debug workspace, it runs `./TuistScript.sh install`, which resolves
 # the dependencies of the development-only Tuist workspace from the Debug
 # workspace's new lock file and checks that Tuist resolves the same.
@@ -44,11 +52,20 @@ if [[ -d "/Volumes/DerivedData" ]]; then
     DERIVED_DATA_ROOT="/Volumes/DerivedData/RuntimeViewer/PackageUpdate"
     # RunScript.sh's and ArchiveScript.sh's DerivedData. Their mirrors are
     # fetched too, so that their next build finds the new pins locally.
-    SCRIPT_DERIVED_DATA_DIRECTORIES=("/Volumes/DerivedData/RuntimeViewer/Debug-arm64e" "/Volumes/DerivedData/RuntimeViewer/Archive")
+    SCRIPT_DERIVED_DATA_DIRECTORIES=("/Volumes/DerivedData/RuntimeViewer/Debug-arm64e" "/Volumes/DerivedData/RuntimeViewer/OpenSource" "/Volumes/DerivedData/RuntimeViewer/Archive")
 else
     DERIVED_DATA_ROOT="$PROJECT_DIR/DerivedData/PackageUpdate"
-    SCRIPT_DERIVED_DATA_DIRECTORIES=("$PROJECT_DIR/DerivedData/Debug-arm64e" "$PROJECT_DIR/DerivedData")
+    SCRIPT_DERIVED_DATA_DIRECTORIES=("$PROJECT_DIR/DerivedData/Debug-arm64e" "$PROJECT_DIR/DerivedData/OpenSource" "$PROJECT_DIR/DerivedData")
 fi
+
+# The workspaces that resolve the private packages official builds depend on;
+# RuntimeViewerCore/Package.swift names the same URLs.
+OFFICIAL_WORKSPACES=("RuntimeViewer-Debug" "RuntimeViewer-Distribution")
+OFFICIAL_PRIVATE_PACKAGES=(
+    "swift-disassembler|https://github.com/MxIris-Reverse-Engineering/swift-disassembler"
+    "MachOKernelCache|https://github.com/MxIris-Reverse-Engineering/MachOKernelCache"
+    "MachOExclaveKit|https://github.com/MxIris-Reverse-Engineering/MachOExclaveKit"
+)
 
 SWIFTPM_REPOSITORY_CACHE="$HOME/Library/Caches/org.swift.swiftpm/repositories"
 FETCH_JOB_COUNT=8
@@ -110,6 +127,60 @@ done
 if [[ -n "${USING_LOCAL_DEPENDENCIES:-}" ]]; then
     warn "ignoring USING_LOCAL_DEPENDENCIES=$USING_LOCAL_DEPENDENCIES: Package.resolved records the remote pins"
     unset USING_LOCAL_DEPENDENCIES
+fi
+
+# Whether this machine can read every private package the official workspaces
+# resolve. Sets OFFICIAL_PRIVATE_PACKAGES_ACCESS to "readable"; to "denied"
+# when GitHub refused the credentials or their absence (a private repository
+# answers "not found" to anyone who may not read it); or to "unreachable" when
+# the check failed any other way — offline, a proxy, a timeout, a GitHub outage
+# — which says nothing about access. RunScript.sh has the same check; keep the
+# two alike.
+check_official_private_packages_access() {
+    local entry package_name package_url git_error_output
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS="readable"
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR=""
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME=""
+    OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL=""
+    for entry in "${OFFICIAL_PRIVATE_PACKAGES[@]}"; do
+        package_name="${entry%%|*}"
+        package_url="${entry#*|}"
+        if git_error_output="$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$package_url" HEAD 2>&1 >/dev/null)"; then
+            continue
+        fi
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME="$package_name"
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL="$package_url"
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR="$(printf '%s\n' "$git_error_output" | grep -v '^[[:space:]]*$' | tail -n 1)"
+        if grep -qiE "could not read (Username|Password)|terminal prompts disabled|Authentication failed|Invalid username or password|Repository not found|Permission denied|returned error: (401|403)|HTTP (401|403)" <<<"$git_error_output"; then
+            OFFICIAL_PRIVATE_PACKAGES_ACCESS="denied"
+            return
+        fi
+        OFFICIAL_PRIVATE_PACKAGES_ACCESS="unreachable"
+        return
+    done
+}
+
+# Without read access to the private packages an official workspace's
+# resolution fails with an error that does not say why, after the mirrors are
+# fetched and its Package.resolved dropped. Stop before any of that and say it.
+# A check that could not reach GitHub stops too — updating needs the network
+# anyway — but says that it could not connect, not that access is missing.
+selected_official_workspaces=()
+for workspace_name in "${SELECTED_WORKSPACES[@]}"; do
+    for official_workspace_name in "${OFFICIAL_WORKSPACES[@]}"; do
+        if [[ "$workspace_name" == "$official_workspace_name" ]]; then
+            selected_official_workspaces+=("$workspace_name")
+        fi
+    done
+done
+if [[ ${#selected_official_workspaces[@]} -gt 0 ]]; then
+    check_official_private_packages_access
+    case "$OFFICIAL_PRIVATE_PACKAGES_ACCESS" in
+        denied)
+            fail "no read access to $OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME ($OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL; git: $OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR), a private package ${selected_official_workspaces[*]} resolve; get read access to it, or update the open-source workspace alone with --workspace RuntimeViewer";;
+        unreachable)
+            fail "could not reach $OFFICIAL_PRIVATE_PACKAGES_ACCESS_NAME ($OFFICIAL_PRIVATE_PACKAGES_ACCESS_URL; git: $OFFICIAL_PRIVATE_PACKAGES_ACCESS_ERROR) to check read access — a network failure, not missing access; ${selected_official_workspaces[*]} cannot be updated without the network, so check the connection and run again";;
+    esac
 fi
 
 log "xcodebuild: $(xcodebuild -version | tr '\n' ' ')(${DEVELOPER_DIR:-$(xcode-select -p)})"

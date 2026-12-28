@@ -3,6 +3,10 @@
 Where a file goes in this package's six Swift targets, and what every engine command declares.
 Background: `Documentations/Evolutions/0073-core-source-layout.md`.
 
+New to this package? Its module maps — what each target does, where its code is, its key flows, how
+to make the common changes, its tests and traps — start at
+`Documentations/ModuleMaps/RuntimeViewerCore/README.md`.
+
 ## Every command says how it is routed
 
 An engine that borrows shared cache images hands a request about one of them to the image's owner
@@ -20,10 +24,30 @@ declares which kind it is:
   answer for this engine (its dependencies, its rpaths).
 
 `SharedCacheRoutingDeclarationTests` lists every built-in command with its kind and fails on one it
-does not list; a command extension's module tests its own (`CrossReferenceSharedCacheRoutingTests`).
+does not list; a command extension's module tests its own the same way, against what its `install()`
+puts on a connection (`CrossReferenceSharedCacheRoutingTests`; that check runs in official builds only,
+since an open-source build installs no cross-reference command).
 Never make a payload answer a new command before it can work: an injected payload of an earlier
 release drops the connection on a command it does not know (PR121.73). Background:
 `Documentations/Evolutions/0081-shared-cache-images-across-engines.md`.
+
+## The C++ records of Objective-C type encodings
+
+An image's Objective-C type encodings record the structs and unions they use, C and C++ alike. **An image's
+C++ section claims the ones that are C++** (`Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift`,
+`CPlusPlusEncodedRecordClaim`): merged into the one class of their name, or listed as classes of their own.
+
+- Only requests that list C++ objects see the claim; every other requester keeps every record in the C list.
+- The claim happens once the engine holds both sections of the image. Listing, hierarchy and relationships
+  never build a section for it, or an image the user never opened would be indexed; printing a C++ page
+  builds the image's Objective-C section, and a request answering C records with C++ builds the C++ section,
+  because the app's interface cache keeps a first answer until the next data change.
+- A C record is answered with its C++ class only for an `interface(for:)` with
+  `answersClaimedRecordsWithCPlusPlusClasses`, which the app sends when it resolves a link and nowhere else:
+  an object opened as a C record — from Open Quickly, a bookmark, Find — shows its C page, as its own list
+  shows it, and exports, MCP and the CLI print C.
+
+Background: proposal `cplusplus-records-from-objc-encodings`.
 
 ## One top-level type per file
 
@@ -64,7 +88,7 @@ that several features use live in `Objects/`, `Interfaces/` and `Images/`.
 | `Images/` | Where an engine's images come from and how they are read: reading modes, catalogs, the image index, image nodes, dyld helpers |
 | `Objects/` | `RuntimeObject`, its kinds and counterparts, member addresses, private declarations, loading progress |
 | `Interfaces/` | `RuntimeObjectInterface`, its wire response, comment structure, text ranges, Swift generation options |
-| `Sections/`, `Sections/ObjC/`, `Sections/Swift/` | An image's Objective-C and Swift sections, their factories and interface indexers, and the protocols the engine holds them through |
+| `Sections/`, `Sections/ObjC/`, `Sections/Swift/`, `Sections/CPlusPlus/` | An image's Objective-C, Swift and C++ sections, their factories, the Objective-C and Swift interface indexers, the C++ object tree builder and interface printer, and the protocols the engine holds them through |
 | `Search/`, `Search/Corpus/`, `Search/Matching/` | Find: query and result models; building, keeping and snapshotting the corpora; text and member matching |
 | `Relationships/` | The Inspector's relationship rows and the Find navigator's relationship trees |
 | `Specialization/` | Generic specialization |
@@ -74,6 +98,7 @@ that several features use live in `Objects/`, `Interfaces/` and `Images/`.
 | `FrameworkInstance/` | Load Frameworks' instances of the framework service: the instance, its key, credential and launch payload, the host the service runs and the catalog that lists what was loaded into it |
 | `ImageLoadDiagnosis/` | Why dyld refused an image: its message read apart, its search retraced in the process that tried, and what to load first |
 | `LocalService/` | The local XPC service's key, credential and the host its services run |
+| `TypeNames/` | The SDK type index: the per-process switch (`RuntimeTypeNames`), the index, where its cache lives, its status on the wire and the engine's side of it |
 | `Transformer/` | `Transformer.Configuration` and the transformer modules it re-exports |
 | `Extensions/` | Standard library extensions |
 
@@ -84,7 +109,17 @@ per transport: `DirectTCP/`, `LocalSocket/`, `Network/` (with the Bonjour discov
 daemon's request protocols, its mach service name and the protocol version.
 
 `RuntimeViewerCrossReferences`: the commands and the engine interface at the root, the wire types in
-`Models/`, scanning and querying in `Analysis/`. `RuntimeViewerInjection`, `RuntimeViewerService` (the
+`Models/`, scanning and querying in `Analysis/`. **Only `Analysis/` may import swift-disassembler's
+`CrossReferenceAnalysis`**, and each of its files is wrapped whole in
+`#if SwiftDisassembler`: the package's trait of that name, off by default, is what official builds turn on,
+and the public sources must build without it. Everything else in the module compiles in both builds —
+the wire types, the command structs (the request's wire format), the client methods, `install()`, and the
+helpers they use that need no analysis (`MemberAddressMatching`, `ObjectiveCMethodName`, at the root). An
+extension of such a type that takes the analysis's types goes into `Analysis/` as `Type+CodeFunction.swift`
+(`RuntimeFunctionRow+CodeFunction.swift`); a command's `perform(on:)` that calls the analysis sits in
+`#if SwiftDisassembler` and throws `RuntimeCrossReferenceError.unavailableInThisBuild` otherwise. Build
+and test with and without `--traits SwiftDisassembler`. Behaviour of the two builds:
+`RuntimeCrossReferences.isAvailable`. `RuntimeViewerInjection`, `RuntimeViewerService` (the
 helper daemon's entry point) and `RuntimeViewerUtilities` are flat.
 
 This file sits in `Sources/` rather than in a target's directory because SwiftPM reports any file it

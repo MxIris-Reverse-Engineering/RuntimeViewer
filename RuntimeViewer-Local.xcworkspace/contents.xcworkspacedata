@@ -2,10 +2,19 @@
 <Workspace
    version = "1.0">
    <FileRef
+      location = "group:Documentations">
+   </FileRef>
+   <FileRef
       location = "group:../MachOKit">
    </FileRef>
    <FileRef
       location = "group:../MachOKitExtensions">
+   </FileRef>
+   <FileRef
+      location = "group:../MachOKernelCache">
+   </FileRef>
+   <FileRef
+      location = "group:../MachOExclaveKit">
    </FileRef>
    <FileRef
       location = "group:../MachOObjCSection">
@@ -15,6 +24,9 @@
    </FileRef>
    <FileRef
       location = "group:../swift-demangling">
+   </FileRef>
+   <FileRef
+      location = "group:../swift-disassembler">
    </FileRef>
    <FileRef
       location = "group:../swift-semantic-string">
@@ -33,6 +45,9 @@
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerCommandLine">
+   </FileRef>
+   <FileRef
+      location = "group:RuntimeViewerOfficialBuild">
    </FileRef>
    <FileRef
       location = "group:RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit.xcodeproj">

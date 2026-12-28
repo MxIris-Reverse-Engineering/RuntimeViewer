@@ -1,13 +1,13 @@
 {
-  "originHash" : "0abcd83abcc3404677586e8650734a3a54ba9d60b1bd20fa4bb10add463eb93e",
+  "originHash" : "aaa3a9f91c5e71bcdae99411f57c96bb27cf466dba6edf807b37421b15c24b5a",
   "pins" : [
     {
       "identity" : "appkitplus-release",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AppKitSupportProgram/AppKitPlus-Release",
       "state" : {
-        "revision" : "e56a173264bc61db6dae5c96735cd9fbc8ad788f",
-        "version" : "0.26.0"
+        "revision" : "54484e6d461b1a4138a321b2139da09bfd0efb31",
+        "version" : "0.30.0"
       }
     },
     {
@@ -26,15 +26,6 @@
       "state" : {
         "revision" : "87df94a0f31c0bb07b7513d6c923927b5d81d790",
         "version" : "6.0.101"
-      }
-    },
-    {
-      "identity" : "cocoacoordinator",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Mx-Iris/CocoaCoordinator",
-      "state" : {
-        "revision" : "7bfb995aafa0c802bb8296add707421e6950d1b0",
-        "version" : "0.5.0"
       }
     },
     {
@@ -83,6 +74,15 @@
       }
     },
     {
+      "identity" : "idekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mx-Iris/IDEKit",
+      "state" : {
+        "revision" : "ef7459619c9cb121ee7a68b1b62d326c567381be",
+        "version" : "0.1.2"
+      }
+    },
+    {
       "identity" : "ifrit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ukushu/Ifrit",
@@ -119,15 +119,6 @@
       }
     },
     {
-      "identity" : "launchservicesprivate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Reverse-Engineering/LaunchServicesPrivate",
-      "state" : {
-        "revision" : "ee6dbcf2f13176c005337b37ba88431d40458a2b",
-        "version" : "0.1.0"
-      }
-    },
-    {
       "identity" : "machinjector",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachInjector",
@@ -142,7 +133,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKit",
       "state" : {
         "branch" : "next",
-        "revision" : "e95c1cef0e2ceaeca8a8fca3d6a3878c03a8d947"
+        "revision" : "46464aa9e55622b285cfc58334561bdaded65f0b"
       }
     },
     {
@@ -150,8 +141,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOKitExtensions",
       "state" : {
-        "revision" : "5282f821b5a13712dfcbfc5b6f62a2fe22b123a1",
-        "version" : "3.4.0"
+        "revision" : "03d1f6794de9806b8c36ea119fd7bad5015aa27e",
+        "version" : "3.13.0"
       }
     },
     {
@@ -160,7 +151,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOObjCSection",
       "state" : {
         "branch" : "next",
-        "revision" : "34d2380a262e87234a43be7fc77d89ff94d15d4b"
+        "revision" : "dc742d5bcebe4e4b72599fc2939b7ca6bb90f1a4"
       }
     },
     {
@@ -169,7 +160,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
         "branch" : "next",
-        "revision" : "6a85d4ccd22b898cf7f34125a4f4e630a457f53f"
+        "revision" : "dde9570210937c9b6e8b4be95d45744cc729a9f7"
       }
     },
     {
@@ -398,6 +389,15 @@
       }
     },
     {
+      "identity" : "swift-coordinator",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mx-Iris/swift-coordinator",
+      "state" : {
+        "revision" : "cfaa7330953c74c2d0021ef8fc67a96f93e12912",
+        "version" : "0.1.0"
+      }
+    },
+    {
       "identity" : "swift-crypto",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
@@ -421,7 +421,7 @@
       "location" : "https://github.com/MxIris-Reverse-Engineering/swift-demangling",
       "state" : {
         "branch" : "next",
-        "revision" : "48664d59eee6e940a683c0104a7ab2ab205d99a5"
+        "revision" : "51cb9b099b79144de07a90c6e6d766cc9cb5d127"
       }
     },
     {
@@ -591,26 +591,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/UIFoundation",
       "state" : {
-        "revision" : "9bd89e31e5928884811ab8021b0ccf94a0974418",
-        "version" : "0.53.1"
-      }
-    },
-    {
-      "identity" : "version",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mxcl/Version",
-      "state" : {
-        "revision" : "3043fcd2a50375db76d89ff206a612471833d1c2",
-        "version" : "2.2.1"
-      }
-    },
-    {
-      "identity" : "xcoordinator",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MxIris-Library-Forks/XCoordinator",
-      "state" : {
-        "revision" : "1d35f8bf10b9cf0ab49736493d2d8b6c27fc63c0",
-        "version" : "3.0.0-beta.1"
+        "revision" : "aa7ba52d69ae292e8eac8ba01a6384fe318a8a4a",
+        "version" : "0.56.2"
       }
     },
     {

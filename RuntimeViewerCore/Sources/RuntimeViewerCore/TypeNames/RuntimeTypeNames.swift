@@ -38,10 +38,49 @@ public enum RuntimeTypeNames {
         guard #available(macOS 13.0, *) else { return nil }
         for loadCommand in machO.loadCommands {
             if case .buildVersion(let buildVersionCommand) = loadCommand {
-                return SDKPlatform(buildVersionCommand.platform)?.rawValue
+                return platformName(for: buildVersionCommand.platform)
             }
         }
         return nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// The version of the SDK `machO` was built with: the `sdk` of the
+    /// `LC_BUILD_VERSION` `platformName(of:)` reads. `nil` for an image that
+    /// carries none.
+    static func builtSDKVersion(of machO: some MachORepresentable) -> OperatingSystemVersion? {
+        for loadCommand in machO.loadCommands {
+            if case .buildVersion(let buildVersionCommand) = loadCommand {
+                let version = buildVersionCommand.sdk
+                return OperatingSystemVersion(majorVersion: version.major, minorVersion: version.minor, patchVersion: version.patch)
+            }
+        }
+        return nil
+    }
+
+    /// The SDK platform name for a single `LC_BUILD_VERSION` platform, or `nil`
+    /// when no Xcode SDK covers it — including all ExclaveCore and ExclaveKit
+    /// platforms, which must never trigger SDK type indexing.
+    static func platformName(for platform: MachOKit.Platform) -> String? {
+        #if os(macOS)
+        guard #available(macOS 13.0, *) else { return nil }
+        switch platform {
+        case .macOSExclaveCore,
+             .macOSExclaveKit,
+             .iOSExclaveCore,
+             .iOSExclaveKit,
+             .tvOSExclaveCore,
+             .tvOSExclaveKit,
+             .watchOSExclaveCore,
+             .watchOSExclaveKit,
+             .visionOSExclaveCore,
+             .visionOSExclaveKit:
+            return nil
+        default:
+            return SDKPlatform(platform)?.rawValue
+        }
         #else
         return nil
         #endif

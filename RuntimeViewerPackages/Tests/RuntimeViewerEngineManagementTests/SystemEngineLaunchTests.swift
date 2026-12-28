@@ -44,6 +44,9 @@ extension LocalEngineManagerSuites {
                 configuration: .application,
                 startupHandler: { _ in },
                 macCatalystLaunching: nil,
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
             var events: [RuntimeEngineManagerEvent] = []
@@ -91,6 +94,9 @@ extension LocalEngineManagerSuites {
                         daemonBecameAvailable: { daemonAvailability.eraseToAnyPublisher() }
                     )
                 ),
+                driverKitCacheLaunching: .unavailable,
+                kernelCacheLaunching: .unavailable,
+                exclaveKitCacheLaunching: .unavailable,
                 sharedCacheEligibility: .unavailable
             )
 

@@ -34,6 +34,35 @@ struct ReportCellViewModelTests {
 
         #expect(recorder.publishedAppearances.isEmpty)
     }
+
+    /// The iOS family's row draws Cancel as the appearance arrives, reading `isCancellable` then: a
+    /// batch that ended kept its Cancel button while the flag was set after the appearance.
+    @Test("a row whose work ends reads as no longer cancellable when its appearance arrives")
+    func cancellabilityIsCurrentWhenTheAppearanceArrives() {
+        let cellViewModel = ReportCellViewModel(identifier: .corpusBuild(imagePath: Self.foundationPath))
+        cellViewModel.update(icon: ReportOutline.corpusIcon, title: "Foundation", detail: "37%", status: .running, isCancellable: true)
+        var cancellabilityOnArrival: [Bool] = []
+        let subscription = cellViewModel.$appearance.skip(1).subscribeOnNext { _ in
+            cancellabilityOnArrival.append(cellViewModel.isCancellable)
+        }
+        defer { subscription.dispose() }
+
+        cellViewModel.update(icon: ReportOutline.corpusIcon, title: "Foundation", detail: "Done", status: .none, isCancellable: false)
+
+        #expect(cancellabilityOnArrival == [false])
+    }
+
+    @Test("an update that only changes whether the work can be cancelled publishes the row once")
+    func cancellabilityAlonePublishes() {
+        let cellViewModel = ReportCellViewModel(identifier: .corpusBuild(imagePath: Self.foundationPath))
+        cellViewModel.update(icon: ReportOutline.corpusIcon, title: "Foundation", detail: "Waiting", isCancellable: false)
+        let recorder = AppearanceRecorder(observing: cellViewModel)
+
+        cellViewModel.update(icon: ReportOutline.corpusIcon, title: "Foundation", detail: "Waiting", isCancellable: true)
+
+        #expect(recorder.publishedAppearances.count == 1)
+        #expect(cellViewModel.isCancellable)
+    }
 }
 
 /// Records what `$appearance` publishes after the recorder subscribes. The relay emits

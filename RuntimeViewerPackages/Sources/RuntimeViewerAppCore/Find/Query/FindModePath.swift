@@ -67,7 +67,7 @@ public struct FindModePathComponent: Hashable, Sendable {
     package static func path(for query: FindQuery) -> [FindModePathComponent] {
         var path = [
             FindModePathComponent(title: "Find", choice: nil, menuChoices: []),
-            FindModePathComponent(choice: .mode(query.mode), menuChoices: FindMode.allCases.map(FindModePathChoice.mode)),
+            FindModePathComponent(choice: .mode(query.mode), menuChoices: FindMode.availableCases.map(FindModePathChoice.mode)),
         ]
         if query.mode.hasTextMatchStyles {
             path.append(FindModePathComponent(

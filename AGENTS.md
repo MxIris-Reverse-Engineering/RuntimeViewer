@@ -46,13 +46,35 @@ commit. A file's name is its page's (`Runtime-Sources.md`), links omit `.md`
 `RuntimeViewer-Distribution.xcworkspace` (release archives) hold this repository's four packages, its
 projects and the precompiled swift-syntax, and take every other package at the version their committed
 `Package.resolved` pins. **`RuntimeViewer-Local.xcworkspace` adds the local checkouts of MachOKit,
-MachOKitExtensions, MachOObjCSection, MachOSwiftSection, swift-demangling, swift-semantic-string and
-swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those seven packages
+MachOKitExtensions, MachOObjCSection, MachOSwiftSection, MachOKernelCache, MachOExclaveKit, swift-demangling,
+swift-disassembler, swift-semantic-string and swift-type-indexing** (the links of those names in the `.worktrees/` beside this checkout), which replace those ten packages
 everywhere in the graph: open it to build changes in them before they are pushed, and the Debug workspace
 to build against the pins; a project is open in one workspace at a time. Do not switch some manifests'
 local candidates on instead — the libraries' manifests still name the same packages by URL, and SwiftPM
 rejects a package reached through both. Setup, its uncommitted lock file and `RunScript.sh`:
 `Documentations/Guides/LocalDependencies.md`.
+
+**Official and open-source builds**: cross references are built on the private package swift-disassembler
+behind RuntimeViewerCore's `SwiftDisassembler` trait (off by default), Apple kernelcache / non-RTTI
+IOKit C++ support is built on the private package MachOKernelCache behind RuntimeViewerCore's independent
+`MachOKernelCache` trait (off by default), and Apple ExclaveCore bundle / ExclaveKit shared cache support
+is built on the private package MachOExclaveKit behind RuntimeViewerCore's independent `MachOExclaveKit`
+trait (also off by default). The Debug, Distribution and Local workspaces are **official**:
+they contain `RuntimeViewerOfficialBuild`, a package that turns all three traits on for the four local packages,
+so they resolve all three private packages and build cross references, kernelcache and Exclave support (the Tuist one too,
+below).
+**`RuntimeViewer.xcworkspace` is the open-source workspace**: all three traits stay off, none of the private packages is
+ever resolved, and every cross-reference (`RuntimeCrossReferences.isAvailable`), kernelcache
+(`RuntimeKernelCache.isAvailable`) and Exclave (`RuntimeExclaveKit.isAvailable`) entry is hidden; never add `RuntimeViewerOfficialBuild`,
+`swift-disassembler`, `MachOKernelCache` or `MachOExclaveKit` to it. Without read access `RunScript.sh` falls back to it (Debug)
+and `UpdatePackagesScript.sh` stops before updating an official workspace; a check that only fails to reach
+GitHub is no proof of either, so `RunScript.sh` then builds the official workspace with a warning and
+`UpdatePackagesScript.sh` stops saying it could not connect (one shared check, kept alike in both);
+`ArchiveScript.sh` resolves with the system's git, as CI does, and fails an archive whose service plugin lacks
+cross-reference analysis (`--verify-cross-references`), kernelcache support (`--verify-kernel-cache`) or
+Exclave support (`--verify-exclave-kit`).
+CI builds the open-source configuration on every push to `next`. Background: proposals
+`cross-references-official-builds-only`, `kernelcache-support` and `exclave-support`.
 
 **Embedded non-macOS products**: the app embeds three products that are not macOS — the Mac Catalyst
 service (`RuntimeViewerCatalystService`), the Mac Catalyst helper (`RuntimeViewerCatalystHelper`) and the
@@ -83,6 +105,7 @@ with the decompiled evidence: `Documentations/ResolvedIssues/2026-10-14-xcode-vi
 ./RunScript.sh --update-packages   # refresh SPM pins before building
 ./RunScript.sh --dry-run           # print commands without running
 ./RunScript.sh --unoptimized-dependencies  # third-party packages -Onone too (default -O whole-module; Configurations/AGENTS.md)
+./RunScript.sh --open-source       # RuntimeViewer.xcworkspace (Debug), without cross references, kernelcache or Exclave support; own DerivedData
 
 # Start another instance of the Debug build on Xcode 26.6's own SourceEditor frameworks, to compare
 # them with the reconstruction (needs System Integrity Protection off; RuntimeViewerPrecompiledLibraries/SourceEditor/AGENTS.md).
@@ -96,6 +119,10 @@ with the decompiled evidence: `Documentations/ResolvedIssues/2026-10-14-xcode-vi
 ./ArchiveScript.sh
 # Cut a full release (appcast + GitHub Release + commit docs/appcast.xml):
 ./ArchiveScript.sh --update-appcast --upload-to-github --commit-push --version-tag vX.Y.Z
+# Only the checks every archive ends with: the app's service plugin carries official-build capabilities
+./ArchiveScript.sh --verify-cross-references <RuntimeViewer.app>
+./ArchiveScript.sh --verify-kernel-cache <RuntimeViewer.app>
+./ArchiveScript.sh --verify-exclave-kit <RuntimeViewer.app>
 
 # Build RuntimeViewerServer XCFramework (all platforms)
 ./BuildRuntimeViewerServerXCFramework.sh
@@ -130,7 +157,8 @@ file gone, SwiftPM replays the pins recorded in the state file, so nothing updat
 `xcodebuild -resolvePackageDependencies` in its own DerivedData, `/Volumes/DerivedData/RuntimeViewer/PackageUpdate`,
 with `USING_LOCAL_DEPENDENCIES` forced off, because local checkouts drop out of a lock file. A failed or interrupted resolution puts the previous `Package.resolved` back. It ends by
 listing the version changes and the changed lock files under version control; review and commit those —
-the Distribution one is what release archives resolve against.
+the Distribution one is what release archives resolve against. On a Mac with the LookInside monorepo the
+LookInside-Release pin drops out, as expected: `Documentations/Guides/LocalDependencies.md`.
 
 **From Xcode**: right-click `RuntimeViewerPackages` in the Project navigator and choose **UpdatePackages**,
 a command plugin (`RuntimeViewerPackages/Plugins/UpdatePackages`, a target nothing depends on) that only
@@ -180,6 +208,15 @@ application logic, nothing of the UI layer linked) and `RuntimeViewerAppUITests`
 views). Which test goes where, how the suites stay off the user's real settings and bookmarks, and how
 they get an engine: `RuntimeViewerPackages/Tests/AGENTS.md`.
 
+**Run package tests in both configurations.** Without a trait a package builds the open-source
+configuration, and the tests that need cross-reference analysis, kernelcache or Exclave support skip themselves; on a
+machine that can read the private packages, also pass `--traits SwiftDisassembler,MachOKernelCache,MachOExclaveKit` (or the
+individual trait being changed) to both `swift build` and `swift test` (each of the four packages declares
+all three traits, the other three only forward them to RuntimeViewerCore). That run writes the private packages'
+pins into the package's `Package.resolved`, which must never pin them — SwiftPM fetches a pinned package even
+with the trait off, and the open-source build then fails to resolve — so `git checkout -- Package.resolved`
+afterwards.
+
 </important>
 
 <important if="you are changing build settings, a target, a configuration, a package dependency or its version floor, or anything else in the Xcode projects">
@@ -205,8 +242,9 @@ Tuist generates it from `Tuist.swift`, `Workspace.swift`, `Tuist/Package.swift` 
 `RuntimeViewerUsingAppKit/Project.swift`; it builds the same targets from the same sources and the
 same xcconfig files, with the four local packages as source and the third-party dependencies taken
 from Tuist's local binary cache — all but MachOKitExtensions, MachOObjCSection, MachOSwiftSection,
-swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
-too. **Releases, CI, `RunScript.sh`, `ArchiveScript.sh` and every
+MachOKernelCache, MachOExclaveKit, swift-disassembler, swift-semantic-string and swift-type-indexing, which change often alongside this repository and are built from source
+too. It is an official build: `Tuist/Package.swift` turns all three traits (`SwiftDisassembler`, `MachOKernelCache` and `MachOExclaveKit`) on for the four local
+packages, and Tuist (4.210.0) makes an enabled trait a compilation condition of the package's targets. **Releases, CI, `RunScript.sh`, `ArchiveScript.sh` and every
 other script use the native projects only**, and the generated files are gitignored.
 
 ```bash
@@ -222,7 +260,7 @@ open RuntimeViewer-Tuist.xcworkspace
   included, which `Tuist.swift` and `Tuist/ProjectDescriptionHelpers/LocalPackages.swift` repeat — and
   `./TuistScript.sh check` passes before it is committed; `check --build` also builds both workspaces
   and compares the two apps.
-- **`Tuist.swift` also lists every target of those five third-party packages**
+- **`Tuist.swift` also lists every target of those eight third-party packages**
   (`sourceDependencyTargetNames`; the packages are `SOURCE_DEPENDENCIES` in `TuistScript.sh`). A pin
   move that adds or renames a target of theirs fails `check` until the list follows; a target left
   out goes into the binary cache.
@@ -240,9 +278,13 @@ and through `queued-build`. What `check` compares, the Tuist workarounds behind 
 manifests, and the known differences from the native build: `Documentations/Guides/TuistDevelopment.md`.
 Background: `Documentations/Evolutions/0053-tuist-coexistence.md`.
 
-**Dependency floors**: UIFoundation is declared `from: "0.53.1"` with its `Settings` trait on (which
+**Dependency floors**: UIFoundation is declared `from: "0.56.2"` with its `Settings` trait on (which
 exposes `UIFoundationSettings` and `UIFoundationSettingsUI`) and its `WelcomePanel` trait on (the welcome
-window's `WelcomePanelController`). `0.53.1` is the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
+window's `WelcomePanelController`). `0.56.2` is the first whose `NavigatorScrollViewLayout`
+brings a list scrolled to its end back there after another tab was up — before it the last rows came back under the filter
+bar; `0.56.1` was the first since `0.55.0` whose settings pages build for iOS, and `0.56.0` the first release with the widgets RuntimeViewer used to keep its own
+copies of — `StatefulOutlineView`, `NavigatorScrollViewLayout`, `ScrollPocketFilterControlBar`, `Divider` and the rest
+(UIFoundation's proposal 0054, `Documentations/Evolutions/0141-uifoundation-shared-widgets.md`). `0.53.1` was the first whose `NSScrollView.box.scrollPocketSeparatorsStopAtScroller`
 masks the separator as a navigator page comes up (`0.53.0` added it but left the line whole until the first scroll),
 which `NavigatorScrollViewLayout` turns on: with scroll bars shown always, the top scroll pocket's hairline under a
 floating section header ran on across the scroller (UIFoundation's proposal 0046,
@@ -264,7 +306,7 @@ which sizes the toolbar's activity capsule at 40 % of the toolbar's width as Xco
 brought the scroll pocket calls (`NSScrollView.box.registerScrollPocketContainer(_:on:)`,
 `setScrollPocketStyle(_:on:)`, `NSView.barScrollPocketElementStyle` and the `_scrollPocketElementStyle`
 declaration, `AppleInternal` trait) that `NavigatorScrollViewLayout` and the navigator bars use; the older features the app relies
-on — `NSTableView.box.estimatesRowHeights`, `Label` mirroring `attributedStringValue` into its tooltip,
+on — `Label` mirroring `attributedStringValue` into its tooltip,
 the synchronous `SettingsStore.save()`, `SettingsConfiguration`, `MainMenu` — all arrived before it.
 `0.39.0` needs FrameworkToolbox `0.15.0` or later, which is why `RuntimeViewerCore` takes a FrameworkToolbox
 floor instead of the exact pin it had; the comment there says what to check when FrameworkToolbox moves.
@@ -273,7 +315,10 @@ The floor is `from: "0.21.0"`, which `RuntimeViewerCommandLine` repeats: `0.21.0
 `@FrameworkToolboxExtension` works out by itself whether the extended protocol is class-bound, and with an older
 one `SwiftDeclaration.Definition`'s generated `box` setter assigns `self`, which crashes the compiler in SILGen.
 SFSymbols is declared `from: "0.4.0"`, the first release with `nsuiImage` (it deprecated the misspelled
-`nsuiImgae`). AppKitPlus-Release is declared `from: "0.26.0"`, the first release with
+`nsuiImgae`). AppKitPlus-Release is declared `from: "0.30.0"`, the release the open-source
+workspace, which has no lock file under version control, resolves to as well. `0.29.0` was the first whose UIKitPlus
+types carry the `UI` prefix (`UIIcon`, `UIIconColor`), the names `NSIconRuntimeObjectIconRenderer` uses on iOS and
+visionOS. `0.26.0` was the first release with
 `NSNavigationController.coveredPageClipping`, which clips the page underneath during a push / pop inside glass, so the
 sidebar's transparent pages slide over the sidebar's glass without a backdrop of their own (AppKitPlus's proposal 0149;
 before it the sidebar navigation controller's delegate slipped a replica of the glass, built on private API, under
@@ -283,7 +328,7 @@ tab bar ported, which each editor pane's tab bar is (`EditorTabBarAdapter`; UIFo
 arm64e beside arm64 (`ios-arm64_arm64e`): the jailbroken iOS variant is arm64e, and with `0.24.0`'s arm64-only slice its
 link failed on the UIKitPlus symbols the object icons use. `0.24.0` was the first release with `NSResponderDebugPanel`,
 which a Debug build's Debug ▸ Responder Debugger shows, and the first with UIKitPlus — AppKitPlus built for UIKit
-under the same type names — whose `NSIcon` draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
+— whose icon type draws the object icons on iOS and visionOS (`RuntimeViewerAppUI` links it
 there; it has no tvOS slice); it needs Xcode 27.2, the version the release workflow
 selects, and UIFoundation `0.51.0` (above). `0.22.0` was the first whose `NSPopUpPathControl` draws a symbol icon whole, sized to the control's font as Xcode's jump bar does: before it,
 the jump bar cut the right side off the image kinds' symbols wider than 16 points, such as the framework one.
@@ -292,6 +337,15 @@ sidebar's text-token filter fields need — a comparison type's `valuePrefix` / 
 token whose comparison the field does not offer, and the delegate's `filterTokenField(_:editingStringFor:)` —
 and `NSNavigationPopoverController`, which the runtime source picker's list is; `0.19.0` stops a window that
 showed a navigation popover from never being freed, and filters a long list in one quickly.
+IDEKit (`https://github.com/Mx-Iris/IDEKit`, the window shell taken out of this repository;
+`Documentations/Evolutions/0142-idekit-window-shell.md`) is declared
+`from: "0.1.2"`: `RuntimeViewerAppCore` links its models, `IDEKitCore`, on every platform and re-exports
+them. `0.1.2` is the first release whose filter field adapter leaves the field its 0.2-second typing pause —
+before it, the sidebar lists, Find's results and the reports filtered at every key; `0.1.1` was the first that
+declares the platforms besides macOS, without which `IDEKitCore` is built for iOS 12 and does not compile. Its views and control adapters, `IDEKit`, are macOS only;
+`RuntimeViewerUI` re-exports them there. `IDEKit`'s `AppleInternal` trait is on by default and has to stay on:
+without it the tab switchers' bar is a plain view and the title's progress ring loses its blending, with no
+error (`TabSwitcherBarSafeAreaTests` checks the bar).
 swift-type-indexing is declared `from: "0.2.0"` in `RuntimeViewerCore`, macOS only, with MachOObjCSection's
 `ObjCTypeIndexing` and MachOSwiftSection's `SwiftTypeNameResolution`: the SDK type index that
 resolves a Swift interface's `__C.X` types to their module and Swift name and gives an Objective-C header the
@@ -303,7 +357,19 @@ the whole `TypeIndexing` product and finds the module a Swift type the SDK moved
 each module interface it generates once it has read it and generates two at a time: with `0.1.0` each service's
 SourceKitService grew to tens of GB, keeping every interface open. `0.1.0` was the first release; it needs
 swift-apinotes `0.3.0`, the first release whose Objective-C members are public.
-MachOKitExtensions is declared `from: "3.4.0"` in `RuntimeViewerCore`, the first release that records functions
+MachOKitExtensions is declared `from: "3.12.0"` in `RuntimeViewerCore`: `3.12.0` is the first that marks the
+C++ method names another package inferred (`CPlusPlusVirtualFunction.isNameInferred`), which MachOKernelCache
+gives a kernel without symbols and the interface's header notes; `3.11.1` and later need MachOKit `0.55.108`.
+`3.10.0` adds section-based `__chain_fixups` and cross-BSS relative offset resolution for ExclaveCore
+compartments, `3.9.0` adds
+high-half kernel addresses, `FilesetImageLocator` and `CPlusPlusClassProviderRegistry` for kernelcache
+support, and `3.8.0` freezes a swept symbol table's offset index into the flat `SymbolRowOffsetTable` and keeps a
+single-row symbol table in one allocation, which MachOSwiftSection's compact symbol index reads (proposal 0127,
+`Documentations/Evolutions/0127-index-memory-slimming.md`). `3.7.2` answers the slots an `LC_DYLD_INFO` rebase
+stream rebases. `3.7.0` added `DependencyTraversal.directAndReexported`, which its accessor-thunk reader looks bound
+names up through, and `3.7.1` reads the lazy-bind stream of an `LC_DYLD_INFO` file, without which every stub of a
+binary linked for macOS 11 or earlier stays unnamed. `3.6.0` was the first release with `MachODisassembly`
+(swift-disassembler needs `3.8.0` too); `3.5.0` added nothing this app uses. `3.4.0` was the first that records functions
 whose address is taken, which MachOSwiftSection `0.28.0` and MachOObjCSection `0.10.102` require (on `3.3.0`
 selector references go unrecognised). `3.3.0` was the first that says where a C++ signature spells each named
 type (`CPlusPlusSymbolName.parameterTypeReferences`), which the C++ interface prints as class names, and that
@@ -313,6 +379,19 @@ symbol-table entries (`N_INDR`, symbols re-exported by name) out of the symbol i
 libc++ listed a `std::exception` of its own with members at string-table indexes. `3.1.0` brought
 `CPlusPlusClassIndexStore`, the C++ classes, vtables and slot names the C++ section reads, and `3.0.0` the
 scope tree, the floor MachOSwiftSection and MachOObjCSection require.
+swift-disassembler (`MxIris-Reverse-Engineering`, private) follows `branch: "main"` in `RuntimeViewerCore` until
+its first tag, and only the `SwiftDisassembler` trait reaches it: it holds `CrossReferenceAnalysis`,
+which moved there out of MachOSwiftSection, and declares targets of the names the
+removed modules had, so it needs a MachOSwiftSection `next` from after their removal. MachOKernelCache
+(`MxIris-Reverse-Engineering`, private) likewise follows `branch: "main"` in `RuntimeViewerCore` until its
+first tag, behind the independent `MachOKernelCache` trait: it unpacks Apple kernelcaches (`IMG4` / `IM4P` /
+`LZFSE` / `complzss` / `MH_FILESET`), locates this Mac's active Preboot kernelcache and recovers non-RTTI
+IOKit `OSMetaClass` hierarchies and virtual tables, naming what a kernel leaves unnamed from an installed Kernel
+Debug Kit or this Mac's own kernel (proposal `kernel-cplusplus-names`). MachOExclaveKit (`MxIris-Reverse-Engineering`, private)
+likewise follows `branch: "main"` in `RuntimeViewerCore` until its first tag, behind the independent
+`MachOExclaveKit` trait: it unpacks ExclaveCore bundles (`IMG4` / `IM4P(excl)` / `BUND`), locates host or
+offline ExclaveKit shared caches and detects encrypted `AEA1` archives. The official workspaces' lock files pin the private
+packages; **the package-level `Package.resolved` files must not** (see *Testing*).
 SwiftyXPC (the `MxIris-macOS-Library-Forks` fork) is declared `from: "0.5.106"`, the first release with
 connections to an instance of an embedded service of their own (`ConnectionType.remoteServiceInstance`, which
 each file's process is started with) and with listener handlers that reach connections accepted before
@@ -343,7 +422,10 @@ fails without an error, and Icon Composer's SVG pipeline ignores `stroke`.
   to next directly. Releases are tagged on next (`vX.Y.Z`, pre-releases
   `vX.Y.Z-beta.N`); a pushed tag runs the `.github/workflows/release.yml` of the
   tagged commit, and a manual dispatch must pass `--ref next` or it runs main's
-  copy, which is the last stable release's.
+  copy, which is the last stable release's. A stable `vX.Y.Z` drops its
+  pre-releases' appcast items and, once CI has the appcast on main, their
+  GitHub Releases, keeping the tags; a local release only warns
+  (`Documentations/SparkleRelease.md`).
 - **`main`** — carries the Sparkle feed and the code of the latest stable
   release, which is what the repository's front page and an agent plugin
   marketplace added without a ref show. GitHub Pages serves `docs/appcast.xml`
@@ -373,14 +455,18 @@ The project uses three Swift Package Manager packages:
 
 **RuntimeViewerCore** (`RuntimeViewerCore/`):
 - `RuntimeViewerCore` — Runtime inspection engine using MachOObjCSection (ObjC), MachOSwiftSection (Swift)
-  and MachOKitExtensions' `CPlusPlusSymbols` (C++). **An image's C++ section is no part of indexing**: it
-  is built the first time a request asks for C++ objects (`objects(in:includesCPlusPlusObjects:)`, which
-  only the sidebar's list, the jump bar, the image page and the app's two exports pass `true` to), and
-  Find, the word cloud, MCP, the CLI and background indexing never see a C++ object. The flag is an
-  optional field of `objectsInImage`, never a command of its own, so a peer of an earlier build answers it
-  with Objective-C and Swift objects. An export asks only when `RuntimeInterfaceExportConfiguration`'s
-  `includesCPlusPlusObjects` is on (off by default: the CLI's `export` writes no C++). Background:
-  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`
+  and MachOKitExtensions' `CPlusPlusSymbols` (C++, augmented in official builds by `MachOKernelCache` for
+  non-RTTI IOKit `OSMetaClass` and kernel virtual tables). **An image's C++ section is no part of indexing**:
+  it is built the first time a request asks for C++ objects (`objects(in:includesCPlusPlusObjects:)`, which
+  the sidebar's list, the jump bar, the image page, the start page's recent objects of an image already
+  indexed, the app's two exports, and the CLI when `--source kernel`, `--include-cpp`, a `cpp-*` `--kind`,
+  single-type C++ fallback or `export --cpp` asks for them pass `true` to), while Find, the word cloud, MCP
+  and background indexing never see a C++ object. The flag is an optional field of `objectsInImage`, never a
+  command of its own, so a peer of an earlier build answers it with Objective-C and Swift objects. An export
+  asks only when `RuntimeInterfaceExportConfiguration`'s `includesCPlusPlusObjects` is on (off by default; the
+  CLI turns it on for `--cpp` or `--source kernel`). Background:
+  `Documentations/Evolutions/0103-cplusplus-objects.md`, `Documentations/Evolutions/0107-cplusplus-export.md`,
+  `Documentations/Evolutions/0138-kernelcache-support.md`
 - `RuntimeViewerCommunication` — XPC/TCP-based IPC layer for cross-process inspection
 - `RuntimeViewerInjection` — process injection as a RuntimeEngine command extension: the
   `RuntimeInjectionService` protocol, the wire types (`RuntimeProcess`,
@@ -391,24 +477,29 @@ The project uses three Swift Package Manager packages:
   `RuntimeInjection.install()` once at its entry point**, including the ones that cannot inject;
   see *Injection commands* below
 - `RuntimeViewerCrossReferences` — cross references (callers, callees and type references) read
-  from arm64 machine code, as a RuntimeEngine command extension over MachOSwiftSection's
+  from arm64 machine code, as a RuntimeEngine command extension over swift-disassembler's
   `CrossReferenceAnalysis`: the wire types (`RuntimeCrossReferenceSubject`, `RuntimeCrossReference`,
-  …), the three commands and the engine-side on-demand scan. Same obligation as the injection module:
-  `RuntimeCrossReferences.install()` once at every serving process's entry point; see
+  …), its nine commands (the three queries, preparation, symbolication, symbol lookup, function list)
+  and the engine-side on-demand scan. **Two layers**: the wire types, commands, client methods
+  and `install()` always compile; `Analysis/` and the commands' `perform(on:)` compile only under the
+  `SwiftDisassembler` trait (*Official and open-source builds* above). `RuntimeCrossReferences.isAvailable`
+  says which build this is, and every entry the app, CLI and MCP offer reads it. Same obligation as the
+  injection module: `RuntimeCrossReferences.install()` once at every serving process's entry point; see
   *Injection commands* below. Background: `Documentations/Evolutions/0056-cross-references.md`
 - `RuntimeViewerService` — the privileged helper daemon's entry point: the helper server and the
   services it mounts. Here rather than in `RuntimeViewerPackages` because this package is the only one
   that declares swift-helper-service and swift-injection-peer: their version floors and local candidates
   live in this manifest alone, and `RuntimeViewerPackages`' `RuntimeViewerHelperClient` imports their
   client modules through `RuntimeViewerCommunication` without naming them
-- `RuntimeViewerCoreObjC` — Objective-C interop utilities (internal target)
+- `RuntimeViewerUtilities` — `DeviceIdentifier` and `SandboxProbe`, below the communication layer
+- `RuntimeViewerObjC` — the few calls only C can emit (`sandbox_check`); internal target
 
 **RuntimeViewerPackages** (`RuntimeViewerPackages/`):
 - `RuntimeViewerArchitectures` — MVVM + Coordinator pattern with RxSwift
 - `RuntimeViewerAppCore` — ViewModels, cell ViewModels, routes, `DocumentState` and the application logic (Sidebar, Inspector, Content, Find, FilterEngine, and the macOS window's own: the toolbar, export, specialization, MCP status and attach sheets); every ViewModel of the apps is here, none in the macOS app target (`AppTargetBoundaryTests`); testable, no UI component and no AppKit or UIKit type appears in it — icons, colours, row text and the content pane's text are values RuntimeViewerAppUI draws — and it depends on no UI library (`RuntimeViewerPackages/Sources/AGENTS.md`)
-- `RuntimeViewerAppUI` — the UI glue split out of the application layer: the adapters that set up AppKit and AppKitPlus controls, the jump bar's items, the toolbar activity views' state made from RuntimeViewerAppCore's `ToolbarActivity`, the navigation controller's transitions, the Find query field's content as a `FindQueryTerm`, the drawing of what RuntimeViewerAppCore describes as values (icons, colours, row text, the content pane's themes and its renderer), and the live implementations of the services RuntimeViewerAppCore declares
+- `RuntimeViewerAppUI` — the UI glue split out of the application layer: the adapters that set up AppKit and AppKitPlus controls, the jump bar's items, the navigation controller's transitions, the Find query field's content as a `FindQueryTerm`, the drawing of what RuntimeViewerAppCore describes as values (icons, colours, row text, the content pane's themes and its renderer), and the live implementations of the services RuntimeViewerAppCore declares
 - `RuntimeViewerApplication` — a facade that only re-exports the two above; the apps link this one product
-- `RuntimeViewerUI` — AppKit UI components (MinimapView, StatefulOutlineView, skeleton effects)
+- `RuntimeViewerUI` — AppKit UI components in `AppKit/`, what neither UIFoundation nor IDEKit has a version of (the word cloud, the HUD), and the iOS family's UIKit views (`TabStripView`) in `UIKit/`
 - `RuntimeViewerServiceHelper` — Helper utilities
 - `RuntimeViewerHelperClient` — Helper client for XPC communication
 - `RuntimeViewerEngineManagement` — Engine discovery, lifecycle, sharing and mirroring (`RuntimeEngineManager`, `RuntimeProcessAttacher`); no AppKit / RxSwift so a headless process can link it alone. Builds for iOS and visionOS too (`RuntimeProcessAttacher` stays macOS-only): what only the Mac has — the XPC services, the helper daemon, Mac Catalyst — goes in `RuntimeEngineManager+PlatformServices.swift`, behind seams whose live values are per platform
@@ -483,9 +574,10 @@ The project uses three Swift Package Manager packages:
   exists: until its connection is up a request fails instead of being answered from the app's own
   images. **A bundle's or a folder's images are listed from their headers and opened one at a time,
   when first asked for** (`RuntimeFileImageCatalog`, walked by `RuntimeDirectoryImageScanner`): an
-  opened image holds a file descriptor for as long as it lives and a folder can hold thousands, so
+  opened image stays mapped for as long as it lives and a folder can hold thousands, so
   nothing there may open every image at once — a lookup across all of them, like the Objective-C class
-  table, opens each only for as long as it reads it. Background:
+  table, opens each only for as long as it reads it. (It holds no file descriptor: MachOKit closes a
+  file's once the file is mapped, from `0.55.107` on, and every reader reads through that mapping.) Background:
   `Documentations/Evolutions/0069-file-mode.md`, `Documentations/Evolutions/0077-file-folders.md`
 - `RuntimeViewerFrameworkService` — the XPC service Load Frameworks on My Mac loads and runs frameworks
   in: `_MultipleInstances`, `disable-library-validation`, one instance and window per Load Frameworks,
@@ -546,7 +638,9 @@ The project uses three Swift Package Manager packages:
   cancelled while another document is on the engine — and the last one leaving cancels the engine's work
   and drops its Report; Cancel, Cancel All and Clear History speak for every window on the engine.
   **Never give a document indexing or corpus state of its own again.** A root already indexed starts no
-  batch at all. **What the engine's process keeps — the Find corpora, the prepared cross references — is
+  index batch at all. A dependency a search batch prepares may be searchable without an index
+  (`Documentations/DerivedData.md` §6).
+  **What the engine's process keeps — the Find corpora, the prepared cross references — is
   never dropped on its own**, not even when the last window leaves (that was tried and reverted: a window
   reopened at once rebuilt everything). The Report navigator's Searchable Interfaces and Cross
   References rows show its size and eject it (`ejectCorpora()`, `ejectPreparations()`), and it comes
@@ -571,9 +665,13 @@ The project uses three Swift Package Manager packages:
   `NavigationHistory`, and the focused pane. `selectedRuntimeObject` and `cursorMember` only mirror the
   focused pane: follow them for what is on screen, `$editorArea` for anything about panes or tabs, and
   never `distinctUntilChanged()` the area raw — its equality compares objects by identity, so compare
-  what you show (`TabBarSnapshot`). A `SelectionRoute` that names no tab or pane acts on the focused
+  what you show (`RuntimeTabBarSnapshot`). **The model is IDEKitCore's, generic over what a step shows**
+  (`EditorArea<Entry>`, `NavigationHistory<Entry>`, …): `EditorArea/RuntimeEditorArea.swift` names the
+  versions for `NavigationEntry` with a `Runtime` prefix and holds what is this app's — never give an alias
+  the library's own name, which the app also sees through RuntimeViewerUI and which is then ambiguous. A
+  rule about panes, tabs or histories that is not about runtime objects is changed in IDEKit. A `SelectionRoute` that names no tab or pane acts on the focused
   pane's active tab, so a pane's content focuses its pane (`.focusEditorPane`) before it opens anything;
-  routes name tabs and panes by `DocumentTab.ID` / `EditorPane.ID`, never by index. `MainCoordinator.fanOut`
+  routes name tabs and panes by `DocumentTabIdentifier` / `EditorPaneIdentifier`, never by index. `MainCoordinator.fanOut`
   hands the routes to `EditorAreaCoordinator`, one `ContentCoordinator` per pane; the pane the keyboard
   focus enters becomes the focused one. A content view controller names what takes the focus through
   `EditorPaneContent.focusableView`, never `preferredFirstResponder`, which AppKitPlus's navigation
@@ -585,7 +683,7 @@ The project uses three Swift Package Manager packages:
   `.switchImage` after `.openImage`), and the sidebar's page of another image gives way to it.
   Background: `Documentations/Evolutions/0076-editor-panes.md`,
   `Documentations/Evolutions/0092-editor-jump-bar.md`
-- **MVVM-C (MVVM + Coordinator)**: Navigation via CocoaCoordinator (macOS) / XCoordinator (iOS)
+- **MVVM-C (MVVM + Coordinator)**: Navigation via swift-coordinator — `AppKitCoordinator` (macOS), `UIKitCoordinator` (iOS)
 - **Reactive Streams**: Heavy RxSwift usage for UI state and data flow
 - **Dependency Injection**: Uses swift-dependencies for service injection
 - **Multi-Process**: XPC services enable safe inspection of external processes, and the local
@@ -637,11 +735,18 @@ LLM Client
   `.terminateLater` with the flush in a main-actor task**: when `terminate(_:)` is invoked from a
   main-queue block, as the helper-reinstall relaunch does, the app deadlocks — the controller's doc
   comment says why.
+- **After a failed load the store saves nothing until `resumeSaving()`** (UIFoundation `0.54.0` on):
+  `SettingsAccess` calls it once it has moved the unreadable file aside, after a failed load and in
+  `flushSynchronously()`, for a file broken while the app runs. From `0.56.0` on the store also follows changes others make to the
+  file, taking the whole file as it finds it: `Settings` declares no property table to merge by, so with two
+  instances on one file — a Debug and a Debug-arm64e build — a change this one has not written yet gives way
+  to what the other saved.
 - The iOS-family apps load and flush through a controller of their own: `RuntimeViewerUsingUIKit/AGENTS.md`.
 - SwiftUI pages use the local `AppSettings` typealias, which specializes
   `UIFoundationSettings.AppSettings` for RuntimeViewer's schema. The settings window passes
   `sidebarIconSize: 15` through the top-level `SettingsConfiguration` (the pre-migration glyph size) and
   restores its own frame: do not add a `center()` call, which would discard the position the user chose.
+  Each of its pages passes `tint: .primary`: a glyph without a colour takes the sidebar's accent colour.
 - Keep the persisted location compatible with existing releases:
   `~/Library/Application Support/RuntimeViewer[-Debug]/settings.json` on macOS, the same path inside the
   app container's `Library/Application Support` on iOS and visionOS.
@@ -687,19 +792,22 @@ When adding new features, you **MUST** follow these rules:
    format, so never renumber or reuse one — and build its static from that case, never from
    `init(rawValue:)`. `RuntimeObjectScope.Property.rows(filtering:)` switches over `Flag`
    exhaustively, so the build fails until the flag has a row: a new `Property` case, with its title
-   and tooltip in `SidebarRuntimeObjectScopeViewController`, or an existing case when the flag is
+   and tooltip in `RuntimeObjectScope+Titles.swift` (RuntimeViewerSettings; the scope popover and
+   Settings › Filter Scope both read them), or an existing case when the flag is
    another face of the same thing (`isSwiftClass` and `isObjCClass` share `bridgedSwiftClass`,
    `isSwiftProtocol` and `isObjCProtocol` share `bridgedSwiftProtocol`). A flag belongs to at least
    one row, and to more than one when two rows overlap: `isSwiftClass` and `isSwiftProtocol` are
    also in `swiftDefined`, which takes the Objective-C entries of Swift-defined classes and
    protocols and leaves their Swift entries alone. **A `Property` case's raw value is stored**: the
-   scope of every image is remembered per engine and image (`RuntimeObjectScopeMemory`, in
-   `AppDefaults.runtimeObjectScopesByEngineAndImagePath`), so never rename a raw value of
-   `Property` or `PropertyState` — a remembered scope would quietly drop that constraint.
+   global scope and what each image overrides of it are in `settings.json`
+   (`Settings.FilterScopeSettings`), so never rename a raw value of `Property` or `PropertyState` — a
+   stored scope would quietly drop that constraint. An object list is filtered by
+   `effectiveScope(forImageAt:engineKey:)` alone, and only the object list: the bookmark page takes no
+   scope, and a reveal suspends the page's scope without changing the settings.
    Background: `Documentations/Evolutions/0049-scope-filter-all-object-properties.md`, for
    `swiftDefined` `Documentations/Evolutions/0062-swift-defined-objc-protocol-mark-and-filter.md`,
    for the protocol pair `Documentations/Evolutions/0063-swift-declared-objc-protocols-in-swift-list.md`,
-   and for the memory `Documentations/Evolutions/0085-filter-scope-memory.md`.
+   and for the global scope and its overrides `Documentations/Evolutions/0143-filter-scope-global.md`.
 
 ## Injection commands
 
@@ -710,7 +818,7 @@ The five injection commands (`injectionCapability`, `processList`, `applicationI
 **Every process that serves a `RuntimeEngine` and links `RuntimeViewerInjection` must call
 `RuntimeInjection.install()` exactly once at its entry point, before any engine connects** —
 including the processes that cannot inject anything. The rule has no exceptions to reason about:
-*linked it ⇒ call it*. The twelve places that do, today:
+*linked it ⇒ call it*. The places that do, today:
 
 | Process | Where |
 |---------|-------|
@@ -722,7 +830,7 @@ including the processes that cannot inject anything. The rule has no exceptions 
 | Mac Catalyst helper | `ServicePluginEntry.launchCatalystHelper()` |
 | `runtime-viewer-cli` (both entry points) | `RuntimeViewerCommandLineMain.main()` |
 | iOS / visionOS / jailbroken iOS apps | `InjectionServiceRegistrar.registerIfAvailable()` |
-| Injected payload (`RuntimeViewerServer` / `RuntimeViewerMobileServer`) | `RuntimeViewerServer.main()` |
+| Injected payload (`RuntimeViewerServer` / `RuntimeViewerMobileServer` / `RuntimeViewerSimulatorServer`, one source folder) | `RuntimeViewerServer.main()` |
 
 The file service (`RuntimeViewerFileService`) makes both calls only because the service plugin
 it runs links both modules. Nothing asks it: an engine reading a file (`.file` source) answers the injection capability query and every cross-reference command itself, without
@@ -753,7 +861,10 @@ fails the same silent way: the engine has no handler, and a host cannot tell it 
 peer. A new process that serves an engine links both modules and makes both calls. The commands
 run in the process that serves the engine, because the scan reads that process's own images and
 the shared cache it maps: the local service answers for "My Mac", an injected payload for
-the process it was injected into.
+the process it was injected into. **In an open-source build the rule stands**: there `install()`
+registers nothing and every client method throws `RuntimeCrossReferenceError.unavailableInThisBuild`
+before dispatching, since a dropped command would leave the request waiting forever — so the call
+stays at every entry point, and code never branches on the build to skip it.
 
 ## Derived data
 
@@ -897,8 +1008,8 @@ the end of the file that logs to it. The line then goes to that os_log category,
 - Runtime engine: `RuntimeViewerCore/Sources/RuntimeViewerCore/Engine/RuntimeEngine.swift`
 - Engine manager: `RuntimeViewerPackages/Sources/RuntimeViewerEngineManagement/RuntimeEngineManager.swift`
 - Document state: `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/Document/DocumentState.swift`
-- Editor panes: the model in `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/`, the views
-  and their coordinator in `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/EditorArea/`
+- Editor panes: the model in the package IDEKit (`IDEKitCore/EditorArea/`), this app's side of it in
+  `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/EditorArea/`, the views and their coordinator in `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/EditorArea/`
 - ViewModels: `RuntimeViewerPackages/Sources/RuntimeViewerAppCore/`; the UI glue they are bound through: `RuntimeViewerPackages/Sources/RuntimeViewerAppUI/`
 - MCP document provider: `RuntimeViewerUsingAppKit/RuntimeViewerUsingAppKit/App/AppMCPBridgeDocumentProvider.swift`
 - MCP server: `RuntimeViewerMCP/Sources/RuntimeViewerMCPBridge/`

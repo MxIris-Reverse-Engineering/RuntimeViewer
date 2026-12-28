@@ -65,7 +65,7 @@ struct RuntimeInterfaceCacheTests {
     func concurrentRequestsShareOneFetch() async throws {
         let fetchRecorder = FetchRecorder()
         let documentState = DocumentState()
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             try? await Task.sleep(for: .milliseconds(50))
             return RuntimeObjectInterface(object: object, interfaceString: "class CacheFixture {}")
@@ -102,7 +102,7 @@ struct RuntimeInterfaceCacheTests {
         let documentState = DocumentState()
         let clickedToken = makeRuntimeObject(named: "CacheFixtureClickedToken")
         let resolvedType = makeRuntimeObject(named: "CacheFixtureResolvedType")
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             return RuntimeObjectInterface(object: resolvedType, interfaceString: "class CacheFixture {}")
         }
@@ -132,7 +132,7 @@ struct RuntimeInterfaceCacheTests {
         let documentState = DocumentState()
         let clickedToken = makeRuntimeObject(named: "CacheFixtureRepeatToken")
         let resolvedType = makeRuntimeObject(named: "CacheFixtureRepeatType")
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             return RuntimeObjectInterface(object: resolvedType, interfaceString: "class CacheFixture {}")
         }
@@ -166,7 +166,7 @@ struct RuntimeInterfaceCacheTests {
         // Capacity 1 so one unrelated fetch evicts the forwarded entry,
         // which is what forces the token to be fetched again rather than
         // served through the redirect.
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState, capacity: 1) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState, capacity: 1) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             // The token's defining image is not indexed on the first ask,
             // so the engine forwards it; afterwards it answers with the
@@ -238,7 +238,7 @@ struct RuntimeInterfaceCacheTests {
         let documentState = DocumentState()
         let clickedToken = makeRuntimeObject(named: "CacheFixtureConvergedToken")
         let resolvedType = makeRuntimeObject(named: "CacheFixtureConvergedType")
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             if object == resolvedType {
                 // The display fetch: outlives the resolution fetch, then fails.
@@ -297,7 +297,7 @@ struct RuntimeInterfaceCacheTests {
     func nilResultIsNotCached() async throws {
         let fetchRecorder = FetchRecorder()
         let documentState = DocumentState()
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             return nil
         }
@@ -362,7 +362,7 @@ struct RuntimeInterfaceCacheTests {
         let fetchRecorder = FetchRecorder()
         let fetchLatch = AsyncLatch()
         let documentState = DocumentState()
-        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _ in
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, _ in
             fetchRecorder.recordFetch(of: object.name)
             await fetchLatch.wait()
             return RuntimeObjectInterface(object: object, interfaceString: "class CacheFixture {}")
@@ -414,6 +414,105 @@ struct RuntimeInterfaceCacheTests {
         #expect(fetchRecorder.totalFetchCount == 4)
     }
 
+    // MARK: - The engine it asks
+
+    /// A C record the image's C++ section claimed is answered with that C++
+    /// class only for a request that asks so — the content pane's link
+    /// resolution; one that opens it as a C object gets its C page (proposal
+    /// `cplusplus-records-from-objc-encodings`). The record is one the listing
+    /// with C++ objects leaves out of the C list, whichever it is, so the test
+    /// assumes no record's name; AppSupportUI is an image that has some.
+    @Test("the live fetch answers a claimed C struct with the C++ class only when asked to")
+    func liveFetchAnswersAClaimedCStructWithTheCPlusPlusClassOnlyWhenAsked() async throws {
+        let appSupportUIPath = "/System/Library/PrivateFrameworks/AppSupportUI.framework/Versions/A/AppSupportUI"
+        let engine = try await TestRuntimeEngine.makeConnected(engineID: "RuntimeInterfaceCacheTests.claimedRecord", loading: [appSupportUIPath])
+        defer { Task { await engine.stop() } }
+        // The C structs as a list without C++ objects shows them, then the
+        // listing that builds the C++ section and claims some of them.
+        let cStructs = try await engine.objects(in: appSupportUIPath).filter { $0.kind == .c(.struct) }
+        let cStructNamesListedWithCPlusPlusObjects = Set(
+            try await engine.objects(in: appSupportUIPath, includesCPlusPlusObjects: true)
+                .filter { $0.kind == .c(.struct) }
+                .map(\.name)
+        )
+        let cStruct = try #require(
+            cStructs.sorted().first { !cStructNamesListedWithCPlusPlusObjects.contains($0.name) },
+            "the listing with C++ objects claims none of AppSupportUI's C structs"
+        )
+        let documentState = DocumentState()
+        documentState.selectionRouter.trigger(.switchEngine(engine))
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState)
+
+        let openedAsCObject = try #require(try await interfaceCache.interface(for: cStruct, options: .init()))
+        let resolvedAsLink = try #require(try await interfaceCache.interface(for: cStruct, options: .init(), answersClaimedRecordsWithCPlusPlusClasses: true))
+
+        #expect(openedAsCObject.object.kind == .c(.struct))
+        #expect(resolvedAsLink.object.kind == .cPlusPlus(.class))
+    }
+
+    // MARK: - Requests answering claimed C records with C++ classes
+
+    /// A link resolution asks for a C record a C++ class claimed to be
+    /// answered with that class; Open Quickly, a bookmark or Find opening the
+    /// same record as a C object must keep getting its C page, and neither may
+    /// be answered from the other's entry (proposal
+    /// `cplusplus-records-from-objc-encodings`).
+    @Test("a request answering claimed C records with C++ classes is never answered from the C page, nor the C page from it")
+    func flaggedAndUnflaggedRequestsForACRecordAreCachedApart() async throws {
+        let fetchRecorder = FetchRecorder()
+        let documentState = DocumentState()
+        let cStruct = makeRuntimeObject(named: "CacheFixtureRecord", kind: .c(.struct))
+        let cPlusPlusClass = makeRuntimeObject(named: "CacheFixtureRecord", kind: .cPlusPlus(.class))
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, answersClaimedRecordsWithCPlusPlusClasses in
+            fetchRecorder.recordFetch(of: object.name)
+            // The engine's answer: the claiming class for a flagged request for the record.
+            let answeringObject = answersClaimedRecordsWithCPlusPlusClasses && object.kind == .c(.struct) ? cPlusPlusClass : object
+            return RuntimeObjectInterface(object: answeringObject, interfaceString: "struct CacheFixtureRecord {}")
+        }
+
+        // Opened as a C object first, then resolved as a link.
+        let openedAsCObject = try await interfaceCache.interface(for: cStruct, options: .init())
+        let resolvedAsLink = try await interfaceCache.interface(for: cStruct, options: .init(), answersClaimedRecordsWithCPlusPlusClasses: true)
+        #expect(openedAsCObject?.object.kind == .c(.struct))
+        #expect(resolvedAsLink?.object.kind == .cPlusPlus(.class))
+        #expect(fetchRecorder.totalFetchCount == 2)
+
+        // The resolution warmed the entry the pane showing the class reads, and
+        // each request finds its own answer again without asking the engine.
+        let shownAsCPlusPlusClass = try await interfaceCache.interface(for: cPlusPlusClass, options: .init())
+        let resolvedAgain = try await interfaceCache.interface(for: cStruct, options: .init(), answersClaimedRecordsWithCPlusPlusClasses: true)
+        let openedAgain = try await interfaceCache.interface(for: cStruct, options: .init())
+        #expect(shownAsCPlusPlusClass?.object.kind == .cPlusPlus(.class))
+        #expect(resolvedAgain?.object.kind == .cPlusPlus(.class))
+        #expect(openedAgain?.object.kind == .c(.struct))
+        #expect(fetchRecorder.totalFetchCount == 2)
+    }
+
+    /// The flag can change the answer for a C record and a C++ name only, so
+    /// a link to any other object reads the entry its page was shown from —
+    /// as it did before the flag existed — and the engine is not asked it.
+    @Test("a link to an object the flag cannot answer otherwise reads the entry the object's page stored")
+    func flaggedRequestForAnObjectTheFlagCannotChangeSharesTheEntry() async throws {
+        let fetchRecorder = FetchRecorder()
+        let documentState = DocumentState()
+        let swiftClass = makeRuntimeObject(named: "CacheFixtureAlpha")
+        let objectiveCClass = makeRuntimeObject(named: "CacheFixtureBravo", kind: .objc(.type(.class)))
+        let flagsAsked = FlagRecorder()
+        let interfaceCache = RuntimeInterfaceCache(documentState: documentState) { object, _, answersClaimedRecordsWithCPlusPlusClasses in
+            fetchRecorder.recordFetch(of: object.name)
+            flagsAsked.record(answersClaimedRecordsWithCPlusPlusClasses)
+            return RuntimeObjectInterface(object: object, interfaceString: "class CacheFixture {}")
+        }
+
+        _ = try await interfaceCache.interface(for: swiftClass, options: .init())
+        _ = try await interfaceCache.interface(for: swiftClass, options: .init(), answersClaimedRecordsWithCPlusPlusClasses: true)
+        _ = try await interfaceCache.interface(for: objectiveCClass, options: .init(), answersClaimedRecordsWithCPlusPlusClasses: true)
+        _ = try await interfaceCache.interface(for: objectiveCClass, options: .init())
+
+        #expect(fetchRecorder.totalFetchCount == 2)
+        #expect(flagsAsked.flags == [false, false], "the engine is asked with the flag only where it can matter")
+    }
+
     // MARK: - Fixtures
 
     private func makeCache(
@@ -421,7 +520,7 @@ struct RuntimeInterfaceCacheTests {
         capacity: Int = 16,
         fetchRecorder: FetchRecorder
     ) -> RuntimeInterfaceCache {
-        RuntimeInterfaceCache(documentState: documentState, capacity: capacity) { object, _ in
+        RuntimeInterfaceCache(documentState: documentState, capacity: capacity) { object, _, _ in
             if fetchRecorder.recordFetch(of: object.name) {
                 throw StubInterfaceFetchError()
             }
@@ -429,15 +528,30 @@ struct RuntimeInterfaceCacheTests {
         }
     }
 
-    private func makeRuntimeObject(named name: String) -> RuntimeObject {
+    private func makeRuntimeObject(named name: String, kind: RuntimeObjectKind = .swift(.type(.class))) -> RuntimeObject {
         RuntimeObject(
             name: "TestFramework.\(name)",
             displayName: "TestFramework.\(name)",
-            kind: .swift(.type(.class)),
+            kind: kind,
             imagePath: "/System/Library/Frameworks/TestFramework.framework/TestFramework",
             children: [],
             properties: []
         )
+    }
+
+    /// Thread-safe record of the `answersClaimedRecordsWithCPlusPlusClasses`
+    /// each fetch was asked with, in order.
+    private final class FlagRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storedFlags: [Bool] = []
+
+        var flags: [Bool] {
+            lock.withLock { storedFlags }
+        }
+
+        func record(_ flag: Bool) {
+            lock.withLock { storedFlags.append(flag) }
+        }
     }
 
     /// Thread-safe fetch recorder, counted per object name so eviction

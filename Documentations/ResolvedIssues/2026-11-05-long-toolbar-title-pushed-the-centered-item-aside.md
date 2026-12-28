@@ -5,6 +5,9 @@
 放在它里面，见「修复」。回归测试 `ToolbarCenteredItemTests`（`RuntimeViewerApplicationTests`）；`TitleToolbarItemOverflowTests`
 里量标题宽度的那条断言改为量标题容器
 **所属分支：** `next`（经 `feature/toolbar-centered-item-keeps-its-place`）
+**后续（2026-12-08）：** 本文的做法只在 Xcode 27 样式下保留。Xcode 26 样式里标题被压成省略号，用户改定为标题保住全文、
+胶囊先缩窄并让开、再由右侧按钮进 `»`（`TitleToolbarItem.prefersWholeText`），胶囊不再固定在正中。外层视图不设宽度上限的
+结构两种样式都留着。见 [`2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md`](2026-12-08-toolbar-title-squeezed-to-an-ellipsis.md)
 **Severity：** Minor —— 不丢功能，但选择器随标题长短左右移动，长标题时被推到右侧按钮组旁边
 **触发场景：** 用户反馈：Xcode 27 样式下选中 UIKitCore 里一个名字很长的类型，工具栏正中的运行时来源选择器被左侧的标题挤向右侧。
 选择器应当固定在中间、优先级最高，标题不能把它挤走。macOS 27.2

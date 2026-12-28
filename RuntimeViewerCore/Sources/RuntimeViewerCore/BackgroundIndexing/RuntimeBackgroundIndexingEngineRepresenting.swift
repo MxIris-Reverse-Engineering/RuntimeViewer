@@ -71,6 +71,22 @@ protocol RuntimeBackgroundIndexingEngineRepresenting: AnyObject, Sendable {
 
     /// A walk handed `imagePaths` to their owners' indexing.
     func recordHandedOverImages(_ imagePaths: [String]) async
+
+    /// Whether the process serving this engine can prepare images for search;
+    /// a search batch on an engine for which it is false runs as an index
+    /// batch. See `RuntimeEngine.preparesImagesForSearch`.
+    var preparesImagesForSearch: Bool { get }
+
+    /// Whether the image at `path` has a corpus under `transformer`, in memory
+    /// or in derived data — what a search walk leaves an image out by. `false`
+    /// without asking where the image's corpus cannot be prepared. See
+    /// `RuntimeEngine.isImageSearchable(path:transformer:)`.
+    func isImageSearchable(path: String, transformer: Transformer.Configuration) async throws -> Bool
+
+    /// What a search batch runs for each of its images in place of
+    /// `loadImageForBackgroundIndexing(at:)`. See
+    /// `RuntimeEngine.prepareImageForSearch(at:transformer:keepsIndex:)`.
+    func prepareImageForSearch(at path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async throws -> RuntimeSearchPreparationResult
 }
 
 extension RuntimeBackgroundIndexingEngineRepresenting {

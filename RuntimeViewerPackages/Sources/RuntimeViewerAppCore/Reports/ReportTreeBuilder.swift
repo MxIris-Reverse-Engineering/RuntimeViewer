@@ -1,5 +1,6 @@
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerCrossReferences
 
 /// Builds the Report navigator's tree one kind of work at a time, and keeps what does not change.
 ///
@@ -29,7 +30,7 @@ final class ReportTreeBuilder {
     private var finishedManualLoadNodes: [UUID: ReportNode] = [:]
 
     /// Nodes built since the builder was made — the regression seam for the reuse above, as
-    /// `StatefulOutlineView.expansionAutosavePersistCount` is one for its coalescing.
+    /// the like-named count in UIFoundation's `StatefulOutlineView` is one for its coalescing.
     private(set) var builtNodeCount = 0
 
     /// The Background Indexing category, or `nil` when it has nothing to show: a "Turned off in
@@ -155,7 +156,8 @@ final class ReportTreeBuilder {
     /// instead, so nothing stops working and there is no background work to report. The category
     /// row itself shows what the prepared images take in the engine's process and ejects them
     /// (`keptByteCount`, zero while the kind is off), and is there whenever they take anything —
-    /// prepared by a query too.
+    /// prepared by a query too. A build without cross references
+    /// (`RuntimeCrossReferences.isAvailable`) never has the category.
     func crossReferenceCategory(
         states: [String: CrossReferencePreparationState],
         followedImagePaths: Set<String>,
@@ -165,6 +167,10 @@ final class ReportTreeBuilder {
         keptByteCount: Int = 0
     ) -> ReportNode? {
         var usedIdentifiers: Set<ReportNodeIdentifier> = []
+        guard RuntimeCrossReferences.isAvailable else {
+            dropCellViewModels(of: .crossReferences, except: usedIdentifiers)
+            return nil
+        }
         var children: [ReportNode] = []
         if isEnabled, isUnsupportedByEngine {
             children.append(makeNode(.unsupportedByEngine(.crossReferences), usedIdentifiers: &usedIdentifiers) {

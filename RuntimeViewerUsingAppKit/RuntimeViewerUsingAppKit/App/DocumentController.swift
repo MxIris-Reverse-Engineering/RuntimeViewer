@@ -1,5 +1,6 @@
 import AppKit
 import Dependencies
+import RuntimeViewerCore
 
 /// The app's document controller. A file that is not a RuntimeViewer document
 /// — a Mach-O file, a bundle, a folder, a dyld shared cache — opens in
@@ -19,8 +20,28 @@ final class DocumentController: NSDocumentController {
         _ = DocumentController()
     }
 
+    private static func openPanelMessage(
+        isKernelCacheAvailable: Bool = RuntimeKernelCache.isAvailable,
+        isExclaveKitAvailable: Bool = RuntimeExclaveKit.isAvailable
+    ) -> String {
+        var supportedItems = [
+            "a Mach-O file",
+            "an app or framework bundle",
+            "a folder",
+            "a dyld shared cache",
+        ]
+        if isKernelCacheAvailable {
+            supportedItems.append("a kernelcache")
+        }
+        if isExclaveKitAvailable {
+            supportedItems.append("an ExclaveCore bundle")
+        }
+        let lastItem = supportedItems.removeLast()
+        return "Choose \(supportedItems.joined(separator: ", ")), or \(lastItem) to read from disk."
+    }
+
     override func beginOpenPanel(_ openPanel: NSOpenPanel, forTypes inTypes: [String]?, completionHandler: @escaping (Int) -> Void) {
-        openPanel.message = "Choose a Mach-O file, an app or framework bundle, a folder, or a dyld shared cache to read from disk."
+        openPanel.message = Self.openPanelMessage()
         // A framework and a folder are directories to the panel, and an app
         // is read whole, never browsed into.
         openPanel.canChooseDirectories = true

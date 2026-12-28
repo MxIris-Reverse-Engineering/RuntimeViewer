@@ -19,8 +19,22 @@ private let contentTextSignposter = OSSignposter(
 )
 
 extension ContentInterface {
-    /// The text in `theme`'s fonts and colours. On macOS each link of `links` carries its target as
-    /// `.link`, which the `NSTextView` pane follows on a click; iOS shows no links, as it never did.
+    /// The text item tag every link of `links` carries in `attributedString(themedWith:)` on UIKit
+    /// (iOS 17, visionOS 1, Mac Catalyst 17; not tvOS, which has no text items).
+    public static let linkTextItemTag = "com.RuntimeViewer.runtimeObjectLink"
+
+    /// The text in `theme`'s fonts and colours, with each link of `links` marked for the platform's text
+    /// view.
+    ///
+    /// - On macOS each link carries its target as `.link`, which the `NSTextView` pane follows on a click.
+    /// - On UIKit (Mac Catalyst included, tvOS not) each link carries `.textItemTag` with
+    ///   `linkTextItemTag`, which makes the range a text item of a `UITextView`: the view hands a tap and
+    ///   a long press on it to its delegate's text item callbacks
+    ///   (`textView(_:primaryActionFor:defaultAction:)`, `textView(_:menuConfigurationFor:defaultMenu:)`)
+    ///   with the item's range, and the delegate looks the target up with
+    ///   `linkedRuntimeObject(at:)` at the range's UTF-16 location. The tag names no target, because a
+    ///   `UITextItem.Content.tag` is a string, and changes nothing of how the link looks: it keeps the
+    ///   theme's colour, with no underline.
     ///
     /// Safe off the main thread: `ResolvedTheme`'s colour and font lookups are tables computed when it
     /// is made, and the result is an immutable copy.
@@ -32,6 +46,12 @@ extension ContentInterface {
         attributedString.beginEditing()
         for link in links {
             attributedString.addAttribute(.link, value: link.target, range: link.range)
+        }
+        attributedString.endEditing()
+        #elseif canImport(UIKit) && !os(tvOS)
+        attributedString.beginEditing()
+        for link in links {
+            attributedString.addAttribute(.textItemTag, value: Self.linkTextItemTag, range: link.range)
         }
         attributedString.endEditing()
         #endif

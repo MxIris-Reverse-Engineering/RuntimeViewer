@@ -2,6 +2,9 @@ import Foundation
 import RuntimeViewerCore
 import RuntimeViewerCommunication
 @testable import RuntimeViewerCommandLineInterface
+#if os(macOS)
+@testable import RuntimeViewerEngineManagement
+#endif
 
 /// Engines that are never connected: enough for every lookup and rendering
 /// rule, which read `source`, `engineID`, `hostInfo` and `state` only.
@@ -15,6 +18,18 @@ enum TestEngines {
 
     static func catalyst(engineID: String = "engine.catalyst") -> RuntimeEngine {
         RuntimeEngine(source: .remote(name: "My Mac (Mac Catalyst)", identifier: .macCatalyst, role: .client), engineID: engineID, hostInfo: localHost)
+    }
+
+    static func driverKit(engineID: String = "engine.driverkit") -> RuntimeEngine {
+        RuntimeEngine(source: .driverKitCache, engineID: engineID, hostInfo: localHost)
+    }
+
+    static func kernel(engineID: String = "engine.kernel") -> RuntimeEngine {
+        RuntimeEngine(source: .kernelCache, engineID: engineID, hostInfo: localHost)
+    }
+
+    static func exclaveKit(engineID: String = "engine.exclavekit") -> RuntimeEngine {
+        RuntimeEngine(source: .exclaveKitCache, engineID: engineID, hostInfo: localHost)
     }
 
     static func attached(name: String, processIdentifier: Int32, isSandbox: Bool = false) -> RuntimeEngine {
@@ -64,13 +79,33 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
     private let lock = NSLock()
     private var snapshotStorage: SourceCatalogSnapshot
     private var terminatedStorage: [RuntimeEngine] = []
+    private var preparedStorage: [RuntimeEngine] = []
+    private var beganUsingStorage: [RuntimeEngine] = []
+    private var endedUsingStorage: [RuntimeEngine] = []
+    private let prepareHandler: (@MainActor @Sendable (RuntimeEngine) async throws -> RuntimeEngine)?
 
-    init(snapshot: SourceCatalogSnapshot = SourceCatalogSnapshot()) {
+    init(
+        snapshot: SourceCatalogSnapshot = SourceCatalogSnapshot(),
+        prepareHandler: (@MainActor @Sendable (RuntimeEngine) async throws -> RuntimeEngine)? = nil
+    ) {
         snapshotStorage = snapshot
+        self.prepareHandler = prepareHandler
     }
 
     var terminated: [RuntimeEngine] {
         lock.withLock { terminatedStorage }
+    }
+
+    var prepared: [RuntimeEngine] {
+        lock.withLock { preparedStorage }
+    }
+
+    var beganUsing: [RuntimeEngine] {
+        lock.withLock { beganUsingStorage }
+    }
+
+    var endedUsing: [RuntimeEngine] {
+        lock.withLock { endedUsingStorage }
     }
 
     func update(_ snapshot: SourceCatalogSnapshot) {
@@ -79,6 +114,29 @@ final class StaticSourceCatalog: SourceCatalog, @unchecked Sendable {
 
     func snapshot() -> SourceCatalogSnapshot {
         lock.withLock { snapshotStorage }
+    }
+
+    @MainActor
+    func prepare(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        lock.withLock { preparedStorage.append(engine) }
+        if let prepareHandler {
+            return try await prepareHandler(engine)
+        }
+        return engine
+    }
+
+    @MainActor
+    func beginUsing(_ engine: RuntimeEngine) async throws -> RuntimeEngine {
+        lock.withLock { beganUsingStorage.append(engine) }
+        if let prepareHandler {
+            return try await prepareHandler(engine)
+        }
+        return engine
+    }
+
+    @MainActor
+    func endUsing(_ engine: RuntimeEngine) {
+        lock.withLock { endedUsingStorage.append(engine) }
     }
 
     func terminate(_ engine: RuntimeEngine) {
@@ -193,3 +251,28 @@ final class ProgressCollector: @unchecked Sendable {
         lock.withLock { framesStorage.append(progress) }
     }
 }
+
+#if os(macOS)
+/// Factory for host-isolated `RuntimeEngineManager` instances in CLI tests so
+/// built-in on-demand system caches default to `.unavailable` and never depend
+/// on the test machine's Cryptex volumes.
+@MainActor
+enum TestEngineManagers {
+    static func makeIsolated(
+        configuration: RuntimeEngineManagerConfiguration = .application,
+        driverKitCacheLaunching: RuntimeEngineManager.DriverKitCacheLaunching = .unavailable,
+        kernelCacheLaunching: RuntimeEngineManager.KernelCacheLaunching = .unavailable,
+        exclaveKitCacheLaunching: RuntimeEngineManager.ExclaveKitCacheLaunching = .unavailable
+    ) -> RuntimeEngineManager {
+        RuntimeEngineManager(
+            configuration: configuration,
+            startupHandler: { _ in },
+            macCatalystLaunching: nil,
+            driverKitCacheLaunching: driverKitCacheLaunching,
+            kernelCacheLaunching: kernelCacheLaunching,
+            exclaveKitCacheLaunching: exclaveKitCacheLaunching,
+            sharedCacheEligibility: .unavailable
+        )
+    }
+}
+#endif

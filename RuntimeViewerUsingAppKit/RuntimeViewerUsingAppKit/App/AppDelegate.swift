@@ -51,6 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runtimeViewerIsARM64EVariant = true
         #endif
 
+        // Takes AppKit's AutoFill submenu, which offers to type a password into a
+        // class dump, out of the menus. Before `mainMenu` is assigned: AppKit
+        // reads the default this registers once, as it customizes the main menu,
+        // and caches the answer for the process, so from a lifecycle callback the
+        // call has no effect and nothing says so.
         SystemAutoFillMenuSuppression.install()
 
         // Before `NSApplication.run()`: the first document controller made

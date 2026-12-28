@@ -1,5 +1,6 @@
 import Foundation
 import RuntimeViewerCore
+import RuntimeViewerSettings
 import Testing
 @testable import RuntimeViewerAppCore
 

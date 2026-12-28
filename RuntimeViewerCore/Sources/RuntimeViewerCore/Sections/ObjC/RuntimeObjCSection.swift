@@ -5,11 +5,9 @@ import ObjCDeclarationRendering
 import ObjCDump
 import ObjCTypeDecodeKit
 import OrderedCollections
-private import RuntimeViewerObjC
 import Semantic
 import SwiftInspection
 import SwiftObjCInterop
-import Utilities
 import MetaCodable
 
 /// `ObjCGenerationOptions`, the ObjC interface indexer and the whole
@@ -34,23 +32,25 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
     private let machO: MachO
 
-    private let factory: RuntimeObjCSectionFactory<Reading>
+    /// Internal, not private: the corpus print in `RuntimeObjCSection+Corpus.swift`
+    /// asks it for the engine's field name harvest too.
+    nonisolated let factory: RuntimeObjCSectionFactory<Reading>
 
     /// Per-image Objective-C interface index: the parsed data store for this
     /// image (classes, protocols, categories, C struct/union definitions) plus
-    /// the inheritance and protocol-adoption reverse tables built alongside it.
+    /// the relationship table built alongside it.
     /// Constructed in `init` and populated by `objcIndexer.prepare()`;
     /// afterwards this section only *reads* it back to translate into
     /// `RuntimeViewerCore` domain types (`RuntimeObject`,
     /// `RuntimeObjectInterface`, `RuntimeMemberAddress`).
     ///
-    /// The relationship tables live in here rather than in a separate object
-    /// because that is what makes this the mirror image of
-    /// `RuntimeSwiftSection.indexer` — see Evolution 0008.
+    /// The index keeps records, not members: listing objects, the class
+    /// hierarchy and the relationships read the records, while an interface,
+    /// a corpus print and the member addresses parse the object when they
+    /// are asked for, reading the image as it is at that moment.
     ///
-    /// `nonisolated let` so `RuntimeRelationshipsResolver` can read its query
-    /// methods without an actor hop — `RuntimeObjCInterfaceIndexer` is
-    /// `Sendable` and protects its own state with its own locks.
+    /// `nonisolated let` so the factory can file its relationship table without
+    /// an actor hop — `RuntimeObjCInterfaceIndexer` is `Sendable`.
     nonisolated let objcIndexer: RuntimeObjCInterfaceIndexer<Reading>
 
     /// Bare names of the classes this image implements through SE-0436's
@@ -77,13 +77,24 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// lazy for the same reason: it costs a pass over the protocol list.
     private lazy var swiftDefinedProtocolNames: Set<String> = SwiftDefinedObjCProtocols.names(of: Reading.objcProtocolRecords(in: machO))
 
+    /// The resolution session this image's single prints share while they
+    /// keep coming — an export's, one request per object — released once they
+    /// stop. `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
+    /// prints classes, protocols and categories through it; a corpus build
+    /// brings its own session and never takes this one.
+    nonisolated let idleResolutionSession: RuntimeObjCIdleResolutionSession
+
     /// `imagePath` is the key the factory caches the section under, which the
     /// image itself cannot be asked for: a file's `imagePath` is its install
     /// name, and dyld's spelling of a loaded image's can differ from the
     /// canonical one.
-    init(imagePath: String, machO: MachO, factory: RuntimeObjCSectionFactory<Reading>, progressContinuation: LoadingEventContinuation? = nil) async throws {
+    ///
+    /// `idleResolutionSession` is what a test replaces to choose how long the
+    /// session outlives the last print.
+    init(imagePath: String, machO: MachO, factory: RuntimeObjCSectionFactory<Reading>, idleResolutionSession: RuntimeObjCIdleResolutionSession = RuntimeObjCIdleResolutionSession(), progressContinuation: LoadingEventContinuation? = nil) async throws {
         #log(.info, "Initializing ObjC section for image: \(imagePath, privacy: .public)")
         self.machO = machO
+        self.idleResolutionSession = idleResolutionSession
         self.typeIndexPlatformName = RuntimeTypeNames.platformName(of: machO)
         self.imagePath = imagePath
         self.factory = factory
@@ -92,7 +103,20 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
             imagePath: imagePath,
             progressContinuation: progressContinuation
         )
-        try await objcIndexer.prepare()
+        if Self.hasObjectiveCMetadataSections(in: machO) {
+            try await objcIndexer.prepare()
+        }
+    }
+
+    /// Whether `machO` contains any `__objc_*` section.
+    ///
+    /// Kernel images, kexts, and pure C/C++ binaries carry no Objective-C
+    /// metadata. Skipping `objcIndexer.prepare()` avoids walking an empty
+    /// export trie and avoids upstream `ObjCExportIndex` reading
+    /// `SegmentCommand64.virtualMemoryAddress` as a signed `Int`, which traps
+    /// on kernel-space 64-bit addresses (`0xFFFFFE00…`).
+    private static func hasObjectiveCMetadataSections(in machO: MachO) -> Bool {
+        machO.sections.contains { $0.sectionName.hasPrefix("__objc_") }
     }
 
     func allObjects() async throws -> [RuntimeObject] {
@@ -108,7 +132,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         }
 
         for className in objcIndexer.classNames {
-            let isSwiftStable = objcIndexer.classGroup(forName: className)?.objcClass.isSwiftStable ?? false
+            let isSwiftStable = objcIndexer.classRecord(forName: className)?.isSwiftStable ?? false
             results.append(.init(
                 name: className,
                 displayName: className,
@@ -138,6 +162,41 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         return results
     }
 
+    /// The structs and unions `allObjects()` lists, in its order, each with
+    /// the encodings' judgment of whether it is C++.
+    nonisolated func encodedRecords() -> [RuntimeObjCEncodedRecord] {
+        let indexer = objcIndexer.upstream
+        let structs = indexer.structNames.map { structName in
+            RuntimeObjCEncodedRecord(name: structName, kind: .struct, isCPlusPlusByEncoding: indexer.isCPlusPlusStruct(named: structName))
+        }
+        let unions = indexer.unionNames.map { unionName in
+            RuntimeObjCEncodedRecord(name: unionName, kind: .union, isCPlusPlusByEncoding: indexer.isCPlusPlusUnion(named: unionName))
+        }
+        return structs + unions
+    }
+
+    func dataMembers(of record: RuntimeObjCEncodedRecord, using options: ObjCGenerationOptions, transformer: Transformer.ObjCConfiguration) async -> SemanticString? {
+        let fieldNameIndex = await factory.fieldNameIndex()
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex)
+        let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
+        switch record.kind {
+        case .struct:
+            return builder.structMembers(
+                named: record.name,
+                options: options,
+                cTypeReplacements: cTypeReplacements,
+                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
+            )
+        case .union:
+            return builder.unionMembers(
+                named: record.name,
+                options: options,
+                cTypeReplacements: cTypeReplacements,
+                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
+            )
+        }
+    }
+
     /// With `marksCommentStructure` on, the builder also marks what each
     /// comment is, and the interface carries the structure separated from
     /// the print; the text is the same either way.
@@ -146,6 +205,15 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// header to say about Swift imports — `NS_REFINED_FOR_SWIFT` on a member
     /// Swift knows by another name (`RuntimeSwiftSection.objcSwiftImportNotes(forClassNamed:)`).
     /// The engine supplies them; they apply to a class only.
+    ///
+    /// A class, protocol or category is printed with the image's idle
+    /// resolution session (`idleResolutionSession`), so the prints of an
+    /// export, which arrive one request at a time, parse each superclass and
+    /// protocol once rather than once per object. The text is the same as
+    /// without a session, except that prints within the idle duration of one
+    /// another read a superclass as the first of them parsed it — see
+    /// `RuntimeObjCIdleResolutionSession` for what the Swift runtime may have
+    /// rewritten in between.
     func interface(for object: RuntimeObject, using options: ObjCGenerationOptions, transformer: Transformer.ObjCConfiguration, marksCommentStructure: Bool, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes()) async throws -> RuntimeObjectInterface {
         #log(.debug, "Generating interface for: \(object.name, privacy: .public)")
         let name = object.withImagePath(imagePath)
@@ -157,33 +225,53 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         // `ObjCInterfaceBuilder` consumes the library's indexer, so it takes
         // `upstream` rather than the wrapper. Mirrors `RuntimeSwiftSection`
         // handing `indexer.upstream` to `GenericSpecializer`.
-        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, marksCommentStructure: marksCommentStructure)
+        //
+        // A struct or union waits for the engine's field name harvest first,
+        // so its first print already borrows the names its own image lacks;
+        // a class, protocol or category never waits for it.
+        let fieldNameIndex: ObjCFieldNameIndex
+        switch name.kind {
+        case .c(.struct), .c(.union):
+            fieldNameIndex = await factory.fieldNameIndex()
+        default:
+            fieldNameIndex = ObjCFieldNameIndex()
+        }
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex, marksCommentStructure: marksCommentStructure)
         let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
 
         let interfaceString: SemanticString?
         switch name.kind {
         case .objc(.type(.class)):
-            interfaceString = builder.classInterface(
-                named: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
-                swiftImportNotes: swiftImportNotes
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.classInterface(
+                    named: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    swiftImportNotes: swiftImportNotes,
+                    session: session
+                )
+            }
         case .objc(.type(.protocol)):
-            interfaceString = builder.protocolInterface(
-                named: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.protocolInterface(
+                    named: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    session: session
+                )
+            }
         case .objc(.category(.class)):
-            interfaceString = builder.categoryInterface(
-                uniqueName: name.name,
-                options: options,
-                cTypeReplacements: cTypeReplacements,
-                ivarOffsetCommentBuilder: ivarOffsetCommentBuilder
-            )
+            interfaceString = idleResolutionSession.withSession { session in
+                builder.categoryInterface(
+                    uniqueName: name.name,
+                    options: options,
+                    cTypeReplacements: cTypeReplacements,
+                    ivarOffsetCommentBuilder: ivarOffsetCommentBuilder,
+                    session: session
+                )
+            }
         case .c(.struct):
             interfaceString = builder.structInterface(
                 named: name.name,
@@ -216,22 +304,36 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// The object's interface with everything any `ObjCGenerationOptions`
     /// could show, and what the switches decide marked with
     /// `VisibilityRegion`s — the Find corpus's form of it (see
-    /// `corpusPrint(for:transformer:)`). Projected with some options, it reads
-    /// as `interface(for:using:transformer:)` with them. C structs and unions
+    /// `corpusPrint(for:transformer:swiftImportNotes:resolutionSession:)`).
+    /// Projected with some options, it reads as
+    /// `interface(for:using:transformer:)` with them. C structs and unions
     /// have nothing to mark and print as usual. `nil` for an object this image
     /// does not have. `swiftImportNotes` must be the ones the display passes,
     /// or the projection would not read as what it shows.
-    nonisolated func markedInterface(for object: RuntimeObject, transformer: Transformer.ObjCConfiguration, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes()) -> SemanticString? {
+    ///
+    /// `resolutionSession` is the batch's, when the print is one of many: it
+    /// keeps the superclasses and protocols parsed for the next print. The
+    /// text is the same with or without one. Without one, the object is parsed
+    /// whole now: a corpus print never takes the image's idle session
+    /// (`idleResolutionSession`), which is for single prints.
+    ///
+    /// `fieldNameIndex` names the fields of a struct or union its image does
+    /// not name: for one, the engine's harvest (`RuntimeObjCSectionFactory.fieldNameIndex()`),
+    /// as `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
+    /// prints it, or the two would not read alike; for anything else, an
+    /// empty index. Required so that no caller prints a struct without
+    /// deciding.
+    nonisolated func markedInterface(for object: RuntimeObject, transformer: Transformer.ObjCConfiguration, swiftImportNotes: ObjCSwiftImportNotes = ObjCSwiftImportNotes(), resolutionSession: ObjCResolutionSession? = nil, fieldNameIndex: ObjCFieldNameIndex) -> SemanticString? {
         let name = object.withImagePath(imagePath)
-        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO)
+        let builder = ObjCInterfaceBuilder(indexer: objcIndexer.upstream, machO: machO, fieldNameIndex: fieldNameIndex)
         let (cTypeReplacements, ivarOffsetCommentBuilder) = Self.builderInputs(for: transformer)
         switch name.kind {
         case .objc(.type(.class)):
-            return builder.markedClassInterface(named: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder, swiftImportNotes: swiftImportNotes)
+            return builder.markedClassInterface(named: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder, swiftImportNotes: swiftImportNotes, session: resolutionSession)
         case .objc(.type(.protocol)):
-            return builder.markedProtocolInterface(named: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder)
+            return builder.markedProtocolInterface(named: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder, session: resolutionSession)
         case .objc(.category(.class)):
-            return builder.markedCategoryInterface(uniqueName: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder)
+            return builder.markedCategoryInterface(uniqueName: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder, session: resolutionSession)
         case .c(.struct):
             return builder.structInterface(named: name.name, cTypeReplacements: cTypeReplacements, ivarOffsetCommentBuilder: ivarOffsetCommentBuilder)
         case .c(.union):
@@ -242,8 +344,9 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     }
 
     /// What `ObjCInterfaceBuilder` takes from RuntimeViewer's transformer
-    /// settings: the C type spellings and the ivar offset comment.
-    private static func builderInputs(for transformer: Transformer.ObjCConfiguration) -> (cTypeReplacements: [ObjCPrimitiveTypePattern: String], ivarOffsetCommentBuilder: (@Sendable (Int) -> String)?) {
+    /// settings: the C type spellings and the ivar offset comment. Internal so
+    /// a test can print through the builder without any session.
+    static func builderInputs(for transformer: Transformer.ObjCConfiguration) -> (cTypeReplacements: [ObjCPrimitiveTypePattern: String], ivarOffsetCommentBuilder: (@Sendable (Int) -> String)?) {
         let cTypeReplacements = transformer.cType.isEnabled
             ? transformer.cType.replacements.reduce(into: [ObjCPrimitiveTypePattern: String]()) { result, pair in
                 guard let pattern = ObjCPrimitiveTypePattern(rawValue: pair.key.rawValue) else { return }
@@ -260,6 +363,11 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         return (cTypeReplacements, ivarOffsetCommentBuilder)
     }
 
+    /// The object is parsed now, without a resolution session: one object is
+    /// asked for at a time. Only the object's own members are read, but a
+    /// class is parsed with its whole superclass chain
+    /// (`classInfoChain(forName:)`, of which only the first entry is used),
+    /// since the index has no way to parse a class alone.
     func memberAddresses(for object: RuntimeObject, memberName: String?) async throws -> [RuntimeMemberAddress] {
         #log(.debug, "Getting member addresses for: \(object.name, privacy: .public)")
 
@@ -351,7 +459,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
         switch name.kind {
         case .objc(.type(.class)):
-            if let classGroup = objcIndexer.classGroup(forName: name.name), let classInfo = classGroup.info.first {
+            if let classInfo = objcIndexer.classInfoChain(forName: name.name)?.first {
                 result.append(contentsOf: collectMethods(classInfo.methods + classInfo.classMethods, typeName: classInfo.name))
                 result.append(contentsOf: collectPropertyAccessors(
                     properties: classInfo.properties + classInfo.classProperties,
@@ -360,7 +468,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
                 ))
             }
         case .objc(.type(.protocol)):
-            if let protocolInfo = objcIndexer.protocolGroup(forName: name.name)?.info {
+            if let protocolInfo = objcIndexer.protocolInfo(forName: name.name) {
                 let allMethods = protocolInfo.methods + protocolInfo.classMethods + protocolInfo.optionalMethods + protocolInfo.optionalClassMethods
                 result.append(contentsOf: collectMethods(allMethods, typeName: protocolInfo.name))
                 result.append(contentsOf: collectPropertyAccessors(
@@ -370,7 +478,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
                 ))
             }
         case .objc(.category(.class)):
-            if let categoryInfo = objcIndexer.categoryGroup(forName: name.name)?.info {
+            if let categoryInfo = objcIndexer.categoryInfo(forName: name.name) {
                 result.append(contentsOf: collectMethods(categoryInfo.methods + categoryInfo.classMethods, typeName: categoryInfo.uniqueName))
                 result.append(contentsOf: collectPropertyAccessors(
                     properties: categoryInfo.properties + categoryInfo.classProperties,
@@ -392,14 +500,14 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// render identically to the sidebar's regular ObjC class entries.
     /// Returns `nil` when the class is not in this section.
     func makeRuntimeObject(forClassName className: String) -> RuntimeObject? {
-        guard let classGroup = objcIndexer.classGroup(forName: className) else { return nil }
+        guard let classRecord = objcIndexer.classRecord(forName: className) else { return nil }
         return RuntimeObject(
             name: className,
             displayName: className,
             kind: .objc(.type(.class)),
             imagePath: imagePath,
             children: [],
-            properties: properties(forClassNamed: className, isSwiftStable: classGroup.objcClass.isSwiftStable)
+            properties: properties(forClassNamed: className, isSwiftStable: classRecord.isSwiftStable)
         )
     }
 
@@ -429,7 +537,7 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     /// engine to surface the *target* of an ObjC-protocol-conformers query.
     /// Mirrors the shape `allObjects()` emits, `.isSwiftProtocol` included.
     func makeRuntimeObject(forProtocolName protocolName: String) -> RuntimeObject? {
-        guard objcIndexer.protocolGroup(forName: protocolName) != nil else { return nil }
+        guard objcIndexer.protocolRecord(forName: protocolName) != nil else { return nil }
         return RuntimeObject(
             name: protocolName,
             displayName: protocolName,
@@ -442,18 +550,5 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
 
     private func properties(forProtocolNamed protocolName: String) -> RuntimeObject.Properties {
         swiftDefinedProtocolNames.contains(protocolName) ? [.isSwiftProtocol] : []
-    }
-
-    func classHierarchy(for object: RuntimeObject) async throws -> [String] {
-        #log(.debug, "Getting class hierarchy for: \(object.name, privacy: .public)")
-        guard case .objc(.type(.class)) = object.kind,
-              let classGroups = objcIndexer.classGroup(forName: object.name)
-        else {
-            #log(.debug, "No class hierarchy found")
-            return []
-        }
-        let hierarchy = classGroups.info.map(\.name)
-        #log(.debug, "Class hierarchy: \(hierarchy.count, privacy: .public) levels")
-        return hierarchy
     }
 }

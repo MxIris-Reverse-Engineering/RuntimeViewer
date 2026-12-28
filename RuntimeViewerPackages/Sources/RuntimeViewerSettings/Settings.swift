@@ -25,6 +25,10 @@ public final class Settings {
     @Default(GenerationOptionsSettings.default)
     public var generationOptions: GenerationOptionsSettings = .init()
 
+    /// The sidebar's Filter Scope, global and per image (proposal `filter-scope-global`).
+    @Default(FilterScopeSettings.default)
+    public var filterScope: FilterScopeSettings = .init()
+
     @Default(MCP.default)
     public var mcp: MCP = .init()
 
@@ -88,6 +92,7 @@ extension Settings: PersistentSettings {
         _ = notifications
         _ = transformer
         _ = generationOptions
+        _ = filterScope
         _ = mcp
         _ = indexing
         _ = search
@@ -109,7 +114,12 @@ extension Settings: PersistentSettings {
 @Loggable
 @dynamicMemberLookup
 public final class SettingsAccess {
-    fileprivate static let shared = SettingsAccess(store: Settings.store, settingsFileURL: Settings.settingsFileURL)
+    fileprivate static let shared = SettingsAccess(
+        store: Settings.store,
+        settingsFileURL: Settings.settingsFileURL,
+        legacyFilterScopesFileURL: URL.applicationSupportDirectory
+            .appending(path: "AppStorage/runtimeObjectScopesByEngineAndImagePath.json")
+    )
 
     private let store: SettingsStore<Settings>
 
@@ -121,10 +131,20 @@ public final class SettingsAccess {
     /// for a store that keeps them elsewhere, such as in memory.
     private let settingsFileURL: URL?
 
-    init(store: SettingsStore<Settings>, legacyUserDefaults: UserDefaults = .standard, settingsFileURL: URL? = nil) {
+    /// The file earlier builds kept each image's Filter Scope in, which `load()` turns into image
+    /// overrides once; `nil` for no such file.
+    private let legacyFilterScopesFileURL: URL?
+
+    init(
+        store: SettingsStore<Settings>,
+        legacyUserDefaults: UserDefaults = .standard,
+        settingsFileURL: URL? = nil,
+        legacyFilterScopesFileURL: URL? = nil
+    ) {
         self.store = store
         self.legacyUserDefaults = legacyUserDefaults
         self.settingsFileURL = settingsFileURL
+        self.legacyFilterScopesFileURL = legacyFilterScopesFileURL
     }
 
     /// Whether the last ``load()`` or ``loadSynchronously()`` found stored
@@ -180,8 +200,12 @@ public final class SettingsAccess {
 
     /// Renames a settings file that did not decode aside, `settings.corrupted-<time>.json` beside
     /// it, before anything is saved over it (CA.38 of the 2026-12-04 codebase audit). The store goes
-    /// on with the defaults and leaves the file alone, but the app saves the defaults as it quits —
-    /// over the only copy of the user's settings, which a later build or a person could still read.
+    /// on with the defaults and saves nothing while it holds a file it cannot read, the only copy of
+    /// the user's settings, which a later build or a person could still read. Once the file is aside
+    /// there is nothing left to protect, and saving has to go on at once: left to the store, it
+    /// resumes when its file watching reports the file gone, and what is changed before that, or the
+    /// app quitting, saves nothing. A file that cannot be moved keeps saving off, until
+    /// `flushSynchronously()` has another try.
     /// Named as `ResilientFileStorage` names the files of `AppDefaults` it cannot read, and never
     /// over an earlier one.
     private func keepUnreadableSettingsFile() {
@@ -196,6 +220,7 @@ public final class SettingsAccess {
         }
         do {
             try FileManager.default.moveItem(at: settingsFileURL, to: keptFileURL)
+            store.resumeSaving()
             #log(.error, "Kept the unreadable settings as \(keptFileURL.path, privacy: .public)")
         } catch {
             #log(.error, "Could not keep the unreadable settings aside: \(error, privacy: .public)")
@@ -214,6 +239,49 @@ public final class SettingsAccess {
         migrateLegacyThemeProfileIfNeeded()
         migrateResidentLimitDefaultsIfNeeded()
         migrateLegacyGenerationOptionsIfNeeded()
+        migrateLegacyFilterScopesIfNeeded()
+    }
+
+    /// Turns the Filter Scope earlier builds kept for each image, in a file of
+    /// `AppDefaults` (`[engine key: [image path: scope]]`), into the image's override, once
+    /// (proposal `filter-scope-global`).
+    ///
+    /// Such a scope holds only what differs from the empty one, which the global scope starts out
+    /// as, so each list stays filtered as it was. Tried once for each settings file, whatever comes
+    /// of it; an image that has an override already keeps it. The file stays: a build from before
+    /// still finds its scopes after a downgrade, and the Debug builds, which have settings of their
+    /// own but shared this file with the released one, migrate it for themselves.
+    private func migrateLegacyFilterScopesIfNeeded() {
+        guard let legacyFilterScopesFileURL, !store.value.filterScope.hasMigratedLegacyScopes else { return }
+        defer { store.value.filterScope.hasMigratedLegacyScopes = true }
+
+        guard let legacyData = try? Data(contentsOf: legacyFilterScopesFileURL) else { return }
+        guard let storedScopesByEngineKey = (try? JSONSerialization.jsonObject(with: legacyData)) as? [String: Any] else {
+            #log(.error, "The Filter Scopes stored in \(legacyFilterScopesFileURL.path, privacy: .public) no longer decode; every image follows the global one")
+            return
+        }
+        var filterScope = store.value.filterScope
+        let previousOverrideCount = filterScope.imageOverrides.count
+        for (engineKey, storedScopes) in storedScopesByEngineKey.sorted(by: { $0.key < $1.key }) {
+            guard let storedScopesByImagePath = storedScopes as? [String: Any] else { continue }
+            let engine = Settings.Indexing.EngineReference(namedAfterKey: engineKey)
+            for (imagePath, storedScope) in storedScopesByImagePath.sorted(by: { $0.key < $1.key }) {
+                guard filterScope.override(forImageAt: imagePath, engineKey: engineKey) == nil else { continue }
+                // One by one, so that a scope that does not decode costs its own image only.
+                guard let scopeObject = storedScope as? [String: Any],
+                      let scopeData = try? JSONSerialization.data(withJSONObject: scopeObject),
+                      let scope = try? JSONDecoder().decode(RuntimeObjectScope.self, from: scopeData)
+                else {
+                    #log(.error, "Dropped the Filter Scope of \(imagePath, privacy: .public), which no longer decodes")
+                    continue
+                }
+                filterScope.updateOverride(forImageAt: imagePath, engine: engine) { $0 = scope }
+            }
+        }
+        let migratedImageCount = filterScope.imageOverrides.count - previousOverrideCount
+        guard migratedImageCount > 0 else { return }
+        store.value.filterScope = filterScope
+        #log(.info, "Turned the Filter Scopes of \(migratedImageCount, privacy: .public) images into overrides of the global one")
     }
 
     /// Moves the Generation Options earlier builds kept in user defaults, under `generationOptions`
@@ -256,13 +324,24 @@ public final class SettingsAccess {
     /// helper-reinstall relaunch does exactly that — AppKit's nested
     /// wait-for-reply run loop cannot drain the main queue, so the reply
     /// never arrives and the app can only be force-quit.
+    ///
+    /// The store writes nothing over a file it cannot read, one someone broke
+    /// by hand while the app runs included. That file is moved aside here, as
+    /// one unreadable at launch is, so that the settings of this session are
+    /// saved: left where it is, it would lose them, and the next launch would
+    /// start from the defaults.
     public func flushSynchronously() {
         do {
             // Resolves to the store's synchronous save() overload — this
             // method is not async, so the compiler cannot pick the async one.
-            try store.save()
+            do {
+                try store.save()
+            } catch SettingsStore<Settings>.SaveError.storedDataNotLoaded {
+                keepUnreadableSettingsFile()
+                try store.save()
+            }
         } catch {
-            #log(.debug, "Failed to flush settings: \(error, privacy: .public)")
+            #log(.error, "Failed to flush settings: \(error, privacy: .public)")
         }
     }
 

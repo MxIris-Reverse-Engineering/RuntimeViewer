@@ -96,4 +96,37 @@ struct InjectionTargetLocationTests {
         )
         #expect(!engine(for: source).injectionTargetsRunOnThisMachine)
     }
+
+    @Test("The DriverKit shared cache has no processes to inject into")
+    func driverKitCacheCannotInject() async {
+        let driverKitEngine = engine(for: .driverKitCache)
+        #expect(!driverKitEngine.injectionTargetsRunOnThisMachine)
+        let availability = await driverKitEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .driverKitCache, got \(availability)")
+            return
+        }
+    }
+
+    @Test("The kernelcache has no processes to inject into")
+    func kernelCacheCannotInject() async {
+        let kernelEngine = engine(for: .kernelCache)
+        #expect(!kernelEngine.injectionTargetsRunOnThisMachine)
+        let availability = await kernelEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .kernelCache, got \(availability)")
+            return
+        }
+    }
+
+    @Test("The ExclaveKit shared cache has no processes to inject into")
+    func exclaveKitCacheCannotInject() async {
+        let exclaveKitEngine = engine(for: .exclaveKitCache)
+        #expect(!exclaveKitEngine.injectionTargetsRunOnThisMachine)
+        let availability = await exclaveKitEngine.injectionAvailability()
+        guard case .unsupported = availability else {
+            Issue.record("expected .unsupported for .exclaveKitCache, got \(availability)")
+            return
+        }
+    }
 }

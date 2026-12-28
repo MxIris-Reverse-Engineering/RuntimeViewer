@@ -14,8 +14,9 @@ import MachOKit
 ///   Swift package's `.build` holds its products.
 /// - A file smaller than a page is skipped unread: a linked image holds at
 ///   least one whole page of `__TEXT`.
-/// - Of the rest, only the images dyld loads are kept: executables, dynamic
-///   libraries and bundles. An object file (`MH_OBJECT`) holds pointers no
+/// - Of the rest, only linked images are kept: the executables, dynamic
+///   libraries and bundles dyld loads, and the kernel extensions
+///   (`MH_KEXT_BUNDLE`) the kernel does. An object file (`MH_OBJECT`) holds pointers no
 ///   linker has relocated yet, and the DWARF file of a dSYM (`MH_DSYM`) holds
 ///   no code, so neither can be read for its classes.
 /// - A directory the walk cannot read is left out rather than ending it.
@@ -121,8 +122,8 @@ enum RuntimeDirectoryImageScanner {
     /// linked image is smaller.
     private static let smallestImageSize = 4096
 
-    /// The kinds of image dyld loads.
-    private static let loadableFileTypes: Set<FileType> = [.execute, .dylib, .bundle]
+    /// The kinds of image dyld loads, and the one a `.kext` bundle holds.
+    private static let loadableFileTypes: Set<FileType> = [.execute, .dylib, .bundle, .kextBundle]
 
     private static func isCandidate(_ fileURL: URL) -> Bool {
         guard let values = try? fileURL.resourceValues(forKeys: Set(resourceKeys)) else { return false }
@@ -131,8 +132,8 @@ enum RuntimeDirectoryImageScanner {
             && (values.fileSize ?? 0) >= smallestImageSize
     }
 
-    /// The image at `fileURL` and the file opened, or `nil` when it is no
-    /// image dyld loads. The magic is read first, so that a file that is no
+    /// The image at `fileURL` and the file opened, or `nil` when it is none of
+    /// `loadableFileTypes`. The magic is read first, so that a file that is no
     /// Mach-O is never mapped.
     private static func image(at fileURL: URL) -> (image: Image, machOFile: MachOFile)? {
         guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else { return nil }

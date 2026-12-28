@@ -97,23 +97,20 @@ struct SidebarCellAppearanceTests {
     }
 }
 
-/// Counts `$appearance` relay emissions on a single cell view model.
-/// `@RxObserved` is backed by a `BehaviorRelay`, so emissions land
-/// synchronously and the counts asserted above are exact.
+/// Counts the appearances a cell view model publishes, observing it as the cell showing it would
+/// (`appearanceObserver`). Publishing tells the observer synchronously, so the counts asserted
+/// above are exact.
 @MainActor
 private final class AppearanceEmissionCounter {
     private(set) var emissionCount = 0
 
-    private let disposeBag = DisposeBag()
-
     init(observing cellViewModel: SidebarRuntimeObjectCellViewModel) {
-        cellViewModel.$appearance
-            .skip(1) // BehaviorRelay replays the current appearance on subscribe
-            .subscribeOnNext { [weak self] _ in
+        cellViewModel.appearanceObserver.observe(by: self) { [weak self] _ in
+            MainActor.assumeIsolated {
                 guard let self else { return }
-                emissionCount += 1
+                self.emissionCount += 1
             }
-            .disposed(by: disposeBag)
+        }
     }
 
     func reset() {

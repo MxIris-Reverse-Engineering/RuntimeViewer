@@ -48,11 +48,17 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         imagePath: String,
     )
 
+    /// Cross-image aggregate for generic specialization: every per-image
+    /// indexer registers here. It parses no image of its own.
     let indexer: RuntimeSwiftInterfaceIndexer<Reading>
+
+    /// The engine's relationship graph, which holds the Swift table of every
+    /// image with a section here: filed when the section is registered, taken
+    /// out when it is dropped.
+    let relationshipGraphStore: RuntimeRelationshipGraphStore
 
     /// Where the images behind the sections come from.
     let catalog: any RuntimeImageCatalog<Reading>
-
 
     private var sections: [String: RuntimeSwiftSection<Reading>] = [:]
 
@@ -66,30 +72,36 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
     /// `indexer.allAllTypeDefinitions` (which re-mangled every typeName on
     /// every inner-request fetch) with an O(1) dictionary lookup.
     ///
-    /// First-write-wins, mirroring `allAllTypeDefinitions`'s `result.merge(... { current, _ in current })`
-    /// merge strategy: when stdlib types appear in multiple loaded
-    /// dylibs (e.g. interposed builds), the section that registered first
-    /// owns the canonical entry.
-    private var indexedTypeByCandidateID: [String: IndexedTypeEntry] = [:]
+    /// The section that registered first owns the canonical entry, mirroring
+    /// `allAllTypeDefinitions`'s `result.merge(... { current, _ in current })`
+    /// merge strategy: stdlib types appear in multiple loaded dylibs (e.g.
+    /// interposed builds), and a type imported from C in every image that uses
+    /// it. When that section goes, the next one that defines the type takes
+    /// over; see `RuntimeDefiningImageTable`.
+    private var indexedTypesByCandidateID = RuntimeDefiningImageTable<IndexedTypeEntry>(imagePath: { $0.imagePath })
 
     /// Cross-image protocol mangled name → defining image, kept separate from
-    /// `indexedTypeByCandidateID` so a protocol candidate never masks a
+    /// `indexedTypesByCandidateID` so a protocol candidate never masks a
     /// nominal-type candidate consumed by generic specialization. Same
-    /// first-write-wins, per-image-eviction lifecycle as the type table.
-    private var indexedProtocolByCandidateID: [String: IndexedProtocolEntry] = [:]
+    /// lifecycle as the type table.
+    private var indexedProtocolsByCandidateID = RuntimeDefiningImageTable<IndexedProtocolEntry>(imagePath: { $0.imagePath })
 
     /// The runtime name of an Objective-C protocol → the image that declares
     /// it as an `@objc` protocol in Swift, populated as each section
     /// registers, keyed like `sections`. The copy another image holds of such
     /// a protocol finds its Swift face through it
-    /// (`RuntimeEngine.counterpart(for:)`). First write wins, and an image's
-    /// entries leave with its section, as in the candidate tables.
-    private var declaringImagePathByObjCProtocolName: [String: String] = [:]
+    /// (`RuntimeEngine.counterpart(for:)`). Same lifecycle as the candidate
+    /// tables; an entry is the image's path, which is all there is to know.
+    private var declaringImagePathsByObjCProtocolName = RuntimeDefiningImageTable<String>(imagePath: { $0 })
 
     /// `placeholderImage` stands behind the aggregate indexer, which parses no
     /// image of its own; any image of the catalog will do.
-    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO) {
+    ///
+    /// `relationshipGraphStore` is the one the engine's Objective-C factory and
+    /// relationship resolvers are given too.
+    init(catalog: any RuntimeImageCatalog<Reading>, placeholderImage: MachO, relationshipGraphStore: RuntimeRelationshipGraphStore) {
         self.catalog = catalog
+        self.relationshipGraphStore = relationshipGraphStore
         // The aggregate is never prepared, so it never resolves a dependency
         // closure; it gets what no image's dependencies are looked for in.
         self.indexer = RuntimeSwiftInterfaceIndexer<Reading>(
@@ -123,8 +135,7 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
 
     /// Every image path with a cached `RuntimeSwiftSection` — the canonical
     /// (dyld-patched) keys under which `section(for:)` registered them.
-    /// See `RuntimeObjCSectionFactory.cachedImagePaths`; the resolver
-    /// intersects the two to obtain every fully-indexed image.
+    /// See `RuntimeObjCSectionFactory.cachedImagePaths`.
     var cachedImagePaths: Set<String> {
         Set(sections.keys)
     }
@@ -135,27 +146,27 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
     /// — typically a candidate from an image that was unloaded between
     /// request and selection.
     func indexedType(forCandidateID candidateID: String) -> IndexedTypeEntry? {
-        indexedTypeByCandidateID[candidateID]
+        indexedTypesByCandidateID[candidateID]
     }
 
     /// O(1) lookup of the protocol backing a mangled protocol-name string.
     /// Returns `nil` when the protocol's defining image is not indexed.
     func indexedProtocol(forCandidateID candidateID: String) -> IndexedProtocolEntry? {
-        indexedProtocolByCandidateID[candidateID]
+        indexedProtocolsByCandidateID[candidateID]
     }
 
     /// The image that declares the `@objc` protocol an Objective-C protocol
     /// record of `runtimeName` belongs to, among the images indexed right now.
     func imagePath(declaringObjCProtocolNamed runtimeName: String) -> String? {
-        declaringImagePathByObjCProtocolName[runtimeName]
+        declaringImagePathsByObjCProtocolName[runtimeName]
     }
 
     func imagePath(definingTypeWithCandidateID candidateID: String) -> String? {
-        indexedTypeByCandidateID[candidateID]?.imagePath
+        indexedTypesByCandidateID[candidateID]?.imagePath
     }
 
     func imagePath(definingProtocolWithCandidateID candidateID: String) -> String? {
-        indexedProtocolByCandidateID[candidateID]?.imagePath
+        indexedProtocolsByCandidateID[candidateID]?.imagePath
     }
 
     func section(for imagePath: String, progressContinuation: LoadingEventContinuation?) async throws -> (isExisted: Bool, section: RuntimeSwiftSection<Reading>) {
@@ -212,10 +223,31 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
     private func registerBuiltSection(_ section: RuntimeSwiftSection<Reading>, for imagePath: String) async {
         sections[imagePath] = section
         sectionBuilds[imagePath] = nil
+        // Before the first suspension, so that a removal arriving in one finds
+        // the table and takes it out.
+        let relationshipTable = section.indexer.relationshipTable
+        if let relationshipTable {
+            relationshipGraphStore.insert(relationshipTable)
+        }
         await section.setupForFactory(self)
-        await registerCandidateIDs(from: section)
-        for runtimeName in await section.objcProtocolRuntimeNames() where declaringImagePathByObjCProtocolName[runtimeName] == nil {
-            declaringImagePathByObjCProtocolName[runtimeName] = imagePath
+        let indexedTypes = await section.candidateIDMapping()
+        let indexedProtocols = await section.protocolCandidateIDMapping()
+        // The image can lose its section while the section is asked: its names
+        // must not go into the tables after its entries were taken out, where
+        // they would stand for an image that is no longer indexed.
+        guard sections[imagePath] === section else {
+            indexer.removeSubIndexer(section.indexer)
+            #log(.debug, "Swift section removed while it was being registered")
+            return
+        }
+        for (candidateID, indexedType) in indexedTypes {
+            indexedTypesByCandidateID.register(indexedType, for: candidateID)
+        }
+        for (candidateID, indexedProtocol) in indexedProtocols {
+            indexedProtocolsByCandidateID.register(indexedProtocol, for: candidateID)
+        }
+        for runtimeName in relationshipTable?.objcProtocolNames ?? [] {
+            declaringImagePathsByObjCProtocolName.register(imagePath, for: runtimeName)
         }
         #log(.debug, "Swift section created and cached")
     }
@@ -224,58 +256,42 @@ actor RuntimeSwiftSectionFactory<Reading: RuntimeImageReading>: RuntimeSwiftSect
         sectionBuilds[imagePath] = nil
     }
 
-    /// Drop an image's section, detaching its indexer from the aggregate first.
+    /// Drop an image's section, detaching its indexer from the aggregate and
+    /// taking its table out of the relationship graph.
     ///
     /// The detach is what actually frees memory: `indexer` outlives every
     /// section, so dropping the `sections` entry alone leaves the image's whole
     /// declaration graph reachable through `indexer.subIndexers`. See
-    /// `RuntimeSwiftInterfaceIndexer.removeSubIndexer(_:)`.
+    /// `RuntimeSwiftInterfaceIndexer.removeSubIndexer(_:)`. The graph outlives
+    /// the section too.
     func removeSection(for imagePath: String) {
         if let section = sections.removeValue(forKey: imagePath) {
             indexer.removeSubIndexer(section.indexer)
         }
-        // Drop any mangledID entries originating from this image so a
-        // subsequent `addSubIndexer`-driven re-register can repopulate them.
-        indexedTypeByCandidateID = indexedTypeByCandidateID.filter { _, value in
-            value.imagePath != imagePath
-        }
-        indexedProtocolByCandidateID = indexedProtocolByCandidateID.filter { _, value in
-            value.imagePath != imagePath
-        }
-        declaringImagePathByObjCProtocolName = declaringImagePathByObjCProtocolName.filter { _, declaringImagePath in
-            declaringImagePath != imagePath
-        }
+        relationshipGraphStore.removeSwiftTable(forImagePath: imagePath)
+        // The names this image stood for go to the next image still indexed
+        // that defines them.
+        indexedTypesByCandidateID.removeEntries(ofImageAt: imagePath)
+        indexedProtocolsByCandidateID.removeEntries(ofImageAt: imagePath)
+        declaringImagePathsByObjCProtocolName.removeEntries(ofImageAt: imagePath)
     }
 
     func removeAllSections() {
-        for section in sections.values {
+        for (imagePath, section) in sections {
             indexer.removeSubIndexer(section.indexer)
+            relationshipGraphStore.removeSwiftTable(forImagePath: imagePath)
         }
         sections.removeAll()
-        indexedTypeByCandidateID.removeAll()
-        indexedProtocolByCandidateID.removeAll()
-        declaringImagePathByObjCProtocolName.removeAll()
-    }
-
-    private func registerCandidateIDs(from section: RuntimeSwiftSection<Reading>) async {
-        let mapping = await section.candidateIDMapping()
-        for (id, value) in mapping {
-            if indexedTypeByCandidateID[id] == nil {
-                indexedTypeByCandidateID[id] = value
-            }
-        }
-        let protocolMapping = await section.protocolCandidateIDMapping()
-        for (id, value) in protocolMapping {
-            if indexedProtocolByCandidateID[id] == nil {
-                indexedProtocolByCandidateID[id] = value
-            }
-        }
+        indexedTypesByCandidateID.removeAll()
+        indexedProtocolsByCandidateID.removeAll()
+        declaringImagePathsByObjCProtocolName.removeAll()
     }
 }
 
 extension RuntimeSwiftSectionFactory where Reading == RuntimeLoadedImageReading {
-    /// The factory over the images dyld loaded into this process.
+    /// A factory over the images dyld loaded into this process, on its own:
+    /// with a relationship graph no other factory files tables in.
     init() {
-        self.init(catalog: RuntimeProcessImageCatalog(), placeholderImage: .current())
+        self.init(catalog: RuntimeProcessImageCatalog(), placeholderImage: .current(), relationshipGraphStore: RuntimeRelationshipGraphStore())
     }
 }

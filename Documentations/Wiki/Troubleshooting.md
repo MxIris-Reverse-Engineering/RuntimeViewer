@@ -15,6 +15,16 @@ what to do, and links to the page that explains the feature. If your problem is 
 settings again; the kept file is there if you want to report the problem. See
 [Settings Reference](Settings-Reference).
 
+### A `settings.corrupted-….json` File Appeared but Your Settings Are Fine
+
+*Why:* The settings file was changed by hand while Runtime Viewer was running, into something it
+cannot read. Runtime Viewer stops saving over such a file, and when it quits it keeps the broken file
+under that name and saves the settings it was using.
+
+*What to do:* Nothing, unless you want your edit back: correct it and put it in `settings.json`. A
+settings file you change into something Runtime Viewer can read takes effect right away, without
+restarting it.
+
 ### Checking for Updates Fails
 
 *Why:* The update feed could not be reached or read.
@@ -178,20 +188,23 @@ on an image page the button is **Try Again**. See
 
 ### An Object Is Missing from the Object List
 
-*Why:* The filter field or the **Filter Scope** hides it. While a scope is set, its button is drawn in
-the accent color.
+*Why:* The filter field or the **Filter Scope** hides it, either the image's own scope or the global
+one. While a scope narrows the list, its button is drawn in the accent color.
 
-*What to do:* Clear the filter field, and click **Reset** in the **Filter Scope** popover. With the
-object open in an editor tab, **Navigate › Reveal in Sidebar Navigator** clears both for you, as long
-as the sidebar has the object's image open. See
+*What to do:* Clear the filter field, and open the **Filter Scope** popover: check the kinds that are
+unchecked and set the properties back to **Any**. That changes this image alone; the global scope is in
+**Settings › Filter Scope**. With the object open in an editor tab, **Navigate › Reveal in Sidebar
+Navigator** clears the field and pauses the scope for you, as long as the sidebar has the object's
+image open. See
 [Filtering a List](Browsing-Images-and-Objects#filtering-a-list).
 
-### Double-Clicking a Folder Pauses the App
+### Expanding a Folder Pauses the App
 
-*Why:* A double-click expands every folder inside, and a very large folder, such as the dyld shared
-cache, takes a moment.
+*Why:* Option-clicking a folder's disclosure triangle expands everything inside it, and a very large
+folder, such as the dyld shared cache, takes a moment.
 
-*What to do:* Lower **Settings › General › Sidebar Max Expansion Depth** (3 by default).
+*What to do:* Double-click the folder instead: a plain folder expands one level, and a bundle down to
+its binaries. See [Browsing Images and Objects](Browsing-Images-and-Objects).
 
 ### A Swift Interface Shows `__C.` Type Names
 
@@ -218,12 +231,14 @@ comment tags need SourceEditor. See [Editor](Editor#code-folding-and-display-opt
 
 ### Find Does Not Find Something You Can See
 
-*Why:* Find searches only indexed images. **Text**, **Regular Expression** and **Members** also need
-an image to be made searchable first, which takes a while for a large framework; the summary above the
-results lists the images still being made searchable.
+*Why:* Find searches only the images Runtime Viewer has read. **Text**, **Regular Expression** and
+**Members** also need an image to be made searchable first, which takes a while for a large framework;
+the summary above the results lists the images still being made searchable. Under the **Indexed Images**
+scope they also leave out the dependencies searchable without an index.
 
 *What to do:* Open the image, or turn on **Settings › Indexing › Enable Background Indexing**. Check
-that **Settings › Search › Keep Interfaces Searchable** is on. See
+that **Settings › Search › Keep Interfaces Searchable** is on and that the scope is
+**Searchable Images**. See
 [Where Results Come From](Find-and-Cross-References#where-results-come-from).
 
 ### A Report Row Says “Turned off in Settings”
@@ -242,12 +257,30 @@ silicon.
 *What to do:* Use a source with a running process, and update Runtime Viewer on the other Mac. See
 [Cross References](Find-and-Cross-References#cross-references).
 
+### A Build You Made Yourself Has No Cross References
+
+*Why:* Cross references are built on a private package that only the official releases include. A copy
+built from the public sources — `RuntimeViewer.xcworkspace`, or `./RunScript.sh` on a Mac without access
+to that package — leaves out every cross-reference command, Find mode, the Inspector's **References**
+tab and the **Cross References** settings; its `runtime-viewer-cli` hides `callers`, `callees`,
+`references`, `symbolicate` and `functions` and fails them with
+`crossReferencesUnavailable`, and its MCP server lists none of the five cross-reference tools. It has no
+SourceEditor either: interfaces show in the built-in text view instead. Everything else works as in a
+release.
+
+*What to do:* Install an official release to use cross references. Your settings do not carry over from
+a copy built as described in the README: that is a Debug build, which keeps its settings in
+`~/Library/Application Support/RuntimeViewer-Debug/settings.json`, apart from a release's
+`~/Library/Application Support/RuntimeViewer/settings.json`, so set them again in the release. See
+[Installation and Updates](Installation-and-Updates).
+
 ### Callers or Type References Are Missing
 
 *Why:* Cross references read only indexed images, within the scope of the search. A level lists at most
 10,000 references; the summary then says *Some rows show only their first 10000 references*.
 
-*What to do:* Index the images where you expect callers, and set the scope to **Indexed Images**. See
+*What to do:* Index the images where you expect callers, and set the scope to **Searchable Images** or
+**Indexed Images**. See
 [What Cross References Read](Find-and-Cross-References#what-cross-references-read).
 
 ### Opening an Image Is Slow While Background Indexing Runs

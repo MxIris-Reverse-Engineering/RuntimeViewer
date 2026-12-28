@@ -15,6 +15,18 @@ public struct RuntimeDyldSharedCacheSummary: Sendable, Hashable {
 
     public let uuid: UUID
 
+    init(
+        mainFileURL: URL,
+        platform: RuntimeFile.Platform?,
+        architecture: String,
+        uuid: UUID
+    ) {
+        self.mainFileURL = mainFileURL
+        self.platform = platform
+        self.architecture = architecture
+        self.uuid = uuid
+    }
+
     /// Reads the header of the cache at `url`, which may name the main file,
     /// a subcache or the symbols file. Throws `RuntimeFileError` when
     /// it is no dyld shared cache.

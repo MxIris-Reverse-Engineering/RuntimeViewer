@@ -45,6 +45,26 @@ public struct FindQueryTerm: Hashable, Sendable {
         }
     }
 
+    /// The term as one line of plain text, each pattern written as its token title in angle quotes
+    /// (`build.‹#›`): what a field that holds no tokens shows, such as the iOS family's query field.
+    public var textWithPatternTitles: String {
+        components.reduce(into: "") { text, component in
+            switch component {
+            case .text(let componentText):
+                text += componentText
+            case .pattern(let pattern):
+                text += "‹\(pattern.tokenTitle)›"
+            }
+        }
+    }
+
+    /// What a field that holds no tokens commits while it shows `shownTerm`: `shownTerm` itself as
+    /// long as the field holds the text it was given, which cannot carry the patterns back; otherwise
+    /// the text as typed.
+    public static func committed(fieldText: String, showing shownTerm: FindQueryTerm) -> FindQueryTerm {
+        fieldText == shownTerm.textWithPatternTitles ? shownTerm : FindQueryTerm(text: fieldText)
+    }
+
     /// Whether any component is a pattern.
     public var hasPatterns: Bool {
         components.contains { component in

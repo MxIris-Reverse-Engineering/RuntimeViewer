@@ -18,10 +18,28 @@ extension RuntimeEngine.RelationshipsCommand: RuntimeEngineSpanningCommand {
                 conformingTypes: relationships.conformingTypes.filter { participant.includesImage($0.imagePath) }
             )
         }
+        let addedConformers = try await ownersConformers(addedByRequestedEngineOf: participants)
         return RuntimeRelationships(
             subclasses: Array(OrderedSet(parts.flatMap(\.subclasses))),
-            conformingTypes: Array(OrderedSet(parts.flatMap(\.conformingTypes)))
+            conformingTypes: Array(OrderedSet(parts.flatMap(\.conformingTypes) + addedConformers))
         )
+    }
+
+    /// The owners' types that an image of the requested engine makes conform
+    /// to the protocol asked about, by an extension or a category. The engine
+    /// has no object for a type it does not declare, so its own answer leaves
+    /// them out; as an external root the protocol brings their names, which the
+    /// owners resolve.
+    ///
+    /// A serving process that cannot say costs these types and not the answer.
+    private func ownersConformers(addedByRequestedEngineOf participants: [RuntimeSharedCacheParticipant]) async throws -> [RuntimeObject] {
+        guard RuntimeRelationshipNode.TypeKind(of: object) == .protocol, let requestedEngine = participants.requestedEngine else { return [] }
+        let query = RuntimeTypeRelationshipsQuery(text: "", relationship: .conformers, externalRoots: [object.strippedOfChildren])
+        let trees = try? await requestedEngine.dispatch(RuntimeEngine.TypeRelationshipsCommand(query: query), onProgress: nil)
+        try Task.checkCancellation()
+        let unresolvedTypes = (trees ?? []).flatMap(\.nodes).unresolvedTypes()
+        let ownersTypes = await participants.ownersTypes(for: unresolvedTypes)
+        return unresolvedTypes.compactMap { ownersTypes[$0] }
     }
 }
 
@@ -31,6 +49,22 @@ extension RuntimeEngine.IndexedImagePathsCommand: RuntimeEngineSpanningCommand {
     func response(across participants: [RuntimeSharedCacheParticipant]) async throws -> [String] {
         let parts = try await participants.concurrentResults { participant in
             try await participant.dispatch(self).filter(participant.includesImage)
+        }
+        return Set(parts.joined()).sorted()
+    }
+}
+
+// MARK: - Searchable images
+
+extension RuntimeEngine.SearchableImagePathListCommand: RuntimeEngineSpanningCommand {
+    /// A participant served by a process of another build is not asked — it
+    /// may not know the command — and adds nothing: without derived data, a
+    /// corpus it holds is of an image it has indexed, which
+    /// `indexedImagePathList()` lists.
+    func response(across participants: [RuntimeSharedCacheParticipant]) async throws -> [String] {
+        let parts = try await participants.concurrentResults { participant -> [String] in
+            guard participant.engine.preparesImagesForSearch else { return [] }
+            return try await participant.dispatch(self).filter(participant.includesImage)
         }
         return Set(parts.joined()).sorted()
     }
@@ -180,14 +214,22 @@ extension RuntimeEngine.TypeRelationshipsCommand: RuntimeEngineSpanningProgressC
     /// The owners walk the shared cache's types first. The requested engine
     /// then walks its own images, given the owners' types as external roots
     /// so it finds what of its own descends from or conforms to them; those
-    /// subtrees are grafted onto the owners' trees, and an ancestor its own
-    /// images could not resolve is resolved by an owner. Last, the trees are
-    /// cut to the query's images, ordered as one engine orders its
-    /// candidates and held to the candidate limit.
+    /// subtrees are grafted onto the owners' trees. For ancestors the owners
+    /// resolve what the engine's own images do not declare, and the engine says
+    /// which protocols its images add to the owners' types. Last, the trees are
+    /// cut to the query's images, the types both sides list on one level are
+    /// merged, and the trees are ordered as one engine orders its candidates
+    /// and held to the candidate limit.
     ///
     /// The owners are asked without the query's images: a type of those
     /// images can derive from a shared cache type outside them, the very case
     /// the merge is for.
+    ///
+    /// An external root is one side of a type known to both languages, and the
+    /// requested engine, whose images do not declare it, cannot tell the name
+    /// of the other. What those images record under that name alone is missing:
+    /// the classes adopting an owner's `@objc` protocol when asked about its
+    /// Swift side, for one.
     func response(
         across participants: [RuntimeSharedCacheParticipant],
         onProgress: (@Sendable (RuntimeEngineEmpty) async -> Void)?
@@ -212,29 +254,14 @@ extension RuntimeEngine.TypeRelationshipsCommand: RuntimeEngineSpanningProgressC
         }
         let requestedTrees = try await requestedEngine.dispatch(RuntimeEngine.TypeRelationshipsCommand(query: requestedQuery), onProgress: nil)
 
-        var ownTrees: [RuntimeRelationshipTree] = []
-        var externalSubtrees: [RuntimeObject: [RuntimeRelationshipNode]] = [:]
-        for tree in requestedTrees {
-            if requestedEngine.includesImage(tree.root.imagePath) {
-                ownTrees.append(tree)
-            } else {
-                // A subtree under one of the owners' types: only what leads
-                // into the requested engine's own images is its to add.
-                let ownNodes = tree.nodes.leading(intoImagesWhere: requestedEngine.includesImage)
-                guard !ownNodes.isEmpty else { continue }
-                externalSubtrees[tree.root, default: []] += ownNodes
-            }
+        var trees: [RuntimeRelationshipTree]
+        switch query.relationship {
+        case .ancestors:
+            let ownTrees = requestedTrees.filter { requestedEngine.includesImage($0.root.imagePath) }
+            trees = try await ancestorTrees(ownerTrees: ownerTrees, ownTrees: ownTrees, requestedEngine: requestedEngine, participants: participants)
+        case .descendants, .conformers:
+            trees = await graftedTrees(ownerTrees: ownerTrees, requestedTrees: requestedTrees, requestedEngine: requestedEngine, participants: participants)
         }
-
-        if query.relationship == .ancestors {
-            let resolvedTrees = await participants.ownersAncestorTrees(for: ownTrees.flatMap(\.nodes).unresolvedTypes())
-            ownTrees = ownTrees.map { RuntimeRelationshipTree(root: $0.root, nodes: $0.nodes.resolving(resolvedTrees)) }
-        }
-
-        var trees = ownerTrees.map { tree in
-            RuntimeRelationshipTree(root: tree.root, nodes: tree.nodes.grafting(externalSubtrees) + (externalSubtrees[tree.root] ?? []))
-        }
-        trees += ownTrees
 
         if let imagePaths = query.imagePaths {
             trees = trees.compactMap { tree in
@@ -242,7 +269,86 @@ extension RuntimeEngine.TypeRelationshipsCommand: RuntimeEngineSpanningProgressC
                 return nodes.isEmpty ? nil : RuntimeRelationshipTree(root: tree.root, nodes: nodes)
             }
         }
-        return orderedAndLimited(trees)
+        return orderedAndLimited(trees.map { RuntimeRelationshipTree(root: $0.root, nodes: $0.nodes.mergingRepeatedTypes()) })
+    }
+
+    /// The owners' ancestor trees and the requested engine's own, each knowing
+    /// what the other side does: an ancestor the engine's images do not declare
+    /// is resolved by an owner, and every class, struct and enum of the owners
+    /// has the protocols the engine's images add to it. An owner cannot say
+    /// those, and in the engine's own trees they are only on the first level
+    /// its images do not declare, where the engine's walk ends.
+    private func ancestorTrees(
+        ownerTrees: [RuntimeRelationshipTree],
+        ownTrees: [RuntimeRelationshipTree],
+        requestedEngine: RuntimeSharedCacheParticipant,
+        participants: [RuntimeSharedCacheParticipant]
+    ) async throws -> [RuntimeRelationshipTree] {
+        let resolvedTrees = await participants.ownersAncestorTrees(for: ownTrees.flatMap(\.nodes).unresolvedTypes())
+        let trees = ownerTrees + ownTrees.map { RuntimeRelationshipTree(root: $0.root, nodes: $0.nodes.resolving(resolvedTrees)) }
+
+        let ownersTypes = OrderedSet(trees.flatMap { [$0.root] + $0.nodes.allObjects }.filter { object in
+            // Nothing outside a protocol's own declaration adds to what it refines.
+            !requestedEngine.includesImage(object.imagePath) && RuntimeRelationshipNode.TypeKind(of: object) != .protocol
+        })
+        guard !ownersTypes.isEmpty else { return trees }
+        // An empty text names no type, which leaves the external roots.
+        let query = RuntimeTypeRelationshipsQuery(text: "", relationship: .ancestors, externalRoots: ownersTypes.map(\.strippedOfChildren))
+        let addedTrees = try await requestedEngine.dispatch(RuntimeEngine.TypeRelationshipsCommand(query: query), onProgress: nil)
+        guard !addedTrees.isEmpty else { return trees }
+
+        let resolvedProtocols = await participants.ownersAncestorTrees(for: addedTrees.flatMap(\.nodes).unresolvedTypes())
+        var protocolsByType: [RuntimeObject: [RuntimeRelationshipNode]] = [:]
+        for tree in addedTrees {
+            // An engine that has indexed an owner's image anyway answers with
+            // the superclass as well, which the owner's tree has.
+            protocolsByType[tree.root] = tree.nodes.filter { $0.typeKind == .protocol }.resolving(resolvedProtocols)
+        }
+        return trees.map { tree in
+            RuntimeRelationshipTree(root: tree.root, nodes: tree.nodes.addingProtocols(protocolsByType).addingProtocols(protocolsByType[tree.root] ?? []))
+        }
+    }
+
+    /// The owners' descendant or conformer trees with what the requested
+    /// engine's own images hold of their types, then the trees of the engine's
+    /// own types.
+    private func graftedTrees(
+        ownerTrees: [RuntimeRelationshipTree],
+        requestedTrees: [RuntimeRelationshipTree],
+        requestedEngine: RuntimeSharedCacheParticipant,
+        participants: [RuntimeSharedCacheParticipant]
+    ) async -> [RuntimeRelationshipTree] {
+        // The owners' types an extension or category of the engine's images
+        // makes conform; one no owner knows either is not listed, as on an
+        // engine that borrows from no one.
+        var ownersConformers: [RuntimeRelationshipNode.UnresolvedType: RuntimeObject] = [:]
+        if query.relationship == .conformers {
+            ownersConformers = await participants.ownersTypes(for: requestedTrees.flatMap(\.nodes).unresolvedTypes())
+        }
+        func addedConformers(in nodes: [RuntimeRelationshipNode]) -> [RuntimeRelationshipNode] {
+            nodes.compactMap { node in
+                node.unresolvedType().flatMap { ownersConformers[$0] }.map { RuntimeRelationshipNode(object: $0) }
+            }
+        }
+
+        var ownTrees: [RuntimeRelationshipTree] = []
+        var externalSubtrees: [RuntimeObject: [RuntimeRelationshipNode]] = [:]
+        for tree in requestedTrees {
+            if requestedEngine.includesImage(tree.root.imagePath) {
+                let ownNodes = query.relationship == .conformers ? tree.nodes.filter(\.isResolved) : tree.nodes
+                ownTrees.append(RuntimeRelationshipTree(root: tree.root, nodes: ownNodes + addedConformers(in: tree.nodes)))
+            } else {
+                // A subtree under one of the owners' types: only what leads
+                // into the requested engine's own images is its to add, and
+                // the conformances those images give the owners' types.
+                let ownNodes = tree.nodes.leading(intoImagesWhere: requestedEngine.includesImage) + addedConformers(in: tree.nodes)
+                guard !ownNodes.isEmpty else { continue }
+                externalSubtrees[tree.root, default: []] += ownNodes
+            }
+        }
+        return ownerTrees.map { tree in
+            RuntimeRelationshipTree(root: tree.root, nodes: tree.nodes.grafting(externalSubtrees) + (externalSubtrees[tree.root] ?? []))
+        } + ownTrees
     }
 
     /// The trees as one engine orders its candidates — the types named by the

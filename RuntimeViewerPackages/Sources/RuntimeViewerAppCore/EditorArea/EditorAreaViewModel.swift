@@ -10,15 +10,15 @@ public final class EditorAreaViewModel: ViewModel<EditorAreaRoute> {
     public struct Input {
         /// The pane the window's first responder went into — a click in its
         /// text, or a tab into it.
-        public let paneReceivedKeyboardFocus: Signal<EditorPane.ID>
+        public let paneReceivedKeyboardFocus: Signal<EditorPaneIdentifier>
     }
 
     public struct Output {}
 
     public func transform(_ input: Input) -> Output {
-        input.paneReceivedKeyboardFocus.emitOnNext { [weak self] paneID in
+        input.paneReceivedKeyboardFocus.emitOnNext { [weak self] paneIdentifier in
             guard let self else { return }
-            documentState.selectionRouter.trigger(.focusEditorPane(paneID))
+            documentState.selectionRouter.trigger(.focusEditorPane(paneIdentifier))
         }
         .disposed(by: rx.disposeBag)
 

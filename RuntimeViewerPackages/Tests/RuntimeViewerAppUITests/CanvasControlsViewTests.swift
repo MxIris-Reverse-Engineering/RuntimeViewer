@@ -1,6 +1,7 @@
 #if os(macOS)
 
 import AppKit
+@testable import IDEKit
 import Testing
 @testable import RuntimeViewerUI
 

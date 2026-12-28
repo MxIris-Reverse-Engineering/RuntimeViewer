@@ -264,7 +264,7 @@ extension InspectorReferencesViewController {
 
         private let statusLabel = Label(wrappingLabelWithString: "")
 
-        private let skeletonPlaceholderView = SkeletonPlaceholderView.runtimeObjectList()
+        private let skeletonPlaceholderView = SkeletonPlaceholderView.listPlaceholder()
 
         private let rowsRelay = BehaviorRelay<[InspectorReferenceCellViewModel]>(value: [])
 

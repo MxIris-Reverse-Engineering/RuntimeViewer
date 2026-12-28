@@ -9,9 +9,17 @@ PRODUCT_BUNDLE_IDENTIFIER = $(RUNTIME_VIEWER_APP_RELEASE_BUNDLE_IDENTIFIER)
 PRODUCT_NAME = RuntimeViewer
 SWIFT_COMPILATION_MODE = wholemodule
 
-// LookInsideServer, the in-app server the LookInside UI inspector connects to, is a dependency of
-// the app in every configuration; release builds exclude it here.
-EXCLUDED_SOURCE_FILE_NAMES = LookInsideServer*
+// LookInsideServer, the in-app server the LookInside UI inspector connects to, is linked by the app
+// itself in every configuration; release builds exclude it here. Its package is declared in
+// RuntimeViewerPackages' manifest, which prefers the LookInside monorepo's local override, but no
+// target there depends on it: this exclusion only reaches a product the app links directly.
+//
+// The patterns are matched against each file the link takes, one by one, not against the product.
+// The release is one file, LookInsideServer.framework. The local override builds the server from
+// source, and its product comes to the link as the shim's LookInsideServerLocalShim.o plus one
+// object per target of LookInside-Server, all named Lookin… (LookinServer.o, LookinCore.o, …):
+// without Lookin* a Release build on a Mac with the monorepo linked the whole server in.
+EXCLUDED_SOURCE_FILE_NAMES = LookInsideServer* Lookin*
 
 SMPrivilegedExecutable = $(RUNTIME_VIEWER_RELEASE_SM_PRIVILEGED_EXECUTABLE)
 

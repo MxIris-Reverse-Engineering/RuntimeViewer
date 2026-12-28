@@ -110,7 +110,7 @@ public final class EditorJumpBarItem: NSObject, NSPopUpPathItem {
         case .source, .object:
             return nil
         }
-        guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
+        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) else { return nil }
         return URL(fileURLWithPath: path)
     }
 

@@ -1,5 +1,6 @@
 import Foundation
 import ObjCDeclarationRendering
+import ObjCIndexing
 import RuntimeViewerCommunication
 
 // MARK: - Public API
@@ -125,6 +126,32 @@ extension RuntimeEngine {
         try await dispatch(IndexedImagePathsCommand())
     }
 
+    /// Every image a text or member search reads: the corpora in memory and
+    /// the ones derived data holds, under whichever transformer they were
+    /// printed with. An image can be here without being indexed — its index
+    /// removed once its corpus was stored
+    /// (`prepareImageForSearch(at:transformer:keepsIndex:)`) — and indexed
+    /// without being here, before its corpus is built.
+    ///
+    /// Asked only of engines served by a process of this build
+    /// (`preparesImagesForSearch`): throws
+    /// `RuntimeNetworkRequestError.unknownCommand(named:)` without asking for
+    /// any other. An engine that borrows shared cache images is answered by
+    /// those of its participants that are: its owners, and itself when it is.
+    public func searchableImagePathList() async throws -> [String] {
+        let command = SearchableImagePathListCommand()
+        // What `dispatch(_:)` does for a request about every image, with the
+        // gate in between: the participants are taken once, so the request
+        // never reaches a serving process the gate kept it from.
+        if let participants = spanningParticipants() {
+            return try await command.response(across: participants)
+        }
+        guard preparesImagesForSearch else {
+            throw RuntimeNetworkRequestError.unknownCommand(named: SearchableImagePathListCommand.commandName)
+        }
+        return try await dispatchToServingProcess(command)
+    }
+
     /// Drops one image's corpus, or every corpus when `imagePath` is `nil` —
     /// the one in memory and the one derived data holds alike, which a search
     /// no longer reads back until the image is asked for again. A build under
@@ -207,7 +234,9 @@ extension RuntimeEngine {
         var query = query
         query.imagePaths = query.imagePaths.map { Set($0.map(imageCatalog.canonicalImagePath)) }
         query.generationOptionsByImagePath = query.generationOptionsByImagePath.map { canonicalizingImagePaths($0) }
-        return try await interfaceCorpusStore.searchInterfaces(query, indexedImagePaths: await indexedImagePaths(), onProgress: reportProgress)
+        let indexedImagePaths = await indexedImagePaths()
+        query.imagePaths = Self.searchedImagePaths(of: query.imagePaths, isLimitedToIndexedImages: query.isLimitedToIndexedImages, indexedImagePaths: indexedImagePaths)
+        return try await interfaceCorpusStore.searchInterfaces(query, indexedImagePaths: indexedImagePaths, onProgress: reportProgress)
     }
 
     func _searchMembers(
@@ -217,7 +246,17 @@ extension RuntimeEngine {
         var query = query
         query.imagePaths = query.imagePaths.map { Set($0.map(imageCatalog.canonicalImagePath)) }
         query.generationOptionsByImagePath = query.generationOptionsByImagePath.map { canonicalizingImagePaths($0) }
-        return try await interfaceCorpusStore.searchMembers(query, indexedImagePaths: await indexedImagePaths(), onProgress: reportProgress)
+        let indexedImagePaths = await indexedImagePaths()
+        query.imagePaths = Self.searchedImagePaths(of: query.imagePaths, isLimitedToIndexedImages: query.isLimitedToIndexedImages, indexedImagePaths: indexedImagePaths)
+        return try await interfaceCorpusStore.searchMembers(query, indexedImagePaths: indexedImagePaths, onProgress: reportProgress)
+    }
+
+    /// The images a text or member search reads, of those with a corpus: the
+    /// query's, and of them only the indexed ones when it is limited to those
+    /// — the Find navigator's Indexed Images scope. `nil` reads them all.
+    private static func searchedImagePaths(of imagePaths: Set<String>?, isLimitedToIndexedImages: Bool?, indexedImagePaths: Set<String>) -> Set<String>? {
+        guard isLimitedToIndexedImages == true else { return imagePaths }
+        return imagePaths.map { $0.intersection(indexedImagePaths) } ?? indexedImagePaths
     }
 
     /// A query's per-image options keyed the way the corpus store keys its
@@ -260,6 +299,10 @@ extension RuntimeEngine {
         await interfaceCorpusStore.setResidentByteLimit(byteLimit)
     }
 
+    func _searchableImagePaths() async -> Set<String> {
+        await interfaceCorpusStore.searchableImagePaths
+    }
+
     /// Every image with both sections cached — the same predicate as
     /// `isImageIndexed(path:)`, over all images at once.
     func indexedImagePaths() async -> Set<String> {
@@ -274,7 +317,10 @@ extension RuntimeEngine {
 extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
     /// The image's cached sections list its objects, and its Objective-C
     /// families print on the cached Objective-C section, which a print adds
-    /// nothing to — its members are read when it is indexed. Its Swift
+    /// nothing to: the section's index keeps no members, so each print parses
+    /// its object, and what it parsed of superclasses and protocols stays in
+    /// the build's resolution session, which goes with the build (proposal
+    /// `index-memory-slimming`). Its Swift
     /// families print on a section made for this build alone
     /// (`RuntimeSwiftSectionProviding.makeUncachedSection(for:)`): printing
     /// resolves every member and symbol of every Swift definition it prints,
@@ -306,8 +352,9 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
     }
 
     /// What one build lists and prints an image with; see
-    /// `corpusPrinting(forImageAt:)`.
-    private final class InterfaceCorpusPrinting: RuntimeInterfaceCorpusPrinting {
+    /// `corpusPrinting(forImageAt:)`. Internal rather than private so a test
+    /// can watch its resolution session go.
+    final class InterfaceCorpusPrinting: RuntimeInterfaceCorpusPrinting {
         /// For the type index the prints wait for and the SDK's Objective-C
         /// notes (`RuntimeEngine+TypeNames`). Weak: the engine owns the build.
         private weak let engine: RuntimeEngine?
@@ -320,6 +367,14 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
         /// the build began; `nil` for an image without Swift objects, or one
         /// that cannot be found any more.
         private let uncachedSwiftSection: Task<(any RuntimeSwiftSectioning)?, any Swift.Error>
+
+        /// What the Objective-C prints of this build parsed of superclasses
+        /// and protocols, shared by all of them — the families print
+        /// concurrently — so each is parsed once per build rather than once
+        /// per print. Nothing else holds it: it goes when the store lets go
+        /// of this build, finished, cancelled or failed, and nothing parsed
+        /// for a corpus outlives it.
+        let objcResolutionSession = ObjCResolutionSession()
 
         init(engine: RuntimeEngine, objcSection: any RuntimeObjCSectioning, cachedSwiftSection: any RuntimeSwiftSectioning, uncachedSwiftSection: Task<(any RuntimeSwiftSectioning)?, any Swift.Error>) {
             self.engine = engine
@@ -379,7 +434,7 @@ extension RuntimeEngine: RuntimeInterfaceCorpusBuilding {
                         let inferredNotes = (try? await cachedSwiftSection.objcSwiftImportNotes(for: object)) ?? ObjCSwiftImportNotes()
                         let sdkNotes = await engine?.sdkSwiftImportNotes(for: object, typeIndexPlatformName: objcSection.typeIndexPlatformName, waits: true) ?? ObjCSwiftImportNotes()
                         let swiftImportNotes = inferredNotes.merging(sdkNotes)
-                        if let objectPrint = try await objcSection.corpusPrint(for: object, transformer: transformer, swiftImportNotes: swiftImportNotes) {
+                        if let objectPrint = try await objcSection.corpusPrint(for: object, transformer: transformer, swiftImportNotes: swiftImportNotes, resolutionSession: objcResolutionSession) {
                             outcomes.append(.printed(objectPrint))
                         } else {
                             outcomes.append(.empty)
@@ -498,6 +553,15 @@ extension RuntimeEngine {
         static var commandName: String { CommandName.indexedImagePaths.commandName }
         func perform(on engine: RuntimeEngine) async throws -> [String] {
             await engine.indexedImagePaths().sorted()
+        }
+    }
+
+    /// About every image: each participant lists the corpora its own store
+    /// holds. Sent only where `preparesImagesForSearch` holds.
+    struct SearchableImagePathListCommand: RuntimeEngineCommand {
+        static var commandName: String { CommandName.searchableImagePathList.commandName }
+        func perform(on engine: RuntimeEngine) async throws -> [String] {
+            await engine._searchableImagePaths().sorted()
         }
     }
 

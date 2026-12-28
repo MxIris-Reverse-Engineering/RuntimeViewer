@@ -10,8 +10,8 @@ struct NavigationHistoryTests {
     private let secondObject = Fixtures.runtimeObject(name: "Second")
     private let thirdObject = Fixtures.runtimeObject(name: "Third")
 
-    private func historyOfThree() -> NavigationHistory {
-        var history = NavigationHistory()
+    private func historyOfThree() -> RuntimeNavigationHistory {
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: firstObject))
         history.record(NavigationEntry(object: secondObject))
         history.record(NavigationEntry(object: thirdObject))
@@ -20,7 +20,7 @@ struct NavigationHistoryTests {
 
     @Test("a tab that has shown nothing has no current entry and cannot move")
     func emptyHistory() {
-        let history = NavigationHistory()
+        let history = RuntimeNavigationHistory()
 
         #expect(history.currentEntry?.object == nil)
         #expect(!history.canGoBackward)
@@ -92,7 +92,7 @@ struct NavigationHistoryTests {
     func resetting() {
         var history = historyOfThree()
 
-        history.reset(to: secondObject)
+        history.reset(to: NavigationEntry(object: secondObject))
 
         #expect(history.entries.map(\.object) == [secondObject])
         #expect(history.currentEntry?.object == secondObject)
@@ -103,7 +103,7 @@ struct NavigationHistoryTests {
     @Test("an object's Generated Interface is a step of its own, and going back returns to its header")
     func generatedInterfaceIsAStepOfItsOwn() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
-        var history = NavigationHistory()
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: objcClass))
         history.record(NavigationEntry(object: objcClass, interfaceLanguage: .swift))
         #expect(history.entries.count == 2)
@@ -129,10 +129,20 @@ struct NavigationHistoryTests {
         #expect(NavigationEntry.interfaceLanguage(forLinkTo: objcClass, from: nil) == nil)
     }
 
+    @Test("the Generated Interface toggle's title names the form it switches to, and there is none without one")
+    func generatedInterfaceToggleTitle() {
+        let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
+        let swiftClass = Fixtures.runtimeObject(name: "Module.Swifty")
+        #expect(NavigationEntry(object: objcClass).generatedInterfaceToggleTitle == "Show Generated Interface")
+        #expect(NavigationEntry(object: objcClass, interfaceLanguage: .swift).generatedInterfaceToggleTitle == "Show Objective-C Interface")
+        #expect(NavigationEntry(object: swiftClass).generatedInterfaceToggleTitle == nil)
+        #expect(NavigationEntry(imagePath: "/usr/lib/libobjc.A.dylib").generatedInterfaceToggleTitle == nil)
+    }
+
     @Test("opening in a language records it on the focused tab")
     func editorAreaOpensInALanguage() {
         let objcClass = Fixtures.runtimeObject(name: "NSColor", kind: .objc(.type(.class)))
-        var editorArea = EditorArea()
+        var editorArea = RuntimeEditorArea()
         editorArea.open(objcClass, in: .focusedTab)
         editorArea.open(objcClass, in: .focusedTab, interfaceLanguage: .swift)
         let activeTab = editorArea.focusedPane.activeTab
@@ -158,7 +168,7 @@ struct NavigationHistoryTests {
 
     @Test("an image is a step between objects, and recording it again only moves to it")
     func imageIsAStep() {
-        var history = NavigationHistory()
+        var history = RuntimeNavigationHistory()
         history.record(NavigationEntry(object: firstObject))
         history.record(NavigationEntry(imagePath: Fixtures.sampleImagePath))
         history.record(NavigationEntry(imagePath: Fixtures.sampleImagePath))
@@ -168,5 +178,34 @@ struct NavigationHistoryTests {
         history.goBackward()
         #expect(history.currentEntry?.imagePath == Fixtures.sampleImagePath)
         #expect(history.currentEntry?.object == nil)
+    }
+
+    // MARK: - History menu snapshot
+
+    @Test("a snapshot lists every entry, oldest first, with the step on screen")
+    func snapshotListsEveryEntryWithTheCurrentIndex() {
+        var history = historyOfThree()
+        history.goBackward()
+
+        let snapshot = NavigationHistorySnapshot(history: history)
+
+        #expect(snapshot.items == history.entries.enumerated().map { entryIndex, entry in
+            NavigationHistoryItem(entry: entry, index: entryIndex)
+        })
+        #expect(snapshot.items.map(\.displayName) == ["First", "Second", "Third"])
+        #expect(snapshot.items.map(\.index) == [0, 1, 2])
+        #expect(snapshot.currentIndex == 1)
+        #expect(snapshot.backwardItems.map(\.index) == [0])
+        #expect(snapshot.forwardItems.map(\.index) == [2])
+    }
+
+    @Test("the snapshot of a tab that has shown nothing has no rows and no current step")
+    func emptyHistorySnapshotHasNoCurrentIndex() {
+        let snapshot = NavigationHistorySnapshot(history: RuntimeNavigationHistory())
+
+        #expect(snapshot.items.isEmpty)
+        #expect(snapshot.currentIndex == -1)
+        #expect(snapshot.backwardItems.isEmpty)
+        #expect(snapshot.forwardItems.isEmpty)
     }
 }

@@ -80,7 +80,10 @@ struct ImageResolver {
         return paths
     }
 
-    /// Exact match on the last path component without extension, then substring.
+    /// Exact match on the full path (for bundle identifiers like
+    /// `com.apple.kernel`), then exact base name without extension, then exact
+    /// trailing dot-separated component of a non-filesystem bundle identifier
+    /// (so `IOSurface` picks `com.apple.iokit.IOSurface`), then substring.
     ///
     /// Sorted first: `imageList` arrives in dyld order and the catalog in tree
     /// order, so without this the image a substring picks depends on which
@@ -89,14 +92,22 @@ struct ImageResolver {
     static func match(_ name: String, in paths: [String]) -> String? {
         let needle = name.lowercased()
         let ordered = paths.sorted()
+        if let exactPath = ordered.first(where: { $0.lowercased() == needle }) {
+            return exactPath
+        }
         if let exact = ordered.first(where: { Self.baseName(of: $0).lowercased() == needle }) {
             return exact
+        }
+        if let exactBundleTail = ordered.first(where: { path in
+            !path.contains("/") && path.split(separator: ".").last?.lowercased() == needle
+        }) {
+            return exactBundleTail
         }
         return ordered.first { ($0 as NSString).lastPathComponent.lowercased().contains(needle) }
     }
 
     static func baseName(of path: String) -> String {
-        (((path as NSString).lastPathComponent) as NSString).deletingPathExtension
+        path.runtimeImageDisplayName
     }
 
     private static func collectLeafPaths(of node: RuntimeImageNode, into paths: inout [String]) {
@@ -128,13 +139,45 @@ extension RuntimeObject {
         }
         return nil
     }
+
+    /// `object`, then every Swift extension and conformance entry in `objects` with its `name`,
+    /// depth first. An image lists a C-imported type and its own extensions and conformances of
+    /// it under the type's name, and a type of another module as an extension entry and a
+    /// conformance entry of one name (proposal `c-imported-type-filter`); `interface` and
+    /// `members` answer for all of them. An Objective-C class and a protocol of one name are
+    /// never joined: only Swift extension and conformance entries follow.
+    static func entries(sharingNameWith object: RuntimeObject, in objects: [RuntimeObject]) -> [RuntimeObject] {
+        var entries = [object]
+        collectSwiftExtensionEntries(named: object.name, besides: object, in: objects, into: &entries)
+        return entries
+    }
+
+    private static func collectSwiftExtensionEntries(named name: String, besides object: RuntimeObject, in objects: [RuntimeObject], into entries: inout [RuntimeObject]) {
+        for candidate in objects {
+            if candidate.name == name, candidate != object, candidate.kind.isSwiftExtensionOrConformance {
+                entries.append(candidate)
+            }
+            collectSwiftExtensionEntries(named: name, besides: object, in: candidate.children, into: &entries)
+        }
+    }
+}
+
+extension RuntimeObjectKind {
+    /// A Swift extension or conformance entry, which an image may list under the name of a type it
+    /// also lists.
+    fileprivate var isSwiftExtensionOrConformance: Bool {
+        switch self {
+        case .swift(.extension), .swift(.conformance): true
+        default: false
+        }
+    }
 }
 
 extension TypeInfo {
     init(_ object: RuntimeObject) {
         self.init(
             name: object.name,
-            displayName: object.displayName,
+            displayName: object.kind.isCPlusPlus ? object.name : object.displayName,
             kind: object.kind.description,
             imagePath: object.imagePath,
             imageName: object.imageName

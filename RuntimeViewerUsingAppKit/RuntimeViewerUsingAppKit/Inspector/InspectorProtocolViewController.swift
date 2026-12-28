@@ -16,7 +16,7 @@ final class InspectorProtocolViewController: BaseEffectViewController<InspectorH
 
     private let (scrollView, outlineView): (SelfSizingScrollView, SelfSizingOutlineView) = SelfSizingOutlineView.scrollableSingleColumnOutlineView()
 
-    private let skeletonPlaceholderView = SkeletonPlaceholderView.runtimeObjectList()
+    private let skeletonPlaceholderView = SkeletonPlaceholderView.listPlaceholder()
 
     override var containerViewUsingSafeArea: Bool { true }
 

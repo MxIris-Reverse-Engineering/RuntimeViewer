@@ -19,6 +19,7 @@ public enum CommandResult: Codable, Sendable, Hashable {
     case export(ExportResult)
     case crossReferences(CrossReferencesResult)
     case symbolications(SymbolicationsResult)
+    case functionList(FunctionListResult)
     case sources(SourcesResult)
     case attached(AttachResult)
     case detached(DetachResult)
@@ -40,6 +41,7 @@ public enum CommandResult: Codable, Sendable, Hashable {
         case .export(let result): return result
         case .crossReferences(let result): return result
         case .symbolications(let result): return result
+        case .functionList(let result): return result
         case .sources(let result): return result
         case .attached(let result): return result
         case .detached(let result): return result
@@ -235,9 +237,10 @@ public struct ExportResult: Codable, Sendable, Hashable {
     public let failed: Int
     public let objcCount: Int
     public let swiftCount: Int
+    public let cPlusPlusCount: Int
     public let totalDuration: TimeInterval
 
-    public init(imagePath: String, imageName: String, outputDirectory: String, succeeded: Int, failed: Int, objcCount: Int, swiftCount: Int, totalDuration: TimeInterval) {
+    public init(imagePath: String, imageName: String, outputDirectory: String, succeeded: Int, failed: Int, objcCount: Int, swiftCount: Int, cPlusPlusCount: Int = 0, totalDuration: TimeInterval) {
         self.imagePath = imagePath
         self.imageName = imageName
         self.outputDirectory = outputDirectory
@@ -245,6 +248,7 @@ public struct ExportResult: Codable, Sendable, Hashable {
         self.failed = failed
         self.objcCount = objcCount
         self.swiftCount = swiftCount
+        self.cPlusPlusCount = cPlusPlusCount
         self.totalDuration = totalDuration
     }
 }
@@ -294,6 +298,12 @@ public enum SourceKind: String, Codable, Sendable, Hashable, CaseIterable {
     case local
     /// The Mac Catalyst runtime, served by the Catalyst helper.
     case macCatalyst
+    /// This Mac's DriverKit dyld shared cache, read from disk on demand.
+    case driverKit
+    /// This Mac's active boot kernelcache, read from disk on demand (official builds only).
+    case kernel
+    /// This Mac's ExclaveKit dyld shared cache, read from disk on demand (official builds only).
+    case exclaveKit
     /// A process this Mac injected into, reached over XPC.
     case attachedXPC
     /// A sandboxed process this Mac injected into, reached over a localhost socket.
@@ -424,5 +434,25 @@ public struct SymbolicationsResult: Codable, Sendable, Hashable {
 
     public init(symbolications: [RuntimeAddressSymbolicationRow]) {
         self.symbolications = symbolications
+    }
+}
+
+/// `functions`. Each function has the fields the MCP tools' functions have:
+/// both are `RuntimeFunctionRow`.
+public struct FunctionListResult: Codable, Sendable, Hashable {
+    /// The image listed.
+    public let imagePath: String
+    /// In address order.
+    public let functions: [RuntimeFunctionRow]
+    /// How many functions matched before `--limit` cut the list.
+    public let matchedCount: Int
+    /// `false` when `--limit` left functions out.
+    public let isComplete: Bool
+
+    public init(imagePath: String, functions: [RuntimeFunctionRow], matchedCount: Int, isComplete: Bool) {
+        self.imagePath = imagePath
+        self.functions = functions
+        self.matchedCount = matchedCount
+        self.isComplete = isComplete
     }
 }

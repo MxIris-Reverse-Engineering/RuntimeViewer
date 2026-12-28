@@ -12,6 +12,14 @@ import Testing
 /// The corpus orders Swift members by category whatever the options say (a
 /// reordering is not something a region expresses), so every option set
 /// here does too.
+///
+/// An Objective-C class is parsed when it is printed, as it is in memory then
+/// (proposal `index-memory-slimming`), and the Swift runtime rewrites a Swift
+/// class whose layout it settles at run time when it first initializes it.
+/// Such a class initialized between the corpus build and the display reads
+/// differently in the two, so a Swift class that does not match is printed
+/// for the corpus again and compared once more: the projection has to match
+/// the display made at the same moment.
 @Suite("Find corpus under the Generation Options", .serialized)
 struct RuntimeInterfaceCorpusVisibilityTests {
     private enum Anchors {
@@ -107,9 +115,19 @@ struct RuntimeInterfaceCorpusVisibilityTests {
             }
             for (label, options) in Self.optionSets {
                 let visibility = RuntimeInterfaceVisibility(options)
-                for entry in sampledEntries {
-                    guard let displayed = try await engine.interface(for: entry.object, options: options)?.interfaceString else { continue }
-                    let projected = entry.projection(under: visibility)?.text ?? entry.interface
+                for builtEntry in sampledEntries {
+                    var entry = builtEntry
+                    guard var displayed = try await engine.interface(for: entry.object, options: options)?.interfaceString else { continue }
+                    var projected = entry.projection(under: visibility)?.text ?? entry.interface
+                    if projected != displayed,
+                       entry.object.kind == .objc(.type(.class)),
+                       entry.object.properties.contains(.isSwiftClass),
+                       let reprintedEntry = try await Self.corpusEntryPrintedNow(for: entry.object, on: engine),
+                       let redisplayed = try await engine.interface(for: entry.object, options: options)?.interfaceString {
+                        entry = reprintedEntry
+                        displayed = redisplayed
+                        projected = entry.projection(under: visibility)?.text ?? entry.interface
+                    }
                     comparedCount += 1
                     if projected.string != displayed.string {
                         mismatches.append("\(entry.object.name) (\(entry.object.kind)) under \(label):\n\(projected.string)\n--- displayed ---\n\(displayed.string)")
@@ -132,5 +150,14 @@ struct RuntimeInterfaceCorpusVisibilityTests {
         #expect(comparedCount > 1000)
         #expect(unexportedClassCount > 0)
         #expect(mismatches.isEmpty, "\(mismatches.joined(separator: "\n\n"))")
+    }
+
+    /// `object`'s corpus entry printed now, with the notes the content pane
+    /// prints its header with, as a corpus build prints and assembles it.
+    private static func corpusEntryPrintedNow(for object: RuntimeObject, on engine: RuntimeEngine) async throws -> RuntimeInterfaceCorpusEntry? {
+        guard let objcSection = await engine.objcSectionFactory.existingSection(for: object.imagePath) else { return nil }
+        let swiftImportNotes = (try? await engine.swiftSectionFactory.existingSection(for: object.imagePath)?.objcSwiftImportNotes(for: object)) ?? ObjCSwiftImportNotes()
+        guard let objectPrint = try await objcSection.corpusPrint(for: object, transformer: .default, swiftImportNotes: swiftImportNotes, resolutionSession: nil) else { return nil }
+        return RuntimeInterfaceCorpusAssembly.entries(from: [objectPrint]).first
     }
 }

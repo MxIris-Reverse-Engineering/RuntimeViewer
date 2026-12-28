@@ -98,7 +98,7 @@ struct CImportedTypeNameTagTests {
                 runtimeObject: Self.runtimeObject,
                 documentState: documentState,
                 router: router,
-                interfaceProvider: { runtimeObject, _ in
+                interfaceProvider: { runtimeObject, _, _ in
                     RuntimeObjectInterface(object: runtimeObject, interfaceString: SemanticString(stringLiteral: "struct AnyWeakAttribute {}"))
                 }
             )

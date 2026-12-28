@@ -71,14 +71,14 @@ struct SwiftIndexConfigurationTests {
 
     /// A type an image declares inside an extension of a C-imported type has an
     /// extension context for a parent, so the upstream indexer does not count it
-    /// among the C type's `typeChildren`. While C-imported types were not
-    /// indexed, the extension was listed on its own and carried the type; once
-    /// they are, the extension is folded into the C type's entry, and the type
-    /// has to move there with it or it vanishes from the sidebar.
+    /// among the C type's `typeChildren`. The image's own extension of a
+    /// C-imported type is an entry of its own (proposal
+    /// `c-imported-type-filter`), and the type has to be listed under it or it
+    /// vanishes from the sidebar.
     ///
     /// `libswiftCoreAudio` defines the C struct `AudioChannelLayout` and nests
     /// `UnsafePointer` and `UnsafeMutablePointer` in an extension of it.
-    @Test("Types nested in an extension of a C-imported type are listed under that type")
+    @Test("Types nested in an extension of a C-imported type are listed under that extension")
     func typesNestedInAnExtensionOfACImportedTypeAreListed() async throws {
         let coreAudioPath = "/usr/lib/swift/libswiftCoreAudio.dylib"
         let engine = RuntimeEngine(source: .local, engineID: "test-swift-index-configuration-c-imported-extension")
@@ -86,15 +86,15 @@ struct SwiftIndexConfigurationTests {
         try await engine.loadImage(at: coreAudioPath)
         let objects = try await engine.objects(in: coreAudioPath)
 
-        let channelLayoutObject = try #require(
-            objects.first { $0.kind == .swift(.type(.struct)) && $0.displayName == "__C.AudioChannelLayout" },
-            "__C.AudioChannelLayout is not listed"
+        let channelLayoutExtension = try #require(
+            objects.first { $0.kind == .swift(.extension(.struct)) && $0.displayName.hasSuffix("AudioChannelLayout") },
+            "The extension of AudioChannelLayout is not listed"
         )
-        let childDisplayNames = channelLayoutObject.children.map(\.displayName)
+        let childDisplayNames = channelLayoutExtension.children.map(\.displayName)
         for nestedTypeName in ["UnsafePointer", "UnsafeMutablePointer"] {
             let nestedTypeObject = try #require(
-                channelLayoutObject.children.first { $0.displayName.hasSuffix("AudioChannelLayout.\(nestedTypeName)") },
-                "AudioChannelLayout.\(nestedTypeName) is not listed under __C.AudioChannelLayout; its children are \(childDisplayNames)"
+                channelLayoutExtension.children.first { $0.displayName.hasSuffix("AudioChannelLayout.\(nestedTypeName)") },
+                "AudioChannelLayout.\(nestedTypeName) is not listed under the extension of AudioChannelLayout; its children are \(childDisplayNames)"
             )
             let interface = try await engine.interface(for: nestedTypeObject, options: .init())
             #expect(interface != nil, "No interface for \(nestedTypeObject.displayName)")

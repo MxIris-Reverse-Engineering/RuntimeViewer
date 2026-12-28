@@ -61,7 +61,7 @@ struct CPlusPlusSectionTests {
 
     private static func options(showingAddresses: Bool = true) throws -> RuntimeObjectInterface.GenerationOptions {
         var options = try JSONDecoder().decode(RuntimeObjectInterface.GenerationOptions.self, from: Data("{}".utf8))
-        options.objcHeaderOptions.addMethodIMPAddressComments = showingAddresses
+        options.cPlusPlusInterfaceOptions.printMemberAddress = showingAddresses
         return options
     }
 
@@ -187,13 +187,26 @@ struct CPlusPlusSectionTests {
     }
 
     @Test("without address comments, the slots still say where they come from")
-    func addressCommentsFollowIMPAddressOption() async throws {
+    func addressCommentsFollowMemberAddressOption() async throws {
         let engine = try await Self.makeEngine("interface-without-addresses")
         defer { Task { await engine.stop() } }
         let object = try await Self.cPlusPlusObject(named: "std::bad_array_new_length", in: Self.libcxxabiPath, on: engine)
         let text = try #require(try await engine.interface(for: object, options: Self.options(showingAddresses: false))).interfaceString.string
         #expect(!text.contains("0x"))
         #expect(text.contains("slot"))
+    }
+
+    /// Until the C++ options existed, the Objective-C header's IMP address option decided the C++
+    /// addresses too.
+    @Test("the Objective-C IMP address option leaves a C++ page alone")
+    func objectiveCAddressOptionLeavesCPlusPlusAlone() async throws {
+        let engine = try await Self.makeEngine("interface-objc-addresses")
+        defer { Task { await engine.stop() } }
+        let object = try await Self.cPlusPlusObject(named: "std::bad_array_new_length", in: Self.libcxxabiPath, on: engine)
+        var options = try Self.options(showingAddresses: false)
+        options.objcHeaderOptions.addMethodIMPAddressComments = true
+        let text = try #require(try await engine.interface(for: object, options: options)).interfaceString.string
+        #expect(!text.contains("0x"))
     }
 
     @Test("a namespace prints the types declared in it, spelled in full")

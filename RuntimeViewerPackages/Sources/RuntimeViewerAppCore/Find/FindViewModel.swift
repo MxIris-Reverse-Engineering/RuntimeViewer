@@ -45,6 +45,10 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
         public let filter: Driver<NavigatorTextFilter>
         /// The row the user chose, to open in place.
         public let resultClicked: Signal<FindResultNode>
+        /// A row tapped in a split view collapsed to one column (the iOS family's iPhone): the
+        /// focused tab's history becomes the row's object, so Back leads to the results.
+        @Init(default: Signal<FindResultNode>.empty())
+        public let resultClickedInCollapsedColumn: Signal<FindResultNode>
         /// ⇧⌥-click or Open in New Tab: the row opens in a new tab of the focused editor pane.
         public let resultOpenedInNewTab: Signal<FindResultNode>
         /// ⌥-click or Open in Next Editor Pane: the row opens in the pane after the focused one.
@@ -69,12 +73,13 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
         public let query: Driver<FindQuery>
         /// `Find ▸ Text ▸ Containing`: the components the mode path shows for the query.
         public let modePath: Driver<[FindModePathComponent]>
-        /// `In Indexed Images`, `In Current Image`, `In Foundation`, `In 3 Images`.
+        /// `In Searchable Images`, `In Indexed Images`, `In Current Image`,
+        /// `In Foundation`, `In 3 Images`.
         public let scopeTitle: Driver<String>
         /// Whether the scope button draws its title in the accent colour.
         public let isScopeAccented: Driver<Bool>
         /// The images a scope names, or what the sidebar lists for the current
-        /// image; `nil` for every indexed image.
+        /// image; `nil` for every searchable or indexed image.
         public let scopeToolTip: Driver<String?>
         /// The scope button's menu, as it is now. The page builds the menu
         /// from the latest value each time it opens, as Xcode rebuilds its own.
@@ -190,19 +195,30 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
             // only scroll back and flash once more. Once the document shows something else, the
             // row navigates back to it.
             guard !isShowingNavigation(to: node) else { return }
-            navigate(to: node, destination: .focusedTab)
+            navigate(to: node, placement: .destination(.focusedTab))
+        }
+        .disposed(by: rx.disposeBag)
+
+        // A split view collapsed to one column (the iOS family's iPhone): the row's object becomes
+        // the focused tab's only step, so Back leads to the results, as it leads to a sidebar list
+        // (proposal `ios-sidebar-navigators`). The results cover the content there, so the row the
+        // document still shows is not on screen: clicking it again brings it forward again, as a
+        // sidebar row does.
+        input.resultClickedInCollapsedColumn.emitOnNext { [weak self] node in
+            guard let self else { return }
+            navigate(to: node, placement: .focusedTabRoot)
         }
         .disposed(by: rx.disposeBag)
 
         input.resultOpenedInNewTab.emitOnNext { [weak self] node in
             guard let self else { return }
-            navigate(to: node, destination: .newTab)
+            navigate(to: node, placement: .destination(.newTab))
         }
         .disposed(by: rx.disposeBag)
 
         input.resultOpenedInNextEditorPane.emitOnNext { [weak self] node in
             guard let self else { return }
-            navigate(to: node, destination: .nextEditorPane)
+            navigate(to: node, placement: .destination(.nextEditorPane))
         }
         .disposed(by: rx.disposeBag)
 
@@ -304,7 +320,7 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
             appDefaults.$findRecentQueriesByScope.asDriver(onErrorJustReturn: [:]),
             documentState.$runtimeEngineSession.asDriver()
         ) { recentQueriesByScope, runtimeEngineSession in
-            recentQueriesByScope[runtimeEngineSession.engine.bookmarkScope.bookmarkKey] ?? []
+            FindRecentQueries.offered(recentQueriesByScope[runtimeEngineSession.engine.bookmarkScope.bookmarkKey] ?? [])
         }
         .distinctUntilChanged()
 
@@ -351,6 +367,8 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
     /// like the mode path's choices — Return searches — or the chooser.
     private func choose(_ choice: FindScopeMenuChoice) {
         switch choice {
+        case .allSearchableImages:
+            session.update { $0.scope = .allSearchableImages }
         case .allIndexedImages:
             session.update { $0.scope = .allIndexedImages }
         case .currentImage:
@@ -386,10 +404,10 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
 
     /// The scope button's tool tip: the names of the images a scope picks,
     /// one per line, or the image the sidebar lists; nothing for every
-    /// indexed image, which the title already says.
+    /// searchable or indexed image, which the title already says.
     static func toolTip(for scope: FindScope, currentImagePath: String?) -> String? {
         switch scope {
-        case .allIndexedImages:
+        case .allSearchableImages, .allIndexedImages:
             return nil
         case .currentImage:
             return currentImagePath.map(FindScope.imageName(of:)) ?? "No image is open in the sidebar"
@@ -410,19 +428,19 @@ public final class FindViewModel<Route: FindNavigatorRoutable>: ViewModel<Route>
         return documentState.selectedRuntimeObject == object
     }
 
-    private func navigate(to node: FindResultNode, destination: SelectionRoute.Destination) {
+    private func navigate(to node: FindResultNode, placement: FindResultPlacement) {
         guard let object = node.navigationTarget else { return }
         lastNavigatedResultIdentifier = node.identifier
         memberDeclarationLookupTask?.cancel()
         memberDeclarationLookupTask = nil
         if case let (member, declaration)? = Self.crossReferenceMember(of: node) {
-            memberDeclarationLookupTask = FindCrossReferenceNavigation.open(member, declaration: declaration, destination: destination, in: documentState, generationOptions: settings.generationOptions.effectiveOptions(forImageAt: member.object.imagePath, in: documentState.runtimeEngine))
+            memberDeclarationLookupTask = FindCrossReferenceNavigation.open(member, declaration: declaration, placement: placement, in: documentState, generationOptions: settings.generationOptions.effectiveOptions(forImageAt: member.object.imagePath, in: documentState.runtimeEngine))
             return
         }
         // The query the rows answer, not the one the mode path and the
         // toggles may have been edited into since.
         let highlight = Self.highlight(for: node, query: session.results.query ?? session.query)
-        FindCrossReferenceNavigation.open(object, highlighting: highlight, destination: destination, in: documentState)
+        FindCrossReferenceNavigation.open(object, highlighting: highlight, placement: placement, in: documentState)
     }
 
     /// The member a cross-reference row goes to, with its declaration when the

@@ -129,16 +129,19 @@ public struct FindCrossReferenceRequest: Hashable, Sendable {
     }
 
     /// The commands a member offers: its callers and its callees, when it has
-    /// code.
+    /// code. None in a build without cross references
+    /// (`RuntimeCrossReferences.isAvailable`): the content pane's menus and the
+    /// main menu's commands are made from these.
     public static func requests(for member: RuntimeMemberReference) -> [FindCrossReferenceRequest] {
-        guard FindCrossReferenceRoot.memberKindsWithCode.contains(member.kind) else { return [] }
+        guard RuntimeCrossReferences.isAvailable, FindCrossReferenceRoot.memberKindsWithCode.contains(member.kind) else { return [] }
         return [.callHierarchy, .callees].map { FindCrossReferenceRequest(mode: $0, root: .member(member, declaration: nil)) }
     }
 
     /// The command a type offers: its references, when it is a type they are
-    /// found for.
+    /// found for. None in a build without cross references, as above; Find
+    /// Type References in the object menus is made from this too.
     public static func requests(for object: RuntimeObject) -> [FindCrossReferenceRequest] {
-        guard FindCrossReferenceRoot.isReferenceableType(object) else { return [] }
+        guard RuntimeCrossReferences.isAvailable, FindCrossReferenceRoot.isReferenceableType(object) else { return [] }
         return [FindCrossReferenceRequest(mode: .typeReferences, root: .type(object))]
     }
 
@@ -350,9 +353,11 @@ extension FindResultNode {
         }
     }
 
-    /// The cross-reference modes a command can run for this row.
+    /// The cross-reference modes a command can run for this row; none in a
+    /// build without cross references (`RuntimeCrossReferences.isAvailable`).
     public var crossReferenceModes: [FindMode] {
-        switch crossReferenceRoot {
+        guard RuntimeCrossReferences.isAvailable else { return [] }
+        return switch crossReferenceRoot {
         case .member, .function: [.callHierarchy, .callees]
         case .type: [.typeReferences]
         case nil: []
@@ -390,27 +395,29 @@ extension DocumentState {
 /// the Inspector's References tab alike.
 @MainActor
 enum FindCrossReferenceNavigation {
-    /// Opens `object` where `destination` says — the focused tab, a new tab or the next editor
-    /// pane — flashing `highlight` once it is on screen.
-    static func open(_ object: RuntimeObject, highlighting highlight: ContentHighlightRequest?, destination: SelectionRoute.Destination, in documentState: DocumentState) {
-        documentState.selectionRouter.trigger(.open(object, in: destination, highlighting: highlight))
+    /// Opens `object` where `placement` says — the focused tab, a new tab, the next editor pane, or
+    /// as the focused tab's only step — flashing `highlight` once it is on screen.
+    static func open(_ object: RuntimeObject, highlighting highlight: ContentHighlightRequest?, placement: FindResultPlacement, in documentState: DocumentState) {
+        documentState.selectionRouter.trigger(placement.route(opening: object, highlighting: highlight))
     }
 
     /// Goes to the member's declaration. A row that found a function knows its
     /// member but not where the interface declares it; the corpus of its image
     /// knows, and the click waits for it — the task returned, which the next
-    /// click cancels. Without a corpus the click reaches the type, as a member
+    /// click cancels, and which opens nothing once the user has gone to
+    /// something else. Without a corpus the click reaches the type, as a member
     /// search's row with no line does.
-    static func open(_ member: RuntimeMemberReference, declaration: RuntimeMemberDeclaration?, destination: SelectionRoute.Destination, in documentState: DocumentState, generationOptions: RuntimeObjectInterface.GenerationOptions) -> Task<Void, Never>? {
+    static func open(_ member: RuntimeMemberReference, declaration: RuntimeMemberDeclaration?, placement: FindResultPlacement, in documentState: DocumentState, generationOptions: RuntimeObjectInterface.GenerationOptions) -> Task<Void, Never>? {
         if let declaration, declaration.lineNumber != nil {
-            open(member.object, highlighting: highlight(for: member, declaration: declaration), destination: destination, in: documentState)
+            open(member.object, highlighting: highlight(for: member, declaration: declaration), placement: placement, in: documentState)
             return nil
         }
         let engine = documentState.runtimeEngine
+        let screen = documentState.screen
         return Task { [weak documentState] in
             let declaration = try? await FindCrossReferenceRootResolver.declaration(of: member, engine: engine, generationOptions: generationOptions)
-            guard let documentState, !Task.isCancelled else { return }
-            open(member.object, highlighting: declaration.flatMap { highlight(for: member, declaration: $0) }, destination: destination, in: documentState)
+            guard let documentState, !Task.isCancelled, !documentState.hasMovedOn(from: screen) else { return }
+            open(member.object, highlighting: declaration.flatMap { highlight(for: member, declaration: $0) }, placement: placement, in: documentState)
         }
     }
 

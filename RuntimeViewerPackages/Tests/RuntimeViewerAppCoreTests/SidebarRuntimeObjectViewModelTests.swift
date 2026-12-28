@@ -163,10 +163,11 @@ struct SidebarRuntimeObjectViewModelTests {
     // MARK: - Scope
 
     /// The route carries no view: the coordinator finds the button to anchor
-    /// at. What it does carry is the view model's own scope relay, which the
-    /// popover writes into, and what the image has to offer.
-    @Test("a press on the scope button opens the scope popover over the view model's own scope")
-    func scopeButtonOpensPopoverOverOwnScope() async throws {
+    /// at. What it does carry is the image whose scope the popover edits, the
+    /// view model's own relay of whether a reveal suspended it, which the
+    /// popover ends, and what the image has to offer.
+    @Test("a press on the scope button opens the scope popover of the page's image")
+    func scopeButtonOpensPopoverOfTheImage() async throws {
         let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
         let filterScopeClickedRelay = PublishRelay<Void>()
         let (viewModel, _) = try makeViewModel(imagePath: TestImages.libobjc, filterScopeClicked: filterScopeClickedRelay.asSignal(), in: environment)
@@ -175,13 +176,116 @@ struct SidebarRuntimeObjectViewModelTests {
         filterScopeClickedRelay.accept(())
 
         let routes = try await triggeredRoutes { !$0.isEmpty }
-        guard routes.count == 1, case .scope(let relay, let availableKinds, let availableProperties) = routes[0] else {
+        guard routes.count == 1, case .scope(let imagePath, let isSuspended, let availableKinds, let availableProperties) = routes[0] else {
             Issue.record("expected one scope route, got \(routes)")
             return
         }
-        #expect(relay === viewModel.$scope)
+        #expect(imagePath == TestImages.libobjc)
+        #expect(isSuspended === viewModel.$isScopeSuspended)
         #expect(availableKinds == viewModel.availableKinds)
         #expect(availableProperties == viewModel.availableProperties)
+    }
+
+    // MARK: - Clicks
+
+    @Test("a click on a row opens its object as a step of the focused tab's history, on every platform")
+    func clickOpensInFocusedTabOnEveryPlatform() async throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
+        let runtimeObjectClickedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+        let (viewModel, _) = try makeViewModel(imagePath: TestImages.libobjc, runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(), in: environment)
+        defer { withExtendedLifetime(viewModel) {} }
+        let first = Fixtures.runtimeObject(name: "First", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        let second = Fixtures.runtimeObject(name: "Second", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: first) })
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: second) })
+
+        let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTab.object == second }
+        #expect(editorArea.focusedPane.tabs.count == 1)
+        #expect(editorArea.focusedPane.activeTab.history.entries.map(\.object) == [first, second])
+        #expect(router.triggeredRoutes.isEmpty)
+    }
+
+    @Test("a click while the list and the content share one column makes the object the tab's only step")
+    func collapsedColumnClickResetsTheTab() async throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
+        let runtimeObjectClickedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+        let runtimeObjectClickedInCollapsedColumnRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+        let (viewModel, _) = try makeViewModel(
+            imagePath: TestImages.libobjc,
+            runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(),
+            runtimeObjectClickedInCollapsedColumn: runtimeObjectClickedInCollapsedColumnRelay.asSignal(),
+            in: environment
+        )
+        defer { withExtendedLifetime(viewModel) {} }
+        let first = Fixtures.runtimeObject(name: "First", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        let second = Fixtures.runtimeObject(name: "Second", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        let third = Fixtures.runtimeObject(name: "Third", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        // Two steps first, so the tab has a history to lose.
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: first) })
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: second) })
+        _ = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTab.history.entries.count == 2 }
+
+        runtimeObjectClickedInCollapsedColumnRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: third) })
+
+        let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTab.object == third }
+        #expect(editorArea.focusedPane.tabs.count == 1)
+        #expect(editorArea.focusedPane.activeTab.history.entries.map(\.object) == [third])
+        #expect(router.triggeredRoutes.isEmpty)
+    }
+
+    @Test("Open Generated Interface while the list and the content share one column starts the tab at the header, so Back leads back to the list")
+    func collapsedColumnGeneratedInterfaceStartsTheTabAtTheHeader() async throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
+        let runtimeObjectClickedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+        let runtimeObjectActionRequestedInCollapsedColumnRelay = PublishRelay<RuntimeObjectActionRequest>()
+        let (viewModel, _) = try makeViewModel(
+            imagePath: TestImages.libobjc,
+            runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(),
+            runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumnRelay.asSignal(),
+            in: environment
+        )
+        defer { withExtendedLifetime(viewModel) {} }
+        let first = Fixtures.runtimeObject(name: "First", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        let second = Fixtures.runtimeObject(name: "Second", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        // One step first, so the tab has a history the request must not continue.
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: first) })
+        _ = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTab.object == first }
+
+        runtimeObjectActionRequestedInCollapsedColumnRelay.accept(RuntimeObjectActionRequest(action: .openGeneratedInterface, runtimeObject: second))
+
+        let editorArea = try await nextValue(from: environment.documentState.$editorArea) {
+            $0.focusedPane.activeTab.history.currentEntry == NavigationEntry(object: second, interfaceLanguage: .swift)
+        }
+        let history = editorArea.focusedPane.activeTab.history
+        #expect(editorArea.focusedPane.tabs.count == 1)
+        #expect(history.entries == [NavigationEntry(object: second), NavigationEntry(object: second, interfaceLanguage: .swift)])
+        #expect(history.currentIndex == 1)
+        #expect(router.triggeredRoutes.isEmpty)
+    }
+
+    @Test("every other command chosen while the list and the content share one column does what it does beside the content")
+    func collapsedColumnOtherCommandsActAsUsual() async throws {
+        let environment = ViewModelTestEnvironment(runtimeEngine: try await TestRuntimeEngine.shared())
+        let runtimeObjectClickedRelay = PublishRelay<SidebarRuntimeObjectCellViewModel>()
+        let runtimeObjectActionRequestedInCollapsedColumnRelay = PublishRelay<RuntimeObjectActionRequest>()
+        let (viewModel, _) = try makeViewModel(
+            imagePath: TestImages.libobjc,
+            runtimeObjectClicked: runtimeObjectClickedRelay.asSignal(),
+            runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumnRelay.asSignal(),
+            in: environment
+        )
+        defer { withExtendedLifetime(viewModel) {} }
+        let first = Fixtures.runtimeObject(name: "First", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        let second = Fixtures.runtimeObject(name: "Second", kind: .objc(.type(.class)), imagePath: TestImages.libobjc)
+        runtimeObjectClickedRelay.accept(environment.make { SidebarRuntimeObjectCellViewModel(runtimeObject: first) })
+        _ = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.activeTab.object == first }
+
+        runtimeObjectActionRequestedInCollapsedColumnRelay.accept(RuntimeObjectActionRequest(action: .openInNewTab, runtimeObject: second))
+
+        let editorArea = try await nextValue(from: environment.documentState.$editorArea) { $0.focusedPane.tabs.count == 2 }
+        #expect(editorArea.focusedPane.tabs.map { $0.history.entries.map(\.object) } == [[first], [second]])
+        #expect(editorArea.focusedPane.activeTab.object == second)
     }
 
     // MARK: - Helpers
@@ -212,6 +316,9 @@ struct SidebarRuntimeObjectViewModelTests {
 
     private func makeViewModel(
         imagePath: String,
+        runtimeObjectClicked: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
+        runtimeObjectClickedInCollapsedColumn: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
+        runtimeObjectActionRequestedInCollapsedColumn: Signal<RuntimeObjectActionRequest> = .empty(),
         counterpartRequested: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
         tagClicked: Signal<SidebarRuntimeObjectViewModel.TagClick> = .empty(),
         filterScopeClicked: Signal<Void> = .empty(),
@@ -219,11 +326,19 @@ struct SidebarRuntimeObjectViewModelTests {
     ) throws -> (SidebarRuntimeObjectViewModel, SidebarRuntimeObjectViewModel.Output) {
         let tree = Fixtures.imageTree(rootName: "Root", imagePaths: [imagePath])
         let leaf = try #require(tree.leaf(forImagePath: imagePath))
-        return try makeViewModel(imageNode: leaf, counterpartRequested: counterpartRequested, tagClicked: tagClicked, filterScopeClicked: filterScopeClicked, in: environment)
+        return try makeViewModel(
+            imageNode: leaf,
+            runtimeObjectClicked: runtimeObjectClicked,
+            runtimeObjectClickedInCollapsedColumn: runtimeObjectClickedInCollapsedColumn,
+            runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumn,
+            counterpartRequested: counterpartRequested, tagClicked: tagClicked, filterScopeClicked: filterScopeClicked, in: environment)
     }
 
     private func makeViewModel(
         imageNode: RuntimeImageNode,
+        runtimeObjectClicked: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
+        runtimeObjectClickedInCollapsedColumn: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
+        runtimeObjectActionRequestedInCollapsedColumn: Signal<RuntimeObjectActionRequest> = .empty(),
         counterpartRequested: Signal<SidebarRuntimeObjectCellViewModel> = .empty(),
         tagClicked: Signal<SidebarRuntimeObjectViewModel.TagClick> = .empty(),
         filterScopeClicked: Signal<Void> = .empty(),
@@ -234,12 +349,14 @@ struct SidebarRuntimeObjectViewModelTests {
         }
         let output = viewModel.transform(
             .init(
-                runtimeObjectClicked: .empty(),
+                runtimeObjectClicked: runtimeObjectClicked,
+                runtimeObjectClickedInCollapsedColumn: runtimeObjectClickedInCollapsedColumn,
                 runtimeObjectOpenedInNewTab: .empty(),
                 loadImageClicked: loadImageRelay.asSignal(),
                 filter: .just(.empty),
                 isSearchCaseSensitive: .just(false),
                 runtimeObjectCounterpartRequested: counterpartRequested,
+                runtimeObjectActionRequestedInCollapsedColumn: runtimeObjectActionRequestedInCollapsedColumn,
                 runtimeObjectTagClicked: tagClicked,
                 filterScopeClicked: filterScopeClicked
             )

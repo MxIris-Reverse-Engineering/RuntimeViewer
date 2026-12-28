@@ -22,6 +22,10 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
     case targetNotFound(String)
     /// Several images define a symbol of this name.
     case ambiguousTarget(String, imagePaths: [String])
+    /// This build of RuntimeViewer does not include cross references: it was
+    /// built from the public sources, without the private analysis. Official
+    /// releases include them.
+    case unavailableInThisBuild
 
     public var errorDescription: String? {
         switch self {
@@ -45,6 +49,8 @@ public enum RuntimeCrossReferenceError: Error, LocalizedError, Sendable, Equatab
             "\(target) is defined in \(imagePaths.count) images (\(imagePaths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))): name the image."
         case .typeNotFound(let objectName):
             "\(objectName) is not an Objective-C class or a Swift struct, enum or class its image defines, so its references cannot be found."
+        case .unavailableInThisBuild:
+            "This build of RuntimeViewer does not include cross references; official releases do."
         }
     }
 }

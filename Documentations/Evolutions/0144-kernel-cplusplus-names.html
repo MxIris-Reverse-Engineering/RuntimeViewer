@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0144 - 给内核 C++ 补上缺失的名字</title>
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<svg class="svg-definitions" aria-hidden="true" focusable="false">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
+</svg>
+<div class="page">
+
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">Evolutions</span><span class="crumb">0144</span></p>
+  <h1><span class="proposal-number">0144</span> 给内核 C++ 补上缺失的名字（KDK 与 PAC 对照）</h1>
+  <dl class="meta">
+    <div><dt>状态</dt><dd><span class="status status-implemented">Implemented</span></dd></div>
+    <div><dt>最后更新</dt><dd>2026-12-25</dd></div>
+    <div><dt>项目类型</dt><dd>App</dd></div>
+    <div><dt>原文</dt><dd><code>0144-kernel-cplusplus-names.md</code></dd></div>
+  </dl>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <ol>
+    <li><a href="#summary">摘要</a></li>
+    <li><a href="#decide">要你定</a></li>
+    <li><a href="#motivation">动机</a></li>
+    <li><a href="#proposal">提议方案</a></li>
+    <li><a href="#architecture">架构图</a></li>
+    <li><a href="#map">改动地图</a></li>
+    <li><a href="#design">详细设计</a></li>
+    <li><a href="#research">调研</a></li>
+    <li><a href="#impact">影响</a></li>
+    <li><a href="#steps">落地步骤</a></li>
+    <li><a href="#follow-ups">后续项</a></li>
+    <li><a href="#log">决策日志</a></li>
+  </ol>
+</nav>
+
+<main class="content">
+
+<section id="summary">
+  <h2>摘要</h2>
+  <p>浏览 Apple 内核缓存时，很多 C++ 虚函数只显示成 <code>/* unnamed */</code>。本提案补两类名字：</p>
+  <ul>
+    <li>装了版本匹配的 KDK（Apple 的内核调试包）时，Mac 内核本体的 C++ 函数、变量和类补全；</li>
+    <li>打开没有任何符号的 iOS 内核缓存时，虚函数的名字从 0 补到约 98%。</li>
+  </ul>
+  <p>两者都自动生效；没有 KDK、没有可用的 Mac 内核时，结果与现在相同。只影响官方构建。</p>
+</section>
+
+<section id="decide">
+  <h2>要你定</h2>
+  <div class="callout">
+    <p class="callout-title">没有待定的问题，已于 2026-12-25 批准</p>
+  </div>
+  <div class="callout callout-note">
+    <p class="callout-title">没问就定的假设</p>
+    <ul>
+      <li>KDK 找到就用，不加设置项，也不在界面上提示去下载；用户手册里写明好处。</li>
+      <li>推断的名字只在类的头部说明一次，不逐行标注。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="motivation">
+  <h2>动机</h2>
+  <p>2026-12-25 用现有代码实跑两份真实内核缓存：</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>内核缓存</th><th>镜像</th><th>IOKit 类</th><th>主虚表槽位</th><th>有名字的槽位</th></tr></thead>
+    <tbody>
+      <tr><td>本机 macOS 27.2.1（26B131，t6031）</td><td class="numeric">355</td><td class="numeric">3,826</td><td class="numeric">705,489</td><td class="numeric">698,731（99.0%）</td></tr>
+      <tr><td>iOS 27.3.1（24C101，iPhone17,1）</td><td class="numeric">305</td><td class="numeric">3,284</td><td class="numeric">386,401</td><td class="numeric"><strong>0</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>iOS 内核没有任何符号</strong>：198,510 个函数，符号表全空。类、父类、大小与虚表都能还原，但每个虚表的每一行都是 <code>virtual /* unnamed */;</code>。</li>
+    <li><strong>Mac 内核本体只剩一部分</strong>：<code>com.apple.kernel</code> 的 23,020 个函数里只有 6,018 个（26%）有名字，虚表里有 641 个不同的函数没有名字。kext 不缺，约 99.5% 有名字。</li>
+  </ul>
+</section>
+
+<section id="proposal">
+  <h2>提议方案</h2>
+  <h3>一、额外符号入口（MachOKitExtensions）</h3>
+  <p>符号采集除了读镜像自己的符号表，再问一遍已登记的「额外符号提供者」。之后与镜像自带的符号走同一条路，C++ 索引、作用域树、虚表命名都不用另外处理。没有登记提供者时行为不变。镜像自己已有名字的地址不补；同名时以镜像自己的地址为准。</p>
+  <p>槽位取名的顺序是：实现地址上的符号、提供者给的声明名、基类同一槽位的名字。经由声明名得来的名字标为「推断」。</p>
+  <p>往基类找名字时，越过没有虚表的基类：编译器会省掉没有人构造的抽象类的虚表（本机 26 个 IOKit 类、iOS 上 29 个），它的子类从更上面继承来的槽位原先因此全部无名。</p>
+  <h3>二、KDK 符号（MachOKernelCache）</h3>
+  <ul>
+    <li>只处理 <code>com.apple.kernel</code> 与单独打开的内核文件。在已装的所有 KDK 里找 <code>LC_UUID</code> 相同的 dSYM，与版本号无关。</li>
+    <li>按同名段换算地址；大小为 0 或两边大小不同的段不换算。</li>
+    <li>换算后拿镜像自带的符号核对，一致的不到 99% 就整份弃用：宁可没有名字，也不给错名字。</li>
+    <li>补来的虚表符号同样参与扫描，内核里不属于 IOKit 的 C++ 类会因此变多。</li>
+  </ul>
+  <h3>三、方法名对照表（MachOKernelCache）</h3>
+  <ul>
+    <li>内容是「类名 → 按槽位顺序排列的（PAC 值，mangled name）」，只收每个类比父类多出来的槽位。</li>
+    <li>首次需要时从本机的内核缓存现场生成（装了 KDK 就一并用上）并存盘，系统升级或装上 KDK 后自动重新生成。</li>
+    <li>纯虚函数没有符号，名字取自任一子类的覆写，优先取换回类名后能对上 PAC 值的那个。</li>
+    <li>几个相同的函数被合并到一个地址时，取哈希等于 PAC 值的那个名字，其次是本类与基类的；只剩别的类的名字就留空。</li>
+    <li><code>OSMetaClass</code> 也作为一个类收进去，给每个 <code>&lt;类&gt;::MetaClass</code> 的虚表用。</li>
+    <li>不随 App 附带任何从 Apple 内核取出的名字。</li>
+  </ul>
+  <h3>四、给没有符号的镜像命名</h3>
+  <ul>
+    <li>只用于一个 C++ 符号都没有、且虚表指针带 PAC 值的镜像。</li>
+    <li>按「类名 + PAC 值」查表；查不到再查它上面那些虚表被编译器优化掉的抽象父类。</li>
+    <li>同一个类里 PAC 值重复时，两边数量一致才按顺序对应，否则留空。</li>
+  </ul>
+  <h3>五、界面文本（RuntimeViewerCore）</h3>
+  <ul>
+    <li>用了推断名字的类，头部注释多一行说明。</li>
+    <li>只有基类名字的析构函数，类名换成当前类。</li>
+  </ul>
+  <h3>非目标</h3>
+  <ul>
+    <li><strong>iOS 的普通函数</strong>：PAC 值只有虚表指针才有；能补的约占 iOS 全部函数的五分之一。</li>
+    <li><strong>iOS 上不属于 IOKit 的 C++ 类</strong>：靠虚表符号才知道类名，符号没了就无从谈起。</li>
+    <li><strong>显示内核的 C 函数</strong>：目前没有界面可用，等内核来源支持反汇编与交叉引用时再接。</li>
+    <li><strong>kext 的 KDK 符号</strong>：缓存里的 kext 本来就有名字。</li>
+    <li><strong>下载 KDK</strong>：需要开发者账号，由用户自己装。</li>
+    <li><strong>导入 iometa 的对照表文件</strong>：版本停在旧系统，且许可证与本仓库不同。</li>
+    <li><strong>iOS 12–15 的旧格式</strong>：MachOKitExtensions 0009 已列为后续项，与名字无关。</li>
+  </ul>
+</section>
+
+<section id="architecture">
+  <h2>架构图</h2>
+  <ul class="legend">
+    <li><i class="swatch swatch-added"></i>新增</li>
+    <li><i class="swatch swatch-changed"></i>修改</li>
+    <li><i class="swatch swatch-kept"></i>不变</li>
+  </ul>
+  <div class="figure">
+  <svg viewBox="0 0 1000 560" role="img" aria-label="Modules and new types">
+    <rect class="group" x="10" y="10" width="980" height="170" rx="10"/>
+    <text class="group-label" x="22" y="30">MachOKernelCache (private package, official builds)</text>
+    <rect class="box-added" x="25" y="44" width="220" height="50" rx="6"/><text x="35" y="64">KernelDebugKit</text><text class="caption" x="35" y="82">finds the dSYM by LC_UUID</text>
+    <rect class="box-added" x="25" y="112" width="220" height="50" rx="6"/><text x="35" y="132">KernelDebugSymbols</text><text class="caption" x="35" y="150">moves addresses by segment</text>
+    <rect class="box-added" x="270" y="112" width="220" height="50" rx="6"/><text x="280" y="132">KernelSymbolProvider</text><text class="caption" x="280" y="150">SupplementalSymbolProviding</text>
+    <rect class="box-added" x="515" y="44" width="220" height="50" rx="6"/><text x="525" y="64">KernelMethodNameTable</text><text class="caption" x="525" y="82">class → [(value, name)]</text>
+    <rect class="box-added" x="760" y="44" width="215" height="50" rx="6"/><text x="770" y="64">…NameTableStore</text><text class="caption" x="770" y="82">on disk, by kernel UUID</text>
+    <rect class="box-changed" x="515" y="112" width="220" height="50" rx="6"/><text x="525" y="132">CPlusPlusClassProvider</text><text class="caption" x="525" y="150">fills declaredFunctionNames</text>
+    <rect class="box-changed" x="760" y="112" width="215" height="50" rx="6"/><text x="770" y="132">IOKitClassIndexStore</text><text class="caption" x="770" y="150">enableNameRecovery(…)</text>
+
+    <rect class="group" x="10" y="215" width="980" height="180" rx="10"/>
+    <text class="group-label" x="22" y="235">MachOKitExtensions</text>
+    <rect class="box-added" x="270" y="250" width="220" height="50" rx="6"/><text x="280" y="270">SupplementalSymbol…</text><text class="caption" x="280" y="288">ProviderRegistry</text>
+    <rect class="box-changed" x="270" y="330" width="220" height="50" rx="6"/><text x="280" y="350">SymbolSweep</text><text class="caption" x="280" y="368">merges supplemental symbols</text>
+    <rect class="box-changed" x="515" y="250" width="220" height="50" rx="6"/><text x="525" y="270">SupplementalVirtualTable</text><text class="caption" x="525" y="288">+ declaredFunctionNames</text>
+    <rect class="box-changed" x="515" y="330" width="220" height="50" rx="6"/><text x="525" y="350">CPlusPlusClassIndexStore</text><text class="caption" x="525" y="368">slot naming order</text>
+    <rect class="box-changed" x="760" y="330" width="215" height="50" rx="6"/><text x="770" y="350">CPlusPlusVirtualFunction</text><text class="caption" x="770" y="368">+ declaredName, isNameInferred</text>
+
+    <rect class="group" x="10" y="430" width="980" height="115" rx="10"/>
+    <text class="group-label" x="22" y="450">RuntimeViewerCore</text>
+    <rect class="box-changed" x="25" y="466" width="220" height="50" rx="6"/><text x="35" y="486">RuntimeKernelCache</text><text class="caption" x="35" y="504">turns name recovery on</text>
+    <rect class="box-changed" x="515" y="466" width="220" height="50" rx="6"/><text x="525" y="486">RuntimeCPlusPlusSection</text><text class="caption" x="525" y="504">destructor names, header note</text>
+    <rect class="box-changed" x="760" y="466" width="215" height="50" rx="6"/><text x="770" y="486">InterfacePrinter</text><text class="caption" x="770" y="504">prints the note</text>
+
+    <path class="arrow" d="M 135 94 L 135 112"/>
+    <path class="arrow" d="M 245 137 L 270 137"/>
+    <path class="arrow" d="M 380 162 L 380 250"/>
+    <path class="arrow" d="M 380 300 L 380 330"/>
+    <path class="arrow" d="M 490 355 L 515 355"/>
+    <path class="arrow" d="M 760 69 L 735 69"/>
+    <path class="arrow" d="M 625 94 L 625 112"/>
+    <path class="arrow" d="M 625 162 L 625 250"/>
+    <path class="arrow" d="M 625 300 L 625 330"/>
+    <path class="arrow" d="M 735 355 L 760 355"/>
+    <path class="arrow" d="M 625 380 L 625 466"/>
+    <path class="arrow" d="M 735 491 L 760 491"/>
+  </svg>
+  </div>
+  <p class="figure-caption">模块与新增类型。左路是 KDK 符号，右路是方法名对照表，在 MachOKitExtensions 里汇合成槽位的名字。</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 1000 330" role="img" aria-label="Where a slot gets its name">
+    <rect class="box-kept" x="20" y="20" width="200" height="44" rx="6"/><text x="30" y="47">slot of class C</text>
+    <rect class="box-kept" x="290" y="20" width="300" height="50" rx="6"/><text x="300" y="40">1. symbol at the implementation</text><text class="caption" x="300" y="58">read, not inferred</text>
+    <rect class="box-kept" x="660" y="10" width="320" height="34" rx="6"/><text x="670" y="32">the image's own LC_SYMTAB</text>
+    <rect class="box-added" x="660" y="56" width="320" height="50" rx="6"/><text x="670" y="76">KernelSymbolProvider</text><text class="caption" x="670" y="94">dSYM in /Library/Developer/KDKs</text>
+    <rect class="box-added" x="290" y="140" width="300" height="50" rx="6"/><text x="300" y="160">2. declared name</text><text class="caption" x="300" y="178">inferred</text>
+    <rect class="box-added" x="660" y="140" width="320" height="50" rx="6"/><text x="670" y="160">KernelMethodNameTable[C, value]</text><text class="caption" x="670" y="178">built once from this Mac's kernel (+ KDK)</text>
+    <rect class="box-kept" x="290" y="250" width="300" height="50" rx="6"/><text x="300" y="270">3. same slot of the primary base</text><text class="caption" x="300" y="288">walking up, as today</text>
+    <path class="arrow" d="M 220 42 L 290 42"/>
+    <path class="arrow" d="M 440 70 L 440 140"/><text class="caption" x="450" y="110">no symbol</text>
+    <path class="arrow" d="M 440 190 L 440 250"/><text class="caption" x="450" y="225">not introduced here</text>
+    <path class="arrow" d="M 660 27 L 590 38"/>
+    <path class="arrow" d="M 660 81 L 590 52"/>
+    <path class="arrow" d="M 660 165 L 590 165"/>
+  </svg>
+  </div>
+  <p class="figure-caption">一个槽位的名字从哪来：上一级没有才看下一级。</p>
+  <p>界面原型图：无。只有接口文本里多一行注释、<code>/* unnamed */</code> 变成方法名，不改界面布局。</p>
+</section>
+
+<section id="map">
+  <h2>改动地图</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>文件 / 类型</th><th>动作</th><th>改什么</th><th>为什么</th><th>步骤</th></tr></thead>
+    <tbody>
+      <tr><td colspan="5"><strong>MachOKitExtensions</strong></td></tr>
+      <tr><td><code>MachOSymbols/SupplementalSymbolProviderRegistry.swift</code></td><td><span class="tag tag-added">新增</span></td><td>额外符号的值类型、协议与登记处</td><td>让库外的包提供符号</td><td class="numeric">1</td></tr>
+      <tr><td><code>MachOSymbols/SymbolSweep.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>并入提供者给的符号</td><td>唯一的采集入口，改一处全部索引受益</td><td class="numeric">1</td></tr>
+      <tr><td><code>CPlusPlusClassProviderRegistry.swift</code> · <code>CPlusPlusSupplementalVirtualTable</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>declaredFunctionNames</code></td><td>纯虚函数与无符号函数没有地址可挂名字</td><td class="numeric">1</td></tr>
+      <tr><td><code>CPlusPlusVirtualTable.swift</code> · <code>CPlusPlusVirtualFunction</code></td><td><span class="tag tag-changed">修改</span></td><td>加 <code>declaredName</code>、<code>isNameInferred</code></td><td>区分读到的名字与推断的名字</td><td class="numeric">1</td></tr>
+      <tr><td><code>CPlusPlusClassIndexStore.swift</code>、<code>VirtualFunctionNaming.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>声明名与是否推断沿基类传递</td><td>子类继承到的名字也要知道是推断来的</td><td class="numeric">1</td></tr>
+      <tr><td><code>MachOSymbols</code>、<code>CPlusPlusSymbols</code> 的测试；<code>Internal/SymbolIndex.md</code></td><td><span class="tag tag-changed">修改</span></td><td>新行为的测试与维护者文档</td><td>锁住行为</td><td class="numeric">1</td></tr>
+      <tr><td colspan="5"><strong>MachOKernelCache</strong></td></tr>
+      <tr><td><code>DebugKit/KernelDebugKit.swift</code></td><td><span class="tag tag-added">新增</span></td><td>列出已装的 KDK，按 UUID 找内核 dSYM</td><td>定位与读取分开，便于测试</td><td class="numeric">2</td></tr>
+      <tr><td><code>DebugKit/KernelDebugSymbols.swift</code></td><td><span class="tag tag-added">新增</span></td><td>按段换算地址、核对、去重</td><td>同上</td><td class="numeric">2</td></tr>
+      <tr><td><code>Integration/KernelSymbolProvider.swift</code></td><td><span class="tag tag-added">新增</span></td><td>实现 <code>SupplementalSymbolProviding</code></td><td>接进额外符号入口</td><td class="numeric">2</td></tr>
+      <tr><td><code>KernelVirtualTableScanner.swift</code>、<code>IOKitClassIndexStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>直接遍历符号表的两处连同 KDK 符号一起看</td><td>否则 107 个虚表符号用不上</td><td class="numeric">2</td></tr>
+      <tr><td><code>MethodNames/PointerAuthenticationDiscriminator.swift</code></td><td><span class="tag tag-added">新增</span></td><td>mangled name → PAC 值</td><td>生成对照表时核对名字</td><td class="numeric">3</td></tr>
+      <tr><td><code>MethodNames/KernelMethodNameTable.swift</code></td><td><span class="tag tag-added">新增</span></td><td>对照表的内容与查找</td><td>方案三、四</td><td class="numeric">3</td></tr>
+      <tr><td><code>MethodNames/KernelMethodNameTableBuilder.swift</code></td><td><span class="tag tag-added">新增</span></td><td>从有符号的内核生成对照表</td><td>方案三</td><td class="numeric">3</td></tr>
+      <tr><td><code>MethodNames/KernelMethodNameTableStore.swift</code></td><td><span class="tag tag-added">新增</span></td><td>存盘、按键失效、清旧文件</td><td>首次之后不再等</td><td class="numeric">3</td></tr>
+      <tr><td><code>Analysis/KernelMemoryReader.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>读出虚表指针的 PAC 值</td><td>生成与查找都要用</td><td class="numeric">3</td></tr>
+      <tr><td><code>MethodNames/IOKitClassIndexStore+MethodNames.swift</code></td><td><span class="tag tag-added">新增</span></td><td>公开的 <code>enableNameRecovery(cacheDirectory:)</code>；按对照表查出声明名</td><td>方案四</td><td class="numeric">4</td></tr>
+      <tr><td><code>CPlusPlusClassStoreBridge.swift</code>、<code>IOKitClassIndexStore.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>把声明名填进虚表；构造器多一个登记处参数</td><td>方案四</td><td class="numeric">4</td></tr>
+      <tr><td><code>Tests/</code>、<code>README.md</code></td><td><span class="tag tag-changed">修改</span></td><td>各步的测试；写明两种能力</td><td>锁住行为、对外说明</td><td class="numeric">2–4</td></tr>
+      <tr><td colspan="5"><strong>RuntimeViewer</strong></td></tr>
+      <tr><td><code>RuntimeViewerCore/Package.swift</code>、受跟踪的 6 份 <code>Package.resolved</code>、<code>AGENTS.md</code></td><td><span class="tag tag-changed">修改</span></td><td>MachOKitExtensions 下限升到 3.12.0，MachOKit 随之升到 0.55.108</td><td>用到新 API</td><td class="numeric">收尾</td></tr>
+      <tr><td><code>Images/RuntimeKernelCache.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>登记时传入解包目录，打开补名字</td><td>库默认不启用</td><td class="numeric">5</td></tr>
+      <tr><td><code>RuntimeCPlusPlusSection.swift</code>、<code>CPlusPlusInterfacePrinter.swift</code></td><td><span class="tag tag-changed">修改</span></td><td>头部说明、析构函数的类名</td><td>方案五</td><td class="numeric">5</td></tr>
+      <tr><td>RuntimeViewerCore 的测试、用户手册三页、文件模式指南</td><td><span class="tag tag-changed">修改</span></td><td>对应测试与说明</td><td>用户可见变化</td><td class="numeric">5</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="design">
+  <h2>详细设计</h2>
+  <details>
+    <summary>MachOKitExtensions：额外符号与声明名</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">public struct</span> <span class="token-type">SupplementalSymbol</span>: <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public let</span> name: <span class="token-type">String</span>
+    <span class="token-keyword">public let</span> address: <span class="token-type">UInt64</span>
+    <span class="token-keyword">public init</span>(name: <span class="token-type">String</span>, address: <span class="token-type">UInt64</span>)
+}
+
+<span class="token-keyword">public protocol</span> <span class="token-type">SupplementalSymbolProviding</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">var</span> identifier: <span class="token-type">String</span> { <span class="token-keyword">get</span> }
+    <span class="token-keyword">func</span> supplementalSymbols(for machO: <span class="token-type">MachOFile</span>) -&gt; [<span class="token-type">SupplementalSymbol</span>]
+}
+
+<span class="token-keyword">public final class</span> <span class="token-type">SupplementalSymbolProviderRegistry</span>: <span class="token-type">Sendable</span> {
+    <span class="token-keyword">public static let</span> shared: <span class="token-type">SupplementalSymbolProviderRegistry</span>
+    <span class="token-keyword">public init</span>()
+    <span class="token-keyword">public func</span> register(<span class="token-keyword">_</span> provider: <span class="token-keyword">any</span> <span class="token-type">SupplementalSymbolProviding</span>)
+    <span class="token-keyword">public func</span> supplementalSymbols(for machO: <span class="token-type">MachOFile</span>) -&gt; [<span class="token-type">SupplementalSymbol</span>]
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">CPlusPlusSymbolIndexStore</span> {
+    <span class="token-keyword">public convenience init</span>(supplementalSymbolProviders: <span class="token-type">SupplementalSymbolProviderRegistry</span>)
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">CPlusPlusSupplementalVirtualTable</span> {
+    <span class="token-keyword">public let</span> declaredFunctionNames: [<span class="token-type">Int</span>: <span class="token-type">String</span>]
+}
+
+<span class="token-keyword">extension</span> <span class="token-type">CPlusPlusVirtualFunction</span> {
+    <span class="token-keyword">public let</span> declaredName: <span class="token-type">CPlusPlusSymbolName</span>?
+    <span class="token-keyword">public let</span> isNameInferred: <span class="token-type">Bool</span>
+    <span class="token-keyword">public var</span> name: <span class="token-type">CPlusPlusSymbolName</span>?
+}</code></pre>
+      <p>形状照同仓库的 <code>CPlusPlusClassProviderRegistry</code>。<code>SymbolSweep</code> 的构造器加一个登记处参数，默认用 <code>.shared</code>。</p>
+    </div>
+  </details>
+  <details>
+    <summary>MachOKernelCache：登记入口、地址换算与对照表</summary>
+    <div class="details-body">
+<pre><code><span class="token-keyword">extension</span> <span class="token-type">IOKitClassIndexStore</span> {
+    <span class="token-keyword">public static func</span> enableNameRecovery(cacheDirectory: <span class="token-type">URL</span>)
+}
+
+<span class="token-keyword">struct</span> <span class="token-type">KernelDebugSymbols</span> {
+    <span class="token-keyword">init</span>?(debugFile: <span class="token-type">MachOFile</span>, kernel: <span class="token-type">MachOFile</span>)
+    <span class="token-keyword">let</span> symbols: [<span class="token-type">SupplementalSymbol</span>]
+}
+
+<span class="token-keyword">struct</span> <span class="token-type">KernelMethodNameTable</span>: <span class="token-type">Codable</span>, <span class="token-type">Sendable</span> {
+    <span class="token-keyword">struct</span> <span class="token-type">Method</span>: <span class="token-type">Codable</span>, <span class="token-type">Hashable</span>, <span class="token-type">Sendable</span> {
+        <span class="token-keyword">let</span> discriminator: <span class="token-type">PointerAuthenticationDiscriminator</span>
+        <span class="token-keyword">let</span> mangledName: <span class="token-type">String</span>?
+    }
+    <span class="token-keyword">let</span> introducedMethodsByClassName: [<span class="token-type">String</span>: [<span class="token-type">Method</span>]]
+    <span class="token-keyword">func</span> names(forSlotsWithDiscriminators discriminators: [<span class="token-type">PointerAuthenticationDiscriminator</span>?], of classNames: [<span class="token-type">String</span>]) -&gt; [<span class="token-type">String</span>?]
+}</code></pre>
+      <ul>
+        <li>不调用登记入口时库的行为与现在一样，其余类型都是 internal。</li>
+        <li>生成用一个独立的 <code>IOKitClassIndexStore</code>，完成后释放，不把本机全部内核镜像的分析结果留在内存里。</li>
+        <li>存为 <code>&lt;cacheDirectory&gt;/MethodNames/&lt;kernel UUID&gt;-v&lt;格式版本&gt;.plist</code>，原子写入；读不出来就重新生成。</li>
+        <li>本机没有可读的内核缓存、或它是 x86_64 时，改从已装 KDK 里最新的一份 release 内核生成；也没有就不命名。</li>
+      </ul>
+    </div>
+  </details>
+  <details open>
+    <summary>接口文本的样子</summary>
+    <div class="details-body">
+<pre><code><span class="token-comment">// com.apple.iokit.IOSurface · metaclass 0xFFFFFFF00A1C2D38 · size 0x4A0 · vtable 0xFFFFFFF008341218</span>
+<span class="token-comment">// Recovered from IOKit OSMetaClass metadata.</span>
+<span class="token-comment">// Method names are inferred: the image has no symbols, and they were matched against a macOS kernel.</span>
+<span class="token-keyword">class</span> <span class="token-type">IOSurfaceRoot</span> : <span class="token-keyword">public</span> <span class="token-type">IOService</span> {
+    <span class="token-comment">// Virtual functions (primary vtable)</span>
+    <span class="token-keyword">virtual</span> ~IOSurfaceRoot();  <span class="token-comment">// slots 0–1  0xFFFFFFF0092A1100, 0xFFFFFFF0092A1104  overrides OSObject</span></code></pre>
+      <p>大小与虚表地址取自 iOS 27.3.1，其余地址为示意。第三行只在该类有推断名字时出现。</p>
+    </div>
+  </details>
+</section>
+
+<section id="research">
+  <h2>调研</h2>
+  <details>
+    <summary>KDK 能补多少</summary>
+    <div class="details-body">
+      <ul>
+        <li>本机装有与当前系统同版本的 KDK，<code>kernel.release.t6031.dSYM</code> 与缓存里 <code>com.apple.kernel</code> 的 <code>LC_UUID</code> 相同。</li>
+        <li>内核进缓存时每个段各自挪动了位置。按同名段换算后，缓存自带的 6,834 个符号地址全部找得到，名字全部一致。</li>
+        <li>有名字的函数从 6,018 个涨到 22,707 个（98.6%）。新增 39,227 个名字，其中 C++ 3,339 个，含 107 个虚表符号；641 个无名虚函数全部补齐。</li>
+        <li>不带 dSYM 的 <code>kernel.release.t6031</code> 自身只有 6,951 个符号，与缓存相同，没有用。</li>
+        <li>用 MachOKit 打开 dSYM 并读完全部符号只要 4 毫秒。</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>PAC 对照能补多少</summary>
+    <div class="details-body">
+      <ul>
+        <li>arm64e 虚表的每个指针都带一个 16 位 PAC 值，它等于「首次声明这个方法的函数」的 mangled name 的 SipHash-2-4，再对 65,535 取余加 1。</li>
+        <li>本机缓存 834,401 个虚表槽位里，674,546 个的 PAC 值直接等于实现函数自己名字的哈希，其余是覆写，按基类那个名字算。</li>
+        <li>只看 PAC 值不够：7.3 万个名字落在 4.4 万个值上。限定在同一个类新增的槽位里就几乎不冲突，本机全部 27,557 个值里重复的只有 18 个。</li>
+        <li><strong>准确率</strong>：用 15.5 的 KDK 去猜 27.2.1 的内核，22,676 个槽位里 22,672 个与真名完全一致（99.98%）。</li>
+        <li>对照表只需 27,591 条，名字共 1.4 MB；扫一遍本机内核缓存 4.8 秒。</li>
+      </ul>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>对照表来源</th><th>iOS 27.3.1 有名字的槽位</th><th>有名字的不同函数</th></tr></thead>
+        <tbody>
+          <tr><td>只有本机内核缓存</td><td class="numeric">95.2%</td><td class="numeric">38,955 / 48,730（79.9%）</td></tr>
+          <tr><td>再加 KDK</td><td class="numeric">96.1%</td><td class="numeric">42,318 / 48,730（86.8%）</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>现状代码与前人做法</summary>
+    <div class="details-body">
+      <ul>
+        <li>名字的唯一来源是镜像自己的符号表（<code>SymbolSweep</code>）。虚表槽位没有符号时沿主基类往上找，所以只要首次声明方法的类有名字，全部子类都会跟着有。</li>
+        <li>内核来源不支持交叉引用与反汇编，名字只用在 C++ 分组，C 函数的名字没有地方显示。</li>
+        <li>File Service 没有沙盒，读得到 <code>/Library/Developer/KDKs</code>。</li>
+        <li>iometa 用随仓库分发的对照表文本命名，再用 PAC 值校验。我们只借鉴「PAC 值等于方法名哈希」这个事实，不用它的代码和对照表文件。</li>
+        <li>一个名字只占一行、以最后登记的地址为准，所以额外符号要先于镜像自己的登记。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="impact">
+  <h2>影响</h2>
+  <ul>
+    <li>打开 iOS 内核缓存，C++ 接口里的虚函数大多有了名字和参数，类头部多一行说明。CLI 与导出的文本相同。</li>
+    <li>装了匹配的 KDK 时，My Mac (Kernel) 的 <code>com.apple.kernel</code> 多出 C++ 函数、变量和不属于 IOKit 的类。</li>
+    <li>自己没有符号的析构函数，在子类里显示子类自己的名字；对所有 C++ 类生效。</li>
+    <li>首次打开 iOS 内核缓存时，C++ 列表要多等几秒生成对照表，之后不再有。</li>
+    <li>自动生效，没有开关；用户手册写明装哪个版本的 KDK、放在哪、能多看到什么。</li>
+    <li>解包目录下新增约 2 MB 的 <code>MethodNames/</code>，删掉只会重新生成。从没看过 My Mac (Kernel) 的机器，首次打开 iOS 内核缓存时还会解包本机内核缓存，约 130 MB。</li>
+    <li>不需要新权限。RuntimeViewer 要用 MachOKitExtensions 3.12.0 以上。</li>
+  </ul>
+</section>
+
+<section id="steps">
+  <h2>落地步骤</h2>
+  <p>五步都已完成并实测；检查点「在 App 里看两份内核」要用户看。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>步骤</th><th>做什么</th><th>依赖</th><th>验收</th></tr></thead>
+    <tbody>
+      <tr><td class="numeric">1</td><td>额外符号入口与声明名（MachOKitExtensions）</td><td>无</td><td>两组测试退出码 0；本机内核缓存的槽位命名数仍为 698,731</td></tr>
+      <tr><td class="numeric">2</td><td>KDK 符号（MachOKernelCache）</td><td>1</td><td><code>com.apple.kernel</code> 有名字的函数不少于 22,700 个，除纯虚与已删除的函数外没有无名槽位</td></tr>
+      <tr><td class="numeric">3</td><td>方法名对照表（MachOKernelCache）</td><td>2</td><td>15.5 猜 27.2.1 与真名一致的不低于 99.9%；首次生成不超过 10 秒，再次读取不超过 0.5 秒</td></tr>
+      <tr><td class="numeric">4</td><td>给没有符号的内核命名（MachOKernelCache）</td><td>3</td><td>iOS 27.3.1 有名字的槽位不低于 95%；抽查三个类与 Mac 上同名类一致</td></tr>
+      <tr><td class="numeric">5</td><td>接进 RuntimeViewer</td><td>4</td><td>CLI 打印本机的 <code>IOSurfaceRoot</code>，除 <code>= 0</code> 与 <code>= delete</code> 外没有 <code>/* unnamed */</code>；两种配置的测试退出码均为 0</td></tr>
+      <tr><td class="numeric">C1</td><td>检查点：在 App 里看两份内核</td><td>5</td><td>用户在 App 里看：iOS 的 <code>IOSurfaceRoot</code> 虚函数有名字、头部有说明；My Mac (Kernel) 的 <code>com.apple.kernel</code> 类变多</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>每一步的行为清单见原文。</p>
+  <h3>实测</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>内核缓存</th><th>量什么</th><th>之前</th><th>之后</th></tr></thead>
+    <tbody>
+      <tr><td>iOS 27.3.1</td><td>有名字的虚表槽位（共 386,401）</td><td class="numeric">0</td><td class="numeric">381,000（98.6%）</td></tr>
+      <tr><td>iOS 27.3.1</td><td>有名字的虚函数（共 48,730）</td><td class="numeric">0</td><td class="numeric">45,281（92.9%）</td></tr>
+      <tr><td>iOS 27.3.1</td><td><code>&lt;类&gt;::MetaClass</code> 有名字的槽位（共 45,766）</td><td class="numeric">0</td><td class="numeric">45,766</td></tr>
+      <tr><td>macOS 27.2.1 内核本体</td><td>有名字的函数（共 23,022）</td><td class="numeric">6,018</td><td class="numeric">22,709（98.6%）</td></tr>
+      <tr><td>macOS 27.2.1 内核本体</td><td>无名的虚表槽位（不计纯虚与已删除）</td><td class="numeric">655</td><td class="numeric">0</td></tr>
+      <tr><td>iOS 27.3.1</td><td>首次打开多花的时间 / 之后</td><td class="numeric">—</td><td class="numeric">5.4 秒 / 0.1 秒</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>对照表里 26,185 个名字，99.4% 的哈希与 PAC 值一致。</li>
+    <li>首次生成对照表时内存峰值 286 MB，之后打开峰值 110 MB；不补名字时是 98 MB。</li>
+    <li>测试（用已发布的 MachOKitExtensions 3.12.0）：MachOKernelCache 全套 65 项，RuntimeViewerCore 官方配置全套 1,555 项、开源配置相关 242 项，命令行工具官方配置全套 181 项，都通过。RuntimeViewerCore 有 2 个 known issue，<code>next</code> 上就有。官方配置用的是 swift-disassembler <code>a6704c31</code>。</li>
+    <li>命令行工具：<code>IOSurfaceRoot</code> 的接口实跑通过，没有漏名的方法。</li>
+    <li>App：合并后的代码由用户用 Local 工作区编译运行过。</li>
+  </ul>
+</section>
+
+<section id="follow-ups">
+  <h2>后续项</h2>
+  <ul>
+    <li><strong>内核的 C 函数名</strong>：等内核来源支持反汇编与交叉引用时，直接用本提案的额外符号入口。</li>
+    <li><strong>按虚函数调用反推名字</strong>：调用虚函数的指令里也带 PAC 值，要等内核来源支持反汇编。</li>
+    <li><strong>iOS 上的纯虚函数</strong>：没有符号就认不出 <code>__cxa_pure_virtual</code>，纯虚槽位照普通函数打印。</li>
+    <li><strong>iPhone 专有类的新增方法</strong>：Mac 上没有这些类，能不能从日志字符串里推出来，另行调研。</li>
+  </ul>
+</section>
+
+<section id="log">
+  <h2>决策日志</h2>
+  <details>
+    <summary>19 条，最近一条：Implemented</summary>
+    <div class="details-body">
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>变更</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="numeric">2026-12-25</td><td>Created as Draft</td><td>起因：对比 iometa 后发现没有符号的内核还补不了虚函数名，并要求评估从 KDK 取符号是否可行。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>KDK 与 iOS 两部分一起做</td><td>用户选定：两者共用同一个额外符号入口。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>对照表现场生成，不随 App 附带</td><td>用户选定：不分发从 Apple 内核取出的名字，也能跟着系统更新；代价是首次多等几秒，Intel Mac 没装 KDK 时用不上。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>可选工序：用了带验收，没用独立方案对比</td><td>用户选定。技术未知在调研时已实测，没有另做小实验。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>名字挂在「首次声明的类」上</td><td>子类由现有的基类命名规则得到名字，避免把基类名错写到新版才有的覆写上，对照表也从 70 万条降到 2.8 万条。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>否了「全局按 PAC 值查名字」</td><td>2 万个值有重名，不限定类会给错名字。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>Accepted</td><td>用户批准，开始实现。五步前后相连，在同一个会话里依次做，不另派 agent 写。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>额外符号先登记、已有名字的地址不补</td><td>一个名字以最后登记的地址为准，KDK 的同名静态符号会挤掉镜像自己的。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>基类命名越过没有虚表的基类</td><td>合成测试发现抽象父类的虚表被省掉时，子类继承来的槽位全部断了名字；修在 MachOKitExtensions，Mac 内核同样受益。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>纯虚函数借用覆写的名字</td><td>首次声明处没有符号；子类同一槽位、同一 PAC 值，必是同一个方法。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>地址上只剩别的类的名字时留空</td><td>相同的函数会被合并到一个地址；宁可没有名字，也不给错名字。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td><code>OSMetaClass</code> 的纯虚方法从各个 <code>MetaClass</code> 借名</td><td>现在的内核里 <code>OSMetaClass</code> 自己是普通的 IOKit 类，而各个 <code>MetaClass</code> 没有 <code>gMetaClass</code>，按父类关系找不到它们。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>跳过不完整的 KDK 文件</td><td>MachOKit 读到超出文件末尾的内容会直接崩溃，一个没装完的 KDK 会让每次打开内核都失败。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>依赖下限留到收尾时改</td><td>MachOKitExtensions 还没发版，提前改会让依赖解析失败。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>对照表读取失败后，同一进程里不重试</td><td>每个镜像都会问一次对照表，不记住失败会反复重试几百次；裁决见 <code>KCN.2</code>。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>实现完成，待用户看过后收尾</td><td>剩检查点 C1 要在 App 里看，以及 MachOKitExtensions 发版后抬依赖下限。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>MachOKitExtensions 发 3.12.0</td><td>用户批准。只新增接口，按语义化版本升中间一位；MachOKernelCache 与 RuntimeViewerCore 的下限都抬到它。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>swift-disassembler 等不相关的依赖不跟着升</td><td>它的 <code>main</code> 比钉住的版本多一千多个提交，与本提案无关，要单独验证。<code>next</code> 的交叉引用代码在本提案合入前就已经要用它的新版，官方的 Debug 与 Distribution 工作区要等它升上去才编得过。</td></tr>
+          <tr><td class="numeric">2026-12-25</td><td>Implemented</td><td>用户批准收尾，落地为 0144。不另写使用指南或实现说明，没有要登记的术语；后续项登记进提案索引的「暂缓的后续项」。</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+</main>
+</div>
+</body>
+</html>

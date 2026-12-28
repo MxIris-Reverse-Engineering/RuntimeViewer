@@ -3,7 +3,7 @@
 - **状态**: Implemented（落地步骤第 4 步拆为暂缓的后续项）
 - **作者**: JH
 - **创建日期**: 2026-10-16
-- **最后更新**: 2026-10-26
+- **最后更新**: 2026-12-27
 - **所属愿景**: 无（CLI 与 MCP 部分沿用[《无头 RuntimeViewer》](../Visions/HeadlessRuntimeViewer.md)「GUI、命令行与 MCP 三个前端共用同一套命令词汇」的取向，但不推进该愿景的步骤）
 - **关联提案**: [0029-find-navigator](0029-find-navigator.md)（Find 导航页、成员定位与高亮）、[0047-open-command-registry-and-injection-module](0047-open-command-registry-and-injection-module.md)（命令扩展范式）、[0037-local-runtime-xpc-service](0037-local-runtime-xpc-service.md)（本地运行时 service）、[0055-engine-scoped-background-work](0055-engine-scoped-background-work.md)（按 Engine 共享的后台工作与 Report）；MachOSwiftSection 侧的库提案 [0072-cross-reference-analysis](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/0072-cross-reference-analysis.md)（MachOSwiftSection 的 `next`，2026-10-19 合入）
 - **实现分支 / PR**: `feature/cross-references`（worktree `.worktrees/RuntimeViewer-CrossReferences`）；引擎与界面（落地步骤第 1–3、5、6 步）2026-10-19 合入 `next`；分支与 worktree 已删除，第 4 步拆为暂缓的后续项
@@ -1074,3 +1074,4 @@ Find 跨已索引镜像的第一次查询，另外省掉改名再导出表的 3.
 | 2026-10-26 | In Progress → Implemented，第 4 步拆为暂缓的后续项 | 整理在途事项时经用户批准：界面一侧（第 1–3、5、6 步）已在 `next` 上完整可用，第 4 步（命令行的 `callers` / `callees` / `references`、MCP 的三个工具，以及 agent 插件与 `Guides/CommandLineInterface.md` 的更新）暂时不做，记在提案索引的「暂缓的后续项」，要做时另起提案。上一行留下的两项判断在此做出：配套文档方面，桩布局与鉴别常量反查这些解析规则在 MachOSwiftSection 一侧（它的 0072），本仓库不另写实现说明，CLI / MCP 的使用指南随第 4 步一起判断；术语方面无新增，Call Hierarchy、Callees、Type References 是界面上直接可见的名字。 |
 | 2026-11-19 | 第 4 步改由跨仓库提案实现 | 命令行的 `callers` / `callees` / `references` 与 MCP 的工具，连同新加的地址符号化，由 MachOSwiftSection 的[离线交叉引用与地址符号化](https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection/blob/next/Documentations/Evolutions/0097-offline-cross-references-and-symbolication.md)提案一并实现，提案索引「暂缓的后续项」里那一行指向它；本提案状态不变 |
 | 2026-11-19 | 第 4 步随 MachOSwiftSection 0097 落地 | 那份提案取号 0097，命令行的四个子命令与 MCP 的四个工具已合进 `next`；提案索引「暂缓的后续项」里第 4 步那一行删掉，跨仓库那一行改为 Implemented。本仓库跟的是 MachOSwiftSection 的 `next` 分支，提交的 `Package.resolved` 同日抬到它的 `a98cbc15`，用钉住的依赖也能构建 |
+| 2026-12-27 | 去掉注解反汇编：引擎命令、CLI 的 `disassemble`、MCP 的 `Disassemble` 与它们的线上类型一起删除，不再依赖 `AnnotatedDisassembly`；CLI 协议升到 9 | 3.1.0 发布前用户决定不带这项功能。它是 3.0.0 之后加的，从没发布过，不需要兼容；函数清单、符号化与三种交叉引用查询不依赖它，保留 |

@@ -13,6 +13,13 @@ final class MockBackgroundIndexingEngine: RuntimeBackgroundIndexingEngineReprese
         var rpaths: [String] = []
     }
 
+    /// One `prepareImageForSearch(at:transformer:keepsIndex:)` call.
+    struct SearchPreparationCall: Sendable, Equatable {
+        var path: String
+        var transformer: Transformer.Configuration
+        var keepsIndex: Bool
+    }
+
     struct DependenciesCall: Sendable, Equatable {
         var path: String
         var ancestorRpaths: [String]
@@ -24,6 +31,15 @@ final class MockBackgroundIndexingEngine: RuntimeBackgroundIndexingEngineReprese
     private var loadOrder: [String] = []
     private var dependenciesCallLog: [DependenciesCall] = []
     private var reloadCount = 0
+    private var searchPreparationCallLog: [SearchPreparationCall] = []
+    /// The images with a corpus at hand, each under the transformer it was
+    /// printed with.
+    private var searchableTransformersByPath: [String: Transformer.Configuration] = [:]
+    private var preparesForSearch = true
+    /// Paths whose next preparation waits until the test releases it.
+    private var heldSearchPreparationPaths: Set<String> = []
+    /// The preparations waiting, by path.
+    private var waitingSearchPreparations: [String: CheckedContinuation<Void, Never>] = [:]
     var mainExecutable: String = "/fake/MainApp"
 
     /// The owners' indexing a borrowed image goes to, by path; empty for an
@@ -64,6 +80,65 @@ final class MockBackgroundIndexingEngine: RuntimeBackgroundIndexingEngineReprese
 
     func isOwnedSharedCacheImage(_ path: String) -> Bool {
         lock.withLock { sharedCachePaths.contains(path) }
+    }
+
+    /// Whether the engine may be asked to prepare images for search — a
+    /// process of this build serves it. On unless a test turns it off.
+    var preparesImagesForSearch: Bool {
+        get { lock.withLock { preparesForSearch } }
+        set { lock.withLock { preparesForSearch = newValue } }
+    }
+
+    /// Gives `path` a corpus under `transformer`, as derived data or an
+    /// earlier preparation would have.
+    func makeSearchable(_ path: String, transformer: Transformer.Configuration) {
+        lock.withLock { searchableTransformersByPath[path] = transformer }
+    }
+
+    /// Makes the next preparation of `path` wait, once it has started, until
+    /// `releaseHeldSearchPreparation(of:)`.
+    func holdNextSearchPreparation(of path: String) {
+        _ = lock.withLock { heldSearchPreparationPaths.insert(path) }
+    }
+
+    /// Whether a preparation of `path` is waiting to be released.
+    func isSearchPreparationHeld(of path: String) -> Bool {
+        lock.withLock { waitingSearchPreparations[path] != nil }
+    }
+
+    func releaseHeldSearchPreparation(of path: String) {
+        let waitingPreparation = lock.withLock { waitingSearchPreparations.removeValue(forKey: path) }
+        waitingPreparation?.resume()
+    }
+
+    func searchPreparationCalls() -> [SearchPreparationCall] {
+        lock.withLock { searchPreparationCallLog }
+    }
+
+    func isImageSearchable(path: String, transformer: Transformer.Configuration) async throws -> Bool {
+        lock.withLock { preparesForSearch && searchableTransformersByPath[path] == transformer }
+    }
+
+    /// Builds a corpus for the image and leaves it indexed only when it was
+    /// indexed before or `keepsIndex` is true — what a process of this build
+    /// does with an image in the shared cache.
+    func prepareImageForSearch(at path: String, transformer: Transformer.Configuration, keepsIndex: Bool) async throws -> RuntimeSearchPreparationResult {
+        try await Task.sleep(nanoseconds: 5_000_000)  // force real async
+        if lock.withLock({ heldSearchPreparationPaths.remove(path) != nil }) {
+            await withCheckedContinuation { continuation in
+                lock.withLock { waitingSearchPreparations[path] = continuation }
+            }
+        }
+        return try lock.withLock {
+            searchPreparationCallLog.append(.init(path: path, transformer: transformer, keepsIndex: keepsIndex))
+            if let error = paths[path]?.shouldFailLoad { throw error }
+            var entry = paths[path] ?? ProgrammedPath()
+            entry.isIndexed = entry.isIndexed || keepsIndex
+            paths[path] = entry
+            unloadedPaths.remove(path)
+            searchableTransformersByPath[path] = transformer
+            return .built(RuntimeInterfaceCorpusBuildSummary(objectCount: 1, skippedCount: 0, byteCount: 1), isIndexed: entry.isIndexed)
+        }
     }
 
     func program(path: String, _ entry: ProgrammedPath) {

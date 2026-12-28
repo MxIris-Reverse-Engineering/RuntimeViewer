@@ -12,8 +12,28 @@ class UIKitViewController<ViewModel: ViewModelProtocol>: UIViewController {
     /// turn, and only one without a parent then has left.
     var leftNavigationStackHandler: (() -> Void)?
 
+    /// Makes the view model the first time the page comes on screen, set by `bindWhenFirstShown(_:)`.
+    private var makeViewModelWhenFirstShown: (() -> ViewModel?)?
+
     func setupBindings(for viewModel: ViewModel) {
         self.viewModel = viewModel
+    }
+
+    /// Makes the view model and binds it the first time the page comes on screen (`viewIsAppearing`),
+    /// not before, and only once: a page deep in a stack that was built all at once — a tab's
+    /// history shown a page per step — does no work, such as generating an interface, until it is
+    /// shown. `makeViewModel` returns `nil` when what it would make the view model from is gone — a
+    /// coordinator it holds weakly — and the page then stays unbound.
+    func bindWhenFirstShown(_ makeViewModel: @escaping () -> ViewModel?) {
+        makeViewModelWhenFirstShown = makeViewModel
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard let makeViewModel = makeViewModelWhenFirstShown else { return }
+        makeViewModelWhenFirstShown = nil
+        guard let viewModel = makeViewModel() else { return }
+        setupBindings(for: viewModel)
     }
 
     override func didMove(toParent parent: UIViewController?) {

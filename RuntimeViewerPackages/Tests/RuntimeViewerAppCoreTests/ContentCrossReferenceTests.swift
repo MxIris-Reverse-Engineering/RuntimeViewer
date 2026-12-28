@@ -47,7 +47,7 @@ struct ContentCrossReferenceTests {
                 runtimeObject: Self.foo,
                 documentState: environment.documentState,
                 router: router,
-                interfaceProvider: { runtimeObject, _ in
+                interfaceProvider: { runtimeObject, _, _ in
                     RuntimeObjectInterface(object: runtimeObject, interfaceString: Self.interfaceString)
                 }
             )
@@ -127,7 +127,7 @@ struct ContentCrossReferenceTests {
         #expect(environment.documentState.cursorMember == nil)
     }
 
-    @Test("the main menu's commands act on the insertion point's member and on the type on screen")
+    @Test("the main menu's commands act on the insertion point's member and on the type on screen", .enabled(if: RuntimeCrossReferences.isAvailable))
     func mainMenuCommandsFollowTheDocument() async throws {
         let environment = ViewModelTestEnvironment()
         let documentState = environment.documentState
@@ -139,7 +139,7 @@ struct ContentCrossReferenceTests {
         #expect(documentState.crossReferenceRequest(.typeReferences) == FindCrossReferenceRequest(mode: .typeReferences, root: .type(Self.foo)))
         #expect(documentState.crossReferenceRequest(.callHierarchy) == nil, "the insertion point is on no member")
 
-        documentState.updateCursorMember(member, inEditorPane: documentState.editorArea.focusedPaneID)
+        documentState.updateCursorMember(member, inEditorPane: documentState.editorArea.focusedPaneIdentifier)
         #expect(documentState.crossReferenceRequest(.callHierarchy) == FindCrossReferenceRequest(mode: .callHierarchy, root: .member(member, declaration: nil)))
         #expect(documentState.crossReferenceRequest(.callees) == FindCrossReferenceRequest(mode: .callees, root: .member(member, declaration: nil)))
 

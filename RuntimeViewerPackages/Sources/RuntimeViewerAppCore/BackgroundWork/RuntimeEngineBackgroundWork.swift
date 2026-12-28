@@ -132,6 +132,18 @@ package final class RuntimeEngineBackgroundWork {
                 crossReferencePreparationCoordinator?.noteAlwaysIndexImagePaths(ownImagePaths)
             }
             .disposed(by: disposeBag)
+        #if canImport(RuntimeViewerSettings)
+        // A transformer edit has settled and every corpus printed under the
+        // old transformer is gone: the batches that prepare images for search
+        // run again under the new one. After the corpus coordinator dropped
+        // the corpora, not on a timer of the indexing coordinator's own, so
+        // that dropping them never takes away what the new batches prepared.
+        corpusCoordinator.corporaRebuilt
+            .emitOnNextMainActor { [weak indexingCoordinator] in
+                indexingCoordinator?.redispatchSearchBatches()
+            }
+            .disposed(by: disposeBag)
+        #endif
     }
 
     /// The last document left: every coordinator stops, cancelling what it still has running,

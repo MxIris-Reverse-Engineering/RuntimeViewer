@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import CrossReferenceAnalysis
 import Demangling
 import ObjectiveC
@@ -44,6 +45,11 @@ struct FunctionReferenceBuilder {
             // complete mangled name that demangles like a symbol.
             symbolName = nil
             displayName = cachedDisplayName(forSymbol: mangledName)
+        case .swiftRuntimeHelper(let helper)?:
+            // Recognized from its code when no symbol or metadata names it: a
+            // role name, which has no mangled form.
+            symbolName = nil
+            displayName = helper.roleName
         case nil:
             symbolName = nil
             displayName = nil
@@ -107,3 +113,4 @@ struct FunctionReferenceBuilder {
         return displayName
     }
 }
+#endif

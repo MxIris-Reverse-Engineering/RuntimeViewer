@@ -99,9 +99,8 @@ public final class MainViewModel: ViewModel<MainRoute> {
         /// never `.automatic`.
         public let activityStyle: Driver<Settings.ToolbarActivityStyle>
         /// What the toolbar's activity display shows, in the capsule or in the window title's
-        /// progress ring as `activityStyle` says. RuntimeViewerAppUI turns it into the
-        /// `ToolbarActivityState` the views take.
-        public let activity: Driver<ToolbarActivity>
+        /// progress ring as `activityStyle` says.
+        public let activity: Driver<ToolbarActivityState>
         /// The title's icon in Xcode 27's style, which the progress ring takes the place of.
         public let toolbarIcon: Driver<TitleIcon>
     }
@@ -119,22 +118,6 @@ public final class MainViewModel: ViewModel<MainRoute> {
     static func toolbarIcon(for imageNode: RuntimeImageNode?) -> TitleIcon {
         guard let imageNode else { return .application }
         return .imageKind(imageNode.kind)
-    }
-
-    /// One step of the history menu. An object and its Generated Interface are two steps: the title
-    /// tells them apart. The icon is the object's, or for an image what it is part of.
-    static func historyItem(for entry: NavigationEntry, at index: Int) -> NavigationHistoryItem {
-        let icon: IconDescriptor = switch entry.content {
-        case .object(let object, _):
-            .runtimeObject(object.kind, size: NavigationHistorySnapshot.iconSize)
-        case .image(let path):
-            .imageKind(RuntimeImageKind(ofImageAt: path))
-        }
-        return NavigationHistoryItem(
-            index: index,
-            displayName: entry.showsGeneratedInterface ? "\(entry.displayName) (Generated Interface)" : entry.displayName,
-            icon: icon
-        )
     }
 
     private lazy var toolbarActivityPresenter = ToolbarActivityPresenter(documentState: documentState)
@@ -187,7 +170,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             switch documentState.runtimeEngine.source {
             case .local:
                 router.trigger(.openIsolatedFrameworks(urls))
-            case .file:
+            case .file, .driverKitCache, .kernelCache, .exclaveKitCache:
                 break
             default:
                 let frameworkLoader = documentState.frameworkLoader
@@ -340,19 +323,17 @@ public final class MainViewModel: ViewModel<MainRoute> {
             guard let engine = owner.runtimeEngineManager.runtimeEngines.first(where: {
                 $0.engineID == identifier
             }) else { return }
-            guard owner.runtimeEngineManager.isFileEngineSuspended(engine),
-                  let file = owner.runtimeEngineManager.file(of: engine)
-            else {
+            guard owner.runtimeEngineManager.needsFileEngineResume(engine) else {
                 owner.switchToEngine(engine)
                 return
             }
-            // Its process was let go while no window was on it: the window
-            // moves there at once, saying it is reading, while a new instance
-            // reads the file again.
+            // Its process was let go while no window was on it (or has not
+            // started yet): the window moves there at once, saying it is
+            // reading, while a new instance reads the file.
             Task { @MainActor [weak owner] in
                 guard let owner else { return }
                 do {
-                    let engine = try await owner.runtimeEngineManager.startReading(file)
+                    try owner.runtimeEngineManager.beginResumingFileEngine(engine)
                     owner.switchToEngine(engine)
                     try await owner.runtimeEngineManager.waitUntilFileIsRead(by: engine)
                 } catch {
@@ -376,8 +357,10 @@ public final class MainViewModel: ViewModel<MainRoute> {
 
         let runtimeEngineOfDocument = documentState.$runtimeEngineSession.asDriver().map(\.engine)
         let isLoadFrameworksEnabled = runtimeEngineOfDocument.map { engine -> Bool in
-            if case .file = engine.source { return false }
-            return true
+            switch engine.source {
+            case .file, .driverKitCache, .kernelCache, .exclaveKitCache: return false
+            default: return true
+            }
         }
         let loadFrameworksToolTip = runtimeEngineOfDocument.map { engine -> String in
             switch engine.source {
@@ -592,14 +575,7 @@ public final class MainViewModel: ViewModel<MainRoute> {
             isNavigationHidden: focusedTabHistory.map { $0.entries.isEmpty }.distinctUntilChanged(),
             canGoPrevious: focusedTabHistory.map(\.canGoBackward).distinctUntilChanged(),
             canGoNext: focusedTabHistory.map(\.canGoForward).distinctUntilChanged(),
-            navigationHistory: focusedTabHistory.map { history in
-                NavigationHistorySnapshot(
-                    items: history.entries.enumerated().map { entryIndex, entry in
-                        Self.historyItem(for: entry, at: entryIndex)
-                    },
-                    currentIndex: history.currentIndex ?? -1
-                )
-            },
+            navigationHistory: focusedTabHistory.map(NavigationHistorySnapshot.init(history:)),
             switchSourceState: switchSourceState,
             runtimeSourcePickerContent: runtimeSourcePickerContent,
             attachAvailability: attachAvailability,

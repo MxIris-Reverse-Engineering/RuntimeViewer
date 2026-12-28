@@ -39,7 +39,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
     // MARK: - Filter Bar
 
     /// The line between the list and the filter bar; `nil` from macOS 26, where the rows fade out under the bar instead.
-    private let bottomSeparatorView = HorizontalSeparatorView.makeForStackedNavigatorLayout()
+    private let bottomSeparatorView = Divider.makeForStackedNavigatorLayout()
 
     /// Built once; its items are enabled from the view model's output, since the bar shows the menu as it is.
     private let actionsMenu = NSMenu()
@@ -52,12 +52,14 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
 
     private let filterField = NSFilterTokenField()
 
+    private let filterChangedRelay = PublishRelay<NavigatorTextFilter>()
+
     /// Configures `filterField` and reports its filter, with recent filters of its own.
     private lazy var filterFieldAdapter = NavigatorTextFilterFieldAdapter(filterField: filterField, recentFiltersGroup: .report)
 
     private var showsOnlyInProgressButton: NSButton!
 
-    private let filterControlBar = NavigatorFilterControlBar()
+    private let filterControlBar = ScrollPocketFilterControlBar()
 
     /// Runs the list under the tab switcher's bar and the filter bar from macOS 26 on. Made in
     /// `viewDidLoad`.
@@ -90,6 +92,11 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        filterFieldAdapter.onFilterChange = { [weak self] filter in
+            guard let self else { return }
+            filterChangedRelay.accept(filter)
+        }
 
         showsOnlyInProgressButton = filterField.addFilterButton(
             with: .symbol(systemName: .clock),
@@ -231,7 +238,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
             clearHistory: clearHistoryRelay.asSignal(),
             openSettings: openSettingsRelay.asSignal(),
             doubleClickedNode: outlineView.rx.modelDoubleClicked().asSignal(),
-            filter: filterFieldAdapter.filter.asDriver(onErrorDriveWith: .empty()),
+            filter: filterChangedRelay.asDriver(onErrorDriveWith: .empty()),
             showsOnlyInProgress: showsOnlyInProgressButton.rx.state.asDriver().map { $0 == .on }.startWith(false),
             eject: ejectRelay.asSignal()
         )
@@ -261,9 +268,7 @@ final class ReportViewController<Route: Routable>: BaseEffectViewController<Repo
         // builds; what the user collapses stays collapsed.
         output.nodesToExpand.driveOnNext { [weak self] nodes in
             guard let self else { return }
-            for node in nodes {
-                outlineView.expandItem(node)
-            }
+            outlineView.expandFirstShownItems(nodes)
         }
         .disposed(by: rx.disposeBag)
 

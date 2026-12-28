@@ -1,5 +1,7 @@
 import ArgumentParser
 import Foundation
+import RuntimeViewerCore
+import RuntimeViewerCrossReferences
 
 extension RuntimeViewerCommandLineTool {
     public struct Images: AsyncParsableCommand {
@@ -27,15 +29,30 @@ extension RuntimeViewerCommandLineTool {
 
         @OptionGroup public var globalOptions: GlobalOptions
 
-        @Argument(help: "Path of the Mach-O image, framework binary or dylib.")
+        private static var imagePathHelp: ArgumentHelp {
+            if RuntimeKernelCache.isAvailable {
+                return ArgumentHelp("Path of the Mach-O image, framework binary, dylib, or kernel image identifier.")
+            }
+            return ArgumentHelp("Path of the Mach-O image, framework binary, or dylib.")
+        }
+
+        @Argument(help: imagePathHelp)
         public var imagePath: String
+
+        @Flag(name: .customLong("include-cpp"), help: "Also index C++ types in the image.")
+        public var includeCpp = false
 
         public init() {}
 
         public func run() async throws {
+            let resolvedPath = resolvedImagePath()
             try await CommandRunner(globalOptions: globalOptions).run(
-                .loadImage(LoadImageCommand(source: globalOptions.source, imagePath: GlobalOptions.absolutePath(imagePath)))
+                .loadImage(LoadImageCommand(source: globalOptions.source, imagePath: resolvedPath, includesCPlusPlusObjects: includeCpp))
             )
+        }
+
+        func resolvedImagePath(isRegularFile: (String) -> Bool = isRegularFile(atPath:)) -> String {
+            imageArgument(imagePath, isRegularFile: isRegularFile)
         }
     }
 
@@ -50,11 +67,14 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Only these kinds; repeatable.", valueName: "kind"))
         public var kind: [TypeKindFilter] = []
 
+        @Flag(name: .customLong("include-cpp"), help: "Include C++ classes, templates and namespaces.")
+        public var includeCpp = false
+
         public init() {}
 
         public func run() async throws {
             try await CommandRunner(globalOptions: globalOptions).run(
-                .listTypes(ListTypesCommand(source: globalOptions.source, image: image.map(imageArgument), kinds: kind))
+                .listTypes(ListTypesCommand(source: globalOptions.source, image: image.map(imageArgument), kinds: kind, includesCPlusPlusObjects: includeCpp))
             )
         }
     }
@@ -76,11 +96,14 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Only these kinds; repeatable.", valueName: "kind"))
         public var kind: [TypeKindFilter] = []
 
+        @Flag(name: .customLong("include-cpp"), help: "Include C++ classes, templates and namespaces.")
+        public var includeCpp = false
+
         public init() {}
 
         public func run() async throws {
             try await CommandRunner(globalOptions: globalOptions).run(
-                .searchTypes(SearchTypesCommand(source: globalOptions.source, image: image.map(imageArgument), query: query, isRegularExpression: regex, kinds: kind))
+                .searchTypes(SearchTypesCommand(source: globalOptions.source, image: image.map(imageArgument), query: query, isRegularExpression: regex, kinds: kind, includesCPlusPlusObjects: includeCpp))
             )
         }
     }
@@ -177,7 +200,8 @@ extension RuntimeViewerCommandLineTool {
                 a symbol (_objc_msgSend, CFRelease, a mangled Swift name), or 0x… with --image; with \
                 --selector, a selector. Only images the engine has indexed are scanned: `load` the others \
                 first. Addresses are unslid.
-                """
+                """,
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -217,7 +241,8 @@ extension RuntimeViewerCommandLineTool {
     public struct Callees: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
             abstract: "List what a function or method references, in instruction order.",
-            discussion: "The target is spelled as for `callers`, without --selector: a selector has no code of its own."
+            discussion: "The target is spelled as for `callers`, without --selector: a selector has no code of its own.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -249,7 +274,8 @@ extension RuntimeViewerCommandLineTool {
 
     public struct References: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
-            abstract: "List the code that references a type — an Objective-C class, or a Swift struct, enum or class — across the indexed images."
+            abstract: "List the code that references a type — an Objective-C class, or a Swift struct, enum or class — across the indexed images.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -282,7 +308,8 @@ extension RuntimeViewerCommandLineTool {
 
     public struct Symbolicate: AsyncParsableCommand {
         public static let configuration = CommandConfiguration(
-            abstract: "Say what each unslid address is: inside which function, a stub and where it leads, a pointer slot and what it holds, a string, or the nearest symbol."
+            abstract: "Say what each unslid address is: inside which function, a stub and where it leads, a pointer slot and what it holds, a string, or the nearest symbol.",
+            shouldDisplay: RuntimeCrossReferences.isAvailable
         )
 
         @OptionGroup public var globalOptions: GlobalOptions
@@ -309,6 +336,45 @@ extension RuntimeViewerCommandLineTool {
         public func run() async throws {
             try await CommandRunner(globalOptions: globalOptions).run(
                 .symbolicate(SymbolicateCommand(source: globalOptions.source, addresses: try addresses.map(Self.parseAddress), image: image.map(imageArgument)))
+            )
+        }
+    }
+
+    public struct Functions: AsyncParsableCommand {
+        public static let configuration = CommandConfiguration(
+            abstract: "List an image's functions in address order: start, size, where the name came from, and the name — or, for a function nothing names, who calls it and where its address is taken.",
+            discussion: """
+                Name sources: symbol (the symbol table or the export trie), objc (an Objective-C method \
+                list), swift (Swift metadata), - (nothing). Swift names are printed demangled with their \
+                module, C symbols with their underscore. \
+                Finding who calls a function nothing names scans the whole image's code. Addresses are unslid.
+                """,
+            shouldDisplay: RuntimeCrossReferences.isAvailable
+        )
+
+        @OptionGroup public var globalOptions: GlobalOptions
+
+        @Option(name: .long, help: ArgumentHelp("Image path or short name to list.", valueName: "image"))
+        public var image: String
+
+        @Flag(name: .long, help: "List only the functions nothing names.")
+        public var unnamedOnly = false
+
+        @Option(name: .long, help: ArgumentHelp("Keep only the named functions whose printed name contains this text, case-sensitively.", valueName: "text"))
+        public var matching: String?
+
+        @Option(name: .long, help: ArgumentHelp("List at most this many functions.", valueName: "count"))
+        public var limit: Int?
+
+        public init() {}
+
+        public func validate() throws {
+            if let limit, limit < 1 { throw ValidationError("--limit takes a positive number.") }
+        }
+
+        public func run() async throws {
+            try await CommandRunner(globalOptions: globalOptions).run(
+                .functions(FunctionsCommand(source: globalOptions.source, image: imageArgument(image), listsOnlyUnnamedFunctions: unnamedOnly, displayNameSubstring: matching, limit: limit))
             )
         }
     }
@@ -372,6 +438,9 @@ extension RuntimeViewerCommandLineTool {
         @Option(name: .long, help: ArgumentHelp("Layout of the Swift interfaces.", valueName: "layout"))
         public var swift: ExportLayout = .single
 
+        @Option(name: .long, help: ArgumentHelp("Layout of the C++ headers; implies including C++ types.", valueName: "layout"))
+        public var cpp: ExportLayout?
+
         @Flag(name: .customLong("no-metadata"), help: "Do not write the metadata file next to the interfaces.")
         public var noMetadata = false
 
@@ -385,6 +454,8 @@ extension RuntimeViewerCommandLineTool {
                     outputDirectory: GlobalOptions.absolutePath(output),
                     objcLayout: objc,
                     swiftLayout: swift,
+                    cPlusPlusLayout: cpp,
+                    includesCPlusPlusObjects: cpp != nil,
                     includeMetadata: !noMetadata,
                     options: generation.choice
                 ))
@@ -395,9 +466,31 @@ extension RuntimeViewerCommandLineTool {
 
 extension RuntimeViewerCommandLineTool {
     public struct Sources: AsyncParsableCommand {
+        private static var sourcesDiscussion: String {
+            sourcesDiscussion(
+                isKernelCacheAvailable: RuntimeKernelCache.isAvailable,
+                isExclaveKitAvailable: RuntimeExclaveKit.isAvailable
+            )
+        }
+
+        static func sourcesDiscussion(
+            isKernelCacheAvailable: Bool,
+            isExclaveKitAvailable: Bool
+        ) -> String {
+            var localSources = ["local", "catalyst", "driverkit"]
+            if isKernelCacheAvailable {
+                localSources.append("kernel")
+            }
+            if isExclaveKitAvailable {
+                localSources.append("exclavekit")
+            }
+            localSources.append("attached processes")
+            return "Sources are grouped by host: this Mac (\(localSources.joined(separator: ", "))), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+        }
+
         public static let configuration = CommandConfiguration(
             abstract: "List the runtime sources the host can serve and the selector that reaches each.",
-            discussion: "Sources are grouped by host: this Mac (local, catalyst, attached processes), then each device or peer found over Bonjour. Peers take a few seconds to connect after the host starts; --wait keeps looking."
+            discussion: sourcesDiscussion
         )
 
         @OptionGroup public var globalOptions: GlobalOptions

@@ -81,6 +81,7 @@ public final class RuntimeProcessAttacher {
     private let injectClient: RuntimeInjectClient
     private let sandboxProbe: @Sendable (pid_t) -> Bool
     private let environmentProbe: @Sendable (pid_t) -> [String: String]?
+    private let peerAnswerProbe: @MainActor (RuntimeEngine) async -> Bool
 
     /// - Parameters:
     ///   - sandboxProbe: Whether the target's live sandbox denies mach-lookup of
@@ -89,6 +90,8 @@ public final class RuntimeProcessAttacher {
     ///     (rapportd and friends) that deny mach-lookup without carrying
     ///     `com.apple.security.app-sandbox`.
     ///   - environmentProbe: The target's environment, read for `SIMULATOR_UDID`.
+    ///   - peerAnswerProbe: Whether the process an engine is attached to answers it; asks the
+    ///     process when `nil`.
     public init(
         engineManager: RuntimeEngineManager,
         injectClient: RuntimeInjectClient,
@@ -97,19 +100,49 @@ public final class RuntimeProcessAttacher {
         },
         environmentProbe: @escaping @Sendable (pid_t) -> [String: String]? = { processIdentifier in
             ProcessEnvironmentProbe.environment(ofProcess: processIdentifier)
-        }
+        },
+        peerAnswerProbe: (@MainActor (RuntimeEngine) async -> Bool)? = nil
     ) {
         self.engineManager = engineManager
         self.injectClient = injectClient
         self.sandboxProbe = sandboxProbe
         self.environmentProbe = environmentProbe
+        self.peerAnswerProbe = peerAnswerProbe ?? { engine in
+            await RuntimeEngineManager.pollUntilPeerAnswers(engine: engine, timeout: 10)
+        }
     }
 
     // MARK: - Attach
 
+    /// A Mac process attached already is answered with the engine it has.
+    /// Injecting into it again loads a payload that is there and runs none of
+    /// its code, so a second engine would never be connected to; the check for
+    /// it would find the first one, whose source is the same, and report
+    /// success (codebase audit CA.52). A simulator process needs no such
+    /// answer: its attach ends in the engine its payload already advertises.
+    ///
+    /// The engine has to answer first, in the time a new one is given: the
+    /// process identifier may have passed to another process since, or an
+    /// attach of the same process may still be under way. One that does not
+    /// answer is taken down, and the attach goes on as for any process.
+    ///
     /// - Parameter progress: Called on the main actor as each ``Phase``
     ///   begins. `nil` when the caller has nothing to show.
     public func attach(_ target: Target, progress: (@MainActor (Phase) -> Void)? = nil) async throws -> Outcome {
+        for attachedEngine in attachedEngines(for: target) {
+            guard await peerAnswerProbe(attachedEngine) else {
+                // A cancelled probe says no as well, of an engine nothing is wrong with.
+                try Task.checkCancellation()
+                #log(.info, "The engine attached to process \(target.processIdentifier, privacy: .public) does not answer; attaching anew")
+                engineManager.terminateRuntimeEngine(for: attachedEngine.source)
+                // Awaited: a socket engine listens on a port worked out from the process identifier,
+                // which the new engine for it has to bind.
+                await attachedEngine.stop()
+                continue
+            }
+            #log(.info, "\(target.name, privacy: .public) (\(target.processIdentifier, privacy: .public)) is attached already")
+            return Outcome(engine: attachedEngine, transport: attachedEngine.source.isLocalSocket ? .localSocket : .xpc, payloadPlatform: .macOS)
+        }
         // Which slice the target can load. A macOS process and an iOS
         // Simulator process on this Mac share a cputype and are told apart
         // only by their LC_BUILD_VERSION, so this has to be read rather than
@@ -236,15 +269,8 @@ public final class RuntimeProcessAttacher {
     /// read; a dead simulator process drops off on its own when its
     /// advertisement disappears.
     public func detach(_ target: Target) {
-        let identifier = target.processIdentifier.description
-        for engine in engineManager.attachedRuntimeEngines {
-            switch engine.source {
-            case .remote(_, let sourceIdentifier, .client) where sourceIdentifier.rawValue == identifier,
-                 .localSocket(_, let sourceIdentifier, .client) where sourceIdentifier.rawValue == identifier:
-                engineManager.terminateRuntimeEngine(for: engine.source)
-            default:
-                continue
-            }
+        for engine in attachedEngines(for: target) {
+            engineManager.terminateRuntimeEngine(for: engine.source)
         }
 
         if let deviceID = environmentProbe(target.processIdentifier)?["SIMULATOR_UDID"],
@@ -252,6 +278,29 @@ public final class RuntimeProcessAttacher {
            let engine = engineManager.injectedBonjourEngine(deviceID: deviceID, processIdentifier: target.processIdentifier) {
             engineManager.terminateRuntimeEngine(for: engine.source)
         }
+    }
+
+    /// The engines attached to the Mac process `target` names, found by its
+    /// identifier.
+    private func attachedEngines(for target: Target) -> [RuntimeEngine] {
+        let identifier = target.processIdentifier.description
+        return engineManager.attachedRuntimeEngines.filter { engine in
+            switch engine.source {
+            case .remote(_, let sourceIdentifier, .client), .localSocket(_, let sourceIdentifier, .client):
+                sourceIdentifier.rawValue == identifier
+            default:
+                false
+            }
+        }
+    }
+}
+
+extension RuntimeSource {
+    /// Whether the source is reached over a socket on this Mac, as a process
+    /// whose sandbox denies the lookup of the app's Mach service is.
+    fileprivate var isLocalSocket: Bool {
+        if case .localSocket = self { return true }
+        return false
     }
 }
 #endif

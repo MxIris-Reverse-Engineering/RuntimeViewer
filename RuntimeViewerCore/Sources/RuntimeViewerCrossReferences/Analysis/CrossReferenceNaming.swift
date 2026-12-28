@@ -1,3 +1,4 @@
+#if SwiftDisassembler
 import CrossReferenceAnalysis
 import Demangling
 import ObjectiveC
@@ -48,3 +49,4 @@ enum CrossReferenceNaming {
         return printed.isEmpty ? className : printed
     }
 }
+#endif

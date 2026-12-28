@@ -78,7 +78,7 @@ final class NamingWordCloudCoordinator: SceneCoordinator<NamingWordCloudRoute, N
             let viewController = NamingCompoundWordsViewController()
             let viewModel = NamingCompoundWordsViewModel(documentState: documentState, router: self)
             viewController.setupBindings(for: viewModel)
-            return .presentOnRoot(viewController, mode: .asSheet)
+            return .presentOnRoot(viewController, mode: .sheet)
         case .closeCompoundWords:
             return .dismiss()
         }
