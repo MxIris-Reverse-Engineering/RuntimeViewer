@@ -1,0 +1,36 @@
+# Interface entry baseline: SwiftUI, loaded in the test process.
+# The format is described in InterfaceEntryBaselineTests.swift.
+# macOS build: 26B131
+
+## outputs
+entries.txt 6997 1e53b4fcc6895dee27d16085b8c24d02fa82539b366c343ee8c691e16d38370e
+definitions.txt 25081 448391b51ad4597959fa2923f47093d51055fcfd8ed3c54494a0729d43e5b069
+interfaces.txt 164373 8be5a8d2f47c092f59d2a832b342c4111416be5495af11f9c436727b235751b3
+members.txt 41797 01678889962b5fad39dbf3d95a5a71c6d818076f33efaf70028c970804562d5b
+objc-entries.txt 469 148e6845ce192e5b58bdf1a44bd8377c015c34df7c9bd1c2a2cd40e06ce3f77f
+objc-members.txt 2263 e44632b09ce713fe7c3a7be18624365536f031b098bfaa41c17b0e5fbfdc1508
+
+## entries by kind
+Objective-C Class 361
+Objective-C Class Category 10
+Objective-C Protocol 98
+Swift Class 552
+Swift Class Conformance 8
+Swift Class Extension 42
+Swift Enum 718
+Swift Enum Conformance 8
+Swift Enum Extension 33
+Swift Protocol 399
+Swift Protocol Extension 34
+Swift Struct 5038
+Swift Struct Conformance 34
+Swift Struct Extension 125
+Swift TypeAlias Extension 6
+
+## printed by no entry
+
+## printed by several entries
+
+## printed by an entry only
+
+## completed by printing

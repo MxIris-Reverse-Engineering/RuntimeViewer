@@ -455,7 +455,7 @@ public struct MCPMemberAddressesRequest: Codable, Sendable {
 public struct MCPMemberAddressInfo: Codable, Sendable {
     /// The demangled/readable member name
     public let name: String
-    /// The member kind (e.g. method, property)
+    /// The member kind (e.g. "method", "property getter", "func", "static storage")
     public let kind: String
     /// The linker symbol name
     public let symbolName: String

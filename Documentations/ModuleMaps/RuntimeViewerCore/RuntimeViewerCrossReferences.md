@@ -100,7 +100,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/
 
 - `CrossReferenceQueryTests`：三种查询的结果、预筛只扫该扫的、未索引镜像被拒、结果上限、取消、扫描缓存的复用与预算、并发宽度。
 - `CrossReferencePreparationTests`：预建表与现扫结果一致、字节上限与淘汰、analyzer 换代时预建表的去留、与旧对端的兼容。
-- `CrossReferenceFunctionCatalogTests`：函数清单、地址与名字的写法。`CrossReferenceMatchingTests`：ObjC 发送匹配、成员行匹配、显示名。
+- `CrossReferenceFunctionCatalogTests`：函数清单、地址与名字的写法。`CrossReferenceMatchingTests`：ObjC 发送匹配、成员行匹配、显示名。`MemberAddressMatchingTests`：成员列表里哪些行不算成员的函数（`deinit`、存储、协议要求），两种配置都跑。
 - `CrossReferenceSharedCacheRoutingTests`、`CrossReferenceWireFormatTests`、`RuntimeCrossReferencesInstallationTests`：路由声明、线上格式、安装。路由的声明表与线上名的清单都与 `install()` 实际装上的命令比对，那个集合由 `InstalledCrossReferenceCommands.swift` 给出：在一条记录用的连接（`RecordingConnection.swift`）上装好全部命令，再减去 Core 的内置命令。
 - `CrossReferencePreparedByteCountTests`：占用估算误差不超过 10%，用 `withKnownIssue` 标着上游估算偏低约 12% 的已知问题。
 - `FileEngineCrossReferencesTests`：`.file` 引擎答「未知命令」。

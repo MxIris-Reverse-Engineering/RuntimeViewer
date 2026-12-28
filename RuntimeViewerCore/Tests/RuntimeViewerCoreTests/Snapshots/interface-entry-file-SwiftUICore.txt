@@ -1,0 +1,36 @@
+# Interface entry baseline: SwiftUICore, from this Mac's dyld shared cache read as a file.
+# The format is described in InterfaceEntryBaselineTests.swift.
+# macOS build: 26B131
+
+## outputs
+entries.txt 5491 a4ab05c4e8f7c8ca196dac8a4799c51ee44139c47ce4ef3a714896cf771aa4ee
+definitions.txt 21574 ea7bbee4ac301d14dadda248536cd0d793d6c47ace18f69a43b5bd411e0c3961
+interfaces.txt 151209 2f3379eef65b60759e6617fffe4183457f43ccd71661c39751fff5232c2f33c9
+members.txt 42117 bc46c9a83077533acef6520a3ad06526f4f985b8ed3d224c097d1a0b90d1f0e7
+objc-entries.txt 291 816bd194b99d173681245b3e6357d2a46835d7397f9f791c2d5f12a65a668368
+objc-members.txt 655 05815c9a30d486f9a2e1f42724b6eb10bdd2425187e3e7be29e8437ebe73e7ac
+
+## entries by kind
+Objective-C Class 262
+Objective-C Class Category 6
+Objective-C Protocol 23
+Swift Class 380
+Swift Class Conformance 13
+Swift Class Extension 30
+Swift Enum 850
+Swift Enum Conformance 6
+Swift Enum Extension 15
+Swift Protocol 448
+Swift Protocol Extension 26
+Swift Struct 3549
+Swift Struct Conformance 42
+Swift Struct Extension 115
+Swift TypeAlias Extension 17
+
+## printed by no entry
+
+## printed by several entries
+
+## printed by an entry only
+
+## completed by printing

@@ -106,6 +106,9 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `objcClassNamesExtendedInSwift` once it has been read.
     private var objcClassNamesExtendedInSwiftStorage: Set<String>?
 
+    /// The specializations made here, and the nested ones MachOSwiftSection
+    /// derived with them. No entry lists them: the indexer knows only the
+    /// generic type each one specializes.
     private var specializedDefinitionByObject: [RuntimeObjectKey: TypeDefinition] = [:]
 
     private var lastTransformerConfiguration: Transformer.SwiftConfiguration = .init()
@@ -169,72 +172,18 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// The same for `corpusPrinter`, which is rebuilt for a new generation.
     private var corpusPrinterTypeNameResolverGeneration: Int?
 
-    private var interfaceDefinitionNameByObject: [RuntimeObjectKey: InterfaceDefinitionName] = [:]
+    /// What this image declares, entry by entry, and what each entry prints:
+    /// MachOSwiftSection's answer, which its own interface agrees with.
+    private nonisolated let entryCatalog: SwiftInterfaceEntryCatalog<MachO>
+
+    /// The entry each object `allObjects()` listed stands for.
+    private var entryByObject: [RuntimeObjectKey: SwiftInterfaceEntry] = [:]
 
     /// The `@objc @implementation` extensions `allObjects()` listed, by the
     /// Objective-C class each one implements, and the way back.
     private var objcImplementationExtensionObjectByClassName: [String: RuntimeObject] = [:]
 
     private var objcImplementationClassNameByExtensionMangledName: [String: String] = [:]
-
-    /// The Objective-C protocols this image's extensions of other modules'
-    /// classes adopt, filed under the extended class's extension name: the
-    /// key its conformance extensions are filed under too, so an entry
-    /// prints both. The compiler records these in categories, and no
-    /// conformance record names them, because an Objective-C protocol has no
-    /// witness table.
-    private lazy var objcCategoryConformancesByExtensionName: OrderedDictionary<SwiftDeclaration.ExtensionName, [ObjCCategoryConformance]> = {
-        var conformancesByExtensionName: OrderedDictionary<SwiftDeclaration.ExtensionName, [ObjCCategoryConformance]> = [:]
-        for conformance in indexer.objcCategoryConformances {
-            conformancesByExtensionName[conformance.extendedTypeName.extensionName, default: []].append(conformance)
-        }
-        return conformancesByExtensionName
-    }()
-
-    private enum InterfaceDefinitionName {
-        case rootType(SwiftDeclaration.TypeName)
-        case childType(SwiftDeclaration.TypeName)
-        /// Specialized children: each carries the unspecialized parent's
-        /// `TypeName` (the lookup key into `indexer.allTypeDefinitions`)
-        /// alongside the bound `TypeName` produced by
-        /// `TypeDefinition.boundGenericTypeName(...)` (used to disambiguate
-        /// inside the parent's `specializedChildren` array, since
-        /// specialized definitions live on the parent rather than on the
-        /// indexer).
-        case specializedType(unspecialized: SwiftDeclaration.TypeName, specialized: SwiftDeclaration.TypeName)
-        /// Nested specialized types derived by upstream's
-        /// `derivingNestedSpecializationsWith` — e.g. when specializing
-        /// `Phase<Event>`, upstream walks the parent's `typeChildren` and
-        /// produces a `Phase<Event>.Value` that is itself specialized but
-        /// has no generic parent the indexer knows about (the unspecialized
-        /// `Phase.Value` lives under the unspecialized `Phase`, not under
-        /// this derived `Phase<Event>`). Its `TypeDefinition` is only
-        /// reachable through `specializedDefinitionByObject`; consumers
-        /// MUST route through that cache rather than trying to look up the
-        /// typeName in `indexer.allTypeDefinitions`.
-        case derivedSpecializedType(SwiftDeclaration.TypeName)
-        case rootProtocol(SwiftDeclaration.ProtocolName)
-        case childProtocol(SwiftDeclaration.ProtocolName)
-        /// An `@objc` protocol declared in Swift. The compiler gives it no
-        /// protocol descriptor, so it is no `ProtocolDefinition`:
-        /// MachOSwiftSection lists it in `objcProtocolDefinitions`.
-        case objcProtocol(SwiftDeclaration.ProtocolName)
-        case typeExtension(SwiftDeclaration.ExtensionName)
-        case protocolExtension(SwiftDeclaration.ExtensionName)
-        case typeAliasExtension(SwiftDeclaration.ExtensionName)
-        case conformance(SwiftDeclaration.ExtensionName)
-
-        var typeName: SwiftDeclaration.TypeName? {
-            switch self {
-            case .rootType(let typeName):
-                return typeName
-            case .childType(let typeName):
-                return typeName
-            default:
-                return nil
-            }
-        }
-    }
 
     /// `imagePath` is the key the factory caches the section under; see
     /// `RuntimeObjCSection.init`.
@@ -256,6 +205,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // Builds the relationship table too, from which `allObjects()` marks
         // the types that have an Objective-C face.
         try await indexer.prepare(progressContinuation: progressContinuation)
+        self.entryCatalog = SwiftInterfaceEntryCatalog(indexer: indexer.upstream)
         Self.installExportFilterScope(on: printer, from: indexer)
         _ = try await allObjects()
         #log(.info, "Swift section initialized successfully")
@@ -270,31 +220,8 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
             return allObjectsCache
         }
         #log(.debug, "Getting all Swift objects")
-        let rootTypeName = try indexer.rootTypeDefinitions.map { try makeRuntimeObject(for: $0.value, isChild: false) }
-        let rootProtocolName = try indexer.rootProtocolDefinitions.map { try makeRuntimeObject(for: $0.value, isChild: false) }
-        let objcProtocolName = try indexer.objcProtocolDefinitions.values.map { try makeRuntimeObject(for: $0) }
-        // An `@objc` protocol's extensions print with it, as a Swift
-        // protocol's do: MachOSwiftSection attaches them to its definition.
-        let objcProtocolExtensionNames = Set(indexer.objcProtocolDefinitions.keys.map(\.extensionName))
-        // An extension of a type this image declares is folded into the type's
-        // entry, except for a C-imported type: the image only carries a copy of
-        // that type's descriptor, and its own extensions of it are entries of
-        // their own, which the Filter Scope's Imported from C row leaves alone.
-        let typeExtensionName = try indexer.typeExtensionDefinitions.filter { $0.key.typeName.map { indexer.allTypeDefinitions[$0] == nil || isCImported($0) } ?? false }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: extensionEntryKind(of: $0.key), definitionName: .typeExtension($0.key)) }
-        let protocolExtensionName = try indexer.protocolExtensionDefinitions.filter { ($0.key.protocolName.map { indexer.allProtocolDefinitions[$0] == nil } ?? false) && !objcProtocolExtensionNames.contains($0.key) }.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .protocolExtension($0.key)) }
-        let typeAliasExtensionName = try indexer.typeAliasExtensionDefinitions.map { try makeRuntimeObject(for: $0.value, extensionName: $0.key, kind: $0.key.runtimeObjectKindOfSwiftExtension, definitionName: .typeAliasExtension($0.key)) }
-        let conformanceExtensionName = try indexer.conformanceExtensionDefinitions.keys
-            .map { extensionName in (extensionName, listedConformanceDefinitions(for: extensionName)) }
-            .filter { !$0.1.isEmpty }
-            .map { try makeRuntimeObject(for: $0.1, extensionName: $0.0, kind: conformanceEntryKind(of: $0.0), definitionName: .conformance($0.0)) }
-        // A class whose only conformances here are Objective-C ones gets an
-        // entry of its own; one with conformance extensions prints them in
-        // that entry (`printedDefinitions(for:)`).
-        let objcCategoryConformanceName = try objcCategoryConformancesByExtensionName.keys.filter { extensionName in
-            indexer.conformanceExtensionDefinitions[extensionName] == nil && (extensionName.typeName.map { indexer.allTypeDefinitions[$0] == nil } ?? true)
-        }.map { try makeRuntimeObject(for: [], extensionName: $0, kind: $0.runtimeObjectKindOfSwiftConformance, definitionName: .conformance($0)) }
-        let allObjects = rootTypeName + rootProtocolName + objcProtocolName + typeExtensionName + protocolExtensionName + typeAliasExtensionName + conformanceExtensionName + objcCategoryConformanceName
-        #log(.debug, "Found \(allObjects.count, privacy: .public) Swift objects: \(rootTypeName.count, privacy: .public) types, \(rootProtocolName.count, privacy: .public) protocols, \(typeExtensionName.count, privacy: .public) type extensions")
+        let allObjects = try entryCatalog.entries.map { try makeRuntimeObject(for: $0, isChild: false) }
+        #log(.debug, "Found \(allObjects.count, privacy: .public) Swift objects")
         allObjectsCache = allObjects
         return allObjects
     }
@@ -327,40 +254,6 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         (try? typeDefinition.typeContextDescriptorWrapper.contextDescriptor.isCImportedContextDescriptor(in: machO.context)) ?? false
     }
 
-    /// Whether `typeName` names a C-imported type this image carries a
-    /// descriptor of.
-    private func isCImported(_ typeName: SwiftDeclaration.TypeName) -> Bool {
-        indexer.allTypeDefinitions[typeName].map(isCImported) ?? false
-    }
-
-    /// The extensions a type's entry prints after the type: every extension
-    /// and conformance of a type this image declares, and only the
-    /// conformances the Clang importer synthesized of a C-imported type. The
-    /// image's own extensions and conformances of a C-imported type are
-    /// entries of their own (`allObjects()`, `listedConformanceDefinitions(for:)`).
-    private func typeEntryExtensionDefinitions(of typeName: SwiftDeclaration.TypeName) -> [ExtensionDefinition] {
-        let conformanceDefinitions = indexer.conformanceExtensionDefinitions[typeName.extensionName] ?? []
-        guard !isCImported(typeName) else {
-            return conformanceDefinitions.filter(Self.isSynthesizedByClangImporter)
-        }
-        return (indexer.typeExtensionDefinitions[typeName.extensionName] ?? []) + conformanceDefinitions
-    }
-
-    /// The conformances a conformance entry lists and prints: every one of a
-    /// type outside this image, only the image's own of a C-imported type, and
-    /// none of a type this image declares, whose entry prints them
-    /// (`typeEntryExtensionDefinitions(of:)`). The list, its interface and its
-    /// member addresses all read it, so they never disagree.
-    private func listedConformanceDefinitions(for extensionName: SwiftDeclaration.ExtensionName) -> [ExtensionDefinition] {
-        guard let typeName = extensionName.typeName else { return [] }
-        let definitions = indexer.conformanceExtensionDefinitions[extensionName] ?? []
-        if indexer.allTypeDefinitions[typeName] == nil {
-            return definitions
-        }
-        guard isCImported(typeName) else { return [] }
-        return definitions.filter { !Self.isSynthesizedByClangImporter($0) }
-    }
-
     /// The kind of an extension entry: the kind of the extended type's own
     /// entry when this image carries the type's descriptor — after
     /// `allObjects()`, only a C-imported type — and the name's kind otherwise.
@@ -388,32 +281,57 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         return typeKind
     }
 
-    /// Whether the Clang importer synthesized the conformance — the
-    /// `RawRepresentable`, `Equatable` and the like every module that uses an
-    /// imported type gets a copy of — rather than the image declaring it.
-    /// Swift marks exactly those `isSynthesizedNonUnique`
-    /// (`NormalProtocolConformance::isSynthesizedNonUnique()`).
-    private static func isSynthesizedByClangImporter(_ definition: ExtensionDefinition) -> Bool {
-        definition.protocolConformanceDescriptor?.layout.flags.isSynthesizedNonUnique ?? false
+    /// The object `entry` is listed as. `isChild` is whether it is listed
+    /// under another one, where a protocol's name leaves out what encloses it.
+    private func makeRuntimeObject(for entry: SwiftInterfaceEntry, isChild: Bool) throws -> RuntimeObject {
+        let children = try entry.children.map { try makeRuntimeObject(for: $0, isChild: true) }
+        let runtimeObject = switch entry.subject {
+        case .type(let typeName):
+            if let typeDefinition = indexer.allTypeDefinitions[typeName] {
+                try makeRuntimeObject(for: typeDefinition, children: children)
+            } else {
+                throw Error.invalidRuntimeObject
+            }
+        case .protocol(let protocolName):
+            if let protocolDefinition = indexer.allProtocolDefinitions[protocolName] {
+                try makeRuntimeObject(for: protocolDefinition, isChild: isChild)
+            } else {
+                throw Error.invalidRuntimeObject
+            }
+        case .objcProtocol(let protocolName):
+            if let objcProtocolDefinition = indexer.objcProtocolDefinitions[protocolName] {
+                try makeRuntimeObject(for: objcProtocolDefinition)
+            } else {
+                throw Error.invalidRuntimeObject
+            }
+        case .typeExtension(let extensionName):
+            try makeRuntimeObject(for: entry, extensionName: extensionName, kind: extensionEntryKind(of: extensionName), children: children)
+        case .protocolExtension(let extensionName), .typeAliasExtension(let extensionName):
+            try makeRuntimeObject(for: entry, extensionName: extensionName, kind: extensionName.runtimeObjectKindOfSwiftExtension, children: children)
+        case .conformance(let extensionName):
+            try makeRuntimeObject(for: entry, extensionName: extensionName, kind: conformanceEntryKind(of: extensionName), children: children)
+        }
+        entryByObject[runtimeObject.key] = entry
+        return runtimeObject
     }
 
-    private func makeRuntimeObject(for extensionDefintions: [ExtensionDefinition], extensionName: ExtensionName, kind: RuntimeObjectKind, definitionName: InterfaceDefinitionName) throws -> RuntimeObject {
-        let typeChildren = try extensionDefintions.flatMap(\.types).map { try makeRuntimeObject(for: $0, isChild: true) }
-        let protocolChildren = try extensionDefintions.flatMap(\.protocols).map { try makeRuntimeObject(for: $0, isChild: true) }
+    private func makeRuntimeObject(for entry: SwiftInterfaceEntry, extensionName: ExtensionName, kind: RuntimeObjectKind, children: [RuntimeObject]) throws -> RuntimeObject {
         let mangledName = try mangleAsString(extensionName.node)
         // An `@objc @implementation extension` is the Swift face of the
         // Objective-C class it implements; MachOSwiftSection records which.
-        let objcImplementationClassName = extensionDefintions.lazy.compactMap { $0.objcImplementation?.className }.first
+        let objcImplementationClassName = entryCatalog.definitions(of: entry).lazy.compactMap { definition -> String? in
+            guard case .extension(let extensionDefinition) = definition else { return nil }
+            return extensionDefinition.objcImplementation?.className
+        }.first
         let runtimeObjectName = RuntimeObject(
             name: mangledName,
             displayName: extensionName.runtimeObjectDisplayName,
             kind: kind,
             imagePath: imagePath,
-            children: typeChildren + protocolChildren,
+            children: children,
             properties: objcImplementationClassName == nil ? [] : [.isObjCImplementation],
             privateDeclarations: extensionName.privateDeclarations
         )
-        interfaceDefinitionNameByObject[runtimeObjectName.key] = definitionName
         if let objcImplementationClassName {
             objcImplementationExtensionObjectByClassName[objcImplementationClassName] = runtimeObjectName
             objcImplementationClassNameByExtensionMangledName[mangledName] = objcImplementationClassName
@@ -421,18 +339,17 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         return runtimeObjectName
     }
 
-    private func makeRuntimeObject(for protocolDefintion: ProtocolDefinition, isChild: Bool) throws -> RuntimeObject {
-        let mangledName = try mangleAsString(protocolDefintion.protocolName.node)
-        let properties = protocolDefintion.exportStatus.runtimeObjectProperties
-        let runtimeObjectName: RuntimeObject
-        if isChild {
-            runtimeObjectName = RuntimeObject(name: mangledName, displayName: protocolDefintion.protocolName.currentName, kind: protocolDefintion.protocolName.runtimeObjectKind, imagePath: imagePath, children: [], properties: properties, privateDeclarations: protocolDefintion.protocolName.privateDeclarations)
-            interfaceDefinitionNameByObject[runtimeObjectName.key] = .childProtocol(protocolDefintion.protocolName)
-        } else {
-            runtimeObjectName = RuntimeObject(name: mangledName, displayName: protocolDefintion.protocolName.name, kind: protocolDefintion.protocolName.runtimeObjectKind, imagePath: imagePath, children: [], properties: properties, privateDeclarations: protocolDefintion.protocolName.privateDeclarations)
-            interfaceDefinitionNameByObject[runtimeObjectName.key] = .rootProtocol(protocolDefintion.protocolName)
-        }
-        return runtimeObjectName
+    private func makeRuntimeObject(for protocolDefinition: ProtocolDefinition, isChild: Bool) throws -> RuntimeObject {
+        let protocolName = protocolDefinition.protocolName
+        return RuntimeObject(
+            name: try mangleAsString(protocolName.node),
+            displayName: isChild ? protocolName.currentName : protocolName.name,
+            kind: protocolName.runtimeObjectKind,
+            imagePath: imagePath,
+            children: [],
+            properties: protocolDefinition.exportStatus.runtimeObjectProperties,
+            privateDeclarations: protocolName.privateDeclarations
+        )
     }
 
     /// An `@objc` protocol declared in Swift, listed with the image's Swift
@@ -448,7 +365,7 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         let mangledName = try mangleAsString(protocolName.node)
         var properties: RuntimeObject.Properties = indexer.relationshipTable?.objcProtocolName(ofSwiftProtocolNamed: mangledName) == nil ? [] : [.isObjCProtocol]
         properties.formUnion(objcProtocolDefinition.exportStatus.runtimeObjectProperties)
-        let runtimeObject = RuntimeObject(
+        return RuntimeObject(
             name: mangledName,
             displayName: protocolName.name,
             kind: protocolName.runtimeObjectKind,
@@ -457,46 +374,38 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
             properties: properties,
             privateDeclarations: protocolName.privateDeclarations
         )
-        interfaceDefinitionNameByObject[runtimeObject.key] = .objcProtocol(protocolName)
+    }
+
+    /// The object of a specialization made here, with the specializations of
+    /// its nested types MachOSwiftSection derived along with it
+    /// (`derivingNestedSpecializationsWith`: `Phase<Event>.Value` for
+    /// `Phase<Event>`). MachOSwiftSection leaves out a nested type it did not
+    /// specialize; one it gives all the same is listed as the image's own.
+    private func makeRuntimeObject(forSpecialization specializedDefinition: TypeDefinition) throws -> RuntimeObject {
+        let children = try specializedDefinition.typeChildren.compactMap { nestedDefinition -> RuntimeObject? in
+            if nestedDefinition.isSpecialized {
+                try makeRuntimeObject(forSpecialization: nestedDefinition)
+            } else {
+                try entry(for: .type(nestedDefinition.typeName)).map { try makeRuntimeObject(for: $0, isChild: true) }
+            }
+        } + specializedDefinition.protocolChildren.compactMap { nestedDefinition in
+            try entry(for: .protocol(nestedDefinition.protocolName)).map { try makeRuntimeObject(for: $0, isChild: true) }
+        }
+        let runtimeObject = try makeRuntimeObject(for: specializedDefinition, children: children)
+        specializedDefinitionByObject[runtimeObject.key] = specializedDefinition
         return runtimeObject
     }
 
-    private func makeRuntimeObject(
-        for typeDefinition: TypeDefinition,
-        isChild: Bool,
-        unspecializedTypeName: SwiftDeclaration.TypeName? = nil,
-    ) throws -> RuntimeObject {
-        let mangledName = try mangleAsString(typeDefinition.typeName.node)
-        let typeChildren = try typeDefinition.typeChildren.map {
-            try makeRuntimeObject(for: $0, isChild: true)
+    private func entry(for subject: SwiftInterfaceEntry.Subject) -> SwiftInterfaceEntry? {
+        switch subject {
+        case .type(let typeName): entryCatalog.entries(for: typeName).first { $0.subject == subject }
+        case .protocol(let protocolName): entryCatalog.entries(for: protocolName).first { $0.subject == subject }
+        default: nil
         }
-        let protocolChildren = try typeDefinition.protocolChildren.map { try makeRuntimeObject(for: $0, isChild: true) }
-        let isCImportedType = isCImported(typeDefinition)
-        // Types and protocols this image declares in an extension of the type.
-        // Their parent is an extension context, so upstream files them under
-        // `typeExtensionDefinitions`, not `typeChildren`. An extension keyed by
-        // this very type name extends it from another module without
-        // constraints, and `allObjects()` folds it into the type's entry, so
-        // these would otherwise appear nowhere. The exception is a C-imported
-        // type: its extensions are entries of their own, which carry these
-        // (`makeRuntimeObject(for:extensionName:kind:definitionName:)`). A
-        // constrained extension is keyed by the bound generic type, stays
-        // listed on its own and never reaches here.
-        let extensionDefinitions = typeDefinition.isSpecialized || isCImportedType ? [] : indexer.typeExtensionDefinitions[typeDefinition.typeName.extensionName] ?? []
-        let childTypeNames = Set(typeDefinition.typeChildren.map(\.typeName))
-        let extensionTypeChildren = try extensionDefinitions.flatMap(\.types)
-            .filter { !childTypeNames.contains($0.typeName) }
-            .map { try makeRuntimeObject(for: $0, isChild: true) }
-        let extensionProtocolChildren = try extensionDefinitions.flatMap(\.protocols).map { try makeRuntimeObject(for: $0, isChild: true) }
-        let specializedChildren = try typeDefinition.specializedChildren.map {
-            try makeRuntimeObject(
-                for: $0,
-                isChild: true,
-                unspecializedTypeName: typeDefinition.typeName,
-            )
-        }
-        let allChildren = typeChildren + extensionTypeChildren + protocolChildren + extensionProtocolChildren + specializedChildren
+    }
 
+    private func makeRuntimeObject(for typeDefinition: TypeDefinition, children: [RuntimeObject]) throws -> RuntimeObject {
+        let mangledName = try mangleAsString(typeDefinition.typeName.node)
         var properties: RuntimeObject.Properties = []
         if typeDefinition.typeContextDescriptorWrapper.contextDescriptor.layout.flags.isGeneric {
             properties.insert(.isGeneric)
@@ -512,39 +421,18 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
         // A specialized definition carries the status of the generic type it
         // specializes, whose descriptor it shares.
         properties.formUnion(typeDefinition.exportStatus.runtimeObjectProperties)
-        if isCImportedType {
+        if isCImported(typeDefinition) {
             properties.insert(.isCImported)
         }
-        let displayName = isSpecialized ? typeDefinition.typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric)) : typeDefinition.typeName.runtimeObjectDisplayName
-
-        let runtimeObject = RuntimeObject(
+        return RuntimeObject(
             name: mangledName,
-            displayName: displayName,
+            displayName: isSpecialized ? typeDefinition.typeName.name(using: .interfaceTypeBuilderOnly.subtracting(.removeBoundGeneric)) : typeDefinition.typeName.runtimeObjectDisplayName,
             kind: typeDefinition.typeName.runtimeObjectKind,
             imagePath: imagePath,
-            children: allChildren,
+            children: children,
             properties: properties,
-            privateDeclarations: typeDefinition.typeName.privateDeclarations,
+            privateDeclarations: typeDefinition.typeName.privateDeclarations
         )
-        if isSpecialized, let unspecializedTypeName {
-            interfaceDefinitionNameByObject[runtimeObject.key] = .specializedType(unspecialized: unspecializedTypeName, specialized: typeDefinition.typeName)
-            specializedDefinitionByObject[runtimeObject.key] = typeDefinition
-        } else if isSpecialized {
-            // Derived nested specialization: upstream produced this object
-            // by walking a freshly specialized parent's `typeChildren` (see
-            // `derivingNestedSpecializationsWith`) — its generic ancestor
-            // lives elsewhere in the indexer and is not addressable from
-            // here. The `TypeDefinition` is still authoritative, so cache
-            // it directly and let consumers look it up through
-            // `specializedDefinitionByObject` instead of the indexer.
-            interfaceDefinitionNameByObject[runtimeObject.key] = .derivedSpecializedType(typeDefinition.typeName)
-            specializedDefinitionByObject[runtimeObject.key] = typeDefinition
-        } else if isChild {
-            interfaceDefinitionNameByObject[runtimeObject.key] = .childType(typeDefinition.typeName)
-        } else {
-            interfaceDefinitionNameByObject[runtimeObject.key] = .rootType(typeDefinition.typeName)
-        }
-        return runtimeObject
     }
 
     func setupForFactory(_ factory: RuntimeSwiftSectionFactory<Reading>) {
@@ -915,7 +803,7 @@ extension RuntimeSwiftSection {
     /// of its extensions, at any depth — by its mangled name, which is what
     /// MachOSwiftSection names a nested definition's region after, and what
     /// the sidebar names the type's object.
-    private static func nestedTypeDefinitionsByMangledName(in definitions: [PrintedDefinition]) -> [String: TypeDefinition] {
+    private static func nestedTypeDefinitionsByMangledName(in definitions: [SwiftInterfaceDefinition]) -> [String: TypeDefinition] {
         var typeDefinitionsByMangledName: [String: TypeDefinition] = [:]
         func visit(_ typeDefinition: TypeDefinition) {
             if let mangledName = try? mangleAsString(typeDefinition.typeName.node) {
@@ -936,161 +824,30 @@ extension RuntimeSwiftSection {
         return typeDefinitionsByMangledName
     }
 
-    /// One definition of an object's interface, in printing order.
-    enum PrintedDefinition {
-        case type(TypeDefinition)
-        case `protocol`(ProtocolDefinition)
-        case `extension`(ExtensionDefinition)
-        /// Printed with its default implementations after it.
-        case objcProtocol(ObjCProtocolDefinition)
-        /// `extension Class: P {}`, from a category of this image.
-        /// `isNotExported` when the exported-only filter leaves the
-        /// conformance out: the class is a type of this image that is not
-        /// exported, or every protocol the category adopts is an `@objc`
-        /// protocol of this image that is not — a private one.
-        case objcCategoryConformance(ObjCCategoryConformance, isNotExported: Bool)
-    }
-
     /// The definitions an object's interface is printed from, in the order
     /// they are printed: the type or protocol itself first, then its
     /// extensions. Shared by the display path, the corpus path and the
     /// member listing, so the three cannot disagree about what an object is.
-    func printedDefinitions(for object: RuntimeObject) throws -> [PrintedDefinition] {
-        guard let interfaceDefinitionName = interfaceDefinitionNameByObject[object.key] else {
+    func printedDefinitions(for object: RuntimeObject) throws -> [SwiftInterfaceDefinition] {
+        if let specializedDefinition = specializedDefinitionByObject[object.key] {
+            return [.type(specializedDefinition)]
+        }
+        guard let entry = entryByObject[object.key] else {
             #log(.default, "Invalid runtime object: \(object.displayName, privacy: .public)")
             throw Error.invalidRuntimeObject
         }
-        switch interfaceDefinitionName {
-        case .specializedType(let unspecializedTypeName, let specializedTypeName):
-            if let specializedDefinition = specializedDefinitionByObject[object.key] {
-                return [.type(specializedDefinition)]
-            }
-            // The indexer keeps `allTypeDefinitions` keyed by the
-            // unspecialized typeName; specialized children live on the
-            // parent's `specializedChildren` array (per the upstream's
-            // intentional decision to keep the indexer agnostic of
-            // user-driven specialization). Look up the parent first, then
-            // pick the specialized sibling whose bound `TypeName` matches.
-            guard let parentDefinition = indexer.allTypeDefinitions[unspecializedTypeName],
-                  let specializedDefinition = parentDefinition.specializedChildren.first(where: { $0.typeName == specializedTypeName })
-            else { throw Error.invalidRuntimeObject }
-            return [.type(specializedDefinition)]
-        case .derivedSpecializedType:
-            guard let specializedDefinition = specializedDefinitionByObject[object.key] else {
-                throw Error.invalidRuntimeObject
-            }
-            return [.type(specializedDefinition)]
-        case .rootType(let rootTypeName):
-            guard let typeDefinition = indexer.rootTypeDefinitions[rootTypeName] else { throw Error.invalidRuntimeObject }
-            return [.type(typeDefinition)]
-                + typeEntryExtensionDefinitions(of: rootTypeName).map(PrintedDefinition.extension)
-                + objcCategoryConformances(filedUnder: rootTypeName.extensionName)
-        case .childType(let childTypeName):
-            guard let typeDefinition = indexer.allTypeDefinitions[childTypeName] else { throw Error.invalidRuntimeObject }
-            return [.type(typeDefinition)]
-                + typeEntryExtensionDefinitions(of: childTypeName).map(PrintedDefinition.extension)
-                + objcCategoryConformances(filedUnder: childTypeName.extensionName)
-        case .rootProtocol(let rootProtocolName):
-            guard let definition = indexer.rootProtocolDefinitions[rootProtocolName] else { throw Error.invalidRuntimeObject }
-            return [.protocol(definition)]
-                + defaultImplementationExtensionsLeftToPrint(of: definition)
-                + unattachedProtocolExtensions(of: rootProtocolName)
-        case .childProtocol(let childProtocolName):
-            guard let definition = indexer.allProtocolDefinitions[childProtocolName] else { throw Error.invalidRuntimeObject }
-            return [.protocol(definition)]
-                + defaultImplementationExtensionsLeftToPrint(of: definition)
-                + unattachedProtocolExtensions(of: childProtocolName)
-        case .objcProtocol(let objcProtocolName):
-            guard let definition = indexer.objcProtocolDefinitions[objcProtocolName] else { throw Error.invalidRuntimeObject }
-            return [.objcProtocol(definition)]
-        case .typeExtension(let typeExtensionName):
-            guard let definitions = indexer.typeExtensionDefinitions[typeExtensionName] else { throw Error.invalidRuntimeObject }
-            return definitions.map(PrintedDefinition.extension)
-        case .protocolExtension(let protocolExtensionName):
-            guard let definitions = indexer.protocolExtensionDefinitions[protocolExtensionName] else { throw Error.invalidRuntimeObject }
-            return definitions.map(PrintedDefinition.extension)
-        case .typeAliasExtension(let typeAliasExtensionName):
-            guard let definitions = indexer.typeAliasExtensionDefinitions[typeAliasExtensionName] else { throw Error.invalidRuntimeObject }
-            return definitions.map(PrintedDefinition.extension)
-        case .conformance(let conformanceExtensionName):
-            let definitions = listedConformanceDefinitions(for: conformanceExtensionName).map(PrintedDefinition.extension)
-                + objcCategoryConformances(filedUnder: conformanceExtensionName)
-            guard !definitions.isEmpty else { throw Error.invalidRuntimeObject }
-            return definitions
-        }
-    }
-
-    /// The Objective-C protocols this image's categories adopt for the class
-    /// `extensionName` names; see `objcCategoryConformancesByExtensionName`.
-    private func objcCategoryConformances(filedUnder extensionName: SwiftDeclaration.ExtensionName) -> [PrintedDefinition] {
-        (objcCategoryConformancesByExtensionName[extensionName] ?? []).map { conformance in
-            .objcCategoryConformance(conformance, isNotExported: isNotExported(conformance))
-        }
-    }
-
-    /// The rule MachOSwiftSection's `SwiftInterfaceBuilder` applies to the
-    /// category conformances it prints, which RuntimeViewer prints itself: a
-    /// conformance goes with a class of this image that is not exported, and
-    /// with protocols that are all `@objc` protocols of this image that are
-    /// not exported, as a Swift type's conformance to a non-exported protocol
-    /// does. One that also adopts an exported or unjudged protocol stays whole.
-    private func isNotExported(_ conformance: ObjCCategoryConformance) -> Bool {
-        if indexer.allTypeDefinitions[conformance.extendedTypeName]?.exportStatus.isDefinitelyNotExported == true {
-            return true
-        }
-        return !conformance.protocolNames.isEmpty && conformance.protocolNames.allSatisfy { protocolName in
-            indexer.objcProtocolDefinitions[protocolName]?.exportStatus.isDefinitelyNotExported == true
-        }
-    }
-
-    /// The protocol's default implementations, unless the printer prints them
-    /// after the declaration itself — MachOSwiftSection's
-    /// `printsDefaultImplementationExtensionsAfterDeclaration` says which,
-    /// the one statement of that rule its printer and interface builder read
-    /// too. A protocol the printer prints without them — nested in a type,
-    /// or declared in an extension of another module's type — is printed
-    /// here the way its parent prints it inline, and they follow it.
-    private func defaultImplementationExtensionsLeftToPrint(of definition: ProtocolDefinition) -> [PrintedDefinition] {
-        guard !definition.printsDefaultImplementationExtensionsAfterDeclaration else { return [] }
-        return definition.defaultImplementationExtensions.map(PrintedDefinition.extension)
-    }
-
-    /// The extensions of a protocol this image declares, less the ones the
-    /// indexer attached to it as its default implementations. Those stay in
-    /// the indexer's extension table as well, but are printed with the
-    /// protocol — see `defaultImplementationExtensionsLeftToPrint(of:)`.
-    /// Printing the table's copies too showed every default implementation
-    /// two or three times.
-    private func unattachedProtocolExtensions(of protocolName: SwiftDeclaration.ProtocolName) -> [PrintedDefinition] {
-        (indexer.protocolExtensionDefinitions[protocolName.extensionName] ?? [])
-            .filter { !$0.isAttachedToProtocolDefinition }
-            .map(PrintedDefinition.extension)
-    }
-
-    /// Prints an object's interface with `printer`: every definition of
-    /// `printedDefinitions(for:)`, separated by a blank line. Takes the
-    /// printer as a parameter because two printers exist — the display one,
-    /// configured from the user's generation options, and the corpus one,
-    /// marking optional content and nested definitions — and they must print
-    /// the same definitions.
-    private func printInterface(for object: RuntimeObject, using printer: SwiftDeclarationPrinter<MachO>) async throws -> SemanticString {
-        try await Self.printInterface(of: printedDefinitions(for: object), using: printer)
-    }
-
-    /// `printInterface(for:using:)` once the definitions are known. Static,
-    /// so it runs off the actor: the printer is `Sendable` and the section's
-    /// own state is not needed past the definition list.
-    private static func printInterface(of definitions: [PrintedDefinition], using printer: SwiftDeclarationPrinter<MachO>) async throws -> SemanticString {
-        try await joinedDefinitionPrints(printDefinitions(definitions, using: printer))
+        let definitions = entryCatalog.definitions(of: entry)
+        guard !definitions.isEmpty else { throw Error.invalidRuntimeObject }
+        return definitions
     }
 
     /// Each definition printed on its own, in order, before `joinedDefinitionPrints(_:)` puts them
     /// together.
-    private static func printDefinitions(_ definitions: [PrintedDefinition], using printer: SwiftDeclarationPrinter<MachO>) async throws -> [SemanticString] {
+    private static func printDefinitions(_ definitions: [SwiftInterfaceDefinition], using printer: SwiftDeclarationPrinter<MachO>) async throws -> [SemanticString] {
         var definitionPrints: [SemanticString] = []
         definitionPrints.reserveCapacity(definitions.count)
         for definition in definitions {
-            definitionPrints.append(try await printDefinition(definition, using: printer))
+            definitionPrints.append(try await printer.printDefinition(definition))
         }
         return definitionPrints
     }
@@ -1104,37 +861,6 @@ extension RuntimeSwiftSection {
     /// them, blank lines included.
     private static func joinedDefinitionPrints(_ definitionPrints: [SemanticString]) -> SemanticString {
         definitionPrints.joined(separator: SemanticString.doubleBreakLine)
-    }
-
-    private static func printDefinition(_ definition: PrintedDefinition, using printer: SwiftDeclarationPrinter<MachO>) async throws -> SemanticString {
-        switch definition {
-        case .type(let typeDefinition):
-            try await printer.printTypeDefinition(typeDefinition)
-        case .protocol(let protocolDefinition):
-            try await printer.printProtocolDefinition(protocolDefinition)
-        case .extension(let extensionDefinition):
-            try await printer.printExtensionDefinition(extensionDefinition)
-        case .objcProtocol(let objcProtocolDefinition):
-            try await printer.printObjCProtocolDefinition(objcProtocolDefinition)
-        case .objcCategoryConformance(let objcCategoryConformance, let isNotExported):
-            try await printObjCCategoryConformance(objcCategoryConformance, isNotExported: isNotExported, using: printer)
-        }
-    }
-
-    /// A category conformance as `SwiftInterfaceBuilder.printRoot()` prints
-    /// one, which the printer's own export filter never sees: one that is
-    /// not exported (`isNotExported(_:)`) is left out while
-    /// `printExportedDeclarationsOnly` is on, or, when marking, visible only
-    /// while it is off.
-    private static func printObjCCategoryConformance(_ conformance: ObjCCategoryConformance, isNotExported: Bool, using printer: SwiftDeclarationPrinter<MachO>) async throws -> SemanticString {
-        let configuration = printer.configuration
-        guard isNotExported, configuration.printExportedDeclarationsOnly || configuration.marksOptionalContent else {
-            return try await printer.printObjCCategoryConformance(conformance)
-        }
-        guard configuration.marksOptionalContent else { return "" }
-        var markedConformance = try await printer.printObjCCategoryConformance(conformance)
-        markedConformance.markAtoms(from: 0, visibleUnder: .disabled(SwiftVisibilityOption.printExportedDeclarationsOnly.rawValue))
-        return markedConformance
     }
 }
 
@@ -1160,149 +886,34 @@ extension RuntimeSwiftSection {
 }
 
 extension RuntimeSwiftSection {
+    /// Every member `object`'s interface declares that has an address, in the
+    /// order it declares them, one row for each function behind it. A
+    /// definition that cannot be indexed gives none, as it prints none.
     func memberAddresses(for object: RuntimeObject, memberName: String?) async throws -> [RuntimeMemberAddress] {
         #log(.debug, "Getting member addresses for: \(object.displayName, privacy: .public)")
-        // Ensure the definition is indexed by generating the interface (uses internal cache)
-        _ = try? await interface(for: object)
-
-        guard let definitionName = interfaceDefinitionNameByObject[object.key] else {
-            #log(.debug, "No definition found for: \(object.displayName, privacy: .public)")
-            return []
-        }
-
+        guard let definitions = try? printedDefinitions(for: object) else { return [] }
+        let lowercasedMemberName = memberName?.lowercased()
         var result: [RuntimeMemberAddress] = []
-
-        func shouldInclude(_ name: String) -> Bool {
-            guard let filter = memberName else { return true }
-            return name.lowercased().contains(filter.lowercased())
-        }
-
-        func collect(from definition: some Definition, prefix: String = "") {
-            for funcDef in definition.functions where shouldInclude(funcDef.name) {
-                result.append(
-                    RuntimeMemberAddress(
-                        name: funcDef.name,
-                        kind: prefix + "func",
-                        symbolName: funcDef.symbol.symbol.name,
-                        address: funcDef.symbol.symbol.addressString(format: .hex, in: machO),
-                    ),
-                )
+        for definition in definitions {
+            let members: [SwiftInterfaceMember]
+            do {
+                members = try definition.members(in: machO)
+            } catch {
+                #log(.error, "No members of a definition of \(object.displayName, privacy: .public): \(error, privacy: .public)")
+                continue
             }
-            for funcDef in definition.staticFunctions where shouldInclude(funcDef.name) {
-                result.append(
-                    RuntimeMemberAddress(
-                        name: funcDef.name,
-                        kind: prefix + "static func",
-                        symbolName: funcDef.symbol.symbol.name,
-                        address: funcDef.symbol.symbol.addressString(format: .hex, in: machO),
-                    ),
-                )
-            }
-            for funcDef in definition.constructors where shouldInclude(funcDef.name) {
-                result.append(
-                    RuntimeMemberAddress(
-                        name: funcDef.name,
-                        kind: prefix + "init",
-                        symbolName: funcDef.symbol.symbol.name,
-                        address: funcDef.symbol.symbol.addressString(format: .hex, in: machO),
-                    ),
-                )
-            }
-            for funcDef in definition.allocators where shouldInclude(funcDef.name) {
-                result.append(
-                    RuntimeMemberAddress(
-                        name: funcDef.name,
-                        kind: prefix + "allocator",
-                        symbolName: funcDef.symbol.symbol.name,
-                        address: funcDef.symbol.symbol.addressString(format: .hex, in: machO),
-                    ),
-                )
-            }
-            for varDef in definition.variables where shouldInclude(varDef.name) {
-                for accessor in varDef.accessors where accessor.kind != .none {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: varDef.name,
-                            kind: prefix + accessor.kind.kindString,
-                            symbolName: accessor.symbol.symbol.name,
-                            address: accessor.symbol.symbol.addressString(format: .hex, in: machO),
-                        ),
-                    )
-                }
-            }
-            for varDef in definition.staticVariables where shouldInclude(varDef.name) {
-                for accessor in varDef.accessors where accessor.kind != .none {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: varDef.name,
-                            kind: prefix + "static \(accessor.kind.kindString)",
-                            symbolName: accessor.symbol.symbol.name,
-                            address: accessor.symbol.symbol.addressString(format: .hex, in: machO),
-                        ),
-                    )
-                }
-            }
-            for subscriptDef in definition.subscripts where shouldInclude("subscript") {
-                for accessor in subscriptDef.accessors where accessor.kind != .none {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: "subscript",
-                            kind: prefix + "subscript.\(accessor.kind.kindString)",
-                            symbolName: accessor.symbol.symbol.name,
-                            address: accessor.symbol.symbol.addressString(format: .hex, in: machO),
-                        ),
-                    )
-                }
-            }
-            for subscriptDef in definition.staticSubscripts where shouldInclude("subscript") {
-                for accessor in subscriptDef.accessors where accessor.kind != .none {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: "subscript",
-                            kind: prefix + "static subscript.\(accessor.kind.kindString)",
-                            symbolName: accessor.symbol.symbol.name,
-                            address: accessor.symbol.symbol.addressString(format: .hex, in: machO),
-                        ),
-                    )
+            for member in members {
+                if let lowercasedMemberName, !member.name.lowercased().contains(lowercasedMemberName) { continue }
+                for implementation in member.implementations {
+                    result.append(RuntimeMemberAddress(
+                        name: member.name,
+                        kind: member.runtimeMemberAddressKind(of: implementation),
+                        symbolName: implementation.symbolName,
+                        address: "0x" + String(implementation.address, radix: 16, uppercase: true)
+                    ))
                 }
             }
         }
-
-        switch definitionName {
-        case .rootType(let typeName),
-             .childType(let typeName):
-            if let typeDefinition = indexer.allTypeDefinitions[typeName] {
-                collect(from: typeDefinition)
-            }
-        case .specializedType(let unspecializedTypeName, let specializedTypeName):
-            if let specializedDefinition = specializedDefinitionByObject[object.key] {
-                collect(from: specializedDefinition)
-            } else if let parentDefinition = indexer.allTypeDefinitions[unspecializedTypeName],
-                      let specializedDefinition = parentDefinition.specializedChildren.first(where: { $0.typeName == specializedTypeName }) {
-                collect(from: specializedDefinition)
-            }
-        case .derivedSpecializedType:
-            if let specializedDefinition = specializedDefinitionByObject[object.key] {
-                collect(from: specializedDefinition)
-            }
-        case .rootProtocol(let protocolName),
-             .childProtocol(let protocolName):
-            if let protocolDefinition = indexer.allProtocolDefinitions[protocolName] {
-                collect(from: protocolDefinition)
-            }
-        case .objcProtocol(let protocolName):
-            // Its requirements have no symbols; its default implementations do.
-            indexer.objcProtocolDefinitions[protocolName]?.defaultImplementationExtensions.forEach { collect(from: $0) }
-        case .typeExtension(let extName):
-            indexer.typeExtensionDefinitions[extName]?.forEach { collect(from: $0) }
-        case .protocolExtension(let extName):
-            indexer.protocolExtensionDefinitions[extName]?.forEach { collect(from: $0) }
-        case .typeAliasExtension(let extName):
-            indexer.typeAliasExtensionDefinitions[extName]?.forEach { collect(from: $0) }
-        case .conformance(let extName):
-            listedConformanceDefinitions(for: extName).forEach { collect(from: $0) }
-        }
-
         #log(.debug, "Found \(result.count, privacy: .public) member addresses")
         return result
     }
@@ -1572,20 +1183,9 @@ extension RuntimeSwiftSection {
         // upstream specialize was running. The specialized TypeDefinition is
         // still appended to baseTypeDefinition.specializedChildren by upstream;
         // skipping the registration below leaves the section's view of the
-        // world consistent (no orphan entry in interfaceDefinitionNameByObject).
+        // world consistent (no orphan entry in specializedDefinitionByObject).
         try Task.checkCancellation()
-        // Pass the parent generic's typeName so the new runtimeObject is
-        // registered as `.specializedType(unspecialized:specialized:)`. Without
-        // it `makeRuntimeObject` would fall through to `.childType(boundName)`
-        // and `interface(for:)` would later try to look up the bound name in
-        // `indexer.allTypeDefinitions` (where only the unbound parent exists),
-        // returning `invalidRuntimeObject` and producing an empty Content view
-        // until the next reload rebuilt the registration correctly.
-        let runtimeObject = try makeRuntimeObject(
-            for: specializedDefinition,
-            isChild: true,
-            unspecializedTypeName: baseTypeDefinition.typeName,
-        )
+        let runtimeObject = try makeRuntimeObject(forSpecialization: specializedDefinition)
         // Force the parent generic's interface to be re-rendered next time it
         // is requested so that any consumers iterating its
         // `specializedChildren` pick up the newly registered child.
@@ -1677,18 +1277,12 @@ extension RuntimeSwiftSection {
     }
 
     private func requireGenericTypeDefinition(for object: RuntimeObject) throws -> TypeDefinition {
-        guard let definitionName = interfaceDefinitionNameByObject[object.key],
-              let typeName = definitionName.typeName
+        guard case .type(let typeName)? = entryByObject[object.key]?.subject,
+              let typeDefinition = indexer.allTypeDefinitions[typeName]
         else {
             throw Error.invalidRuntimeObject
         }
-        if let root = indexer.rootTypeDefinitions[typeName] {
-            return root
-        }
-        if let any = indexer.allTypeDefinitions[typeName] {
-            return any
-        }
-        throw Error.invalidRuntimeObject
+        return typeDefinition
     }
 
     /// Project the upstream `SpecializationRequest` into the public Codable
@@ -2376,15 +1970,6 @@ extension ExtensionName {
             return nil
         }
     }
-
-    fileprivate var protocolName: SwiftDeclaration.ProtocolName? {
-        switch kind {
-        case .protocol:
-            return .init(node: node)
-        default:
-            return nil
-        }
-    }
 }
 
 extension SemanticString {
@@ -2393,17 +1978,38 @@ extension SemanticString {
     }
 }
 
-extension SwiftDeclaration.AccessorKind {
-    fileprivate var kindString: String {
+extension SwiftInterfaceMember {
+    /// The kind of the row for `implementation`: `func`, `static getter`,
+    /// `subscript.setter`, `deinit`. `RuntimeMemberAddress.kind` is a string
+    /// on the wire, and its readers tell members apart by it.
+    fileprivate func runtimeMemberAddressKind(of implementation: Implementation) -> String {
+        let staticPrefix = isStatic ? "static " : ""
+        switch (kind, implementation.role) {
+        case (.function, _): return staticPrefix + "func"
+        case (.initializer, _): return "init"
+        case (.allocator, _): return "allocator"
+        case (.deinitializer, .destructor): return "destructor"
+        case (.deinitializer, _): return "deinit"
+        case (.variable, let role): return staticPrefix + role.accessorName
+        case (.subscript, let role): return staticPrefix + "subscript." + role.accessorName
+        }
+    }
+}
+
+extension SwiftInterfaceMember.Implementation.Role {
+    fileprivate var accessorName: String {
         switch self {
-        case .getter: return "getter"
-        case .setter: return "setter"
-        case .modifyAccessor: return "modifyAccessor"
-        case .readAccessor: return "readAccessor"
-        case .borrowAccessor: return "borrowAccessor"
-        case .mutateAccessor: return "mutateAccessor"
-        case .initAccessor: return "initAccessor"
-        case .none: return "none"
+        case .body: "body"
+        case .destructor: "destructor"
+        case .storage: "storage"
+        case .accessor(.getter): "getter"
+        case .accessor(.setter): "setter"
+        case .accessor(.modifyAccessor): "modifyAccessor"
+        case .accessor(.readAccessor): "readAccessor"
+        case .accessor(.borrowAccessor): "borrowAccessor"
+        case .accessor(.mutateAccessor): "mutateAccessor"
+        case .accessor(.initAccessor): "initAccessor"
+        case .accessor(.none): "none"
         }
     }
 }
@@ -2431,10 +2037,11 @@ extension RuntimeSwiftSection {
     /// definitions index their members lazily, and the only public trigger is
     /// printing, which a nested definition gets inside its parent's print.
     ///
-    /// Only the definition lists and the printer come from the section; the
-    /// printing, the freezing, the separations and the member listing run off
-    /// the actor, so the content pane is never kept waiting behind a corpus
-    /// build and families of one image print side by side.
+    /// Only the definition lists and the printer come from the section —
+    /// with a protocol's list its indexing, which is short: its requirements
+    /// alone; the printing, the freezing, the separations and the member
+    /// listing run off the actor, so the content pane is not kept waiting
+    /// behind a corpus build and families of one image print side by side.
     nonisolated func corpusPrints(of family: [RuntimeObject], transformer: Transformer.Configuration) async throws -> [RuntimeInterfaceCorpusPrintOutcome] {
         guard let root = family.first else { return [] }
         let inputs = await corpusPrintingInputs(for: family, transformer: transformer)
@@ -2444,7 +2051,7 @@ extension RuntimeSwiftSection {
         var rootPrint: (marked: FrozenSemanticString, regionsByObject: [RuntimeObjectKey: DefinitionRegionTable.Region])?
         for (index, object) in family.enumerated() {
             try Task.checkCancellation()
-            let definitions: [PrintedDefinition]
+            let definitions: [SwiftInterfaceDefinition]
             switch inputs.definitions[index] {
             case .success(let printedDefinitions):
                 definitions = printedDefinitions
@@ -2461,11 +2068,11 @@ extension RuntimeSwiftSection {
                    let ownDefinition = RuntimeInterfaceCorpusNesting.ownDefinition(in: rootPrint.marked, region: region) {
                     var definitionPrints = [SemanticString(components: ownDefinition.components)]
                     for definition in definitions.dropFirst() {
-                        definitionPrints.append(try await Self.printDefinition(definition, using: inputs.printer))
+                        definitionPrints.append(try await inputs.printer.printDefinition(definition))
                     }
                     marked = Self.joinedDefinitionPrints(definitionPrints).frozen()
                 } else {
-                    marked = try await Self.printInterface(of: definitions, using: inputs.printer).frozen()
+                    marked = try await inputs.printer.printDefinitions(definitions).frozen()
                 }
                 let separated = RuntimeInterfaceCorpusNesting.separate(marked, childNames: Set(object.children.map(\.name)))
                 if index == 0 {
@@ -2512,7 +2119,7 @@ extension RuntimeSwiftSection {
 
     /// What a family's corpus prints take from the section's state: each
     /// object's definitions, or why it has none, and the printer.
-    private func corpusPrintingInputs(for family: [RuntimeObject], transformer: Transformer.Configuration) async -> (definitions: [Result<[PrintedDefinition], any Swift.Error>], printer: SwiftDeclarationPrinter<MachO>) {
+    private func corpusPrintingInputs(for family: [RuntimeObject], transformer: Transformer.Configuration) async -> (definitions: [Result<[SwiftInterfaceDefinition], any Swift.Error>], printer: SwiftDeclarationPrinter<MachO>) {
         let typeNameResolution = await currentTypeNameResolution(isEnabled: true)
         return (family.map { object in Result { try printedDefinitions(for: object) } }, corpusPrinter(for: transformer, typeNameResolution: typeNameResolution))
     }
@@ -2577,7 +2184,7 @@ extension RuntimeSwiftSection {
     /// MachOSwiftSection synthesizes an unflagged default-implementation
     /// extension for a protocol no symbol-scan extension block was attached
     /// to.
-    static func memberDeclarations(of definitions: [PrintedDefinition]) -> [RuntimeMemberDeclaration] {
+    static func memberDeclarations(of definitions: [SwiftInterfaceDefinition]) -> [RuntimeMemberDeclaration] {
         var members: [RuntimeMemberDeclaration] = []
         var listedDefaultImplementationExtensions: Set<ObjectIdentifier> = []
         for definition in definitions {

@@ -1,0 +1,31 @@
+# Interface entry baseline: libswiftCore, loaded in the test process.
+# The format is described in InterfaceEntryBaselineTests.swift.
+# macOS build: 26B131
+
+## outputs
+entries.txt 605 90e57978ea67f59376e6e4e511cedc4a6ee1b55997e1820c02d68f8948604b7c
+definitions.txt 2665 67ce790ddacc3161a29a57dc4d3332552ead558d1a547c981ed5811f206f80c8
+interfaces.txt 23031 1dbf05e943bf05e9c147e87478b0962f2eb5628a3f301a1e624680254522b95b
+members.txt 8035 ee088a87d1c7ad973832266488af0a3c5daf6583d29964b2a5808257da86a7a2
+objc-entries.txt 55 b06e29f0cd8b024aa22f2ad91f67616699fa4f1fd1efe63288a68b7d138053ec
+objc-members.txt 337 9345bfa98efd392bc06abfdbf6e58232b0a31ece39600dbaf06ae3702d60a630
+
+## entries by kind
+Objective-C Class 42
+Objective-C Protocol 13
+Swift Class 61
+Swift Enum 54
+Swift Enum Extension 2
+Swift Protocol 118
+Swift Struct 358
+Swift Struct Conformance 1
+Swift Struct Extension 10
+Swift TypeAlias Extension 1
+
+## printed by no entry
+
+## printed by several entries
+
+## printed by an entry only
+
+## completed by printing

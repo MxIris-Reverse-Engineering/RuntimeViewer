@@ -1,5 +1,6 @@
 import Foundation
 import MachOKit
+@_spi(Support) import SwiftInterface
 @_spi(Support) import SwiftPrinting
 import Testing
 @testable import RuntimeViewerCore
@@ -55,9 +56,11 @@ struct RuntimeInterfaceCorpusNestingTests {
             matches += batch
         }
         // `PersonNameComponents.FormatStyle` prints its nested `CodingKeys`
-        // (`case style`, `case locale`) above its own `var style`.
+        // (`case style`, `case locale`) above its own `var style`. A query
+        // without options reads the line with all that any option adds, the
+        // access level among it.
         let field = try #require(matches.first { $0.object.displayName.hasSuffix("PersonNameComponents.FormatStyle") && $0.member.name == "style" })
-        #expect(field.member.declarationText.hasPrefix("var style:"), "located on: \(field.member.declarationText)")
+        #expect(field.member.declarationText.hasSuffix("var style: Foundation.PersonNameComponents.FormatStyle.Style"), "located on: \(field.member.declarationText)")
     }
 
     @Test("every Swift member is located in its own object's body, never inside a nested type")

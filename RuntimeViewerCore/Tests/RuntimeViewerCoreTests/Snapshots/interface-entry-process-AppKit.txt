@@ -1,0 +1,36 @@
+# Interface entry baseline: AppKit, loaded in the test process.
+# The format is described in InterfaceEntryBaselineTests.swift.
+# macOS build: 26B131
+
+## outputs
+entries.txt 1584 065ca0e14e49c1c62b389d86d5940a4b0d03de15bf560cea15b4827259326e32
+definitions.txt 5187 09dfa217b33be3f3c804e78ba004632c24cca4e3dcf54c3b542b1ccd1ddade40
+interfaces.txt 23683 573cc8344d414721ac69b278e2cda652fa9e41005bcdbbe3a046420decea6f9a
+members.txt 4397 41a7e181f3ade4172f3d73e761bbee12c8defc502abc671fc691c4cc25df72f4
+objc-entries.txt 3426 ba0f769e8f36632ff80ab319607a939d01159488f10e65a90eaf7e5649b85edc
+objc-members.txt 92367 44155e255a27a78c1628dd14db79a12fbac753effb540c014eeeb0474e714909
+
+## entries by kind
+Objective-C Class 2773
+Objective-C Class Category 69
+Objective-C Protocol 584
+Swift Class 412
+Swift Class Conformance 35
+Swift Class Extension 115
+Swift Enum 246
+Swift Enum Conformance 4
+Swift Enum Extension 6
+Swift Protocol 132
+Swift Protocol Extension 5
+Swift Struct 587
+Swift Struct Conformance 21
+Swift Struct Extension 19
+Swift TypeAlias Extension 2
+
+## printed by no entry
+
+## printed by several entries
+
+## printed by an entry only
+
+## completed by printing

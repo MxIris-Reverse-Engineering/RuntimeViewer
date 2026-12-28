@@ -1,0 +1,36 @@
+# Interface entry baseline: Foundation, from this Mac's dyld shared cache read as a file.
+# The format is described in InterfaceEntryBaselineTests.swift.
+# macOS build: 26B131
+
+## outputs
+entries.txt 1564 bfa707f12fd56ff2c5ba3e5168761b2a73b71fdccb0ed4828c0ff4c3a3b557ff
+definitions.txt 6876 59988083c0e9ba2b1b740d3ab0984fe4081b38a21dcd9d0d9fd4efb93d2cea34
+interfaces.txt 60472 f66de059210a67c598f4c11a36c1caa106fb3a44d983f2e80b0b573d0697f629
+members.txt 16916 3f247482a1167c758a72bac7de5a01fda5f1a1254f6dfd626efdbf35301aa88e
+objc-entries.txt 1019 d9d3006721dbc8cd110e201a9c2930a886a6bc24d3c7ac84fcc300ce4aee24d5
+objc-members.txt 17377 91c11b879a15812ca8d3731dc0acd32a85c6aebe4a415cb411ecfc7b2be1bef3
+
+## entries by kind
+Objective-C Class 891
+Objective-C Class Category 73
+Objective-C Protocol 55
+Swift Class 136
+Swift Class Conformance 33
+Swift Class Extension 83
+Swift Enum 426
+Swift Enum Conformance 11
+Swift Enum Extension 8
+Swift Protocol 78
+Swift Protocol Extension 14
+Swift Struct 618
+Swift Struct Conformance 63
+Swift Struct Extension 90
+Swift TypeAlias Extension 4
+
+## printed by no entry
+
+## printed by several entries
+
+## printed by an entry only
+
+## completed by printing

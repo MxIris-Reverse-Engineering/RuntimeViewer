@@ -16,17 +16,6 @@ import Demangling
 enum RuntimeLoadedImageReading: RuntimeImageReading {
     typealias MachO = MachOImage
 
-    static func objcProtocolRecords(in machO: MachOImage) -> [(name: String, flags: UInt32)] {
-        var records: [(name: String, flags: UInt32)] = []
-        for objcProtocol in machO.objc.protocols64 ?? [] {
-            records.append((name: objcProtocol.mangledName(in: machO), flags: objcProtocol.flags))
-        }
-        for objcProtocol in machO.objc.protocols32 ?? [] {
-            records.append((name: objcProtocol.mangledName(in: machO), flags: objcProtocol.flags))
-        }
-        return records
-    }
-
     static func makePrivateDiscriminatorSourceFileIndex(indexer: SwiftDeclarationIndexer<MachOImage>) -> PrivateDiscriminatorSourceFileIndex {
         PrivateDiscriminatorSourceFileIndex(indexer: indexer)
     }

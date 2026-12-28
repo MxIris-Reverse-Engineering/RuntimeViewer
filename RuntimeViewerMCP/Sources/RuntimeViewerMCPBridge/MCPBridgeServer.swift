@@ -386,6 +386,9 @@ public actor MCPBridgeServer {
     /// When the image lists the name more than once (see typeInterface), the members of every Swift
     /// extension and conformance entry of that name are included.
     /// Each entry includes: kind, demangled name, symbol name, and hex address.
+    /// A Swift type's entries cover its extensions, conformances and deinit, a protocol's its default
+    /// implementations. Two are not code, so set no breakpoint there: "static storage", where a stored static
+    /// property's value lies, and a protocol's requirement, whose symbol ends in "Tq".
     /// Useful for setting breakpoints, hooking functions, or correlating disassembly with source symbols.
     /// - Parameter windowIdentifier: The window identifier obtained from listWindows
     /// - Parameter typeName: The name of the type to inspect

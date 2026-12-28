@@ -1,9 +1,11 @@
 # Swift Object Tree Walkthrough
 
-侧栏里一个镜像的 Swift 条目是怎么来的、点开一个条目看到的 interface 又是怎么拼出来的。两件事都在
-`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift`：`allObjects()`（`:285`）决定列出哪些节点、
-每个节点挂哪些子节点，`interface(for:)`（`:475`）决定节点的文本。它们读的是 MachOSwiftSection 的
-`SwiftDeclarationIndexer`（`Sources/Declaration/SwiftIndexing/SwiftDeclarationIndexer.swift`，下文简称「索引器」）建好的几张表。
+侧栏里一个镜像的 Swift 条目是怎么来的、点开一个条目看到的 interface 又是怎么拼出来的。两条规则都在 MachOSwiftSection 的
+`SwiftInterfaceEntryCatalog`（`Sources/Output/SwiftInterface/Entries/`，2026-12-29 从本仓库搬过去）：`entries` 是镜像有哪些条目、每个条目挂哪些子条目，
+`definitions(of:)` 是一个条目印哪些定义。它读的是 `SwiftDeclarationIndexer`
+（`Sources/Declaration/SwiftIndexing/SwiftDeclarationIndexer.swift`，下文简称「索引器」）建好的几张表。
+RuntimeViewer 这边的 `RuntimeSwiftSection` 只做宿主的事：把条目换成 `RuntimeObject`（显示名、种类、属性标记），以及用户做的泛型特化。
+规则要改就去那边改，这里不再有第二份。
 
 行号对照 2026-12-08 的 `next`（`4d227675`）更新过；例子与数量是 2026-10-01 在 macOS 27 上实测得到的，之后没有重测（`runtime-viewer-cli types` / `interface` 与
 `swift-section dump`）。系统更新后名字和数量会变，规则不变。
@@ -80,7 +82,7 @@ extension Color { struct EmphasizedColor {} }                     // SwiftUI 镜
 记的是把泛型参数绑到自身的形式：`OutlinePrimitive` 的合成扩展 `name` 是 `7SwiftUI16OutlinePrimitiveVyxq_q0_q1_q2_G`，
 也就是 `OutlinePrimitive<A, B, C, D, E>`，与类型自己的 `7SwiftUI16OutlinePrimitiveV` 不相等。
 
-## 3. `allObjects()`：列出哪些节点
+## 3. `SwiftInterfaceEntryCatalog.entries`：列出哪些节点
 
 ```
 根类型          rootTypeDefinitions             每个一个节点
@@ -88,8 +90,10 @@ extension Color { struct EmphasizedColor {} }                     // SwiftUI 镜
 类型扩展        typeExtensionDefinitions        只列「键对应的类型不在本镜像 allTypeDefinitions 里，或是 C 导入类型」的
 协议扩展        protocolExtensionDefinitions    只列「键对应的协议不在本镜像 allProtocolDefinitions 里」的
 typealias 扩展  typeAliasExtensionDefinitions   全部列出
-协议遵循        conformanceExtensionDefinitions listedConformanceDefinitions(for:)：键对应的类型不在本镜像里的全部列出；
+`@objc` 协议    objcProtocolDefinitions         每个一个节点，带着自己的协议扩展
+协议遵循        conformanceExtensionDefinitions 键对应的类型不在本镜像里的全部列出；
                                                 是 C 导入类型的，只列本镜像自己写的（不带 isSynthesizedNonUnique），一条都没有就不列
+分类采纳        objcCategoryConformances        别的镜像的类只用分类采纳了 ObjC 协议、又没有上一种遵循的，单独一个遵循节点
 ```
 
 没列出来的扩展并没有丢，而是**并入**了被扩展的类型或协议的节点：
@@ -103,21 +107,21 @@ typealias 扩展  typeAliasExtensionDefinitions   全部列出
 **C 导入类型例外**（提案 [`c-imported-type-filter`](Evolutions/0129-c-imported-type-filter.md)）。描述符在 `__C` 或
 `__C_Synthesized` 里的类型（导入的结构体、枚举，以及导入成类的 Core Foundation 类型），节点带 `RuntimeObject.Properties.isCImported`，
 侧栏的 Filter Scope 用它一键排除或只看。本镜像只是带着它们描述符的副本，所以本镜像给它们写的扩展与协议遵循不并入，单独列成扩展节点与遵循节点，
-类型节点只留导入的声明和 ClangImporter 合成的遵循。这些扩展节点与遵循节点的种类按类型的描述符取（`extensionEntryKind(of:)`、
-`conformanceEntryKind(of:)`），不按扩展名：导入的 `NS_ENUM` 按 struct 的后缀 mangle（`So13NSControlSizeV`），按名字会把枚举的扩展列成
+类型节点只留导入的声明和 ClangImporter 合成的遵循。这些扩展节点与遵循节点的种类由 `RuntimeSwiftSection` 按类型的描述符取，不按扩展名：导入的 `NS_ENUM` 按 struct 的后缀 mangle（`So13NSControlSizeV`），按名字会把枚举的扩展列成
 Struct Extension。描述符不在本镜像的 C 类型（第 6 节 AppKit 的 `__C.NSBezelStyle`）没有描述符可取，扩展节点的种类照旧按名字算，
 导入的 `NS_ENUM` 仍列成 Struct Extension。
 
 ## 4. 每个节点的 interface
 
-节点对应什么记在 `InterfaceDefinitionName`（`:211`），`interface(for:)` 按它拼文本：
+`RuntimeSwiftSection` 记着每个 `RuntimeObject` 对应哪个条目（`entryByObject`），`interface(for:)` 向目录要这个条目的各块定义，用打印器逐块印出、
+做完多行排版后，由 `joinedDefinitionPrints(_:)` 隔一个空行拼成文本：
 
 | 节点 | interface |
 |---|---|
-| 根类型 / 子类型 | 类型声明（`typeChildren`、`protocolChildren` 嵌在 body 里）+ `typeEntryExtensionDefinitions(of:)`：同键的 `typeExtensionDefinitions` 与 `conformanceExtensionDefinitions`；C 导入类型只取 ClangImporter 合成的遵循 |
-| 根协议 / 子协议 | 协议声明 + 默认实现扩展 + 同键的 `protocolExtensionDefinitions` |
+| 根类型 / 子类型 | 类型声明（`typeChildren`、`protocolChildren` 嵌在 body 里）+ 同键的 `typeExtensionDefinitions` 与 `conformanceExtensionDefinitions`，以及分类采纳的 ObjC 协议；C 导入类型只取 ClangImporter 合成的遵循 |
+| 根协议 / 子协议 | 协议声明 + 默认实现扩展 + 同键的 `protocolExtensionDefinitions`；默认实现要等协议索引过才齐，目录取之前先索引 |
 | 扩展 / 协议遵循 / typealias 扩展 | 这一组 `ExtensionDefinition` 逐个打印 |
-| 特化类型 | 特化后的 `TypeDefinition` |
+| 特化类型 | 特化后的 `TypeDefinition`，由 `RuntimeSwiftSection` 自己包成一块定义；目录里没有特化 |
 
 所以被并入的合成扩展里的类型会出现在两处：
 - 被扩展类型的 interface 里，以 `extension X { struct Y { … } }` 块的形式出现；
@@ -125,7 +129,7 @@ Struct Extension。描述符不在本镜像的 C 类型（第 6 节 AppKit 的 `
 
 ## 5. 每个节点的子节点
 
-类型节点（`makeRuntimeObject(for: TypeDefinition…)`，`:376`）：
+类型节点（目录给出前四项，特化由 `RuntimeSwiftSection` 加上）：
 
 ```
 children = typeChildren
@@ -231,7 +235,7 @@ Conformance、8 个 Struct Conformance。这些是 2026-10 的数，那时 C 导
 `SwiftDeclarationIndexConfiguration(showCImportedTypes: true)` 加上依赖的查找路径，定义在 `:50`。`RuntimeSwiftSectionFactory`
 按镜像填好查找路径（`RuntimeSwiftSectionFactory.swift:118`），section 自己的 indexer 和 factory 的汇总 indexer 创建时都用它；`RuntimeSwiftInterfaceIndexer` 的初始化器要求调用方显式传入，自己不做决定。
 
-**它在 indexer 的生命周期内不能变。** 对象列表（`allObjectsCache`）、节点到定义名的映射（`interfaceDefinitionNameByObject`）、
+**它在 indexer 的生命周期内不能变。** 对象列表（`allObjectsCache`）、节点到条目的映射（`entryByObject`）、
 类型关系表（`RuntimeSwiftInterfaceIndexer.relationshipTable`）都只在 section 创建时建一次。2026-10-01 之前，`updateConfiguration(using:transformer:)` 每次生成 interface 时都会再套一份
 索引配置。两份一旦不一致（indexer 按 `false` 建，请求时套 `true`），第一次请求就会重建索引并清空映射，而对象列表的缓存没有清。
 此后这个镜像的每个 Swift 节点都抛 `invalidRuntimeObject`，又被 `RuntimeEngine._interface` 的 `try?` 吞掉，表现为侧栏里点了没反应。
@@ -251,7 +255,13 @@ Conformance、8 个 Struct Conformance。这些是 2026-10 的数，那时 C 导
 - **C 结构体两侧重复**，见上节。
 - **标准库类型出现在别的镜像的根节点里**（libswiftObservation 的 `Swift.Optional`），原因未查。
 
-## 9. 想确认某个镜像的实际结构时
+## 9. 节点的成员与地址
+
+`memberAddresses(for:memberName:)` 列的是节点印出来的那几块定义的成员（`SwiftInterfaceDefinition.members(in:)`），所以类型节点带上并入的扩展与遵循里的成员，
+协议节点带上默认实现，类与 `~Copyable` 类型带上 `deinit`。规则与 `kind` 字符串见 [`RuntimeMemberAddress`](../RuntimeViewerCore/Sources/RuntimeViewerCore/Objects/RuntimeMemberAddress.swift) 的注释。
+2026-12-29 之前只列节点自己那个定义的成员，扩展里的一条都没有。`InterfaceEntryBaselineTests` 录着五个系统镜像的条目、各块定义、文本与成员，规则一动就会变红。
+
+## 10. 想确认某个镜像的实际结构时
 
 - `runtime-viewer-cli types --image <镜像> --json`：列出根节点及其种类，不展开子节点。
 - `runtime-viewer-cli interface <displayName 或 mangled name> --image <镜像>`：按名字查找时会深入子节点。

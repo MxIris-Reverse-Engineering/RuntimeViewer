@@ -71,12 +71,6 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         ObjCImplementationClasses.all(in: machO).map(\.className)
     )
 
-    /// Runtime names of the protocols this image lists that were defined in
-    /// Swift. Both of this section's protocol factories read the answer from
-    /// here, for the same reason as `objcImplementationClassNames`, and it is
-    /// lazy for the same reason: it costs a pass over the protocol list.
-    private lazy var swiftDefinedProtocolNames: Set<String> = SwiftDefinedObjCProtocols.names(of: Reading.objcProtocolRecords(in: machO))
-
     /// The resolution session this image's single prints share while they
     /// keep coming — an export's, one request per object — released once they
     /// stop. `interface(for:using:transformer:marksCommentStructure:swiftImportNotes:)`
@@ -363,133 +357,30 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
         return (cTypeReplacements, ivarOffsetCommentBuilder)
     }
 
-    /// The object is parsed now, without a resolution session: one object is
-    /// asked for at a time. Only the object's own members are read, but a
-    /// class is parsed with its whole superclass chain
-    /// (`classInfoChain(forName:)`, of which only the first entry is used),
-    /// since the index has no way to parse a class alone.
+    /// The object's own members that have an address, one row for each
+    /// function behind them: a method's, then each property's getter and
+    /// setter. The object is parsed now, as it is in the image at this moment.
     func memberAddresses(for object: RuntimeObject, memberName: String?) async throws -> [RuntimeMemberAddress] {
         #log(.debug, "Getting member addresses for: \(object.name, privacy: .public)")
-
-        func shouldInclude(_ name: String) -> Bool {
-            guard let filter = memberName else { return true }
-            return name.lowercased().contains(filter.lowercased())
+        let members: [ObjCInterfaceMember]? = switch object.kind {
+        case .objc(.type(.class)): objcIndexer.upstream.members(ofClassNamed: object.name)
+        case .objc(.type(.protocol)): objcIndexer.upstream.members(ofProtocolNamed: object.name)
+        case .objc(.category(.class)): objcIndexer.upstream.members(ofCategoryNamed: object.name)
+        default: nil
         }
-
-        func formatAddress(_ imp: UInt64) -> String {
-            machO.formattedAddressString(forRawValue: imp)
-        }
-
-        func collectMethods(_ methods: [ObjCMethodInfo], typeName: String) -> [RuntimeMemberAddress] {
-            var result: [RuntimeMemberAddress] = []
-            for method in methods {
-                guard method.imp != 0, shouldInclude(method.name) else { continue }
-                let prefix = method.isClassMethod ? "+" : "-"
-                result.append(
+        let lowercasedMemberName = memberName?.lowercased()
+        let result = (members ?? [])
+            .filter { member in lowercasedMemberName.map(member.name.lowercased().contains) ?? true }
+            .flatMap { member in
+                member.implementations.map { implementation in
                     RuntimeMemberAddress(
-                        name: method.name,
-                        kind: method.isClassMethod ? "class method" : "method",
-                        symbolName: "\(prefix)[\(typeName) \(method.name)]",
-                        address: formatAddress(method.imp)
-                    )
-                )
-            }
-            return result
-        }
-
-        func collectPropertyAccessors(
-            properties: [ObjCPropertyInfo],
-            methods: [ObjCMethodInfo],
-            typeName: String
-        ) -> [RuntimeMemberAddress] {
-            // Two tables, not one. An instance method and a class method may
-            // share a selector — `-[NSObject description]` and
-            // `+[NSObject description]` both exist — so a single table keyed by
-            // name alone lets whichever is inserted last win, and an instance
-            // property's getter then reports the class method's address while
-            // still printing the instance method's symbol. MachOObjCSection's
-            // rendering context splits them the same way, which is why the
-            // interface text was right about a property the member list got
-            // wrong. Split by the metadata's own flag rather than by the order
-            // the caller concatenated its arrays in.
-            var instanceMethodImplementations: [String: UInt64] = [:]
-            var classMethodImplementations: [String: UInt64] = [:]
-            for method in methods where method.imp != 0 {
-                if method.isClassMethod {
-                    classMethodImplementations[method.name] = method.imp
-                } else {
-                    instanceMethodImplementations[method.name] = method.imp
-                }
-            }
-
-            var result: [RuntimeMemberAddress] = []
-            for property in properties {
-                let getterName = property.customGetter ?? property.name
-                let setterName = property.customSetter ?? "set\(property.name.uppercasedFirst):"
-                let prefix = property.isClassProperty ? "+" : "-"
-                let methodIMPs = property.isClassProperty ? classMethodImplementations : instanceMethodImplementations
-
-                if let getterIMP = methodIMPs[getterName], shouldInclude(property.name) {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: property.name,
-                            kind: property.isClassProperty ? "class property getter" : "property getter",
-                            symbolName: "\(prefix)[\(typeName) \(getterName)]",
-                            address: formatAddress(getterIMP)
-                        )
-                    )
-                }
-
-                if let setterIMP = methodIMPs[setterName], shouldInclude(property.name) {
-                    result.append(
-                        RuntimeMemberAddress(
-                            name: property.name,
-                            kind: property.isClassProperty ? "class property setter" : "property setter",
-                            symbolName: "\(prefix)[\(typeName) \(setterName)]",
-                            address: formatAddress(setterIMP)
-                        )
+                        name: member.name,
+                        kind: member.runtimeMemberAddressKind(of: implementation),
+                        symbolName: implementation.symbolName,
+                        address: "0x" + String(implementation.address, radix: 16, uppercase: true)
                     )
                 }
             }
-            return result
-        }
-
-        let name = object.withImagePath(imagePath)
-        var result: [RuntimeMemberAddress] = []
-
-        switch name.kind {
-        case .objc(.type(.class)):
-            if let classInfo = objcIndexer.classInfoChain(forName: name.name)?.first {
-                result.append(contentsOf: collectMethods(classInfo.methods + classInfo.classMethods, typeName: classInfo.name))
-                result.append(contentsOf: collectPropertyAccessors(
-                    properties: classInfo.properties + classInfo.classProperties,
-                    methods: classInfo.methods + classInfo.classMethods,
-                    typeName: classInfo.name
-                ))
-            }
-        case .objc(.type(.protocol)):
-            if let protocolInfo = objcIndexer.protocolInfo(forName: name.name) {
-                let allMethods = protocolInfo.methods + protocolInfo.classMethods + protocolInfo.optionalMethods + protocolInfo.optionalClassMethods
-                result.append(contentsOf: collectMethods(allMethods, typeName: protocolInfo.name))
-                result.append(contentsOf: collectPropertyAccessors(
-                    properties: protocolInfo.properties + protocolInfo.classProperties + protocolInfo.optionalProperties + protocolInfo.optionalClassProperties,
-                    methods: allMethods,
-                    typeName: protocolInfo.name
-                ))
-            }
-        case .objc(.category(.class)):
-            if let categoryInfo = objcIndexer.categoryInfo(forName: name.name) {
-                result.append(contentsOf: collectMethods(categoryInfo.methods + categoryInfo.classMethods, typeName: categoryInfo.uniqueName))
-                result.append(contentsOf: collectPropertyAccessors(
-                    properties: categoryInfo.properties + categoryInfo.classProperties,
-                    methods: categoryInfo.methods + categoryInfo.classMethods,
-                    typeName: categoryInfo.uniqueName
-                ))
-            }
-        default:
-            break
-        }
-
         #log(.debug, "Found \(result.count, privacy: .public) ObjC member addresses")
         return result
     }
@@ -549,6 +440,20 @@ actor RuntimeObjCSection<Reading: RuntimeImageReading>: RuntimeObjCSectioning {
     }
 
     private func properties(forProtocolNamed protocolName: String) -> RuntimeObject.Properties {
-        swiftDefinedProtocolNames.contains(protocolName) ? [.isSwiftProtocol] : []
+        objcIndexer.upstream.isSwiftDefinedProtocol(named: protocolName) ? [.isSwiftProtocol] : []
+    }
+}
+
+extension ObjCInterfaceMember {
+    /// The kind of the row for `implementation`: `method`, `class method`,
+    /// `property getter`, `class property setter`. `RuntimeMemberAddress.kind`
+    /// is a string on the wire, and its readers tell members apart by it.
+    fileprivate func runtimeMemberAddressKind(of implementation: Implementation) -> String {
+        let kindName = switch implementation.role {
+        case .method: "method"
+        case .getter: "property getter"
+        case .setter: "property setter"
+        }
+        return isClassMember ? "class " + kindName : kindName
     }
 }
