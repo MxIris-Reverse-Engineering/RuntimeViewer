@@ -3,10 +3,10 @@
 # macOS build: 26B131
 
 ## outputs
-entries.txt 618 d80ebdef82a9d3320c5aec17d95102417a4a64eccba028cd79e39e1de865a647
-definitions.txt 2705 35edd4022467cde904d2db07cd289450bcd261c3c9ef11e990d7fe35f4ae1106
-interfaces.txt 23497 2fcecb9c6a729e5c7cc5784de605cc94188f0dc84038ae874fe56e15c7d677e9
-members.txt 6251 06d8e01e73f7bf2553f284628b6286dc3319df3ba5ca8a95d8efa0c0d4031e38
+entries.txt 605 90e57978ea67f59376e6e4e511cedc4a6ee1b55997e1820c02d68f8948604b7c
+definitions.txt 2665 67ce790ddacc3161a29a57dc4d3332552ead558d1a547c981ed5811f206f80c8
+interfaces.txt 23031 0ac556806a881d4691369e9289690a32c02eea9e66bc61d95b5c19cad154005c
+members.txt 8035 ee088a87d1c7ad973832266488af0a3c5daf6583d29964b2a5808257da86a7a2
 objc-entries.txt 55 b06e29f0cd8b024aa22f2ad91f67616699fa4f1fd1efe63288a68b7d138053ec
 objc-members.txt 337 9345bfa98efd392bc06abfdbf6e58232b0a31ece39600dbaf06ae3702d60a630
 
@@ -14,10 +14,10 @@ objc-members.txt 337 9345bfa98efd392bc06abfdbf6e58232b0a31ece39600dbaf06ae3702d6
 Objective-C Class 42
 Objective-C Protocol 13
 Swift Class 61
-Swift Enum 60
+Swift Enum 54
 Swift Enum Extension 2
 Swift Protocol 118
-Swift Struct 365
+Swift Struct 358
 Swift Struct Conformance 1
 Swift Struct Extension 10
 Swift TypeAlias Extension 1
@@ -25,21 +25,6 @@ Swift TypeAlias Extension 1
 ## printed by no entry
 
 ## printed by several entries
-extension SD5IndexV conforming to SH (2 times)
-extension SD5IndexV conforming to SL (2 times)
-extension SD5IndexV conforming to SQ (2 times)
-extension SD8IteratorV conforming to St (5 times)
-extension SD8IteratorV conforming to s17CustomReflectableP (5 times)
-extension Sh8IteratorV conforming to St (2 times)
-extension Sh8IteratorV conforming to s17CustomReflectableP (2 times)
-extension s4SpanV17BorrowingIteratorV conforming to s25BorrowingIteratorProtocolP where < where A: ~Swift.Copyable> (2 times)
-type SD5IndexV (2 times)
-type SD5IndexV8_VariantO (2 times)
-type SD8IteratorV (5 times)
-type SD8IteratorV8_VariantO (5 times)
-type Sh8IteratorV (2 times)
-type Sh8IteratorV8_VariantO (2 times)
-type s4SpanV17BorrowingIteratorV (2 times)
 
 ## printed by an entry only
 

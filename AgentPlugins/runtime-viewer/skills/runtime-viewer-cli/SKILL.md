@@ -204,7 +204,8 @@ default implementations. A property has a row per accessor (`getter`, `setter`, 
 …). An initializer is named `init` and its kind is `allocator`, the function callers reach. A
 class's `deinit` has a second row, `destructor`, the body the source wrote. **`static storage` is
 where a stored static property's value lies — data, so do not set a breakpoint on it or
-disassemble it.** A protocol's requirements have rows too, at their records rather than at code.
+disassemble it.** A protocol's requirements have rows too where the image names their records, as the
+system's frameworks do; those addresses are the records', not code either.
 
 **A name the image lists more than once is answered as one.** An image lists a type imported from
 C and its own extension and conformances of it under one name (`__C.AudioChannelLayout`), and a type

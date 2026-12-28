@@ -89,10 +89,12 @@ struct SwiftMemberAddressRowTests {
         #expect(names.isSuperset(of: ["required", "description"]))
     }
 
-    @Test("a protocol's rows hold its default implementations beside its requirements")
+    /// A requirement has a row only where the image names its record, as one
+    /// built with library evolution does.
+    @Test("a protocol's rows hold its default implementations")
     func protocolRowsHoldItsDefaults() async throws {
         let names = Set(try await Self.rows(ofDeclarationNamed: "MemberAddressRowProtocolFixture").map(\.name))
-        #expect(names.isSuperset(of: ["required", "defaulted", "onlyInAnExtension"]))
+        #expect(names == ["defaulted", "onlyInAnExtension"])
     }
 
     @Test("a member name picks its rows, whatever its case, an initializer's by the name init")

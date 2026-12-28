@@ -4,9 +4,9 @@
 
 ## outputs
 entries.txt 5491 a4ab05c4e8f7c8ca196dac8a4799c51ee44139c47ce4ef3a714896cf771aa4ee
-definitions.txt 21574 34c25686e7a18dda694d612b7f085f59854999f158db30eea04a0610e767cf7b
+definitions.txt 21574 ea7bbee4ac301d14dadda248536cd0d793d6c47ace18f69a43b5bd411e0c3961
 interfaces.txt 151209 2f3379eef65b60759e6617fffe4183457f43ccd71661c39751fff5232c2f33c9
-members.txt 19519 2bbfbda78c4a88efa309fd1606aa35971f23aa9ca1ec37476e45ab53e95ee58c
+members.txt 42117 bc46c9a83077533acef6520a3ad06526f4f985b8ed3d224c097d1a0b90d1f0e7
 objc-entries.txt 291 816bd194b99d173681245b3e6357d2a46835d7397f9f791c2d5f12a65a668368
 objc-members.txt 655 05815c9a30d486f9a2e1f42724b6eb10bdd2425187e3e7be29e8437ebe73e7ac
 
@@ -34,5 +34,3 @@ Swift TypeAlias Extension 17
 ## printed by an entry only
 
 ## completed by printing
-Swift Protocol 7SwiftUI12TextRendererP
-Swift Protocol 7SwiftUI16CAFilterProviderP
