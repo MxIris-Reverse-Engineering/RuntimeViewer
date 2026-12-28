@@ -1,11 +1,11 @@
-# Draft - 迁移到 swift-coordinator
+# 0146 - 迁移到 swift-coordinator
 
-- **状态**: In Progress
+- **状态**: Implemented
 - **作者**: JH
 - **创建日期**: 2026-12-26
-- **最后更新**: 2026-12-27
+- **最后更新**: 2026-12-28
 - **所属愿景**: 无
-- **关联提案**: 同批起草：swift-coordinator 仓库的《swift-coordinator：AppKit 与 UIKit 共用的协调器库》（起草时在 CocoaCoordinator 的 `docs/Evolutions/draft-swift-coordinator.md`）。本提案排在它的检查点 C1 之后；它的 0.1.0 发版排在本提案的 C1 之后，两个旧仓库的归档排在本提案整体验收之后
+- **关联提案**: 后续：[升级到 swift-coordinator 0.3.0](0147-swift-coordinator-030.md)。同批起草：swift-coordinator 仓库的《swift-coordinator：AppKit 与 UIKit 共用的协调器库》（起草时在 CocoaCoordinator 的 `docs/Evolutions/draft-swift-coordinator.md`）。本提案排在它的检查点 C1 之后；它的 0.1.0 发版排在本提案的 C1 之后，两个旧仓库的归档排在本提案整体验收之后
 - **实现分支 / PR**: `feature/adopt-swift-coordinator`（从 `next` 切出）
 - **配套文档**: 无：约束写进各 `AGENTS.md`
 - **网页版**: 同目录同名的 `.html`
@@ -173,7 +173,7 @@ extension Transition where ViewController == SidebarNavigatorViewController {
      - 主窗口打开后侧栏、内容区、检查器照旧出现
      - 查找、报告、在侧栏中显示、导出、特化、词云的窗口与弹出层照旧打开和关闭
    - 验收：编译 `RuntimeViewer macOS` scheme 的 Debug 配置 → 退出码 0；启动后截图 → 三栏都有内容。弹出层与 sheet：要你看，清单随汇报给出
-   - 证据：`RuntimeViewer macOS` 编译 → 退出码 0；启动后截图，欢迎窗口正常，没有崩溃报告。要你看：主窗口三栏、弹出层与 sheet（进主窗口要点击）
+   - 证据：`RuntimeViewer macOS` 编译 → 退出码 0；启动后截图，欢迎窗口正常，没有崩溃报告。主窗口三栏、导出与批量导出的每一步、各个弹出层与 sheet，2026-12-28 在 3.1.0 的调试版上逐个看过，都正常
 3. **iOS app：7 个协调器与自定义转场（完成）** —— 改动地图标步骤 3 的各行
    - 依赖：步骤 1
    - 行为：
@@ -211,11 +211,11 @@ swift-coordinator 0.1.0，Xcode 27.2：
 | 其余 6 个包测试目标 | 395 条全部通过 |
 | iPhone 模拟器（iOS 26.5、27.2）、iPad 模拟器 | 导航、侧滑返回、分栏收展、横竖屏、sheet 正常 |
 
-macOS 只看过欢迎窗口，主窗口与弹出层由用户过一遍。没有在真机上跑。
+macOS 的主窗口、导出与弹出层在 3.1.0 的调试版上看过；只有框架加载失败时才出现的 sheet 没看。没有在真机上跑。
 
 ## 后续项
 
-- **换用 `SceneCoordinator`**：swift-coordinator 0.2.0 会在 UIKit 端提供管 `UIWindowScene` 的协调器，`SceneDelegate` 与 `FileController` 开新窗口的代码可以换过去。另起提案。
+- **换用 `SceneCoordinator`**：swift-coordinator 0.2.0 起在 UIKit 端提供管 `UIWindowScene` 的协调器，`SceneDelegate` 与 `FileController` 开新窗口的代码可以换过去。另起提案。
 - **等后台索引的测试满载时会超时**：`BackgroundWorkProcessActivityTests` 等 5 个套件的时限是 120 或 180 秒，全部测试并行、机器又忙时不够用。与换库无关。
 - **`SelectionRouter` 在路由没有改变任何东西时不调用 completion**：现状如此，没有调用方依赖它；新库的 `triggerAndWait` 遇到这种路由器会一直等。换库时不改行为，另行处理。
 
@@ -231,3 +231,4 @@ macOS 只看过欢迎窗口，主窗口与弹出层由用户过一遍。没有�
 | 2026-12-26 | Accepted | 用户批准，排在 swift-coordinator 的检查点 C1 之后开始；每步交给 subagent |
 | 2026-12-27 | 试迁通过 | 步骤 5 的文档随试迁一起改完；步骤 4 等新库 0.1.0 发布 |
 | 2026-12-27 | 锁定文件只换协调器库 | 更新脚本会连带升 30 多个无关依赖；混在一起，出了问题分不清来源 |
+| 2026-12-28 | Implemented | 已随 3.1.0 发布，用户验收通过，取号 0146。约束已写进各 `AGENTS.md`，不另配文档；没有新术语要登记 |
