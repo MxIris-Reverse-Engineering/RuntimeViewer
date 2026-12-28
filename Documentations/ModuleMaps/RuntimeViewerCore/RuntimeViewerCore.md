@@ -123,7 +123,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 3. 先规范化路径（模拟器的 `DYLD_ROOT_PATH`）— `RuntimeEngine.swift:1565`
 4. ObjC section：factory 有缓存就返回，没有就由 `RuntimeSectionBuild` 建一次，后到的请求也收到进度；每次建 section 先确保引擎的字段名收集已在后台开始（见第 6 节） — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSectionFactory.swift:128`、`:173`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/RuntimeSectionBuild.swift:30`
 5. ObjC 对象按 C struct、union、class、protocol、category 的顺序产出 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:97`
-6. Swift section 同理，拼出根类型、协议、`@objc` 协议、extension 与 conformance — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:285`
+6. Swift section 同理，拼出根类型、协议、`@objc` 协议、extension 与 conformance — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftSection.swift:218`
 7. 没要 C++ 就到此为止；要了才建 C++ section — `RuntimeEngine.swift:1581`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeCPlusPlusSectionFactory.swift:40`
 8. **认领类型编码里的 C++ 记录**（提案 `cplusplus-records-from-objc-encodings`）：`objectsListingCPlusPlusObjects` 先调 `adoptEncodedRecordsIfPossible(forImageAt:)`，再用 `removingClaimedRecords(from:inImageAt:)` 把认领过的结构体与联合体从 C 列表里去掉，最后接上 C++ section 的对象 — `RuntimeEngine.swift` 的 `objectsListingCPlusPlusObjects`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/CPlusPlus/RuntimeEngine+EncodedRecords.swift`
    - `adoptEncodedRecordsIfPossible` 只在两个 section 都已存在、C++ section 还没认领过时动手：`RuntimeObjCSection.encodedRecords()` 交出每条记录（名字、结构体或联合体，以及上游 `ObjCInterfaceIndexer.isCPlusPlusStruct(named:)` / `isCPlusPlusUnion(named:)` 从编码判定的「是不是 C++」，即 `RuntimeObjCEncodedRecord`），交给 `RuntimeCPlusPlusSection.adoptEncodedRecords(_:)`。**两个 section 都不为此新建**：替基类查找建的 C++ section 没有 ObjC section 可认领，等它自己的镜像被列出时再认领
@@ -135,7 +135,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 
 1. `interface(for:options:)` 发 `InterfaceCommand` — `RuntimeEngine.swift:1443`、`RuntimeEngine+Commands.swift:212`
 2. `_interface` 按种类分派 — `RuntimeEngine.swift:866`
-3. Swift：先等打印闸门（一次只打印一种配置），再映射选项（配置变了清缓存），打印并按对象缓存 — `RuntimeSwiftSection.swift:475`、`:1916`
+3. Swift：先等打印闸门（一次只打印一种配置），再映射选项（配置变了清缓存），打印并按对象缓存 — `RuntimeSwiftSection.swift:451`、`:1563`
 4. ObjC：`interfaceLanguage == .swift` 时由 Swift section 打印 Generated Interface；否则交给上游的 `ObjCInterfaceBuilder`。类、协议、category 经本镜像「闲置即放」的解析会话打印：接连到来的打印（导出逐个对象发请求）共用父类与协议的解析结果，最后一次打印约 2 秒后无新请求就释放；建语料用自己的会话、不碰它 — `RuntimeObjCSection.swift:173`、`RuntimeObjCIdleResolutionSession.swift`
 5. ObjC 的结构体与联合体打印前先等引擎的字段名收集（`RuntimeObjCSectionFactory.fieldNameIndex()`），再把结果交给 `ObjCInterfaceBuilder`：本镜像没给名字的字段，向整个 shared cache 里拿它声明过实例变量的镜像借。每个引擎第一次建 section 时以 utility 优先级在后台要这份收集，所以通常在打开结构体之前就已收完；之后的打印都等同一个任务，没有 section 建过时由第一次打印开始；类、协议、category 不等 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeObjCSection.swift:189`、`RuntimeObjCSectionFactory.swift:88`、`:99`
    - 收集按 cache 在进程里共用：`RuntimeSharedCacheFieldNameHarvests` 以 cache 主文件的 UUID 为键，同一个键只起一个后台任务，后来的引擎等它；结果常驻进程，不随引擎释放。没有 cache 时得到空结果。测试注入的收集闭包只属于那个 factory，不经这张表 — `RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/ObjC/RuntimeSharedCacheFieldNameHarvests.swift:33`、`:48`
@@ -165,7 +165,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - `RuntimeObjectKey`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Objects/RuntimeObjectKey.swift:15`）：身份是镜像路径、名字、种类。当字典键用它：拿对象当键会把整棵 `children` 一直留在内存里。
 - `RuntimeObject.Properties.Flag`（`RuntimeObject.swift:21`）：11 个标志，位置即线上格式。
 - `RuntimeImageIndex`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/RuntimeImageIndex.swift:11`）：factory 与 resolver 只在这里组装，保证用同一个镜像目录。
-- `RuntimeObjCSection`、`RuntimeSwiftSection`、`RuntimeCPlusPlusSection`：每张镜像一个 actor。`RuntimeSwiftSection.swift` 有 2,680 行，是这个 target 最大的文件。
+- `RuntimeObjCSection`、`RuntimeSwiftSection`、`RuntimeCPlusPlusSection`：每张镜像一个 actor。`RuntimeSwiftSection.swift` 有 2,270 行，是这个 target 最大的文件。
 - `RuntimeObjectInterface` 与 `GenerationOptions`（`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface.swift:4`、`RuntimeViewerCore/Sources/RuntimeViewerCore/Interfaces/RuntimeObjectInterface+GenerationOptions.swift:7`）。
 
 ## 三、搜索、后台工作与存盘
@@ -249,7 +249,7 @@ RuntimeViewerCore/Sources/RuntimeViewerCore/
 - **标志位是线上格式**：不重排、不复用。提案 0049。
 - **C++ section 只在要时才建**（`RuntimeEngine.swift:1581`）：Find、后台索引、MCP、CLI 都看不到 C++ 对象。提案 0103。
 - **认领本身从不新建 section**（`RuntimeEngine+EncodedRecords.swift`）：列表、层级与关系查询为认领建 ObjC section，等于给用户没打开的镜像建索引。只有用户打开的页面建：打印 C++ 页面先建 ObjC section，带标志的 C 记录请求先建 C++ section——App 的接口缓存只在数据变化时清空，第一次答的必须是最终答案。C 记录改答 C++ 只对带 `answersClaimedRecordsWithCPlusPlusClasses` 的请求做，否则 C++ section 建好后，导出、MCP、CLI 也会拿到 C++ 页面。提案 `cplusplus-records-from-objc-encodings`。
-- **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:80`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1951`）。
+- **Swift 打印器有状态**：一次只打印一种配置（`RuntimeSwiftSection.swift:79`）；配置相等时也不要重设，否则文件引擎的布局计算每次都重算（`RuntimeSwiftSection.swift:1593`）。
 - **关系只算已建好 section 的镜像**：表随 section 登记进关系图、随它移除，只加载、还没索引的镜像什么也不贡献。两个 factory 必须共用一份 `RuntimeRelationshipGraphStore`（`RuntimeImageIndex.init` 里造）：各拿各的不报错，只是 Swift 子类从列表里消失、父类链断在语言边界。见 `ResolvedIssues/2026-09-24-relationships-dropped-every-bridged-subclass.md`。
 - **Mac Catalyst 进程里 `#available(macOS …)` 会误判**：macOS 15 上的 Catalyst service 里，macOS 26 的检查结果为真。要检测符号（`RuntimeViewerCore/Sources/RuntimeViewerCore/Sections/Swift/RuntimeSwiftDemanglingRuntime.swift:4`）。见 `ResolvedIssues/2026-12-06-catalyst-service-macos15-availability-misfire.md`。
 - **dlopen 之后要清字段偏移的缓存**（`RuntimeViewerCore/Sources/RuntimeViewerCore/Images/DyldUtilities.swift:217` 的 `loadImage`）：否则新镜像里的类型一直显示解析不了。
