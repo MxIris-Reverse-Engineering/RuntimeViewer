@@ -8,7 +8,7 @@
 
 | 模块 | 路径 | 源码行数 | 最近深审 | 深审时的提交 | 未结的严重问题 |
 |------|------|---------|---------|-------------|---------------|
-| RuntimeViewerCore | `RuntimeViewerCore/Sources/RuntimeViewerCore/` | 32,935 | 2026-12-26（`Sections/Swift/`、`Search/Corpus/`、`File/`、`LocalService/`、`FrameworkInstance/`、导出元数据；其余只审改动集） | `e42b915c` | 4（CA.53–CA.55、CA.62）；CA.48、CA.49、CA.51 已修复 |
+| RuntimeViewerCore | `RuntimeViewerCore/Sources/RuntimeViewerCore/` | 32,935 | 2026-12-26（`Sections/Swift/`、`Search/Corpus/`、`File/`、`LocalService/`、`FrameworkInstance/`、导出元数据；其余只审改动集） | `e42b915c` | 3（CA.54、CA.55、CA.62）；CA.48、CA.49、CA.51、CA.53 已修复 |
 | RuntimeViewerCommunication | `RuntimeViewerCore/Sources/RuntimeViewerCommunication/` | 7,779 | 2026-12-04（二，`Connections/LocalSocket/`） | `d4c3b67f` | 0 |
 | RuntimeViewerCrossReferences | `RuntimeViewerCore/Sources/RuntimeViewerCrossReferences/` | 4,142 | 2026-12-26（`Analysis/` 与改动集） | `e42b915c` | 0 |
 | RuntimeViewerInjection | `RuntimeViewerCore/Sources/RuntimeViewerInjection/` | 951 | 2026-12-04（二） | `d4c3b67f` | 0 |

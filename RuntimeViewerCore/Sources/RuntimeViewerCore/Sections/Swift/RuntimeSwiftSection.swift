@@ -2037,10 +2037,11 @@ extension RuntimeSwiftSection {
     /// definitions index their members lazily, and the only public trigger is
     /// printing, which a nested definition gets inside its parent's print.
     ///
-    /// Only the definition lists and the printer come from the section; the
-    /// printing, the freezing, the separations and the member listing run off
-    /// the actor, so the content pane is never kept waiting behind a corpus
-    /// build and families of one image print side by side.
+    /// Only the definition lists and the printer come from the section —
+    /// with a protocol's list its indexing, which is short: its requirements
+    /// alone; the printing, the freezing, the separations and the member
+    /// listing run off the actor, so the content pane is not kept waiting
+    /// behind a corpus build and families of one image print side by side.
     nonisolated func corpusPrints(of family: [RuntimeObject], transformer: Transformer.Configuration) async throws -> [RuntimeInterfaceCorpusPrintOutcome] {
         guard let root = family.first else { return [] }
         let inputs = await corpusPrintingInputs(for: family, transformer: transformer)
