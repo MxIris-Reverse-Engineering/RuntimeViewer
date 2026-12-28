@@ -19,8 +19,8 @@ enum MemberAddressMatching {
         case .swiftFunction:
             return memberAddress.name == member.name && kind == (member.isStatic ? "static func" : "func")
         case .swiftInitializer:
-            // The member list names every initializer `init`; the rows carry
-            // the definitions' own names.
+            // Every initializer is named `init`; its rows are told apart from
+            // other members' by the kind.
             return kind == "init" || kind == "allocator"
         case .swiftVariable:
             let (isStatic, accessor) = split(kind)

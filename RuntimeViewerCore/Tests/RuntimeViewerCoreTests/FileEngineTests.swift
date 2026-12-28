@@ -11,6 +11,14 @@ struct FileSpecializationFixture<Element> {
     var count: Int
 }
 
+/// A generic type with nested ones, which are specialized along with it.
+struct FileNestedSpecializationFixture<Element> {
+    struct Zeroth { var element: Element }
+    struct First { var elements: [Element] }
+    enum Second { case element(Element) }
+    var zeroth: Zeroth
+}
+
 /// A Swift struct with stored properties, printed by both engines below.
 struct FilePrintFixture {
     var name: String
@@ -243,6 +251,26 @@ struct FileEngineTests {
         let listedGeneric = try #require(Self.flattened(try await engine.objects(in: Self.testBundleBinaryPath)).first(where: isFixture))
         #expect(listedGeneric.children == [specializedWithInt, specializedWithBool])
         #expect(listedGeneric.children.allSatisfy { $0.properties.contains(.isSpecialized) })
+    }
+
+    @Test("a specialization lists its nested types in the order the source declares them")
+    func specializationKeepsTheOrderOfItsNestedTypes() async throws {
+        let engine = try await Self.pairedTestBundleEngine(engineID: "FileEngineTests.nestedSpecialization")
+        try await engine.loadImage(at: "/usr/lib/swift/libswiftCore.dylib")
+        let objects = try await engine.objects(in: Self.testBundleBinaryPath)
+        let generic = try #require(objects.first { $0.displayName.hasSuffix("FileNestedSpecializationFixture") })
+        func ownNames(_ children: [RuntimeObject]) -> [String] {
+            children.map { child in ["Zeroth", "First", "Second"].first { child.displayName.hasSuffix($0) } ?? child.displayName }
+        }
+        #expect(ownNames(generic.children) == ["Zeroth", "First", "Second"])
+
+        let parameter = try #require(try await engine.specializationRequest(for: generic).parameters.first)
+        let intCandidate = try #require(parameter.candidates.first { $0.displayName == "Int" || $0.displayName == "Swift.Int" })
+        let specialized = try await engine.specialize(generic, with: RuntimeSpecializationSelection(arguments: [parameter.name: .candidate(intCandidate)]))
+        #expect(ownNames(specialized.children) == ["Zeroth", "First", "Second"])
+        for child in specialized.children {
+            #expect(try await engine.interface(for: child, options: .init()) != nil)
+        }
     }
 
     // MARK: - Dependencies

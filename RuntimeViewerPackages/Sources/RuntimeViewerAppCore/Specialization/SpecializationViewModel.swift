@@ -47,7 +47,7 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
 
     /// Tracks the in-flight `loadRequest()` started in `init` so it can be
     /// cancelled if the sheet is dismissed before the engine returns. Without
-    /// this the engine still mutates `interfaceDefinitionNameByObject` for a
+    /// this the engine still mutates `specializedDefinitionByObject` for a
     /// document the user has already walked away from.
     private var loadRequestTask: Task<Void, Never>?
 
@@ -142,7 +142,7 @@ public final class SpecializationViewModel: ViewModel<SpecializationRoute> {
             // so the engine's specialize / specializationRequest paths see
             // `Task.isCancelled` at their next checkCancellation boundary
             // instead of completing and writing into
-            // `interfaceDefinitionNameByObject` for a sheet the user has
+            // `specializedDefinitionByObject` for a sheet the user has
             // already dismissed.
             cancelInflightWork()
             router.trigger(.cancel)

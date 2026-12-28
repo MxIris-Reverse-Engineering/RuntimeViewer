@@ -382,10 +382,15 @@ actor RuntimeSwiftSection<Reading: RuntimeImageReading>: RuntimeSwiftSectioning 
     /// `Phase<Event>`). A nested type that did not specialize is listed as the
     /// image's own.
     private func makeRuntimeObject(forSpecialization specializedDefinition: TypeDefinition) throws -> RuntimeObject {
-        let nestedEntrySubjects = specializedDefinition.typeChildren.filter { !$0.isSpecialized }.map { SwiftInterfaceEntry.Subject.type($0.typeName) }
-            + specializedDefinition.protocolChildren.map { SwiftInterfaceEntry.Subject.protocol($0.protocolName) }
-        let children = try specializedDefinition.typeChildren.filter(\.isSpecialized).map { try makeRuntimeObject(forSpecialization: $0) }
-            + nestedEntrySubjects.compactMap(entry(for:)).map { try makeRuntimeObject(for: $0, isChild: true) }
+        let children = try specializedDefinition.typeChildren.compactMap { nestedDefinition -> RuntimeObject? in
+            if nestedDefinition.isSpecialized {
+                try makeRuntimeObject(forSpecialization: nestedDefinition)
+            } else {
+                try entry(for: .type(nestedDefinition.typeName)).map { try makeRuntimeObject(for: $0, isChild: true) }
+            }
+        } + specializedDefinition.protocolChildren.compactMap { nestedDefinition in
+            try entry(for: .protocol(nestedDefinition.protocolName)).map { try makeRuntimeObject(for: $0, isChild: true) }
+        }
         let runtimeObject = try makeRuntimeObject(for: specializedDefinition, children: children)
         specializedDefinitionByObject[runtimeObject.key] = specializedDefinition
         return runtimeObject

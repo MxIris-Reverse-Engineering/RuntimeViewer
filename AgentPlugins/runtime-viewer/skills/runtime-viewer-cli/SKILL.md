@@ -198,7 +198,13 @@ property a plain `var` — and the members the macro generated are left out: the
 `--full` prints everything the macro generated as the binary holds it.
 
 `members` prints `ADDRESS`, `KIND`, `NAME` and `SYMBOL` for each member; `--member` is a
-case-insensitive substring filter on the name.
+case-insensitive substring filter on the name. A Swift type's rows are those of everything its
+`interface` prints: its own members, then its extensions' and conformances', and a protocol's
+default implementations. A property has a row per accessor (`getter`, `setter`, `modifyAccessor`,
+…). An initializer is named `init` and its kind is `allocator`, the function callers reach. A
+class's `deinit` has a second row, `destructor`, the body the source wrote. **`static storage` is
+where a stored static property's value lies — data, so do not set a breakpoint on it or
+disassemble it.** A protocol's requirements have rows too, at their records rather than at code.
 
 **A name the image lists more than once is answered as one.** An image lists a type imported from
 C and its own extension and conformances of it under one name (`__C.AudioChannelLayout`), and a type
