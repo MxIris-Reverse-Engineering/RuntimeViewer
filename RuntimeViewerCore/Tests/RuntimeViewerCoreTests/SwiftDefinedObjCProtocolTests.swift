@@ -17,15 +17,13 @@ protocol MangledSwiftObjCProtocolFixture {
 }
 
 /// `RuntimeObject.Properties.isSwiftProtocol`: which Objective-C protocols an
-/// image lists were defined in Swift (`SwiftDefinedObjCProtocols`).
+/// image lists were defined in Swift.
 ///
-/// The rule is pinned on records written out by hand, because the two cases it
-/// exists for — the copy clang emits for a Swift protocol, and an image holding
-/// two records of one protocol — have no anchor that every system carries. That
-/// the mark reaches `RuntimeObject` is pinned on the two protocols this test
-/// bundle declares above, through both of the section's factories:
-/// `allObjects()` feeds the sidebar, `makeRuntimeObject(forProtocolName:)` the
-/// Inspector's relationship rows.
+/// The rule is MachOObjCSection's, and tested there. That its answer reaches
+/// `RuntimeObject` is pinned on the two protocols this test bundle declares
+/// above, through both of the section's factories: `allObjects()` feeds the
+/// sidebar, `makeRuntimeObject(forProtocolName:)` the Inspector's relationship
+/// rows.
 @Suite
 struct SwiftDefinedObjCProtocolTests {
     private static let foundationPath = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
@@ -37,45 +35,6 @@ struct SwiftDefinedObjCProtocolTests {
         "RuntimeViewerCoreTestsRenamedSwiftProtocol",
         "_TtP22RuntimeViewerCoreTests31MangledSwiftObjCProtocolFixture_",
     ]
-
-    // MARK: - The rule
-
-    @Test("a record carrying the Swift bit is Swift-defined, whatever its name")
-    func swiftBitMarksARenamedProtocol() {
-        let names = SwiftDefinedObjCProtocols.names(of: [(name: "RenamedProtocol", flags: 0x1)])
-        #expect(names == ["RenamedProtocol"])
-    }
-
-    @Test("the Swift bit still counts once the runtime has set its own bits")
-    func swiftBitCountsBesideTheRuntimeBits() {
-        // 0x6000_0000 is what the shared cache builder sets on the canonical
-        // copy of every protocol: fixed up, and canonical.
-        let names = SwiftDefinedObjCProtocols.names(of: [(name: "RenamedProtocol", flags: 0x6000_0001)])
-        #expect(names == ["RenamedProtocol"])
-    }
-
-    @Test("the copy clang emits for a Swift protocol is recognized by its mangled name")
-    func mangledNameMarksTheClangCopy() {
-        // The record DVTFoundation holds for DVTNFASupport's protocol: clang
-        // wrote it, so its flags are zero.
-        let names = SwiftDefinedObjCProtocols.names(of: [(name: "_TtP13DVTNFASupport24NFAImageDownloadObserver_", flags: 0)])
-        #expect(names == ["_TtP13DVTNFASupport24NFAImageDownloadObserver_"])
-    }
-
-    @Test("a protocol written in Objective-C is not marked, whatever bits the runtime set", arguments: [UInt32(0), 0x6000_0000, 0x8000_0000])
-    func clangProtocolIsNotMarked(flags: UInt32) {
-        #expect(SwiftDefinedObjCProtocols.names(of: [(name: "NSCopying", flags: flags)]).isEmpty)
-    }
-
-    @Test("one qualifying record of a name marks it, whichever comes last", arguments: [
-        [(name: "RenamedProtocol", flags: UInt32(0x1)), (name: "RenamedProtocol", flags: UInt32(0))],
-        [(name: "RenamedProtocol", flags: UInt32(0)), (name: "RenamedProtocol", flags: UInt32(0x1))],
-    ])
-    func anyRecordOfANameMarksIt(records: [(name: String, flags: UInt32)]) {
-        #expect(SwiftDefinedObjCProtocols.names(of: records) == ["RenamedProtocol"])
-    }
-
-    // MARK: - Reaching RuntimeObject
 
     /// The section of this test bundle, where the two fixtures are declared.
     private func testBundleSection() async throws -> RuntimeObjCSection<RuntimeLoadedImageReading> {

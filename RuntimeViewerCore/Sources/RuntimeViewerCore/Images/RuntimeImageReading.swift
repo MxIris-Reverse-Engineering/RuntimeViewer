@@ -17,20 +17,14 @@ import Demangling
 /// The sections, their indexers, the factories and the relationship resolvers
 /// are generic over this, and everything that differs between the two ways of
 /// reading is a requirement here — so the generic code never asks which one it
-/// holds: where an Objective-C protocol keeps its name, how the private
-/// discriminator index is built, and how a generic type is specialized (by
-/// instantiating metadata in this process, or statically).
+/// holds: how the private discriminator index is built, and how a generic type
+/// is specialized (by instantiating metadata in this process, or statically).
 ///
 /// A strategy type rather than a protocol the two readers adopt: `MachOFile`
 /// is a class that is not final, which cannot satisfy a requirement naming
 /// `Self` inside another generic type, such as `GenericSpecializer<Self>`.
 protocol RuntimeImageReading: Sendable {
     associatedtype MachO: MachOFieldLayoutRenderable, ObjCMetadataSource, Sendable
-
-    /// The runtime name and flags of every Objective-C protocol record the
-    /// image lists. MachOObjCSection reads a record's name through an overload
-    /// per way of reading, so generic code cannot ask for it directly.
-    static func objcProtocolRecords(in machO: MachO) -> [(name: String, flags: UInt32)]
 
     /// The index that recovers the source files of the image's private
     /// discriminators. MachOSwiftSection builds it through an initializer per

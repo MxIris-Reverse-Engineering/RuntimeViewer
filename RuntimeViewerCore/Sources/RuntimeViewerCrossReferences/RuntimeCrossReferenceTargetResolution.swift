@@ -80,15 +80,19 @@ public enum RuntimeCrossReferenceTargetResolution {
         if matches.isEmpty, baseName == "init" {
             matches = rows.filter { $0.kind == "init" || $0.kind == "allocator" }
         }
-        guard let row = matches.first else { return nil }
-        let (kind, isStatic) = Self.memberKind(ofRowKind: row.kind)
-        return RuntimeMemberReference(object: object, name: row.name, kind: kind, isStatic: isStatic)
+        for row in matches {
+            guard let (kind, isStatic) = Self.memberKind(ofRowKind: row.kind) else { continue }
+            return RuntimeMemberReference(object: object, name: row.name, kind: kind, isStatic: isStatic)
+        }
+        return nil
     }
 
     /// The member kind a member-list row's kind spells — the reverse of what
-    /// the callers' matching reads.
-    private static func memberKind(ofRowKind rowKind: String) -> (RuntimeMemberKind, isStatic: Bool) {
+    /// the callers' matching reads. `nil` for a `deinit`, which is no member
+    /// a reference names.
+    static func memberKind(ofRowKind rowKind: String) -> (RuntimeMemberKind, isStatic: Bool)? {
         switch rowKind {
+        case "deinit", "destructor": return nil
         case "method": return (.objcMethod, false)
         case "class method": return (.objcMethod, true)
         case "init", "allocator": return (.swiftInitializer, false)

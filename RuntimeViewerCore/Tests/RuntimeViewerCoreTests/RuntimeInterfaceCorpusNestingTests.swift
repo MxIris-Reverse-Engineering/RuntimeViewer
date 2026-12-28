@@ -1,5 +1,6 @@
 import Foundation
 import MachOKit
+@_spi(Support) import SwiftInterface
 @_spi(Support) import SwiftPrinting
 import Testing
 @testable import RuntimeViewerCore

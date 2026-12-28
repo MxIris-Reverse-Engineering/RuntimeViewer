@@ -25,15 +25,19 @@ enum MemberAddressMatching {
         case .swiftVariable:
             let (isStatic, accessor) = split(kind)
             return memberAddress.name == member.name && isStatic == member.isStatic
-                && !["func", "init", "allocator"].contains(accessor) && !accessor.hasPrefix("subscript.")
+                && !nonAccessorKinds.contains(accessor) && !accessor.hasPrefix("subscript.")
         case .swiftSubscript:
             let (isStatic, accessor) = split(kind)
-            return isStatic == member.isStatic && accessor.hasPrefix("subscript.")
+            return isStatic == member.isStatic && accessor.hasPrefix("subscript.") && accessor != "subscript.storage"
         case .objcIvar, .swiftField, .swiftEnumCase:
             // Storage, not code.
             return false
         }
     }
+
+    /// The kinds of row that name no accessor of a property: functions, a
+    /// `deinit`'s two, and `storage`, where a static property's value lies.
+    private static let nonAccessorKinds: Set<Substring> = ["func", "init", "allocator", "deinit", "destructor", "storage"]
 
     /// The unslid address a row prints as hexadecimal.
     static func address(of memberAddress: RuntimeMemberAddress) -> UInt64? {

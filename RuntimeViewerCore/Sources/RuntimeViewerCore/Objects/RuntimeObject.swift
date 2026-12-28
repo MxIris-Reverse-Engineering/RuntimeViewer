@@ -85,7 +85,7 @@ public struct RuntimeObject: Hashable, Identifiable, Sendable {
         /// `isSwiftClass`: the Swift list shows the protocol as well, in the
         /// image that declares it, which for such a copy is another image.
         /// How a protocol is recognized, and the one kind it misses:
-        /// `SwiftDefinedObjCProtocols`.
+        /// `ObjCInterfaceIndexer.isSwiftDefinedProtocol(named:)`.
         public static let isSwiftProtocol = Self(.isSwiftProtocol)
 
         /// The Swift face of `isSwiftProtocol`: an `@objc` protocol this image
