@@ -16,6 +16,10 @@
 | [`Reviews/`](Reviews/) | 针对某项工作的多轮审查闭环记录 |
 | [`TaskReports/`](TaskReports/) | 单次任务的落地纪要：起因、调研经过、选定方案与实际执行到哪一步 |
 
+## 演进地图
+
+- [`EvolutionMap.html`](EvolutionMap.html) —— 一页看完这个项目怎么走过来、现在到哪了、接下来往哪走、哪些决定不做。由 `EvolutionMap.json` 生成，只改后者；每发一版，或「接下来」里有一条做完时更新。
+
 ## 架构与运维
 
 - [`CommunicationAndEngineArchitecture.md`](CommunicationAndEngineArchitecture.md) —— `RuntimeViewerCommunication` 的连接实现，以及 `RuntimeEngineManager` / `ProxyServer` 的整体架构。

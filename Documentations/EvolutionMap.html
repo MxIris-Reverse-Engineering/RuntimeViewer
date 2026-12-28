@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RuntimeViewer的演进地图</title>
+<!-- Generated from the JSON of the same name beside it: change that, and build again. -->
+<style id="proposal-page-style">
+/* Evolution proposal page, shared style (style A, "Apple documentation").
+   The source is ProposalPage.css next to the proposals. Pages do not link it: Quick Look
+   previews run sandboxed and read only the previewed file, so each page carries a copy in
+   <style id="proposal-page-style">, written by sync_proposal_styles.py (evolution skill).
+   Edit ProposalPage.css, then run the script; never edit the copy inside a page.
+   Page-specific rules go in a separate <style> block in the page, never here. */
+:root {
+  --background: #ffffff; --foreground: #1d1d1f; --secondary: #6e6e73; --separator: #d2d2d7;
+  --panel: #f5f5f7; --code-background: #f2f2f4; --accent: #0071e3;
+  --added: #1f8a4c; --added-fill: #e3f5ea;
+  --changed: #b26a00; --changed-fill: #fdf0db;
+  --removed: #c62828; --removed-fill: #fbe4e4;
+  --moved: #0066cc; --moved-fill: #e5f0fc;
+  --kept: #6e6e73; --kept-fill: #ececef;
+  --token-keyword: #ad3da4; --token-type: #3900a0; --token-string: #c41a16; --token-number: #1c00cf;
+  --token-comment: #707f8c; --token-macro: #643820;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e; --foreground: #f2f2f7; --secondary: #a1a1a6; --separator: #3a3a3c;
+    --panel: #2c2c2e; --code-background: #2a2a2d; --accent: #4ea1ff;
+    --added: #4cd281; --added-fill: #183826;
+    --changed: #ffb340; --changed-fill: #3d2c10;
+    --removed: #ff6b6b; --removed-fill: #3d1a1a;
+    --moved: #5aa9ff; --moved-fill: #142b45;
+    --kept: #b0b0b5; --kept-fill: #333336;
+    --token-keyword: #fc5fa3; --token-type: #d0a8ff; --token-string: #fc6a5d; --token-number: #d0bf69;
+    --token-comment: #7f8c98; --token-macro: #fd8f3f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground);
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto; padding: 28px 24px 72px; }
+.svg-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Header */
+.eyebrow { margin: 0 0 6px; font-size: 13px; color: var(--secondary); }
+.crumb + .crumb::before { content: " / "; }
+h1 { font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 12px; }
+h1 code { font-size: 0.8em; }
+.proposal-number { color: var(--secondary); margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: 13px; color: var(--secondary); }
+.meta div { display: flex; gap: 6px; align-items: baseline; }
+.meta dd { margin: 0; color: var(--foreground); }
+.meta dd code { font-size: 12px; }
+.status { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.status-accepted { color: var(--moved); background: var(--moved-fill); }
+.status-in-progress { color: var(--changed); background: var(--changed-fill); }
+.status-implemented { color: var(--added); background: var(--added-fill); }
+.status-rejected, .status-withdrawn { color: var(--removed); background: var(--removed-fill); }
+
+/* Table of contents */
+.toc { margin: 22px 0 8px; padding: 8px 10px; background: var(--panel); border-radius: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.toc li { margin: 0; }
+.toc a { display: inline-block; padding: 3px 11px; border-radius: 999px; color: var(--accent); text-decoration: none; font-size: 14px; }
+.toc a:hover { background: var(--background); }
+
+/* Text */
+section { scroll-margin-top: 16px; }
+h2 { font-size: 21px; margin: 40px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--separator); }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 10px 0; }
+a { color: var(--accent); }
+ul, ol { padding-left: 22px; }
+li { margin: 4px 0; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--separator); color: var(--secondary); }
+hr { border: none; border-top: 1px solid var(--separator); margin: 24px 0; }
+
+/* Code */
+code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-background); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-background); border-radius: 10px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+pre code { font: inherit; background: none; padding: 0; border-radius: 0; }
+.token-keyword { color: var(--token-keyword); font-weight: 600; }
+.token-type { color: var(--token-type); }
+.token-string { color: var(--token-string); }
+.token-number { color: var(--token-number); }
+.token-comment { color: var(--token-comment); }
+.token-macro { color: var(--token-macro); }
+
+/* Callouts */
+.callout { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+.callout-note { border-left-color: var(--secondary); }
+.callout-warning { border-left-color: var(--changed); }
+.callout-title { margin: 0 0 6px; font-weight: 600; }
+.callout > :last-child { margin-bottom: 0; }
+.callout ol, .callout ul { margin: 6px 0 0; }
+
+/* Diagrams */
+.legend { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--secondary); }
+.legend li { margin: 0; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.swatch-added { background: var(--added-fill); border-color: var(--added); }
+.swatch-changed { background: var(--changed-fill); border-color: var(--changed); }
+.swatch-removed { background: var(--removed-fill); border-color: var(--removed); border-style: dashed; }
+.swatch-moved { background: var(--moved-fill); border-color: var(--moved); }
+.swatch-kept { background: var(--kept-fill); border-color: var(--kept); }
+.figure { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.figure-narrow svg { min-width: 0; max-width: 640px; margin: 0 auto; }
+.figure-caption { font-size: 13px; color: var(--secondary); margin-top: 8px; }
+svg text { font: 12px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--foreground); }
+svg .group-label { font-size: 13px; font-weight: 700; }
+svg .caption { font-size: 10.5px; fill: var(--secondary); }
+svg .strike { text-decoration: line-through; }
+svg .group { fill: none; stroke: var(--separator); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .box-added { fill: var(--added-fill); stroke: var(--added); stroke-width: 1.5; }
+svg .box-changed { fill: var(--changed-fill); stroke: var(--changed); stroke-width: 1.5; }
+svg .box-removed { fill: var(--removed-fill); stroke: var(--removed); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .box-moved { fill: var(--moved-fill); stroke: var(--moved); stroke-width: 1.5; }
+svg .box-kept { fill: var(--kept-fill); stroke: var(--kept); stroke-width: 1.2; }
+svg .arrow { fill: none; stroke: var(--secondary); stroke-width: 1.4; marker-end: url(#arrowhead); }
+svg .arrow-weak { stroke-dasharray: 4 3; }
+svg .arrow-removed { stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .arrowhead { fill: var(--secondary); }
+
+/* Hierarchy trees: nested ul/li drawn with connector lines; never a text tree in a pre */
+.tree { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--separator); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+  font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { position: relative; margin: 0; padding: 3px 0; }
+.tree li li { padding-left: 24px; }
+.tree li li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: 1px solid var(--kept); }
+.tree li li:last-child::before { bottom: auto; height: 15px; }
+.tree li li::after { content: ""; position: absolute; left: 8px; top: 15px; width: 12px; border-top: 1px solid var(--kept); }
+.tree .node { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 6px; border: 1.2px solid var(--kept); background: var(--kept-fill); }
+.tree .node-added { border: 1.5px solid var(--added); background: var(--added-fill); }
+.tree .node-changed { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.tree .node-removed { border: 1.5px dashed var(--removed); background: var(--removed-fill); text-decoration: line-through; }
+.tree .node-moved { border: 1.5px solid var(--moved); background: var(--moved-fill); }
+.tree .type { color: var(--secondary); }
+.tree .note { margin-left: 10px; font-size: 11.5px; color: var(--secondary); overflow-wrap: anywhere; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { border: 1px solid var(--separator); padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: var(--panel); font-weight: 600; }
+.numeric { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; white-space: nowrap; padding: 0 7px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--kept); background: var(--kept-fill); }
+.tag-added { color: var(--added); background: var(--added-fill); }
+.tag-changed { color: var(--changed); background: var(--changed-fill); }
+.tag-removed { color: var(--removed); background: var(--removed-fill); }
+.tag-moved { color: var(--moved); background: var(--moved-fill); }
+
+/* Collapsible sections */
+details { border: 1px solid var(--separator); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { cursor: pointer; list-style: none; padding: 11px 16px; font-weight: 600; background: var(--panel); }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "›"; display: inline-block; width: 1em; color: var(--secondary); -webkit-transition: -webkit-transform 0.15s; transition: transform 0.15s; }
+details[open] > summary::before { -webkit-transform: rotate(90deg); transform: rotate(90deg); }
+details[open] > summary { border-bottom: 1px solid var(--separator); }
+.details-body { padding: 4px 16px 12px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 56px; }
+  h1 { font-size: 23px; }
+}
+
+</style>
+<style>
+/* This page's own: the map, the stages, the charts. */
+.lead { font-size: 17px; margin: 6px 0 0; }
+.map text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 11px; }
+.map .band { fill: var(--panel); }
+.map .band-title { font-size: 14px; font-weight: 700; }
+.map .stage-name { font-size: 12.5px; font-weight: 700; }
+.map .small { font-size: 10px; fill: var(--secondary); }
+.map .lane-name { font-size: 14px; font-weight: 700; }
+.map .box-title { font-size: 12.5px; font-weight: 700; }
+.map .lane { fill: none; stroke: var(--separator); stroke-width: 1; }
+.map .road { stroke: var(--added); stroke-width: 5; stroke-linecap: round; fill: none; }
+.map .road-ahead { stroke: var(--secondary); stroke-width: 2.5; stroke-dasharray: 3 5; stroke-linecap: round; fill: none; }
+.map .box-later { fill: var(--background); stroke: var(--kept); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.map .now-line { stroke: var(--accent); stroke-width: 2.5; }
+.map .now-dot { fill: var(--accent); stroke: var(--background); stroke-width: 2.5; }
+.map .now-pill { fill: var(--accent); }
+.map .now-text { fill: #ffffff; font-size: 13px; font-weight: 700; }
+@media (prefers-color-scheme: dark) { .map .now-text { fill: #10131a; } }
+.swatch-later { background: var(--background); border-color: var(--kept); border-style: dashed; }
+.swatch-now { background: var(--accent); border-color: var(--accent); }
+.stage { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; position: relative; padding-bottom: 22px; }
+.stage::before { content: ""; position: absolute; left: 20px; top: 38px; bottom: -2px; border-left: 4px solid var(--added-fill); }
+.stage:last-of-type::before { display: none; }
+.badge { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700; color: var(--added); background: var(--added-fill); border: 1.5px solid var(--added); }
+.stage h3 { margin: 7px 0 10px; font-size: 18px; }
+.stage h3 small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--secondary); }
+.panels { display: grid; grid-template-columns: 1fr 1.15fr 1.15fr; gap: 12px; }
+.panels.without-chart { grid-template-columns: 1fr 1.6fr; }
+.panel { border-radius: 12px; padding: 12px 15px; background: var(--panel); font-size: 14px; }
+.panel h4, .chart figcaption { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.panel p { margin: 0; } .panel ul { margin: 0; padding-left: 18px; }
+.after { background: var(--added-fill); }
+.chart { margin: 0; border: 1px solid var(--separator); border-radius: 12px; padding: 12px 15px; font-size: 13px; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; margin: 9px 0; }
+.row .track { grid-column: 1 / -1; height: 12px; } .row .value { grid-row: 1; grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track i { display: block; height: 12px; min-width: 3px; border-radius: 0 4px 4px 0; }
+.track .strong { background: var(--accent); } .track .weak { background: var(--kept); opacity: 0.55; }
+.chart-note { margin: 8px 0 0; font-size: 12px; color: var(--secondary); }
+.tiles { display: grid; gap: 12px; } .tiles b { display: block; font-size: 26px; line-height: 1.25; } .tiles span { color: var(--secondary); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.two .panel { font-size: 14.5px; } .two h3 { margin: 0 0 8px; }
+.doubt { background: var(--changed-fill); }
+.ahead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 26px; }
+.ahead > div { position: relative; border-radius: 12px; padding: 13px 16px; border: 1.5px dashed var(--kept); }
+.ahead > .ahead-first { border: 1.5px solid var(--changed); background: var(--changed-fill); }
+.ahead > div + div::before { content: "→"; position: absolute; left: -23px; top: 12px; font-size: 18px; color: var(--secondary); }
+.ahead h3 { margin: 0 0 8px; } .ahead h3 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--secondary); }
+.ahead ol { margin: 0; padding-left: 19px; font-size: 14px; } .ahead li { margin: 7px 0; } .ahead li span { display: block; color: var(--secondary); font-size: 13px; }
+.why { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--separator); font-size: 13.5px; }
+.declined { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; padding: 0; list-style: none; }
+.declined li { margin: 0; padding: 11px 15px; border-radius: 12px; background: var(--panel); font-size: 14px; }
+.declined b { display: block; } .declined span { color: var(--secondary); font-size: 13.5px; }
+@media (max-width: 820px) { .panels, .panels.without-chart, .two { grid-template-columns: 1fr; } .ahead { grid-auto-flow: row; } .ahead > div + div::before { content: "↓"; left: 14px; top: -25px; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header class="doc-header">
+  <p class="eyebrow"><span class="crumb">RuntimeViewer</span><span class="crumb">演进地图</span><span class="crumb">截至 2026-12-28，3.1.0 发布之后</span></p>
+  <h1>从看一个框架的头文件，到读懂整台 Mac</h1>
+  <p class="lead">RuntimeViewer 打开系统框架、App 或文件，把里面的类和方法还原成能读的接口。现在认 Objective-C、Swift 和 C++，也能打开本机的内核。</p>
+</header>
+<div class="figure" id="map">
+<svg class="map" viewBox="0 0 1000 540" role="img" aria-label="总图：走过的路、现在、接下来">
+<rect class="band" x="98" y="4" width="554" height="534" rx="12"/>
+<text x="375" y="23" text-anchor="middle" class="band-title">走过的路</text>
+<text x="837" y="23" text-anchor="middle" class="band-title">接下来</text>
+<text x="153" y="44" text-anchor="middle" class="stage-name">1. 看头文件</text>
+<text x="153" y="59" text-anchor="middle" class="small">2024 年 6 月起</text>
+<text x="153" y="72" text-anchor="middle" class="small">1.x</text>
+<text x="262" y="44" text-anchor="middle" class="stage-name">2. 看懂 Swift</text>
+<text x="262" y="59" text-anchor="middle" class="small">2026 年 4 月</text>
+<text x="262" y="72" text-anchor="middle" class="small">2.0</text>
+<text x="371" y="44" text-anchor="middle" class="stage-name">3. 放开手脚</text>
+<text x="371" y="59" text-anchor="middle" class="small">8 月</text>
+<text x="371" y="72" text-anchor="middle" class="small">2.1</text>
+<text x="480" y="44" text-anchor="middle" class="stage-name">4. 搜得到</text>
+<text x="480" y="59" text-anchor="middle" class="small">12 月 7 日</text>
+<text x="480" y="72" text-anchor="middle" class="small">3.0</text>
+<text x="589" y="44" text-anchor="middle" class="stage-name">5. 进内核</text>
+<text x="589" y="59" text-anchor="middle" class="small">12 月 28 日</text>
+<text x="589" y="72" text-anchor="middle" class="small">3.1</text>
+<text x="736" y="44" text-anchor="middle" class="stage-name">手机补工具</text>
+<text x="736" y="59" text-anchor="middle" class="small">没排期</text>
+<text x="838" y="44" text-anchor="middle" class="stage-name">手机连来源</text>
+<text x="838" y="59" text-anchor="middle" class="small">没排期</text>
+<text x="940" y="44" text-anchor="middle" class="stage-name">再往后</text>
+<text x="940" y="59" text-anchor="middle" class="small">没排期</text>
+<rect class="lane" x="6" y="84" width="988" height="104" rx="12"/>
+<text x="52" y="122" text-anchor="middle" class="lane-name">读得懂</text>
+<text x="52" y="140" text-anchor="middle" class="lane-name">什么</text>
+<text x="52" y="158" text-anchor="middle" class="small">语言与来源</text>
+<path class="road" d="M 108 136 L 668 136"/>
+<path class="road-ahead" d="M 668 136 L 900 136"/>
+<rect class="box-added" x="104" y="95" width="98" height="82" rx="9"/>
+<text x="153" y="129.5" text-anchor="middle" class="box-title">OC 头文件</text>
+<text x="153" y="150.5" text-anchor="middle">附加进程</text>
+<rect class="box-added" x="213" y="95" width="98" height="82" rx="9"/>
+<text x="262" y="129.5" text-anchor="middle" class="box-title">Swift 接口</text>
+<text x="262" y="150.5" text-anchor="middle">内存布局</text>
+<rect class="box-added" x="322" y="95" width="98" height="82" rx="9"/>
+<text x="371" y="129.5" text-anchor="middle" class="box-title">泛型代入</text>
+<text x="371" y="150.5" text-anchor="middle">类型关系</text>
+<rect class="box-added" x="431" y="95" width="98" height="82" rx="9"/>
+<text x="480" y="129.5" text-anchor="middle" class="box-title">C++ 类</text>
+<text x="480" y="150.5" text-anchor="middle">直接读文件</text>
+<rect class="box-added" x="540" y="95" width="98" height="82" rx="9"/>
+<text x="589" y="129.5" text-anchor="middle" class="box-title">本机内核</text>
+<text x="589" y="150.5" text-anchor="middle">DriverKit</text>
+<rect class="box-later" x="896" y="95" width="88" height="82" rx="9"/>
+<text x="940" y="129.5" text-anchor="middle" class="box-title">关系更全</text>
+<text x="940" y="150.5" text-anchor="middle">依赖也算上</text>
+<rect class="lane" x="6" y="198" width="988" height="104" rx="12"/>
+<text x="52" y="236" text-anchor="middle" class="lane-name">Mac</text>
+<text x="52" y="254" text-anchor="middle" class="lane-name">窗口</text>
+<text x="52" y="272" text-anchor="middle" class="small">怎么看</text>
+<path class="road" d="M 108 250 L 668 250"/>
+<rect class="box-added" x="104" y="209" width="98" height="82" rx="9"/>
+<text x="153" y="243.5" text-anchor="middle" class="box-title">高亮跳转</text>
+<text x="153" y="264.5" text-anchor="middle">导出头文件</text>
+<rect class="box-added" x="213" y="209" width="98" height="82" rx="9"/>
+<text x="262" y="243.5" text-anchor="middle" class="box-title">导出向导</text>
+<text x="262" y="264.5" text-anchor="middle">自动更新</text>
+<rect class="box-added" x="322" y="209" width="98" height="82" rx="9"/>
+<text x="371" y="243.5" text-anchor="middle" class="box-title">多标签</text>
+<text x="371" y="264.5" text-anchor="middle">后台索引</text>
+<rect class="box-added" x="431" y="209" width="98" height="82" rx="9"/>
+<text x="480" y="243.5" text-anchor="middle" class="box-title">编辑器分栏</text>
+<text x="480" y="264.5" text-anchor="middle">跨框架查找</text>
+<rect class="box-added" x="540" y="209" width="98" height="82" rx="9"/>
+<text x="589" y="243.5" text-anchor="middle" class="box-title">滚动不掉帧</text>
+<text x="589" y="264.5" text-anchor="middle">少占内存</text>
+<rect class="lane" x="6" y="312" width="988" height="104" rx="12"/>
+<text x="52" y="350" text-anchor="middle" class="lane-name">iPhone</text>
+<text x="52" y="368" text-anchor="middle" class="lane-name">与 iPad</text>
+<text x="52" y="386" text-anchor="middle" class="small">自己能看</text>
+<path class="road" d="M 217 364 L 668 364"/>
+<path class="road-ahead" d="M 668 364 L 900 364"/>
+<rect class="box-added" x="213" y="323" width="98" height="82" rx="9"/>
+<text x="262" y="357.5" text-anchor="middle" class="box-title">供 Mac 查看</text>
+<text x="262" y="378.5" text-anchor="middle">同网段发现</text>
+<rect class="box-added" x="431" y="323" width="98" height="82" rx="9"/>
+<text x="480" y="357.5" text-anchor="middle" class="box-title">换编辑器</text>
+<text x="480" y="378.5" text-anchor="middle">iPad 多窗口</text>
+<rect class="box-added" x="540" y="323" width="98" height="82" rx="9"/>
+<text x="589" y="357.5" text-anchor="middle" class="box-title">标签与历史</text>
+<text x="589" y="378.5" text-anchor="middle">书签和查找</text>
+<rect class="box-changed" x="692" y="323" width="88" height="82" rx="9"/>
+<text x="736" y="357.5" text-anchor="middle" class="box-title">导出等</text>
+<text x="736" y="378.5" text-anchor="middle">常用工具</text>
+<rect class="box-later" x="794" y="323" width="88" height="82" rx="9"/>
+<text x="838" y="357.5" text-anchor="middle" class="box-title">选来源</text>
+<text x="838" y="378.5" text-anchor="middle">看别的进程</text>
+<rect class="box-later" x="896" y="323" width="88" height="82" rx="9"/>
+<text x="940" y="366" text-anchor="middle" class="box-title">iPad 分栏</text>
+<rect class="lane" x="6" y="426" width="988" height="104" rx="12"/>
+<text x="52" y="464" text-anchor="middle" class="lane-name">脚本</text>
+<text x="52" y="482" text-anchor="middle" class="lane-name">与 AI</text>
+<text x="52" y="500" text-anchor="middle" class="small">不开窗口</text>
+<path class="road" d="M 217 478 L 668 478"/>
+<path class="road-ahead" d="M 668 478 L 900 478"/>
+<rect class="box-added" x="213" y="437" width="98" height="82" rx="9"/>
+<text x="262" y="480" text-anchor="middle" class="box-title">AI 能查询</text>
+<rect class="box-added" x="431" y="437" width="98" height="82" rx="9"/>
+<text x="480" y="471.5" text-anchor="middle" class="box-title">命令行工具</text>
+<text x="480" y="492.5" text-anchor="middle">教 AI 用它</text>
+<rect class="box-added" x="540" y="437" width="98" height="82" rx="9"/>
+<text x="589" y="480" text-anchor="middle" class="box-title">能查内核</text>
+<rect class="box-later" x="896" y="437" width="88" height="82" rx="9"/>
+<text x="940" y="471.5" text-anchor="middle" class="box-title">C++ 对象</text>
+<text x="940" y="492.5" text-anchor="middle">AI 也能查</text>
+<path class="now-line" d="M 668 30 L 668 532"/>
+<circle class="now-dot" cx="668" cy="136" r="7.5"/>
+<circle class="now-dot" cx="668" cy="250" r="7.5"/>
+<circle class="now-dot" cx="668" cy="364" r="7.5"/>
+<circle class="now-dot" cx="668" cy="478" r="7.5"/>
+<rect class="now-pill" x="643" y="8" width="50" height="23" rx="11.5"/>
+<text x="668" y="24.5" text-anchor="middle" class="now-text">现在</text>
+</svg>
+</div>
+<ul class="legend">
+  <li><i class="swatch swatch-added"></i>做完了</li><li><i class="swatch swatch-now"></i>现在</li><li><i class="swatch swatch-changed"></i>手机补工具</li><li><i class="swatch swatch-later"></i>以后</li>
+  <li>iPhone 与 iPad 版早就有，3.0 起才往「自己就能当完整的查看器」走。</li>
+</ul>
+<nav class="toc" aria-label="目录"><ol><li><a href="#past">走过的路</a></li><li><a href="#now">现在</a></li><li><a href="#next">接下来</a></li><li><a href="#declined">决定不做的</a></li></ol></nav>
+<main class="content">
+<section id="past"><h2>走过的路</h2>
+<article class="stage"><div class="badge">1</div><div><h3>用现代的界面看头文件<small>2024 年 6 月起</small></h3>
+<div class="panels without-chart"><div class="panel"><h4>当时的难处</h4><p>想要一个比 RuntimeBrowser 界面更现代、功能更多的同类工具。</p></div><div class="panel after"><h4>做完以后</h4><ul><li>看 macOS 框架的 Objective-C 头文件，高亮和 Xcode 一样，点类型就能跳过去。</li><li>把整个框架的头文件导出来。</li><li>附加到别的 App，看它里面的类；要先关掉系统完整性保护。</li></ul></div></div></div></article>
+<article class="stage"><div class="badge">2</div><div><h3>Swift 也看得懂<small>2026 年 4 月</small></h3>
+<div class="panels without-chart"><div class="panel"><h4>当时的难处</h4><p>系统框架里 Swift 越来越多，只认 Objective-C 就会漏掉它们。</p></div><div class="panel after"><h4>做完以后</h4><ul><li>还原 Swift 的类型、方法和内存布局。</li><li>同一网络里的 iPhone、iPad 和别的 Mac，直接出现在来源里。</li><li>AI 工具能通过 MCP（让 AI 调用外部工具的通用接口）来查询。</li><li>以后的更新在 App 里就能装。</li></ul></div></div></div></article>
+<article class="stage"><div class="badge">3</div><div><h3>同时看几样，不用等<small>2026 年 8 月</small></h3>
+<div class="panels without-chart"><div class="panel"><h4>当时的难处</h4><p>一次只能看一个类型，点进大框架要等它读完。</p></div><div class="panel after"><h4>做完以后</h4><ul><li>内容区有标签页，每个标签有自己的历史。</li><li>后台先把相关的框架读好，点进去就能看。</li><li>给 Swift 泛型填上具体类型，看填完是什么样。</li><li>看一个类有哪些子类，一个协议有谁遵循。</li><li>一次导出多个框架。</li></ul></div></div></div></article>
+<article class="stage"><div class="badge">4</div><div><h3>能搜，能分栏，能不开窗口<small>2026 年 12 月 7 日</small></h3>
+<div class="panels without-chart"><div class="panel"><h4>当时的难处</h4><p>知道一个名字，却不知道它在哪个框架里；C++ 写的部分完全看不到。</p></div><div class="panel after"><h4>做完以后</h4><ul><li>在读过的所有框架里搜文字、类型和方法。</li><li>看谁调用了一个方法，它又调用了谁。</li><li>C++ 的类和命名空间与其他语言并排列出。</li><li>编辑器能分成几栏对照着看。</li><li>直接打开文件、文件夹和系统的共享缓存，不用运行它们。</li><li>命令行工具能回答同样的问题，还有教 AI 使用它的插件。</li></ul></div></div></div></article>
+<article class="stage"><div class="badge">5</div><div><h3>打开这台 Mac 的内核<small>2026 年 12 月 28 日</small></h3>
+<div class="panels"><div class="panel"><h4>当时的难处</h4><p>内核和驱动不在普通框架里，以前看不到；打开了也有大半函数没有名字。</p></div><div class="panel after"><h4>做完以后</h4><ul><li>列出本机的内核和它的扩展，包括驱动用到的 C++ 类。</li><li>列出 DriverKit（在内核外写驱动的一套框架）的内容。</li><li>后台索引少占很多内存，长列表拖起来不掉帧。</li><li>iPhone 与 iPad 有了标签页、历史、书签、查找和报告。</li></ul></div><figure class="chart"><figcaption>内核本体的函数里，有名字的占多少</figcaption>
+<div class="row"><span class="label">之前</span><span class="track"><i class="weak" style="width:26.1%"></i></span><span class="value">26%</span></div>
+<div class="row"><span class="label">现在</span><span class="track"><i class="strong" style="width:98.6%"></i></span><span class="value">98.6%</span></div>
+<p class="chart-note">macOS 27.2.1，共 23,022 个函数；要装版本相同的内核调试包。</p></figure></div></div></article>
+</section>
+<section id="now"><h2>现在</h2>
+<div class="two"><div class="panel after"><h3>能做到</h3><ul><li>还原 Objective-C、Swift 和 C++ 的接口。</li><li>看本机的框架、别的 App、模拟器、同一网络里的设备、文件，以及本机内核和 DriverKit。</li><li>跨框架搜索，查调用关系、子类和遵循的类型。</li><li>单个或批量导出成文件。</li><li>不开窗口，用命令行或让 AI 来查。</li><li>有崩溃风险的框架放在单独的进程里读，崩了不影响主窗口。</li></ul></div><div class="panel doubt"><h3>还不准，或做不到</h3><ul><li>查子类和遵循的类型时，默认不包括后台读过又放掉的依赖框架；可以在设置里改成全部保留，代价是多占内存。</li><li>同一个类型，第一次导出可能比第二次多一行，原因还没查。</li><li>单个导出写文件失败后只能取消，不能退回去换目录。</li><li>iPhone 与 iPad 上还不能导出、给泛型填类型，也没有快速打开。</li><li>带独立安全区域（Exclaves）的新款 Mac 上，看这部分系统的功能没有实机试过。</li><li>从公开源码自己编的版本，没有内核浏览和调用关系这两项。</li></ul></div></div>
+<div class="table-wrap"><table><thead><tr><th>四条线</th><th>走到哪了</th><th>下一步</th></tr></thead><tbody><tr><td><b>读得懂什么</b></td><td>三种语言，外加内核与 DriverKit</td><td>关系查询覆盖到依赖框架，没排期</td></tr><tr><td><b>Mac 窗口</b></td><td>标签、分栏、查找、报告都有</td><td>没有排着的大事，只有零散改进</td></tr><tr><td><b>iPhone 与 iPad</b></td><td>能看、能搜，有标签和历史</td><td>补导出等常用工具</td></tr><tr><td><b>脚本与 AI</b></td><td>命令行和 MCP 都能查</td><td>C++ 对象进查找和 MCP，没排期</td></tr></tbody></table></div>
+</section>
+<section id="next"><h2>接下来</h2>
+<div class="ahead">
+<div class="ahead-first"><h3>手机补工具<small>没排期</small></h3><ol><li><b>导出和批量导出</b><span>走系统的分享面板。</span></li><li><b>给泛型填类型</b><span></span></li><li><b>快速打开、按类别筛选</b><span></span></li></ol><p class="why"><b>为什么这样排：</b>目标是手机上自己就能看完整。先补 Mac 上最常用、手机上还缺的。</p></div>
+<div class="ahead-later"><h3>手机连来源<small>没排期</small></h3><ol><li><b>在手机上选要看哪台设备、哪个进程</b><span></span></li><li><b>越狱设备上看本机的其他进程</b><span>普通 iPhone 系统不允许，会隐藏这一项。</span></li></ol><p class="why"><b>为什么这样排：</b>要先有上一步的工具，换了来源才有东西可用。</p></div>
+<div class="ahead-later"><h3>再往后<small>没排期</small></h3><ol><li><b>iPad 上编辑器分栏</b><span>手机这条线的最后一步。</span></li><li><b>关系查询覆盖全部依赖</b><span>要另存一份小的关系表，免得又占内存。</span></li><li><b>C++ 对象进查找和 MCP</b><span></span></li></ol><p class="why"><b>为什么这样排：</b>后两件是已有功能的缺口，记在提案里，还没有定先后。</p></div>
+</div>
+</section>
+<section id="declined"><h2>决定不做的</h2>
+<ul class="declined"><li><b>不做给 IDA 用的头文件格式</b><span>写过方案，没有动手，2026 年 10 月撤回。</span></li><li><b>不做把接口导出成图片</b><span>写过方案，没有动手，2026 年 10 月撤回。</span></li><li><b>手机上不放欢迎窗口、MCP 和命令行工具</b><span>它们是给 Mac 用的，手机版只补看东西要用的功能。</span></li><li><b>代码区不能编辑</b><span>这里只看还原出来的接口，不做成通用的编辑器。</span></li></ul>
+</section>
+</main>
+</div>
+</body>
+</html>
