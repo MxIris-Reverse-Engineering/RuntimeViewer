@@ -220,7 +220,7 @@ let package = Package(
         .package(
             remote: .package(
                 url: "https://github.com/Mx-Iris/swift-coordinator",
-                from: "0.1.0",
+                .upToNextMinor(from: "0.3.0"),
             ),
         ),
         

@@ -7,7 +7,7 @@ import RuntimeViewerApplication
 import RuntimeViewerMCPBridge
 import LateResponders
 
-typealias MainTransition = SceneTransition<MainWindowController, MainSplitViewController>
+typealias MainTransition = Transition<MainWindowController>
 
 final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateResponderRegistering {
 
@@ -101,7 +101,10 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
 
             return .multiple(
                 .show(rootWindowController.splitViewController),
-                .set(sidebar: sidebarCoordinator, content: editorAreaCoordinator, inspector: inspectorCoordinator),
+                .perform(
+                    .set(sidebar: sidebarCoordinator, content: editorAreaCoordinator, inspector: inspectorCoordinator),
+                    on: rootWindowController.splitViewController
+                ),
                 .route(.root, on: sidebarCoordinator),
                 .route(.placeholder, on: inspectorCoordinator),
             )
@@ -169,22 +172,22 @@ final class MainCoordinator: SceneCoordinator<MainRoute, MainTransition>, LateRe
             // once the expansion has finished, and `.trigger` prepares the
             // sidebar's transition only then, against the sidebar on screen.
             return .multiple(
-                .expandItem(at: 0),
+                .perform(.expandItem(at: 0), on: rootWindowController.splitViewController),
                 .trigger(.revealSelectedRuntimeObject, on: sidebarCoordinator)
             )
         case .find:
             return .multiple(
-                .expandItem(at: 0),
+                .perform(.expandItem(at: 0), on: rootWindowController.splitViewController),
                 .trigger(.showFind, on: sidebarCoordinator)
             )
         case .showFindResults:
             return .multiple(
-                .expandItem(at: 0),
+                .perform(.expandItem(at: 0), on: rootWindowController.splitViewController),
                 .trigger(.showFindResults, on: sidebarCoordinator)
             )
         case .reports:
             return .multiple(
-                .expandItem(at: 0),
+                .perform(.expandItem(at: 0), on: rootWindowController.splitViewController),
                 .trigger(.showReports, on: sidebarCoordinator)
             )
         case .resetEditorSizes:

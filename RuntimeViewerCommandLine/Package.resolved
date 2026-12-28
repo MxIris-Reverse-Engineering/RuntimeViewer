@@ -393,8 +393,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Mx-Iris/swift-coordinator",
       "state" : {
-        "revision" : "cfaa7330953c74c2d0021ef8fc67a96f93e12912",
-        "version" : "0.1.0"
+        "revision" : "2c15b6c15364f12173851d45fe5cbbd5bf414d1b",
+        "version" : "0.3.0"
       }
     },
     {

@@ -4,7 +4,7 @@ import RuntimeViewerCore
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias SpecializationTransition = Transition<SpecializationWindowController, SpecializationViewController>
+typealias SpecializationTransition = Transition<SpecializationWindowController>
 
 @Loggable(.private)
 final class SpecializationCoordinator: SceneCoordinator<SpecializationRoute, SpecializationTransition> {

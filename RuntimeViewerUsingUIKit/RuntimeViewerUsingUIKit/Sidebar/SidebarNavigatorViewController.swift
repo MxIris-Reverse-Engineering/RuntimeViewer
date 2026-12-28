@@ -136,7 +136,7 @@ final class SidebarNavigatorViewController: UIViewController {
 
 typealias SidebarNavigatorTransition = Transition<SidebarNavigatorViewController>
 
-extension Transition where ViewController == SidebarNavigatorViewController {
+extension Transition where Target == SidebarNavigatorViewController {
     /// Gives the level its navigators, the first on screen.
     static func setNavigatorPages(_ pages: [SidebarNavigatorViewController.Page]) -> Self {
         Self { context, completion in

@@ -3,7 +3,7 @@ import FoundationToolbox
 import RuntimeViewerApplication
 import RuntimeViewerArchitectures
 
-typealias ExportingTransition = Transition<ExportingWindowController, ExportingViewController>
+typealias ExportingTransition = Transition<ExportingWindowController>
 
 @Loggable(.private)
 final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTransition> {
@@ -11,13 +11,16 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
 
     let documentState: DocumentState
 
+    /// The content of the window, which the steps are performed on.
+    private lazy var exportingViewController = ExportingViewController(router: self)
+
     init?(documentState: DocumentState) {
         guard let currentImageNode = documentState.currentImageNode
         else { return nil }
         self.exportingState = .init(imagePath: currentImageNode.path, imageName: currentImageNode.name)
         self.documentState = documentState
         super.init(windowController: .init(), initialRoute: nil)
-        windowController.contentViewController = ExportingViewController(router: self)
+        windowController.contentViewController = exportingViewController
         trigger(.initial)
     }
 
@@ -37,8 +40,8 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
             completionViewController.setupBindings(for: completionViewModel)
 
             return .multiple(
-                .set([configurationViewController, progressViewController, completionViewController]),
-                .select(index: 0)
+                .perform(.set([configurationViewController, progressViewController, completionViewController]), on: exportingViewController),
+                .perform(.select(index: 0), on: exportingViewController)
             )
         case .previous:
             switch exportingState.currentStep {
@@ -50,7 +53,7 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
             case .completion:
                 break
             }
-            return .select(index: exportingState.currentStep.rawValue)
+            return .perform(.select(index: exportingState.currentStep.rawValue), on: exportingViewController)
         case .next:
             switch exportingState.currentStep {
             case .configuration:
@@ -66,7 +69,7 @@ final class ExportingCoordinator: SceneCoordinator<ExportingRoute, ExportingTran
                 removeFromParent()
                 return .endSheetOnTop()
             }
-            return .select(index: exportingState.currentStep.rawValue)
+            return .perform(.select(index: exportingState.currentStep.rawValue), on: exportingViewController)
         case .cancel:
             removeFromParent()
             return .endSheetOnTop()

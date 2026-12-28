@@ -4,7 +4,7 @@ import RuntimeViewerUI
 import RuntimeViewerArchitectures
 import RuntimeViewerApplication
 
-typealias EditorAreaTransition = Transition<Void, EditorAreaViewController>
+typealias EditorAreaTransition = Transition<EditorAreaViewController>
 
 /// The editor area's coordinator: one `ContentCoordinator` and one `EditorPaneViewController` per
 /// editor pane of `DocumentState.editorArea`, arranged by `EditorAreaViewController`.
