@@ -2,6 +2,7 @@
 import CryptoKit
 import Demangling
 import Foundation
+import MachOKit
 import MachOKitExtensions
 import Testing
 import SwiftDeclaration
