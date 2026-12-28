@@ -10,7 +10,8 @@ import SwiftDeclaration
 @testable import RuntimeViewerCore
 
 /// What an image's Swift side is listed as, what each entry prints and which
-/// members it has, over real frameworks. Which entries there are and which
+/// members it has, and the same of its Objective-C side but for what it
+/// prints, over real frameworks. Which entries there are and which
 /// definitions each one prints is MachOSwiftSection's answer (its proposal
 /// `member-addresses-and-type-interface`), so a change there shows here.
 ///
@@ -45,6 +46,9 @@ import SwiftDeclaration
 /// - `interfaces.txt`: each entry's interface with the default Generation
 ///   Options.
 /// - `members.txt`: each entry's member addresses.
+/// - `objc-entries.txt`: each Objective-C class's, protocol's and category's
+///   kind, name and properties.
+/// - `objc-members.txt`: each one's member addresses.
 ///
 /// The names are the system's, so a snapshot is compared only on the macOS
 /// build it was recorded on, as `RelationshipBaselineTests` does.
@@ -117,11 +121,12 @@ extension InterfaceEntryBaselineTests {
             try await engine.connect()
             try await engine.loadImage(at: image.path)
             let section = try #require(await engine.swiftSectionFactory.existingSection(for: image.path), "\(image.name) has no Swift section")
+            let objcSection = try #require(await engine.objcSectionFactory.existingSection(for: image.path), "\(image.name) has no Objective-C section")
             let report = switch self {
             case .process:
-                try await InterfaceEntryReport(section: #require(section as? RuntimeSwiftSection<RuntimeLoadedImageReading>), directoryURL: directoryURL).write()
+                try await InterfaceEntryReport(section: #require(section as? RuntimeSwiftSection<RuntimeLoadedImageReading>), objcSection: objcSection, directoryURL: directoryURL).write()
             case .file:
-                try await InterfaceEntryReport(section: #require(section as? RuntimeSwiftSection<RuntimeFileImageReading>), directoryURL: directoryURL).write()
+                try await InterfaceEntryReport(section: #require(section as? RuntimeSwiftSection<RuntimeFileImageReading>), objcSection: objcSection, directoryURL: directoryURL).write()
             }
             withExtendedLifetime(engine) {}
             return report
@@ -146,6 +151,7 @@ extension InterfaceEntryBaselineTests {
 /// One image's outputs and the report about them.
 private struct InterfaceEntryReport<Reading: RuntimeImageReading> {
     let section: RuntimeSwiftSection<Reading>
+    let objcSection: any RuntimeObjCSectioning
     let directoryURL: URL?
 
     func write() async throws -> String {
@@ -159,6 +165,8 @@ private struct InterfaceEntryReport<Reading: RuntimeImageReading> {
         let definitionsOutput = try makeOutput("definitions.txt")
         let interfacesOutput = try makeOutput("interfaces.txt")
         let membersOutput = try makeOutput("members.txt")
+        let objcEntriesOutput = try makeOutput("objc-entries.txt")
+        let objcMembersOutput = try makeOutput("objc-members.txt")
 
         let entries = try await section.allObjects()
         var entryCountsByKind: [String: Int] = [:]
@@ -206,13 +214,27 @@ private struct InterfaceEntryReport<Reading: RuntimeImageReading> {
             }
         }
 
+        // The indexer lists them in no order of its own. The C structs and
+        // unions are left out: they have no members.
+        let objcEntries = try await objcSection.allObjects()
+            .filter { if case .objc = $0.kind { true } else { false } }
+            .sorted { ("\($0.kind)", $0.name) < ("\($1.kind)", $1.name) }
+        for entry in objcEntries {
+            entryCountsByKind["\(entry.kind)", default: 0] += 1
+            objcEntriesOutput.append("\(entry.kind)|\(entry.name)|properties \(entry.properties.rawValue)")
+            objcMembersOutput.append("### \(entry.kind)|\(entry.name)")
+            for member in try await objcSection.memberAddresses(for: entry, memberName: nil) {
+                objcMembersOutput.append("  \(member.kind)|\(member.name)|\(member.symbolName)|\(member.address)")
+            }
+        }
+
         let wholeInterfaceIdentities = try wholeInterfaceIdentities()
         let unprinted = wholeInterfaceIdentities.filter { definitionPrintCount[$0] == nil }
         let printedRepeatedly = definitionPrintCount.filter { $0.value > 1 }
         let unknown = Set(definitionPrintCount.keys).subtracting(wholeInterfaceIdentities)
 
         var report = "## outputs\n"
-        for output in [entriesOutput, definitionsOutput, interfacesOutput, membersOutput] {
+        for output in [entriesOutput, definitionsOutput, interfacesOutput, membersOutput, objcEntriesOutput, objcMembersOutput] {
             report += try output.close() + "\n"
         }
         func appendSection(_ title: String, _ lines: [String]) {
