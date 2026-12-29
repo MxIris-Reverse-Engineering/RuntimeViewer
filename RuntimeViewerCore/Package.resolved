@@ -1,5 +1,5 @@
 {
-  "originHash" : "a40de1fc52f2b804d38640f0db2836b462b71d0dda42a1b9ffb40c99da0b701a",
+  "originHash" : "cc918060f7b6d015910c52a52d6501d12e4dbf4412d95ac77987be1c8a12bb02",
   "pins" : [
     {
       "identity" : "associatedobject",
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOObjCSection",
       "state" : {
-        "branch" : "feature/member-addresses-and-type-interface",
-        "revision" : "7ccff0b1d1f0deeb2545bd577947efdd088bac6d"
+        "branch" : "next",
+        "revision" : "1534013b6dccbdd6763194c5dbf567f882555b6d"
       }
     },
     {
@@ -78,7 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
-        "revision" : "712130649f42b7f904c779ac3790efa264bffde6"
+        "branch" : "next",
+        "revision" : "852251db8ba155862fa1529cf7cbd1a712d6991c"
       }
     },
     {

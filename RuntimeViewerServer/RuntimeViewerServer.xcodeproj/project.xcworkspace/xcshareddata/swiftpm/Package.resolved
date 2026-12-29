@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOObjCSection",
       "state" : {
-        "branch" : "feature/member-addresses-and-type-interface",
-        "revision" : "7ccff0b1d1f0deeb2545bd577947efdd088bac6d"
+        "branch" : "next",
+        "revision" : "1534013b6dccbdd6763194c5dbf567f882555b6d"
       }
     },
     {
@@ -69,7 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/MxIris-Reverse-Engineering/MachOSwiftSection",
       "state" : {
-        "revision" : "712130649f42b7f904c779ac3790efa264bffde6"
+        "branch" : "next",
+        "revision" : "852251db8ba155862fa1529cf7cbd1a712d6991c"
       }
     },
     {
